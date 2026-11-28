@@ -16,7 +16,7 @@ proxy subscribes upstream at the fastest rate any subscriber asked for (again wh
 subscriber its own rate: a client that subscribes later and slower never slows another's stream (sim_duck 2026-11-22: the
 navigator got Mission Control's 5 Hz).
 
-To robotd the proxy names itself first: `hello {client: "robotics-lab-gate"}` (--client-name), so robotd shows that name as `move.source`
+To robotd the proxy names itself first: `hello {api_version: 61, client: "robotics-lab-gate"}` (--client-name), so robotd shows that name as `move.source`
 when the gate moves the robot (protocol v60); a robotd that refuses the name (v59) is logged and used without it.
 
 The gate is the one door for OUR clients, not a security boundary (RFC-0017 §3.2): the simulator's socket is a plain file.
@@ -41,6 +41,7 @@ WATCH_QUEUE = 64            # robot.state frames waiting for the other-doors wat
 UPSTREAM_TIMEOUT_S = 5.0
 CLIENT_NAME = "robotics-lab-gate"   # what the gate calls itself to robotd: robotd then shows it as move.source (protocol v60)
 NAMED_HELLO_API = 60        # the first protocol that takes `hello {client}` and serialises `autonomous` only when true
+ROBOTD_API = 61             # the protocol we read robotd's frames as (duck-ipc-proto API_VERSION at the simulator's pin); robotd's hello requires it
 
 
 class UpstreamError(Exception):
@@ -246,7 +247,7 @@ class Proxy:
         self.upstream = Upstream(self.upstream_path, self._on_notification, upstream_timeout_s)
         own_sources, omits_false_autonomous = set(own_sources), False
         try:
-            hello = self.upstream.call("hello", {"client": client_name})
+            hello = self.upstream.call("hello", {"api_version": ROBOTD_API, "client": client_name})
             api = hello.get("api_version") if isinstance(hello, dict) else None
             self.log({"event": "upstream_hello", "client": client_name, "api_version": api,
                       "daemon_version": hello.get("daemon_version") if isinstance(hello, dict) else None})

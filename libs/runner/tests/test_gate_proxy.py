@@ -87,7 +87,11 @@ class FakeRobotd:
             if req["method"] == "hello":
                 with self._lock:
                     self.hellos.append(req.get("params"))
-                if self.hello_api is None:
+                params = req.get("params") or {}
+                if not isinstance(params.get("api_version"), int):
+                    # robotd at the pin: HelloParams has a required api_version (sim_duck 2026-11-28: "missing field `api_version`")
+                    send({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32602, "message": "missing field `api_version`"}})
+                elif self.hello_api is None:
                     send({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32602, "message": "unknown field `client`"}})
                 else:
                     send({"jsonrpc": "2.0", "id": req["id"], "result": {"api_version": self.hello_api, "daemon_version": "0.61.0"}})
@@ -407,7 +411,7 @@ with tempfile.TemporaryDirectory() as tmp:
     p4log = tmp / "gate4.jsonl"
     p4 = Proxy(tmp / "gate4.sock", tmp / "robotd4.sock", log=p4log, own_sources={"extra-name"})
     check("the proxy says hello {client} upstream right after connecting, under its default name",
-          robotd4.hellos == [{"client": "robotics-lab-gate"}] and robotd4.methods() == [], robotd4.hellos)
+          robotd4.hellos == [{"api_version": 61, "client": "robotics-lab-gate"}] and robotd4.methods() == [], robotd4.hellos)
     check("... the name joins own_sources next to --own-source, and a v61 robotd turns on omits_false_autonomous",
           p4.gate.own_sources == {"robotics-lab-gate", "extra-name"} and p4.gate.omits_false_autonomous is True, p4.gate.own_sources)
     hello4 = [e for e in events_of(p4log) if e["event"] == "upstream_hello"]
@@ -432,7 +436,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     robotd5 = FakeRobotd(tmp / "robotd5.sock")
     p5 = Proxy(tmp / "gate5.sock", tmp / "robotd5.sock", client_name="lab-gate-2")
-    check("a --client-name changes the name sent and trusted", robotd5.hellos == [{"client": "lab-gate-2"}] and p5.gate.own_sources == {"lab-gate-2"}, robotd5.hellos)
+    check("a --client-name changes the name sent and trusted", robotd5.hellos == [{"api_version": 61, "client": "lab-gate-2"}] and p5.gate.own_sources == {"lab-gate-2"}, robotd5.hellos)
     p5.stop()
     robotd5.close()
 
