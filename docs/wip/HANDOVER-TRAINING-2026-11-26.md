@@ -9,8 +9,10 @@ status stays in [HANDOVER.md](HANDOVER.md).
 (below), then R7 against the rules. Nothing of the M2b line has reached it: on `avoidance_v2` rules
 23/40, M2a 21/40, M2c 15/40, M2d 10/40, M2b 10/40, M2bw 9/40 (rounds r3 and r4). The current
 experiment splits M2b's two changes against M2a (section 12 of the pre-registration): **M2f**
-(lateral only) is trained and **its evaluation was running in the session that wrote this**;
-**M2e** (rate only) is **training on the DGX**, due about 12:20Z. The pages of the evals catalog
+(lateral only) is trained and **its evaluation was running in the session that wrote this**
+(validation done about 11:30Z, test runs next, result due about 13:05Z);
+**M2e** (rate only) is **training on the DGX**, due about 12:20Z (its evaluation takes about 3 h at
+one simulator run per minute). The pages of the evals catalog
 are under <https://robotics-evals.tail6d0ed4.ts.net/.build/catalog/> (tailnet only; the root
 redirects there).
 
@@ -213,13 +215,46 @@ M2b line to M2a. The operator chose to split M2b's two changes (section 12).
 - **No custom tracking.** Experiments live in the harness's records (`docs/EXPERIMENTS.md`); gaps go
   to the eval harness session as feature asks (sent: lineage, failure metrics on imported runs,
   `import-run` then `round-carry` on a new training). The old run ledger is retired.
-- **Loose ends (2026-11-28):** the stray file `/work/robotics-lab/main/0:` (contains "vx"), no
-  decision yet; the `rl-hostsetup-proof` container (21 GB on the X3), the operator chose delete
-  (A), the homelab does it; the artifact link that did not open was an account mix-up, the
-  operator is bringing the connectors in.
+- **Loose ends, closed 2026-11-28:** the stray file `/work/robotics-lab/main/0:` deleted; the
+  `rl-hostsetup-proof` container removed by the homelab (`docker --context dev rm -v`); the artifact
+  link was an account mix-up, the operator is bringing the connectors in.
+- **No PRs and no extra branches** (the operator, again 2026-11-28): push to main after the gates;
+  GitHub has only `main`. CI runs on pushes to main only.
+- **The scorer and old runs.** The 10 R5/R5b runs were imported without `--scorer-file`, so every
+  comparison with r3 and later prints the different-scorers note. The script is byte-identical
+  (sha256 prefix 6cb0fa5bfafe at all four commits), so their numbers stand. eval-harness 0.9.0
+  will not attach a scorer file to an imported run (the owner's decision, 2026-11-29); making them
+  one scorer means re-importing them, which is the operator's call, and the eval harness session
+  must check the V8 path first. Recommended and current: leave them.
+- **eval-harness 0.9.0** (branch 090, not released) brings: V20 accepting a hypothesis before the
+  first run (until then: import the first run, then set `hypothesis.measure`), `parent: {system,
+  change}` on systems and `evh lineage`, `evh chart progression` (an arm out on a limit drawn
+  crossed), `metrics-add` for descriptive metrics on frozen runs. Adopt each when it ships.
+- **`evh import-run`'s default run id is per second**: a second import in the same second fails
+  `would-overwrite`; pass `--run-id`.
+- **The mission-control worktree's upstream is `origin/main`** (its own remote branch was deleted).
 - **Unverified in training**: the sensor mount pitch (Pollen's level vs NVIDIA's 20 degrees down),
   prop heights, the guard-intervention weight (-2), lambda at 10 Hz, `command_rate`'s 5x cost at
   10 Hz.
+
+## Beside the arc: RFC-0032, robot abilities (2026-11-28)
+
+From a gap analysis of Pollen's microduck stack against the lab
+([MICRODUCK-GAP-ANALYSIS](MICRODUCK-GAP-ANALYSIS.md)), [RFC-0032](../rfc/RFC-0032-robot-abilities.md)
+was accepted with all six questions as recommended: a generic model (facts, control source,
+actions, artefacts and slots, approvals, the robot record), specialised per robot.
+
+- **Phase 1 is on main** (21cf068, fe72cf3; CI green): the gate reads robotd's fields as Pollen
+  sends them and says hello with `api_version: 61` and its name, so the someone-else-drives watch
+  judges `autonomous`, `move.applied` and (once someone moves) `move.source`; Mission Control has
+  facts, a read-only action catalogue and "Driven by", and a goal run records the facts. `make
+  sim-duck` passed on 21cf068 with no false someone-else-drives; after fe72cf3 a `--only point`
+  run showed `autonomous` watched.
+- **Not verified:** the duck's facts and actions against a live robotd's replies (stub shapes from
+  duck-ipc-proto only); NXT facts against a real brick; Pollen's emotions and sounds are not in
+  `robot.skills`, so not in the catalogue.
+- **Next, phase 2:** running actions through the gate, with the NXT's `fire` moved under Mission
+  Control (checked at the brick by the operator). Not started.
 
 ## Sessions and people
 
