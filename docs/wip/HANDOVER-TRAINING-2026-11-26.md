@@ -1,15 +1,36 @@
 # Handover: the learning arc, 2026-11-26
 
-For the next session, starting from scratch. Written 2026-11-26, last updated 2026-11-28 morning.
+For the next session, starting from scratch. Written 2026-11-26, last updated 2026-11-29.
 This page says where the arc stands, what is still running, what comes next in order, and the rules
 that held. Anything marked **in flight** was running when it was written. The living project
 status stays in [HANDOVER.md](HANDOVER.md).
 
-**Where it stands (2026-11-28):** the operator's goal is M2b at least at M2a's level (below). M2c
-(M2b trained longer) and M2bw (M2b plus walls) are trained and being evaluated as harness round r3;
-M2d (M2c plus walls) is training on the DGX, due about 17:54Z, its log, copy and prod swap on X3
-timers (`/work/microduck-nav-runs/m2d/STATUS`). Results are in the evals catalog,
-<https://robotics-evals.tail6d0ed4.ts.net> (tailnet only).
+**Where it stands (2026-11-29, about 10:30Z):** the operator's goal is M2b at least at M2a's level
+(below), then R7 against the rules. Nothing of the M2b line has reached it: on `avoidance_v2` rules
+23/40, M2a 21/40, M2c 15/40, M2d 10/40, M2b 10/40, M2bw 9/40 (rounds r3 and r4). The current
+experiment splits M2b's two changes against M2a (section 12 of the pre-registration): **M2f**
+(lateral only) is trained and **its evaluation was running in the session that wrote this**;
+**M2e** (rate only) is **training on the DGX**, due about 12:20Z. The pages of the evals catalog
+are under <https://robotics-evals.tail6d0ed4.ts.net/.build/catalog/> (tailnet only; the root
+redirects there).
+
+**Pick up here, first (in flight when the session was cleared):**
+
+1. **M2f's evaluation.** A subagent of the cleared session was running it and stopped with the
+   session. Check what it left: `git -C /work/robotics-evals log --oneline -5` (section 12's "M2f
+   candidates", selection, `m2f` system, imports) and `/work/microduck-nav-runs/r5e/` (its scripts
+   and logs). Make sure no simulator job is left (`pgrep -a -f lab-challenge`, the sim-run
+   preflight's lock line) before starting again; resume from the last pushed step, by section 11's
+   recipe (robotics-lab 8560dba in a fresh worktree, the scorer of robotics-lab main with
+   `--scorer-file`, never open or close a round).
+2. **M2e.** The homelab session runs it (`Mjlab-Nav-10Hz-MicroDuck`, microduck-nav 0b0f89b, 400
+   iterations, save every 50); an X3 unit `m2e-end` saves its log, copies it to
+   `/work/microduck-nav-runs/m2e/`, checks the copy and swaps the DGX to prod; backstop 23:15Z.
+   The homelab messages the session named **robotics lab**; a new session should tell the homelab
+   its own name. Then evaluate M2e exactly as M2f.
+3. **Round r4 is open** (M2d carried in); **r5** (M2e, M2f, with `rules_v1`, `m2a_b`, `m2b_b`
+   carried) opens only after the operator closes r4. Closing and promoting are the operator's.
+   Act in evh as `EVH_ACTOR=agent:claude EVH_FOR=person:marko`, never as a person.
 
 ## The arc in one paragraph
 
@@ -118,10 +139,15 @@ M2b's per seed, and `docs/M2D.md` lists the complete difference. The lineage:
 | --- | --- | --- | --- |
 | M2a | (NVIDIA's recipe) | | R5, R5b evaluated |
 | M2b | M2a | 10 Hz policy, no sidestep | R5, R5b evaluated |
-| M2c | M2b | 1500 iterations instead of 400 (8399be8) | trained 2026-11-27; r3 evaluation running |
-| M2bw | M2b | four room walls round every scene, 400 iterations (32ac389) | trained 2026-11-27; r3 evaluation running |
-| M2d | M2c | the same four walls, 1500 iterations (32ac389) | training 2026-11-28 |
+| M2c | M2b | 1500 iterations instead of 400 (8399be8) | r3: `model_200`, v2 15/40, 1 collision, v1 25/30 |
+| M2bw | M2b | four room walls round every scene, 400 iterations (32ac389) | r3: `model_200`, v2 9/40, 0 collisions, v1 23/30 |
+| M2d | M2c | the same four walls, 1500 iterations (32ac389) | r4 (open): `model_1499`, v2 10/40, 3 collisions, v1 22/30 |
+| M2e | M2a | the rate only: 10 Hz, lateral kept (0b0f89b) | training 2026-11-29 |
+| M2f | M2a | the lateral only: none, at 50 Hz (0b0f89b) | trained 2026-11-29; evaluation in progress |
 | R7 | (later) | our challenge pool and the guards in training | parked until the goal is met |
+
+M2a, M2e, M2f and M2b make a 2x2 (rate by lateral); `tests/test_m2ef_one_change.py` proves each new
+task's one change by a field-by-field config diff and bit-identical draws.
 
 Doors and joined rooms are not a separate M2e: R7 and R7d bring them; reconsider only if M2d still
 fails the two door families on v2.
@@ -134,31 +160,34 @@ closed by the operator's decision, nothing promoted); v2's collisions limit set 
 2026-11-27); M2c and M2bw trained. R5b's result: M2a 21/40 on v2 (not significantly below rules),
 30/30 on v1, but 2 collisions; M2b 10/40, 15/30, significantly worse. Record in section 9.
 
-1. **Read round r3** (M2c and M2bw, pre-registered in section 10 with candidates M2c
-   200/300/1499 and M2bw 100/200/399): the agent writes the selections and the result to section
-   10 and leaves r3 **open**; closing it is the operator's. Read each against M2b (`m2b_b`) and
-   against rules.
-2. **M2d** lands about 18:00Z (`/work/microduck-nav-runs/m2d/`, log saved first): candidates by
-   the same rule, written to the pre-registration before any run, then round r4 the same way.
-3. **Decide the next experiment** from r3 and r4 against the goal: is M2b's line at M2a's level?
-   If yes, R7; if not, the next single change.
-4. **Failure metrics in the scorer: done 2026-11-28.** `batch_scores.py` writes `stand_still`
+Done 2026-11-28 and 29: r3 (M2c, M2bw; section 10) and r4 (M2d; section 11) evaluated; r3
+closed by the operator, nothing promoted; r4 open. Neither longer training nor walls brought the
+M2b line to M2a. The operator chose to split M2b's two changes (section 12).
+
+1. **Finish R5e** (M2e and M2f; the "Pick up here" list at the top), then read section 12's
+   factors: the rate's effect (M2e against `m2a_b`) and the lateral's (M2f against `m2a_b`).
+2. **Decide the next experiment** with the operator. **The target stays M2a's level first** (the
+   operator, 2026-11-29, confirming 2026-11-27), then R7 against the rules (23/40, 0 collisions).
+   The proposal: R5e picks the deployment settings (keep the change that costs nothing, drop the
+   one that costs); if both factors cost, look at the navigator side (asking the model at 50 Hz)
+   before more training.
+3. **Failure metrics in the scorer: done 2026-11-28.** `batch_scores.py` writes `stand_still`
    (never 0.10 m from the start) and `pivot_fail` (a pure-turn request held 30 ticks that turned
    under 0.2 rad) per item; import them with `--metric-kind <name>=descriptive`. They apply from
    M2d's import (r4) on; r3 keeps the scorer it started with, and runs already imported cannot
    get them (gap 2). On R5's folders: rules v2 1 and 0; M2a test 11 and 14, M2b test 14 and 16;
    after the fix (R5b) M2a 1 and 0, M2b 6 and 0.
-5. **R7a + R7b**: parked until the goal is met; the request is ready (microduck-nav 4248b0e, the
+4. **R7a + R7b**: parked until the goal is met; the request is ready (microduck-nav 4248b0e, the
    pool's gz sha256 `0b23ce53...`).
-6. **R7c**: mine the R5 rules and learned failures on v2 into training scenarios (`lab-scenarios
+5. **R7c**: mine the R5 rules and learned failures on v2 into training scenarios (`lab-scenarios
    mine`, excluding v1, v2 and val).
-7. **R7d** (Pollen's apartment as a static scene, about 1-2 weeks) and **R7e** (teacher and
+6. **R7d** (Pollen's apartment as a static scene, about 1-2 weeks) and **R7e** (teacher and
    student), after R7a/b.
-8. **The MVP 1 close-out**: done except steps 6 (NXT at the brick) and 7 (staging), which wait for
+7. **The MVP 1 close-out**: done except steps 6 (NXT at the brick) and 7 (staging), which wait for
    hardware and the X3 window. Done 2026-11-26: the README and docs pass with screenshots, user
    guides for every app (`docs/guides/`), the MIT licence, the GitHub description and topics, the
    RFC-0024 review's recommendation 5 (RFC-0018 §6.1). The name stays `robotics-lab` for now.
-9. **E5, after the close-out** (the operator, 2026-11-26): the blog post (M2a vs rules vs M2b vs
+8. **E5, after the close-out** (the operator, 2026-11-26): the blog post (M2a vs rules vs M2b vs
    R7 on our duck) and public Hugging Face datasets (`avoidance_v1`, `v2` as
    `robotics-avoidance-v1/-v2`).
 
