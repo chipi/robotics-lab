@@ -18,8 +18,17 @@ redirects there).
 
 **Pick up here, first (in flight when the session was cleared):**
 
-1. **M2f's evaluation.** A subagent of the cleared session was running it and stopped with the
-   session. Check what it left: `git -C /work/robotics-evals log --oneline -5` (section 12's "M2f
+1. **M2f's evaluation, stopped at 11:45Z on the operator's call to clear.** Done and pushed:
+   candidates, probe, validation (99 runs) and the selection, **`model_399`, 22 of 33**
+   (robotics-evals 05508d7). Committed but **not pushed**: robotics-evals a5abb49, the `m2f`
+   model, deployment and system (V20 fails until a run is imported; push it with the import).
+   Not done: the test runs; `/work/microduck-nav-runs/r5e/m2f/test/v2/` holds 2 runs from the
+   interrupted batch: move them to `r5e/interrupted/` and run v2 (40) and v1 (30) from the start.
+   The 8560dba worktree and the scratch installation are in the old session's scratchpad
+   (`/tmp/claude-1000/-work-robotics-lab-main/4fb24ee1-5b25-44ab-9cf9-02449c10e291/scratchpad/`:
+   `wt-r5e`, `installation-r5e.json`, `data-r5e`, `state-r5e`); reuse them or make fresh ones.
+   No simulator job was left; the lock is free (the simulator itself is up, as every run leaves
+   it). Check what it left: `git -C /work/robotics-evals log --oneline -5` (section 12's "M2f
    candidates", selection, `m2f` system, imports) and `/work/microduck-nav-runs/r5e/` (its scripts
    and logs). Make sure no simulator job is left (`pgrep -a -f lab-challenge`, the sim-run
    preflight's lock line) before starting again; resume from the last pushed step, by section 11's
