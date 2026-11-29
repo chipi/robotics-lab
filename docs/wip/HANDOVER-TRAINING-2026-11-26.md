@@ -207,6 +207,10 @@ they got, as a better baseline around our stack. **What we found first:**
    the adoption gate, not the avoidance measure: most of its failures are the navigator's refusals,
    which a local controller cannot undo.
 
+**After every step (the operator, 2026-11-29):** the session reviews the step's findings itself,
+then asks the advisor (Fable 5.1) for a second review, and brings both to the operator before the
+next step starts.
+
 **The steps, in order (one change each; each step's result decides the next):**
 
 1. **Evaluate M2e** (section 12 of the pre-registration; simulator, about 3 h). Closes the 2x2:
