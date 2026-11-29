@@ -57,8 +57,10 @@ in order".
 | U26 the sweep | built: no literal colour outside `tokens.css`, the old token names gone and banned, the Layout menu and the palette's opening moved into `libs/web`, the round-4 screenshots in `look-and-feel/round4/after/`; review round 4 answered 2026-11-26 (all A; LOOK-AND-FEEL-PLAN) |
 
 The live plan to MVP 2 is the
-[Road to MVP 2](https://claude.ai/artifact/PaDG8VzAWASixHKoRgdGW9) tracker: one row per item
-in its database (collection `items`), updated with ArtifactData as each item changes status.
+[Road to MVP 2](https://claude.ai/artifact/PJoaPL9G1CRVsQJo7vBqGh) tracker: one row per item
+in its database (collection `items`), updated with ArtifactData as each item changes status. It is
+a copy made 2026-11-29: the first (`PaDG8VzAWASixHKoRgdGW9`) is shared from another organization,
+and its rows cannot be read or written from Claude Code.
 
 Next: step 5 (the close-out), then 6 and 7. Round 3's answers, the timeline redesign, the audit's
 tests and CI fixes and U26 (the sweep) are all built; **review round 4** (final) is answered:
