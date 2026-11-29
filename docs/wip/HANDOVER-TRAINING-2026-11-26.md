@@ -16,7 +16,16 @@ one simulator run per minute). The pages of the evals catalog
 are under <https://robotics-evals.tail6d0ed4.ts.net/.build/catalog/> (tailnet only; the root
 redirects there).
 
-**Pick up here, first (in flight when the session was cleared):**
+**Update, 2026-11-29 evening (session robotics lab):** M2f evaluated (v2 14/40, 2 collisions; v1
+29/30; section 12 of the pre-registration, robotics-evals 187b0a7, 95dd277); r4 closed by the
+operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e trained (copied to
+`/work/microduck-nav-runs/m2e/`, candidates `model_100`, `model_200`, `model_399` pre-registered).
+**The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
+items 1-3 that follow are done (kept for the record).
+
+**Pick up here (now):** step 1 of the plan below, M2e's probe, validation and test.
+
+**Pick up here, first (in flight when the session was cleared, morning; done since):**
 
 1. **M2f's evaluation, stopped at 11:45Z on the operator's call to clear.** Done and pushed:
    candidates, probe, validation (99 runs) and the selection, **`model_399`, 22 of 33**
@@ -153,8 +162,8 @@ M2b's per seed, and `docs/M2D.md` lists the complete difference. The lineage:
 | M2c | M2b | 1500 iterations instead of 400 (8399be8) | r3: `model_200`, v2 15/40, 1 collision, v1 25/30 |
 | M2bw | M2b | four room walls round every scene, 400 iterations (32ac389) | r3: `model_200`, v2 9/40, 0 collisions, v1 23/30 |
 | M2d | M2c | the same four walls, 1500 iterations (32ac389) | r4 (open): `model_1499`, v2 10/40, 3 collisions, v1 22/30 |
-| M2e | M2a | the rate only: 10 Hz, lateral kept (0b0f89b) | training 2026-11-29 |
-| M2f | M2a | the lateral only: none, at 50 Hz (0b0f89b) | trained 2026-11-29; evaluation in progress |
+| M2e | M2a | the rate only: 10 Hz, lateral kept (0b0f89b) | trained 2026-11-29; candidates `model_100`, `model_200`, `model_399`; evaluation next (r5) |
+| M2f | M2a | the lateral only: none, at 50 Hz (0b0f89b) | r5 (open): `model_399`, v2 14/40, 2 collisions, v1 29/30 |
 | R7 | (later) | our challenge pool and the guards in training | parked until the goal is met |
 
 M2a, M2e, M2f and M2b make a 2x2 (rate by lateral); `tests/test_m2ef_one_change.py` proves each new
@@ -163,7 +172,63 @@ task's one change by a field-by-field config diff and bit-identical draws.
 Doors and joined rooms are not a separate M2e: R7 and R7d bring them; reconsider only if M2d still
 fails the two door families on v2.
 
-## Next, in order
+## The plan from 2026-11-29 evening (agreed with the operator; reviewed by the advisor)
+
+**The operator's question:** align our training with NVIDIA's and see whether we can repeat what
+they got, as a better baseline around our stack. **What we found first:**
+
+- NVIDIA published no evaluation numbers (the article, fetched 2026-11-29: training commands only,
+  16,384 envs x 1,500 iterations or 4,096 x 3,000 in about 6 h). "Repeat what they got" can only
+  mean their recipe, measured by us.
+- M2a has never run as trained: `learned.py` asks the model once per 0.1 s navigator tick, not
+  every 0.02 s, and returns `Twist(vx, vyaw)`; `duck_walk.py:45` sends `"vy": 0.0`. `ResidualCommand`
+  also shrinks vx to make room for a lateral that is then dropped (up to about 7 %).
+- **Retracted claims** (the session's, corrected by the advisor): (1) "longer training first" was
+  the cheapest change, not the best-supported one (M2c +5 over M2b, not significant; M2a's training
+  collisions rose after about 500 iterations; selection picked early checkpoints). (2) "Our level
+  sensor mount is the root of R5's depth defect": false. Training and the navigator share Pollen's
+  MJCF and the walking pose pitches the sensor down (training's bottom row 74-87 % valid at
+  0.14-0.35 m, `r5/standstill-diagnosis.md:80-81`); R5's defect was the unapplied far-floor
+  dropout. A 20 deg retilt is a fidelity item, not a fix.
+- The 2x2 so far says training at 10 Hz is what costs: `m2a_b` (deployed mismatched) 21/40 beats
+  `m2f` 14/40 (p 0.064), and the one deploy-matched arm, `m2b_b`, is the worst (10/40, v1 15/30).
+
+**How we measure (agreed):**
+
+1. **The recipe bar, the controller alone**, in microduck-nav's training scenes: deterministic
+   replay, 500+ episodes per checkpoint; goals reached, collisions, stand-stills, and the share of
+   ticks whose command is under the walker's floor (Pollen's walker gives about 46 % of the ask and
+   nothing under 0.2 m/s). Paired against a **zero-residual arm with the navigator's guards**
+   (microduck-nav `action.py:54` has them): a rules proxy in training scenes that separates
+   avoidance from planning. Not a reproduction of NVIDIA (no numbers exist): our bar for their recipe.
+2. **The adoption gate, our stack:** `avoidance_v2` and `avoidance_v1` as now (bar: rules 23/40,
+   0 collisions; v1 30/30), for the winner only, with **3 repeats** (one run per item cannot detect
+   less than about 0.25 in success, and the same seed gives different outcomes run to run). v2 is
+   the adoption gate, not the avoidance measure: most of its failures are the navigator's refusals,
+   which a local controller cannot undo.
+
+**The steps, in order (one change each; each step's result decides the next):**
+
+1. **Evaluate M2e** (section 12 of the pre-registration; simulator, about 3 h). Closes the 2x2:
+   the rate's effect with the lateral command.
+2. **The recipe-bar harness** in microduck-nav (about half a day; DGX or CPU minutes per run):
+   M2a, M2e and M2f checkpoints against the zero-residual + guards arm, 500+ episodes; plus the
+   **deploy-mimic replay** of the same M2a checkpoint (action held for 5 steps, lateral 0, history
+   spacing kept at 0.02 s) against its native replay. The gap is the whole cost of our deployment.
+3. **Measure the `tof` site's pitch while walking**, in both simulators (about an hour). Settles
+   whether the tilt has any content.
+4. **Only if step 2 shows a large deployment gap:** a 50 Hz inner loop with `vy` in the navigator,
+   guards at the same rate (a day or more). First verify that `robotd` passes `vy` through (Pollen's
+   walker was trained with `lin_vel_y` in +-0.3) and its state stream's rate.
+5. **The adoption gate** (v2, v1, 3 repeats) for the winner only.
+6. **NVIDIA's own Isaac Lab code on the DGX**, last, with the operator's go on the new dependency.
+   It tells whether our port matches their code, not whether our policy is as good (their walker is
+   not Pollen's).
+
+**Stopped until step 2 exists:** more wall arms (M2d style), longer training, and new 33-run
+selections.
+
+## Next, in order (before 2026-11-29 evening; steps 1-2 are replaced by the plan above)
 
 Done since R5: the deployment fix (afa5fab) and R5b; eval-harness 0.8.2; the experiments moved
 onto the harness (models, systems with hypotheses, rounds r1 = R5 and r2 = R5b on both goals,
