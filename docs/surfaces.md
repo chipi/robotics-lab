@@ -14,12 +14,12 @@ The piece and layer of each view are an assignment, not a fact read from the cod
 
 | Surface | Job ([ADR-0025](adr/ADR-0025-three-surfaces.md)) | Code | PRD | UX spec | Contract | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mission Control (page) | Operate: robots, goals, sites, profiles, calibration, STOP | `apps/mission-control/src/mission_control/web/` | none yet (PRD-002 planned) | none | [`apps/mission-control/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) | [Mission Control](guides/mission-control.md) |
+| Mission Control (page) | Operate: robots, goals, sites, profiles, calibration, STOP | `apps/mission-control/src/mission_control/web/` | [PRD-002](prd/PRD-002-mission-control.md) | none | [`apps/mission-control/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) | [Mission Control](guides/mission-control.md) |
 | Mission Control (MCP) | The same API for an agent, simulator by default, no fire | `mission_control/mcp_server.py` (42 tools) | with PRD-002 | n/a | the same, "MCP" | none |
-| The Observatory (page) | Explain: every run, live or past | `apps/observatory/web/` (`shell/`, `three/`, `deck/`) | [PRD-001](prd/PRD-001-miniview.md) (as miniview; PRD-003 planned) | [UXS-001](uxs/UXS-001-miniview.md) | [`apps/observatory/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) | [The Observatory](guides/observatory.md) |
+| The Observatory (page) | Explain: every run, live or past | `apps/observatory/web/` (`shell/`, `three/`, `deck/`) | [PRD-003](prd/PRD-003-observatory.md) ([PRD-001](prd/PRD-001-miniview.md) for the miniview) | [UXS-001](uxs/UXS-001-miniview.md) | [`apps/observatory/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) | [The Observatory](guides/observatory.md) |
 | The Observatory (MCP) | Read runs, scenes and robots for an agent | `observatory/mcp_server.py` (12 tools, read only) | with PRD-003 | n/a | the same | none |
 | nxt-web | The NXT's own playground: drive, sensors, programs, setup | `apps/nxt-web/src/nxt_lab/` | none | none | none | [nxt-web](guides/nxt-web.md) |
-| The command line | Runners, the gate, measurements, run tools | `libs/runner`, `libs/simhost`, `robots/duck`, the apps' CLIs | none (PRD-004 and PRD-005 planned) | n/a | [`libs/runner/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/libs/runner/CONTRACT.md) (navigator) | [Command line](guides/command-line.md) |
+| The command line | Runners, the gate, measurements, run tools | `libs/runner`, `libs/simhost`, `robots/duck`, the apps' CLIs | [PRD-004](prd/PRD-004-robot-integration.md), [PRD-005](prd/PRD-005-training-and-evaluation.md) | n/a | [`libs/runner/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/libs/runner/CONTRACT.md) (navigator) | [Command line](guides/command-line.md) |
 | The operator's observability stack | Keep the long term: health and telemetry | `mission_control/telemetry.py` (to the homelab's stack) | none | none | the homelab's | none |
 
 Layers: SEN sensing, LOC localisation and mapping, PLAN planning and behaviour, CTRL local
@@ -134,9 +134,9 @@ Defined in RFC-0001 and RFC-0014 §3.7; `fire` moves under Mission Control by RF
 
 ## What the map shows
 
-- **Mission Control, nxt-web and the command line have no PRD and no UX spec**; the Observatory's
-  are written for its miniview days. The per-surface PRDs (Mission Control, the Observatory,
-  robot integration, training and evaluation) fill this.
+- **nxt-web has no PRD; Mission Control, nxt-web and the command line have no UX spec**, and the
+  Observatory's (UXS-001) is written for its miniview days. PRD-002 to PRD-005 (2026-11-30) cover
+  the other surfaces; their follow-ups name the UX specs to write before a changed screen.
 - **nxt-web has no contract file**, and neither do `libs/gate`, `libs/missions`, `libs/runfile`
   and `libs/simhost` outside what the three contracts cover.
 - **Approved, not built:** Mission Control's Layers tab with providers, health and hand-over shares

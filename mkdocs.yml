@@ -120,6 +120,10 @@ nav:
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md
+    - PRD-002 — Mission Control: prd/PRD-002-mission-control.md
+    - PRD-003 — The Observatory: prd/PRD-003-observatory.md
+    - PRD-004 — Robot integration: prd/PRD-004-robot-integration.md
+    - PRD-005 — Training and evaluation: prd/PRD-005-training-and-evaluation.md
   - UX specs (UXS):
     - Overview: uxs/README.md
     - UXS-001 — The Observatory (was miniview): uxs/UXS-001-miniview.md
