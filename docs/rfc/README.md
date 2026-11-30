@@ -4,8 +4,9 @@ Proposals that need a "should we?" review before becoming decisions.
 
 Distinct from `docs/adr/` (architecture decisions that have been *accepted*). An RFC moves to:
 
-- an ADR if accepted (structural decision);
-- a decision-log entry if accepted at operational level;
+- if accepted: rows of [the decision inventory](../adr/INVENTORY.md), and an architecture ADR
+  when a decision shapes the whole platform or a design-record ADR when a part's decision must stay
+  findable ([How we decide and document](../process.md));
 - deletion if rejected (with a brief rationale in the closing commit).
 
 ## Format
@@ -14,7 +15,8 @@ Distinct from `docs/adr/` (architecture decisions that have been *accepted*). An
 
 Required sections:
 
-- **Status** (Proposed / Under review / Accepted → ADR-NNNN / Rejected)
+- **Status** (Proposed / Under review / Accepted / Parked / Built / Rejected; revisions after
+  acceptance named and dated)
 - **Motivation** — what problem we're trying to solve
 - **Proposal** — what we're suggesting
 - **Open questions** — what's not yet resolved

@@ -25,7 +25,9 @@ true, and the timeline of every stream](assets/screenshots/observatory-3d-dark-1
 
 - **Using the apps:** [User guides](guides/index.md) for Mission Control, the Observatory, the NXT
   web app and the command line.
-- **How the pieces fit:** [How the platform fits together](architecture.md).
+- **How the pieces fit:** [How the platform fits together](architecture.md); which screen uses
+  which piece and which documents cover it: [the surface map](surfaces.md).
+- **How we decide and document:** [PRD, UXS, RFC, ADR and the inventory](process.md).
 - **Where do things stand?** [The handover](wip/HANDOVER.md);
   [the learning arc's handover](wip/HANDOVER-TRAINING-2026-11-26.md);
   [the phase 5 plan](wip/PHASE5-NEXT-PLAN.md) has the items and the wrap-up order;

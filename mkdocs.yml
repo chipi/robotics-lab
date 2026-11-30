@@ -70,6 +70,8 @@ markdown_extensions:
 nav:
   - Home: index.md
   - How it fits together: architecture.md
+  - The surface map: surfaces.md
+  - How we decide and document: process.md
   - User guides:
     - Overview: guides/index.md
     - Mission Control: guides/mission-control.md
