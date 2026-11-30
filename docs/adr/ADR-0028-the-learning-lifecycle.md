@@ -57,9 +57,10 @@ one sensor. The DGX is the homelab's, shared with production.
 
 ## Built
 
-Partly: model checksums and `learned@<sha8>`, the braking and the anomaly, the recipe-bar harness
+Partly: model checksums and `learned@<sha8>`, the braking, the recipe-bar harness
 (microduck-nav), the evaluation harness (robotics-evals), the challenge refusal of a real learned
-controller. Not built: `libs/learning`, the request ledger, the promotion record, the Learning
+controller. Not built: the failure as an anomaly (`anomaly.py` has no kind for it),
+`libs/learning`, the request ledger, the promotion record, the Learning
 view, the robot-and-layer check, the refusal at profile save.
 
 ## Inventory
