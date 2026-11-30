@@ -1,7 +1,17 @@
 # RFC-0032: Robot abilities, a generic model for what a robot can do and who drives it
 
 **Status:** Accepted (the operator, 2026-11-28: all six questions of section 8 as recommended).
-Nothing here is built.
+Built since: the read routes `GET /robots/{id}/facts` and `GET /robots/{id}/actions`
+(`apps/mission-control/src/mission_control/api.py:153,160`) and the gate's control-source checks;
+not built: the actions POST route, approvals, the record, `fire` under Mission Control.
+
+**Amended 2026-11-30 by [RFC-0025](RFC-0025-mvp1-to-mvp2.md) revision L1 (section 3.12), the
+operator's decision:** the profile's plugins are grouped by the six layers of the navigation stack,
+each with a provider, `ours` or `robot`; the profile's `plugins` block becomes `layers`, and
+Mission Control's Modules tab becomes Layers. Read this RFC's "Modules" and "the four plugins" as
+"Layers" and "the profile's layers" (five plugin kinds exist today); "slot" in the plugin sense as
+"layer". Pollen's behaviour "slots" in this RFC are Pollen's word for their own
+thing and stay.
 **Date:** 2026-11-28
 **Builds on:** [RFC-0002](RFC-0002-robot-brain.md) §3.6 (someone else drives: stop and report),
 [RFC-0003](RFC-0003-robot-interface.md) §2.1 (`robot.do {skill}`),

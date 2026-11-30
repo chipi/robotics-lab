@@ -17,6 +17,17 @@ locomotion, error budget, localisation gate and look numbers from the profile
 (`duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`), loaded by the names the profile gives;
 the navigator calls them, and a run's `calibration` event records the profile and plugin
 versions. What is left in code is listed in KNOWN-ISSUES K32. Steps 4 and 5: not started.
+**Amended 2026-11-30 by [RFC-0025](RFC-0025-mvp1-to-mvp2.md) revision L1 (section 3.12), the
+operator's decision:** the plugins are grouped by the layer of the navigation stack they fill.
+Six layers, the same for every robot: sensing (this RFC's range sensing and looking), localisation
+and mapping (localisation and map), planning and behaviour (the shared navigator: never a robot's
+plugin, as section 2 says), local control (RFC-0025 section 3.7's local controller), safety
+(cross-cutting, declared entry by entry) and locomotion. Each layer has a provider, `ours` or
+`robot` (the robot's own stack through its connector). The profile's `plugins` block becomes
+`layers`, a plugin's settings move under it, and Mission Control's Modules tab becomes Layers
+(RFC-0025 section 6, step 2, which migrates every stored profile; no profile is read in two
+shapes). "Plugin" keeps this RFC's meaning; the views of section 5 show plugins by layer. Where
+this RFC's text below says "the profile's plugins", read "the profile's layers".
 **Builds on:** [RFC-0011](RFC-0011-robot-models.md) (a description per robot),
 [RFC-0012](RFC-0012-look-far.md) §2.3 (each robot supplies its own numbers; the policy holds none),
 [RFC-0014](RFC-0014-mission-control.md) §3.3 (robot files, capabilities as data),

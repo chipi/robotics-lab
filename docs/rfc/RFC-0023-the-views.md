@@ -9,6 +9,13 @@ are the plan's phase 5 ([EXECUTION-PLAN](../wip/EXECUTION-PLAN.md)), RFC-0019's 
 RFC-0020's robot page, RFC-0014's control panel and the map of the platform
 ([How the platform fits together](../architecture.md)).
 
+**Amended 2026-11-30 by [RFC-0025](RFC-0025-mvp1-to-mvp2.md) revision L1 (section 3.12), the
+operator's decision:** the profile's plugins are grouped by the six layers of the navigation stack,
+each with a provider, `ours` or `robot`; the profile's `plugins` block becomes `layers`, and
+Mission Control's Modules tab becomes Layers. Read this RFC's "Modules" and "the four plugins" as
+"Layers" and "the profile's layers" (five plugin kinds exist today); "slot" in the plugin sense as
+"layer".
+
 ## 1. What phase 5 is for
 
 The platform runs a robot end to end today: a profile and plugins, a host, a navigator behind a
