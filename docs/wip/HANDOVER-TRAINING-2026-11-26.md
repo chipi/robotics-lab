@@ -23,7 +23,26 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 **The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
 items 1-3 that follow are done (kept for the record).
 
-**Pick up here (now, 2026-11-30 night):** the two short GPU runs are done (robotics-evals 1866f88,
+**Pick up here (now, 2026-12-01 morning, the operator's DGX window):** step 2b is prepared and
+nothing of it has run. Pre-registration section 14 (robotics-evals e1fec57, reviewed by the advisor,
+its corrections folded in) waits for the operator's go and one choice (a second evaluation seed, +35
+min). microduck-nav c194c75: task `Mjlab-Nav-10Hz-Long-MicroDuck` (M2g = M2e with 60 s training
+episodes; `tests/test_m2g_one_change.py`), plan `step2b_parent`; the full suite passed before the
+last edits (303 passed) and the covering files after them (19 passed). Training preflight: every
+check passes but the window (run at night). The requests, in order, one DGX job at a time:
+
+1. Training: project microduck-nav, commit c194c75c3a72fd2f06a0fb6b5376e4545a6c1040, entry `train`,
+   task `Mjlab-Nav-10Hz-Long-MicroDuck`, `--env.scene.num-envs 4096`, args `--agent.max-iterations
+   400 --agent.save-interval 50 --agent.logger tensorboard`, max runtime 210m (M2e took 2 h 28 min);
+   copy to `/work/microduck-nav-runs/m2g/` with the docker log and STATUS.
+2. Evaluation: entry `bar-batch`, task `step2b_parent` (5 arms, about 25 min), same commit, max
+   runtime 45m, with `checkout-status.txt` and `checkout-diff.patch`; copy to
+   `/work/microduck-nav-runs/bar/step2b_parent/`.
+3. After training: `checkpoint_report.py` on M2g, then plan `step2b_m2g` (g100, g200, g399 with the
+   copies' sha256), committed, then its evaluation (about 15 min), then section 14's readings, the
+   advisor, the operator.
+
+**Earlier (2026-11-30 night):** the two short GPU runs are done (robotics-evals 1866f88,
 section 13 "Before step 2b"; microduck-nav 1d7b032 the `stand` policy, 28b3d1a the `dirty` fix).
 The stand control stands in 2008 of 2048 (reached 0) and replaces the brake as the stand control;
 env 513 walks 12 m under exact zero from its first step, so randomisation is the surviving drift
