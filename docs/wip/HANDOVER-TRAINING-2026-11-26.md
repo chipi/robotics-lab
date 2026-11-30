@@ -23,7 +23,24 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 **The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
 items 1-3 that follow are done (kept for the record).
 
-**Pick up here (now):** step 1 is done (M2e: v2 13/40, 0 collisions; v1 22/30; the reviews are in
+**Pick up here (now, 2026-11-30 evening):** step 2 ran on the DGX's GPU and its result is written
+(robotics-evals 0aee158 and 6dfa07d, pre-registration section 13 "Step 2 result"; microduck-nav
+d89d3e6 adds a per-step `trace` to the harness). In short: C1a and C3 against the prediction (C3
+reversed on `reached`), C1b and C6 as predicted, C2a/C2b/C4 nulls within run-to-run noise; longer
+training helps M2e, not M2a; the dominant failure is sub-floor commands along the route. Two findings
+about the harness: **the brake control's miss is Pollen's walker walking under an exact zero command**
+in about 13 of 2048 environments (traced; cause likely the per-environment randomisation, unchecked),
+and **the GPU is not deterministic** (28 of 2048 environments differ between two runs of one arm).
+The 22 "rerun" files in `bar/step2-rerun/` are copies (the plan resumed), not a rerun. Before step 2b:
+the advisor's second look at the write-up, then the operator. Step 2b (agreed shape): longer training
+episodes first, the floored request second, and both leave the sub-floor command cause open. The
+smoke gate (`lr-smoke-gate`) must size its thresholds above the 1.4 % run-to-run noise. Beside the
+arc the same day: RFC-0025 revision L1 (the layers), ADR-0022 to ADR-0028, the decision inventory,
+`docs/process.md`, `docs/surfaces.md` (pushed), and PRD-002 to PRD-005 drafted (uncommitted, under
+review).
+
+**Pick up here (2026-11-30 morning, done since):** step 1 is done (M2e: v2 13/40, 0
+collisions; v1 22/30; the reviews are in
 the pre-registration's section 12 addendum). Step 2, the recipe-bar harness, is built and pushed
 (microduck-nav 03f6d69, `docs/BAR.md`; 265 tests pass) and pre-registered (robotics-evals bc816fd,
 section 13). The 2026-11-30 finding that shaped it: at the training's 20 s episodes arrivals are
