@@ -24,20 +24,25 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 items 1-3 that follow are done (kept for the record).
 
 **Pick up here (now, 2026-11-30 evening):** step 2 ran on the DGX's GPU and its result is written
-(robotics-evals 0aee158 and 6dfa07d, pre-registration section 13 "Step 2 result"; microduck-nav
-d89d3e6 adds a per-step `trace` to the harness). In short: C1a and C3 against the prediction (C3
-reversed on `reached`), C1b and C6 as predicted, C2a/C2b/C4 nulls within run-to-run noise; longer
-training helps M2e, not M2a; the dominant failure is sub-floor commands along the route. Two findings
-about the harness: **the brake control's miss is Pollen's walker walking under an exact zero command**
-in about 13 of 2048 environments (traced; cause likely the per-environment randomisation, unchecked),
-and **the GPU is not deterministic** (28 of 2048 environments differ between two runs of one arm).
-The 22 "rerun" files in `bar/step2-rerun/` are copies (the plan resumed), not a rerun. Before step 2b:
-the advisor's second look at the write-up, then the operator. Step 2b (agreed shape): longer training
-episodes first, the floored request second, and both leave the sub-floor command cause open. The
-smoke gate (`lr-smoke-gate`) must size its thresholds above the 1.4 % run-to-run noise. Beside the
-arc the same day: RFC-0025 revision L1 (the layers), ADR-0022 to ADR-0028, the decision inventory,
-`docs/process.md`, `docs/surfaces.md` (pushed), and PRD-002 to PRD-005 drafted (uncommitted, under
-review).
+(robotics-evals 0aee158, 6dfa07d and a6a1dee, pre-registration section 13 "Step 2 result";
+microduck-nav d89d3e6 adds a per-step `trace` to the harness). In short: C1a and C3 against the
+prediction (C3 reversed on `reached`), C1b and C6 as predicted, C2a/C2b/C4 informative nulls (no
+effect near 10 points, half-width about 2); longer training helps M2e, not M2a; the dominant failure
+is sub-floor commands along the route. Two findings about the harness: **the brake arm steers** (it
+zeroes `vx` only; its one arrival walked to the goal under a yaw request) and **Pollen's walker walks
+on under an exact zero command** in about 13 of 2048 environments, not the same ones each run (two
+hypotheses, unchecked: the walker does not stop once stepping, or the per-environment randomisation);
+**the GPU is not deterministic** (every trajectory differs; outcomes flip in 28 of 2048 on the brake
+arm, a lower bound for a walking arm). The 22 "rerun" files in `bar/step2-rerun/` are copies (the plan
+resumed), not a rerun. The advisor's second look is folded in. Next, the operator's go on two short
+GPU runs before step 2b (no training): a true zero-command arm, (0, 0, 0) from the first step, which
+separates the two drift hypotheses; and M2a200 repeated once, the run-to-run noise on a walking arm,
+which sizes the smoke gate (`lr-smoke-gate`) and 2b's thresholds. Then step 2b (agreed shape): longer
+training episodes first, the floored request second, pre-registered with `reached` primary; both leave
+the sub-floor command cause open. Save the DGX checkout's `git status` and `git diff` beside each
+plan's output (every step 2 arm says `dirty: True`). Beside the arc the same day: RFC-0025 revision
+L1 (the layers), ADR-0022 to ADR-0028, the decision inventory, `docs/process.md`, `docs/surfaces.md`
+(pushed), and PRD-002 to PRD-005 drafted (uncommitted, under review).
 
 **Pick up here (2026-11-30 morning, done since):** step 1 is done (M2e: v2 13/40, 0
 collisions; v1 22/30; the reviews are in
