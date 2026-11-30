@@ -1,6 +1,7 @@
 # robotics-lab
 
-A simulator-first lab for robot autonomy. A robot brings a profile and plugins, a simulator
+A simulator-first lab for robot autonomy. A robot fills the platform's layers with its own
+plugins, named in its profile (approved 2026-11-30, being built), a simulator
 brings a host, a navigator is tested behind a runner that judges it by the simulator's truth,
 learned controllers are trained and judged against the rules, every run is recorded one way and
 watched in the Observatory, and the operator drives it all from Mission Control.

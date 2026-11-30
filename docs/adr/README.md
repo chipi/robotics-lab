@@ -21,7 +21,44 @@ Required sections:
 - **Consequences** — positive, negative, neutral
 - **Alternatives considered**
 
-## Index
+## Two kinds of record
+
+- **Architecture** (below, first): the few decisions that shape the whole platform. Reversing one
+  would change many parts at once. Each names the inventory rows it governs.
+- **Design records:** decisions about one part (a format, a page, a container), kept as they were
+  accepted. They are never renumbered or deleted; a later decision supersedes them.
+
+The decisions the RFCs made, architecture or not, are rows of
+[the decision inventory](INVENTORY.md) (243 rows, 2026-11-30), with why, how, whether it is built,
+and what changed it later. It was extracted by reviewers reading the RFCs and checked by existence
+checks; its own "Not covered" says what it can miss.
+
+## Architecture
+
+- [ADR-0022 — The truth rule: the navigator sees only what a real robot gives
+  it](ADR-0022-the-truth-rule.md) (Accepted)
+- [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer
+  backends](ADR-0020-robots-behind-our-own-interfaces.md) (Accepted 2026-11-23, amended 2026-11-30)
+- [ADR-0023 — The layer model: a robot fills the platform's layers with its own
+  plugins](ADR-0023-the-layer-model.md) (Accepted 2026-11-30; advisor's second review pending)
+- [ADR-0024 — Who can stop or act: one gate, STOP always, safety declared, irreversible acts the
+  operator's](ADR-0024-who-can-stop-or-act.md) (Accepted)
+- One run record: [ADR-0004 — MCAP the record of truth, a derived
+  index](ADR-0004-runs-in-mcap-with-derived-index.md) and
+  [ADR-0007 — The run file, format 2](ADR-0007-run-file-format-2.md) (Accepted)
+- [ADR-0025 — Three surfaces, one job each](ADR-0025-three-surfaces.md) (Accepted)
+- [ADR-0026 — Goals are the unit of operation, and an LLM never moves the
+  robot](ADR-0026-goals-are-the-unit-of-operation.md) (Accepted; missions Proposed)
+- [ADR-0027 — Simulator first](ADR-0027-simulator-first.md) (Accepted)
+- [ADR-0028 — The learning lifecycle](ADR-0028-the-learning-lifecycle.md) (Accepted; the
+  declaration part awaits the advisor's second review)
+
+The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
+checked by `scripts/check_boundaries.py` on every `make lint`;
+[RFC-0018](../rfc/RFC-0018-lab-projects-and-seams.md), [RFC-0022](../rfc/RFC-0022-platform-layout-and-names.md))
+hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own.
+
+## Design records
 
 - [ADR-0001 — ROS-aligned terms, no ROS foundation yet, Foxglove from the start](ADR-0001-ros-aligned-foxglove.md)
   (Accepted, 2026-11-14)
@@ -57,4 +94,4 @@ Required sections:
 - [ADR-0021 — One design system and one 3D stage for both web
   apps](ADR-0021-one-design-system-and-3d-stage.md) (Accepted, 2026-11-24)
 
-Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here.
+Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here, or rows of the inventory.

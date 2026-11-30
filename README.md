@@ -23,8 +23,11 @@ Docs site: **<https://chipi.github.io/robotics-lab/>**
 - **Learn:** learned local controllers, trained on a GPU box in the public
   [chipi/microduck-nav](https://github.com/chipi/microduck-nav) and judged against the rules on
   those sets ([the guide](docs/training/index.md)).
-- **Robots:** each is a profile and plugins behind the same interface, simulator first; which ones
-  are wired today is in [Projects](#projects).
+- **Robots:** each fills the same six layers (sensing, localisation and mapping, planning and
+  behaviour, local control, safety, locomotion) with its own plugins, named in its profile
+  ([the architecture](docs/architecture.md#the-layers); approved 2026-11-30, built by RFC-0025
+  step 2 and after), simulator first; which ones are wired
+  today is in [Projects](#projects).
 
 | Observatory: every run | Mission Control: the robot page |
 | --- | --- |
@@ -80,7 +83,7 @@ flowchart LR
   OP --> OBS["Observatory<br/>every run, live and replay"]
   MC -- "goals" --> RUN["Runner<br/>judge, truth guardrails,<br/>official run"]
   RUN -- "goals, cancel" --> NAV["Navigator<br/>(payload process)"]
-  PROFILE["Robot profile<br/>and plugins"] --> NAV
+  PROFILE["Robot profile<br/>layers and plugins"] --> NAV
   NAV -- "move" --> GATE["Gate<br/>one driver"] --> SIM
   NAV -- "depth, map, camera" --> SIM["Host: the simulator<br/>robot's sockets"]
   RUN -. "truth" .-> TRUTH[("Truth")]
@@ -91,7 +94,7 @@ flowchart LR
 
 | Piece | Knows | Never knows |
 | --- | --- | --- |
-| Robot profile and plugins ([RFC-0020](docs/rfc/RFC-0020-robot-profiles-and-plugins.md)) | the robot | any machine, any run |
+| Robot profile and its layers' plugins ([RFC-0020](docs/rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](docs/rfc/RFC-0025-mvp1-to-mvp2.md)) | the robot | any machine, any run |
 | Host, a simulator kind ([RFC-0021](docs/rfc/RFC-0021-sim-host-and-payload.md), `libs/simhost`) | the machine and its simulator | any navigator |
 | Navigator, the payload | the robot's sockets and profile | the truth, the host file |
 | Runner | the host, the truth, the course's rules | how the navigator thinks |
@@ -134,7 +137,7 @@ Beside this repository:
 
 | Repository | What |
 | --- | --- |
-| [chipi/microduck-nav](https://github.com/chipi/microduck-nav) (public) | NVIDIA's obstacle-avoidance task ported to mjlab against Pollen's walker: the training code, its tasks and its tests. This repository's navigator loads what it trains through a local-controller slot (`robots/duck/src/duck_lab/plugins/learned.py`) |
+| [chipi/microduck-nav](https://github.com/chipi/microduck-nav) (public) | NVIDIA's obstacle-avoidance task ported to mjlab against Pollen's walker: the training code, its tasks and its tests. This repository's navigator loads what it trains as a plugin of the local-control layer (`robots/duck/src/duck_lab/plugins/learned.py`) |
 | A private eval repository | The datasets of frozen scenarios (exported by `lab-scenarios`), the evaluation runs and their pre-registered comparison, built on eval-harness |
 
 ## Status

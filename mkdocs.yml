@@ -123,6 +123,14 @@ nav:
     - UXS-001 — The Observatory (was miniview): uxs/UXS-001-miniview.md
   - Decisions (ADR):
     - Overview: adr/README.md
+    - The decision inventory: adr/INVENTORY.md
+    - ADR-0022 — The truth rule: adr/ADR-0022-the-truth-rule.md
+    - ADR-0023 — The layer model: adr/ADR-0023-the-layer-model.md
+    - ADR-0024 — Who can stop or act: adr/ADR-0024-who-can-stop-or-act.md
+    - ADR-0025 — Three surfaces, one job each: adr/ADR-0025-three-surfaces.md
+    - ADR-0026 — Goals are the unit of operation: adr/ADR-0026-goals-are-the-unit-of-operation.md
+    - ADR-0027 — Simulator first: adr/ADR-0027-simulator-first.md
+    - ADR-0028 — The learning lifecycle: adr/ADR-0028-the-learning-lifecycle.md
     - ADR-0001 — ROS-aligned, Foxglove from the start: adr/ADR-0001-ros-aligned-foxglove.md
     - ADR-0002 — Viewers, Rerun first: adr/ADR-0002-viewers-rerun-and-lichtblick.md
     - ADR-0003 — The Observatory (was miniview) draws with three.js: adr/ADR-0003-miniview-drawing-three-js.md

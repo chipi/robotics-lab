@@ -4,7 +4,9 @@ The goal (the operator, 2026-11-19): **a robot platform where we can load any ro
 brings what it is; a simulator brings what it provides; the navigator is the part under test; the
 runner judges it; every run is recorded one way and viewed one way; the operator drives it all from
 one place. This page is the map: the pieces, what each knows, how a goal flows through them, and
-where each one lives today. The decisions behind it are in the RFCs and ADRs it links.
+where each one lives today. The decisions behind it are in the RFCs and ADRs it links; the
+platform-wide ones are the [architecture ADRs](adr/README.md#architecture), and every RFC decision
+is a row of [the decision inventory](adr/INVENTORY.md).
 
 ## The rule everything follows
 
@@ -19,11 +21,52 @@ Mission Control. The navigator's process is checked while it runs: it held no co
 truth's port in any run since (583 checks in the proof batch, 150 in an exploration, 282 over
 `make sim-duck`'s 15 goals).
 
+## The layers
+
+Every autonomous robot answers the same questions, so the platform's core is a fixed set of
+**layers**, and each robot fills each layer with its own **plugins**, named in its profile
+([RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md), revision L1, approved by the operator
+2026-11-30). A plugin is named and versioned (`tof8x8@1`, `mapd@1`, `rules@1`,
+`learned@<sha8>`); its **provider** is `ours` (code in this repository) or `robot` (the robot's own
+stack, reached through its connector).
+
+| Layer | Its question | Duck | Burger (MVP 2) | NXT |
+| --- | --- | --- | --- | --- |
+| Sensing (feeds the others) | What do the sensors report now? | `tof8x8@1`; `duck-head@1` (looking) | 2D scan; later RGB-D | ultrasonic, colour |
+| Localisation and mapping | Where am I, what is around? | `mapd@1` | SLAM Toolbox, provider `robot` | dead reckoning, no map |
+| Planning and behaviour | Which goal, which route, what when stuck? | ours | ours; provider `robot` under the contract join | ours |
+| Local control | What to do in the next second? | `rules@1`, or `learned@<sha8>` | `rules@1`; possibly Nav2's controller | `rules@1` |
+| Safety (cross-cutting) | Must it stop now? | an ordered list in the profile, each entry with its position and provider | the same | the same |
+| Locomotion | How is the motion produced? | `duck-walk@1` over Pollen's walker (a learned plugin, provider `robot`) | differential drive | tracks |
+
+- **Goals enter at planning and behaviour**, which has no per-robot plugin of ours: its provider is
+  the navigator's core or the robot's own stack ([RFC-0020 §2](rfc/RFC-0020-robot-profiles-and-plugins.md)).
+- **Safety** is declared per entry. The gate's lease and STOP sit above everything and are always
+  ours; the lab's truth guardrails are the runner's alone and are not a robot's.
+- **Every tick says which layer decided** (the path follower, local control, looking, a named
+  guard, recovery), derived from the records a run already has; the Observatory shows the shares
+  per run, and Mission Control shows each robot's layers, their providers, versions and, where a plugin
+  reports one, its health.
+- **A system is a robot and its layers' plugins**, named in the run's build identity
+  (`brain@+ctrl@+walker@+...`). Two systems that differ in one layer are the comparison the
+  platform is built for: the duck with `rules@1` against the duck with a learned local controller.
+- **What moves between robots is the method, not the plugin**: a learned local controller is
+  trained on the robot's own body and sensor, tested in its training scenes, judged in the lab
+  against the rules; a model declares its robot and layer and is refused on another.
+
+**Today, before RFC-0025 step 2:** the profile's block is still called `plugins` and names five
+entries (`locomotion`, `range_sensing`, `localisation`, `looking`, `local_controller`); safety is
+spread over several profile blocks and the navigator's guards; the build identity names
+`ctrl@` and `walker@` only; `hello` reports no layers; Mission Control's tab is called Modules.
+Step 2 renames the block to `layers` and migrates every stored profile in one step, with no
+interim state; steps 3, 5b, 7 and 8 add the decider, the layers in `hello`, Mission Control's
+layer view, the Burger's `robot` providers and the Observatory's shares (RFC-0025 §6).
+
 ## The pieces
 
 | Piece | Its job | Knows | Never knows | Where | Its contract |
 | --- | --- | --- | --- | --- | --- |
-| **Robot profile and plugins** | What a robot is: its size, speeds, sensors, error budget; how to walk it, read its ranges, localise it, turn its head | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/` | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md) |
+| **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/` (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
 | **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth, the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
 | **Runner** | The referee: starts the navigator, gives it goals, reads the truth, judges, stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
@@ -58,7 +101,7 @@ flowchart LR
   end
   NAV["Navigator<br/>(payload process)"]
   GATE["Gate<br/>one driver, STOP"]
-  PROFILE["Robot profile<br/>and plugins"]
+  PROFILE["Robot profile<br/>layers and plugins"]
   OBS["Observatory"]
   MC["Mission Control"]
   OP(("Operator"))
@@ -161,7 +204,7 @@ runner without the truth and the installation file).
 
 | Seam | What can change behind it | Defined in |
 | --- | --- | --- |
-| The robot profile and its four plugins (locomotion, range sensing, localisation, looking) | another robot | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md) |
+| A layer's plugin (sensing, localisation and mapping, local control, locomotion; safety entries), with provider `ours` or `robot`; planning and behaviour's provider, `ours` or `robot` (the contract join) | another robot, or another plugin on the same robot (a learned local controller against `rules@1`) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
 | A simulator kind (reset, connections, truth reader, scene writer) | another simulator: Gazebo with the TurtleBot3 is planned | [RFC-0021 §3.1](rfc/RFC-0021-sim-host-and-payload.md) |
 | The host file | another machine (the workstation, the MacBook, a clean container) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | The payload contract (hello, localise, start, status, cancel, stop) | another navigator: `robots/duck/payloads/straight.py` is a second one | `duck_lab/payload.py` |
@@ -174,7 +217,8 @@ runner without the truth and the installation file).
 ## Not yet generic
 
 - **Only one robot has run on it.** The navigator takes its numbers from the profile, but it has run
-  only on the duck, and its plugins are the duck's (mapd's grid, the 8×8 depth sensor). It is
+  only on the duck, and its plugins are the duck's (mapd's grid, the 8×8 depth sensor). The
+  layers are approved, not built (RFC-0025 steps 2, 3, 5b, 7, 8). It is
   generic when a second robot's navigator (the TurtleBot3 in MVP 2,
   [RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)) runs it.
 - **Two simulator kinds exist** (`pollen-duck-sim`, and `nxt-kinematic-sim` for the NXT,

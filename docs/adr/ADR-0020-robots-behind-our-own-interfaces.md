@@ -6,6 +6,11 @@ are their direction, not yet designed. It amends decision 1 of
 [ADR-0001](ADR-0001-ros-aligned-foxglove.md) beyond
 [ADR-0018](ADR-0018-ros2-in-a-container-for-comparison.md)'s comparison scope. Its words are
 RFC-0025's approved terms: connector, host kind, variant, interface join, contract join, mapper.
+
+**Amended 2026-11-30** by [ADR-0023](ADR-0023-the-layer-model.md) (RFC-0025 §3.12, revision L1):
+both joins are the same profile shape, the platform's six layers, with different providers (`ours`
+or `robot`); the Burger's mapper is a plugin of the localisation-and-mapping layer with provider
+`robot`. The decisions below are unchanged.
 Decision 3's clock rule, first a proposed amendment, is settled by the spike (2026-11-23).
 Decisions 2 and 3 were revised after an advisor review (Fable 5.1) of the spike's work files.
 Some details are open (below).
