@@ -23,7 +23,16 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 **The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
 items 1-3 that follow are done (kept for the record).
 
-**Pick up here (now, 2026-11-30 evening):** step 2 ran on the DGX's GPU and its result is written
+**Pick up here (now, 2026-11-30 night):** the two short GPU runs are done (robotics-evals 1866f88,
+section 13 "Before step 2b"; microduck-nav 1d7b032 the `stand` policy, 28b3d1a the `dirty` fix).
+The stand control stands in 2008 of 2048 (reached 0) and replaces the brake as the stand control;
+env 513 walks 12 m under exact zero from its first step, so randomisation is the surviving drift
+hypothesis (unrecorded draws). M2a200 repeated: 12.5 % of environments differ; the primary's noise is
+symmetric, but collisions went 55 to 79 (p 0.003), so an arm's place in step 2's one long process may
+change its collisions. The operator decides before 2b: one more repeat in a long process, or 2b with
+one process per arm and comparisons only between such arms. The earlier evening's note follows.
+
+**Earlier (2026-11-30 evening):** step 2 ran on the DGX's GPU and its result is written
 (robotics-evals 0aee158, 6dfa07d and a6a1dee, pre-registration section 13 "Step 2 result";
 microduck-nav d89d3e6 adds a per-step `trace` to the harness). In short: C1a and C3 against the
 prediction (C3 reversed on `reached`), C1b and C6 as predicted, C2a/C2b/C4 informative nulls (no
