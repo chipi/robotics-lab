@@ -29,8 +29,11 @@ The stand control stands in 2008 of 2048 (reached 0) and replaces the brake as t
 env 513 walks 12 m under exact zero from its first step, so randomisation is the surviving drift
 hypothesis (unrecorded draws). M2a200 repeated: 12.5 % of environments differ; the primary's noise is
 symmetric, but collisions went 55 to 79 (p 0.003), so an arm's place in step 2's one long process may
-change its collisions. The operator decides before 2b: one more repeat in a long process, or 2b with
-one process per arm and comparisons only between such arms. The earlier evening's note follows.
+change its collisions. The operator chose both: `order_check` (11 arms in one process, a03 11th)
+collided 67, between 55 and 79, so no place-in-process effect is shown and the spread is run-to-run
+noise (robotics-evals 930e17d); 2b runs one process per arm and compares only such arms (f7fc2d4).
+Next: step 2b's pre-registration (longer training episodes first, `reached` primary, the stand arm
+as the floor, thresholds above the measured noise). The earlier evening's note follows.
 
 **Earlier (2026-11-30 evening):** step 2 ran on the DGX's GPU and its result is written
 (robotics-evals 0aee158, 6dfa07d and a6a1dee, pre-registration section 13 "Step 2 result";
