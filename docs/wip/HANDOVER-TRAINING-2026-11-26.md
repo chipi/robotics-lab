@@ -23,7 +23,8 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 **The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
 items 1-3 that follow are done (kept for the record).
 
-**Pick up here (now):** step 1 of the plan below, M2e's probe, validation and test.
+**Pick up here (now):** step 1 is done (M2e: v2 13/40, 0 collisions; v1 22/30; the reviews are in
+the pre-registration's section 12 addendum); step 2, the recipe-bar harness, is being built.
 
 **Pick up here, first (in flight when the session was cleared, morning; done since):**
 
@@ -162,7 +163,7 @@ M2b's per seed, and `docs/M2D.md` lists the complete difference. The lineage:
 | M2c | M2b | 1500 iterations instead of 400 (8399be8) | r3: `model_200`, v2 15/40, 1 collision, v1 25/30 |
 | M2bw | M2b | four room walls round every scene, 400 iterations (32ac389) | r3: `model_200`, v2 9/40, 0 collisions, v1 23/30 |
 | M2d | M2c | the same four walls, 1500 iterations (32ac389) | r4 (open): `model_1499`, v2 10/40, 3 collisions, v1 22/30 |
-| M2e | M2a | the rate only: 10 Hz, lateral kept (0b0f89b) | trained 2026-11-29; candidates `model_100`, `model_200`, `model_399`; evaluation next (r5) |
+| M2e | M2a | the rate only: 10 Hz, lateral kept (0b0f89b) | r5 (open): `model_100`, v2 13/40, 0 collisions, v1 22/30 |
 | M2f | M2a | the lateral only: none, at 50 Hz (0b0f89b) | r5 (open): `model_399`, v2 14/40, 2 collisions, v1 29/30 |
 | R7 | (later) | our challenge pool and the guards in training | parked until the goal is met |
 
@@ -215,10 +216,21 @@ next step starts.
 
 1. **Evaluate M2e** (section 12 of the pre-registration; simulator, about 3 h). Closes the 2x2:
    the rate's effect with the lateral command.
-2. **The recipe-bar harness** in microduck-nav (about half a day; DGX or CPU minutes per run):
-   M2a, M2e and M2f checkpoints against the zero-residual + guards arm, 500+ episodes; plus the
-   **deploy-mimic replay** of the same M2a checkpoint (action held for 5 steps, lateral 0, history
-   spacing kept at 0.02 s) against its native replay. The gap is the whole cost of our deployment.
+2. **The recipe-bar harness** in microduck-nav (about half a day; DGX or CPU minutes per run).
+   Revised 2026-11-30 after step 1's reviews (pre-registration section 12, the M2e addendum):
+   - checkpoints: M2e `model_50`, `model_100`, `model_399`; M2f `model_200`, `model_399`; M2a
+     `model_200` and `model_500` (`model_500` is the simulated-time match for M2e's `model_100`: at
+     10 Hz an iteration is 2.4 s of simulation against 0.48 s); each against the zero-residual +
+     guards arm, 500+ episodes. If the harness ranks M2e's checkpoints as training did while the
+     lab reversed them, the gap is training simulator to lab simulator, not the rate.
+   - **deploy-mimic as a 2x2** on M2a `model_200`: (action held 5 steps or not) x (lateral kept or
+     0), history spacing as trained; plus M2e `model_100` native against lateral 0. It isolates the
+     cost of dropping the lateral command, which the trained 2x2 cannot.
+   - outcomes: goals reached, collisions, falls, stand-still, **no-progress** (goal distance not
+     falling over a window: M2e's failure mode is stalling, 16 of 27 v2 failures), the share of
+     ticks under the walker's floor, and the **guard-override share** (applied vx under requested:
+     M2e 711 of 9750 ticks, M2f 142 of 9291).
+   - pre-registered in robotics-evals before any harness run (a new section), as every round was.
 3. **Measure the `tof` site's pitch while walking**, in both simulators (about an hour). Settles
    whether the tilt has any content.
 4. **Only if step 2 shows a large deployment gap:** a 50 Hz inner loop with `vy` in the navigator,
