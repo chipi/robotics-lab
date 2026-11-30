@@ -24,7 +24,20 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 items 1-3 that follow are done (kept for the record).
 
 **Pick up here (now):** step 1 is done (M2e: v2 13/40, 0 collisions; v1 22/30; the reviews are in
-the pre-registration's section 12 addendum); step 2, the recipe-bar harness, is being built.
+the pre-registration's section 12 addendum). Step 2, the recipe-bar harness, is built and pushed
+(microduck-nav 03f6d69, `docs/BAR.md`; 265 tests pass) and pre-registered (robotics-evals bc816fd,
+section 13). The 2026-11-30 finding that shaped it: at the training's 20 s episodes arrivals are
+2-5 % of episodes in M2a, M2e and M2f (TensorBoard `goal_arrival`, 1.5 per arrival as logged), and a
+32-env smoke of M2a `model_200` reached 0; the goal is 2.6 m and the walker gives ~46 % of a 0.2-0.35
+m/s request. So the primary is reached within 60 s (eval-only `episode_s`), behind a 128-env pilot gate
+with a closed-fraction fallback (the advisor's review: the near-goal ramp `min(1, d/0.5)` drops the
+request under the walker's floor 0.29-0.50 m out). **The pilot** (`/work/microduck-nav-runs/bar/pilot.sh`,
+results in `bar/pilot/`, seed 100, not counted) runs first; then the 14 arms (seed 0, 512 envs, about
+2.3 h each estimated, as parallel processes). Unverified hypothesis to read from step 2's descriptives:
+the 20 s episode plus the floor keep the arrival reward from firing in training (a recipe gap).
+**Step-2 follow-up agreed with the operator (2026-11-30):** a smoke version of the harness (about 128
+envs) as a standing gate on every training run's candidates, the full run for close calls; size and
+thresholds from step 2's results, built only after step 2's reviews (tracker `lr-smoke-gate`).
 
 **Pick up here, first (in flight when the session was cleared, morning; done since):**
 
