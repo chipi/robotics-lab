@@ -404,6 +404,46 @@ Not covered: C' rests on one run the advisor read and this session did not; the 
 rate is an estimate; whether the duck's walk holds a line within a 0.27 m door (C+D's fix assumes
 it; the mini lab answers it).
 
+### The E+B mini lab (2026-12-01): neither fix held
+
+The rules at `10fd26e`, the impairment seeded per scene as R5, off against `--nav-fix
+stuck-gap,detour`, interleaved, three repeats (`/work/microduck-nav-runs/r6/minilab-eb`):
+
+| Scene | Category | Off | On |
+| --- | --- | --- | --- |
+| ch28-s5 | E | 2 of 3 | 3 of 3 |
+| ch24-s3 | B | 2 of 3 | 2 of 3 |
+| ch24-s7 | B | 0 of 3 (3 stalled) | 0 of 3 (2 refused no path, 1 contact at door_n, 0.080 m) |
+| ch28-s6 | B | 2 of 3 (1 contact, 0.076 m) | 2 of 3 (1 timeout) |
+| Total | | 6 of 12 | 7 of 12 |
+
+E: +1 against the +2 the rule needs. B: 4 against 4. Neither held; both stay off (the default).
+The off arm passed 6 of 12 runs of scenes that all failed in R5: these scenes flip, and the R5
+failure list is one run each.
+
+### The ch24-s7 door (2026-12-01, from the records)
+
+ch24-s7 failed all six runs and R5: the one consistent failure. Its stall (off) and its refusal
+(on) have one cause, the door closing in the duck's obstacle memory:
+
+- Every run that reached the door ended with 4 to 15 remembered points in its opening, 2 to 6
+  cm inside it (`scratchpad/door_points.py`). Some were placed wrong when seen (up to 4.5 cm);
+  others were placed within 1.5 cm and were 4 to 5 cm off by the end.
+- The goal navigator's memory only grows: `_remember` keeps the first point of each spacing key and
+  ignores a later, nearer sighting of the same place; nothing is forgotten during a goal leg (only
+  the explorer's recovery calls `forget_blocked_near`). A point placed into the door stays there.
+- On the recorded refusal (on, rep 1; `tests/fixtures/door_ch24_s7.json`): no path with the points
+  as remembered; a 1.5 m path straight through the door, at today's rings (0.12 and 0.28 m), with
+  only the points within 3 cm of the truth (`scratchpad/accurate_memory.py`).
+- Measured and ruled out as the difference: the memory's error over the whole map (median 1.2 cm,
+  10 % over 5.4 cm) is no worse in failed runs than in passed ones; the memory moves (229, 2 to 6
+  cm, 1 to 2.5 degrees) leave the points' error worse after 52 and better after 65.
+
+Not covered: whether the depth frames at the door look through its opening past those points (the
+condition a clearing rule needs: Nav2's obstacle layer clears what a ray passes through); the
+other doors (ch24 s2, s4, s8; ch28-s8), where one refusal (ch24-s4) came before the duck saw the
+door from near; whether clearing would add contacts (the one run that got through touched door_n).
+
 ## The gates
 
 ### In force
