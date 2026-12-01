@@ -369,34 +369,40 @@ best way from that pose to the goal.
 | ch24-s8 | no path | — | 0.436 | 0.143 | 0.147 |
 | ch28-s8 | no path | — | 0.292 | 0.152 | 0.151 |
 
-### The categories
+### The categories (corrected after the advisor's review, Fable 5.1, 2026-12-01)
+
+The first draft had three mechanisms wrong (A1's fix, B, E) and C and D apart; the advisor read
+them from the code and the ticks, and each correction below was checked against the code here.
 
 | # | Category | Runs | Mechanism | And then what | Failing unit test | Fix to try |
 | --- | --- | --- | --- | --- | --- | --- |
-| A1 | Turn refused, the map too tight | ch25 s4 s8, ch28 s1 s3 s7 | verified: the map's room 0.141 to 0.149 against the truth's 0.155 to 0.274 at the same pose; the rule refuses under 0.15 (`run.py:1304-1331`, `tight_m`) | the way on is 0.150 to 0.174: a turn freed has a way to the goal | the room rule on a 0.05 m grid with a wall at a true 0.16 m from the pose: today the map's room reads under 0.15 (to be confirmed: how `clearance` measures to a cell) | measure the room to the cell's edge, not its centre, or allow the cell's half-width in the rule |
-| A2 | Turn refused in a real pocket | ch25 s1 s2 s6 | verified: the truth room 0.132 to 0.140 and the way out 0.136 to 0.143, while the best way from the start was 0.200 to 0.240: the route chosen went through narrower gaps than it needed | freeing the turn does not help (probe 5: s2 refused again after 3 recoveries, s6 timed out); the run went wrong at the route choice | the planner on a truth-drawn ch25 map: the route it picks has a bottleneck under 0.15 where one of 0.20 or more exists | weigh clearance in the plan (a route under the turn room costs more), so it prefers the wide way |
-| B | Plan churn while moving | ch24 s3 s7, ch28-s6 | deduced: a replan whenever a new obstacle point is within `lethal_m` + 0.05 = 0.17 m of the path ahead (`run.py:1280`); in a passage whose half-width is under 0.17 m (these: 0.134 to 0.174) every new wall point does that; 12, 1 and 21 replans in the last 15 s | not known: the replans would stop; whether the path then goes through is the test | the trigger with a straight path through a 0.30 m passage and wall points seen along it: today it replans on each | trigger only on a point that makes the path ahead lethal (inside `lethal_m`), not one near it |
-| C | Reflex stop holds at a narrow passage | ch24-s2, ch25-s5 | deduced: the reflex corridor is 0.083 + 0.04 = 0.123 m to each side (`run.py:82`); ch24-s2's door leaves 0.134 m to each side, so the duck must be within 1.1 cm of its centre line or the reflex stops it; stop, survey, turn, stop again (6 and 4 times) | not known: the duck would walk into the passage; the controller's line through it is the test | the corridor check with a door 0.27 m wide and the duck 2 cm off its centre: today it stops | in a passage the map knows, check the corridor against the map's planned clearance (or shrink `reflex_margin_m` to the walk's measured tracking error) |
-| D | No path through a narrow door | ch24 s4 s8, ch28-s8 | deduced: a bottleneck of 0.138 to 0.152 leaves a door about 0.28 to 0.30 m wide; the 0.12 m lethal ring on each side leaves about 0.04 to 0.06 m, one 0.05 m cell or less, and the plan finds no free cell | the way on is the door itself: through it, the goal is open | the planner on a 0.05 m grid with a 0.28 m door: today no path | the lethal ring at the footprint (0.083 m) plus the map's error, not 0.12, inside a passage the map has seen on both sides |
-| E | Stuck while walking | ch28-s5 | not known: the truth walked 1.44 m in the last 15 s; the stuck check reads the belief (`nav/stuck.py`: 0.05 m in 3 s) | not known | not yet: needs the run's belief against its truth first | after the reading |
+| E | Stuck after a stop | ch28-s5 | verified in the code: `StuckWatch` clears its window only on an update with no forward command (`stuck.py:31`); the look and glance branches `continue` before `stuck.update` (`run.py:1245-1249`, `1343-1359` against `1384`), so the window spans a stop. The advisor: the truth moved 0.036 m in the 3.2 s before `stuck`, about 2 s of it standing for a look (not re-read here). The draft's "it walked 1.44 m in 15 s" was the wrong window | the leg goes on | `StuckWatch` fed walking, then nothing for 2 s, then walking: today it reports stuck | reset the watch on every branch that stops the duck |
+| B | Stalled on a detour | ch24 s3 s7, ch28-s6 | verified in the code: `Progress` compares the path left with the best of the whole leg and resets only when the known drops change (`run.py:60-67`); the stall event of ch28-s6 says `path_left_m` 5.77 against `best_left_m` 1.83 (ch24-s3: 3.36 against 1.65, the advisor's). The short way closed as obstacle points gathered, the planner took a long detour, and the 15 s rule ended a duck walking 63 to 82 % of ticks. The draft's "replan churn from the 0.17 m trigger" was wrong: the replans happen anyway (every 3 s, and when a path cell turns lethal) | not known: the duck walks the detour; whether it arrives is the test. Why the short way closed is C+D's | `Progress` with a new plan 2 m longer than the best: today it stalls 15 s later | reset the best when a new plan (not a kept one) replaces the route, as for new drops |
+| C+D | A narrow door: no path, or a reflex stop | ch24 s2 s4 s8, ch28-s8; ch25-s5 differs (below) | the door is under 0.30 m. D: ch24-s4 was refused at its start with no blocked points and no drops (start cost 1, goal cost 15), from `mapd`'s grid alone: the 0.12 m lethal ring on each side leaves about a cell. C: at ch24-s2 the reflex stopped the duck 6 times at one pose (`block_m` 0.27 to 0.28): its corridor is 0.123 m to each side against the door's 0.134. Fixing one hands the run to the other, so they are one category | the way on is the door; through it the goal is open | the planner on a 0.05 m grid with a 0.28 m door (today no path); the reflex with the duck 2 cm off a 0.27 m door's centre (today it stops) | both together: the lethal ring and the reflex's corridor sized from the footprint and the measured tracking error, inside a passage the map has seen on both sides |
+| C' | Reflex along the heading, the path bending | ch25-s5 | the advisor's reading (one run, not re-read here): 6 stops while advancing 0.26 m, the heading turning 0.35 to 0.81 rad, nearest 219 to 523 mm, in a 0.40 to 0.48 m gap: the reflex looks along the heading while the path bends | not known | the reflex with a path that bends past an obstacle straight ahead: today it stops | check the corridor along the path ahead, not the heading |
+| A1 | Turn refused, the map too tight | ch25 s4 s8, ch28 s1 s3 s7 | verified: the map's room 0.141 to 0.149 against the truth's 0.155 to 0.274. `clearance` already measures to the cell's edge (`grid.py:306-309`): the draft's fix was already the code. Only s4 (1.1 cm) and s3 (1.4 cm) are within a cell's quantisation; s7 (3.6 cm), s8 (6.5 cm) and ch28-s1 (12.9 cm) are the map's or the memory's error (the advisor: `blocked` grew 180 to 256 with the memory moved 3 to 4 cm) | the way on is 0.150 to 0.174 | to choose after the reading | not chosen: the profile's `room_disagrees` work (`profile.json:223`, the probe `room_rule.py`) is the prior art to read first |
+| A2 | Turn refused in a real pocket | ch25 s1 s2 s6 | verified: the truth room 0.132 to 0.140, the way out 0.136 to 0.143, the best way from the start 0.200 to 0.240 | freeing the turn does not help (probe 5) | to choose after the reading | not chosen: `margin_cost` (`grid.py:24-38`) already weighs clearance; first read why the plan still took the narrow way |
 
-### The order
+**M2a and the ch24 doors:** the draft's "M2a passes 4 of 4" is `r5b`'s run (the plan's M2a); `r5`'s
+M2a run fails s2, s7 and s8, with s8 refused for no path as the rules were. The same stack: these
+doors flip between runs, roughly half the time (the advisor's estimate).
 
-1. **Read what is open:** `clearance`'s measure (A1), the planner's cost for clearance (A2), E's
-   belief against the truth. Desk only.
-2. **The failing unit tests**, one per category, committed failing (marked xfail with the
-   category), in `robots/duck/tests/`.
-3. **The baseline mini lab:** the 16 scenes of A to D with the rules, three runs each (48 runs,
-   about 65 minutes, one job under the lock): each scene's failure rate today.
-4. **One fix per category**, its unit test then passing, behind a flag, then its own scenes'
-   mini lab again (three runs each) against the baseline. A fix that does not move its scenes is
-   reverted, not kept.
+### The order (corrected)
+
+1. **E, then B:** one-line fixes, each with its failing unit test first, behind a flag.
+2. **C+D together**, with their two failing unit tests.
+3. **Read before choosing A1's and A2's fixes:** `room_disagrees` (A1), why `margin_cost` let the
+   plan take the narrow way (A2). Then C'.
+4. **The mini lab, pooled per category** (three runs per scene cannot decide a scene: 3 of 3 to 0
+   of 3 is p 0.05 only at a total flip): the category's scenes, three runs each, before and after
+   its fix. A fix held when its category's passes after minus before reach half the runs on each
+   side, with no new contact or fall: a loosened margin fails by contact, not refusal, and is
+   counted. E and B are small (1 and 3 scenes): pool them with their runs and read the records.
 5. Then the whole v2 and v1 with the fixes that held, the rules and M2a.
 
-Not covered: the ch24 doors the rules fail and M2a passes (4 of 4, bottlenecks 0.134 to 0.147) are
-not explained: the learned controller meets the same reflex and planner; ch28-s5 (E); whether the
-duck's walk can hold a line within a 0.27 m door (C's and D's fixes assume it can; the mini lab
-answers it).
+Not covered: C' rests on one run the advisor read and this session did not; the ch24 doors' flip
+rate is an estimate; whether the duck's walk holds a line within a 0.27 m door (C+D's fix assumes
+it; the mini lab answers it).
 
 ## The gates
 
