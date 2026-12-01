@@ -319,6 +319,30 @@ goal (bisected, 2 cm grid). The narrowest is 0.134 m against the footprint's 0.0
   tracking error and the sensor's view are not in it: "passable" here is geometric, not drivable.
   Step 2 settles drivable.
 
+**Step 2, the whole stack with the rules controller:** R5's rules arm is that run: 23 of 40 on v2,
+its 17 failures all in scenes step 1 shows passable (one run per scene).
+
+**Step 3, the navigator or the controller: the navigator, in all 17** (`last15.py`, the session's
+scratchpad: each failed run's last 15 s, the share of ticks commanding motion, the truth's net and
+walked distance, the navigator's events).
+
+| Failure | Runs | What the last 15 s show | Where |
+| --- | --- | --- | --- |
+| Refused, no room to turn | ch25 s1 s2 s4 s6 s8, ch28 s1 s3 s7 | the duck was moving (truth walked 0.78 to 1.76 m), then the map's room under 0.15 m ended the leg; the truth's bottleneck is 0.151 m or more in all 8 | navigator: the map and the 0.15 rule |
+| Stalled, moving but not closer | ch24-s3, ch24-s7, ch28-s6 | commanding 63 to 82 % of ticks, truth walked 1.24 to 1.80 m, 0.60 to 1.07 m net; 12, 1 and 21 replans for new obstacle points | navigator: the plan churns as obstacle points appear |
+| Stalled, standing | ch24-s2, ch25-s5 | commanding 2 % and 22 %; `reflex_stop` 6 and 4 times ("an obstacle in the corridor within 0.3 m") at a narrow passage | navigator: the reflex stop holds it |
+| No path on the map | ch24-s4, ch24-s8, ch28-s8 | ch24-s4 refused at its start (bottleneck 0.142 m), the others after moving | navigator: the map and the planner's rings |
+| Stuck, walking without moving | ch28-s5 | the truth walked 1.44 m, 0.88 m net, in the last 15 s | navigator: its stuck check fired while the duck moved (its odometry against the truth, not read) |
+
+- In no failed run did the controller command motion while the duck stayed put: every run that
+  commanded 35 % of ticks or more walked 0.78 m or more in its last 15 s.
+- ch24-s4's "no path" is a deduction, not read from the planner: a 0.142 m bottleneck is a door
+  about 0.28 m wide; less the 0.12 m lethal ring on each side leaves about 0.04 m, under one 0.05 m
+  map cell.
+- Not covered: how closely the controller follows its path (a follower that drifts toward obstacles
+  could cause the new obstacle points and the churn); ch28-s5's odometry against its truth; one run
+  per scene.
+
 ## The gates
 
 ### In force
