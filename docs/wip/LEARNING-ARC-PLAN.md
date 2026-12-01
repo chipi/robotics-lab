@@ -285,6 +285,40 @@ Not covered: the 5 v2 rules scenes that did not refuse with the flag were not ru
 not run with `--recover-refusals`; s2's 0.0 m arc ("obstacle") and s6's first refusal at 0.169 m room
 (over the 0.15 limit) are not explained; the lab round of step 4 has not run.
 
+## Finding the problem before moving forward (the operator, 2026-12-01)
+
+"No point to move forward until we know what the problem is." The order: (1) validate that the
+scenes can be passed; (2) validate the whole stack with the operator's manual controls; (3) place
+each failure in the navigator or the controller. Nothing else moves until then.
+
+**The same scenes fail for everyone** (`overlap.py` over the R5 v2 `result.json`s): the rules fail
+17; M2e and M2f fail all 17 of them, M2b 16, M2a 11. M2a against the rules is a reshuffle: 6 scenes
+it passes that the rules fail, 8 the other way. The rules pass all 16 of ch26 and ch27; their
+failures are ch24 (5), ch25 (6) and ch28 (6). One run per scene, and scenes flip between runs
+(ch28-s1 with the rules: refused 2 of 2, then 0 of 4), so a few scenes' difference is not resolved.
+
+**Step 1, done: every v2 scene can be passed on its true geometry.** `bottleneck.py` (the session's
+scratchpad): per scene, the largest disc radius `challenges.reachable` still passes from start to
+goal (bisected, 2 cm grid). The narrowest is 0.134 m against the footprint's 0.083 m.
+
+| Scenes | Bottleneck (m) | Rules pass | M2a pass |
+| --- | --- | --- | --- |
+| ch24 s2 s4 s7 s8 | 0.134 to 0.147 (under the 0.15 turn room) | 0 of 4 | 4 of 4 |
+| ch24 s1 s3 s5 s6 | 0.154 to 0.159 | 3 of 4 | 0 of 4 |
+| ch25 | 0.172 to 0.240 | 2 of 8 | 1 of 8 |
+| ch28 | 0.151 to 0.183 | 3 of 8 | 3 of 8 |
+| ch26, ch27 | 0.222 to 0.400 | 16 of 16 | 14 of 16 |
+
+- The scene generator accepts a scene when a 0.103 m disc passes (`challenges.py:484`); the
+  planner's lethal ring is 0.12 m and the turn on the spot needs 0.15 m (`profile.json`). No v2
+  scene is under 0.12, so the generator's looser radius did not make a scene impossible.
+- ch25 and ch28 fail with room: every rules failure there has a bottleneck of 0.151 m or more, and
+  the refusals say "no room to turn (0.15 m)". The cause is in the stack (map, planner, follower),
+  not the geometry.
+- Not covered: the check is a disc that turns anywhere and follows its path exactly. Walker drift,
+  tracking error and the sensor's view are not in it: "passable" here is geometric, not drivable.
+  Step 2 settles drivable.
+
 ## The gates
 
 ### In force
@@ -377,6 +411,16 @@ own request in (0, 0.2), zero by construction, plus a CPU unit test of the reque
   above the local controller (where to go, how to recover), not as the controller itself. To be
   weighed when the learning arc ends. Written up in [IDEAS.md](IDEAS.md), "Training a language or
   vision-language-action model for the duck".
+- **An AI as the navigator's decision layer, through MCP** (the operator, 2026-12-01: "an idea for
+  later, a big detour"). An MCP server over the navigator API (`labrunner/navapi.py`, RFC-0021/0022,
+  what Mission Control drives) so any AI chooses the next step every few seconds (back out, another
+  approach, try the tight turn) while the code keeps the 10 Hz loop. Uses: a third lab arm beside
+  the rules and the learned controller; a driver that validates scenes without the operator's
+  hands. Open before any design: whether the API exposes skills (turn, creep, back up) or only whole
+  goals; the truth is withheld from the navigator by design (`navapi.py`), so an oracle with the
+  true pose would be a probe, never a lab result; the cost per run; the MCP SDK is a new dependency
+  (the operator's go). An oracle driver (truth geometry and pose, the widest path, the same walker)
+  is the deterministic form of the same check.
 
 ## Not covered
 
