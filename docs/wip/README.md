@@ -13,6 +13,8 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 ## Open notes
 
 - [Handover](HANDOVER.md) — start here: the living status of the MVP 1 wrap-up.
+- [The learning arc: the plan and its gates](LEARNING-ARC-PLAN.md) — the plan of record: the
+  steps, the open items and where they close, the gates in force and to build.
 - [Handover: the learning arc, 2026-11-26](HANDOVER-TRAINING-2026-11-26.md) — where the
   learned-avoidance training and its evaluations stand; read it first when continuing them.
 - [Research plan: learned avoidance](RESEARCH-LEARNED-AVOIDANCE.md), with

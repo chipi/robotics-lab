@@ -63,6 +63,9 @@ controller. Not built: the failure as an anomaly (`anomaly.py` has no kind for i
 `libs/learning`, the request ledger, the promotion record, the Learning
 view, the robot-and-layer check, the refusal at profile save.
 
+The duck's first application of this method, its steps and its gates (those in force and G1 to G6
+to build) are in [the learning arc's plan](../wip/LEARNING-ARC-PLAN.md) (2026-12-01).
+
 ## Inventory
 
 RFC-0031-1 to -13; RFC-0025-11, -12, -13, -40; RFC-0032-6, -7, -9 ([the inventory](INVENTORY.md)).

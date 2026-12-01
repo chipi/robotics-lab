@@ -23,7 +23,11 @@ operator, r5 open with `rules_v1`, `m2a_b`, `m2b_b`, `m2f` (aeb9b1a); M2e traine
 **The plan changed: read "The plan from 2026-11-29 evening" below before anything else.** The
 items 1-3 that follow are done (kept for the record).
 
-**Pick up here (now, 2026-12-01 morning, the operator's DGX window):** step 2b is prepared and
+**The plan of record is now [the learning arc's plan](LEARNING-ARC-PLAN.md)** (2026-12-01: steps
+2b+, 2c, 2d added, step 4 not needed, the gates in force and to build G1 to G6). The step list below
+("The plan from 2026-11-29 evening") is history.
+
+**Pick up here (2026-12-01 morning, the operator's DGX window):** step 2b is prepared and
 nothing of it has run. Pre-registration section 14 (robotics-evals e1fec57, reviewed by the advisor,
 its corrections folded in) waits for the operator's go and one choice (a second evaluation seed, +35
 min). microduck-nav c194c75: task `Mjlab-Nav-10Hz-Long-MicroDuck` (M2g = M2e with 60 s training
