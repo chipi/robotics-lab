@@ -92,3 +92,22 @@ later.
 - The minimum number of items eval-harness needs for a confidence interval: the first read reported
   "more than 5"; the second review did not find that threshold in `stats.py`.
 - Code references are from 0.6.0 at `bc2286392`; 0.7 and 0.8 may have changed them.
+
+## 7. After 0.9: what the recipe-bar import found (2026-12-01)
+
+The operator asked (2026-12-01) to put the learning arc's training-scene work (the recipe-bar
+harness, [the plan](LEARNING-ARC-PLAN.md)) into robotics-evals on 0.9, documented and plotted. The
+eval-harness session's answers (2026-12-01, read from main `53ae0e6f1`): **wait for the 0.9 pin**
+(a review fix is pending; no sha yet); a checkpoint is `params.checkpoint` on one system per
+training arm; each scene is an item file. A trial on 0.8.2 in a separate worktree (not committed):
+2048 items, two runs, `pair-test` 1.2 s, `validate` 1.0 s, the catalog 11 s, 668 KB per run.
+
+Gaps, none blocking (we compute these ourselves until then); each is the operator's call:
+
+| Ask | Why | Today |
+| --- | --- | --- |
+| Exact McNemar on a 0/1 metric above 30 items | the pre-registered tests are exact | a seeded 20,000-draw sign-flip estimate (`stats.py:143`, `EXACT_UP_TO` 30) |
+| A sign test on items that differ by more than a threshold | `closed_fraction`'s pre-registered test (scenes closer by more than 0.05) | not in the harness |
+| A metric against checkpoint step (training iterations) | reached at 100, 200, 399 iterations of one training arm | `chart progression` is across rounds; nothing plots by `params.checkpoint` |
+| Rank agreement of a cheap proxy with an expensive measure over N systems | the arc's gate G2 (does the training-scene harness rank arms as the lab does) and section 1's sim against real | only inside judge validation (Kendall's tau, `judge_score.py`) |
+| `import-run --repeat` (or `--purpose repeat --of`) | three runs of one arm measured the GPU's noise | written into `run.json` by hand (the harness's own fixture does so) |
