@@ -258,6 +258,33 @@ arrival tables were not recomputed; S2's reading of the sensor's field of view w
 G1 design and the advisor's reviews are designs, not conclusions; M2e's and M2f's refusals were not
 read.
 
+## Where the arc stands in outcomes (2026-12-01): no value shown
+
+The operator: "we build things and in terms of outcomes we see no value". That is the state, and the
+reports before this section framed it as progress ("works", "verified", "green"). They were true about
+the mechanisms and said nothing about outcomes.
+
+- **The lab, the only outcome measure:** no learned arm beats the rules. v2: rules 23, M2a 21, M2f 14,
+  M2e 13, M2b 10 of 40. v1: rules 30, M2a 30, then 29, 22, 15 of 30 (`tally.py`, the audit above).
+- **Fix 1, `--pivot` (`937a6c5`):** one M2a run (ch25-s8). The refusal went, the run then stalled for
+  15 s. 0 passes gained.
+- **Fix 2, `--recover-refusals` (`92fe977`), the rules on the 8 v2 "no room to turn" scenes, one run
+  each with the flag (`r6/probe3`, `probe4`, `probe5`):** 3 refused (ch25-s1, s2, s6); the recovery
+  fired on all 3. ch25-s1 passed after one arc (0.072 m); ch25-s2 was refused again after 3 attempts
+  (moved 0.0, 0.068, 0.011 m); ch25-s6 timed out. The other 5 were not refused at all (2 passed, 2
+  stalled, 1 no path), so the same scenes do not repeat their refusal. 1 pass after a recovery, not
+  shown to be caused by it: there is no paired run without the flag.
+- **What was skipped:** before building either fix, nobody checked the records for what a run does
+  after its refusal, whether removing the refusal leaves it a way to the goal. The probes say a run
+  freed from the refusal mostly stalls or times out next. That check was possible from the records and
+  was not made; a day of work went into the two fixes on the strength of a failure count alone.
+- **The rule from this:** a fix is proposed only with the records' answer to "and then what": for the
+  runs it targets, what the run would face next, and how many of them that leaves a path to a pass.
+
+Not covered: the 5 v2 rules scenes that did not refuse with the flag were not run without it; M2a was
+not run with `--recover-refusals`; s2's 0.0 m arc ("obstacle") and s6's first refusal at 0.169 m room
+(over the 0.15 limit) are not explained; the lab round of step 4 has not run.
+
 ## The gates
 
 ### In force
