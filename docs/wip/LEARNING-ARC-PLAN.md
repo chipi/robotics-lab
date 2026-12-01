@@ -33,7 +33,7 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | done (section 14): H1 not shown, M2g 376 against M2e 418 (net -42, in M2e's favour); M2g still rising at 399, more iterations not taken (the operator, 2026-12-01) |
 | 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | done, descriptive (section 14): an association with the base's centre-of-mass draw; the causal test not built |
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
-| G2a | **The desk calibration check** (below): the bar's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the bar's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | before 2c's readings; no DGX (the operator, 2026-12-01) |
+| G2a | **The desk calibration check** (below): the bar's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the bar's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | done 2026-12-01, before 2c's pre-registration: **the bar and the lab disagree on M2e against M2f** (open item 3) |
 | 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **next**: the operator's go 2026-12-01; G1 first, then its pre-registration |
 | 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
@@ -69,6 +69,16 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    policy fits the training scenes and not the lab's: a desk check (G2a) before 2c's readings,
    G2 at step 5. Risk 2, we fit the bar's own 2048 scenes by reading them after every step: G4's
    second seed is a sealed dataset, opened once to confirm the chosen line before step 5.
+   **G2a read 2026-12-01 (robotics-evals `tools/bar/g2a.py`; descriptive, not pre-registered):**
+   three arms match by checkpoint (rules through the zero residual, M2e `model_100`, M2f
+   `model_399`). The bar reached 0.163, 0.151, 0.107; the lab's success on `avoidance_v2` 0.575,
+   0.325, 0.350, on `avoidance_v1` 1.000, 0.733, 0.967. Rules first everywhere agrees. M2e against
+   M2f does not: the bar puts M2e ahead by 4.4 points (about 90 of 2048 scenes, far beyond its
+   noise), the lab puts M2f ahead on v1 (7 items to 0 of 30, sign-flip p 0.016, uncorrected) and
+   level on v2 (6 to 5 of 40, p 1.0). M2a is left out: the lab ran `model_100`, the bar never did.
+   Three arms can warn, not certify; this is the warning the plan names. It touches 2c directly:
+   2c is on M2e because the bar ranked it best, and the lab's 2x2 (section 12) found the 10 Hz
+   rate is what costs. Which line 2c builds on is the operator's call again.
 
 ## The gates
 
