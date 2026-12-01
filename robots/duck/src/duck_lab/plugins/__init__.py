@@ -36,13 +36,14 @@ def load(profile) -> dict:
 
 
 def local_controller(profile, setting: dict | None = None, tick_s: float = 0.1):
-    """The run's local controller: the profile's (`rules@1` when it names none), or the override `{"name": "learned", "model": path[, "lateral": True][, "floor": True]}`
+    """The run's local controller: the profile's (`rules@1` when it names none), or the override `{"name": "learned", "model": path[, "lateral": True][, "floor": True][, "pivot": True]}`
     (the simulator only; `learned` is imported here, so a run with no model never loads onnxruntime)."""
     if setting and setting.get("name", "rules") != "rules":
         if setting["name"] != "learned":
             raise LookupError(f"no local controller {setting['name']!r} (the overrides are rules and learned)")
         from duck_lab.plugins.learned import Learned
-        return Learned(profile, setting["model"], tick_s, setting.get("model_rate"), bool(setting.get("lateral")), bool(setting.get("floor")))
+        return Learned(profile, setting["model"], tick_s, setting.get("model_rate"), bool(setting.get("lateral")), bool(setting.get("floor")),
+                       bool(setting.get("pivot")))
     spec = profile.plugins.data.get("local_controller", "rules@1")
     cls = REGISTRY.get(spec)
     if cls is None or not isinstance(cls(profile), LocalController):

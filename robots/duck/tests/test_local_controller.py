@@ -428,6 +428,26 @@ check("floor does not touch the brake or a pivot or an idle tick: the brake from
 check("floor off and on name themselves differently: the ident and describe say floor only when on, after lateral",
       floored.ident == f"learned@{floored.sha256[:8]}-floor" and floored.describe()["floor"] is True and "floor" not in push.describe()
       and Learned(SIM, PUSH, model_rate=50, lateral=True, floor=True).ident == f"learned@{floored.sha256[:8]}-lateral-floor")
+hold = (Twist(-0.06, 0.8), [(frame(), 0.0)], body_state(), Twist(0.0, 1.2))
+held_off = Learned(SIM, PUSH, model_rate=50)
+held_off.command(*hold)
+check("pivot off: the turn's hold (vx -0.06, 0.8 rad/s) goes to the model, as before (only the kick, vx 0 at 1.1 rad/s or more, passes)",
+      held_off.decision == "model", held_off.decision)
+pv = Learned(SIM, PUSH, model_rate=50, pivot=True)
+check("pivot on: the hold passes to the walker exactly as the follower sent it, the model not asked; so does the hold the other way",
+      pv.command(*hold) == Twist(-0.06, 0.8) and pv.decision == "pivot"
+      and pv.command(Twist(-0.06, -0.8), [(frame(), 0.0)], body_state(), Twist(0.0, -1.2)) == Twist(-0.06, -0.8), (pv.decision,))
+check("pivot on leaves the kick as it was and a slow hold too (vx 0, 0.5 rad/s, under the kick's 1.1): both pass, vx 0",
+      pv.command(Twist(0.0, 1.2), [(frame(), 0.0)], body_state(), Twist()) == Twist(0.0, 1.2)
+      and pv.command(Twist(0.0, 0.5), [(frame(), 0.0)], body_state(), Twist()) == Twist(0.0, 0.5))
+pv.command(Twist(0.2, 0.8), [(frame(), 0.0)], body_state(), Twist(0.2, 0.0))
+pv_turnwalk = pv.decision
+pv.command(Twist(0.0, 0.0), [(frame(), 0.0)], body_state(), Twist())
+check("pivot on does not take a walking turn (vx 0.2, 0.8 rad/s: the model) or a zero request (idle)", (pv_turnwalk, pv.decision) == ("model", "idle"),
+      (pv_turnwalk, pv.decision))
+check("pivot off and on name themselves differently: -pivot last in the ident, describe says pivot only when on",
+      pv.ident == f"learned@{pv.sha256[:8]}-pivot" and pv.describe()["pivot"] is True and "pivot" not in push.describe()
+      and Learned(SIM, PUSH, model_rate=50, lateral=True, floor=True, pivot=True).ident == f"learned@{pv.sha256[:8]}-lateral-floor-pivot")
 check("no frame at all: zero (the model is not run on nothing)", ln.command(Twist(0.3, 0.2), [], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
 check("a frame older than 0.25 s: zero", ln.command(Twist(0.3, 0.2), [(frame(), 0.3)], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
 check("a stopped follower (zero request): zero", ln.command(Twist(0.0, 0.0), [(frame(), 0.0)], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
@@ -523,7 +543,13 @@ check("--floor goes into the setting as {\"floor\": True}, none has no such key,
       fl == {"name": "learned", "model": str(RANDOM), "floor": True} and "floor" not in on
       and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10, "floor": True}).floor is True
       and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10}).floor is False, fl)
-for argv in (["--lateral"], ["--local-controller", "rules", "--lateral"], ["--floor"], ["--local-controller", "rules", "--floor"]):
+pvs = controller_args.setting(ap.parse_args(["--local-controller", "learned", "--model", str(RANDOM), "--pivot"]), ap)
+check("--pivot goes into the setting as {\"pivot\": True}, none has no such key, and it reaches Learned through plugins.local_controller",
+      pvs == {"name": "learned", "model": str(RANDOM), "pivot": True} and "pivot" not in on
+      and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10, "pivot": True}).pivot is True
+      and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10}).pivot is False, pvs)
+for argv in (["--lateral"], ["--local-controller", "rules", "--lateral"], ["--floor"], ["--local-controller", "rules", "--floor"],
+             ["--pivot"], ["--local-controller", "rules", "--pivot"]):
     try:
         controller_args.setting(ap.parse_args(argv), ap)
         refused = False

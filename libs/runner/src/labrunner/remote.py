@@ -58,25 +58,29 @@ def add_controller_args(ap) -> None:
                     help="with --local-controller learned: the model's own sideways command reaches the walker (off, it is dropped); the simulator only")
     ap.add_argument("--floor", action="store_true",
                     help="with --local-controller learned: a forward command the model leaves under the walker's slowest speed is sent as that speed; the simulator only")
+    ap.add_argument("--pivot", action="store_true",
+                    help="with --local-controller learned: a turn on the spot passes to the walker whole (its hold as well as its kick); the simulator only")
 
 
 def controller_setting(args, ap) -> dict | None:
-    """The run's local controller from the options: None for the profile's own, else {"name": "learned", "model": path[, "lateral": True][, "floor": True]}.
-    A usage error (exit 2) for a model, --lateral or --floor with no learned controller, a learned one with no model, or a model that is not a file."""
+    """The run's local controller from the options: None for the profile's own, else {"name": "learned", "model": path[, "lateral": True][, "floor": True][, "pivot": True]}.
+    A usage error (exit 2) for a model, --lateral, --floor or --pivot with no learned controller, a learned one with no model, or a model that is not a file."""
     if args.local_controller != "learned":
-        if args.model is not None or args.lateral or args.floor:
-            ap.error("--model, --lateral and --floor belong to --local-controller learned")
+        if args.model is not None or args.lateral or args.floor or args.pivot:
+            ap.error("--model, --lateral, --floor and --pivot belong to --local-controller learned")
         return None
     if args.model is None:
         ap.error("--local-controller learned needs --model PATH")
     if not args.model.is_file():
         ap.error(f"--model {args.model}: not a file")
-    return {"name": "learned", "model": str(args.model), **({"lateral": True} if args.lateral else {}), **({"floor": True} if args.floor else {})}
+    return {"name": "learned", "model": str(args.model), **({"lateral": True} if args.lateral else {}), **({"floor": True} if args.floor else {}),
+            **({"pivot": True} if args.pivot else {})}
 
 
 def controller_options(setting: dict | None) -> list:
     return ["--local-controller", setting["name"], "--model", setting["model"],
-            *(["--lateral"] if setting.get("lateral") else []), *(["--floor"] if setting.get("floor") else [])] if setting else []
+            *(["--lateral"] if setting.get("lateral") else []), *(["--floor"] if setting.get("floor") else []),
+            *(["--pivot"] if setting.get("pivot") else [])] if setting else []
 
 
 def refuse_controller_unless_sim(setting: dict | None, variant: str) -> None:

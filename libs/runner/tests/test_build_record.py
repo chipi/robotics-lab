@@ -130,6 +130,10 @@ seen = start(local_controller={**setting, "floor": True})
 cmd = seen.get("cmd") or []
 check("floor on reaches the payload as --floor, and is in the identity's ctrl part",
       "--floor" in cmd and "--lateral" not in cmd and seen["run"]["build"]["ctrl"] == f"{learned}-floor", (cmd, seen["run"]["build"]))
+seen = start(local_controller={**setting, "pivot": True})
+cmd = seen.get("cmd") or []
+check("pivot on reaches the payload as --pivot, and is in the identity's ctrl part",
+      "--pivot" in cmd and "--floor" not in cmd and seen["run"]["build"]["ctrl"] == f"{learned}-pivot", (cmd, seen["run"]["build"]))
 seen = start()
 check("with none the payload is not handed it, and ctrl stays rules@1", "--local-controller" not in (seen.get("cmd") or []) and seen["run"]["build"]["ctrl"] == "rules@1")
 seen = start(variant="real", local_controller=setting)
@@ -148,9 +152,12 @@ check("--lateral with the learned controller is {\"lateral\": True} in the setti
 check("--floor the same: {\"floor\": True} in the setting, --floor handed on, none when off",
       remote.controller_setting(ap.parse_args(["--local-controller", "learned", "--model", str(model), "--floor"]), ap) == {**setting, "floor": True}
       and remote.controller_options({**setting, "floor": True})[-1] == "--floor" and "--floor" not in remote.controller_options(setting))
+check("--pivot the same: {\"pivot\": True} in the setting, --pivot handed on, none when off",
+      remote.controller_setting(ap.parse_args(["--local-controller", "learned", "--model", str(model), "--pivot"]), ap) == {**setting, "pivot": True}
+      and remote.controller_options({**setting, "pivot": True})[-1] == "--pivot" and "--pivot" not in remote.controller_options(setting))
 for argv in (["--local-controller", "learned"], ["--model", str(model)], ["--local-controller", "learned", "--model", str(tmp / "no.onnx")],
              ["--local-controller", "rules", "--model", str(model)], ["--lateral"], ["--local-controller", "rules", "--lateral"],
-             ["--floor"], ["--local-controller", "rules", "--floor"]):
+             ["--floor"], ["--local-controller", "rules", "--floor"], ["--pivot"], ["--local-controller", "rules", "--pivot"]):
     try:
         remote.controller_setting(ap.parse_args(argv), ap)
         refused = False

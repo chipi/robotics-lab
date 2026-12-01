@@ -16,7 +16,8 @@ command has no lateral part unless the `lateral` option is on (then the residual
 Two deployment differences from training, both on purpose (docs/wip/HANDOVER-TRAINING-2026-11-26.md, "What R5 found"): the policy's depth
 drops the floor returns training's sensor impairment drops (`far_floor`; the navigator's own planner, guards and map keep the full frame),
 and a pure pivot request (vx 0, yaw at or over the profile's stand_turn.min_rad_s) passes to the walker as rules@1 would send it, the
-model not asked, since the residual's yaw limit is under the walker's turn floor. A tick says which it did (`decision`).
+model not asked, since the residual's yaw limit is under the walker's turn floor; with `pivot` on, the turn's hold (vx 0 or less, a turn
+asked: the simulator's -0.06 m/s at 0.8 rad/s after the kick) passes as well, as rules@1 sends it. A tick says which it did (`decision`).
 """
 
 import hashlib
@@ -230,14 +231,15 @@ class Learned:
     name = "learned"
     version = 1
 
-    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None, lateral: bool = False, floor: bool = False):
+    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None, lateral: bool = False, floor: bool = False,
+                 pivot: bool = False):
         if profile.variant != "sim":
             raise ValueError(f"the learned local controller is the simulator's for now: the {profile.variant!r} robot refuses it (RFC-0025 R8)")
         self.path = Path(model).expanduser()
         data = self.path.read_bytes()
         self.sha256 = hashlib.sha256(data).hexdigest()
-        self.lateral, self.floor = bool(lateral), bool(floor)
-        self.ident = f"learned@{self.sha256[:8]}" + ("-lateral" if self.lateral else "") + ("-floor" if self.floor else "")
+        self.lateral, self.floor, self.pivot = bool(lateral), bool(floor), bool(pivot)
+        self.ident = f"learned@{self.sha256[:8]}" + ("-lateral" if self.lateral else "") + ("-floor" if self.floor else "") + ("-pivot" if self.pivot else "")
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
         opts.intra_op_num_threads = 1
@@ -275,7 +277,7 @@ class Learned:
                           "lateral_limit": self.spec["lateral_limit"], "obs_layout": self.spec["obs_layout"], "spec_source": self.spec["source"],
                           "input": {"name": self.input.name, "shape": list(self.input.shape)},
                           "output": {"name": self.output.name, "shape": list(self.output.shape)}},
-                **({"lateral": True} if self.lateral else {}), **({"floor": True} if self.floor else {})}
+                **({"lateral": True} if self.lateral else {}), **({"floor": True} if self.floor else {}), **({"pivot": True} if self.pivot else {})}
 
     def _twist(self, cmd, floored: bool = False) -> Twist:
         """The residual's command as the walker's: its sideways part reaches it only with `lateral` on (the default drops it, as before);
@@ -326,14 +328,19 @@ class Learned:
         req, app = self._vectors(requested, applied)
         if not (np.isfinite(req).all() and np.isfinite(app).all()):
             return self._brake(requested, applied)
-        if self.pivot_min and abs(req[0]) < 1e-9 and abs(req[2]) >= self.pivot_min:
+        kick = self.pivot_min and abs(req[0]) < 1e-9 and abs(req[2]) >= self.pivot_min
+        # `pivot`: the hold after the kick too (vx -0.06, 0.8 rad/s in the simulator): the follower turns on the spot with vx <= 0 and only
+        # then. Without it the hold went to the model, whose forward command made the navigator refuse a turn it had granted: 9 of M2a's
+        # 13 "no room to turn" on avoidance_v2 (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read").
+        hold = self.pivot and req[0] <= 0.0 and abs(req[2]) > 1e-9
+        if kick or hold:
             # The residual's yaw limit (0.75) is under the walker's turn floor, so a model pivot never starts the duck; training's clip is on
             # the residual and its sum (microduck-nav residual_action.py), the rules controller passes the follower's pivot through, so this does.
             self.decision = "pivot"
             self.previous_action = np.zeros(ACTION_DIM)
             self._remember_velocity(body, strict=False)
             self.residual.previous = np.array([0.0, 0.0, req[2]])
-            return Twist(0.0, float(req[2]))
+            return Twist(float(req[0]) if hold else 0.0, float(req[2]))
         self.residual.previous = app
         ages = [float(a) for _, a in ranges]
         if not np.isfinite(ages).all():

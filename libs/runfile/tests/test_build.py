@@ -101,4 +101,8 @@ check("floor the same: off leaves the ref, on says -floor, after -lateral when b
       build.controller({"name": "learned", "model": str(model), "floor": False}) == f"learned@{want}"
       and build.controller({"name": "learned", "model": str(model), "floor": True}) == f"learned@{want}-floor"
       and build.controller({"name": "learned", "model": str(model), "lateral": True, "floor": True}) == f"learned@{want}-lateral-floor")
+check("pivot the same: off leaves the ref, on says -pivot, last",
+      build.controller({"name": "learned", "model": str(model), "pivot": False}) == f"learned@{want}"
+      and build.controller({"name": "learned", "model": str(model), "pivot": True}) == f"learned@{want}-pivot"
+      and build.controller({"name": "learned", "model": str(model), "lateral": True, "floor": True, "pivot": True}) == f"learned@{want}-lateral-floor-pivot")
 check.done()
