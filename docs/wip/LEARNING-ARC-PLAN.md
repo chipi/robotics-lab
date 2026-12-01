@@ -78,6 +78,15 @@ touch the learning arc's one-change rule; if it helps, every learned line is rea
    `under_floor_share` 0.28 to 0.58 in every trained arm; the CPU pilot's zero arm was under the
    floor on 3 % of steps, so the policy pulls the request under): **step 2d**. Neither 2b nor 2c
    addresses it.
+   **2d's diagnosis, first part (2026-12-01, the lab's own records, robotics-evals
+   `tools/bar/floor_diag.py`):** in the lab's test runs (v1 and v2, 70 runs per arm, ticks 0.1 s
+   apart) the navigator never requests a forward speed under the floor; every forward command under
+   it comes from the learned residual pulling a request at or above 0.2 m/s under (99.0 to 99.4 %).
+   Ticks commanded under the floor: rules 0, M2a `model_200` 9.6 % of all ticks (21 % of the ticks
+   with a forward request), M2f 19.2 %, M2e 26.0 %. That order is the lab's order of the three
+   (M2a best, M2e worst): descriptive, three points. So the answer to 2d's first question is "the
+   residual pulls it under", and the change 2d tests is on the residual's side (an action floor, or
+   the reward's balance), not the request's.
 2. **The walker walks under a zero command** in about 2 % of environments (env 513 walked 12 m
    sent exactly zero from its first step; the randomisation is the surviving hypothesis):
    **step 2b+**. The harness's `draws` (microduck-nav, 2026-12-01) records every environment's
@@ -216,6 +225,16 @@ they need the step's task as a parameter) or what the watched real run shows in 
 before its pre-registration as `step2b_parent` was, and its mechanism measure should be the task's
 own request in (0, 0.2), zero by construction, plus a CPU unit test of the request law, not
 `under_floor_share` (read after the residual and the guards, its noise never measured).
+
+## Ideas for later (not planned)
+
+- **A small language or vision-language-action model instead of the trained MLP** (the operator,
+  2026-12-01). Such models exist (from memory, not checked today: RT-2, OpenVLA, Octo, pi0,
+  Hugging Face's SmolVLA at about half a billion parameters, NVIDIA's GR00T); they learn from
+  demonstrations and cameras and run at a few Hz, where our controller is an MLP of 1343 inputs and
+  3 outputs at 10 Hz on an 8x8 depth sensor. The nearer fit is a language model as the planner
+  above the local controller (where to go, how to recover), not as the controller itself. To be
+  weighed when the learning arc ends.
 
 ## Not covered
 
