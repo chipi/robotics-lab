@@ -61,7 +61,7 @@ using it at run time helps is untested. The track runs beside the learning arc a
 | # | Step | What it settles | Cost |
 | --- | --- | --- | --- |
 | S1 | **Done 2026-12-01 (below).** **Probe: does the walker sidestep in duck-sim?** `robot.move` with `vy` at 0.05 to 0.3 m/s, both ways, a few seconds each; odometry against the simulator's truth (as `sim/probes/backward.py` and `odom_vs_truth.py` do), under `sim-lock` | whether the runtime honours `vy` and how well the walker tracks it; the usable range | under an hour |
-| S2 | **What the duck sees sideways**: the ToF's field of view, the map and the guards against a sideways step | whether a sidestep moves into space nothing checks (a safety question for S4) | desk, an hour |
+| S2 | **Done 2026-12-01 (below).** **What the duck sees sideways**: the ToF's field of view, the map and the guards against a sideways step | whether a sidestep moves into space nothing checks (a safety question for S4) | desk, an hour |
 | S3 | **Close the gap in the plumbing**: `Twist` gains `vy` (default 0), `duck_walk` sends it, the learned plugin passes its sideways command; nothing moves sideways until a profile turns it on; tests | the command reaches the walker | small code change, robotics-lab |
 | S4 | **An RFC: how the rules navigator uses sideways** (for example slipping past an obstacle's edge instead of pivoting), with S1's range and S2's answer | the design, before any rules change | an RFC, the advisor, the operator |
 | S5a | **Lab round: M2a with its sideways passed through** against `m2a_b` (v2, v1), pre-registered | whether the learned policy's own sideways helps at run time; needs S1 and S3 only | about 3 h of simulator |
@@ -91,6 +91,20 @@ per leg, each leg 4 s from a fresh reset; logs `~/.local/state/long-job/s1-walki
   +0.3 cm, is the only noise measure); the yaw drift of the walk (-3 to -12 deg over 4 s in the
   forward legs) mixes into "across"; the real walker is S6. The first `walking` run, legs back to
   back without a reset, walked the duck into the scene's furniture and it fell: discarded.
+
+**S2 read (2026-12-01, desk, `robots/duck/src/duck_lab/plugins/tof8x8.py` and `nav/guardrails.py`):**
+the depth sensor is a 45-degree square wedge looking ahead from the head; at 0.3 m ahead it covers
+about 0.12 m either side of the centre line, and the duck's footprint radius is 0.083 m. The space
+beside the duck, and under the head, is never in the wedge. Every forward-looking check covers the
+way ahead only: the cliff check, the depth reflex (the corridor the duck sweeps ahead) and "look
+before you step" (`floor_view`, a strip ahead checked against floor seen). The map (mapd) and the
+planner hold what was seen earlier, so a sideways step is covered only by what the duck saw on its
+way in. What exists to look sideways: the head's glance (`robot.look` at a floor point beside the
+duck; `sim/probes/glance_floor.py` aims 0.45 m aside). So: S5a's sidestep while walking (about 2 cm
+per second, drifting out of the swept corridor by a few cm over a few seconds) is a small risk in
+the simulator, where the truth guard stops contact and falls; S4's rules design must look before a
+sideways step (a glance, or only into map cells seen as floor recently); a real-robot run (S6)
+needs that before any sidestep of more than a few cm.
 
 ## The open items and where they close
 
