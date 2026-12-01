@@ -79,6 +79,13 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    Three arms can warn, not certify; this is the warning the plan names. It touches 2c directly:
    2c is on M2e because the bar ranked it best, and the lab's 2x2 (section 12) found the 10 Hz
    rate is what costs. Which line 2c builds on is the operator's call again.
+   **Corrected the same day:** the first reading left out `m2a_b`, M2a `model_200` (the R5b
+   deployment), the lab's best learned arm, which the bar did run (`a03`). With it, four arms:
+   the bar 0.163 (rules), 0.151 (M2e), 0.116 (M2a), 0.107 (M2f); the lab's v2 23, 21, 13, 14 of 40,
+   v1 30, 30, 22, 29 of 30. The bar puts M2e above M2a by about 72 scenes; the lab puts M2a above
+   M2e (v2 21 against 13, p 0.057; v1 30 against 22, p 0.0078). Pairs in the same order: 4 of 6 on
+   v2, 3 of 6 on v1. The candidate parents for 2c are M2a (the lab's best learned line), M2e (the
+   bar's) and M2f.
 
 ## The gates
 
