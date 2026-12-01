@@ -237,6 +237,52 @@ Designed in [RFC-0002](../rfc/RFC-0002-robot-brain.md) (modes, navigator, safety
 [RFC-0004](../rfc/RFC-0004-perception-and-planning.md) (missions in words, models, tools);
 reviewed in [REVIEW-2026-11-14-duck-rfcs.md](REVIEW-2026-11-14-duck-rfcs.md).
 
+## Training a language or vision-language-action model for the duck (2026-12-01)
+
+The operator, 2026-12-01: "instead of training an ML model, train a mini LLM instead? Does something
+like that exist?", and: always wanted to learn how to train an LLM; this could be the place, with a
+good fit to the rest of the setup. To assess much later, after the learning arc
+([LEARNING-ARC-PLAN.md](LEARNING-ARC-PLAN.md)); nothing here is planned.
+
+**What exists** (from memory, none checked on 2026-12-01): vision-language-action models map camera
+images and an instruction in words to robot actions: Google DeepMind's RT-2, OpenVLA, Octo, Physical
+Intelligence's pi0, Hugging Face's SmolVLA (about half a billion parameters, built for LeRobot and
+consumer GPUs), NVIDIA's GR00T for humanoids. They learn mostly by imitation from demonstrations, and
+run at a few decisions per second. Language models are also used above the controller, as planners
+that turn a request into steps (SayCan, Code as Policies).
+
+**Where it would sit on the duck.** Today's learned controller is a small network: 1343 numbers in
+(the 8x8 depth sensor, the command, the walker's state), 3 out (forward, sideways, turn corrections),
+10 times a second. A model of hundreds of millions of parameters would not replace it on the duck's
+own computer. Three places it could fit, nearest first:
+
+1. **The mission planner** (RFC-0004's missions in words): "visit every room, then wait by the front
+   door" becomes the navigator's steps. A small model fine-tuned on mission-to-plan pairs, served
+   like the rest, scored before it runs (the eval-harness section, idea 4).
+2. **Recovery and judgement**: when the duck is stuck, a drop is suspected or a plan fails, a model
+   reads the recent ticks and the map and picks the next action from a short list (back off, glance,
+   replan, ask the operator).
+3. **A small vision-language-action policy, trained by imitation**: the demonstrations are the lab's
+   own runs (every lab round writes `ticks.jsonl`: the pose, the request and the command sent, ten a
+   second; one round of v1 and v2 is about 34,000 ticks per arm), from the rules navigator and the
+   best learned controller, plus the duck's camera if the simulator renders it (not checked). The
+   furthest from today and the closest to "train a model for the robot".
+
+**Why it fits the setup** (as it stands on 2026-12-01): the DGX trains the duck's policies today and serves
+prod's language models (vLLM; fine-tuning a language model on it is not done yet); LiteLLM routes
+and Langfuse traces each call;
+eval-harness compares models on fixed items and on repeated runs; the lab's simulator rounds are the
+proving ground, the same as for the learned controller; Mission Control and its approval modes keep
+a model's plan from running without the operator's go.
+
+**A first step, when the time comes:** idea 1 on text alone (no robot in the loop): a few hundred
+missions written as words and plans, a small open model fine-tuned on the DGX with LoRA, scored in
+eval-harness against a prompted larger model and against the hand-written planner. It teaches the
+training loop (data, fine-tuning, evaluation) on the cheapest problem.
+
+**Not checked:** every model name and size above; whether duck-sim renders the camera; the DGX's
+time between the learning arc and prod.
+
 ## AI loop
 
 AI suggests a change to a controller → eval-harness says whether it is really better over

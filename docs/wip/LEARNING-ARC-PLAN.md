@@ -60,7 +60,7 @@ using it at run time helps is untested. The track runs beside the learning arc a
 
 | # | Step | What it settles | Cost |
 | --- | --- | --- | --- |
-| S1 | **Probe: does the walker sidestep in duck-sim?** `robot.move` with `vy` at 0.05 to 0.3 m/s, both ways, a few seconds each; odometry against the simulator's truth (as `sim/probes/backward.py` and `odom_vs_truth.py` do), under `sim-lock` | whether the runtime honours `vy` and how well the walker tracks it; the usable range | under an hour |
+| S1 | **Done 2026-12-01 (below).** **Probe: does the walker sidestep in duck-sim?** `robot.move` with `vy` at 0.05 to 0.3 m/s, both ways, a few seconds each; odometry against the simulator's truth (as `sim/probes/backward.py` and `odom_vs_truth.py` do), under `sim-lock` | whether the runtime honours `vy` and how well the walker tracks it; the usable range | under an hour |
 | S2 | **What the duck sees sideways**: the ToF's field of view, the map and the guards against a sideways step | whether a sidestep moves into space nothing checks (a safety question for S4) | desk, an hour |
 | S3 | **Close the gap in the plumbing**: `Twist` gains `vy` (default 0), `duck_walk` sends it, the learned plugin passes its sideways command; nothing moves sideways until a profile turns it on; tests | the command reaches the walker | small code change, robotics-lab |
 | S4 | **An RFC: how the rules navigator uses sideways** (for example slipping past an obstacle's edge instead of pivoting), with S1's range and S2's answer | the design, before any rules change | an RFC, the advisor, the operator |
@@ -71,6 +71,26 @@ using it at run time helps is untested. The track runs beside the learning arc a
 Order: S1 and S2 first (S1 can show the runtime ignores `vy`, which would change S3); then S3; S5a
 before S4 because it needs no design. S5a's arm is a deployment change, not training, so it does not
 touch the learning arc's one-change rule; if it helps, every learned line is read again with it.
+
+**S1 read (2026-12-01, `robots/duck/sim/probes/sideways.py`, duck-sim, apartment scene, one run
+per leg, each leg 4 s from a fresh reset; logs `~/.local/state/long-job/s1-walking2.log` and
+`s1-sideways.log`):** robotd accepts `vy` and the walker uses it.
+
+- **While walking forward at 0.2 m/s** (as a residual would add it), the duck moves sideways at
+  16 to 25 % of the sideways speed asked, both ways: vy +-0.05 gives +3.6 / -4.9 cm in 4 s, +-0.10
+  gives +9.8 / -6.8 cm, +-0.12 (M2a's limit) gives +7.8 / -8.1 cm; the three forward-only legs
+  drift +0.3, -0.9, -0.6 cm. Forward tracks at 41 to 44 % measured the same way, so sideways is
+  about half as responsive as forward. No leg fell; forward speed is unchanged by the sideways part.
+- **Standing (vx 0)**, sideways alone does nothing at 0.05, 0.1 and 0.2 m/s (0.0 cm) and moves the
+  duck at 0.3 m/s (+17.8 / -15.6 cm in 3 s, 17 to 20 %), with 7 cm of forward creep: a standing
+  floor for sideways between 0.2 and 0.3 m/s, as forward has one at 0.2.
+- **What it means for the track:** S3 is worth doing (the command reaches a walker that uses it).
+  S5a's effect is bounded: M2a's 0.12 m/s limit buys about 2 cm/s sideways. A rules design (S4)
+  that sidesteps from standing needs 0.3 m/s.
+- **Not covered:** one scene and one start pose; one run per leg (the forward legs' drift, -0.9 to
+  +0.3 cm, is the only noise measure); the yaw drift of the walk (-3 to -12 deg over 4 s in the
+  forward legs) mixes into "across"; the real walker is S6. The first `walking` run, legs back to
+  back without a reset, walked the duck into the scene's furniture and it fell: discarded.
 
 ## The open items and where they close
 
@@ -234,7 +254,8 @@ own request in (0, 0.2), zero by construction, plus a CPU unit test of the reque
   demonstrations and cameras and run at a few Hz, where our controller is an MLP of 1343 inputs and
   3 outputs at 10 Hz on an 8x8 depth sensor. The nearer fit is a language model as the planner
   above the local controller (where to go, how to recover), not as the controller itself. To be
-  weighed when the learning arc ends.
+  weighed when the learning arc ends. Written up in [IDEAS.md](IDEAS.md), "Training a language or
+  vision-language-action model for the duck".
 
 ## Not covered
 
