@@ -71,6 +71,13 @@ def arc_room_ok(room_now: float, footprint_m: float) -> bool:
     return room_now >= footprint_m + ARC_MOVE_M - 1e-9
 
 
+def pose_refusal(out: dict) -> bool:
+    """A goal leg's result that is about the pose, not the target: refused for no room to turn, a start boxed in, or a start in a
+    lethal cell. The same pose refuses every target, so a recovery there comes before anything else."""
+    why = out.get("why") or ""
+    return out.get("status") == "refused" and (why.startswith("no room to turn") or why == "start boxed in" or bool(out.get("start_lethal")))
+
+
 def choose(attempt: int, clear_mm: float | None, drop_in_front: bool, haz: tuple | None, creep_ok: bool = True,
            arc_ok: bool = True) -> str:
     """The motion of recovery attempt number `attempt` (0, 1, 2 ...): "creep" (odd attempts try the other motion first when

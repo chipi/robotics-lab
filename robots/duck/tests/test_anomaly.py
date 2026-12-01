@@ -616,7 +616,7 @@ check("a leg reached ends the streak: three more refusals say it again", len(log
 import inspect  # noqa: E402
 
 check("the explorer's run loop hands each leg's outcome to the burst watch (a source check: the loop itself needs the simulator)",
-      "self.watch_burst(out, pose, legs)" in inspect.getsource(explore_run.Explorer.run))
+      "self.watch_burst(out, pose, legs)" in inspect.getsource(explore_run.Explorer._run))
 check("the navigator starts its watchdog when it is built (a source check: its constructor opens the sockets)",
       "self._start_watchdog()" in inspect.getsource(Navigator.__init__))
 ex = explore_run.Explorer(fake, None)

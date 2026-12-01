@@ -134,6 +134,25 @@ seen = start(local_controller={**setting, "pivot": True})
 cmd = seen.get("cmd") or []
 check("pivot on reaches the payload as --pivot, and is in the identity's ctrl part",
       "--pivot" in cmd and "--floor" not in cmd and seen["run"]["build"]["ctrl"] == f"{learned}-pivot", (cmd, seen["run"]["build"]))
+seen = start(recover_refusals=True)
+cmd = seen.get("cmd") or []
+check("recover_refusals reaches the payload as --recover-refusals with the rules too, and -recover follows the controller in ctrl",
+      "--recover-refusals" in cmd and seen["run"]["build"]["ctrl"] == "rules@1-recover", (cmd, seen["run"]["build"]))
+seen = start(local_controller={**setting, "pivot": True}, recover_refusals=True)
+check("... and after a learned controller's own suffixes", seen["run"]["build"]["ctrl"] == f"{learned}-pivot-recover", seen["run"]["build"])
+check("off (the default): no --recover-refusals, ctrl as before", "--recover-refusals" not in (start().get("cmd") or []))
+rap = argparse.ArgumentParser()
+remote.add_recover_arg(rap)
+check("--recover-refusals is its own option (a challenge's), off by default",
+      rap.parse_args([]).recover_refusals is False and rap.parse_args(["--recover-refusals"]).recover_refusals is True)
+cap = argparse.ArgumentParser()
+remote.add_controller_args(cap)
+try:
+    cap.parse_args(["--recover-refusals"])
+    in_controller = True
+except SystemExit:
+    in_controller = False
+check("it is not a controller option: add_controller_args (explore, navapi) does not take it", not in_controller)
 seen = start()
 check("with none the payload is not handed it, and ctrl stays rules@1", "--local-controller" not in (seen.get("cmd") or []) and seen["run"]["build"]["ctrl"] == "rules@1")
 seen = start(variant="real", local_controller=setting)

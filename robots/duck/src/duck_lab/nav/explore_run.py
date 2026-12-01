@@ -132,10 +132,7 @@ class Explorer:
         every target, and six of them in half a second ended four of b11's five runs. A recovery there first (creep, arc away, a
         survey: Navigator.recover); True when one was made, and the refusal does not count. Only when recovery.MAX_ATTEMPTS in
         a row (no leg reached between) have not freed the duck does the refusal count toward "trapped"."""
-        why = out.get("why") or ""
-        if out.get("status") != "refused" or self.attempts >= recovery.MAX_ATTEMPTS:
-            return False
-        if not (why.startswith("no room to turn") or why == "start boxed in" or out.get("start_lethal")):
+        if self.attempts >= recovery.MAX_ATTEMPTS or not recovery.pose_refusal(out):
             return False
         self.nav.recover(self.attempts)
         self.attempts += 1
@@ -190,6 +187,15 @@ class Explorer:
         self.nav.survey()
 
     def run(self, minutes: float) -> dict:
+        """The exploration; its legs keep the explorer's own recovery rule (recovered), so the navigator's goal-leg recovery
+        (Navigator.recover_refusals) is off while it runs and set back after."""
+        kept, self.nav.recover_refusals = getattr(self.nav, "recover_refusals", False), False
+        try:
+            return self._run(minutes)
+        finally:
+            self.nav.recover_refusals = kept
+
+    def _run(self, minutes: float) -> dict:
         end = time.monotonic() + minutes * 60
         legs = 0
         # A full survey is 4 x 90 deg, ~30 s; a leg is ~5 s. Trial 4 surveyed after every leg and spent

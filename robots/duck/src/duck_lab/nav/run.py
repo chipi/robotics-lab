@@ -200,6 +200,7 @@ class Navigator:
     controller = None        # the local controller (configure; a run may override it: __init__'s local_controller)
     _ranges = None           # (arrival time, depth frame), newest last: the controller's range history (a navigator built without __init__ has none)
     _applied = Twist()       # the command sent last tick, after the guards and the cap
+    recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
 
     def __init__(self, sockets: dict, log: Path | None = None,
                  calibration: str | None = "sim", runlog: RunLog | None = None, client: str | None = None, profile=None,
@@ -1097,8 +1098,23 @@ class Navigator:
         return {"requested": follower, "local": local, **({"decision": decision} if decision else {})}
 
     def go_to(self, goal: tuple, timeout_s: float = 90.0) -> dict:
+        """One goal leg. With `recover_refusals` on, a refusal about the pose, not the goal (no room to turn, start boxed in: the
+        explorer's rule, explore_run.recovered) costs a recovery at that pose (recover: a creep or an arc away, then a survey) and the
+        leg is tried again in the time left, up to recovery.MAX_ATTEMPTS times; off, the leg ends at its first refusal, as before.
+        Before it, the lab's goal legs had no recovery: 21 of the rules' and M2a's 36 avoidance_v2 failures ended at a refusal for no
+        room to turn (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read")."""
+        start = time.monotonic()
         try:
-            return self._go_to(goal, timeout_s)
+            out = self._go_to(goal, timeout_s)
+            attempt = 0
+            while self.recover_refusals and attempt < recovery.MAX_ATTEMPTS and recovery.pose_refusal(out) and not self.abort:
+                left = timeout_s - (time.monotonic() - start)
+                if left <= 0:
+                    break
+                self.recover(attempt)
+                attempt += 1
+                out = self._go_to(goal, timeout_s - (time.monotonic() - start))
+            return out
         finally:
             self.sense = {}
 

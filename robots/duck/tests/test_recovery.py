@@ -262,5 +262,65 @@ check("choose: an arc the room forbids is the survey alone; the rest of the choi
       recovery.choose(1, 420, False, drop_left, arc_ok=False) == "creep" and recovery.choose(1, 240, False, drop_left, arc_ok=False) == "stand"
       and recovery.choose(1, 420, False, drop_left) == "arc")
 
+# --- a goal leg's recovery (Navigator.recover_refusals; docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read") ------------
+check("a refusal about the pose: no room to turn (with its numbers), a start boxed in, a start in a lethal cell",
+      recovery.pose_refusal({"status": "refused", "why": "no room to turn (0.15 m to an obstacle, inf m to a drop)"})
+      and recovery.pose_refusal({"status": "refused", "why": "start boxed in"})
+      and recovery.pose_refusal({"status": "refused", "why": "x", "start_lethal": True}))
+check("... and not one about the goal or another end: no path, a stall, a reach",
+      not any(recovery.pose_refusal(o) for o in ({"status": "refused", "why": "no path on the map"},
+                                                 {"status": "stalled", "why": "15 s without getting closer"}, {"status": "reached"})))
+
+from duck_lab.nav.run import Navigator  # noqa: E402
+
+
+def leg_nav(results, flag=True):
+    """A navigator with only go_to's loop real: each _go_to answers the next of `results`, recover counts its attempts."""
+    nav = Navigator.__new__(Navigator)
+    nav.abort, nav.sense, nav.recover_refusals = None, {}, flag
+    nav.calls, nav.recovered, nav.timeouts = 0, [], []
+    queue = list(results)
+
+    def go(goal, timeout_s):
+        nav.calls += 1
+        nav.timeouts.append(timeout_s)
+        return queue.pop(0)
+    nav._go_to = go
+    nav.recover = lambda attempt: nav.recovered.append(attempt)
+    return nav
+
+
+ROOM = {"status": "refused", "why": "no room to turn (0.14 m to an obstacle, inf m to a drop)"}
+nav = leg_nav([ROOM, {"status": "reached"}])
+out = nav.go_to((1.0, 0.0), 60.0)
+check("on: a refusal for no room to turn costs one recovery (attempt 0), then the leg again, which reaches",
+      out == {"status": "reached"} and nav.recovered == [0] and nav.calls == 2 and nav.timeouts[1] <= 60.0, (out, nav.recovered, nav.timeouts))
+nav = leg_nav([ROOM] * 5)
+out = nav.go_to((1.0, 0.0), 60.0)
+check("on: at most recovery.MAX_ATTEMPTS (3) recoveries, then the refusal stands",
+      out == ROOM and nav.recovered == [0, 1, 2] and nav.calls == 4, (nav.recovered, nav.calls))
+nav = leg_nav([ROOM, {"status": "reached"}], flag=False)
+check("off (the default): the leg ends at its first refusal, no recovery", nav.go_to((1.0, 0.0), 60.0) == ROOM and nav.recovered == [] and nav.calls == 1)
+check("the default is off", Navigator.recover_refusals is False)
+nav = leg_nav([{"status": "refused", "why": "no path on the map"}, {"status": "reached"}])
+check("on: a refusal about the goal (no path) is not recovered", nav.go_to((1.0, 0.0), 60.0)["why"] == "no path on the map" and nav.recovered == [])
+nav = leg_nav([ROOM, {"status": "reached"}])
+nav.abort = "stop"
+check("on: a stop (abort) is never followed by a recovery", nav.go_to((1.0, 0.0), 60.0) == ROOM and nav.recovered == [])
+nav = leg_nav([ROOM, {"status": "reached"}])
+check("on: no time left, no recovery", nav.go_to((1.0, 0.0), 0.0) == ROOM and nav.recovered == [])
+
+
+class _ExploreNav:
+    recover_refusals = True
+    seen = None
+
+
+ex = Explorer.__new__(Explorer)
+ex.nav = _ExploreNav()
+ex._run = lambda minutes: setattr(ex.nav, "seen", ex.nav.recover_refusals) or {"status": "done"}
+check("an exploration keeps its own recovery: the goal-leg recovery is off while it runs and set back after",
+      ex.run(1.0) == {"status": "done"} and ex.nav.seen is False and ex.nav.recover_refusals is True, (ex.nav.seen, ex.nav.recover_refusals))
+
 print("RECOVERY", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

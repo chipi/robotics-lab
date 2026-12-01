@@ -260,6 +260,9 @@ def main() -> None:
     ap.add_argument("--sites", type=Path, default=SITES, help=f"the sites' folder (default {SITES})")
     ap.add_argument("--depth-impairment", type=int, metavar="SEED", help="the simulated depth sensor's impairments on, with this seed (the simulator only)")
     controller_args.add_args(ap)
+    ap.add_argument("--recover-refusals", action="store_true",
+                    help="a goal leg refused at its pose (no room to turn, start boxed in) recovers there and tries again, up to three "
+                         "times (Navigator.recover_refusals); off, it ends at its first refusal")
     ap.add_argument("--no-fix-gate", action="store_true", help="every mapd fix is taken (a test)")
     ap.add_argument("--no-frames", action="store_true", help="the grid stays in mapd's frame (a test)")
     ap.add_argument("--fix-fault", help="T,DX,DY: from T s on, mapd's pose is shifted by (DX, DY) m (a test)")
@@ -275,6 +278,7 @@ def main() -> None:
     payload = Payload({"robot": a.robot, "depth": a.depth, "map": a.map}, a.out, a.data, a.scene, a.name,
                       None if a.variant == "real" else a.variant, camera=a.camera, sites=a.sites, faults=faults, client=a.client,
                       profile=a.profile, depth_impairment=a.depth_impairment, local_controller=controller_args.setting(a, ap))
+    payload.nav.recover_refusals = a.recover_refusals
     a.listen.unlink(missing_ok=True)
     srv = Server(str(a.listen), Handler)
     srv.payload = payload
