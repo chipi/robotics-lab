@@ -11,7 +11,7 @@ input only and misses an infinite one (R1/C4).
 The observation is checked slot by slot against what `microduck-nav` trains on (docs/wip/RESEARCH-R4-OBS-PARITY.md) and, for five
 constructed states, against the vectors its own observation functions build (tests/fixtures/obs_parity.json, in test_local_controller.py).
 What cannot match is listed there: the model is queried every navigator tick (0.1 s), not every 0.02 s control step, and the duck's
-command has no lateral part unless the `lateral` option is on (then the residual's sideways reaches the walker and the observation's applied lateral is the one sent).
+command has no lateral part unless the `lateral` option is on (then the residual's sideways reaches the walker and the observation's applied lateral is the one sent); with `floor` on, a model forward command between 0 and the walker's slowest speed is sent as that speed.
 
 Two deployment differences from training, both on purpose (docs/wip/HANDOVER-TRAINING-2026-11-26.md, "What R5 found"): the policy's depth
 drops the floor returns training's sensor impairment drops (`far_floor`; the navigator's own planner, guards and map keep the full frame),
@@ -230,14 +230,14 @@ class Learned:
     name = "learned"
     version = 1
 
-    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None, lateral: bool = False):
+    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None, lateral: bool = False, floor: bool = False):
         if profile.variant != "sim":
             raise ValueError(f"the learned local controller is the simulator's for now: the {profile.variant!r} robot refuses it (RFC-0025 R8)")
         self.path = Path(model).expanduser()
         data = self.path.read_bytes()
         self.sha256 = hashlib.sha256(data).hexdigest()
-        self.lateral = bool(lateral)
-        self.ident = f"learned@{self.sha256[:8]}" + ("-lateral" if self.lateral else "")
+        self.lateral, self.floor = bool(lateral), bool(floor)
+        self.ident = f"learned@{self.sha256[:8]}" + ("-lateral" if self.lateral else "") + ("-floor" if self.floor else "")
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
         opts.intra_op_num_threads = 1
@@ -261,6 +261,7 @@ class Learned:
         self.axial = axial_factors(self.tof)
         turn = profile.locomotion.get("stand_turn.min_rad_s")       # a turn on the spot under it never starts the walker (profile.json)
         self.pivot_min = float(turn) if turn else None
+        self.slowest = float(profile.locomotion.slowest_mps)      # the walker stands still under it: what `floor` raises a forward command under it to
 
     def reset(self) -> None:
         self.residual.reset()
@@ -274,11 +275,16 @@ class Learned:
                           "lateral_limit": self.spec["lateral_limit"], "obs_layout": self.spec["obs_layout"], "spec_source": self.spec["source"],
                           "input": {"name": self.input.name, "shape": list(self.input.shape)},
                           "output": {"name": self.output.name, "shape": list(self.output.shape)}},
-                **({"lateral": True} if self.lateral else {})}
+                **({"lateral": True} if self.lateral else {}), **({"floor": True} if self.floor else {})}
 
-    def _twist(self, cmd) -> Twist:
-        """The residual's command as the walker's: its sideways part reaches it only with `lateral` on (the default drops it, as before)."""
-        return Twist(float(cmd[0]), float(cmd[2]), float(cmd[1]) if self.lateral else 0.0)
+    def _twist(self, cmd, floored: bool = False) -> Twist:
+        """The residual's command as the walker's: its sideways part reaches it only with `lateral` on (the default drops it, as before);
+        `floored` (the model's own command, not the brake or an idle tick) with `floor` on lifts a forward command between 0 and the walker's
+        slowest speed to it, since under it the walker stands still."""
+        vx = float(cmd[0])
+        if floored and self.floor and 0.0 < vx < self.slowest:
+            vx = self.slowest
+        return Twist(vx, float(cmd[2]), float(cmd[1]) if self.lateral else 0.0)
 
     def command(self, requested, ranges, body, applied):
         try:
@@ -349,4 +355,4 @@ class Learned:
         self.previous_action = np.clip(out.astype(float), -1.0, 1.0)
         self.decision = "model"
         cmd = self.residual.process(req, out, True, age)
-        return self._twist(cmd)
+        return self._twist(cmd, floored=True)

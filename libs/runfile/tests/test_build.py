@@ -97,4 +97,8 @@ check("the build's ctrl part and its string carry it", learned["ctrl"] == f"lear
 check("the default build still says rules@1", build.of(r, host, "sim", None)["ctrl"] == "rules@1")
 check("lateral off (or absent) leaves the ref as it was; on, it says so after the sha", build.controller({"name": "learned", "model": str(model), "lateral": False}) == f"learned@{want}"
       and build.controller({"name": "learned", "model": str(model), "lateral": True}) == f"learned@{want}-lateral")
+check("floor the same: off leaves the ref, on says -floor, after -lateral when both",
+      build.controller({"name": "learned", "model": str(model), "floor": False}) == f"learned@{want}"
+      and build.controller({"name": "learned", "model": str(model), "floor": True}) == f"learned@{want}-floor"
+      and build.controller({"name": "learned", "model": str(model), "lateral": True, "floor": True}) == f"learned@{want}-lateral-floor")
 check.done()
