@@ -30,10 +30,10 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | --- | --- | --- | --- |
 | 1 | Evaluate M2e (10 Hz with lateral) | the 2x2 of rate and lateral: training at 10 Hz is what costs | done (section 12) |
 | 2 | The recipe-bar harness: policies in their training scenes, against zero + guards | step 2's table; the stand control; the GPU's noise | done (section 13) |
-| 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | **running** (section 14) |
-| 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | built, tests running; runs with M2g's evaluation |
+| 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | done (section 14): H1 not shown, M2g 376 against M2e 418 (net -42, in M2e's favour); M2g still rising at 399, more iterations not taken (the operator, 2026-12-01) |
+| 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | done, descriptive (section 14): an association with the base's centre-of-mass draw; the causal test not built |
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
-| 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on the line 2b leaves best | the stalls 0.2 to 0.5 m from the goal | after 2b's readings |
+| 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **next**: the operator's go 2026-12-01; G1 first, then its pre-registration |
 | 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
 | 4 | A 50 Hz inner loop with lateral in the navigator | only if step 2 showed a large deployment gap | **not needed**: step 2 found none (C2a, C2b, C4 nulls) |
@@ -57,6 +57,10 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    M2g's evaluation plan (about 4 min), and the drifting environments are compared with the standing
    ones. It closes as "these draws walk it" or
    "no draw separates them". It does not block any reading: the stand arm measures the floor.
+   **Read 2026-12-01 (section 14, step 2b+):** 39 of 2048 moved; the draws that separate them are
+   one signal, the base's centre of mass along x (AUC 0.79) and the rotational inertia it sets. An
+   association from one seed: the causal test (a stand arm with that draw held fixed) is a harness
+   change, not yet scheduled. The item stays open, narrowed to that draw.
 3. **The harness's scenes are training's, not the lab's** (the CPU pilot: the harness does not
    predict the lab's ranking): **step 5**, with the calibration check. Until the check passes, the
    harness screens candidates and does not choose between them.

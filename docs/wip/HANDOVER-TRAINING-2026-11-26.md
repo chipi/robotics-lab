@@ -27,7 +27,19 @@ items 1-3 that follow are done (kept for the record).
 2b+, 2c, 2d added, step 4 not needed, the gates in force and to build G1 to G6). The step list below
 ("The plan from 2026-11-29 evening") is history.
 
-**Pick up here (2026-12-01 morning, the operator's DGX window):** step 2b is prepared and
+**Pick up here (2026-12-01 midday):** step 2b and 2b+ are done and read (robotics-evals e0b486b,
+then bbc73a3 with the advisor's corrections; section 14 "Results" and "Step 2b+"). H1 not shown:
+M2g `model_399` reached 376 against M2e's 418 (net -42, McNemar p 0.012, in M2e's favour, under the
+5-point minimal effect); H2 +48 against zero + guards, below the minimal effect; H3 not worse. M2g
+paid the arrival reward about four times as often per training episode and still reaches less at
+every equal-walker-step checkpoint; both lines were still rising (M2g at 399 sits where M2e was at
+200). Drift: 39 movers under exact zero, associated with the base's centre-of-mass draw along x
+(one signal, one seed; the causal test not built). The M2g runs are in evh round r2. **The operator
+(2026-12-01): the recommendation taken, the floored request (2c) next on M2e, no longer M2g run
+(about 1200 iterations, 7.5 h, not pre-registered) for now.** Next: build G1 (the smoke gate), then
+2c's pre-registration, the advisor, the operator. The morning's note follows.
+
+**Earlier (2026-12-01 morning, the operator's DGX window):** step 2b is prepared and
 nothing of it has run. Pre-registration section 14 (robotics-evals e1fec57, reviewed by the advisor,
 its corrections folded in) waits for the operator's go and one choice (a second evaluation seed, +35
 min). microduck-nav c194c75: task `Mjlab-Nav-10Hz-Long-MicroDuck` (M2g = M2e with 60 s training
