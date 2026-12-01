@@ -27,7 +27,7 @@ from duck_lab.nav.client import LeaseLost
 from duck_lab.nav.decision import decision
 from duck_lab.nav.explore_run import Explorer
 from duck_lab.nav.explore_run import ENDS
-from duck_lab.nav.run import Navigator
+from duck_lab.nav.run import NAV_FIXES, Navigator, nav_fixes
 from duck_lab.nav.runlog import RunLog
 from duck_lab.robot import SITES
 from runfile.navcontract import ENDS as GOAL_ENDS
@@ -263,6 +263,8 @@ def main() -> None:
     ap.add_argument("--recover-refusals", action="store_true",
                     help="a goal leg refused at its pose (no room to turn, start boxed in) recovers there and tries again, up to three "
                          "times (Navigator.recover_refusals); off, it ends at its first refusal")
+    ap.add_argument("--nav-fix", type=nav_fixes, default=frozenset(), metavar="NAME[,NAME]",
+                    help=f"the navigator's fixes under test (Navigator.nav_fixes), of {', '.join(NAV_FIXES)}; none by default")
     ap.add_argument("--no-fix-gate", action="store_true", help="every mapd fix is taken (a test)")
     ap.add_argument("--no-frames", action="store_true", help="the grid stays in mapd's frame (a test)")
     ap.add_argument("--fix-fault", help="T,DX,DY: from T s on, mapd's pose is shifted by (DX, DY) m (a test)")
@@ -279,6 +281,7 @@ def main() -> None:
                       None if a.variant == "real" else a.variant, camera=a.camera, sites=a.sites, faults=faults, client=a.client,
                       profile=a.profile, depth_impairment=a.depth_impairment, local_controller=controller_args.setting(a, ap))
     payload.nav.recover_refusals = a.recover_refusals
+    payload.nav.nav_fixes = a.nav_fix
     a.listen.unlink(missing_ok=True)
     srv = Server(str(a.listen), Handler)
     srv.payload = payload

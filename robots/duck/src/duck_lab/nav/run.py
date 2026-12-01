@@ -15,6 +15,7 @@ what is left in this module is the navigator's own policy: the tick, the replan 
 spacing, the survey's wait. The comments on the numbers below say why each has the value the duck's profile gives it.
 """
 
+import argparse
 import collections
 import json
 import math
@@ -47,6 +48,20 @@ REPLAN_S = 3.0
 # length, not straight-line distance, so a detour that first leads away is still progress.
 PROGRESS_M = 0.10
 NO_PROGRESS_S = 15.0
+
+# The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures):
+# stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
+NAV_FIXES = ("stuck-gap",)
+STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
+
+
+def nav_fixes(s: str) -> frozenset:
+    """`--nav-fix` a,b: the named fixes, each one of NAV_FIXES."""
+    names = frozenset(v.strip() for v in s.split(",") if v.strip())
+    bad = sorted(names - set(NAV_FIXES))
+    if bad or not names:
+        raise argparse.ArgumentTypeError(f"--nav-fix takes one or more of {', '.join(NAV_FIXES)}, comma separated: {s!r}")
+    return names
 
 
 class Progress:
@@ -200,6 +215,7 @@ class Navigator:
     controller = None        # the local controller (configure; a run may override it: __init__'s local_controller)
     _ranges = None           # (arrival time, depth frame), newest last: the controller's range history (a navigator built without __init__ has none)
     _applied = Twist()       # the command sent last tick, after the guards and the cap
+    nav_fixes = frozenset()   # the fixes under test (NAV_FIXES), none by default
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
 
     def __init__(self, sockets: dict, log: Path | None = None,
@@ -1125,7 +1141,8 @@ class Navigator:
         if self.localisation.pose() is None:
             return {"status": "refused", "why": "no pose on the map yet"}
         path, planned_at, st = None, 0.0, FollowState()
-        stuck = StuckWatch(self.loco.stuck.window_s, self.loco.stuck.moved_max_m)
+        stuck = StuckWatch(self.loco.stuck.window_s, self.loco.stuck.moved_max_m,
+                           max_gap_s=STUCK_MAX_GAP_S if "stuck-gap" in self.nav_fixes else None)
         following = None     # the path being followed; a replan keeps it unless it is blocked or much longer
         tight = False        # a tight pivot was logged this leg
         self._pace = pacing.CRUISE

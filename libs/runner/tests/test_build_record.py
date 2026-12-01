@@ -8,6 +8,7 @@ import atexit
 import shutil
 import subprocess
 import tempfile
+import re
 import types
 from pathlib import Path
 
@@ -153,6 +154,24 @@ try:
 except SystemExit:
     in_controller = False
 check("it is not a controller option: add_controller_args (explore, navapi) does not take it", not in_controller)
+seen = start(nav_fixes=("stuck-gap",), recover_refusals=True)
+cmd = seen.get("cmd") or []
+check("nav_fixes reach the payload as --nav-fix, and -fix-<name> follows -recover in ctrl",
+      cmd[cmd.index("--nav-fix") + 1:cmd.index("--nav-fix") + 2] == ["stuck-gap"] and seen["run"]["build"]["ctrl"] == "rules@1-recover-fix-stuck-gap",
+      (cmd, seen["run"]["build"]))
+check("none (the default): no --nav-fix", "--nav-fix" not in (start().get("cmd") or []))
+fap = argparse.ArgumentParser()
+remote.add_nav_fix_arg(fap)
+check("--nav-fix: none by default, a named fix parsed", fap.parse_args([]).nav_fix == () and fap.parse_args(["--nav-fix", "stuck-gap"]).nav_fix == ("stuck-gap",))
+try:
+    fap.parse_args(["--nav-fix", "stuck-gap,nonesuch"])
+    unknown_taken = True
+except SystemExit:
+    unknown_taken = False
+check("must fail: a fix that does not exist is a usage error, not silently nothing", not unknown_taken)
+check("the runner's fixes are the navigator's (duck_lab.nav.run.NAV_FIXES)",
+      remote.NAV_FIXES == tuple(re.search(r'^NAV_FIXES = \(([^)]*)\)', (Path(__file__).resolve().parents[3] / "robots/duck/src/duck_lab/nav/run.py").read_text(), re.M).group(1)
+                                .replace('"', "").replace(" ", "").strip(",").split(",")), remote.NAV_FIXES)
 seen = start()
 check("with none the payload is not handed it, and ctrl stays rules@1", "--local-controller" not in (seen.get("cmd") or []) and seen["run"]["build"]["ctrl"] == "rules@1")
 seen = start(variant="real", local_controller=setting)

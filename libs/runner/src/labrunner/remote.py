@@ -7,6 +7,7 @@ gets: the host file, the truth, the judge.
         ...
 """
 
+import argparse
 import json
 import os
 import signal
@@ -67,6 +68,24 @@ def add_recover_arg(ap) -> None:
     ap.add_argument("--recover-refusals", action="store_true",
                     help="any controller: a goal leg refused at its pose (no room to turn, start boxed in) recovers there and tries again, "
                          "up to three times; off, it ends at its first refusal")
+
+
+NAV_FIXES = ("stuck-gap",)    # the navigator's fixes under test (docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures)
+
+
+def nav_fixes(s: str) -> tuple:
+    """`--nav-fix` a,b: the named fixes, sorted, each one of NAV_FIXES."""
+    names = tuple(sorted({v.strip() for v in s.split(",") if v.strip()}))
+    bad = [v for v in names if v not in NAV_FIXES]
+    if bad or not names:
+        raise argparse.ArgumentTypeError(f"--nav-fix takes one or more of {', '.join(NAV_FIXES)}, comma separated: {s!r}")
+    return names
+
+
+def add_nav_fix_arg(ap) -> None:
+    """A challenge's goal legs: the navigator's fixes under test, each off unless named."""
+    ap.add_argument("--nav-fix", type=nav_fixes, default=(), metavar="NAME[,NAME]",
+                    help=f"any controller: the navigator's fixes under test, of {', '.join(NAV_FIXES)}; none by default")
 
 
 def controller_setting(args, ap) -> dict | None:
@@ -198,7 +217,7 @@ class Remote:
                  copy: TruthCopy | None = None, run: dict | None = None, payload: list | None = None,
                  camera: Path | None = None, extra: list | None = None, robot: Path | None = None, client: str | None = None,
                  scene_file: Path | None = None, depth_impairment: int | None = None, local_controller: dict | None = None,
-                 recover_refusals: bool = False):
+                 recover_refusals: bool = False, nav_fixes: tuple = ()):
         """`copy`: an official run already being written (an evaluation's earlier goals), which this payload's run is copied
         on into (TruthCopy.next_source), else a new one; `run`: its run record's fields that are the runner's (`kind`);
         `camera`: the camera's socket the runner serves (labrunner.camera), handed to the payload as one of the robot's;
@@ -208,7 +227,8 @@ class Remote:
         `depth_impairment`: the simulated depth sensor's impairments on, with this seed (the payload's --depth-impairment), refused for
         a variant that is not the simulator's; `local_controller`: {"name": "learned", "model": path}, handed on as --local-controller and
         --model, the same refusal; `recover_refusals`: a goal leg refused at its pose recovers and tries again (the payload's
-        --recover-refusals; `-recover` after the controller in the build's ctrl part). The run records its build (runfile.build), read here, at the run's start."""
+        --recover-refusals; `-recover` after the controller in the build's ctrl part); `nav_fixes`: the navigator's fixes under test
+        (the payload's --nav-fix; `-fix-<name>` each, after those). The run records its build (runfile.build), read here, at the run's start."""
         if depth_impairment is not None and variant != "sim":
             raise ValueError(f"--depth-impairment is the simulator's: the {variant!r} robot's depth frames are not impaired")
         refuse_controller_unless_sim(local_controller, variant)
@@ -216,7 +236,8 @@ class Remote:
         # refuses the run here): the file the referee judges by (labrunner.geometry) is the file handed to the navigator, so both
         # read one version, and the official run records it as judge_profile; only the robot's own navigator takes --profile
         profile = robots.given_profile() if payload is None else None
-        self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else ""))
+        self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
+                                "".join(f"-fix-{f}" for f in sorted(nav_fixes)))
         run = {**(run or {}), "judge_profile": describe(robots.profile_file()), "judge_scene": judge_scene(scene, scene_file),
                "judge_truth": judge_truth(host), "build": self.build}
         self.host, self.run_out = host, Path(run_out)
@@ -237,7 +258,8 @@ class Remote:
                "--scene", scene, "--name", name, "--variant", variant] + (["--camera", str(camera)] if camera else []) + \
             (["--client", client] if client else []) + (["--profile", str(profile)] if profile else []) + \
             (["--depth-impairment", str(depth_impairment)] if depth_impairment is not None else []) + \
-            controller_options(local_controller) + (["--recover-refusals"] if recover_refusals else []) + list(extra or [])
+            controller_options(local_controller) + (["--recover-refusals"] if recover_refusals else []) + \
+            (["--nav-fix", ",".join(sorted(nav_fixes))] if nav_fixes else []) + list(extra or [])
         env = navigator_env()                                     # nothing of the host but its sockets, nothing of the installation
         self.log = open(self.run_out / "payload.log", "a")       # an evaluation's payloads, one after another
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT, env=env, start_new_session=True)

@@ -18,8 +18,10 @@ MIN_SAMPLES = 10      # samples in the window before a verdict
 
 
 class StuckWatch:
-    def __init__(self, window_s: float, moved_max_m: float):
-        self.window_s, self.moved_max_m = window_s, moved_max_m
+    def __init__(self, window_s: float, moved_max_m: float, max_gap_s: float | None = None):
+        # max_gap_s: samples further apart than this are not unbroken walking (a look or a glance stops the duck and never
+        # reaches update; ch28-s5 R5 rules ended "stuck" on a window of 0.4 s walking, 2 s standing, 0.5 s walking)
+        self.window_s, self.moved_max_m, self.max_gap_s = window_s, moved_max_m, max_gap_s
         self.samples = deque()
 
     def reset(self) -> None:
@@ -31,6 +33,8 @@ class StuckWatch:
         if not walking:
             self.samples.clear()
             return None
+        if self.max_gap_s is not None and self.samples and t - self.samples[-1][0] > self.max_gap_s:
+            self.samples.clear()
         self.samples.append((t, xy))
         while self.samples and t - self.samples[0][0] > self.window_s:
             self.samples.popleft()

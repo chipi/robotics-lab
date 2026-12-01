@@ -41,5 +41,24 @@ walk(w2, 2.0, 0.0)
 w2.update(2.1, False, (0.0, 0.0))
 check("a stop clears the window: the next stretch starts fresh", len(w2.samples) == 0)
 
+
+def look_between(watch):
+    """ch28-s5 (R5 rules, v2): 0.4 s of walking, a 2 s step_look and glance that never reach stuck.update (run.py
+    continues before it), 0.5 s of walking again: the belief 3.4 cm in a window of 2.82 s, and the leg ended "stuck"."""
+    out = None
+    for i in range(5):
+        out = watch.update(i * 0.1, True, (0.005 * i, 0.0)) or out
+    for i in range(6):
+        out = watch.update(2.3 + i * 0.1, True, (0.02 + 0.002 * i, 0.0)) or out
+    return out
+
+
+check("a look between two walks, the gap ignored (the default): stuck, as ch28-s5 ended",
+      look_between(StuckWatch(*WATCH)) is not None)
+check("a look between two walks, a gap over max_gap_s breaks the window: not stuck",
+      look_between(StuckWatch(*WATCH, max_gap_s=0.5)) is None)
+w3 = StuckWatch(*WATCH, max_gap_s=0.5)
+check("max_gap_s: a stuck walk with no gap is still stuck", walk(w3, 6.0, 0.015) is not None)
+
 print("STUCK", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

@@ -30,7 +30,7 @@ from pathlib import Path
 from labrunner import explore, robots, sequence
 from labrunner.challenges import CHALLENGES, build
 from labrunner.judge import Judge
-from labrunner.remote import Remote, add_controller_args, add_impairment_arg, add_recover_arg, controller_setting, impairment_seed
+from labrunner.remote import Remote, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg, controller_setting, impairment_seed
 from labrunner.scene import miniview_scene, mjcf
 from labrunner.frames import compose, inverse
 from runfile import keys
@@ -54,7 +54,7 @@ def floats(n: int):
 
 def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, payload: list | None = None,
         start: tuple | None = None, goal: tuple | None = None, depth_impairment: int | None = None,
-        local_controller: dict | None = None, recover_refusals: bool = False) -> dict:
+        local_controller: dict | None = None, recover_refusals: bool = False, nav_fixes: tuple = ()) -> dict:
     """One challenge run, the navigator as a payload process (RFC-0021 §3): it gets the robot's sockets and nothing else;
     the runner reads the truth (its own sampler), judges, and writes the official run with the truth put in (runner.Remote,
     runfile.truthcopy). `start` and `goal`: a probe of one moment of a seed's run (challenges.build)."""
@@ -76,7 +76,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     try:
         sampler = Sampler(host).start()
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
-                     local_controller=local_controller, recover_refusals=recover_refusals)
+                     local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes)
 
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
@@ -163,6 +163,7 @@ def main() -> None:
     add_impairment_arg(ap)
     add_controller_args(ap)
     add_recover_arg(ap)
+    add_nav_fix_arg(ap)
     robots.add_robot_arg(ap)
     args = ap.parse_args()
     robots.select(args.robot)
@@ -182,7 +183,7 @@ def main() -> None:
             row = one(host, args.challenge, args.seed + (0 if probe else i), args.miniview_data, args.out,
                       shlex.split(args.payload) if args.payload else None, start=args.start, goal=args.goal,
                       depth_impairment=impairment_seed(args.depth_impairment, i, probe), local_controller=local_controller,
-                      recover_refusals=args.recover_refusals)
+                      recover_refusals=args.recover_refusals, nav_fixes=args.nav_fix)
             rows.append(row)
             keys = ("scene", "run", "pass", "failed", "status", "error_m", "min_clearance_m", "min_drop_m")
             more = ("reached", "belief_error_m", "heading_error_deg", "coverage", "end", "entered", "no_verdict")      # challenges 21-23
