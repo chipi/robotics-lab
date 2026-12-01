@@ -23,8 +23,8 @@ class Locomotion(Protocol):
     def bind(self, robot) -> None:
         """The channel commands go over (a robot RPC with `call(method, params)`)."""
 
-    def command(self, vx: float, vyaw: float) -> None:
-        """Send one motion to the robot."""
+    def command(self, vx: float, vyaw: float, vy: float = 0.0) -> None:
+        """Send one motion to the robot (`vy`, sideways, is 0 unless the local controller's `lateral` is on)."""
 
     def stop(self) -> None:
         """Send a zero motion (the deadman wants one every tick; every stop ends with one)."""
@@ -94,7 +94,7 @@ class Localisation(Protocol):
     def on_odom(self, t_ns: int, odom_pose: tuple) -> None:
         """Every odometry sample (the robot's own, unscaled)."""
 
-    def commanded(self, vx: float, vyaw: float = 0.0) -> None:
+    def commanded(self, vx: float, vyaw: float = 0.0, vy: float = 0.0) -> None:
         """The motion now commanded: a source whose odometry error depends on speed corrects the steps that follow by it."""
 
     def to_map(self, odom_pose: tuple) -> tuple | None:

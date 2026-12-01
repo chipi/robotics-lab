@@ -41,7 +41,7 @@ class Pose:
     def memory_delta(self):
         return None
 
-    def commanded(self, vx, vyaw=0.0):
+    def commanded(self, vx, vyaw=0.0, vy=0.0):
         pass
 
 

@@ -74,6 +74,8 @@ walk.command(0.3, 0.1)
 walk.stop()
 check("command sends robot.move with the speed and the turn, stop sends zeros",
       robot.calls == [("robot.move", {"vx": 0.3, "vy": 0.0, "vyaw": 0.1}), ("robot.move", {"vx": 0.0, "vy": 0.0, "vyaw": 0.0})], robot.calls)
+walk.command(0.2, 0.0, 0.05)
+check("a sideways speed is sent as vy; none is 0.0", robot.calls[-1] == ("robot.move", {"vx": 0.2, "vy": 0.05, "vyaw": 0.0}), robot.calls[-1])
 check("the creep a pivot is sent with is the profile's, per environment: the simulator's steps back, the real duck's stands",
       (DuckWalk(P).pivot_vx, DuckWalk(REAL).pivot_vx) == (-0.06, 0.0))
 st = FollowState()
@@ -188,6 +190,12 @@ check("odometry steps are scaled by the speed commanded while they were walked (
       (ms.to_map((2.0, 0.0, 0.0)), ms.to_map((1.0, 0.0, 0.0))))
 check("... an arc (a turn over straight_rad_s) is corrected by `scale`, the one measured in navigation (0.91)",
       abs(ms.pose()[0] - (0.849 + 0.911 + 0.91)) < 1e-9, ms.pose())
+ms2 = Mapd(P)
+ms2.commanded(0.2)
+straight = ms2._speed
+ms2.commanded(0.2, 0.0, 0.05)
+check("a sideways part over the threshold is not a straight walk (the general scale, as an arc); under it, still straight",
+      straight == 0.2 and ms2._speed is None and (ms2.commanded(0.2, 0.0, 0.005), ms2._speed)[1] == 0.2, (straight, ms2._speed))
 mr = Mapd(REAL)
 mr.on_odom(1_000_000_000, (0.0, 0.0, 0.0))
 mr.commanded(0.2)

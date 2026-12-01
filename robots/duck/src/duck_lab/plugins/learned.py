@@ -11,7 +11,7 @@ input only and misses an infinite one (R1/C4).
 The observation is checked slot by slot against what `microduck-nav` trains on (docs/wip/RESEARCH-R4-OBS-PARITY.md) and, for five
 constructed states, against the vectors its own observation functions build (tests/fixtures/obs_parity.json, in test_local_controller.py).
 What cannot match is listed there: the model is queried every navigator tick (0.1 s), not every 0.02 s control step, and the duck's
-command has no lateral part.
+command has no lateral part unless the `lateral` option is on (then the residual's sideways reaches the walker and the observation's applied lateral is the one sent).
 
 Two deployment differences from training, both on purpose (docs/wip/HANDOVER-TRAINING-2026-11-26.md, "What R5 found"): the policy's depth
 drops the floor returns training's sensor impairment drops (`far_floor`; the navigator's own planner, guards and map keep the full frame),
@@ -204,7 +204,7 @@ def observation(requested, ranges: list, body: dict, applied, valid: set, step_s
     keep = [i for i, n in enumerate(JOINTS) if n != "mouth"]
     gravity = rotate((quat[0], -quat[1], -quat[2], -quat[3]), (0.0, 0.0, -1.0))
     req = _numbers([requested.vx, 0.0, requested.vyaw], 3, "requested")
-    app = _numbers([applied.vx, 0.0, applied.vyaw], 3, "applied")
+    app = _numbers([applied.vx, getattr(applied, "vy", 0.0), applied.vyaw], 3, "applied")
     ages = np.array([float(a) for _, a in ranges])
     if not np.isfinite(ages).all():
         raise ValueError("frame age: not finite")
@@ -230,13 +230,14 @@ class Learned:
     name = "learned"
     version = 1
 
-    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None):
+    def __init__(self, profile, model, tick_s: float = 0.1, model_rate: int | None = None, lateral: bool = False):
         if profile.variant != "sim":
             raise ValueError(f"the learned local controller is the simulator's for now: the {profile.variant!r} robot refuses it (RFC-0025 R8)")
         self.path = Path(model).expanduser()
         data = self.path.read_bytes()
         self.sha256 = hashlib.sha256(data).hexdigest()
-        self.ident = f"learned@{self.sha256[:8]}"
+        self.lateral = bool(lateral)
+        self.ident = f"learned@{self.sha256[:8]}" + ("-lateral" if self.lateral else "")
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
         opts.intra_op_num_threads = 1
@@ -272,7 +273,12 @@ class Learned:
                 "model": {"path": str(self.path), "sha256": self.sha256, "task": self.spec["task"], "policy_step_s": self.spec["policy_step_s"],
                           "lateral_limit": self.spec["lateral_limit"], "obs_layout": self.spec["obs_layout"], "spec_source": self.spec["source"],
                           "input": {"name": self.input.name, "shape": list(self.input.shape)},
-                          "output": {"name": self.output.name, "shape": list(self.output.shape)}}}
+                          "output": {"name": self.output.name, "shape": list(self.output.shape)}},
+                **({"lateral": True} if self.lateral else {})}
+
+    def _twist(self, cmd) -> Twist:
+        """The residual's command as the walker's: its sideways part reaches it only with `lateral` on (the default drops it, as before)."""
+        return Twist(float(cmd[0]), float(cmd[2]), float(cmd[1]) if self.lateral else 0.0)
 
     def command(self, requested, ranges, body, applied):
         try:
@@ -295,7 +301,7 @@ class Learned:
         self.joint_velocity = velocities[[i for i, n in enumerate(JOINTS) if n != "mouth"]]
 
     def _vectors(self, requested, applied):
-        return (np.array([requested.vx, 0.0, requested.vyaw], dtype=float), np.array([applied.vx, 0.0, applied.vyaw], dtype=float))
+        return (np.array([requested.vx, 0.0, requested.vyaw], dtype=float), np.array([applied.vx, getattr(applied, "vy", 0.0), applied.vyaw], dtype=float))
 
     def _brake(self, requested, applied) -> Twist:
         """The residual (-1, 0, 0) through the same limits and slew; a plain stop when the request or the applied command is itself
@@ -308,7 +314,7 @@ class Learned:
             return Twist(0.0, 0.0)
         self.residual.previous = app
         cmd = self.residual.process(req, brake_action(), True, 0.0)
-        return Twist(float(cmd[0]), float(cmd[2]))
+        return self._twist(cmd)
 
     def _command(self, requested, ranges, body, applied) -> Twist:
         req, app = self._vectors(requested, applied)
@@ -333,7 +339,7 @@ class Learned:
             self.previous_action = np.zeros(ACTION_DIM)
             self._remember_velocity(body, strict=False)
             cmd = self.residual.process(req, np.zeros(ACTION_DIM), have, age)
-            return Twist(float(cmd[0]), float(cmd[2]))
+            return self._twist(cmd)
         obs = observation(requested, ranges, body, applied, self.valid, self.spec["policy_step_s"], self.previous_action, self.joint_velocity, self.axial,
                           floor=lambda frame: floor_zones(self.tof, frame, body))
         self._remember_velocity(body)
@@ -343,4 +349,4 @@ class Learned:
         self.previous_action = np.clip(out.astype(float), -1.0, 1.0)
         self.decision = "model"
         cmd = self.residual.process(req, out, True, age)
-        return Twist(float(cmd[0]), float(cmd[2]))
+        return self._twist(cmd)

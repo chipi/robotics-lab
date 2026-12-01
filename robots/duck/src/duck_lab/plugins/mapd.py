@@ -28,7 +28,8 @@ from duck_lab.nav.frames import Localizer, compose, inverse, move_grid
 class Mapd:
     name = "mapd"
     version = 1
-    STRAIGHT_MIN_MPS = 0.05          # forward slower than this is a stand or a pivot's creep, not a walk
+    STRAIGHT_VY_MPS = 0.01          # a sideways part over this is not a straight walk: the scale table was measured walking forward
+    STRAIGHT_MIN_MPS = 0.05         # forward slower than this is a stand or a pivot's creep, not a walk
 
     def __init__(self, profile):
         loc = profile.localisation
@@ -77,12 +78,12 @@ class Mapd:
                 return s0 + (s1 - s0) * (v - v0) / (v1 - v0)
         return self.by_speed[-1][1]
 
-    def commanded(self, vx: float, vyaw: float = 0.0) -> None:
+    def commanded(self, vx: float, vyaw: float = 0.0, vy: float = 0.0) -> None:
         """The motion now commanded. The odometry steps that follow are corrected by the scale at this forward speed when the
         duck walks straight (a turn under `odometry.straight_rad_s`, forward faster than a creep); a turn on the spot or an arc
         is corrected by `odometry.scale`, the one measured in navigation (over 8 m of arcs at 0.2 m/s the belief walked 0.986
-        of the truth with it, where the straight walk's table would put 0.2 m/s at 1.06)."""
-        straight = vx > self.STRAIGHT_MIN_MPS and abs(vyaw) < self.straight_rad_s
+        of the truth with it, where the straight walk's table would put 0.2 m/s at 1.06). A sideways part (`vy`) is an arc's case too."""
+        straight = vx > self.STRAIGHT_MIN_MPS and abs(vyaw) < self.straight_rad_s and abs(vy) < self.STRAIGHT_VY_MPS
         self._speed = vx if straight else None
 
     def corrected(self, odom_pose: tuple) -> tuple:

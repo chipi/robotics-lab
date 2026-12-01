@@ -3,6 +3,7 @@ runner's `--depth-impairment SEED` reaching the navigator through the payload an
 and each command's requested and applied values, differing when the speed cap applies, the follower's `vx` kept as it was. No simulator.
 Run: cd robots/duck && uv run python tests/test_run_identity.py"""
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -91,7 +92,7 @@ try:
     # ---- the command sent: requested and applied ---------------------------------------------------------------------------------
     nav = Navigator(STUB, calibration="sim", log=tmp / "ticks.jsonl")
     sent, rows = [], []
-    nav.locomotion.command = lambda vx, vyaw: sent.append((vx, vyaw))
+    nav.locomotion.command = lambda vx, vyaw, vy=0.0: sent.append((vx, vyaw) if not vy else (vx, vyaw, vy))
     nav.localisation.pose = lambda: (1.0, 2.0, 0.3)
     nav._tilt = lambda: None
     nav.record = lambda **row: rows.append(row)
@@ -115,6 +116,21 @@ try:
     nav.speed_cap = 0.3
     nav.move(Twist(0.2, 0.0))
     check("a cap above the command changes nothing", rows[-1]["requested"] == rows[-1]["applied"], rows[-1])
+
+    # ---- sideways: sent and recorded only when the run's local controller has `lateral` on ----------------------------------------
+    nav.speed_cap = None
+    nav.move(Twist(0.2, 0.1, 0.05))
+    check("lateral off (rules@1): a vy in the command is not sent, and the tick has no vy anywhere",
+          sent[-1] == (0.2, 0.1) and nav._applied == Twist(0.2, 0.1) and "\"vy\"" not in json.dumps(rows[-1]), (sent[-1], rows[-1]))
+    rules_controller, nav.controller = nav.controller, types.SimpleNamespace(lateral=True, ident="learned@x-lateral")
+    nav.move(Twist(0.2, 0.1, 0.05), requested=Twist(0.3, 0.1), local=Twist(0.2, 0.1, 0.05))
+    r = rows[-1]
+    check("lateral on: the walker is sent vy, and `applied` for the next tick has it",
+          sent[-1] == (0.2, 0.1, 0.05) and nav._applied == Twist(0.2, 0.1, 0.05), (sent[-1], nav._applied))
+    check("... and the tick records vy in requested, applied and local",
+          r["requested"] == {"vx": 0.3, "vyaw": 0.1, "vy": 0.0} and r["applied"] == {"vx": 0.2, "vyaw": 0.1, "vy": 0.05}
+          and r["local"] == {"vx": 0.2, "vyaw": 0.1, "vy": 0.05}, r)
+    nav.controller = rules_controller
 finally:
     Tof8x8.open = real_open
     for k, v in real.items():

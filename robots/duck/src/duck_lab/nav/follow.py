@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 class Twist:
     vx: float = 0.0
     vyaw: float = 0.0
+    vy: float = 0.0     # sideways: only a local controller with `lateral` on sends it (plugins/learned.py); the follower and the rules never do
 
 
 @dataclass

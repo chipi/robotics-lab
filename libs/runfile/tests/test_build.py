@@ -95,4 +95,6 @@ check("a model file that cannot be read: learned@unknown, not a guess", build.co
 learned = build.of(r, host, "sim", None, ctrl=build.controller({"name": "learned", "model": str(model)}))
 check("the build's ctrl part and its string carry it", learned["ctrl"] == f"learned@{want}" and f"+ctrl@learned@{want}+walker@" in learned["id"], learned["id"])
 check("the default build still says rules@1", build.of(r, host, "sim", None)["ctrl"] == "rules@1")
+check("lateral off (or absent) leaves the ref as it was; on, it says so after the sha", build.controller({"name": "learned", "model": str(model), "lateral": False}) == f"learned@{want}"
+      and build.controller({"name": "learned", "model": str(model), "lateral": True}) == f"learned@{want}-lateral")
 check.done()

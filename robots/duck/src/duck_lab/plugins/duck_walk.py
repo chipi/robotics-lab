@@ -41,8 +41,8 @@ class DuckWalk:
     def bind(self, robot) -> None:
         self.robot = robot
 
-    def command(self, vx: float, vyaw: float) -> None:
-        self.robot.call("robot.move", {"vx": vx, "vy": 0.0, "vyaw": vyaw})
+    def command(self, vx: float, vyaw: float, vy: float = 0.0) -> None:
+        self.robot.call("robot.move", {"vx": vx, "vy": vy, "vyaw": vyaw})
 
     def stop(self) -> None:
         self.command(0.0, 0.0)

@@ -398,6 +398,20 @@ check("... slewed from standing: no tick jumps more than 0.1 m/s (1 m/s^2 over a
 push = Learned(SIM, PUSH, model_rate=50)
 out = push.command(Twist(0.3, 0.0), [(frame(), 0.0)], body_state(), Twist(0.3, 0.0))
 check("a model that pushes every residual to +1 cannot go faster than the follower: vx stays at or under 0.3", 0.0 < out.vx <= 0.3 + 1e-9, out)
+side_on = Learned(SIM, PUSH, model_rate=50, lateral=True)
+args_on = (Twist(0.3, 0.0), [(frame(), 0.0)], body_state(), Twist(0.3, 0.0))
+out_on = side_on.command(*args_on)
+check("lateral off (the default): vy is 0 and vx, vyaw are what they were; Twist(vx, vyaw) still reads as it did",
+      out.vy == 0.0 and Twist(0.1, 0.2) == Twist(0.1, 0.2, 0.0) and Twist(0.1, 0.2).vy == 0.0 and Learned(SIM, PUSH, model_rate=50).lateral is False, out)
+check("lateral on: the same vx and vyaw, and the residual's sideways reaches the command, inside 0.12 and 0.35 of vx",
+      out_on.vx == out.vx and out_on.vyaw == out.vyaw and 0.0 < out_on.vy <= 0.12 and out_on.vy <= 0.35 * out_on.vx + 1e-9, (out, out_on))
+check("lateral on, the 10 Hz model (lateral limit 0): vy is 0", Learned(SIM, PUSH, model_rate=10, lateral=True).command(*args_on).vy == 0.0)
+check("the applied vy is in the observation (50-52: vx, vy, vyaw); the request's lateral stays 0",
+      np.allclose(observation(Twist(0.25, 0.4), [(frame(1000), 0.0)], body_state(), Twist(0.1, 0.2, 0.03), valid, step_s=0.1, previous_action=np.zeros(3),
+                  joint_velocity=np.zeros(14))[[37, 38, 39, 50, 51, 52]], [0.25, 0.0, 0.4, 0.1, 0.03, 0.2]))
+check("lateral off and on name themselves differently: the ident and describe say lateral only when on",
+      side_on.ident == f"learned@{side_on.sha256[:8]}-lateral" and side_on.describe()["lateral"] is True
+      and "lateral" not in push.describe() and push.ident == f"learned@{push.sha256[:8]}")
 check("no frame at all: zero (the model is not run on nothing)", ln.command(Twist(0.3, 0.2), [], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
 check("a frame older than 0.25 s: zero", ln.command(Twist(0.3, 0.2), [(frame(), 0.3)], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
 check("a stopped follower (zero request): zero", ln.command(Twist(0.0, 0.0), [(frame(), 0.0)], body_state(), Twist(0.2, 0.0)) == Twist(0.0, 0.0))
@@ -482,6 +496,19 @@ try:
 except SystemExit:
     odd = True
 check("--model-rate takes 50 or 10 only", odd)
+on = controller_args.setting(ap.parse_args(["--local-controller", "learned", "--model", str(RANDOM), "--lateral"]), ap)
+check("--lateral goes into the setting as {\"lateral\": True}, and a setting with none has no such key", on == {"name": "learned", "model": str(RANDOM), "lateral": True}
+      and "lateral" not in controller_args.setting(ap.parse_args(["--local-controller", "learned", "--model", str(RANDOM)]), ap), on)
+check("a setting's lateral reaches Learned through plugins.local_controller, off when absent",
+      plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10, "lateral": True}).lateral is True
+      and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10}).lateral is False)
+for argv in (["--lateral"], ["--local-controller", "rules", "--lateral"]):
+    try:
+        controller_args.setting(ap.parse_args(argv), ap)
+        refused = False
+    except SystemExit as e:
+        refused = e.code == 2
+    check(f"must fail: {' '.join(argv)} is a usage error (exit 2)", refused, argv)
 
 # ---- a non-finite input gives the brake ----------------------------------------------------------------------------------------------
 INF, NAN = float("inf"), float("nan")

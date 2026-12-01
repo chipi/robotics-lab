@@ -363,21 +363,25 @@ class Navigator:
         self.sync_memory()
         vx =tw.vx if self.speed_cap is None else max(-self.speed_cap, min(self.speed_cap, tw.vx))
         self._walking = tw.vx > 0.05
-        self.localisation.commanded(vx, tw.vyaw)
+        lateral = bool(getattr(self.controller, "lateral", False))
+        vy = tw.vy if lateral else 0.0       # sideways reaches the walker only from a local controller with `lateral` on
+        self.localisation.commanded(vx, tw.vyaw, vy)
         try:
-            self.locomotion.command(vx, tw.vyaw)
+            self.locomotion.command(vx, tw.vyaw, vy)
         except LeaseLost as exc:
             self.lease_ended(exc)
             raise
-        self._applied = Twist(vx, tw.vyaw)
+        self._applied = Twist(vx, tw.vyaw, vy)
         pose = self.localisation.pose()
         if pose is None:
             return
         # `vx`/`vyaw` stay the caller's command; `requested` and `applied` are what the robot was asked and what it was sent (the cap)
         asked = requested or tw
+        side = (lambda v: {"vy": round(v, 4)}) if lateral else (lambda v: {})       # the tick has a "vy" only when the run is lateral
         self.record(pose=[round(v, 4) for v in pose], vx=tw.vx, vyaw=round(tw.vyaw, 3), tilt=self._tilt(),
-                    requested={"vx": round(asked.vx, 4), "vyaw": round(asked.vyaw, 3)}, applied={"vx": round(vx, 4), "vyaw": round(tw.vyaw, 3)},
-                    **({"local": {"vx": round(local.vx, 4), "vyaw": round(local.vyaw, 3)}} if local is not None else {}),
+                    requested={"vx": round(asked.vx, 4), "vyaw": round(asked.vyaw, 3), **side(asked.vy)},
+                    applied={"vx": round(vx, 4), "vyaw": round(tw.vyaw, 3), **side(vy)},
+                    **({"local": {"vx": round(local.vx, 4), "vyaw": round(local.vyaw, 3), **side(local.vy)}} if local is not None else {}),
                     **extra, **({"depth": self._depth} if self._depth else {}))
         self._depth = None
 

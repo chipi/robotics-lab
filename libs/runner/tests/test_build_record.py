@@ -120,6 +120,11 @@ check("--local-controller learned --model PATH reaches the payload as its own op
       "--local-controller" in cmd and cmd[cmd.index("--local-controller") + 1] == "learned" and cmd[cmd.index("--model") + 1] == str(model), cmd)
 check("and is the identity's ctrl part: learned@<8 of the model's sha256>", seen["run"]["build"]["ctrl"] == learned
       and f"+ctrl@{learned}+" in seen["run"]["build"]["id"], seen["run"]["build"])
+check("with lateral off the options are exactly as before: no --lateral", "--lateral" not in cmd, cmd)
+seen = start(local_controller={**setting, "lateral": True})
+cmd = seen.get("cmd") or []
+check("lateral on reaches the payload as --lateral, and is in the identity's ctrl part, so the run is told apart",
+      "--lateral" in cmd and seen["run"]["build"]["ctrl"] == f"{learned}-lateral" and f"+ctrl@{learned}-lateral+" in seen["run"]["build"]["id"], (cmd, seen["run"]["build"]))
 seen = start()
 check("with none the payload is not handed it, and ctrl stays rules@1", "--local-controller" not in (seen.get("cmd") or []) and seen["run"]["build"]["ctrl"] == "rules@1")
 seen = start(variant="real", local_controller=setting)
@@ -132,8 +137,11 @@ check("the options are --local-controller {rules,learned} and --model PATH; abse
       remote.controller_setting(ap.parse_args([]), ap) is None
       and remote.controller_setting(ap.parse_args(["--local-controller", "rules"]), ap) is None
       and remote.controller_setting(ap.parse_args(["--local-controller", "learned", "--model", str(model)]), ap) == setting)
+check("--lateral with the learned controller is {\"lateral\": True} in the setting, and --lateral is handed on",
+      remote.controller_setting(ap.parse_args(["--local-controller", "learned", "--model", str(model), "--lateral"]), ap) == {**setting, "lateral": True}
+      and remote.controller_options({**setting, "lateral": True})[-1] == "--lateral" and "--lateral" not in remote.controller_options(setting))
 for argv in (["--local-controller", "learned"], ["--model", str(model)], ["--local-controller", "learned", "--model", str(tmp / "no.onnx")],
-             ["--local-controller", "rules", "--model", str(model)]):
+             ["--local-controller", "rules", "--model", str(model)], ["--lateral"], ["--local-controller", "rules", "--lateral"]):
     try:
         remote.controller_setting(ap.parse_args(argv), ap)
         refused = False
