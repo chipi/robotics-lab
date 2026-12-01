@@ -6,6 +6,11 @@
 which keeps the history. The method is [ADR-0028](../adr/ADR-0028-the-learning-lifecycle.md); the
 statistics and every step's result are in robotics-evals `docs/R5-PREREGISTRATION.md`.
 
+**Names (the operator, 2026-12-01):** the "recipe bar" is now the **training-scene test** ("the
+scene test"): it measures a policy in the scenes it was trained in, not the lab's. Code, commands,
+plans, run folders and evh ids keep the code name `bar` (`bar.py`, `bar-batch`, `plans/bar/`, goal
+`bar_training_scenes`); records written before the rename keep the old name.
+
 ## The goal
 
 A learned local controller for the duck at least at M2a's level (NVIDIA's recipe on our duck),
@@ -21,25 +26,51 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
   what each reading leads to, in robotics-evals, committed before any counted run.
 - **After every step**: this session's review, then the advisor's (Fable 5.1), then the operator,
   who decides the next step. Nothing in the next step starts before that.
-- **Nothing here touches the DGX**: the homelab session runs the swaps; we send a commit, a task, the
-  arguments and a window (`dgx-training-run` skill).
+- **Nothing here touches the DGX**: the homelab session runs the swaps; we send a commit, a task,
+  the arguments and a window (`dgx-training-run` skill).
 
 ## The steps
 
 | # | Step | What it settles | Status (2026-12-01) |
 | --- | --- | --- | --- |
 | 1 | Evaluate M2e (10 Hz with lateral) | the 2x2 of rate and lateral: training at 10 Hz is what costs | done (section 12) |
-| 2 | The recipe-bar harness: policies in their training scenes, against zero + guards | step 2's table; the stand control; the GPU's noise | done (section 13) |
+| 2 | The training-scene test (code name `bar`): policies in their training scenes, against zero + guards | step 2's table; the stand control; the GPU's noise | done (section 13) |
 | 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | done (section 14): H1 not shown, M2g 376 against M2e 418 (net -42, in M2e's favour); M2g still rising at 399, more iterations not taken (the operator, 2026-12-01) |
 | 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | done, descriptive (section 14): an association with the base's centre-of-mass draw; the causal test not built |
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
-| G2a | **The desk calibration check** (below): the bar's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the bar's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | done 2026-12-01, before 2c's pre-registration: **the bar and the lab disagree on M2e against M2f** (open item 3) |
+| G2a | **The desk calibration check** (below): the scene test's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the scene test's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | done 2026-12-01, before 2c's pre-registration: **the scene test and the lab disagree on M2e against M2f** (open item 3) |
 | 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **next**: the operator's go 2026-12-01; G1 first, then its pre-registration |
 | 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
 | 4 | A 50 Hz inner loop with lateral in the navigator | only if step 2 showed a large deployment gap | **not needed**: step 2 found none (C2a, C2b, C4 nulls) |
 | 5 | **The adoption gate**, for the best line only: `avoidance_v2` and `avoidance_v1`, three repeats, with the **calibration check** (below) | adoption; open item 3 | after 2d |
 | 6 | NVIDIA's own Isaac Lab code on the DGX (a new dependency, the operator's go) | whether our port matches their code | last |
+
+## The parallel track: sideways, the navigator's gap (the operator, 2026-12-01)
+
+**The gap.** Training's walker takes three commands: forward, sideways, turn. The duck's navigator
+sends two. `Twist` (`robots/duck/src/duck_lab/nav/follow.py:19`) has only `vx` and `vyaw`;
+`duck_walk.py:45` sends `robot.move` with `"vy": 0.0`; the learned plugin computes the policy's
+sideways command, limited to 0.12 m/s, and drops it (`learned.py`, `Twist(cmd[0], cmd[2])`). So no
+navigator, rules or learned, has ever moved the duck sideways. Pollen's walker was trained to
+(`microduck_rl` `microduck_velocity_env_cfg.py:649`: `lin_vel_y` from -0.3 to 0.3 m/s; whether our
+`velstand.onnx` comes from that configuration is not checked). The lab's 2x2 says training with
+sideways makes a better policy even when deployment drops it (M2a 21 of 40 on v2, M2f 14); whether
+using it at run time helps is untested. The track runs beside the learning arc and needs no DGX.
+
+| # | Step | What it settles | Cost |
+| --- | --- | --- | --- |
+| S1 | **Probe: does the walker sidestep in duck-sim?** `robot.move` with `vy` at 0.05 to 0.3 m/s, both ways, a few seconds each; odometry against the simulator's truth (as `sim/probes/backward.py` and `odom_vs_truth.py` do), under `sim-lock` | whether the runtime honours `vy` and how well the walker tracks it; the usable range | under an hour |
+| S2 | **What the duck sees sideways**: the ToF's field of view, the map and the guards against a sideways step | whether a sidestep moves into space nothing checks (a safety question for S4) | desk, an hour |
+| S3 | **Close the gap in the plumbing**: `Twist` gains `vy` (default 0), `duck_walk` sends it, the learned plugin passes its sideways command; nothing moves sideways until a profile turns it on; tests | the command reaches the walker | small code change, robotics-lab |
+| S4 | **An RFC: how the rules navigator uses sideways** (for example slipping past an obstacle's edge instead of pivoting), with S1's range and S2's answer | the design, before any rules change | an RFC, the advisor, the operator |
+| S5a | **Lab round: M2a with its sideways passed through** against `m2a_b` (v2, v1), pre-registered | whether the learned policy's own sideways helps at run time; needs S1 and S3 only | about 3 h of simulator |
+| S5b | **Lab round: the rules with sideways** against `rules_v1` (v2, v1), pre-registered | whether the rules navigator gains from it; after S4 | about 3 h of simulator |
+| S6 | **The real duck sidesteps**: a short walk test on the real robot | whether the real walker tracks `vy` as the simulator's does | the operator's call (safety) |
+
+Order: S1 and S2 first (S1 can show the runtime ignores `vy`, which would change S3); then S3; S5a
+before S4 because it needs no design. S5a's arm is a deployment change, not training, so it does not
+touch the learning arc's one-change rule; if it helps, every learned line is read again with it.
 
 ## The open items and where they close
 
@@ -64,44 +95,44 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    change, not yet scheduled. The item stays open, narrowed to that draw.
 3. **The harness's scenes are training's, not the lab's** (the CPU pilot: the harness does not
    predict the lab's ranking): **step 5**, with the calibration check. Until the check passes, the
-   harness screens candidates and does not choose between them.
-   **Added 2026-12-01 (the operator: "yes"):** two kinds of overfitting are watched. Risk 1, the
-   policy fits the training scenes and not the lab's: a desk check (G2a) before 2c's readings,
-   G2 at step 5. Risk 2, we fit the bar's own 2048 scenes by reading them after every step: G4's
-   second seed is a sealed dataset, opened once to confirm the chosen line before step 5.
-   **G2a read 2026-12-01 (robotics-evals `tools/bar/g2a.py`; descriptive, not pre-registered):**
-   three arms match by checkpoint (rules through the zero residual, M2e `model_100`, M2f
-   `model_399`). The bar reached 0.163, 0.151, 0.107; the lab's success on `avoidance_v2` 0.575,
-   0.325, 0.350, on `avoidance_v1` 1.000, 0.733, 0.967. Rules first everywhere agrees. M2e against
-   M2f does not: the bar puts M2e ahead by 4.4 points (about 90 of 2048 scenes, far beyond its
-   noise), the lab puts M2f ahead on v1 (7 items to 0 of 30, sign-flip p 0.016, uncorrected) and
-   level on v2 (6 to 5 of 40, p 1.0). M2a is left out: the lab ran `model_100`, the bar never did.
-   Three arms can warn, not certify; this is the warning the plan names. It touches 2c directly:
-   2c is on M2e because the bar ranked it best, and the lab's 2x2 (section 12) found the 10 Hz
-   rate is what costs. Which line 2c builds on is the operator's call again.
-   **Corrected the same day:** the first reading left out `m2a_b`, M2a `model_200` (the R5b
-   deployment), the lab's best learned arm, which the bar did run (`a03`). With it, four arms:
-   the bar 0.163 (rules), 0.151 (M2e), 0.116 (M2a), 0.107 (M2f); the lab's v2 23, 21, 13, 14 of 40,
-   v1 30, 30, 22, 29 of 30. The bar puts M2e above M2a by about 72 scenes; the lab puts M2a above
-   M2e (v2 21 against 13, p 0.057; v1 30 against 22, p 0.0078). Pairs in the same order: 4 of 6 on
-   v2, 3 of 6 on v1. The candidate parents for 2c are M2a (the lab's best learned line), M2e (the
-   bar's) and M2f.
-   **The advisor's review (2026-12-01):** the three learned pairs are a fair bar-internal ranking
-   (same checkpoints by sha256, all under training's port: the straight-line request, hold 5,
-   lateral 0, no planner), not the lab's deployment. The zero arm is not the rules (no planner),
-   so "rules first in both" is not an agreement: the bar's zero arm wins by colliding (168 against
-   about 55), the lab's rules with 0 collisions. Only two cross-line pairs are beyond the bar's noise
-   (8 to 14 scenes): M2e above M2a (73 to 77) and above M2f (91); the lab orders both the other
-   way. The pair counts (4 of 6, 3 of 6) count noise as order and are withdrawn. **The
-   disagreement was already on record on 2026-11-30** (section 13: M2e's bar reached rose 258, 314,
-   419 at 50, 100, 399 iterations while its lab validation fell 12, 6, 4 of 33), before 2b was put
-   on M2e; this session did not weigh it then. `g2a.py` now pairs only step 2's own arms (rule B)
-   and labels the arms as above. The advisor backs M2a as 2c's parent, with a cost: 2c's named
-   target, stalls 0.2 to 0.5 m from the goal, is 15 scenes on M2a200 against 101 to 111 on M2e399,
-   at the noise floor, so on M2a 2c must be read on training's arrivals, the bar's reached against
-   its own parent rerun under 2c's task, and the lab (v2, v1 against `m2a_b`); the bar can stop 2c
-   but not advance it. Its G1 review (below) moves most of G1 to CPU tests and the watched run.
-   **Paused by the operator (2026-12-01) to assess the bar against the lab before going on.**
+   harness screens candidates and does not choose between them. **Added 2026-12-01 (the operator:
+   "yes"):** two kinds of overfitting are watched. Risk 1, the policy fits the training scenes and
+   not the lab's: a desk check (G2a) before 2c's readings, G2 at step 5. Risk 2, we fit the scene
+   test's own 2048 scenes by reading them after every step: G4's second seed is a sealed dataset,
+   opened once to confirm the chosen line before step 5. **G2a read 2026-12-01 (robotics-evals
+   `tools/bar/g2a.py`; descriptive, not pre-registered):** three arms match by checkpoint (rules
+   through the zero residual, M2e `model_100`, M2f `model_399`). The scene test reached 0.163,
+   0.151, 0.107; the lab's success on `avoidance_v2` 0.575, 0.325, 0.350, on `avoidance_v1` 1.000,
+   0.733, 0.967. Rules first everywhere agrees. M2e against M2f does not: the scene test puts M2e
+   ahead by 4.4 points (about 90 of 2048 scenes, far beyond its noise), the lab puts M2f ahead on v1
+   (7 items to 0 of 30, sign-flip p 0.016, uncorrected) and level on v2 (6 to 5 of 40, p 1.0). M2a
+   is left out: the lab ran `model_100`, the scene test never did. Three arms can warn, not certify;
+   this is the warning the plan names. It touches 2c directly: 2c is on M2e because the scene test
+   ranked it best, and the lab's 2x2 (section 12) found the 10 Hz rate is what costs. Which line 2c
+   builds on is the operator's call again. **Corrected the same day:** the first reading left out
+   `m2a_b`, M2a `model_200` (the R5b deployment), the lab's best learned arm, which the scene test
+   did run (`a03`). With it, four arms: the scene test 0.163 (rules), 0.151 (M2e), 0.116 (M2a),
+   0.107 (M2f); the lab's v2 23, 21, 13, 14 of 40, v1 30, 30, 22, 29 of 30. The scene test puts M2e
+   above M2a by about 72 scenes; the lab puts M2a above M2e (v2 21 against 13, p 0.057; v1 30
+   against 22, p 0.0078). Pairs in the same order: 4 of 6 on v2, 3 of 6 on v1. The candidate parents
+   for 2c are M2a (the lab's best learned line), M2e (the scene test's) and M2f. **The advisor's
+   review (2026-12-01):** the three learned pairs are a fair ranking inside the scene test (same
+   checkpoints by sha256, all under training's port: the straight-line request, hold 5, lateral 0,
+   no planner), not the lab's deployment. The zero arm is not the rules (no planner), so "rules
+   first in both" is not an agreement: the scene test's zero arm wins by colliding (168 against
+   about 55), the lab's rules with 0 collisions. Only two cross-line pairs are beyond the scene
+   test's noise (8 to 14 scenes): M2e above M2a (73 to 77) and above M2f (91); the lab orders both
+   the other way. The pair counts (4 of 6, 3 of 6) count noise as order and are withdrawn. **The
+   disagreement was already on record on 2026-11-30** (section 13: M2e's scene-test reached rose
+   258, 314, 419 at 50, 100, 399 iterations while its lab validation fell 12, 6, 4 of 33), before 2b
+   was put on M2e; this session did not weigh it then. `g2a.py` now pairs only step 2's own arms
+   (rule B) and labels the arms as above. The advisor backs M2a as 2c's parent, with a cost: 2c's
+   named target, stalls 0.2 to 0.5 m from the goal, is 15 scenes on M2a200 against 101 to 111 on
+   M2e399, at the noise floor, so on M2a 2c must be read on training's arrivals, the scene test's
+   reached against its own parent rerun under 2c's task, and the lab (v2, v1 against `m2a_b`); the
+   scene test can stop 2c but not advance it. Its G1 review (below) moves most of G1 to CPU tests
+   and the watched run. **Paused by the operator (2026-12-01) to assess the scene test against the
+   lab before going on.**
 
 ## The gates
 
@@ -126,7 +157,7 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | Gate | Built at | What it checks |
 | --- | --- | --- |
 | **G1 Smoke gate** | before 2c's training | a few minutes on the DGX (a short training run, then a replay of its checkpoint) before a 2.5 h run; the thresholds from the measured noise (section 13: a count moves about 12 at 2048 environments, the stand floor about 2 %) |
-| **G2a Desk calibration** | before 2c's readings | the bar's ranking of the four arms with lab results (rules, M2a, M2e, M2f) against the lab's, per lab dataset, from existing results (no DGX); four arms can warn, not certify: a disagreement lowers what 2c's bar reading may claim and can bring step 5 forward |
+| **G2a Desk calibration** | before 2c's readings | the scene test's ranking of the four arms with lab results (rules, M2a, M2e, M2f) against the lab's, per lab dataset, from existing results (no DGX); four arms can warn, not certify: a disagreement lowers what 2c's bar reading may claim and can bring step 5 forward |
 | **G2 Calibration** | step 5 | the harness ranks arms whose lab results exist (rules, M2a, M2e, M2f) as the lab ranked them; until then the harness screens only |
 | **G3 Mid-training check** | from 2c's training | the curves at about 100 iterations; stop when the policy collapses into standing (M2a's late checkpoints did), with the operator's word |
 | **G4 Replication, sealed** | from 2c | a second evaluation seed before a harness finding drives a training decision (offered for 2b, not taken); its dataset is created sealed in evh (seed 1) and nobody reads it while lines are compared; opened once to confirm the line chosen for step 5 (one DGX plan, 15 to 40 min) |
@@ -146,22 +177,24 @@ plus the swaps, run in the same window just before the step's training: homelab 
 only on `SMOKE PASS`. Three parts:
 
 1. **Train the step's task briefly**: 4096 environments, 20 iterations, save interval 10, the real
-   run's other arguments (`train_check.py`'s command, on the GPU). Fails on: exit not 0; a scalar not
-   finite or `nan_state` above 0; a reward or termination term of the parent's task missing from the
-   logs; checkpoints `model_0`, `model_10`, `model_19` or their ONNX missing; an ONNX not `(1, 1343)
-   -> (1, 3)`, not finite on a fixed input, or not naming the task in its metadata; the projected run
-   (median iteration time x the planned iterations, plus 10 %) over the planned max runtime.
-2. **Replay the last smoke checkpoint** (`replay`, 16 environments, 600 steps): exit 0 only, the path
-   from checkpoint to played ONNX works; no M1 verdict is read.
-3. **The change exercised**: the bar under the step's task, 2048 environments, one process per arm:
-   the zero residual (the change alone, no policy in the way) and the parent's best checkpoint, each
-   compared with its own arm in the parent's last plan. Fails on: a scene hash other than the
-   parent plan's; the step's mechanism measure, named in its pre-registration, not moving as the
-   change says. For 2c (the request held at the walker's 0.2 m/s near the goal, `commands.py:128`):
-   the zero arm's `under_floor_share` (steps with a forward request above 0 and under the walker's
-   floor; `z01` 0.023) falls; the band is set in 2c's pre-registration, because the guards can still
-   slow the request under the floor. Reached and collided are reported, not gated: the change may
-   move them, and section 13's noise (2.3 % flips, collisions 12 to 24) is the yardstick.
+   run's other arguments (`train_check.py`'s command, on the GPU). Fails on: exit not 0; a scalar
+   not finite or `nan_state` above 0; a reward or termination term of the parent's task missing from
+   the logs; checkpoints `model_0`, `model_10`, `model_19` or their ONNX missing; an ONNX not `(1,
+   1343) -> (1, 3)`, not finite on a fixed input, or not naming the task in its metadata; the
+   projected run (median iteration time x the planned iterations, plus 10 %) over the planned max
+   runtime.
+2. **Replay the last smoke checkpoint** (`replay`, 16 environments, 600 steps): exit 0 only, the
+   path from checkpoint to played ONNX works; no M1 verdict is read.
+3. **The change exercised**: the scene test under the step's task, 2048 environments, one process
+   per arm: the zero residual (the change alone, no policy in the way) and the parent's best
+   checkpoint, each compared with its own arm in the parent's last plan. Fails on: a scene hash
+   other than the parent plan's; the step's mechanism measure, named in its pre-registration, not
+   moving as the change says. For 2c (the request held at the walker's 0.2 m/s near the goal,
+   `commands.py:128`): the zero arm's `under_floor_share` (steps with a forward request above 0 and
+   under the walker's floor; `z01` 0.023) falls; the band is set in 2c's pre-registration, because
+   the guards can still slow the request under the floor. Reached and collided are reported, not
+   gated: the change may move them, and section 13's noise (2.3 % flips, collisions 12 to 24) is the
+   yardstick.
 
 **Output**: `SMOKE PASS` or `SMOKE FAIL: <part>: <reason>` as the last line, and a JSON with every
 number, copied back with the run.
@@ -178,9 +211,9 @@ measure are per step, so each step's pre-registration must name them.
 and 2 mostly repeat CPU tests that exist (`tests/test_c7_training.py`, `tests/test_m1_dry_run.py`;
 they need the step's task as a parameter) or what the watched real run shows in its first minutes
 (the ONNX export runs at every save, so `model_0` shows it); part 2 as written fails every time
-(`replay` exits 1 under its 80 % M1 verdict); part 3 is the step's baseline bar plan, to run before
-its pre-registration as `step2b_parent` was, and its mechanism measure should be the task's own
-request in (0, 0.2), zero by construction, plus a CPU unit test of the request law, not
+(`replay` exits 1 under its 80 % M1 verdict); part 3 is the step's baseline scene-test plan, to run
+before its pre-registration as `step2b_parent` was, and its mechanism measure should be the task's
+own request in (0, 0.2), zero by construction, plus a CPU unit test of the request law, not
 `under_floor_share` (read after the residual and the guards, its noise never measured).
 
 ## Not covered
