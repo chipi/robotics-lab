@@ -444,6 +444,28 @@ condition a clearing rule needs: Nav2's obstacle layer clears what a ray passes 
 other doors (ch24 s2, s4, s8; ch28-s8), where one refusal (ch24-s4) came before the duck saw the
 door from near; whether clearing would add contacts (the one run that got through touched door_n).
 
+Checked after: a rule that clears a remembered point when a depth return passes through it does not
+pick the wrong points out. With the returns as recorded (map metres; checked against the truth:
+median 2.0 cm, p90 3.9 cm from the boxes), a return passing within 1.5 cm and ending 5 cm beyond
+clears 102 of 193 wrong points and 96 of 368 right ones; ending 15 cm beyond, 26 and 19. Not built.
+
+### Sensor error or navigator (2026-12-01): not the sensor
+
+The rules at `10fd26e` on v2's 23 scenes with a bottleneck under 0.22 m, the depth impairment on
+(seeded per scene, as R5) against off, interleaved, two repeats, no fix
+(`/work/microduck-nav-runs/r6/minilab-imp`, `scratchpad/imp_tally.py`):
+
+| Bottleneck | Scenes | Impairment on | Impairment off |
+| --- | --- | --- | --- |
+| under 0.155 m | 6 | 4 of 12 | 1 of 12 |
+| 0.155 to 0.22 m | 17 | 16 of 34 | 14 of 34 |
+| Total | 23 | 20 of 46 (6 contacts) | 15 of 46 (2 contacts) |
+
+With an exact depth sensor the rules pass no more of these scenes (15 against 20; the difference
+is within the flips, not a finding that the clean sensor is worse). The simulated sensor's error is
+not what fails them: the navigator against the geometry is. With impairment off the failures are
+17 refused, 10 stalled, 2 contacts, 2 stopped over 0.25 m from the goal.
+
 ## The gates
 
 ### In force
