@@ -161,7 +161,9 @@ room is centre to the scene's collision geometry, the judge's, not the navigator
 
 ## The open items and where they close
 
-1. **Commands under the walker's floor** (`no_progress` in 1495 to 1752 of 2048 scenes and
+1. **Wrong as framed (the audit, 2026-12-01, below): `no_progress` is not the policy's. The zero
+   arm, which never commands under the floor (share 0.023), has 1541 of 2048.**
+   **Commands under the walker's floor** (`no_progress` in 1495 to 1752 of 2048 scenes and
    `under_floor_share` 0.28 to 0.58 in every trained arm; the CPU pilot's zero arm was under the
    floor on 3 % of steps, so the policy pulls the request under): **step 2d**. Neither 2b nor 2c
    addresses it.
@@ -230,6 +232,31 @@ room is centre to the scene's collision geometry, the judge's, not the navigator
    and the watched run. **Paused by the operator (2026-12-01) to assess the scene test against the
    lab before going on.** **Resumed the same day: the operator chose M2a as the line and 2d as the
    next step; 2c is set aside; the sideways track (S1) starts in parallel.**
+
+## The audit of the plan's conclusions (2026-12-01)
+
+The operator, after three diagnoses in a row that each replaced the one before: every conclusion the
+plan acts on, checked against the records, with the command. Scripts are in the session's scratchpad
+(`tally.py`: every `result.json`; `bararms.py`: every scene-test record) and robotics-evals `tools/bar/`.
+
+| Conclusion | Verdict | Check |
+| --- | --- | --- |
+| The lab's 2x2: v2 rules 23, M2a 21, M2f 14, M2e 13, M2b 10 of 40; v1 30, 30, 29, 22, 15 of 30 | verified | `tally.py` over `r5/rules_v1-v2`, `r5/rules_v1`, `r5b/m2a/test`, `r5b/m2b/test`, `r5e/m2e/test`, `r5e/m2f/test`: the same counts, 40 and 30 runs each, no duplicate scene |
+| The v2 failure reasons: rules 8 no room to turn, 5 stalls, 3 no path, 1 stuck; M2a 13, 1, 3, 2 contacts; M2e 6, 14, 3, 2 stuck, 2 said reached 0.26 to 0.29 m out; M2f 12, 3, 5, 1 stuck, 5 said reached or contact | verified (the earlier "?" for M2e and M2f are those) | `tally.py`, the `why` of each `result.json` |
+| Ticks commanded under the floor: rules 0 (v1 and v2), M2a 9.6 %, M2f 19.2 %, M2e 26.0 %; 99.0 to 99.4 % pulled under by the residual | verified | `floor_diag.py` on the same folders |
+| Open item 1 and section 13: "the dominant failure is `no_progress`, the policy commanding below the walker's floor" | **wrong** | `bararms.py` on `bar/step2`: zero + guards `no_progress` 1541 (`z01` 1564) with under-floor 0.023; trained arms 1495 to 1752. `no_progress` (`bar.py:426`) is every episode that neither reached nor got 0.05 m closer, collisions included, so it is close to "not reached" in every arm. What the trained arms add over zero is `stand_still` (497 to 1054 against 81 to 83) and fewer collisions (48 to 87 against 157 to 168) |
+| Step 2d's target in the lab | **small** | the floor reaches a goal only through a stall: 1 of M2a's 19 v2 failures (M2e: 14 of 27) |
+| Step 2b: M2g 376 against M2e 418 reached | verified | `bararms.py`: `g399` 376, `e399` 418, one scene hash, `dirty: false` |
+| Step 2b+: 39 of 2048 movers; the base's centre of mass along x separates (AUC 0.79) | verified | `drift.py` on `s02.json`: 39 movers, `body_ipos[6]` 0.793, threshold 0.164; body 2 is the root (section 14) |
+| Step 2's records say `dirty: true` | accounted for | sections 13 and 14: the checkout's diff was empty, the flag was the run's own output (fixed `28b3d1a`) |
+| G2a: the scene test 0.163 rules-zero, 0.116 M2a200, 0.107 M2f399, M2e100 0.151 | verified, with a caveat | step 2's `a12` M2e100 is 314 (0.153); 0.151 is `step2b_parent`'s `e100` (310), another process: `g2a.py` now pairs step 2's own arms |
+| S1's sidestep numbers | verified | `~/.local/state/long-job/s1-walking2.log` lines as quoted |
+| "No room to turn": 9 of M2a's 13 are the turn's hold through the model | verified from the records, one link deduced | `refusals.py`; the refusal tick is not logged, its forward command is deduced from `run.py:1303` and `learned.py:329` |
+
+Not covered by this audit: section 12's statistics (the Holm and sign-flip p-values) and section 14's
+arrival tables were not recomputed; S2's reading of the sensor's field of view was not re-read; the
+G1 design and the advisor's reviews are designs, not conclusions; M2e's and M2f's refusals were not
+read.
 
 ## The gates
 
