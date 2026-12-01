@@ -343,6 +343,61 @@ walked distance, the navigator's events).
   could cause the new obstacle points and the churn); ch28-s5's odometry against its truth; one run
   per scene.
 
+## The navigator's failures: analysis and the plan to fix them (2026-12-01, draft for the operator)
+
+The operator: "make a good analysis and plan how to fix these and quickly validate each category",
+"reproduce each one somehow and have failing tests, then use them to validate the fix". Each
+category: its mechanism (verified, or marked deduced), "and then what" (what the run meets after the
+fix), a failing unit test (no simulator, deterministic) and a mini lab test (the category's scenes,
+the rules, three runs each before and after: one run per scene cannot show a change, scenes flip).
+
+`refusal_truth.py` (the session's scratchpad): at each refusal, the truth pose; the room there by the
+truth (the nearest box outline, under the 0.30 m overhead) and by the map; and the bottleneck of the
+best way from that pose to the goal.
+
+| Scene | Why | Map room | Truth room | Way on: bottleneck | Best from the start |
+| --- | --- | --- | --- | --- | --- |
+| ch25-s4 | no room to turn | 0.149 | 0.160 | 0.163 | 0.187 |
+| ch25-s8 | no room to turn | 0.148 | 0.213 | 0.174 | 0.172 |
+| ch28-s1 | no room to turn | 0.145 | 0.274 | 0.168 | 0.173 |
+| ch28-s3 | no room to turn | 0.141 | 0.155 | 0.150 | 0.178 |
+| ch28-s7 | no room to turn | 0.145 | 0.181 | 0.167 | 0.164 |
+| ch25-s1 | no room to turn | 0.150 | 0.132 | 0.136 | 0.215 |
+| ch25-s2 | no room to turn | 0.150 | 0.139 | 0.143 | 0.240 |
+| ch25-s6 | no room to turn | 0.148 | 0.140 | 0.136 | 0.200 |
+| ch24-s4 | no path | — | 0.673 | 0.138 | 0.142 |
+| ch24-s8 | no path | — | 0.436 | 0.143 | 0.147 |
+| ch28-s8 | no path | — | 0.292 | 0.152 | 0.151 |
+
+### The categories
+
+| # | Category | Runs | Mechanism | And then what | Failing unit test | Fix to try |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 | Turn refused, the map too tight | ch25 s4 s8, ch28 s1 s3 s7 | verified: the map's room 0.141 to 0.149 against the truth's 0.155 to 0.274 at the same pose; the rule refuses under 0.15 (`run.py:1304-1331`, `tight_m`) | the way on is 0.150 to 0.174: a turn freed has a way to the goal | the room rule on a 0.05 m grid with a wall at a true 0.16 m from the pose: today the map's room reads under 0.15 (to be confirmed: how `clearance` measures to a cell) | measure the room to the cell's edge, not its centre, or allow the cell's half-width in the rule |
+| A2 | Turn refused in a real pocket | ch25 s1 s2 s6 | verified: the truth room 0.132 to 0.140 and the way out 0.136 to 0.143, while the best way from the start was 0.200 to 0.240: the route chosen went through narrower gaps than it needed | freeing the turn does not help (probe 5: s2 refused again after 3 recoveries, s6 timed out); the run went wrong at the route choice | the planner on a truth-drawn ch25 map: the route it picks has a bottleneck under 0.15 where one of 0.20 or more exists | weigh clearance in the plan (a route under the turn room costs more), so it prefers the wide way |
+| B | Plan churn while moving | ch24 s3 s7, ch28-s6 | deduced: a replan whenever a new obstacle point is within `lethal_m` + 0.05 = 0.17 m of the path ahead (`run.py:1280`); in a passage whose half-width is under 0.17 m (these: 0.134 to 0.174) every new wall point does that; 12, 1 and 21 replans in the last 15 s | not known: the replans would stop; whether the path then goes through is the test | the trigger with a straight path through a 0.30 m passage and wall points seen along it: today it replans on each | trigger only on a point that makes the path ahead lethal (inside `lethal_m`), not one near it |
+| C | Reflex stop holds at a narrow passage | ch24-s2, ch25-s5 | deduced: the reflex corridor is 0.083 + 0.04 = 0.123 m to each side (`run.py:82`); ch24-s2's door leaves 0.134 m to each side, so the duck must be within 1.1 cm of its centre line or the reflex stops it; stop, survey, turn, stop again (6 and 4 times) | not known: the duck would walk into the passage; the controller's line through it is the test | the corridor check with a door 0.27 m wide and the duck 2 cm off its centre: today it stops | in a passage the map knows, check the corridor against the map's planned clearance (or shrink `reflex_margin_m` to the walk's measured tracking error) |
+| D | No path through a narrow door | ch24 s4 s8, ch28-s8 | deduced: a bottleneck of 0.138 to 0.152 leaves a door about 0.28 to 0.30 m wide; the 0.12 m lethal ring on each side leaves about 0.04 to 0.06 m, one 0.05 m cell or less, and the plan finds no free cell | the way on is the door itself: through it, the goal is open | the planner on a 0.05 m grid with a 0.28 m door: today no path | the lethal ring at the footprint (0.083 m) plus the map's error, not 0.12, inside a passage the map has seen on both sides |
+| E | Stuck while walking | ch28-s5 | not known: the truth walked 1.44 m in the last 15 s; the stuck check reads the belief (`nav/stuck.py`: 0.05 m in 3 s) | not known | not yet: needs the run's belief against its truth first | after the reading |
+
+### The order
+
+1. **Read what is open:** `clearance`'s measure (A1), the planner's cost for clearance (A2), E's
+   belief against the truth. Desk only.
+2. **The failing unit tests**, one per category, committed failing (marked xfail with the
+   category), in `robots/duck/tests/`.
+3. **The baseline mini lab:** the 16 scenes of A to D with the rules, three runs each (48 runs,
+   about 65 minutes, one job under the lock): each scene's failure rate today.
+4. **One fix per category**, its unit test then passing, behind a flag, then its own scenes'
+   mini lab again (three runs each) against the baseline. A fix that does not move its scenes is
+   reverted, not kept.
+5. Then the whole v2 and v1 with the fixes that held, the rules and M2a.
+
+Not covered: the ch24 doors the rules fail and M2a passes (4 of 4, bottlenecks 0.134 to 0.147) are
+not explained: the learned controller meets the same reflex and planner; ch28-s5 (E); whether the
+duck's walk can hold a line within a 0.27 m door (C's and D's fixes assume it can; the mini lab
+answers it).
+
 ## The gates
 
 ### In force
