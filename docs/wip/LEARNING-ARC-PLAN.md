@@ -496,8 +496,8 @@ own request in (0, 0.2), zero by construction, plus a CPU unit test of the reque
   above the local controller (where to go, how to recover), not as the controller itself. To be
   weighed when the learning arc ends. Written up in [IDEAS.md](IDEAS.md), "Training a language or
   vision-language-action model for the duck".
-- **An AI as the navigator's decision layer, through MCP, for MVP v2** (the operator, 2026-12-01: "an idea for
-  later, a big detour"). An MCP server over the navigator API (`labrunner/navapi.py`, RFC-0021/0022,
+- **An AI as the navigator's decision layer, through MCP, for MVP v2** (the operator, 2026-12-01:
+  "an idea for later, a big detour"). An MCP server over the navigator API (`labrunner/navapi.py`, RFC-0021/0022,
   what Mission Control drives) so any AI chooses the next step every few seconds (back out, another
   approach, try the tight turn) while the code keeps the 10 Hz loop. Uses: a third lab arm beside
   the rules and the learned controller; a driver that validates scenes without the operator's
