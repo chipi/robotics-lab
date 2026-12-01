@@ -31,7 +31,7 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | 1 | Evaluate M2e (10 Hz with lateral) | the 2x2 of rate and lateral: training at 10 Hz is what costs | done (section 12) |
 | 2 | The recipe-bar harness: policies in their training scenes, against zero + guards | step 2's table; the stand control; the GPU's noise | done (section 13) |
 | 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | **running** (section 14) |
-| 2b+ | **The drift trace**, beside 2b's M2g evaluation: the trace records each environment's random draws | open item 2 | to build before M2g's evaluation |
+| 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | built, tests running; runs with M2g's evaluation |
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
 | 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on the line 2b leaves best | the stalls 0.2 to 0.5 m from the goal | after 2b's readings |
 | 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
@@ -48,11 +48,14 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    addresses it.
 2. **The walker walks under a zero command** in about 2 % of environments (env 513 walked 12 m
    sent exactly zero from its first step; the randomisation is the surviving hypothesis):
-   **step 2b+**. The harness's trace records, for the traced environments, the startup draws
-   (`foot_friction`, `encoder_bias`, `base_com`, `randomize_mass_inertia`,
-   `expand_bam_friction_fields`) and the reset draws (`randomize_com`, `randomize_head_com`,
-   `randomize_joint_friction`, `randomize_armature`, `reset_base`, `reset_robot_joints`), and the
-   drifting environments are compared with the standing ones. It closes as "these draws walk it" or
+   **step 2b+**. The harness's `draws` (microduck-nav, 2026-12-01) records every environment's
+   randomised values after its reset: the startup draws (`foot_friction`, `encoder_bias`,
+   `base_com`, `randomize_mass_inertia`, `expand_bam_friction_fields`) and the reset draws
+   (`randomize_com`, `randomize_head_com`, `randomize_joint_friction`, `randomize_armature`,
+   `reset_base`, `reset_robot_joints`), as the model fields mjlab expands per environment, the
+   encoder bias, the joints' reset positions and the start pose. A stand arm with `draws` on runs in
+   M2g's evaluation plan (about 4 min), and the drifting environments are compared with the standing
+   ones. It closes as "these draws walk it" or
    "no draw separates them". It does not block any reading: the stand arm measures the floor.
 3. **The harness's scenes are training's, not the lab's** (the CPU pilot: the harness does not
    predict the lab's ranking): **step 5**, with the calibration check. Until the check passes, the
