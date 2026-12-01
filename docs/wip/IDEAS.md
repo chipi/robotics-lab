@@ -269,11 +269,11 @@ own computer. Three places it could fit, nearest first:
    furthest from today and the closest to "train a model for the robot".
 
 **Why it fits the setup** (as it stands on 2026-12-01): the DGX trains the duck's policies today
-and serves prod's language models (vLLM; fine-tuning a language model on it is not done yet); LiteLLM routes
-and Langfuse traces each call;
-eval-harness compares models on fixed items and on repeated runs; the lab's simulator rounds are the
-proving ground, the same as for the learned controller; Mission Control and its approval modes keep
-a model's plan from running without the operator's go.
+and serves prod's language models (vLLM; fine-tuning a language model on it is not done yet);
+LiteLLM routes and Langfuse traces each call; eval-harness compares models on fixed items and on
+repeated runs; the lab's simulator rounds are the proving ground, the same as for the learned
+controller; Mission Control and its approval modes keep a model's plan from running without the
+operator's go.
 
 **A first step, when the time comes:** idea 1 on text alone (no robot in the loop): a few hundred
 missions written as words and plans, a small open model fine-tuned on the DGX with LoRA, scored in
