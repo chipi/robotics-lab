@@ -33,6 +33,7 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | done (section 14): H1 not shown, M2g 376 against M2e 418 (net -42, in M2e's favour); M2g still rising at 399, more iterations not taken (the operator, 2026-12-01) |
 | 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | done, descriptive (section 14): an association with the base's centre-of-mass draw; the causal test not built |
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
+| G2a | **The desk calibration check** (below): the bar's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the bar's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | before 2c's readings; no DGX (the operator, 2026-12-01) |
 | 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **next**: the operator's go 2026-12-01; G1 first, then its pre-registration |
 | 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
@@ -64,6 +65,10 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 3. **The harness's scenes are training's, not the lab's** (the CPU pilot: the harness does not
    predict the lab's ranking): **step 5**, with the calibration check. Until the check passes, the
    harness screens candidates and does not choose between them.
+   **Added 2026-12-01 (the operator: "yes"):** two kinds of overfitting are watched. Risk 1, the
+   policy fits the training scenes and not the lab's: a desk check (G2a) before 2c's readings,
+   G2 at step 5. Risk 2, we fit the bar's own 2048 scenes by reading them after every step: G4's
+   second seed is a sealed dataset, opened once to confirm the chosen line before step 5.
 
 ## The gates
 
@@ -88,9 +93,10 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | Gate | Built at | What it checks |
 | --- | --- | --- |
 | **G1 Smoke gate** | before 2c's training | a few minutes on the DGX (a short training run, then a replay of its checkpoint) before a 2.5 h run; the thresholds from the measured noise (section 13: a count moves about 12 at 2048 environments, the stand floor about 2 %) |
+| **G2a Desk calibration** | before 2c's readings | the bar's ranking of the four arms with lab results (rules, M2a, M2e, M2f) against the lab's, per lab dataset, from existing results (no DGX); four arms can warn, not certify: a disagreement lowers what 2c's bar reading may claim and can bring step 5 forward |
 | **G2 Calibration** | step 5 | the harness ranks arms whose lab results exist (rules, M2a, M2e, M2f) as the lab ranked them; until then the harness screens only |
 | **G3 Mid-training check** | from 2c's training | the curves at about 100 iterations; stop when the policy collapses into standing (M2a's late checkpoints did), with the operator's word |
-| **G4 Replication** | from 2c | a second evaluation seed before a harness finding drives a training decision (offered for 2b, not taken) |
+| **G4 Replication, sealed** | from 2c | a second evaluation seed before a harness finding drives a training decision (offered for 2b, not taken); its dataset is created sealed in evh (seed 1) and nobody reads it while lines are compared; opened once to confirm the line chosen for step 5 (one DGX plan, 15 to 40 min) |
 | **G5 Rules regression** | step 5 | the rules navigator's own v2 and v1 results unchanged on the same build before an adoption (the R5b deployment fix moved the navigator side) |
 | **G6 Real-robot gate** | before any real run of a learned controller | what it must pass on the real duck, and who says go; written with the safety review (ADR-0028 decision 6), not before |
 
