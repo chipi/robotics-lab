@@ -111,3 +111,24 @@ Gaps, none blocking (we compute these ourselves until then); each is the operato
 | A metric against checkpoint step (training iterations) | reached at 100, 200, 399 iterations of one training arm | `chart progression` is across rounds; nothing plots by `params.checkpoint` |
 | Rank agreement of a cheap proxy with an expensive measure over N systems | the arc's gate G2 (does the training-scene harness rank arms as the lab does) and section 1's sim against real | only inside judge validation (Kendall's tau, `judge_score.py`) |
 | `import-run --repeat` (or `--purpose repeat --of`) | three runs of one arm measured the GPU's noise | written into `run.json` by hand (the harness's own fixture does so) |
+
+## 8. Overfitting: what 0.9 lacks for a policy trained on one scene generator (2026-12-01)
+
+Sent to the eval-harness session at the operator's ask. Read from the installed 0.9 code
+(`d84bf4c`); `dataset-split`, `holdout` and the sealed-test screen were not run on our data. 0.9
+covers overfitting by selection on reused items (`dataset-split --seal`, the exposure register,
+`holdout`, `rank-stability`). Ours is a policy trained on the bar's generator and adopted on the
+lab's scenes. Asked, most important first:
+
+1. A gap view: per arm, the in-distribution score (the bar) against the target's (the lab), each
+   with its interval, one chart with a diagonal; an arm that moves right but not up has overfit.
+2. A goal role linking a proxy dataset to its target, so the view and its tests know which is which.
+3. Rank agreement over the arms both sides have (about 4: rules, M2a, M2e, M2f), with its
+   uncertainty at few arms (section 7 asked it already).
+4. The same gap by checkpoint step for one training line (section 7's metric by checkpoint).
+5. Unpaired comparison across datasets whose items differ, said on the page instead of a paired test.
+6. Whether `dataset-create` can seal a whole new dataset (a bar on a fresh seed) from its creation.
+
+Not decided on our side: gate G2's design (step 5). The eval-harness session also fixed section 7's
+round-option item (`--keep` given twice is refused) in `1267fc7`; our pin stays `d84bf4c` until the
+operator moves it.
