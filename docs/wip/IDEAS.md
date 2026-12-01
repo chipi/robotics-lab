@@ -268,8 +268,8 @@ own computer. Three places it could fit, nearest first:
    best learned controller, plus the duck's camera if the simulator renders it (not checked). The
    furthest from today and the closest to "train a model for the robot".
 
-**Why it fits the setup** (as it stands on 2026-12-01): the DGX trains the duck's policies today and serves
-prod's language models (vLLM; fine-tuning a language model on it is not done yet); LiteLLM routes
+**Why it fits the setup** (as it stands on 2026-12-01): the DGX trains the duck's policies today
+and serves prod's language models (vLLM; fine-tuning a language model on it is not done yet); LiteLLM routes
 and Langfuse traces each call;
 eval-harness compares models on fixed items and on repeated runs; the lab's simulator rounds are the
 proving ground, the same as for the learned controller; Mission Control and its approval modes keep
