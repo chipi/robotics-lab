@@ -40,7 +40,7 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before the next training (2d's change, if it is a training change) |
 | G2a | **The desk calibration check** (below): the scene test's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the scene test's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | done 2026-12-01, before 2c's pre-registration: **the scene test and the lab disagree on M2e against M2f** (open item 3) |
 | 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **set aside** (the operator, 2026-12-01: M2a and 2d): its target, the stalls 0.2 to 0.5 m out, is 15 scenes on M2a, at the noise floor |
-| 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | **next, on M2a, in two parts** (the operator, 2026-12-01): first the floor at deployment only (a lab round, no training, with S5a in one round: robotics-evals section 15), then the training change (the reward, or the floor inside training's action, chosen in its own pre-registration) if the floor at deployment shows the stalls cost goals; the rules navigator never commands under the floor, so this is the learned controller's problem only |
+| 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | **next, on M2a, in two parts** (the operator, 2026-12-01): first the floor at deployment only (a lab round, no training, with S5a in one round: robotics-evals section 15), then the training change (the reward, or the floor inside training's action, chosen in its own pre-registration) if the floor at deployment shows the stalls cost goals; the rules navigator never commands under the floor, so this is the learned controller's problem only. **Section 15 held 2026-12-01** (the advisor: not ready; the floor latches and needs rebuilding at the walker only); the focus moved to "no room to turn" (below, after S2) |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
 | 4 | A 50 Hz inner loop with lateral in the navigator | only if step 2 showed a large deployment gap | **not needed**: step 2 found none (C2a, C2b, C4 nulls) |
 | 5 | **The adoption gate**, for the best line only: `avoidance_v2` and `avoidance_v1`, three repeats, with the **calibration check** (below) | adoption; open item 3 | after 2d |
@@ -105,6 +105,59 @@ per second, drifting out of the swept corridor by a few cm over a few seconds) i
 the simulator, where the truth guard stops contact and falls; S4's rules design must look before a
 sideways step (a glance, or only into map cells seen as floor recently); a real-robot run (S6)
 needs that before any sidestep of more than a few cm.
+
+**No room to turn, read (2026-12-01, desk, `robots/duck/sim/probes/refusals.py` over the
+`avoidance_v2` test runs of rules `r5/rules_v1-v2` and M2a `r5b/m2a/test/v2`; the operator: "we come
+back to no room to turn that we also have in manual mode").** It is the top v2 failure of both: 8 of
+the rules' 17 failures and 13 of M2a's 19 (v1 has none). For each refusal the script rebuilds the
+seed's scene, pairs the refusal with the truth sample nearest it (within 24 ms) and measures the
+trunk centre's distance to the nearest obstacle surface, as the map's room is measured; a turn on
+the spot needs `locomotion.pivot.tight_m` 0.15 m.
+
+| | rules (8) | M2a (13) |
+| --- | --- | --- |
+| map's room at the refusal | 0.141 to 0.150, every one just under 0.15 | 0.126 to 0.250; 5 at 0.25, the most it measures (no obstacle in the map within 0.25) |
+| truth's room at or over 0.15 | 5 | 12 |
+| `room_disagrees` noted (K36) | 2 | 0 |
+| refused within 0.3 s and 0.015 m of a granted tight pivot | 0 | 9 |
+| a 5 cm sidestep to the better side gives truth's room at or over 0.15 | 8 | 12 |
+| a 10 cm creep ahead does | 4 | 11 |
+
+- **M2a: 9 of 13 are the learned controller, not the room.** The navigator granted the tight pivot
+  and refused in the same leg within 0.3 s. During a granted pivot the follower sends a kick (vx 0,
+  1.2 rad/s) for 1 s, then a hold (vx -0.06, 0.8 rad/s); the refusal fires only on a forward command
+  after the controller (`nav/run.py:1303`). The learned plugin passes a pivot through only when vx
+  is exactly 0 and the turn at least `stand_turn.min_rad_s` 1.1 (`plugins/learned.py:329`), so the
+  hold goes to the model; in M2a's v2 runs 24 of 174 hold ticks came out with vx over 0. The
+  refusal tick itself is not recorded as a tick, so its forward command is deduced from the code,
+  not read. The advisor flagged the hold going through the model (section 15, change 18) as out of
+  that round's scope; it is this failure's main cause. The rules never refuse this way (their hold
+  is -0.06).
+- **Rules: the map's room sits just under the limit; the truth's is over it in 5 of 8**, by up to
+  0.13 m (ch28-s1: map 0.145, truth 0.274). K36's map-tighter-than-truth again; `room_disagrees`
+  noticed 2.
+- **The tricks from the rules navigator, and where they stand in a goal leg.** The tight pivot (Nav2's
+  spin with a collision check) and one tight pivot per spot (the operator, 2026-11-18) are in
+  `go_to`. The recovery ladder (creep, arc away, survey, 3 attempts, `nav/recovery.py`) runs only in
+  exploration (`explore_run.py:140`): a lab goal leg ends at its first refusal. `room_disagrees`
+  is a note, it changes no decision.
+- **What would have freed them, by the truth:** a 5 cm sidestep to the side away from the nearest
+  obstacle, 20 of 21; a 10 cm creep ahead, 15 of 21 (4 of the rules' 8).
+
+Proposed, cheapest first (each its own change, the operator's go):
+
+1. **The learned plugin passes the whole pivot through** (the hold as well as the kick, as the
+   rules controller does). Targets 9 of M2a's 13; a deployment change, no training; replaces the
+   floor arm of section 15 as the next lab round on M2a.
+2. **Goal legs get the recovery ladder** on "no room to turn", then replan, as exploration does.
+   Helps rules and every learned line; the creep alone reaches the room in 4 of the rules' 8.
+3. **A sidestep rung in the ladder** (S4): from standing at 0.3 m/s (S1: about 17 cm in 3 s, so a
+   5 cm step is about a second), away from the nearest obstacle, only into floor seen (S2).
+
+Not covered: v2 only, one seed per scene; M2e and M2f not read; "the better side" is chosen by the
+truth, the duck would choose by its map; the sidestep is a straight displacement of the trunk
+centre, not the walker's (S1: forward creep of about 7 cm per 3 s while sidestepping from standing);
+room is centre to the scene's collision geometry, the judge's, not the navigator's cost map.
 
 ## The open items and where they close
 
