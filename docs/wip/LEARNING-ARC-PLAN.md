@@ -100,6 +100,47 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | **G5 Rules regression** | step 5 | the rules navigator's own v2 and v1 results unchanged on the same build before an adoption (the R5b deployment fix moved the navigator side) |
 | **G6 Real-robot gate** | before any real run of a learned controller | what it must pass on the real duck, and who says go; written with the safety review (ADR-0028 decision 6), not before |
 
+### G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
+
+**What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
+the lock, the logger, the save interval). G1 catches what shows only later or never: an ONNX export
+that breaks at the end of a 2.5 h run, a term that logs nothing, a run that will not fit its
+window, and a change that does not do what its step says. It does not judge learning: 20 iterations
+say nothing about a policy (G3 reads the curves at about 100).
+
+**One DGX job, entry `smoke`** (a new script in microduck-nav, no new dependency), about 15 min
+plus the swaps, run in the same window just before the step's training: homelab starts the training
+only on `SMOKE PASS`. Three parts:
+
+1. **Train the step's task briefly**: 4096 environments, 20 iterations, save interval 10, the real
+   run's other arguments (`train_check.py`'s command, on the GPU). Fails on: exit not 0; a scalar not
+   finite or `nan_state` above 0; a reward or termination term of the parent's task missing from the
+   logs; checkpoints `model_0`, `model_10`, `model_19` or their ONNX missing; an ONNX not `(1, 1343)
+   -> (1, 3)`, not finite on a fixed input, or not naming the task in its metadata; the projected run
+   (median iteration time x the planned iterations, plus 10 %) over the planned max runtime.
+2. **Replay the last smoke checkpoint** (`replay`, 16 environments, 600 steps): exit 0 only, the path
+   from checkpoint to played ONNX works; no M1 verdict is read.
+3. **The change exercised**: the bar under the step's task, 2048 environments, one process per arm:
+   the zero residual (the change alone, no policy in the way) and the parent's best checkpoint, each
+   compared with its own arm in the parent's last plan. Fails on: a scene hash other than the
+   parent plan's; the step's mechanism measure, named in its pre-registration, not moving as the
+   change says. For 2c (the request held at the walker's 0.2 m/s near the goal, `commands.py:128`):
+   the zero arm's `under_floor_share` (steps with a forward request above 0 and under the walker's
+   floor; `z01` 0.023) falls; the band is set in 2c's pre-registration, because the guards can still
+   slow the request under the floor. Reached and collided are reported, not gated: the change may
+   move them, and section 13's noise (2.3 % flips, collisions 12 to 24) is the yardstick.
+
+**Output**: `SMOKE PASS` or `SMOKE FAIL: <part>: <reason>` as the last line, and a JSON with every
+number, copied back with the run.
+
+**Not this gate**: the 128-environment harness smoke agreed 2026-11-30 (tracker `lr-smoke-gate`), a
+cheap screen of every training run's candidates. It is a different job (evaluation, not training);
+whether it is still wanted is the operator's call, not decided here.
+
+**Not covered**: whether 20 iterations is long enough for every failure to show (an ONNX export
+failure shows at the first save, a slow leak in memory would not); the bands for part 3's mechanism
+measure are per step, so each step's pre-registration must name them.
+
 ## Not covered
 
 The order after 2d depends on the readings; the costs are estimates (a training run about 2.5 h on
