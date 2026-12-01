@@ -86,6 +86,22 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
    M2e (v2 21 against 13, p 0.057; v1 30 against 22, p 0.0078). Pairs in the same order: 4 of 6 on
    v2, 3 of 6 on v1. The candidate parents for 2c are M2a (the lab's best learned line), M2e (the
    bar's) and M2f.
+   **The advisor's review (2026-12-01):** the three learned pairs are a fair bar-internal ranking
+   (same checkpoints by sha256, all under training's port: the straight-line request, hold 5,
+   lateral 0, no planner), not the lab's deployment. The zero arm is not the rules (no planner),
+   so "rules first in both" is not an agreement: the bar's zero arm wins by colliding (168 against
+   about 55), the lab's rules with 0 collisions. Only two cross-line pairs are beyond the bar's noise
+   (8 to 14 scenes): M2e above M2a (73 to 77) and above M2f (91); the lab orders both the other
+   way. The pair counts (4 of 6, 3 of 6) count noise as order and are withdrawn. **The
+   disagreement was already on record on 2026-11-30** (section 13: M2e's bar reached rose 258, 314,
+   419 at 50, 100, 399 iterations while its lab validation fell 12, 6, 4 of 33), before 2b was put
+   on M2e; this session did not weigh it then. `g2a.py` now pairs only step 2's own arms (rule B)
+   and labels the arms as above. The advisor backs M2a as 2c's parent, with a cost: 2c's named
+   target, stalls 0.2 to 0.5 m from the goal, is 15 scenes on M2a200 against 101 to 111 on M2e399,
+   at the noise floor, so on M2a 2c must be read on training's arrivals, the bar's reached against
+   its own parent rerun under 2c's task, and the lab (v2, v1 against `m2a_b`); the bar can stop 2c
+   but not advance it. Its G1 review (below) moves most of G1 to CPU tests and the watched run.
+   **Paused by the operator (2026-12-01) to assess the bar against the lab before going on.**
 
 ## The gates
 
@@ -157,6 +173,15 @@ whether it is still wanted is the operator's call, not decided here.
 **Not covered**: whether 20 iterations is long enough for every failure to show (an ONNX export
 failure shows at the first save, a slow leak in memory would not); the bands for part 3's mechanism
 measure are per step, so each step's pre-registration must name them.
+
+**The advisor's review of this draft (2026-12-01), not yet applied (the operator paused):** parts 1
+and 2 mostly repeat CPU tests that exist (`tests/test_c7_training.py`, `tests/test_m1_dry_run.py`;
+they need the step's task as a parameter) or what the watched real run shows in its first minutes
+(the ONNX export runs at every save, so `model_0` shows it); part 2 as written fails every time
+(`replay` exits 1 under its 80 % M1 verdict); part 3 is the step's baseline bar plan, to run before
+its pre-registration as `step2b_parent` was, and its mechanism measure should be the task's own
+request in (0, 0.2), zero by construction, plus a CPU unit test of the request law, not
+`under_floor_share` (read after the residual and the guards, its noise never measured).
 
 ## Not covered
 
