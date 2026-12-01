@@ -37,10 +37,10 @@ collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confir
 | 2 | The training-scene test (code name `bar`): policies in their training scenes, against zero + guards | step 2's table; the stand control; the GPU's noise | done (section 13) |
 | 2b | **Longer training episodes**: M2g = M2e trained on 60 s episodes | whether the arrivals after 20 s are why training rarely arrives | done (section 14): H1 not shown, M2g 376 against M2e 418 (net -42, in M2e's favour); M2g still rising at 399, more iterations not taken (the operator, 2026-12-01) |
 | 2b+ | **The drift trace**, beside 2b's M2g evaluation: a stand arm records each environment's random draws (`draws`) | open item 2 | done, descriptive (section 14): an association with the base's centre-of-mass draw; the causal test not built |
-| G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before 2c's training |
+| G1 | **Build the smoke gate** (below) | catches a broken task before a 2.5 h run | before the next training (2d's change, if it is a training change) |
 | G2a | **The desk calibration check** (below): the scene test's ranking of rules, M2a, M2e and M2f against the lab's, from results we have | whether the scene test's ordering resembles the lab's before we lean on it again (open item 3, risk 1) | done 2026-12-01, before 2c's pre-registration: **the scene test and the lab disagree on M2e against M2f** (open item 3) |
-| 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **next**: the operator's go 2026-12-01; G1 first, then its pre-registration |
-| 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | after 2c, before 5 |
+| 2c | **The floored request**: the request held at the walker's 0.2 m/s near the goal, on M2e (the line 2b leaves best) | the stalls 0.2 to 0.5 m from the goal | **set aside** (the operator, 2026-12-01: M2a and 2d): its target, the stalls 0.2 to 0.5 m out, is 15 scenes on M2a, at the noise floor |
+| 2d | **Commands under the walker's floor**: diagnose (does the request fall under it, or does the residual pull it under?), then one change (an action floor in the residual, or the reward's balance) | open item 1, the dominant failure | **next, on M2a** (the operator, 2026-12-01); the diagnosis first, from records we have |
 | 3 | Measure the `tof` site's pitch while walking, in both simulators | whether the sensor tilt has any content | open, about an hour, any time |
 | 4 | A 50 Hz inner loop with lateral in the navigator | only if step 2 showed a large deployment gap | **not needed**: step 2 found none (C2a, C2b, C4 nulls) |
 | 5 | **The adoption gate**, for the best line only: `avoidance_v2` and `avoidance_v1`, three repeats, with the **calibration check** (below) | adoption; open item 3 | after 2d |
@@ -132,7 +132,8 @@ touch the learning arc's one-change rule; if it helps, every learned line is rea
    reached against its own parent rerun under 2c's task, and the lab (v2, v1 against `m2a_b`); the
    scene test can stop 2c but not advance it. Its G1 review (below) moves most of G1 to CPU tests
    and the watched run. **Paused by the operator (2026-12-01) to assess the scene test against the
-   lab before going on.**
+   lab before going on.** **Resumed the same day: the operator chose M2a as the line and 2d as the
+   next step; 2c is set aside; the sideways track (S1) starts in parallel.**
 
 ## The gates
 
