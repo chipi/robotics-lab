@@ -51,7 +51,8 @@ NO_PROGRESS_S = 15.0
 
 # The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures):
 # stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
-NAV_FIXES = ("stuck-gap",)
+# detour: a new route longer than the best so far counts progress from its own length (category B)
+NAV_FIXES = ("detour", "stuck-gap")
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
 
 
@@ -72,9 +73,11 @@ class Progress:
     def __init__(self, start: float):
         self.best, self.at, self.known = math.inf, start, None
 
-    def update(self, left: float, now: float, known: int) -> bool:
-        """True: stalled."""
-        if known != self.known and self.known is not None:
+    def update(self, left: float, now: float, known: int, rerouted: bool = False) -> bool:
+        """True: stalled. `rerouted`: a new route replaced the one followed; one longer than the best is a detour and counts
+        from its own length (ch28-s6 R5 rules: the short way closed, the detour was walked, the leg stalled with 5.77 m left
+        against a 1.83 m best)."""
+        if (known != self.known and self.known is not None) or (rerouted and left > self.best + PROGRESS_M):
             self.best, self.at = left, now
         elif left < self.best - PROGRESS_M:
             self.best, self.at = left, now
@@ -1233,17 +1236,19 @@ class Navigator:
                     return {"status": "refused", "why": why, "time_s": round(now - start, 1),
                             "start_lethal": start_cost >= LETHAL_COST}
                 ahead = following[st.target_index:] if following else []
+                rerouted = False
                 if keep_current(grid, ahead, pose, raw):
                     path = ahead
                     self.record(event="plan_kept", pose=pose, goal=goal)
                 else:
+                    rerouted = bool(following) and "detour" in self.nav_fixes
                     # 10 cm waypoints: at the old 30 cm the lookahead landed 0.3-0.6 m ahead and cut bends.
                     path = thin(raw, FOLLOW_SPACING_M)
                     self.record(event="plan", pose=pose, goal=goal, path=[[round(v, 3) for v in q] for q in path])
                 following, planned_at, costs = path, now, grid
                 self._record_world()
                 left = path_length([pose[:2]] + path)
-                if progress.update(left, now, len(self.drops) + len(self.edges)):
+                if progress.update(left, now, len(self.drops) + len(self.edges), rerouted=rerouted):
                     self.move(Twist())
                     self.record(event="stalled", goal=goal, pose=pose, path_left_m=round(left, 2),
                                 best_left_m=round(progress.best, 2),
