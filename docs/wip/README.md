@@ -15,6 +15,8 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 - [Handover](HANDOVER.md) — start here: the living status of the MVP 1 wrap-up.
 - [The learning arc: the plan and its gates](LEARNING-ARC-PLAN.md) — the plan of record: where we
   are, the milestones and milestone A's definition of done, the steps, the gates.
+- [Inputs for the architecture document](ARCHITECTURE-INPUTS.md) — what we settle while labs run,
+  kept for the architecture document of packages 1 and 2: rates and latency, observability.
 - [The learning arc: findings](LEARNING-ARC-FINDINGS.md) — the dated readings behind the plan: the
   open items, the audit, the navigator's failures, contact and proximity.
 - [Handover: the learning arc, 2026-11-26](HANDOVER-TRAINING-2026-11-26.md) — where the
