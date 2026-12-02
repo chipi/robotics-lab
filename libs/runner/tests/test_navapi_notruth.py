@@ -144,17 +144,19 @@ def with_variant(value):
     os.environ[installation.ENV] = str(f)
 
 
-def host(truth):
+def host(truth, camera=True):
+    socks = {"depth": tmp / "d.sock", "map": tmp / "m.sock", "camera": tmp / "c.sock", "gate": tmp / "g.sock"}
+    if not camera:
+        del socks["camera"]
     return types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000 if truth else None, microduck_rl=None,
-                                 sockets={"depth": tmp / "d.sock", "map": tmp / "m.sock", "camera": tmp / "c.sock",
-                                          "gate": tmp / "g.sock"})
+                                 sockets=socks)
 
 
-def runner(truth, name):
+def runner(truth, name, camera=True):
     for k in made:
         made[k].clear()
     try:
-        r = navapi.NavRunner(host(truth), tmp / "data", tmp / name)
+        r = navapi.NavRunner(host(truth, camera), tmp / "data", tmp / name)
     except Exception as e:      # noqa: BLE001 - said by the check, not a crash of the script
         return None, f"{type(e).__name__}: {e}"
     return r, None
@@ -188,6 +190,14 @@ try:
     check("must fail: with truth the navigator is given the registration's profile (the installation names none)",
           "--profile" in cmd and cmd[cmd.index("--profile") + 1] == str(own), cmd)
     check("with truth: the navigator's connections to the truth are looked at", made["connections"] == [(4242, ("127.0.0.1", 7000))], made["connections"])
+    if r:
+        r.close()
+
+    # --- a truth and no camera socket (a kind that simulates none): no camera, as without a truth -----------------------------------
+    r, err = runner(True, "nocamera", camera=False)
+    cmd = made["popen"][0].cmd if made["popen"] else []
+    check("a host with a truth and no camera socket starts, serves no camera and hands the navigator no --camera",
+          r is not None and made["camera"] == [] and "--camera" not in cmd and "--depth" in cmd, err or cmd)
     if r:
         r.close()
 

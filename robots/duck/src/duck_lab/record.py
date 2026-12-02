@@ -192,7 +192,7 @@ def main() -> None:
     if args.robot_socket is None or (args.body_port is None and not args.no_truth):
         import simhost
         sim = simhost.load(args.host)
-        args.robot_socket = args.robot_socket or sim.sockets["robot"]
+        args.robot_socket = args.robot_socket or simhost.require_socket(sim, "robot")
         if args.body_port is None and not args.no_truth:
             if not simhost.has_truth(sim):
                 ap.error(f"{sim.source}: this host has no truth: --no-truth")

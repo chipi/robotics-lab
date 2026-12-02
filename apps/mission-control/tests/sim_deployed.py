@@ -108,7 +108,7 @@ HOST = simhost.load()
 print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
 subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
 body = simhost.truth_reader(HOST)
-proxy = Proxy(GATE, HOST.sockets["robot"], open_methods=DUCK_READS, log=ROOT / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
+proxy = Proxy(GATE, simhost.socket(HOST, "robot"), open_methods=DUCK_READS, log=ROOT / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
 proxy.start()
 navlog = open(ROOT / "nav-server.log", "w")
 nav = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(GATE),

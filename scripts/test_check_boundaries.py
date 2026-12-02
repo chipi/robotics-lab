@@ -182,6 +182,35 @@ got = run(lambda r: (project(r, "libs/runfile", "runfile", {"tests/t.py": "impor
                      project(r, "libs/simhost", "simhost", {})))
 check("a test fake that builds a host with them (keywords, an assignment) is not a read", got == [], got)
 
+# the sockets are the duck's (RFC-0028 rule 1): outside simhost a read fails, the dispatcher passes; the navigator's own `sockets` (a
+# dictionary it is handed) and the duck's probes (rule 5) are not reads of a host
+def probe(r, text):
+    f = r / "robots/duck/sim/probes/p.py"
+    f.parent.mkdir(parents=True)
+    f.write_text(text)
+
+
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"navapi.py": "def f(host):\n    return host.sockets['camera']\n",
+                                                             "gate.py": "def g(host):\n    return getattr(host, 'sockets')\n",
+                                                             "ok.py": "import simhost\ndef k(host):\n    return simhost.socket(host, 'camera')\n",
+                                                             "tests/t.py": "def h(host):\n    return host.sockets.values()\n"}),
+                     project(r, "libs/simhost", "simhost", {"kinds.py": "def s(host, name):\n    return host.sockets.get(name)\n"})))
+check("must fail: reading .sockets (also getattr) outside simhost fails in source and in tests; simhost.socket and simhost itself pass",
+      len(got) == 3 and any("navapi.py:2" in g and "sockets" in g for g in got) and any("gate.py:2" in g for g in got)
+      and any("libs/runner/tests/t.py:2" in g for g in got), got)
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"tests/t.py": "import types\nh = types.SimpleNamespace(sockets={})\nh.sockets = {}\n"}),
+                     project(r, "libs/simhost", "simhost", {})))
+check("a test fake that builds a host with sockets (a keyword, an assignment) is not a read", got == [], got)
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/server.py": "class S:\n    def f(self):\n        return self.sockets['map']\n",
+                                                             "record.py": "def f(sim):\n    return sim.sockets['robot']\n"}),
+                     project(r, "libs/simhost", "simhost", {})))
+check("the navigator's own `sockets` (duck_lab.nav) is not a host's; the duck's other code reading a host's is",
+      len(got) == 1 and "record.py:2" in got[0], got)
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {}), probe(r, "def f(host):\n    return host.sockets['robot'] and host.truth_port\n"),
+                     project(r, "libs/simhost", "simhost", {})))
+check("the duck's probes read the duck's sockets (RFC-0028 rule 5), and only those: any other field of a host is still simhost's",
+      len(got) == 1 and "probes/p.py:2" in got[0] and "truth_port" in got[0], got)
+
 # the duck's body server connection is the duck kind's reader (RFC-0028 rule 3): outside simhost, importing or naming Body fails; the reader function passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "from simhost.truth import Body\n",
                                                              "walk.py": "import simhost\ndef f(h):\n    return simhost.truth.Body(1)\n",

@@ -69,6 +69,14 @@ for cmd in ([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbo
     check(f"{cmd[2].rsplit('.', 1)[1]} on the command line: exit 1, one line naming the robot, no traceback",
           p.returncode == 1 and WHY in p.stderr and "Traceback" not in p.stderr, (p.returncode, p.stderr[-300:]))
 
+# the payload's last act, a zero move, on a host that has no robot socket (the NXT's robot is not a Unix socket): nothing to send, nothing raised
+try:
+    remote.Remote._zero_move(types.SimpleNamespace(host=host))
+    zeroed = None
+except Exception as e:      # noqa: BLE001 - said by the check
+    zeroed = f"{type(e).__name__}: {e}"
+check("a host of a kind with no robot socket: the zero move does nothing, and raises nothing", zeroed is None, zeroed)
+
 # the nxt kind's world for a real lab scene (RFC-0028 step 2): the scene's own file, nothing written, nothing started
 apartment = scenefile.load("apartment")
 check("the nxt host's world for the apartment (a runfile Scene) is its own scene.json, and nothing is written for it",

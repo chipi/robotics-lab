@@ -74,7 +74,7 @@ def gate_socket(host, name: str | None = None) -> Path:
     from runfile import installation
     inst = installation.load(required=False)
     r = inst.robot(get(name).NAME) if inst is not None else None
-    return r.gate if r is not None and r.gate is not None else Path(host.sockets["gate"])
+    return r.gate if r is not None and r.gate is not None else simhost.require_socket(host, "gate")
 
 
 def variant(host, name: str | None = None) -> str:

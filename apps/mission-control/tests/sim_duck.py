@@ -104,7 +104,7 @@ def fresh_sim():
     print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
     subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
     body = simhost.truth_reader(HOST)
-    proxy = Proxy(tmp / "gate.sock", HOST.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
+    proxy = Proxy(tmp / "gate.sock", simhost.socket(HOST, "robot"), open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
     proxy.start()
 
 

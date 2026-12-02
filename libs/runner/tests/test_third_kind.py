@@ -108,13 +108,12 @@ class FakeHost:
     """A host with nothing of the duck's or the NXT's: no truth port, no Pollen checkout, no scenes folder."""
     kind: str
     source: Path
-    sockets: dict
     state: Path
 
 
 calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": []}
 where = {"pose": (0.0, 0.0, 0.0), "truth": True, "touches": None}       # what the fake simulator's truth says now, and whether it has one
-source_by = {"by": "circle"}            # the one name `by_source` knows that a physics-less source takes; see the finding in the report
+source_by = {"by": "circle"}            # the one name `by_source` knows that a physics-less source takes
 
 
 class FakeReader:
@@ -135,8 +134,11 @@ class FakeTouchReader(FakeReader):
                   if where["touches"]["hit"] else [])]
 
 
+SOCKETS = {k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "camera")}     # the kind's: the host holds none
+
+
 def fake_parse(d, path):
-    return FakeHost(KIND, path, {k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "camera")}, tmp / "state")
+    return FakeHost(KIND, path, tmp / "state")
 
 
 def fake_world(host, scene, out=None):
@@ -157,7 +159,7 @@ def fake_contacts(host, sampler, obstacles=(), floors=(), checker=None):
 fake_kind = Kind(parse=fake_parse, world=fake_world, reset=lambda host, *scene: calls["reset"].append(scene),
                  down=lambda host, *scene: calls["down"].append(scene), has_truth=lambda host: where["truth"],
                  truth_address=lambda host: ("127.0.0.1", 9), truth=lambda host: FakeTouchReader() if where["touches"] else FakeReader(), contacts=fake_contacts,
-                 checkout=lambda host: None, simulates=("fake-range",))
+                 checkout=lambda host: None, socket=lambda host, name: SOCKETS.get(name), simulates=("fake-range",))
 KINDS[KIND] = fake_kind
 try:
     host_file = tmp / "host.json"
@@ -229,7 +231,7 @@ try:
     # ---- a host of the kind with no truth (a real robot's host file, said by the kind): nothing reads one
     where["truth"] = False
     refusals = {}
-    for what, fn in (("sampler", lambda: Sampler(host)), ("camera", lambda: camera.CameraServer(host, host.sockets["camera"])),
+    for what, fn in (("sampler", lambda: Sampler(host)), ("camera", lambda: camera.CameraServer(host, simhost.socket(host, "camera"))),
                      ("reader", lambda: simhost.truth_reader(host))):
         try:
             fn()
@@ -255,10 +257,10 @@ try:
             return []
 
     eye, where["pose"], before = Eye(), (1.5, -0.5, 0.25), calls["truth_reads"]
-    server = camera.CameraServer(host, host.sockets["camera"], camera=eye).start()
+    server = camera.CameraServer(host, simhost.socket(host, "camera"), camera=eye).start()
     try:
         with socket.socket(socket.AF_UNIX) as s:
-            s.connect(str(host.sockets["camera"]))
+            s.connect(str(simhost.socket(host, "camera")))
             s.sendall(b'{"jsonrpc": "2.0", "id": 1, "method": "camera.detect"}\n')
             reply = json.loads(s.makefile().readline())
     finally:

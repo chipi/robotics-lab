@@ -226,7 +226,7 @@ def main(argv=None) -> int:
         path = a.socket
         if path is None:
             import simhost
-            path = simhost.load().sockets["depth"]
+            path = simhost.require_socket(simhost.load(), "depth")
         frames = read_frames(path, a.frames)
     result = analyse(frames, rows, cols, a.tape_m)
     print(json.dumps(result, indent=1) if a.json else table(result, frames))

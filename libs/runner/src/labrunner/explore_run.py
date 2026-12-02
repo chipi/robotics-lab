@@ -94,7 +94,8 @@ def main() -> None:
     route = {"checks": 0, "max": None}
     try:
         if not args.no_objects:
-            camera = CameraServer(host, host.sockets["camera"]).start()
+            path = simhost.socket(host, "camera")
+            camera = CameraServer(host, path).start() if path is not None else None
         sampler = Sampler(host).start()
         nav = Remote(host, args.out, args.scene, name, Path(data), key, truth_log, run={"kind": "exploration"}, scene_file=scene.path,
                      payload=shlex.split(args.payload) if args.payload else None, camera=camera.path if camera else None,

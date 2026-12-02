@@ -72,11 +72,11 @@ port = body.server_address[1]
 tmp = Path(tempfile.mkdtemp(prefix="cam-"))
 host = simhost.parse({"host": 1, "kind": "pollen-duck-sim", "robot": "duck-a", "pollen": {"microduck": "/m", "microduck_rl": "/r"},
                       "state": str(tmp), "truth_port": port, "cargo_bin": "/c"}, tmp / "host.json")
-check("the host file names the camera's socket in its state folder", host.sockets["camera"] == tmp / "duck-a-camera.sock",
-      host.sockets)
+check("the host file names the camera's socket in its state folder", simhost.socket(host, "camera") == tmp / "duck-a-camera.sock",
+      simhost.socket(host, "camera"))
 exact = SimCamera(config={"p_detect": 1.0, "range_noise": 0.0, "bearing_noise_deg": 0.0}, seed=1)
-server = CameraServer(host, host.sockets["camera"], camera=exact).start()
-client = CameraClient(host.sockets["camera"])
+server = CameraServer(host, simhost.socket(host, "camera"), camera=exact).start()
+client = CameraClient(simhost.socket(host, "camera"))
 check("camera.info: the field of view, range and period, the navigator's to know", set(client.cfg) == {"hfov_deg", "range_m", "period_s"}
       and client.cfg["hfov_deg"] == 60.0, client.cfg)
 found = client.detect()
@@ -90,7 +90,7 @@ check("the same as the sensor model answers from the truth in its own process (t
       == [(d.kind, round(d.x, 6), round(d.y, 6)) for d in SimCamera(config=exact.cfg, seed=1).detect(OFFICE_WEST)], found)
 
 with socket.socket(socket.AF_UNIX) as s:
-    s.connect(str(host.sockets["camera"]))
+    s.connect(str(simhost.socket(host, "camera")))
     s.sendall(b'{"jsonrpc": "2.0", "id": 1, "method": "camera.detect"}\n')
     raw = json.loads(s.makefile().readline())["result"]
 check("what goes over the socket is the detections and a wall clock: no pose, no truth",
@@ -116,18 +116,18 @@ check("with no body server at all, the look is an error the navigator records (c
       gone is not None and "camera.detect" in gone, gone)
 
 try:
-    CameraServer(host, host.sockets["camera"], camera=exact).start()
+    CameraServer(host, simhost.socket(host, "camera"), camera=exact).start()
     second = None
 except RuntimeError as e:
     second = str(e)
 check("a second runner on the same host is refused the camera's socket while the first serves it (one runner per simulator)",
-      second is not None and "already served" in second and host.sockets["camera"].exists(), second)
+      second is not None and "already served" in second and simhost.socket(host, "camera").exists(), second)
 hello = server.call("hello", {})
 check("hello: the camera socket says its contract (RFC-0033 gap 3)", hello.get("contract") == CAMERA_CONTRACT and hello.get("name"), hello)
 real_call = server.call
 server.call = lambda m, p: {**real_call(m, p), "contract": CAMERA_CONTRACT + 1} if m == "hello" else real_call(m, p)
 try:
-    CameraClient(host.sockets["camera"])
+    CameraClient(simhost.socket(host, "camera"))
     newer = None
 except ValueError as e:
     newer = str(e)
@@ -136,7 +136,7 @@ check("must fail: a navigator refuses a camera socket of another contract, namin
       and f"reads {CAMERA_CONTRACT}" in newer, newer)
 client.close()
 server.stop()
-check("stopped: the socket is gone", not host.sockets["camera"].exists())
+check("stopped: the socket is gone", not simhost.socket(host, "camera").exists())
 no_truth = simhost.parse({"host": 1, "kind": "pollen-duck-sim", "robot": "duck-a", "pollen": {"microduck": "/m", "microduck_rl": "/r"},
                           "state": str(tmp), "truth_port": None, "cargo_bin": "/c"}, tmp / "real.json")
 try:

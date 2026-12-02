@@ -40,6 +40,7 @@ ENV = "ROBOTICS_LAB_HOST"
 DEFAULT = Path("~/.config/robotics-lab/host.json")
 SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock", "map": "{robot}-map.sock", "gate": "{robot}-gate.sock",
            "camera": "{robot}-camera.sock"}
+SOCKET_NAMES = tuple(SOCKETS)
 KEYS = {"host", "kind", "robot", "pollen", "state", "truth_port", "cargo_bin", "sockets"}
 NXT_KEYS = {"host", "kind", "robot", "state", "nxt_web", "scene", "start", "params", "takeover_names"}
 

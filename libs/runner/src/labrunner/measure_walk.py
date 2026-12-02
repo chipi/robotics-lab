@@ -56,7 +56,7 @@ class Refused(SystemExit):
 def is_simulator(gate: Path, host) -> bool:
     """True only for a host that has a truth (a simulator) and whose own sockets include this gate: the one case run without --real."""
     return host is not None and simhost.has_truth(host) and \
-        Path(gate) in {Path(v) for v in host.sockets.values()}
+        Path(gate) in {simhost.socket(host, n) for n in simhost.SOCKET_NAMES}
 
 
 def parse_speeds(text: str) -> list:
@@ -233,9 +233,9 @@ def main(argv=None) -> int:
         host = simhost.load()
     except simhost.HostError:
         host = None
-    gate = a.gate or (host.sockets["gate"] if host is not None else None)
+    gate = a.gate or (simhost.socket(host, "gate") if host is not None else None)
     if gate is None:
-        raise Refused("no --gate and no simulator host file: say which gate's socket to walk through")
+        raise Refused("no --gate, and no host file naming a gate socket: say which gate's socket to walk through")
     if not Path(gate).exists():
         raise Refused(f"no socket {gate}: start lab-gate (and lab-link for the real duck) first")
     check_target(gate, host, a.real)

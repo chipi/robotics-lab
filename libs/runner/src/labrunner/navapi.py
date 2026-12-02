@@ -243,10 +243,11 @@ class NavRunner:
         self.calibration: CalibrationWatch | None = None
         self.goals = 0
         self.route = {"checks": 0, "max": None}
-        self.camera = CameraServer(host, host.sockets["camera"]).start() if self.has_truth else None
+        camera = simhost.socket(host, "camera")                 # a kind with no camera socket: no camera, as with no truth
+        self.camera = CameraServer(host, camera).start() if self.has_truth and camera is not None else None
         robot = self.robot_socket = robot_socket or robots.gate_socket(host)     # the installation's gate, where Mission Control's is
-        cmd = api_cmd + ["--robot", str(robot), "--depth", str(host.sockets["depth"]),
-               "--map", str(host.sockets["map"]), "--listen", str(self.sock),
+        cmd = api_cmd + ["--robot", str(robot), "--depth", str(simhost.require_socket(host, "depth")),
+               "--map", str(simhost.require_socket(host, "map")), "--listen", str(self.sock),
                "--client", client, "--data", str(self.payload_data), "--out", str(self.out), "--scene", scene,
                "--variant", self.variant] + \
             (["--camera", str(self.camera.path)] if self.camera else []) + \

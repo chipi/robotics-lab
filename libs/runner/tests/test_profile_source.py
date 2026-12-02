@@ -277,7 +277,7 @@ check("must fail: a course's navigator is handed the registration's profile when
 # the gate's socket has one source (the second review's finding 5): the installation's, where Mission Control reads it, else the host's
 robots.get = lambda name=None: fake
 try:
-    sim_host = types.SimpleNamespace(sockets={"gate": tmp / "host-gate.sock"})
+    sim_host = types.SimpleNamespace(kind="pollen-duck-sim", sockets={"gate": tmp / "host-gate.sock"})
     os.environ[installation.ENV] = str(tmp / "installation-none.json")
     check("no installation: the gate is the host file's", robots.gate_socket(sim_host) == tmp / "host-gate.sock")
     (tmp / "installation-gate.json").write_text(json.dumps({"installation": 1, "robots": {"rover": {"gate": str(tmp / "inst-gate.sock")}}}))

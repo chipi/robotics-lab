@@ -452,7 +452,7 @@ def main() -> None:
         import simhost
         sim = simhost.load(args.host)
         args.listen = args.listen or robots.gate_socket(sim)
-        args.upstream = args.upstream or sim.sockets["robot"]
+        args.upstream = args.upstream or simhost.require_socket(sim, "robot")
     proxy = Proxy(args.listen, args.upstream, takeover_names=load_names(args.takeover_names) if args.takeover_names else (),
                   log=args.log, lease_s=args.lease_s, own_sources=args.own_source, client_name=args.client_name, open_methods=reads)
     proxy.start()

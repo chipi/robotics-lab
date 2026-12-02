@@ -271,6 +271,18 @@ check("its truth port is nxt-web's, and it names two connections: its page and i
 ng = simhost.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "127.0.0.1:9001"}}, tmp / "ng.json")
 check("a gate the file names is the connection, kept through its json", ng.connections()["nxt-gate"] == "127.0.0.1:9001"
       and simhost.parse(ng.as_json(), ng.source) == ng)
+# what a caller asks of a kind about its sockets (RFC-0028 rule 1): `sockets` is the duck's field, not the NXT's
+check("the duck's socket by name, through the kind", simhost.socket(h, "robot") == h.sockets["robot"] and simhost.socket(h, "camera") == h.sockets["camera"])
+check("a name the kind has no socket for is None (the duck's and the NXT's both)", simhost.socket(h, "lidar") is None and simhost.socket(nh, "robot") is None
+      and simhost.socket(nh, "camera") is None and simhost.socket(nh, "gate") is None)
+check("a socket a caller cannot do without: the duck's is given, the NXT's is a HostError naming the file, the kind and the socket",
+      simhost.require_socket(h, "gate") == h.sockets["gate"], simhost.require_socket(h, "gate"))
+try:
+    simhost.require_socket(nh, "robot")
+    said = ""
+except HostError as e:
+    said = str(e)
+check("... a HostError", str(nh.source) in said and nh.kind in said and "'robot'" in said, said)
 check("an nxt host reads back from its own json", simhost.parse(nh.as_json(), nh.source) == nh)
 nt = simhost.parse({**NXT, "takeover_names": str(tmp / "names.txt")}, tmp / "nt.json")
 check("takeover_names is read as a path, kept through its json, and absent means None",

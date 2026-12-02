@@ -14,7 +14,9 @@ package into several, and after.
 A host kind's fields are simhost's (RFC-0028 rule 1): outside libs/simhost, in source and in tests, reading one of KIND_FIELDS (an
 attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `simhost.has_truth(host)` or `simhost.truth_address(host)` for
 the truth, `simhost.world(host, scene)` for a scene's world file (`simhost.duckworld.world_file` for one an earlier run wrote),
-`simhost.contacts(...)` for the contact source, `simhost.checkout(host)` for the simulator's source. Building a host is not reading it, so a test fake's `truth_port=1`
+`simhost.contacts(...)` for the contact source, `simhost.checkout(host)` for the simulator's source, `simhost.socket(host, name)` for a
+robot's socket (None when the kind has none; `require_socket` refuses instead). `sockets` is also the navigator's own dictionary
+(duck_lab.nav) and the duck's probes read the duck's host (RFC-0028 rule 5): neither is flagged for it. Building a host is not reading it, so a test fake's `truth_port=1`
 keyword or `{"truth_port": 1}` dict, or an assignment to the attribute, passes: no file is exempt.
 The duck's body server connection, `simhost.truth.Body`, is the duck kind's reader and is simhost's too (RFC-0028 rule 3): outside simhost
 importing it (`from simhost.truth import Body`) or naming it (`simhost.truth.Body`, `truth.Body`) is a failure; `simhost.truth_reader(host)`
@@ -94,7 +96,13 @@ BASELINE = {}
 
 # attribute names that belong to a host kind, read only inside simhost (RFC-0028 rule 1 also lists `pollen`: it is the duck's host file's
 # key, not an attribute of the host, so there is nothing for this check to read)
-KIND_FIELDS = {"truth_port", "scene_dir", "microduck_rl", "scenarios"}
+KIND_FIELDS = {"truth_port", "scene_dir", "microduck_rl", "scenarios", "sockets"}
+
+# where a KIND_FIELDS name is not a read of a host, or the rules let the duck's own code read the duck's host: `sockets` is also the
+# dictionary the navigator is handed (duck_lab.nav, unit duck_nav: it never imports the host library), and the duck's probes are not
+# the runner (RFC-0028 rule 5)
+OWN_FIELDS = {"duck_nav": {"sockets"}}
+PROBES = ("robots", "duck", "sim", "probes")
 
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", ".git", "site"}
 
@@ -156,14 +164,14 @@ def imports(tree: ast.AST, module, is_pkg: bool):
                 yield node.lineno, n
 
 
-def kind_field_reads(tree: ast.AST):
-    """(line, field) for every read of a KIND_FIELDS attribute, and every getattr/hasattr naming one; a store or a delete is
+def kind_field_reads(tree: ast.AST, fields=KIND_FIELDS):
+    """(line, field) for every read of a `fields` attribute, and every getattr/hasattr naming one; a store or a delete is
     building a host, not reading it."""
     for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and node.attr in KIND_FIELDS and isinstance(node.ctx, ast.Load):
+        if isinstance(node, ast.Attribute) and node.attr in fields and isinstance(node.ctx, ast.Load):
             yield node.lineno, node.attr
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("getattr", "hasattr") \
-                and len(node.args) > 1 and isinstance(node.args[1], ast.Constant) and node.args[1].value in KIND_FIELDS:
+                and len(node.args) > 1 and isinstance(node.args[1], ast.Constant) and node.args[1].value in fields:
             yield node.lineno, node.args[1].value
 
 
@@ -204,9 +212,10 @@ def check(root: Path) -> list:
                 problems.append(f"{rel}:{e.lineno}: does not parse: {e.msg}")
                 continue
             if own != "simhost":
-                for line, field in kind_field_reads(tree):
-                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout; "
-                                    f"RFC-0028 rule 1)")
+                fields = KIND_FIELDS - OWN_FIELDS.get(unit, set()) - ({"sockets"} if rel.parts[:4] == PROBES else set())
+                for line, field in kind_field_reads(tree, fields):
+                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout, "
+                                    f"socket; RFC-0028 rule 1)")
                 for line in body_uses(tree):
                     problems.append(f"{rel}:{line}: uses simhost.truth.Body, the duck kind's truth reader: ask simhost.truth_reader(host) (RFC-0028 rule 3)")
             seen = set()

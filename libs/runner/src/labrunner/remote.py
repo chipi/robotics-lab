@@ -266,7 +266,8 @@ class Remote:
         self._lock = threading.Lock()                             # the copy is written by the pump and by the runner's events
         self._stop = threading.Event()
         cmd = (list(payload) if payload else robots.navigator_command("PAYLOAD")) + [     # the robot's navigator, or any that keeps the contract
-               "--robot", str(robot or host.sockets["robot"]), "--depth", str(host.sockets["depth"]), "--map", str(host.sockets["map"]),
+               "--robot", str(robot or simhost.require_socket(host, "robot")), "--depth", str(simhost.require_socket(host, "depth")),
+               "--map", str(simhost.require_socket(host, "map")),
                "--listen", str(self.sock), "--out", str(self.run_out), "--data", str(self.payload_data),
                "--scene", scene, "--name", name, "--variant", variant] + (["--camera", str(camera)] if camera else []) + \
             (["--client", client] if client else []) + (["--profile", str(profile)] if profile else []) + \
@@ -416,8 +417,11 @@ class Remote:
 
     def _zero_move(self) -> None:
         """robotd keeps the last command it was given: a payload that died mid-goal leaves the duck walking."""
+        path = simhost.socket(self.host, "robot")
+        if path is None:        # a kind whose robot is not on a Unix socket: nothing here to send to
+            return
         try:
-            r = Rpc(self.host.sockets["robot"], timeout=2.0)
+            r = Rpc(path, timeout=2.0)
             try:
                 r.call("robot.move", {"vx": 0.0, "vy": 0.0, "vyaw": 0.0})
             finally:

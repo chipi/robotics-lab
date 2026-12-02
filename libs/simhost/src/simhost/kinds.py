@@ -1,5 +1,5 @@
 """The host kinds: per kind, how its host file is read, what world file it writes for a lab scene, how it is reset, whether and where
-it has a truth, what its truth reader is, what contact source it has, where its simulator's source is, and which sensor kinds it
+it has a truth, what its truth reader is, what contact source it has, where its simulator's source is, which sockets it names, and which sensor kinds it
 simulates. A table of functions; nothing more is generalised
 (docs/wip/NXT-D0.md §1: two kinds do not yet show what a base class would hold, and RFC-0028 writes the contract from what these two
 have in common)."""
@@ -26,6 +26,7 @@ class Kind:
     truth: Callable          # (host) -> a reader with read() -> (pose, z, quat, sim_time) and close()
     contacts: Callable       # (host, sampler, obstacles, floors, checker) -> a contactsource.Source, or None: the host has no contact source
     checkout: Callable       # (host) -> the simulator's source checkout (a run's build records its commit), or None
+    socket: Callable         # (host, name) -> the Path of the robot's Unix socket of that name (robot, depth, map, gate, camera), or None: the kind has none
     simulates: tuple         # sensor kinds the simulator makes readings for (RFC-0025 §3.9); recorded, not yet enforced
 
 
@@ -41,9 +42,9 @@ def _nxt_address(host):
 KINDS = {
     "pollen-duck-sim": Kind(H.parse_duck, duckworld.world, simulator.reset, simulator.down, lambda host: host.truth_port is not None,
                             _duck_address, lambda host: Body(_duck_address(host)), contactsource.duck, lambda host: host.microduck_rl,
-                            ("tof8x8", "camera")),
+                            lambda host, name: host.sockets.get(name), ("tof8x8", "camera")),
     "nxt-kinematic-sim": Kind(H.parse_nxt, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
-                              lambda host: None, ("range",)),
+                              lambda host: None, lambda host, name: None, ("range",)),
 }
 
 
@@ -93,3 +94,17 @@ def truth_reader(host):
 def checkout(host):
     """The simulator's source checkout, whose commit a run's build records (runfile.build), or None when the kind has none to name."""
     return KINDS[host.kind].checkout(host)
+
+
+def socket(host, name):
+    """The Unix socket of the host's robot called `name` (robot, depth, map, gate, camera), or None when the kind has no such socket (the
+    NXT's robot is reached over TCP, through its connections). What a caller that can do without it asks: no camera, no zero move."""
+    return KINDS[host.kind].socket(host, name)
+
+
+def require_socket(host, name):
+    """`socket(host, name)` for a caller that cannot do without it: a HostError naming the file, the kind and the socket, not a None."""
+    path = socket(host, name)
+    if path is None:
+        raise H.HostError(f"{host.source}: a {host.kind} host has no {name!r} socket")
+    return path
