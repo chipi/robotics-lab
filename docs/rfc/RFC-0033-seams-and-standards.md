@@ -2,10 +2,11 @@
 
 **Status:** Accepted (the operator, 2026-12-02): every gap of section 5 is to be built now, on
 branch `seams`, to merge when baseline-a ends; open question 1 as recommended (the profile's layer
-entry), 2 as recommended (the navigator API's schema), 3 and 4 as recommended (both duplicates
-stay). Built so far on the branch: section 3.2, the error table (`runfile.jsonrpc`); section 4,
-the shared names (`runfile.navcontract`); and gaps 2 to 6. Gap 1 is designed in RFC-0028
-before its code.
+entry), 2 as recommended (the navigator API's schema), 3 as recommended (the two SE2 implementations
+stay) and 4 as recommended (one RPC client in `runfile`, after gap 1). Built so far on the branch:
+section 3.2, the error table (`runfile.jsonrpc`); section 4, the shared names
+(`runfile.navcontract`); the navigator API's schema (open question 2); and gaps 2 to 6. Gap 1 is
+designed in RFC-0028 before its code.
 **Date:** 2026-12-02
 **Builds on:** [RFC-0003](RFC-0003-robot-interface.md) (JSON-RPC for every robot),
 [RFC-0017](RFC-0017-robot-access.md) (the gate protocol), [RFC-0018](RFC-0018-lab-projects-and-seams.md)
@@ -59,8 +60,8 @@ means a machine-readable description of the messages. "Test" means one that runs
 
 | # | Seam | Between | Owner | Version | Shape | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Navigator API | runner, Mission Control ↔ navigator | `libs/runner/CONTRACT.md`, `runfile.navcontract` | contract 1.9 | names only (tuples) | `robots/duck/tests/test_contract.py` (both duck navigators) |
-| 2 | Payload | navigator API ↔ payload | same, `PAYLOAD_METHODS` | contract 1.9 | names only | `test_contract.py`, `test_payload_replies.py` |
+| 1 | Navigator API | runner, Mission Control ↔ navigator | `libs/runner/CONTRACT.md`, `runfile.navcontract` | contract 1.9 | `libs/runfile/src/runfile/schemas/navigator-api-1.9.json` (JSON Schema, built by `runfile.navschema`) | `robots/duck/tests/test_contract.py` (both duck navigators, every request and reply validated), `test_navschema.py` (the file is what the builder writes) |
+| 2 | Payload | navigator API ↔ payload | same, `PAYLOAD_METHODS` | contract 1.9 | the same file: the payload's methods are in it | `test_contract.py`, `test_payload_replies.py` |
 | 3 | Gate | every client ↔ a robot | `libs/gate` (RFC-0017); a robot's reads in its profile's `control.open_methods` | protocol 1 | none | `test_gate.py`, `test_gate_proxy.py` |
 | 4 | Robot socket | gate ↔ Pollen's robotd | Pollen | robotd's own (v60 named in `robotgate`) | none | none of ours |
 | 5 | Host kind | runner ↔ a simulator | `libs/simhost` (RFC-0028, not written) | none | none | `test_simhost.py` |
@@ -118,9 +119,9 @@ refuses another with a message. Every row of the register carries a number: a so
 ### 3.5 Shapes and tests
 
 Each seam gets one machine-readable shape: JSON Schema for each method's params and result, kept
-by the owner. The navigator API comes first, because it is the most crossed. Each seam gets one
-test that runs the real client against the real server, as `test_contract.py` and
-`test_rpc_replies.py` do. A test that mocks one side does not count.
+by the owner. The navigator API comes first, because it is the most crossed (built, question 2).
+Each seam gets one test that runs the real client against the real server, as `test_contract.py`
+and `test_rpc_replies.py` do. A test that mocks one side does not count.
 
 ## 4. One vocabulary (built)
 
@@ -175,7 +176,10 @@ Not merged, on purpose:
    model would show as a changed profile.
 2. Is JSON Schema per method worth its upkeep before a second implementer of the navigator API
    exists? Recommended: yes for the navigator API only, generated into `runfile` next to
-   `navcontract`.
+   `navcontract`. **Built (2026-12-02):** `runfile.navschema` writes
+   `schemas/navigator-api-1.9.json`, one document with a `$defs` entry per method's params and
+   result; `make navigator-schema` rewrites it, `make test-libs` fails while it differs, and
+   `test_contract.py` validates both duck navigators against it.
 3. Should `runfile.se2` wrap yaw? It would change recorded numbers. Recommended: no change until
    a run shows a difference.
 4. One RPC client in `runfile`? Recommended: yes, after gap 1, when the host kind needs one too.

@@ -80,7 +80,7 @@ duck-sync: ## Create/refresh the duck project's venv from its lock (uv, with its
 # need a robot (its simulator files, its profile) stay in the duck's.
 LIBS_TESTS := runfile:tests/test_profile_schema.py runfile:tests/test_installation.py runfile:tests/test_truthcopy.py simhost:tests/test_simhost.py \
               runfile:tests/test_profilestore.py runfile:tests/test_observatory_paths.py gate:tests/test_gate.py runner:tests/test_gate_proxy.py \
-              runner:tests/test_profile_source.py runner:tests/test_navapi_notruth.py runfile:tests/test_registration.py runner:tests/test_remote_contract.py runfile:tests/test_stops_before.py runfile:tests/test_store_anomaly.py runfile:tests/test_scenefile.py runner:tests/test_import.py runner:tests/test_contact.py runner:tests/test_navapi_calibration.py runner:tests/test_link.py runner:tests/test_navapi_clock.py runner:tests/test_no_navigator.py runner:tests/test_measure.py runfile:tests/test_linkcheck.py runfile:tests/test_retention.py runfile:tests/test_dashboard.py runfile:tests/test_build.py runner:tests/test_build_record.py runner:tests/test_scenarios.py runner:tests/test_mine.py runner:tests/test_pool.py missions:tests/test_goals.py missions:tests/test_planner.py runfile:tests/test_jsonrpc.py runfile:tests/test_versions.py runner:tests/test_rpc_replies.py
+              runner:tests/test_profile_source.py runner:tests/test_navapi_notruth.py runfile:tests/test_registration.py runner:tests/test_remote_contract.py runfile:tests/test_stops_before.py runfile:tests/test_store_anomaly.py runfile:tests/test_scenefile.py runner:tests/test_import.py runner:tests/test_contact.py runner:tests/test_navapi_calibration.py runner:tests/test_link.py runner:tests/test_navapi_clock.py runner:tests/test_no_navigator.py runner:tests/test_measure.py runfile:tests/test_linkcheck.py runfile:tests/test_retention.py runfile:tests/test_dashboard.py runfile:tests/test_build.py runner:tests/test_build_record.py runner:tests/test_scenarios.py runner:tests/test_mine.py runner:tests/test_pool.py missions:tests/test_goals.py missions:tests/test_planner.py runfile:tests/test_jsonrpc.py runfile:tests/test_versions.py runner:tests/test_rpc_replies.py runfile:tests/test_navschema.py
 libs-sync: ## Create/refresh each library's own venv from its lock (libs/runfile, simhost, gate, missions, runner)
 	@for d in runfile simhost gate missions runner; do (cd libs/$$d && uv sync --frozen --quiet) || exit 1; done; echo "libs-sync PASS"
 
@@ -89,6 +89,10 @@ test-libs: libs-sync ## The libraries' own tests, each in its own environment (n
 	  if (cd libs/$$d && uv run --frozen python $$f) >$$log 2>&1; then echo "PASS libs/$$d/$$f"; \
 	  else echo "FAIL libs/$$d/$$f"; cat $$log; fail=1; fi; rm -f $$log; \
 	done; [ $$fail = 0 ] && echo "test-libs PASS" || { echo "test-libs FAIL"; exit 1; }
+
+.PHONY: navigator-schema
+navigator-schema: ## Write the navigator API's JSON Schema (libs/runfile/src/runfile/schemas/navigator-api-<contract>.json) from runfile.navschema; run it after changing navcontract.py or navschema.py (test-libs fails while the file differs)
+	@cd libs/runfile && uv sync --frozen --quiet && uv run --frozen python -m runfile.navschema --write
 
 test-web: ## The shared web library (libs/web, RFC-0024): one token file no app declares again, one three.js (standard library only; its pages' tests are the two apps')
 	@for t in libs/web/tests/test_*.py; do log=$$(mktemp); $(PYTHON) $$t >$$log 2>&1 && echo "PASS $$t" \

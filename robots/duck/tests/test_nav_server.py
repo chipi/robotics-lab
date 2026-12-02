@@ -13,6 +13,7 @@ import types
 from pathlib import Path
 
 from duck_lab.nav import server
+from navschema_check import Watch
 
 failures = []
 
@@ -23,6 +24,7 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
+watch = Watch(server.NavServer)       # every request and reply below is checked against the schema (runfile.navschema)
 tmp = Path(tempfile.mkdtemp(prefix="nav-server-"))
 atexit.register(shutil.rmtree, tmp, True)
 GRID = {"res_m": 0.05, "origin": [-0.1, -0.2], "width": 3, "height": 2, "cells": "?.#.?#"}
@@ -146,6 +148,11 @@ inside, unknown = inside["error"], unknown["error"]
 check("an unknown method is -32601 no method", unknown["code"] == -32601 and "no.such.method" in unknown["message"], unknown)
 check("a KeyError raised inside a handler is -32603, reported as KeyError, not as a missing method",
       inside["code"] == -32603 and "KeyError" in inside["message"] and "no method" not in inside["message"], inside)
+
+check(f"every reply is valid by the schema: map (mapd's and the site's), site_pose, goal.start (with and without `placed`), state, objects ({watch.replies} replies)",
+      not watch.bad_replies and {"map", "site_pose", "goal.start", "state", "objects"} <= watch.reached["NavServer"], watch.bad_replies[:3])
+check("every request the schema calls invalid is one the navigator refused (an error answer, or an error raised)",
+      watch.bad_requests and all(reply is None or "error" in reply for *_, reply in watch.bad_requests), [(m, p, r) for m, p, _, r in watch.bad_requests if r])
 
 print()
 print("NAV SERVER", "FAIL " + ", ".join(failures) if failures else "PASS")

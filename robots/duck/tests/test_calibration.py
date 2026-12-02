@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from duck_lab.nav import calibration, server
+from navschema_check import Watch
 from runfile.navcontract import CALIBRATION_ENDS, check_calibration_state
 
 failures = []
@@ -24,6 +25,7 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
+watch = Watch(server.NavServer)       # every request and reply below is checked against the schema (runfile.navschema)
 calibration.SETTLE_S = 0.3             # the walk's own seconds stay the procedure's smallest, 2 s
 tmp = Path(tempfile.mkdtemp(prefix="cal-"))
 atexit.register(shutil.rmtree, tmp, True)
@@ -169,6 +171,12 @@ nav.call("calibration.start", {"procedure": "odometry_scale", "params": {"second
 still = end_of()
 check("a robot whose odometry did not move ends it failed, saying so", still["state"] == "failed" and "did not walk" in still["reason"], still)
 check("the next goal is not refused by a finished calibration", nav.call("goal.start", {"kind": "nope"})["error"]["code"] == "unknown_kind")
+
+check(f"every reply is valid by the schema: idle, running, done, cancelled, interrupted and failed statuses, the starts and their refusals ({watch.replies} replies)",
+      not watch.bad_replies and {"calibration.list", "calibration.start", "calibration.status", "calibration.cancel"} <= watch.reached["NavServer"],
+      watch.bad_replies[:3])
+check("and every request but the one sent to be refused (a goal kind that does not exist) is valid by the schema",
+      [(m, p) for m, p, *_ in watch.bad_requests] == [("goal.start", {"kind": "nope"})], watch.bad_requests)
 
 if failures:
     print(f"FAIL test_calibration: {len(failures)} failed: {failures}")

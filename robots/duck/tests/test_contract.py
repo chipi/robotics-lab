@@ -5,9 +5,11 @@ end, and the ends must be the contract's, the same for both. The second payload 
 methods. Run: cd robots/duck && uv run python tests/test_contract.py"""
 
 import atexit
+import copy
 import importlib.util
 import shutil
 import tempfile
+import threading
 import time
 import types
 from pathlib import Path
@@ -17,6 +19,7 @@ from duck_lab.nav import body as body_mod
 from duck_lab.nav import server as server_mod
 from duck_lab.nav.client import LeaseLost
 from duck_lab.nav.run import Navigator as RealNavigator
+from navschema_check import Watch, problem
 from runfile.navcontract import (API_METHODS, CALIBRATION_METHODS, CONTRACT, ENDS, PAYLOAD_METHODS, ContractError, check_hello,
                                  check_state)
 
@@ -50,6 +53,8 @@ class FakeNav:
         self.profile = types.SimpleNamespace(meta={"checksum": "sha256:x", "version": 1, "source": "robot"},
                                              get=lambda path, default=None: {"robot_guards": {"fall_tilt_deg": 45.0, "fall_s": 0.3}}.get(path, default))
         self.records = []
+        self.state = types.SimpleNamespace(latest={"odom": {"position": [0.1, 0.2, 0.0], "yaw": 0.3}})    # what `state` answers while a goal runs
+        self._sem_lock, self._map_raw = threading.Lock(), {}
         self.drops, self.edges, self.tilt_now = [], [], None       # what the robot-side guardrails read (phase 5 B3): the cliff check's drops, the IMU's tilt
         self.placed_at = None            # what GoalRun._place gave the localisation (contract 1.5)
         self.localisation = types.SimpleNamespace(seen=None, pose=lambda: (0.0, 0.0, 0.0), name="mapd",
@@ -92,6 +97,7 @@ class FakeNav:
 
 for mod in (payload_mod, server_mod):
     mod.Navigator, mod.RunLog = FakeNav, FakeRunLog
+watch = Watch(payload_mod.Payload, server_mod.NavServer)       # every request and reply of every call below is checked against the schema (navschema)
 tmp = Path(tempfile.mkdtemp(prefix="contract-"))
 atexit.register(shutil.rmtree, tmp, True)
 SOCKETS = {"robot": tmp / "gate.sock", "depth": tmp / "depth.sock", "map": tmp / "map.sock"}
@@ -513,6 +519,106 @@ check("the navigator API's goal kinds are the contract's", server_mod.GOAL_KINDS
 check("the guardrails the navigator and the robot's sensors check are contract guardrails",
       set(guardrails_mod.NAVIGATOR) | set(guardrails_mod.ROBOT_SIDE) | set(guardrails_mod.MAPD_BREAKS.values()) <= set(GUARDRAILS),
       (guardrails_mod.NAVIGATOR, guardrails_mod.ROBOT_SIDE))
+
+# --- the schema (runfile.navschema, RFC-0033 section 3.5): the methods the sections above did not reach, then every request and reply ---
+from worldmodel.objects import load_kinds  # noqa: E402
+
+seeded, _ = server_mod.seed_map([{"id": "obj-1", "kind": "fridge", "x": 1.0, "y": 2.0, "n": 3, "label": "the fridge",
+                                  "parts": [[1.0, 2.0, 0.4, 0.3, 0.0, 0.0, 1.7]]}], load_kinds())
+
+
+def sees(m):
+    inner_of("navigator API", m).semantic = seeded
+    for method in ("state", "objects", "inventory"):
+        m.call(method, {})
+
+
+resting = api()
+for method in ("goal.status", "state", "objects", "inventory", "calibration.list", "calibration.status", "calibration.cancel"):
+    resting.call(method, {})
+resting.call("site_pose", {"odom": {"x": 1.0, "y": 0.5, "yaw": 0.3}})
+resting.call("calibration.start", {"procedure": "pivot_creep"})
+check("the navigator API answers state and inventory with a bare string error when no goal runs (not {code, message})",
+      watch.last[("NavServer", "inventory")] == {"error": "no goal is running"}, watch.last[("NavServer", "inventory")])
+run_goal(api(), "wait", lambda m: (sees(m), m.call("goal.cancel", {})))
+check("the navigator API's objects and inventory name what the navigator sees while a goal runs",
+      watch.last[("NavServer", "objects")]["objects"][0]["id"] == "fridge_1" and watch.last[("NavServer", "inventory")]["objects"] == 1,
+      (watch.last[("NavServer", "objects")], watch.last[("NavServer", "inventory")]))
+lone = payload()
+lone.call("goal.status", {})
+lone.call("localise", {})
+lone.call("stop", {})
+check("the second payload's hello is valid by the schema too", problem("hello", "result", bare.call("hello", {})) is None,
+      problem("hello", "result", bare.call("hello", {})))
+
+check("the schema reached every method of the payload", watch.reached["Payload"] == set(PAYLOAD_METHODS), sorted(set(PAYLOAD_METHODS) ^ watch.reached["Payload"]))
+check("and every method of the navigator API but `map` (test_nav_server.py reaches it with a stand-in mapd)",
+      set(API_METHODS) - watch.reached["NavServer"] == {"map"}, sorted(set(API_METHODS) ^ watch.reached["NavServer"]))
+check(f"every reply of both navigators is valid by the schema ({watch.replies} replies over {len(watch.reached['Payload'] | watch.reached['NavServer'])} methods)",
+      not watch.bad_replies, watch.bad_replies[:3])
+check("every request sent is valid by the schema except the three sent to be refused (a kind the contract does not have, twice; "
+      "an anomaly kind a runner may not tell)", sorted((m, p.get("kind")) for m, p, *_ in watch.bad_requests)
+      == [("goal.anomaly", "stuck"), ("goal.start", "fly"), ("goal.start", "fly")], watch.bad_requests)
+
+
+def damaged(who, method, edit):
+    reply = copy.deepcopy(watch.last[(who, method)])
+    edit(reply)
+    return problem(method, "result", reply)
+
+
+def without(key):
+    return lambda r: r.pop(key)
+
+
+status = ("NavServer", "goal.status")
+for label, who, method, edit in (
+        ("a goal.status whose state is outside STATES (`aborted`, which no end of the contract is)", *status, lambda r: r.update(state="aborted")),
+        ("a goal.status whose state is a number", *status, lambda r: r.update(state=3)),
+        ("a goal.status with no `broken`", *status, without("broken")),
+        ("a goal.status whose `broken` has no detail", *status, lambda r: r.update(broken={"name": "contact"})),
+        ("a goal.status whose anomaly count is a string", *status, lambda r: r.update(anomalies_n="1")),
+        ("a goal.status whose anomalies lack their number", *status, lambda r: r.update(anomalies=[{"anomaly": "x", "source": "robot", "severity": "minor",
+                                                                                                    "summary": "x", "t": 1.0}])),
+        ("a payload's goal.status whose pose has two numbers", "Payload", "goal.status", lambda r: r.update(pose=[1.0, 2.0])),
+        ("a hello with no goal kinds", "NavServer", "hello", without("kinds")),
+        ("a hello with a kind the contract does not have", "NavServer", "hello", lambda r: r.update(kinds=["fly"])),
+        ("a hello whose camera is a word", "Payload", "hello", lambda r: r.update(camera="yes")),
+        ("a goal.start answer with no run_key", "NavServer", "goal.start", without("run_key")),
+        ("a goal.start answer whose run_key is a number", "NavServer", "goal.start", lambda r: r.update(run_key=7)),
+        ("a goal.start answer that is both an answer and an error", "NavServer", "goal.start", lambda r: r.update(error={"code": "busy", "message": "x"})),
+        ("a goal.start refusal with no message", "NavServer", "goal.start", lambda r: (r.clear(), r.update(error={"code": "busy"}))),
+        ("a goal.cancel answer whose ok is a string", "Payload", "goal.cancel", lambda r: r.update(ok="yes")),
+        ("a calibration.status whose state is a goal's (`reached`)", "NavServer", "calibration.status", lambda r: r.update(state="reached")),
+        ("a calibration.status that is done with nothing measured", "NavServer", "calibration.status",
+         lambda r: r.update(state="done", procedure="odometry_scale", measured=None)),
+        ("a calibration.status whose marks are named other than start and end", "NavServer", "calibration.status",
+         lambda r: r.update(marks=[{"name": "middle", "wall_ns": 1, "odom": [0.0, 0.0]}])),
+        ("a calibration.list procedure with no id", "NavServer", "calibration.list", lambda r: r.update(procedures=[{"params": {}}])),
+        ("a site_pose whose frame is not the site's", "NavServer", "site_pose", lambda r: r.update(frame="map")),
+        ("a payload's localise with no pose", "Payload", "localise", without("pose"))):
+    why = damaged(who, method, edit)
+    check(f"must fail: {label} is invalid by the schema", why is not None, why)
+check("... and the replies they were made from are valid (the damage is what the schema sees)",
+      all(problem(m, "result", watch.last[(w, m)]) is None for w, m in (status, ("Payload", "goal.status"), ("NavServer", "hello"), ("Payload", "hello"),
+                                                                        ("NavServer", "goal.start"), ("Payload", "goal.cancel"), ("NavServer", "calibration.status"),
+                                                                        ("NavServer", "calibration.list"), ("NavServer", "site_pose"), ("Payload", "localise"))))
+done = {**watch.last[("NavServer", "calibration.status")], "state": "done", "procedure": "odometry_scale",
+        "measured": {"odom_m": 0.66, "speed_mps": 0.3, "seconds": 2.0}}
+check("a finished calibration with its measurement is valid", problem("calibration.status", "result", done) is None, problem("calibration.status", "result", done))
+for label, method, params in (
+        ("a goal.start with no kind", "goal.start", {"params": {"x": 1, "y": 2}}),
+        ("a point goal with no y", "goal.start", {"kind": "point", "params": {"x": 1}}),
+        ("a point goal with no params", "goal.start", {"kind": "point"}),
+        ("a goal.start with a guardrail the contract does not have", "goal.start", {**GOAL, "conditions": {"guardrails": [{"name": "sparkle"}]}}),
+        ("a goal.start whose start pose has no yaw", "goal.start", {**GOAL, "start_pose": {"x": 1.0, "y": 2.0}}),
+        ("a goal.start whose within_s is a string", "goal.start", {**GOAL, "conditions": {"done_when": {"within_s": "7"}}}),
+        ("a goal.break with no detail", "goal.break", {"name": "contact"}),
+        ("a site_pose whose odom lacks yaw", "site_pose", {"odom": {"x": 1.0, "y": 2.0}}),
+        ("a calibration.start with no procedure", "calibration.start", {"params": {"seconds": 2}}),
+        ("a map asked in a unit the contract does not have", "map", {"units": "feet"})):
+    why = problem(method, "params", params)
+    check(f"must fail: {label} is an invalid request by the schema", why is not None, why)
 
 print()
 print("CONTRACT", "FAIL " + ", ".join(failures) if failures else "PASS")

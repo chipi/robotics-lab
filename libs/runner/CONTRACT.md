@@ -42,6 +42,15 @@ error):
 A side that reads `hello` refuses a navigator whose `contract` has another major version than its
 own, saying both (`runfile.navcontract.check_hello`); a minor version adds and never changes.
 
+**The schema.** The params and the result of every method, payload and navigator API, are JSON
+Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.9.json`: one document, a `$defs`
+entry `<method>.params` and `<method>.result` for each. It is written by `runfile.navschema` from the
+names in `runfile.navcontract`; after a change to either, `make navigator-schema` rewrites it (a new
+contract version renames it). `make test-libs` fails while the file differs from what the module
+writes, and the contract test validates both duck navigators' requests and replies against it. A
+result's object is open (a minor version adds fields); a field this file does not name is typed only
+where both navigators agree, and never required.
+
 ## A goal
 
 `{kind, params, budget {minutes}, conditions {done_when {within_s}, guardrails}}`:
