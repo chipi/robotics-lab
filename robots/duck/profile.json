@@ -47,7 +47,8 @@
     "physicalParameters": {"maximumSpeed": 0.3, "maximumAngularSpeed": 1.5},
     "protocolFeatures": {"mobileRobotActions": []}
   },
-  "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []},
+  "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": [],
+              "open_methods": ["robot.subscribe", "tof.frame", "robot.modelApi", "robot.policies", "robot.skills", "robot.vetbook", "pad.status"]},
   "footprint": {
     "shape": "circle",
     "radius_m": 0.083,

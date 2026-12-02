@@ -57,9 +57,12 @@ def refusal(gate, cid, method, params=None):
     return None
 
 
+POLLEN_READS = ("robot.subscribe", "tof.frame", "robot.modelApi", "robot.policies", "robot.skills", "robot.vetbook", "pad.status")
+
+
 def make(names=("operator-laptop",)):
     clock, robot, log = Clock(), Robot(), []
-    gate = Gate(robot, clock=clock, wall=lambda: 1_000_000.0, lease_s=20.0, takeover_names=names, log=log.append)
+    gate = Gate(robot, clock=clock, wall=lambda: 1_000_000.0, lease_s=20.0, takeover_names=names, log=log.append, open_methods=POLLEN_READS)
     return gate, clock, robot, log
 
 
@@ -463,10 +466,15 @@ check("a move.source equal to an own source raises nothing", not raised(log), lo
 feed(g, pollen_state(source="pollen-pad"))
 check("another move.source raises", len(raised(log)) == 1 and raised(log)[0].get("source") == "pollen-pad", log)
 
-g, robot, clock, log, got, cid = watched(**OURS)
-check("the read-only Pollen methods pass without a lease",
+g, robot, clock, log, got, cid = watched(**OURS, open_methods=POLLEN_READS)
+check("the robot's own reads it was given (its profile's control.open_methods) pass without a lease",
       all(refusal(g, cid, m) is None for m in ("robot.modelApi", "robot.policies", "robot.skills", "robot.vetbook", "pad.status")),
       [refusal(g, cid, m) for m in ("robot.modelApi", "pad.status")])
+g, robot, clock, log, got, cid = watched(**OURS)
+check("must fail: a gate given no reads of the robot's passes only the lab's own (robot.state, robot.health) without a lease",
+      refusal(g, cid, "robot.state") is None and refusal(g, cid, "robot.health") is None
+      and all(getattr(refusal(g, cid, m), "code", None) == "no_lease" for m in POLLEN_READS),
+      [refusal(g, cid, m) for m in ("robot.modelApi", "tof.frame")])
 
 print()
 print("FAIL: " + ", ".join(failures) if failures else "all passed")

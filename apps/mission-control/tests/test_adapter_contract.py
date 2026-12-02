@@ -29,6 +29,9 @@ from mission_control.core import MissionControl
 from mission_control.errors import ApiError
 from mission_control.robots import GatedAdapter, RobotAdapter, RobotConfig
 from runfile import installation
+from runfile.profile import open_methods
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 ROOT = Path(__file__).resolve().parents[3]
 NXT_WEB = os.environ.get("NXT_WEB", str(ROOT / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
@@ -137,10 +140,10 @@ def fake_mc(answers: bool) -> MissionControl:
 
 
 robotd = StubRobotd(tmp / "robotd.sock")
-proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
+proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
 proxy.start()
 deaf_robotd = StubRobotd(tmp / "deaf-robotd.sock", hangup=True)
-deaf = Proxy(tmp / "deaf-gate.sock", tmp / "deaf-robotd.sock", log=tmp / "deaf-gate.jsonl", lease_s=10.0)
+deaf = Proxy(tmp / "deaf-gate.sock", tmp / "deaf-robotd.sock", open_methods=DUCK_READS, log=tmp / "deaf-gate.jsonl", lease_s=10.0)
 deaf.start()
 nav = StubNav()
 

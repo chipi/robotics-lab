@@ -16,6 +16,9 @@ import io
 from labrunner.gate import Proxy
 from labrunner.rpc import Rpc
 from robotgate import ProtocolError
+from runfile.profile import open_methods
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 failures = []
 
@@ -183,7 +186,7 @@ with tempfile.TemporaryDirectory() as tmp:
     names = tmp / "takeover.txt"
     names.write_text("# the operator's own\noperator\n")
     logfile = tmp / "gate.jsonl"
-    proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", takeover_names={"operator"}, log=logfile, lease_s=1.5)
+    proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", open_methods=DUCK_READS, takeover_names={"operator"}, log=logfile, lease_s=1.5)
     proxy.start()
     check("the proxy listens on its own socket, mode 660", (tmp / "gate.sock").exists() and oct((tmp / "gate.sock").stat().st_mode & 0o777) == "0o660")
 
@@ -315,7 +318,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # two gates cannot share a socket; a stale file is taken
     try:
-        Proxy(tmp / "gate.sock", tmp / "robotd.sock").start()
+        Proxy(tmp / "gate.sock", tmp / "robotd.sock", open_methods=DUCK_READS).start()
         check("a second gate on a live socket is refused", False)
     except RuntimeError as exc:
         check("a second gate on a live socket is refused", "in use" in str(exc))
@@ -370,7 +373,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # a stale socket file left by a dead gate is replaced
     (tmp / "stale.sock").write_text("")
     robotd2 = FakeRobotd(tmp / "robotd2.sock")
-    p2 = Proxy(tmp / "stale.sock", tmp / "robotd2.sock")
+    p2 = Proxy(tmp / "stale.sock", tmp / "robotd2.sock", open_methods=DUCK_READS)
     p2.start()
     check("a stale socket file is taken over", Client(tmp / "stale.sock").call("robot.state", {"tag": "t"})["result"]["tag"] == "t")
     p2.stop()
@@ -379,7 +382,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # the other doors (RFC-0017 §3.8): a state frame that shows autonomous reaches the gate through the proxy
     robotd3 = FakeRobotd(tmp / "robotd3.sock")
     p3log = tmp / "gate3.jsonl"
-    p3 = Proxy(tmp / "gate3.sock", tmp / "robotd3.sock", log=p3log, own_sources={"gate-proxy"})
+    p3 = Proxy(tmp / "gate3.sock", tmp / "robotd3.sock", open_methods=DUCK_READS, log=p3log, own_sources={"gate-proxy"})
     p3.start()
     drv, watcher = Client(tmp / "gate3.sock", hello="navigator"), Client(tmp / "gate3.sock", hello="viewer")
     drv.call("gate.acquire")
@@ -409,7 +412,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     robotd4 = FakeRobotd(tmp / "robotd4.sock")
     p4log = tmp / "gate4.jsonl"
-    p4 = Proxy(tmp / "gate4.sock", tmp / "robotd4.sock", log=p4log, own_sources={"extra-name"})
+    p4 = Proxy(tmp / "gate4.sock", tmp / "robotd4.sock", open_methods=DUCK_READS, log=p4log, own_sources={"extra-name"})
     check("the proxy says hello {client} upstream right after connecting, under its default name",
           robotd4.hellos == [{"api_version": 61, "client": "robotics-lab-gate"}] and robotd4.methods() == [], robotd4.hellos)
     check("... the name joins own_sources next to --own-source, and a v61 robotd turns on omits_false_autonomous",
@@ -435,14 +438,14 @@ with tempfile.TemporaryDirectory() as tmp:
     robotd4.close()
 
     robotd5 = FakeRobotd(tmp / "robotd5.sock")
-    p5 = Proxy(tmp / "gate5.sock", tmp / "robotd5.sock", client_name="lab-gate-2")
+    p5 = Proxy(tmp / "gate5.sock", tmp / "robotd5.sock", open_methods=DUCK_READS, client_name="lab-gate-2")
     check("a --client-name changes the name sent and trusted", robotd5.hellos == [{"api_version": 61, "client": "lab-gate-2"}] and p5.gate.own_sources == {"lab-gate-2"}, robotd5.hellos)
     p5.stop()
     robotd5.close()
 
     robotd6 = FakeRobotd(tmp / "robotd6.sock")
     robotd6.hello_api = 59
-    p6 = Proxy(tmp / "gate6.sock", tmp / "robotd6.sock")
+    p6 = Proxy(tmp / "gate6.sock", tmp / "robotd6.sock", open_methods=DUCK_READS)
     check("a robotd that answers with api_version below 60 leaves omits_false_autonomous off", p6.gate.omits_false_autonomous is False)
     p6.stop()
     robotd6.close()
@@ -450,7 +453,7 @@ with tempfile.TemporaryDirectory() as tmp:
     robotd7 = FakeRobotd(tmp / "robotd7.sock")
     robotd7.hello_api = None
     p7log = tmp / "gate7.jsonl"
-    p7 = Proxy(tmp / "gate7.sock", tmp / "robotd7.sock", log=p7log, own_sources={"extra-name"})
+    p7 = Proxy(tmp / "gate7.sock", tmp / "robotd7.sock", open_methods=DUCK_READS, log=p7log, own_sources={"extra-name"})
     refused7 = [e for e in events_of(p7log) if e["event"] == "upstream_hello_refused"]
     check("a robotd that refuses the named hello (v59: INVALID_PARAMS) is logged once and the proxy goes on without the name",
           len(refused7) == 1 and refused7[0]["client"] == "robotics-lab-gate" and "unknown field" in refused7[0]["error"]

@@ -31,7 +31,8 @@ BLOCKING_TYPES = {"NONE", "SOFT", "HARD"}
 TYPE_FIELDS = {"seriesName", "seriesDescription", "mobileRobotKinematics", "localizationTypes", "navigationTypes"}
 PHYSICAL_FIELDS = {"maximumSpeed", "maximumAngularSpeed", "maximumAcceleration", "maximumDeceleration", "width", "length"}
 ACTION_FIELDS = {"actionType", "actionScopes", "blockingTypes", "pauseAllowed", "cancelAllowed", "irreversible"}   # irreversible: ours
-CONTROL_FIELDS = {"deadman_s", "lease_s", "takeover"}
+CONTROL_FIELDS = {"deadman_s", "lease_s", "takeover", "open_methods"}
+GATE_READS = ("robot.state", "robot.health")   # the lab's own reads, open on every gate; a robot's own are its open_methods
 DEFAULT_DEADMAN_S = 0.5
 DEFAULT_LEASE_S = 20.0
 
@@ -111,7 +112,8 @@ def parse_factsheet(raw) -> dict:
 
 
 def parse_control(raw) -> dict:
-    """{deadman_s, lease_s, takeover}: the lock is ours (RFC-0017), VDA has no control lock."""
+    """{deadman_s, lease_s, takeover, open_methods}: the lock is ours (RFC-0017), VDA has no control lock. `open_methods`: the
+    robot's own read methods its gate passes without a lease (RFC-0033 gap 5), besides the lab's GATE_READS and the STOP."""
     ctl = _block({} if raw is None else raw, "control", CONTROL_FIELDS)
     deadman = _number(ctl.get("deadman_s", DEFAULT_DEADMAN_S), "control.deadman_s")
     lease = ctl.get("lease_s", DEFAULT_LEASE_S)
@@ -120,7 +122,19 @@ def parse_control(raw) -> dict:
     takeover = ctl.get("takeover", [])
     if not isinstance(takeover, list) or not all(isinstance(n, str) for n in takeover):
         raise FormatError("control.takeover is a list of client names")
-    return {"deadman_s": deadman, "lease_s": float(lease), "takeover": list(takeover)}
+    reads = ctl.get("open_methods", [])
+    if not isinstance(reads, list) or not all(isinstance(n, str) and n for n in reads):
+        raise FormatError("control.open_methods is a list of method names")
+    shut = [n for n in reads if n.startswith("gate.") or n in ("robot.move", "robot.stop")]
+    if shut:
+        raise FormatError(f"control.open_methods names {', '.join(shut)}: the lease's own methods, the STOP (always open) and a "
+                          "move (never open) are the gate's, not a robot's reads")
+    return {"deadman_s": deadman, "lease_s": float(lease), "takeover": list(takeover), "open_methods": list(reads)}
+
+
+def open_methods(path) -> list:
+    """The robot's own read methods from a profile file's control block (RFC-0033 gap 5): what its gate passes without a lease."""
+    return parse_control(json.loads(Path(path).read_text()).get("control"))["open_methods"]
 
 
 def check_max_speed(guardrails: list, factsheet: dict) -> None:

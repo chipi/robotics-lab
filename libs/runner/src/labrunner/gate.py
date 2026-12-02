@@ -5,6 +5,10 @@ unix socket: robotd for the duck).
     lab-gate                      # listen on the host file's gate socket, upstream its robot socket (RFC-0021)
     lab-gate --listen /tmp/gate.sock --upstream /run/robotd.sock
 
+The robot's own reads, which pass without a lease, are its profile's `control.open_methods` (RFC-0033 gap 5): lab-gate reads them
+from the robot's own profile (`--robot`; its registration's file), never a version in the installation's store: the methods are the
+robot's interface, shipped with its code, and a version saved before a method was added must not close it.
+
 One Gate, one upstream connection. The clients speak robotd's JSON-RPC (newline-framed, RFC-0003) and the gate's own
 methods (gate.acquire, gate.release, gate.who, gate.keepalive, gate.takeover). The proxy gives each request its own id
 upstream and routes the reply back under the client's id, so two clients that both use id 1 do not meet. A client's first
@@ -241,7 +245,7 @@ class _Client:
 class Proxy:
     def __init__(self, listen: Path, upstream: Path, *, takeover_names=(), log: Path | None = None,
                  lease_s: float = LEASE_SECONDS, upstream_timeout_s: float = UPSTREAM_TIMEOUT_S, own_sources=(),
-                 client_name: str = CLIENT_NAME):
+                 client_name: str = CLIENT_NAME, open_methods=()):
         self.listen, self.upstream_path = Path(listen), Path(upstream)
         self._log = JsonlLog(log) if log else (lambda entry: None)
         self.upstream = Upstream(self.upstream_path, self._on_notification, upstream_timeout_s)
@@ -257,7 +261,7 @@ class Proxy:
             # a v59 robotd refuses `client` (INVALID_PARAMS): the watch then leaves move.source "not watched", as before the name
             self.log({"event": "upstream_hello_refused", "client": client_name, "error": str(exc)})
         self.gate = Gate(self.upstream.call, lease_s=lease_s, takeover_names=takeover_names, log=self.log, own_sources=own_sources,
-                         omits_false_autonomous=omits_false_autonomous)
+                         omits_false_autonomous=omits_false_autonomous, open_methods=open_methods)
         # the gate's stop calls robotd and waits for the answer the upstream reader delivers: the watch runs on its own thread
         self._watch: queue.Queue = queue.Queue(WATCH_QUEUE)
         self._clients: list = []
@@ -439,15 +443,18 @@ def main() -> None:
                     "move.source is not judged and the watch says so once")
     ap.add_argument("--client-name", default=CLIENT_NAME, help="the name the gate gives robotd in its hello (protocol v60): robotd shows it as "
                     "move.source, and the gate trusts it as its own (default: %(default)s)")
+    from labrunner import robots
+    robots.add_robot_arg(ap)
     args = ap.parse_args()
+    from runfile.profile import open_methods
+    reads = open_methods(robots.get(args.robot).PROFILE)
     if args.listen is None or args.upstream is None:
         import simhost
-        from labrunner import robots
         sim = simhost.load(args.host)
         args.listen = args.listen or robots.gate_socket(sim)
         args.upstream = args.upstream or sim.sockets["robot"]
     proxy = Proxy(args.listen, args.upstream, takeover_names=load_names(args.takeover_names) if args.takeover_names else (),
-                  log=args.log, lease_s=args.lease_s, own_sources=args.own_source, client_name=args.client_name)
+                  log=args.log, lease_s=args.lease_s, own_sources=args.own_source, client_name=args.client_name, open_methods=reads)
     proxy.start()
     print(f"lab-gate: {args.listen} -> {args.upstream}", flush=True)
     done = threading.Event()

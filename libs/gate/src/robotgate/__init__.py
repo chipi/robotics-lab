@@ -22,10 +22,9 @@ from pathlib import Path
 PROTOCOL = 1
 LEASE_SECONDS = 20.0  # RFC-0017 §3.3: 10 to 30 s, not the deadman's 0.5 s
 
-# Reading and the deadman-free methods pass without a lease. Anything else, an unknown method
-# included, needs the lease: no lease, no motion.
-OPEN_METHODS = frozenset({"robot.state", "robot.subscribe", "robot.health", "tof.frame",
-                          "robot.modelApi", "robot.policies", "robot.skills", "robot.vetbook", "pad.status"})  # Pollen's reads
+# The lab's own reads pass without a lease; a robot's own reads are its profile's control.open_methods (RFC-0033 gap 5), given
+# to the gate. Anything else, an unknown method included, needs the lease: no lease, no motion.
+READS = frozenset({"robot.state", "robot.health"})     # runfile.profile.GATE_READS: the gate imports nothing
 STOP_METHOD = "robot.stop"
 ZERO_MOVE = {"vx": 0.0, "vy": 0.0, "vyaw": 0.0}
 MOTION_GRACE_S = 1.0  # the robot still coasting after the gate's own stop is not someone else
@@ -108,8 +107,9 @@ class Gate:
     false (Pollen's robotd from protocol v60), so an absent one means false and is watched; off, absent means not reported."""
 
     def __init__(self, robot, *, clock=time.monotonic, wall=time.time, lease_s: float = LEASE_SECONDS,
-                 takeover_names=(), log=None, own_sources=(), omits_false_autonomous: bool = False):
+                 takeover_names=(), log=None, own_sources=(), omits_false_autonomous: bool = False, open_methods=()):
         self._robot = robot
+        self.open_methods = READS | frozenset(open_methods)
         self.omits_false_autonomous = omits_false_autonomous
         self.own_sources = frozenset(own_sources)
         self._stopped_at = None
@@ -166,7 +166,7 @@ class Gate:
                 return self._gate_call(conn, method, params)
             if method == STOP_METHOD:
                 return self._stop_from(conn)
-            if method in OPEN_METHODS:
+            if method in self.open_methods:
                 return self._robot(method, params)
             self._require_lease(conn, method)
             self._renewed = self._clock()

@@ -29,6 +29,9 @@ from mission_control.core import MissionControl
 from mission_control.robots import ConfigError, RobotConfig, make_adapter
 from runfile import linkcheck
 from runfile import installation
+from runfile.profile import open_methods
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 
 def wait_for(cond, timeout=15.0, every=0.05):
@@ -294,7 +297,7 @@ check("a run on the offline robot is not queued: 503 robot_offline", st == 503 a
 # --- the stand-ins come up: the robot comes online ---------------------------------------------------------------------------------------------
 robotd = StubRobotd(LINK / "duck.sock")
 tofd, mapd = Daemon(LINK / "duck-tof.sock"), Daemon(LINK / "duck-map.sock")
-proxy = Proxy(LINK / "duck-gate.sock", LINK / "duck.sock", takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
+proxy = Proxy(LINK / "duck-gate.sock", LINK / "duck.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
 proxy.start()
 check("with the three forwards and the gate answering, the robot is online with no reason",
       wait_for(lambda: robot()["online"], 20) and "offline_reason" not in robot(), robot())
@@ -405,7 +408,7 @@ check("the forward back, the robot is online again with no reason", wait_for(lam
 proxy.stop()
 why = wait_for(lambda: robot().get("offline_reason") if not robot()["online"] else None, 10)
 check("the gate gone (it exits when its upstream closes): offline, and the gate is named", why and "gate:" in why and "depth:" not in why, why)
-proxy = Proxy(LINK / "duck-gate.sock", LINK / "duck.sock", takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
+proxy = Proxy(LINK / "duck-gate.sock", LINK / "duck.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
 proxy.start()
 check("started again, the robot is online and Mission Control's own connection to it is made again",
       wait_for(lambda: robot()["online"], 20) and wait_for(lambda: mc.robots["duck-real-go"].gate._wires.get(mc.robots["duck-real-go"].gate._own) is not None

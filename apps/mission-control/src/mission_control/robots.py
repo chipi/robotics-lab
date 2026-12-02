@@ -374,7 +374,7 @@ class RobotRuntime:
             self.gate = adapter.make_gate(self.link)
         else:
             self.gate = Gate(self.link, clock=clock, wall=wall, lease_s=cfg.lease_s, takeover_names=cfg.takeover, log=self._log,
-                             own_sources=(self.OWN_SOURCE,))
+                             own_sources=(self.OWN_SOURCE,), open_methods=cfg.control["open_methods"])
         self._holder = None
         self.watcher = adapter.make_watcher() if hasattr(adapter, "make_watcher") else None     # an adapter's own alarms (the NXT has no navigator to raise them)
         # one battery rule for every robot: the NXT's watcher already runs it inside its own update, the others get it from the runtime

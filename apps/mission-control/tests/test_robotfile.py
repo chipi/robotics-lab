@@ -60,12 +60,12 @@ nxt_raw["adapter"]["allow_real_runs"] = True
 check("the NXT's file with the key written is let through", RobotConfig(nxt_raw).real_run_refusal() is None)
 check("the NXT: speeds are not measured, so the factsheet has none; its fire action says it cannot be undone",
       "physicalParameters" not in nxt.factsheet and nxt.factsheet["protocolFeatures"]["mobileRobotActions"][0]["irreversible"] is True)
-check("the control block is read: deadman, lease and takeover", nxt.control == {"deadman_s": 0.6, "lease_s": 20.0, "takeover": []} and nxt.lease_s == 20.0 and nxt.takeover == [])
+check("the control block is read: deadman, lease and takeover", nxt.control == {"deadman_s": 0.6, "lease_s": 20.0, "takeover": [], "open_methods": []} and nxt.lease_s == 20.0 and nxt.takeover == [])
 
 # --- defaults and the control block ----------------------------------------------------------------------------------------
 bare = RobotConfig({"id": "bare", "kind": "x", "adapter": {"type": "fake"}})
 check("a file with no factsheet and no control block loads with the defaults (deadman 0.5 s, lease 20 s, nobody may take over)",
-      bare.factsheet == {} and bare.control == {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []})
+      bare.factsheet == {} and bare.control == {"deadman_s": 0.5, "lease_s": 20.0, "takeover": [], "open_methods": []})
 for name, over, want in (
     ("a lease of 5 s", {"control": {"lease_s": 5}}, "control.lease_s is 10 to 30"),
     ("a deadman of 0", {"control": {"deadman_s": 0}}, "control.deadman_s must be a number above 0"),

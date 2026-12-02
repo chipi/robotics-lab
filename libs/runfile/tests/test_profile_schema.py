@@ -195,4 +195,22 @@ check("must fail: null is for a variant only: the base cannot say a sensor is nu
 check("the sensors read by attribute as ever: profile.sensors.tof8x8.fov_deg, and a declared one by its id",
       P.Profile(P.merge_variant(validate_profile(with_sensors({"tof8x8": TOF, **NXT})), "real")).sensors.ultrasonic.port == "4")
 
+
+def with_control(**kw):
+    raw = copy.deepcopy(BASE)
+    raw["control"].update(kw)
+    return raw
+
+
+# the gate's open methods: the robot's own reads (RFC-0033 gap 5)
+check("control.open_methods absent: the robot has no reads of its own", P.parse_control(BASE["control"])["open_methods"] == [])
+check("control.open_methods lists the robot's own reads",
+      P.parse_control(with_control(open_methods=["tof.frame"])["control"])["open_methods"] == ["tof.frame"])
+check("must fail: a move cannot be an open method", *refused(with_control(open_methods=["robot.move"]), "robot.move"))
+check("must fail: the lease's own methods are the gate's, not a read", *refused(with_control(open_methods=["gate.acquire"]), "gate.acquire"))
+check("must fail: open_methods is a list of names", *refused(with_control(open_methods="tof.frame"), "list of method names"))
+duck = P.open_methods(P.Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")
+check("the duck's profile names Pollen's reads, which its gate passes without a lease",
+      {"robot.subscribe", "tof.frame", "robot.modelApi", "pad.status"} <= set(duck), duck)
+
 check.done()

@@ -28,8 +28,10 @@ from mission_control.core import MissionControl
 from mission_control.robots import ConfigError, RobotConfig
 from runfile import installation
 from runfile.navcontract import CONTRACT
-from runfile.profile import checksum
+from runfile.profile import checksum, open_methods
 from runfile.profilestore import Store
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 
 def wait_for(cond, timeout=10.0, every=0.05):
@@ -214,7 +216,7 @@ atexit.register(shutil.rmtree, tmp, True)
 BARE = installation_file(tmp / "bare-installation.json")
 os.environ[installation.ENV] = str(BARE)
 robotd = StubRobotd(tmp / "robotd.sock")
-proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
+proxy = Proxy(tmp / "gate.sock", tmp / "robotd.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gate.jsonl", lease_s=10.0)
 proxy.start()
 nav = StubNav()
 

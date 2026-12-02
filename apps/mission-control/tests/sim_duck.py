@@ -105,7 +105,7 @@ def fresh_sim():
     print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
     subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
     body = Body(HOST.truth_port)
-    proxy = Proxy(tmp / "gate.sock", HOST.sockets["robot"], log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
+    proxy = Proxy(tmp / "gate.sock", HOST.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
     proxy.start()
 
 
@@ -114,6 +114,9 @@ def fresh_sim():
 # The duck runs on this machine's version store (seeded with its own profile as version 1), so the profile scenario saves a version
 # through Mission Control and the next goal's navigator and referee both run it
 from runfile.profilestore import Store  # noqa: E402
+from runfile.profile import open_methods  # noqa: E402
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 STORE = tmp / "inst-state" / "profiles"
 Store(STORE).seed("duck", ARGS.profile or REPO / "robots" / "duck" / "profile.json")
 # --no-truth: the duck is still the simulated one, so the installation names its variant (sim): the runner's default without a truth

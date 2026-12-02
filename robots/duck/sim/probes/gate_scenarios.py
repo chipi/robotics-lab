@@ -28,6 +28,9 @@ from labrunner.gate import Proxy
 import simhost
 from duck_lab.nav.client import LeaseLost, Rpc
 from simhost.truth import Body
+from runfile.profile import open_methods
+
+DUCK_READS = open_methods(Path(__file__).resolve().parents[4] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 LEASE_S = 10.0
 failures = []
@@ -76,7 +79,7 @@ def scenario(name: str):
     simhost.reset(host, "apartment_backlash")
     tmp = Path(tempfile.mkdtemp(prefix="gate-scenario-"))
     atexit.register(shutil.rmtree, tmp, True)
-    proxy = Proxy(tmp / "gate.sock", host.sockets["robot"], log=tmp / "gate.jsonl", lease_s=LEASE_S)
+    proxy = Proxy(tmp / "gate.sock", host.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=LEASE_S)
     proxy.start()
     return tmp, proxy, Body(host.truth_port)
 
