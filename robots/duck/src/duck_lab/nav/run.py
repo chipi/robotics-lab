@@ -52,8 +52,25 @@ NO_PROGRESS_S = 15.0
 # The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures):
 # stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
 # detour: a new route longer than the best so far counts progress from its own length (category B)
-NAV_FIXES = ("detour", "stuck-gap")
+# narrow: no way at the profile's lethal ring, a plan at NARROW_LETHAL_M (a doorway the memory narrowed by a few cm)
+NAV_FIXES = ("detour", "narrow", "stuck-gap")
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
+# 0.10 for every plan passed v2's doors 14 of 16 against 7 of 16 and touched 5 boxes in clutter against 1 (2026-12-02): smaller
+# only where the profile's ring has no way
+NARROW_LETHAL_M = 0.10
+
+
+def plan_narrowing(grid_at, start: tuple, goal: tuple, rings: tuple) -> tuple:
+    """(way, grid, ring) at the first of `rings` (lethal_m, largest first) whose grid (grid_at(ring)) has a way; with none,
+    (None, the first ring's grid, the first ring)."""
+    first = None
+    for ring in rings:
+        grid = grid_at(ring)
+        first = first or (grid, ring)
+        way = plan(grid, start, goal)
+        if way is not None:
+            return way, grid, ring
+    return None, first[0], first[1]
 
 
 def nav_fixes(s: str) -> frozenset:
@@ -1198,7 +1215,23 @@ class Navigator:
                                                   held_off_m=round(math.dist(aim, goal), 3), hold_off_max_m=self.hold_off_m))
                 if suspected:
                     grid = grid.covering(suspected).with_blocked(suspected, self.edge_lethal_m, self.edge_inflate_m)
-                raw = plan(grid, pose[:2], aim)
+                own = grid
+
+                def grid_at(ring):
+                    if ring == self.fp.lethal_m:
+                        return own
+                    g = CostGrid.from_map_grid(self._map_raw, explained_by=self.blocked, lethal_m=ring, inflate_m=self.fp.inflate_m)
+                    g = g.covering([pose[:2], goal] + seen + self.drops + self.edges).with_points(seen)
+                    g = g.with_blocked(self.drops, self.drop_lethal_m, self.drop_inflate_m)
+                    g = g.with_blocked(self.edges, self.edge_lethal_m, self.edge_inflate_m)
+                    return g.covering(suspected).with_blocked(suspected, self.edge_lethal_m, self.edge_inflate_m) if suspected else g
+
+                rings = (self.fp.lethal_m, NARROW_LETHAL_M) if "narrow" in self.nav_fixes else (self.fp.lethal_m,)
+                raw, grid, ring = plan_narrowing(grid_at, pose[:2], aim, rings)
+                if ring != self.fp.lethal_m:
+                    self.record(event="narrowed", goal=goal, pose=pose,
+                                decision=decision("narrowed", "no way at the profile's lethal ring: planned at the fallback ring",
+                                                  lethal_m=self.fp.lethal_m, ring_m=ring))
                 if raw and aim != goal and path_length([pose[:2]] + raw) > self.hold_detour * math.dist(pose[:2], aim) + 0.3:
                     # the way to the held-off place goes round the drop: that place is across it, not this side of it
                     # (challenges 8 and 9: 13 of 20 refusals would have walked 2.4-7 m round the drop instead)
