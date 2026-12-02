@@ -59,7 +59,7 @@ atexit.register(shutil.rmtree, tmp, True)
 mv, port = tmp / "mv", 8774
 cfgmod.save(Config(sample_hz=10.0), tmp / "config.json")        # no wheel geometry: the sim's own is used
 env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(mv))
-proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--config", str(tmp / "config.json")],
+proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--gate-port", "0", "--config", str(tmp / "config.json")],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
 try:
     proc.stdout.readline()

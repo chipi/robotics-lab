@@ -38,7 +38,7 @@ uv run scripts/hello.py --motor A    # turn motor A 180 degrees at low power
 ## Web UI
 
 ```sh
-make nxt-web                       # real brick, http://127.0.0.1:8000 (from the repo root)
+make nxt-web                       # real brick, http://127.0.0.1:8000, gate socket 127.0.0.1:8001 (from the repo root)
 make nxt-web NXT_LINK=bluetooth    # or usb / auto; NXT_HOST, NXT_PORT too
 make nxt-web-fake                  # simulated brick with made-up readings, nothing moves
 uv run nxt-web --help              # the same, from apps/nxt-web/
@@ -58,7 +58,8 @@ make nxt-image-run                 # run it with this machine's USB and /dev/rfc
 ```
 
 The image runs as root inside the container, because it needs the robot's device nodes, and
-publishes the port on `127.0.0.1` only: the UI has no login, so reach it through an ssh tunnel.
+publishes the HTTP port (8000) and the gate socket (8001) on `127.0.0.1` only: neither has a
+login, so reach them through an ssh tunnel.
 On another machine, that machine needs the udev rule, and for Bluetooth the pairing and
 `rfcomm bind`, as below.
 
@@ -101,6 +102,48 @@ scripts/nxc.sh programs/first.nxc     # -> build/first.rxe
 
 Then upload and run `build/first.rxe` from the web UI's Programs tab. Compile errors
 name the file as `build/<name>.nxc` (an nbc quirk); the line numbers are right.
+
+## The gate socket (JSON-RPC)
+
+Beside the HTTP server, nxt-web serves JSON-RPC 2.0, newline-delimited, over TCP: the gate protocol
+of RFC-0017, which is how Mission Control reaches the NXT (RFC-0033 gap 4). The HTTP `/api` stays
+for this page. Both transports front **one** lock, deadman and STOP: a lease taken on either is
+seen, and refused or ended, on the other.
+
+```sh
+make nxt-web NXT_GATE_PORT=8001    # the default: nxt-web's HTTP port plus one
+uv run nxt-web --gate-host 127.0.0.1 --gate-port 8001   # the flags; --gate-port 0 is any free port
+```
+
+The socket listens on `127.0.0.1` by default and, like the page, has no login: leave it on the
+loopback, or reach it through an ssh tunnel. It must differ from the HTTP port, and a port that is
+taken ends nxt-web at start with a message naming the flags. The first line of output names the
+page, the second the socket and the protocol.
+
+A client sends `hello {client}` first and checks the `protocol` in the answer
+(`robotgate.check_protocol`). A lease belongs to the connection and ends with it. An unnamed client
+is `unnamed client` in the log.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `hello` | `{client}` | `{name, version, protocol}` |
+| `gate.who` | | `{protocol, holder, since, lease_id, expires_in_s}` or `{protocol, holder: null}` |
+| `gate.acquire` | | `{protocol, lease_id, expires_in_s}` |
+| `gate.takeover` | | the same; only a client named in `--takeover-names` may |
+| `gate.keepalive` | | `{protocol, lease_id, expires_in_s}` |
+| `gate.release` | | `{protocol, ok}` |
+| `robot.move` | `{left, right}`, track percents | `{ok}`; needs the lease |
+| `robot.stop` | | `{ok, confirmed, errors}`; never refused, no lease needed |
+| `robot.state` | | the brick's state (the page's `/api/status`) |
+| `robot.health` | | `{ok, error, battery_mv, link, link_detail}` |
+| `robot.record.start`, `robot.record.stop` | | `{ok, already, recording}`, `{ok, recording}` |
+| `robot.diagnostics` | | the page's diagnostics |
+
+Errors are the lab's one table (`runfile.jsonrpc`): `-32700` not JSON (id `null`), `-32600` not a
+request, `-32601` unknown method (the request's id echoed), `-32603` a bug here. A gate refusal is
+`-32000` with `data {gate: <code>, protocol}`; the codes are `held`, `not_allowed`, `not_holder`,
+`lease_ended` (with `data.reason`) and `no_lease`. `robot.move` takes track percents because the
+speed to tracks conversion needs the robot's calibration, which is Mission Control's robot file.
 
 ## Working without a cable
 

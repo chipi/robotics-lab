@@ -10,7 +10,16 @@ from runfile import jsonrpc
 check = Checks("JSON-RPC")
 
 
+class Refusal(Exception):
+    """What robotgate.GateError is to answer(): an exception that says its own -32000 reply (`to_rpc`)."""
+
+    def to_rpc(self):
+        return {"code": -32000, "message": "held", "data": {"gate": "held", "protocol": 1}}
+
+
 def call(method, params):
+    if method == "refuse":
+        raise Refusal()
     if method == "echo":
         return params
     if method == "boom":
@@ -38,6 +47,9 @@ check("no params is an empty object", no_params["result"] == {}, no_params)
 refused = jsonrpc.error(12, jsonrpc.REFUSED, "held", {"gate": "held"})
 check("a refusal the server means (the gate's) is -32000 with its data", refused == {"jsonrpc": "2.0", "id": 12, "error": {
       "code": -32000, "message": "held", "data": {"gate": "held"}}}, refused)
+refusal = jsonrpc.answer(json.dumps({"id": 13, "method": "refuse"}), call)
+check("an exception that carries its own reply (to_rpc) is answered as that -32000, the id echoed", refusal == {
+      "jsonrpc": "2.0", "id": 13, "error": {"code": -32000, "message": "held", "data": {"gate": "held", "protocol": 1}}}, refusal)
 check("UnknownMethod is a KeyError (a caller that catches KeyError for 'no method' still does)",
       issubclass(jsonrpc.UnknownMethod, KeyError))
 

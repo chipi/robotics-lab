@@ -6,4 +6,6 @@
 !apps/nxt-web/src
 !libs/runfile/pyproject.toml
 !libs/runfile/src
+!libs/gate/pyproject.toml
+!libs/gate/src
 **/__pycache__/

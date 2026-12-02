@@ -56,10 +56,7 @@ class _Wire:
     def __init__(self, path: Path, client: str, notify=None):
         self.client, self.notify = client, notify
         self.hello: dict = {}
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.settimeout(CALL_TIMEOUT_S)
-        self.sock.connect(str(path))
-        self.sock.settimeout(None)
+        self.sock = self._open(path)
         self._rfile = self.sock.makefile("r")
         self._lock = threading.Lock()
         self._pending: dict = {}
@@ -73,6 +70,15 @@ class _Wire:
             self.alive = False
             self.sock.close()
             raise
+
+    @staticmethod
+    def _open(path) -> socket.socket:
+        """The connected socket to the gate: a Unix socket here; the NXT's gate (nxt.py) is TCP and overrides this."""
+        sock = socket.socket(socket.AF_UNIX)
+        sock.settimeout(CALL_TIMEOUT_S)
+        sock.connect(str(path))
+        sock.settimeout(None)
+        return sock
 
     def _read(self) -> None:
         try:

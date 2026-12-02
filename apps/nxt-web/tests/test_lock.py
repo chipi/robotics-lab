@@ -87,6 +87,17 @@ check("a keepalive does not clear the latch", refused(lock.keepalive, c["session
 c2 = lock.acquire("navigator")
 check("acquiring again clears it, with a new session", c2["session"] != c["session"] and lock.check(c2["session"]) is None)
 lock.release(c2["session"])
+# the gate socket's connection closing (RFC-0017 3.4)
+dc = lock.acquire("socket")
+n = len(stops)
+lock.disconnect("deadbeef")
+lock.disconnect(None)
+check("a disconnect of a session that does not hold the lock changes nothing", lock.who()["holder"] == "socket" and len(stops) == n)
+lock.disconnect(dc["session"])
+check("the holder's disconnect stops the motors and frees the robot", lock.who()["holder"] is None and len(stops) == n + 1)
+check("and the session is refused afterwards, with the reason", refused(lock.check, dc["session"]).data["reason"] == "disconnected")
+lock.disconnect(dc["session"])
+check("a second disconnect of it is nothing", len(stops) == n + 1)
 n = len(stops)
 lock.stop_from("anyone")
 check("STOP with nobody holding does nothing here (the caller stops the motors)", len(stops) == n)
@@ -156,7 +167,7 @@ def on_brick(base):
 
 
 port = 8764
-p = subprocess.Popen([NXT_WEB, "--fake", "--port", str(port), "--config", str(tmp / "config.json"), "--takeover-names", str(names)],
+p = subprocess.Popen([NXT_WEB, "--fake", "--port", str(port), "--gate-port", "0", "--config", str(tmp / "config.json"), "--takeover-names", str(names)],
                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV)
 print("server:", p.stdout.readline().strip())
 base = f"http://127.0.0.1:{port}"

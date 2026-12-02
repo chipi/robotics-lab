@@ -1,11 +1,12 @@
 """The exclusive control lock of nxt-web (RFC-0017 step 4): one driver at a time, the same rules as
-the duck's gate (robotgate) over HTTP. nxt-web is the only process on the brick's link, so the
-lock lives here and every client of ours (the page, Mission Control's adapter) passes it.
+the duck's gate (robotgate). nxt-web is the only process on the brick's link, so the
+lock lives here and every client of ours (the page over HTTP, Mission Control over the gate socket, gate.py) passes it.
 
 HTTP has no connection to tie a lease to, so a lease is tied to a *session*: a random id that
 `acquire` returns and the holder sends with every motion command. A new acquire is a new session,
 so a client that comes back late is refused, as a reconnect would be on the duck. A holder that
-vanishes frees the robot when its lease runs out (there is no disconnect to react to).
+vanishes over HTTP frees the robot when its lease runs out (there is no disconnect to react to); the gate socket's connection
+keeps its session and calls `disconnect` when it closes, which frees the robot at once.
 
 No lease, no motion: a command that moves the robot (or starts or changes what does) needs the holder's session, and
 while nobody holds the lock it is refused with `no_lease`, so a client takes the lock first. STOP is accepted from
@@ -83,6 +84,14 @@ class Lock:
                 raise LockError("not_holder", "this session does not hold the lock")
             self._end("released", "lock released")
 
+    def disconnect(self, session: str | None) -> None:
+        """The gate socket's connection closed: if its session holds the lock, the lease ends with it (RFC-0017 §3.4), the motors
+        stopped first. A session that holds nothing (never acquired, ended, or an HTTP client's) changes nothing."""
+        with self._mutex:
+            self.tick()
+            if session is not None and session == self._session:
+                self._end("disconnected", "lock ended by disconnect")
+
     def stop_from(self, client: str) -> None:
         """STOP from anyone: it ends the lease and latches (the holder's next command is refused).
         The caller stops the motors itself, held or not."""
@@ -105,7 +114,7 @@ class Lock:
                 raise LockError("no_lease", "unknown session: acquire the lock first")
             if self._session is not None:
                 raise self._held()
-            raise LockError("no_lease", "no lease: take the control lock first (POST /api/lock, action acquire); STOP stays open")
+            raise LockError("no_lease", "no lease: take the control lock first (gate.acquire on the gate socket, or POST /api/lock with action acquire); STOP stays open")
 
     def keepalive(self, session: str | None) -> dict:
         self.check(session, "keepalive")

@@ -1,5 +1,5 @@
 """The NXT on Mission Control's robot page (phase 5 item 4d, unit D4), in headless Chromium: the registered NXT (robots/nxt-shooterbot) behind
-a pointer robot file, the real server, nxt-web --fake as its connector (the installation's `connections.nxt-web` names its address; never a
+a pointer robot file, the real server, nxt-web --fake as its connector (the installation's `connections.nxt-gate` names its gate socket; never a
 real brick: --fake, a scratch data folder, a free loopback port). The sim variant runs against nxt-web --sim (D2: the kinematic world, the apartment's
 north wall 2 m ahead of the start), the real variant against --fake. Parts, Body (the built Shooterbot description: every mesh loaded, none
 failed), Modules and Settings open for it, in the sim variant and in the real one, and the page logs no error.
@@ -82,8 +82,12 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0))
     PORT = s.getsockname()[1]
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    GATE_PORT = s.getsockname()[1]
 NXT_URL = f"http://127.0.0.1:{PORT}"
-proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--config", str(tmp / "config.json")],
+proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--gate-port", str(GATE_PORT),
+                         "--config", str(tmp / "config.json")],
                         env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
@@ -101,10 +105,13 @@ atexit.register(stop_nxt_web)
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0))
     SIM_PORT = s.getsockname()[1]
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    SIM_GATE_PORT = s.getsockname()[1]
 SIM_URL = f"http://127.0.0.1:{SIM_PORT}"
 (tmp / "sim").mkdir()
 sim_proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(REPO / "scenes" / "apartment" / "scene.json"), "--start", "0", "2", "90", "--host", "127.0.0.1",
-                             "--port", str(SIM_PORT), "--config", str(tmp / "sim" / "config.json")],
+                             "--port", str(SIM_PORT), "--gate-port", str(SIM_GATE_PORT), "--config", str(tmp / "sim" / "config.json")],
                             env=dict(os.environ, NXT_LAB_DATA=str(tmp / "sim"), OBSERVATORY_DATA=str(tmp / "sim" / "obs"), MINIVIEW_DATA=str(tmp / "sim" / "obs")),
                             stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
@@ -119,6 +126,7 @@ def stop_sim():
 
 atexit.register(stop_sim)
 URLS = {"sim": SIM_URL, "real": NXT_URL}
+GATES = {"sim": f"127.0.0.1:{SIM_GATE_PORT}", "real": f"127.0.0.1:{GATE_PORT}"}
 
 POINTER = json.loads((REPO / "apps" / "mission-control" / "robots.nxt-registered" / "nxt-1.json").read_text())
 with_visuals = [l["name"] for l in desc["links"] if l["visuals"]]
@@ -136,7 +144,7 @@ with sync_playwright() as p:
         for n, variant in enumerate(("sim", "real")):
             inst = tmp / f"installation-{variant}.json"
             inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {
-                "registration": str(FOLDER / "registration.json"), "variant": variant, "placement": "workstation", "connections": {"nxt-web": URLS[variant]}}}}))
+                "registration": str(FOLDER / "registration.json"), "variant": variant, "placement": "workstation", "connections": {"nxt-web": URLS[variant], "nxt-gate": GATES[variant]}}}}))
             os.environ[installation.ENV] = str(inst)
             mc = MissionControl([RobotConfig(POINTER), RobotConfig(FAKE_FILE)], state_dir=tmp / f"state-{variant}")
             srv = serve(mc, "127.0.0.1", 0)

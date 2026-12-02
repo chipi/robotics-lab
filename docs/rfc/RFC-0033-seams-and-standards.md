@@ -72,7 +72,7 @@ means a machine-readable description of the messages. "Test" means one that runs
 | 12 | Scene file | scenes ↔ runner, simulators | `runfile.scenefile` | none | none | `test_scenefile.py` |
 | 13 | `ticks.jsonl` | navigator ↔ runner, Observatory | the duck's navigator | none | none | (to verify) |
 | 14 | Learned model | training ↔ the learned layer | `learned.py` | none | ONNX in/out shape | sha256 recorded, not checked |
-| 15 | NXT | Mission Control ↔ the NXT | HTTP, `mission_control/nxt.py` | none | none | (to verify) |
+| 15 | NXT | Mission Control ↔ the NXT | JSON-RPC through the gate (nxt-web `nxt_lab/gate.py`, `mission_control/nxt.py`) | `hello` protocol 1 | none | `test_gate_socket.py`, `test_nxt_adapter.py` |
 | 16 | Profile | the robot file ↔ every part | `runfile` profile | `profile_version` 1 and checksum | schema rules | `test_profile_schema.py` |
 
 ## 3. Standards
@@ -80,8 +80,8 @@ means a machine-readable description of the messages. "Test" means one that runs
 ### 3.1 Transport
 
 JSON-RPC 2.0, one JSON object per line, on every socket between our parts (RFC-0003). HTTP is
-used only where a browser is the client (the two APIs). The NXT is the one exception today
-(section 5, gap 4). Records are MCAP in run format 2. Names follow ADR-0001.
+used only where a browser is the client (the two APIs). The NXT was the one exception; it is
+built now (section 5, gap 4). Records are MCAP in run format 2. Names follow ADR-0001.
 
 ### 3.2 Errors (built)
 
@@ -150,8 +150,9 @@ Not merged, on purpose:
    Where the expected value is written is open question 1.
 3. **Versions on the unversioned seams.** The camera socket gets a `hello`. `scene.json` gets
    `scene_version`. `ticks.jsonl` gets a header line.
-4. **The NXT seam.** Recommended: JSON-RPC through the gate, as RFC-0003 agreed. The
-   alternative is a version on the HTTP API.
+4. **The NXT seam (built).** JSON-RPC through the gate, as RFC-0003 agreed: nxt-web serves it on a
+   socket beside its HTTP page, Mission Control calls it, and one lock fronts both. The
+   alternative, a version on the HTTP API, was not taken.
 5. **The gate's robot-specific names.** `OPEN_METHODS` comes from the robot's profile, which lists
    its read methods, instead of from the gate's code.
 6. **RFC-0018 §5.2** points to this register instead of its own table.

@@ -64,7 +64,7 @@ class Server:
         root.mkdir(parents=True, exist_ok=True)
         cfgmod.save(config, root / "config.json")
         env = dict(os.environ, NXT_LAB_DATA=str(root), MINIVIEW_DATA=str(miniview_data))
-        self.p = subprocess.Popen([NXT_WEB, "--fake", "--port", str(port), "--config", str(root / "config.json")], stdout=subprocess.PIPE,
+        self.p = subprocess.Popen([NXT_WEB, "--fake", "--port", str(port), "--gate-port", "0", "--config", str(root / "config.json")], stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, env=env)
         self.p.stdout.readline()
         self.base = f"http://127.0.0.1:{port}"

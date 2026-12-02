@@ -24,7 +24,7 @@ CONTROL = ROOT / "apps" / "mission-control"
 FOLDER = ROOT / "robots" / "nxt-shooterbot"
 tmp = Path(tempfile.mkdtemp(prefix="mc-nxt-registered-"))
 atexit.register(shutil.rmtree, tmp, True)
-URL = "http://127.0.0.1:18765"
+GATE = "127.0.0.1:18766"
 
 
 def install(name="installation.json", registration=FOLDER / "registration.json", **robot):
@@ -48,7 +48,7 @@ check("its plugins are labels: nxt-tracks@1 and the ultrasonic's nxt-ultrasonic@
       raw["plugins"] == {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1"}, raw["plugins"])
 
 # --- a robot file that points at it ------------------------------------------------------------------------------------------------
-install(variant="sim", placement="workstation", connections={"nxt-web": URL})
+install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 sim = RobotConfig(POINTER)
 real_ids = lambda cfg: [s["id"] for s in cfg.capabilities["sensors"]]
 check("the pointer file's robot is the profile's: kind, label, the fire action, control", sim.kind == "nxt-shooterbot" and sim.label == "NXT Shooterbot"
@@ -58,23 +58,31 @@ check("the range entry: its port, its source connection and its range, no cone (
       sim.capabilities["sensors"][0] == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55}, sim.capabilities["sensors"])
 check("it has no navigator, as the old file said", not sim.capabilities.get("navigator"))
 
-install("real.json", variant="real", placement="workstation", connections={"nxt-web": URL})
+install("real.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})
 real = RobotConfig(POINTER)
 check("in the real variant the colour sensor is declared too", real_ids(real) == ["ultrasonic", "colour"] and real.variant == "real", real_ids(real))
 install("novariant.json")
 check("with no variant named the pointer file's robot runs as real (the nxt-web adapter has no host to ask)", RobotConfig(POINTER).variant == "real")
 
 # --- the adapter: speeds from the profile, address from the installation -----------------------------------------------------------
-install(variant="sim", placement="workstation", connections={"nxt-web": URL})
+install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 a = NxtAdapter(RobotConfig(POINTER))
 check("the adapter takes 0.3 m/s and 1.5 rad/s from the profile; the robot file names neither", (a.max_vx, a.max_vyaw) == (0.3, 1.5) and "full_speed_mps" not in POINTER["adapter"], (a.max_vx, a.max_vyaw))
 check("full forward and a half turn make the track percents the old file's numbers did", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.5) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.5)))
-check("nxt-web's address is the installation's connection, not a localhost in the code", a.url == URL, a.url)
+check("nxt-web's gate socket is the installation's connection, not a localhost in the code", a.address_text == GATE, a.address_text)
 install("noconn.json", variant="sim")
-check("with the installation naming no connection the adapter keeps its old default", NxtAdapter(RobotConfig(POINTER)).url == "http://127.0.0.1:8000")
-install(variant="sim", connections={"nxt-web": URL})
-named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "url": "http://127.0.0.1:9999", "full_speed_mps": 0.25}}))
-check("an adapter block that names a url or a speed still wins over the profile and the installation", (named.url, named.max_vx, named.max_vyaw) == ("http://127.0.0.1:9999", 0.25, 1.5), (named.url, named.max_vx))
+check("with the installation naming no connection the adapter keeps its old default", NxtAdapter(RobotConfig(POINTER)).address_text == "127.0.0.1:8001")
+install("httponly.json", variant="sim", connections={"nxt-web": "http://127.0.0.1:8000"})
+try:
+    NxtAdapter(RobotConfig(POINTER))
+    said = "loaded"
+except ConfigError as exc:
+    said = str(exc)
+check("must fail: an installation that names only nxt-web's HTTP address is refused, saying to add connections.nxt-gate",
+      "connections.nxt-gate" in said and "RFC-0033" in said, said)
+install(variant="sim", connections={"nxt-gate": GATE})
+named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
+check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.5), (named.address_text, named.max_vx))
 
 # a profile of another number: the adapter reads the profile, not a constant of its own
 other = tmp / "nxt-other"
@@ -89,13 +97,13 @@ check("a profile with other speeds drives the adapter's", (b.max_vx, b.max_vyaw)
 
 # --- the old file loads as it did --------------------------------------------------------------------------------------------------
 for label, setup in (("no installation names the NXT", lambda: os.environ.__setitem__(installation.ENV, str(tmp / "absent.json"))),
-                     ("the installation registers it", lambda: install("old.json", variant="sim", connections={"nxt-web": URL}))):
+                     ("the installation registers it", lambda: install("old.json", variant="sim", connections={"nxt-gate": GATE}))):
     setup()
     old = load_robot_files(CONTROL / "robots.nxt")[0]
     oa = NxtAdapter(old)
     check(f"the old nxt-1.json loads and keeps its own numbers and address when {label}",
-          old.id == "nxt-1" and old.robot is None and [x["id"] for x in old.capabilities["sensors"]] == ["ultrasonic", "colour"] and (oa.max_vx, oa.max_vyaw, oa.url) == (0.3, 1.5, "http://127.0.0.1:8000"),
-          (old.id, oa.max_vx, oa.max_vyaw, oa.url))
+          old.id == "nxt-1" and old.robot is None and [x["id"] for x in old.capabilities["sensors"]] == ["ultrasonic", "colour"] and (oa.max_vx, oa.max_vyaw, oa.address_text) == (0.3, 1.5, "127.0.0.1:8001"),
+          (old.id, oa.max_vx, oa.max_vyaw, oa.address_text))
 
 # --- the registration's own words --------------------------------------------------------------------------------------------------
 reg = json.loads((FOLDER / "registration.json").read_text())

@@ -641,7 +641,7 @@ class RobotRuntime:
 
 def make_adapter(cfg: RobotConfig, clock) -> RobotAdapter:
     """The adapter for a robot file's adapter type. Built: fake; duck-sim (the simulated duck behind lab-gate and lab-nav-server,
-    RFC-0014 step 2); nxt-web (the NXT behind nxt-web's HTTP API and lock, step 4)."""
+    RFC-0014 step 2); nxt-web (the NXT behind nxt-web's gate socket, JSON-RPC in the gate protocol; RFC-0033 gap 4)."""
     if cfg.adapter["type"] == "fake":
         from .fake import FakeAdapter
         return FakeAdapter(cfg, clock)

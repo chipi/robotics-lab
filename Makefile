@@ -39,6 +39,7 @@ NXT_DIR        := apps/nxt-web
 NXT_PY         := $(NXT_DIR)/.venv/bin/python
 NXT_HOST       ?= 127.0.0.1
 NXT_PORT       ?= 8000
+NXT_GATE_PORT  ?= 8001
 NXT_LINK       ?= auto
 NXT_IMAGE      ?= robotics-lab/nxt-web:dev
 NXT_DATA       ?= nxt-web-data
@@ -194,6 +195,9 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	@$(NXT_PY) $(NXT_DIR)/tests/test_lock.py >/tmp/robotics-lab-test_lock.log 2>&1 \
 	  && echo "PASS apps/nxt-web/tests/test_lock.py" \
 	  || { echo "FAIL apps/nxt-web/tests/test_lock.py"; cat /tmp/robotics-lab-test_lock.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_gate_socket.py >/tmp/robotics-lab-test_gate_socket.log 2>&1 \
+	  && echo "PASS apps/nxt-web/tests/test_gate_socket.py" \
+	  || { echo "FAIL apps/nxt-web/tests/test_gate_socket.py"; cat /tmp/robotics-lab-test_gate_socket.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_sim.py >/tmp/robotics-lab-test_sim.log 2>&1 \
 	  && echo "PASS apps/nxt-web/tests/test_sim.py" \
 	  || { echo "FAIL apps/nxt-web/tests/test_sim.py"; cat /tmp/robotics-lab-test_sim.log; exit 1; }
@@ -285,12 +289,12 @@ ci: ci-fast test-observatory-pages test-control-page test-nxt-page test-run-comp
 # ---- NXT: run and package ----------------------------------------------------
 
 .PHONY: nxt-web
-nxt-web: nxt-sync ## Serve the NXT web UI on the real robot (NXT_HOST, NXT_PORT, NXT_LINK=auto|usb|bluetooth); recordings are live in the Observatory (OBSERVATORY_DATA)
-	cd $(NXT_DIR) && exec .venv/bin/nxt-web --host $(NXT_HOST) --port $(NXT_PORT) --link $(NXT_LINK) --miniview-data $(OBSERVATORY_DATA)
+nxt-web: nxt-sync ## Serve the NXT web UI on the real robot (NXT_HOST, NXT_PORT, NXT_GATE_PORT: Mission Control's socket, NXT_LINK=auto|usb|bluetooth); recordings are live in the Observatory (OBSERVATORY_DATA)
+	cd $(NXT_DIR) && exec .venv/bin/nxt-web --host $(NXT_HOST) --port $(NXT_PORT) --gate-port $(NXT_GATE_PORT) --link $(NXT_LINK) --miniview-data $(OBSERVATORY_DATA)
 
 .PHONY: nxt-web-fake
 nxt-web-fake: nxt-sync ## Serve the NXT web UI with a simulated brick (no robot needed)
-	cd $(NXT_DIR) && exec .venv/bin/nxt-web --fake --host $(NXT_HOST) --port $(NXT_PORT)
+	cd $(NXT_DIR) && exec .venv/bin/nxt-web --fake --host $(NXT_HOST) --port $(NXT_PORT) --gate-port $(NXT_GATE_PORT)
 
 .PHONY: nxt-image
 nxt-image: ## Build the NXT web UI image (NXT_IMAGE); the context is the repository root (it installs libs/runfile too, ADR-0013)
@@ -493,10 +497,10 @@ test-viewer: test-observatory ## (alias of test-observatory, until the next rele
 .PHONY: nxt-image-run
 nxt-image-run: nxt-image ## Run the image on this machine with the robot's USB/Bluetooth devices, port on 127.0.0.1 only; recordings go to $(OBSERVATORY_DATA) as Observatory runs
 	@mkdir -p $(OBSERVATORY_DATA)/runs $(OBSERVATORY_DATA)/scenes
-	docker run --rm -it -p 127.0.0.1:$(NXT_PORT):8000 -v $(NXT_DATA):/data -v $(OBSERVATORY_DATA):/observatory -e OBSERVATORY_DATA=/observatory -e NXT_DATA_OWNER=$$(id -u):$$(id -g) \
+	docker run --rm -it -p 127.0.0.1:$(NXT_PORT):8000 -p 127.0.0.1:$(NXT_GATE_PORT):8001 -v $(NXT_DATA):/data -v $(OBSERVATORY_DATA):/observatory -e OBSERVATORY_DATA=/observatory -e NXT_DATA_OWNER=$$(id -u):$$(id -g) \
 	  $$(test -d /dev/bus/usb && echo --device /dev/bus/usb) \
 	  $$(for d in /dev/rfcomm*; do test -e $$d && echo --device $$d; done) \
-	  $(NXT_IMAGE) nxt-web --host 0.0.0.0 --port 8000 --link $(NXT_LINK)
+	  $(NXT_IMAGE) nxt-web --host 0.0.0.0 --port 8000 --gate-host 0.0.0.0 --gate-port 8001 --link $(NXT_LINK)
 
 # ---- Hardware (manual, needs the robot; never in CI) -------------------------
 

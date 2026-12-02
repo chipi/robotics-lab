@@ -47,4 +47,7 @@ def answer(line, call) -> dict:
     except UnknownMethod as exc:
         return error(rid, METHOD_NOT_FOUND, str(exc))
     except Exception as exc:                                    # noqa: BLE001 - every error is the caller's answer
+        to_rpc = getattr(exc, "to_rpc", None)       # a refusal the method means (robotgate.GateError): its own -32000 and data
+        if callable(to_rpc):
+            return {"jsonrpc": "2.0", "id": rid, "error": to_rpc()}
         return error(rid, INTERNAL_ERROR, f"{type(exc).__name__}: {exc}")

@@ -92,7 +92,7 @@ print("working in", tmp, flush=True)
 data = tmp / "data"                       # the Observatory's data folder: nxt-web writes its runs here, the Observatory serves them
 (data / "runs").mkdir(parents=True)
 (tmp / "nxt-data").mkdir()
-NXT_PORT, OBS_PORT = free_port(), free_port()
+NXT_PORT, NXT_GATE_PORT, OBS_PORT = free_port(), free_port(), free_port()
 NXT = f"http://127.0.0.1:{NXT_PORT}"
 (tmp / "takeover.txt").write_text("operator-laptop  # may take the lock back\n")
 
@@ -101,9 +101,9 @@ NXT = f"http://127.0.0.1:{NXT_PORT}"
 os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {
     "registration": str(REPO / "robots" / "nxt-shooterbot" / "registration.json"), "variant": "sim", "placement": "workstation",
-    "connections": {"nxt-web": NXT}}}}))
+    "connections": {"nxt-web": NXT, "nxt-gate": f"127.0.0.1:{NXT_GATE_PORT}"}}}}))
 (tmp / "host.json").write_text(json.dumps({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "sim-state"),
-                                           "nxt_web": {"url": NXT, "project": str(REPO / "apps" / "nxt-web")}, "scene": str(SCENE),
+                                           "nxt_web": {"url": NXT, "project": str(REPO / "apps" / "nxt-web"), "gate": f"127.0.0.1:{NXT_GATE_PORT}"}, "scene": str(SCENE),
                                            "start": list(START), "params": None, "takeover_names": str(tmp / "takeover.txt")}))
 # nxt-web, started by simhost, inherits these: its config and data in the scratch folder, its recordings where the Observatory reads them
 os.environ["NXT_LAB_DATA"] = str(tmp / "nxt-data")

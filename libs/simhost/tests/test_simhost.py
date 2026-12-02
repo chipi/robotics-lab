@@ -261,8 +261,11 @@ NXT = {"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tm
 nh = simhost.load(write(NXT, "nxt.json"))
 check("an nxt host file loads as an NxtHost, the kind kept", isinstance(nh, simhost.NxtHost) and nh.kind == "nxt-kinematic-sim"
       and nh.start == (0.5, -1.0, 1.5) and nh.scene == tmp / "scene.json" and nh.params is None, nh)
-check("its truth port is nxt-web's, and it names one connection", nh.truth_port == 8123
-      and nh.connections() == {"nxt-web": "http://127.0.0.1:8123"})
+check("its truth port is nxt-web's, and it names two connections: its page and its gate socket (the port beside, unless the file says)",
+      nh.truth_port == 8123 and nh.connections() == {"nxt-web": "http://127.0.0.1:8123", "nxt-gate": "127.0.0.1:8124"}, nh.connections())
+ng = simhost.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "127.0.0.1:9001"}}, tmp / "ng.json")
+check("a gate the file names is the connection, kept through its json", ng.connections()["nxt-gate"] == "127.0.0.1:9001"
+      and simhost.parse(ng.as_json(), ng.source) == ng)
 check("an nxt host reads back from its own json", simhost.parse(nh.as_json(), nh.source) == nh)
 nt = simhost.parse({**NXT, "takeover_names": str(tmp / "names.txt")}, tmp / "nt.json")
 check("takeover_names is read as a path, kept through its json, and absent means None",
@@ -280,6 +283,8 @@ for why, d, says in [("a Pollen key on the nxt kind (a duck file copied over)", 
                      ("a url with no port", {**NXT, "nxt_web": {**NXT["nxt_web"], "url": "http://127.0.0.1"}}, "nxt_web.url"),
                      ("a url that is not http", {**NXT, "nxt_web": {**NXT["nxt_web"], "url": "ftp://x:21"}}, "nxt_web.url"),
                      ("nxt_web without its project", {**NXT, "nxt_web": {"url": "http://127.0.0.1:8123"}}, "nxt_web"),
+                     ("a gate that is a URL", {**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "http://127.0.0.1:8124"}}, "nxt_web.gate"),
+                     ("a gate with no port", {**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "127.0.0.1"}}, "nxt_web.gate"),
                      ("no scene", {k: v for k, v in NXT.items() if k != "scene"}, "scene"),
                      ("a start of two numbers", {**NXT, "start": [0, 0]}, "start"),
                      ("a start with a string in it", {**NXT, "start": [0, 0, "x"]}, "start"),
@@ -377,6 +382,7 @@ simhost.reset(rh)
 log = (rh.state / "nxt-web.log").read_text()
 check("reset starts nxt-web --sim with the host's scene, port and start pose (yaw in degrees), and returns settled at it",
       f"--sim --world {tmp / 'scene.json'}" in log and f"--port {free}" in log and "--start 0.5 -1.0 85.9" in log
+      and f"--gate-host 127.0.0.1 --gate-port {free + 1}" in log
       and nxt._at_start(rh) and (rh.state / "nxt-web.pid").exists(), log)
 check("with no takeover_names nxt-web is not given the flag (nobody may take the lock)", "--takeover-names" not in log, log)
 first_pid = int((rh.state / "nxt-web.pid").read_text())

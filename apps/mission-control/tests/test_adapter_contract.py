@@ -151,10 +151,10 @@ def duck_mc(answers: bool) -> MissionControl:
                                         "adapter": {"type": "duck-sim", "gate_socket": str(gate), "navigator": nav.address}})])
 
 
-NXT_PORT = free_port()
+NXT_PORT, NXT_GATE_PORT = free_port(), free_port()
 NXT_URL = f"http://127.0.0.1:{NXT_PORT}"
 (tmp / "takeover.txt").write_text("operator-laptop  # may take the lock back\n")
-proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(NXT_PORT), "--config", str(tmp / "config.json"),
+proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(NXT_PORT), "--gate-port", str(NXT_GATE_PORT), "--config", str(tmp / "config.json"),
                          "--takeover-names", str(tmp / "takeover.txt")],
                         env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
@@ -169,7 +169,7 @@ def nxt_up() -> bool:
 
 def nxt_mc(answers: bool) -> MissionControl:
     raw = json.loads((ROOT / "apps" / "mission-control" / "robots.nxt" / "nxt-1.json").read_text())
-    raw["adapter"]["url"] = NXT_URL if answers else f"http://127.0.0.1:{free_port()}"
+    raw["adapter"]["gate"] = f"127.0.0.1:{NXT_GATE_PORT if answers else free_port()}"
     raw["adapter"]["allow_real_runs"] = True        # a file that holds the NXT itself is a real robot: a hand drive asks for the key (nxt-web is --fake)
     return MissionControl([RobotConfig(raw)])
 

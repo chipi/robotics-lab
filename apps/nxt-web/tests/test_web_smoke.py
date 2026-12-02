@@ -60,7 +60,7 @@ def _call(base, path, body=None, raw=False):
 
 
 def start(port, *extra):
-    p = subprocess.Popen([NXT_WEB, "--port", str(port), *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV)
+    p = subprocess.Popen([NXT_WEB, "--port", str(port), "--gate-port", "0", *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV)
     print("server:", p.stdout.readline().strip())
     return p
 

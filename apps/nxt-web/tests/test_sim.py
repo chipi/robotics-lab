@@ -244,7 +244,7 @@ check("--sim with --fake is refused", bad.returncode == 2, bad.stderr[-120:])
 
 (tmp / "config.json").write_text(json.dumps(Config().to_dict()))
 port = 8767
-proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--config", str(tmp / "config.json")],
+proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--gate-port", "0", "--config", str(tmp / "config.json")],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
 try:
     print("server:", proc.stdout.readline().strip())
@@ -280,7 +280,7 @@ try:
     http(base, "/api/stop", {"session": session})
     time.sleep(0.5)     # a sample in flight when STOP came may still note the old answer; the next one reads the brick's cleared flag
     check("STOP clears what was held", http(base, "/api/status")[1]["stops"] == {"deadman_stop": False, "obstacle_stop": False})
-    fake =subprocess.Popen([NXT_WEB, "--fake", "--port", str(port + 1), "--config", str(tmp / "config.json")],
+    fake =subprocess.Popen([NXT_WEB, "--fake", "--port", str(port + 1), "--gate-port", "0", "--config", str(tmp / "config.json")],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     try:
         fake.stdout.readline()

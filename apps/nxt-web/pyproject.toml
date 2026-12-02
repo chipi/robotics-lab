@@ -5,12 +5,15 @@ description = "Driving a LEGO Mindstorms NXT 2.0 from our own Python code"
 requires-python = ">=3.10"
 dependencies = [
     "runfile",
+    "robotgate",
     "nxt-python>=3.5.1",
 ]
 
-# nxt-web writes its recordings as Observatory runs (ADR-0013): the run format is a path source (libs/runfile), not a release.
+# nxt-web writes its recordings as Observatory runs (ADR-0013): the run format is a path source (libs/runfile), not a release. The gate
+# socket (RFC-0033 gap 4) answers in the gate's protocol (libs/gate), also a path source.
 [tool.uv.sources]
 runfile = { path = "../../libs/runfile", editable = true }
+robotgate = { path = "../../libs/gate", editable = true }
 
 [project.scripts]
 nxt-web = "nxt_lab.web:main"

@@ -1,36 +1,48 @@
-"""The NXT (RFC-0014 §3.7, step 4): Mission Control's adapter over nxt-web's HTTP API.
+"""The NXT (RFC-0014 §3.7, step 4; RFC-0033 gap 4): Mission Control's adapter over nxt-web's gate socket.
 
 nxt-web is the only process on the brick's link (USB or Bluetooth), so it is the robot's gate (RFC-0017 §3.2): its exclusive lock,
-its STOP and its takeover list are the robot's, and Mission Control keeps no second copy. `NxtGate` gives the robot runtime the
-interface of an in-process gate (open, close, handle, who, tick) over nxt-web's `/api/lock`, `/api/drive`, `/api/stop` and
-`/api/status`; a lease is tied to the session id nxt-web returns, one per Mission Control client. nxt-web does not push a lost
-lease, so `who()`, which the runtime calls at every poll, looks for a session whose lease is gone and tells that client.
+its STOP and its takeover list are the robot's, and Mission Control keeps no second copy. It serves the gate protocol as JSON-RPC 2.0
+over TCP (nxt_lab/gate.py) beside its HTTP API, which is for its own page. `NxtGate` gives the robot runtime the interface of an
+in-process gate (open, close, handle, who, tick), as the duck's `RemoteGate` does: one connection to nxt-web per Mission Control
+client, the lease its own and ended with it, `hello {client}` checked with `check_protocol`. nxt-web does not push a lost lease, so
+`who()`, which the runtime calls at every poll, looks for a connection whose lease is gone and tells that client.
 
 The NXT has no pose, no map and no navigator: its state is the tracks and the battery, and it takes no goals (its robot file says
 so, and a goal is refused for lack of a navigator). Mission Control reaches it only through nxt-web; never through a device."""
 
-import json
+import socket
 import threading
 import time
-import urllib.error
-import urllib.request
 
-from robotgate import PROTOCOL, GateError
+from robotgate import PROTOCOL, GateError, ProtocolError
 from runfile import installation
 
 from .battery import BatteryRule
+from .duck import CALL_TIMEOUT_S, _Wire
 from .errors import ApiError
 
-CALL_TIMEOUT_S = 5.0
 GATE_NAME = "mission-control"
+DEFAULT_GATE = "127.0.0.1:8001"      # nxt-web's own default (--gate-host, --gate-port)
 FULL = 100          # nxt-web drives the tracks in percent, -100 to 100
 BATTERY_EMPTY_MV, BATTERY_FULL_MV = 6000, 8400      # 0 % and 100 %: where the brick gives up, and a charged rechargeable pack; fresh alkalines read above
+
+
+class _NxtWire(_Wire):
+    """One TCP connection to nxt-web's gate socket: the duck's wire (hello, requests answered by id, the check of the gate's protocol)
+    over TCP instead of a Unix socket. `address` is (host, port)."""
+
+    @staticmethod
+    def _open(address) -> socket.socket:
+        sock = socket.create_connection(address, timeout=CALL_TIMEOUT_S)
+        sock.settimeout(None)
+        return sock
 
 
 class _Conn:
     def __init__(self, client: str, notify):
         self.client, self.notify = client, notify
-        self.session = None
+        self.wire: _NxtWire | None = None       # opened by the connection's first call: nxt-web may be down when Mission Control starts
+        self.holding = False                    # this connection took a lease that nobody has said is gone
         self.lease_id = None
 
 
@@ -39,12 +51,12 @@ def _clamp(v: float) -> int:
 
 
 class NxtGate:
-    """The interface RobotRuntime uses of a gate, over nxt-web's HTTP lock."""
+    """The interface RobotRuntime uses of a gate, over nxt-web's gate socket."""
 
     remote = True
 
-    def __init__(self, base: str, link, adapter: "NxtAdapter"):
-        self.base, self.link, self.adapter = base, link, adapter
+    def __init__(self, address: tuple, link, adapter: "NxtAdapter"):
+        self.address, self.link, self.adapter = address, link, adapter
         self._conns: dict = {}
         self._next = 0
         self._lock = threading.Lock()
@@ -54,7 +66,7 @@ class NxtGate:
         self.record_error: str | None = None
         self._rec_lock = threading.Lock()
 
-    # --- connections: a client of Mission Control is a connection here, a session at nxt-web ---------------------
+    # --- connections: a client of Mission Control is a connection here and a connection at nxt-web, where its lease lives ----------
 
     def open(self, client: str, notify=None) -> int:
         with self._lock:
@@ -63,35 +75,29 @@ class NxtGate:
             return self._next
 
     def close(self, cid: int) -> None:
+        """Closing the connection frees the robot if it held it: nxt-web ends a lease with its connection (RFC-0017 §3.4)."""
         with self._lock:
-            self._conns.pop(cid, None)
+            conn = self._conns.pop(cid, None)
+        if conn is not None and conn.wire is not None:
+            conn.wire.close()
 
     def tick(self) -> None:
         pass
 
-    # --- HTTP ---------------------------------------------------------------------------------------------------
-
-    def _http(self, method: str, path: str, body: dict | None = None) -> dict:
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.base + path, data=data, method=method, headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as resp:
-                return json.loads(resp.read())
-        except urllib.error.HTTPError as exc:
-            try:
-                reply = json.loads(exc.read())
-            except ValueError:
-                raise ConnectionError(f"nxt-web answered {exc.code} to {path}") from None
-            code = reply.get("lock")
-            if code:
-                data = {k: v for k, v in reply.items() if k not in ("ok", "error", "lock")}
-                raise GateError(code, reply.get("error", code), **data) from None
-            raise RuntimeError(reply.get("error") or f"nxt-web answered {exc.code} to {path}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ConnectionError(f"nxt-web does not answer at {self.base}: {getattr(exc, 'reason', exc)}") from None
-
     def _holding(self) -> bool:
-        return any(c.session is not None for c in list(self._conns.values()))
+        return any(c.holding for c in list(self._conns.values()))
+
+    def _wire(self, conn: _Conn, even_if_lease_lost: bool = False) -> _NxtWire:
+        """The connection's wire, opened on first use. A connection that held a lease and whose wire closed has lost it with the
+        wire: its calls are refused as the gate refuses an ended lease, until `who` has told the client. STOP is never refused, so
+        it opens a wire again."""
+        wire = conn.wire
+        if wire is not None and wire.alive:
+            return wire
+        if conn.holding and not even_if_lease_lost:
+            raise GateError("lease_ended", "your lease ended: the connection to nxt-web closed; acquire again", reason="disconnected")
+        conn.wire = self.adapter.connect(conn.client)
+        return conn.wire
 
     def _record_start(self) -> None:
         """A drive session leaves a run. A failure costs the run, never the session: the error stays in `record_error`, which the
@@ -100,7 +106,7 @@ class NxtGate:
             if self.recorded is not None:
                 return
             try:
-                reply = self._http("POST", "/api/record/start", {})
+                reply = self.adapter.rpc("robot.record.start")
             except (OSError, RuntimeError, GateError) as exc:
                 self.record_error = f"{type(exc).__name__}: {exc}"
                 return
@@ -115,7 +121,7 @@ class NxtGate:
                 return
             self.recorded = None
             try:
-                self._http("POST", "/api/record/stop", {})
+                self.adapter.rpc("robot.record.stop")
             except (OSError, RuntimeError, GateError) as exc:
                 self.record_error = f"{type(exc).__name__}: {exc}"
 
@@ -136,56 +142,62 @@ class NxtGate:
     def _call(self, cid: int, method: str, params: dict):
         conn = self._conn(cid)
         if method in ("gate.acquire", "gate.takeover"):
-            reply = self._http("POST", "/api/lock", {"action": "takeover" if method == "gate.takeover" else "acquire", "client": conn.client})
-            conn.session, conn.lease_id = reply["session"], reply["lease_id"]
+            reply = self._wire(conn, even_if_lease_lost=True).call(method)
+            conn.holding, conn.lease_id = True, reply["lease_id"]
             self._record_start()
             return {"lease_id": reply["lease_id"], "expires_in_s": reply["expires_in_s"]}
         if method == "gate.release":
-            if conn.session is None:
+            if not conn.holding:
                 raise GateError("not_holder", "this connection does not hold the robot")
-            session, conn.session = conn.session, None
+            conn.holding = False
             try:
-                self._http("POST", "/api/lock", {"action": "release", "session": session})
+                if conn.wire is not None and conn.wire.alive:
+                    conn.wire.call("gate.release")
             finally:
                 self._record_stop()
             return {"ok": True}
         if method == "gate.keepalive":
-            if conn.session is None:
+            if not conn.holding:
                 raise GateError("no_lease", "this connection does not hold the robot: acquire first")
-            return self._http("POST", "/api/lock", {"action": "keepalive", "session": conn.session})
+            return self._wire(conn).call("gate.keepalive")
         if method == "gate.who":
-            return self._http("GET", "/api/lock")
+            return self.adapter.rpc("gate.who")
         if method == "robot.move":
             left, right = self.adapter.tracks(params.get("vx", 0.0), params.get("vyaw", 0.0))
-            self._http("POST", "/api/drive", {"left": left, "right": right, "session": conn.session})
+            self._wire(conn).call("robot.move", {"left": left, "right": right})
             return {"ok": True, "applied": [params.get("vx", 0.0), 0.0, params.get("vyaw", 0.0)]}
         if method == "robot.stop":
             try:
-                self._http("POST", "/api/stop", {"client": conn.client})
-            except RuntimeError as exc:         # nxt-web took the STOP (its lock ended) and its brick did not answer: STOP is never refused
+                reply = self._wire(conn, even_if_lease_lost=True).call("robot.stop")
+            except ProtocolError:
+                raise
+            except RuntimeError as exc:         # nxt-web answered with an error of its own: STOP is never refused, say it was not confirmed
                 return {"ok": True, "confirmed": False, "errors": [str(exc)]}
-            return {"ok": True, "confirmed": True, "errors": []}
+            return {"ok": True, "confirmed": reply.get("confirmed") is True, "errors": list(reply.get("errors") or [])}
         if method == "robot.health":
             return self.adapter.health()
         raise GateError("unknown_method", f"the NXT gate has no method {method}")
 
     def who(self) -> dict:
-        """The lock's holder, from nxt-web. A session of ours whose lease is no longer the current one is told (the lease_lost
-        of the duck's gate), with nxt-web's own reason, which a keepalive with the dead session returns."""
+        """The lock's holder, from nxt-web. A connection of ours whose lease is no longer the current one is told (the lease_lost
+        of the duck's gate), with nxt-web's own reason, which a keepalive on the ended lease returns."""
         try:
-            who = self.link.via(lambda m, p: self._http("GET", "/api/lock"), "gate.who", {})
+            who = self.link.via(lambda m, p: self.adapter.rpc("gate.who"), "gate.who", {})
         except OSError as exc:
             return {"protocol": PROTOCOL, "holder": None, "lease_id": None, "unreachable": str(exc)}
         for conn in list(self._conns.values()):
-            if conn.session is not None and (who.get("holder") is None or who.get("lease_id") != conn.lease_id):
-                session, conn.session = conn.session, None
-                try:
-                    self._http("POST", "/api/lock", {"action": "keepalive", "session": session})
-                    reason = "lost"
-                except GateError as exc:
-                    reason = exc.data.get("reason") or str(exc)
-                except OSError:
-                    reason = "lost"
+            wire = conn.wire
+            gone = wire is None or not wire.alive
+            if conn.holding and (gone or who.get("holder") is None or who.get("lease_id") != conn.lease_id):
+                conn.holding = False
+                reason = "disconnected" if gone else "lost"
+                if not gone:
+                    try:
+                        wire.call("gate.keepalive")
+                    except GateError as exc:
+                        reason = exc.data.get("reason") or str(exc)
+                    except (OSError, RuntimeError):
+                        pass
                 if conn.notify:
                     conn.notify("lease_lost", {"reason": reason})
         self._record_stop()
@@ -236,10 +248,12 @@ class NxtWatcher:
 
 
 class NxtAdapter:
-    """Robot file: {"type": "nxt-web", "url": "http://127.0.0.1:8000", "full_speed_mps": 0.3, "full_turn_rps": 1.5}. `full_speed_mps` and
+    """Robot file: {"type": "nxt-web", "gate": "127.0.0.1:8001", "full_speed_mps": 0.3, "full_turn_rps": 1.5}. `gate` is nxt-web's gate
+    socket, host:port (its --gate-host and --gate-port; this default when neither the file nor the installation names one). The HTTP
+    `url` this block named before RFC-0033 gap 4 is no longer read: a file that still has it is refused, saying so. `full_speed_mps` and
     `full_turn_rps` say what a full track command is: a forward speed of full_speed_mps is both tracks at 100, a turn of full_turn_rps is
     the tracks 50 apart each way. For a robot file that points at the registered NXT they are the profile's locomotion.cruise_mps and
-    yaw_max_rad_s, and the address is the installation's `connections.nxt-web`; a file that holds the robot itself, or an adapter block
+    yaw_max_rad_s, and the address is the installation's `connections.nxt-gate`; a file that holds the robot itself, or an adapter block
     that names them, keeps its own. Else the factsheet's maximumSpeed and maximumAngularSpeed when the file has those; the NXT's
     speeds are not measured, so they are assumed values, and the factsheet's limits are left out."""
 
@@ -249,7 +263,11 @@ class NxtAdapter:
         options = cfg.adapter
         limits = cfg.factsheet.get("physicalParameters", {})
         locomotion = cfg.profile.data.get("locomotion", {}) if cfg.profile is not None else {}
-        self.url = (options.get("url") or self._connection(cfg, ConfigError) or "http://127.0.0.1:8000").rstrip("/")
+        if "url" in options:
+            raise ConfigError(f"{cfg.id}: the NXT adapter reaches nxt-web's gate socket, not its HTTP API (RFC-0033 gap 4): name "
+                              f"\"gate\": \"host:port\" (nxt-web's --gate-port, default 8001) in the adapter block instead of \"url\"")
+        gate = options.get("gate") or self._connection(cfg, ConfigError) or DEFAULT_GATE
+        self.gate_address = self._address(cfg.id, gate, ConfigError)
         self.max_vx = options.get("full_speed_mps") or locomotion.get("cruise_mps") or limits.get("maximumSpeed")
         self.max_vyaw = options.get("full_turn_rps") or locomotion.get("yaw_max_rad_s") or limits.get("maximumAngularSpeed")
         if not self.max_vx or not self.max_vyaw:
@@ -264,11 +282,20 @@ class NxtAdapter:
         self.sensors = {s["id"]: (str(s["port"]), s.get("kind")) for s in cfg.capabilities.get("sensors", []) if "port" in s}
         self.clock = clock
         self._gate = None
+        self._probe: _NxtWire | None = None
+        self._probe_lock = threading.Lock()
+
+    @staticmethod
+    def _address(robot_id: str, text, error) -> tuple:
+        host, _, port = str(text).rpartition(":")
+        if not host or "/" in host or not port.isdigit() or not 0 < int(port) < 65536:
+            raise error(f"{robot_id}: the NXT's gate is host:port (nxt-web's --gate-host and --gate-port), not {text!r}")
+        return host, int(port)
 
     @staticmethod
     def _connection(cfg, error) -> str | None:
-        """nxt-web's address from this machine's installation (`robots.<robot>.connections.nxt-web`), for a robot file that points at a
-        registered robot; None when it names none."""
+        """nxt-web's gate socket from this machine's installation (`robots.<robot>.connections.nxt-gate`), for a robot file that points
+        at a registered robot; None when it names none."""
         if cfg.robot is None:
             return None
         try:
@@ -276,13 +303,38 @@ class NxtAdapter:
         except installation.InstallationError as exc:
             raise error(f"{cfg.id}: {exc}") from None
         r = inst.robot(cfg.robot) if inst is not None else None
-        return r.connections.get("nxt-web") if r is not None else None
+        if r is not None and "nxt-web" in r.connections and "nxt-gate" not in r.connections:
+            raise error(f"{cfg.id}: the installation names nxt-web's HTTP address (robots.{cfg.robot}.connections.nxt-web); Mission Control "
+                        f"reaches its gate socket now (RFC-0033 gap 4): add robots.{cfg.robot}.connections.nxt-gate, host:port")
+        return r.connections.get("nxt-gate") if r is not None else None
+
+    @property
+    def address_text(self) -> str:
+        return f"{self.gate_address[0]}:{self.gate_address[1]}"
+
+    def connect(self, client: str) -> _NxtWire:
+        """A new connection to nxt-web's gate, `hello {client}` answered and its protocol checked (ProtocolError: another is refused)."""
+        try:
+            return _NxtWire(self.gate_address, client)
+        except ProtocolError:
+            raise
+        except OSError as exc:
+            raise ConnectionError(f"nxt-web does not answer at {self.address_text}: {exc}") from None
+
+    def rpc(self, method: str, params: dict | None = None):
+        """One call on the adapter's own connection (state, health, who, the recording, the diagnostics): it needs no lease. Opened
+        on first use and again when it has closed, so a restarted nxt-web is found again."""
+        with self._probe_lock:
+            if self._probe is None or not self._probe.alive:
+                self._probe = self.connect(GATE_NAME + "-who")
+            wire = self._probe
+        return wire.call(method, params)
 
     def call(self, method: str, params: dict | None = None):
         raise NotImplementedError("the NXT's calls go through its gate (make_gate)")
 
     def make_gate(self, link) -> NxtGate:
-        self._gate = NxtGate(self.url, link, self)
+        self._gate = NxtGate(self.gate_address, link, self)
         return self._gate
 
     def make_watcher(self) -> NxtWatcher:
@@ -299,13 +351,17 @@ class NxtAdapter:
         turn = max(-1.0, min(1.0, float(vyaw) / self.max_vyaw)) * FULL / 2
         return _clamp(fwd - turn), _clamp(fwd + turn)
 
-    def _status(self) -> dict:
-        req = urllib.request.Request(self.url + "/api/status")
+    def _read(self, method: str) -> dict:
+        """A read on nxt-web: one that fails is nxt-web not answering, whatever the reason it gives (a brick whose link broke included)."""
         try:
-            with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as resp:
-                st = json.loads(resp.read())
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            raise ConnectionError(f"nxt-web does not answer at {self.url}: {getattr(exc, 'reason', exc)}") from None
+            return self.rpc(method)
+        except (ProtocolError, ConnectionError):
+            raise
+        except (OSError, RuntimeError, GateError) as exc:
+            raise ConnectionError(f"nxt-web does not answer at {self.address_text}: {exc}") from None
+
+    def _status(self) -> dict:
+        st = self._read("robot.state")
         if not st.get("connected"):
             raise ConnectionError(f"nxt-web has no brick: {st.get('error') or 'not connected'}")
         return st
@@ -367,17 +423,18 @@ class NxtAdapter:
                "behaviours": [{"slot": "program", "artefact": {"kind": "rxe", "origin": "local", "name": st["program"]}}] if st.get("program") else [],
                "absent": []}
         try:       # the firmware is in nxt-web's diagnostics, not its status
-            with urllib.request.urlopen(urllib.request.Request(self.url + "/api/diagnostics"), timeout=CALL_TIMEOUT_S) as resp:
-                firmware = json.loads(resp.read()).get("firmware")
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            firmware = self._read("robot.diagnostics").get("firmware")
+        except (OSError, RuntimeError) as exc:
             firmware = None
-            out["absent"].append({"part": "software", "reason": f"nxt-web's diagnostics did not answer: {getattr(exc, 'reason', exc)}"})
+            out["absent"].append({"part": "software", "reason": f"nxt-web's diagnostics did not answer: {exc}"})
         if firmware:
             out["software"].append({"name": "nxt-firmware", "running": firmware, "installed": None})
         return out
 
     def health(self) -> dict:
-        st = self._status()
+        st = self._read("robot.health")
+        if not st.get("ok"):
+            raise ConnectionError(f"nxt-web has no brick: {st.get('error') or 'not connected'}")
         return {"ok": True, "battery_mv": st.get("battery_mv"), "battery_pct": self.battery_pct(st.get("battery_mv")), "link": st.get("link")}
 
     def map(self) -> dict:

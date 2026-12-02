@@ -81,8 +81,9 @@ def _command(host: NxtHost, scene) -> list:
         raise RuntimeError(f"{exe} does not exist: run `uv sync` in {host.project} (the host file's nxt_web.project)")
     x, y, yaw = host.start
     url = host.url.split("//", 1)[1].rsplit(":", 1)
+    ghost, _, gport = host.gate.rpartition(":")
     cmd = [str(exe), "--sim", "--world", str(scene or host.scene), "--host", url[0], "--port", str(url[1]),
-           "--start", str(x), str(y), str(math.degrees(yaw))]
+           "--gate-host", ghost, "--gate-port", gport, "--start", str(x), str(y), str(math.degrees(yaw))]
     return cmd + (["--sim-params", str(host.params)] if host.params else []) + \
         (["--takeover-names", str(host.takeover_names)] if host.takeover_names else [])
 

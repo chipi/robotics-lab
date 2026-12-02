@@ -3,6 +3,9 @@
     uv run nxt-web            # real brick over USB, http://127.0.0.1:8000
     uv run nxt-web --fake     # no hardware; a simulated brick with made-up readings
     uv run nxt-web --sim --world scenes/apartment/scene.json   # no hardware; a simulated brick driving in a world
+
+The page's HTTP API and the gate socket (JSON-RPC 2.0 in the gate protocol, nxt_lab/gate.py; --gate-host,
+--gate-port, default the HTTP port + 1) front one Controller: one lock, one deadman, one STOP. Mission Control uses the socket.
 """
 
 import argparse
@@ -17,9 +20,12 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from robotgate import PROTOCOL
+
 from nxt_lab import config as config_mod
 from nxt_lab import deadman, diag
 from nxt_lab.config import SENSOR_TYPES, Config
+from nxt_lab.gate import GateServer
 from nxt_lab.lock import Lock, LockError, load_names
 from nxt_lab.recorder import RUNS_DIR, Recorder
 from nxt_lab.robot import LINK_BACKENDS, FakeRobot, NxtRobot, SimRobot
@@ -271,6 +277,14 @@ class Controller:
             self._last_drive_logged = (left, right)
             self.event("drive", left=left, right=right)
 
+    def stop(self, client: str) -> None:
+        """STOP from anyone (the page over HTTP, a client of the gate socket): it ends the lease, then stops the tracks, held or not.
+        The lease is ended even when the brick does not answer, which raises."""
+        self.lock.stop_from(client)
+        self.stops.update(deadman_stop=False, obstacle_stop=False)
+        self.call(lambda r: r.stop())
+        self._last_drive_logged = (0, 0)
+
     def save_config(self, data: dict) -> Config:
         new = Config.from_dict({**self.config.to_dict(), **data})
         self.recorder.stop()
@@ -426,10 +440,7 @@ def make_handler(controller: Controller):
                 elif path == "/api/drive":
                     c.drive(int(data.get("left", 0)), int(data.get("right", 0)))
                 elif path == "/api/stop":
-                    c.lock.stop_from(data.get("client") or "unnamed client")
-                    c.stops.update(deadman_stop=False, obstacle_stop=False)
-                    c.call(lambda r: r.stop())
-                    c._last_drive_logged = (0, 0)
+                    c.stop(data.get("client") or "unnamed client")
                 elif path == "/api/fire":
                     if not c.config.shooter_enabled:
                         raise RuntimeError("the shooter is switched off (Setup → Shooter enabled); its balls are small enough for a dog to swallow")
@@ -513,6 +524,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to reach it from a phone on the LAN")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--gate-host", default="127.0.0.1", help="where the gate socket (JSON-RPC, Mission Control's way in) listens; its own "
+                        "option, so --host 0.0.0.0 for a phone does not open it: it moves the robot")
+    parser.add_argument("--gate-port", type=int, help="the gate socket's port (default: --port + 1; 0: any free port, printed at start)")
     parser.add_argument("--fake", action="store_true", help="simulated brick, nothing moves")
     parser.add_argument("--sim", action="store_true", help="simulated brick in a world (needs --world): it drives, hits walls, and its ultrasonic sees them")
     parser.add_argument("--world", type=Path, help="the scene for --sim, e.g. scenes/apartment/scene.json")
@@ -529,6 +543,14 @@ def main() -> None:
         parser.error("--sim takes --world and is not combined with --fake")
     if (args.world or args.sim_params) and not args.sim:
         parser.error("--world and --sim-params only go with --sim")
+    # bound first: a port in use stops the start before the brick is touched
+    gate_port = args.port + 1 if args.gate_port is None else args.gate_port
+    if gate_port == args.port and gate_port != 0:
+        parser.error("--gate-port is the HTTP port: give the gate socket a port of its own")
+    try:
+        gate = GateServer(args.gate_host, gate_port)
+    except OSError as exc:
+        parser.error(f"the gate socket cannot listen on {args.gate_host}:{gate_port}: {exc} (--gate-host, --gate-port)")
     world = None
     if args.sim:
         params = WorldParams.from_dict(json.loads(args.sim_params.read_text())) if args.sim_params else None
@@ -538,6 +560,8 @@ def main() -> None:
     controller = Controller(config_mod.load(args.config), fake=args.fake or args.sim, world=world, config_path=args.config, link=args.link, miniview_data=args.miniview_data,
                             takeover_names=load_names(args.takeover_names))
     controller.connect()
+    gate.attach(controller)
+    gate.serve_in_background()
     threading.Thread(target=controller.watchdog, daemon=True).start()
     threading.Thread(target=controller.recorder.run_forever, daemon=True).start()
 
@@ -549,11 +573,14 @@ def main() -> None:
     robot = controller.robot
     via = f"{robot.link} ({robot.link_detail})" if robot else f"not connected: {controller.error}"
     print(f"{'SIM robot' if args.sim else 'FAKE robot' if args.fake else 'NXT'}: http://{args.host}:{args.port}  via {via}", flush=True)
+    print(f"gate socket: {args.gate_host}:{gate.server_address[1]}  JSON-RPC 2.0, gate protocol {PROTOCOL}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        gate.shutdown()
+        gate.server_close()
         controller.recorder.stop()
         if controller.robot is not None:
             controller.robot.close()

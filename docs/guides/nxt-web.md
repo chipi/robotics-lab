@@ -16,10 +16,12 @@ sits under Mission Control:
 - Standing alone, you open its page and drive. No Mission Control is needed.
 - It is the only process that talks to the brick's USB or Bluetooth link, so it is the NXT's
   gate: its control lock, its STOP and its takeover list.
-- Mission Control reaches the NXT only through nxt-web's HTTP API, through its NXT adapter
-  (`apps/mission-control/src/mission_control/nxt.py`). The adapter uses `/api/status`,
-  `/api/lock`, `/api/drive` and `/api/stop`, and keeps no second copy of the lock
-  ([RFC-0014](../rfc/RFC-0014-mission-control.md), [RFC-0017](../rfc/RFC-0017-robot-access.md)).
+- Mission Control reaches the NXT only through nxt-web's gate socket (JSON-RPC 2.0 in the gate
+  protocol, `gate.acquire`, `robot.move`, `robot.stop`, `gate.who`), through its NXT adapter
+  (`apps/mission-control/src/mission_control/nxt.py`). The page's HTTP API stays for the page. The
+  two front one lock, and Mission Control keeps no second copy of it
+  ([RFC-0014](../rfc/RFC-0014-mission-control.md), [RFC-0017](../rfc/RFC-0017-robot-access.md),
+  [RFC-0033](../rfc/RFC-0033-seams-and-standards.md)).
 - One controller at a time: while Mission Control holds the lock, the page shows who holds it and
   its drive buttons are off. STOP is always open to everyone.
 
@@ -60,8 +62,10 @@ From the repo root, once: `make nxt-sync`. Then, with no robot:
 make nxt-web-fake NXT_PORT=18210        # http://127.0.0.1:18210
 ```
 
-`NXT_PORT` defaults to 8000, `NXT_HOST` to `127.0.0.1`. The page has no login: keep it on
-loopback and reach it from elsewhere through an ssh tunnel. Stop it with Ctrl-C.
+`NXT_PORT` defaults to 8000, `NXT_HOST` to `127.0.0.1`. The gate socket, where Mission Control
+connects, is `NXT_GATE_PORT` (default 8001) on `127.0.0.1`; it must differ from `NXT_PORT`. Neither
+has a login: keep both on loopback and reach them from elsewhere through an ssh tunnel. Stop it
+with Ctrl-C.
 
 A simulated brick driving in a world (obstacle stop fires on a real distance):
 

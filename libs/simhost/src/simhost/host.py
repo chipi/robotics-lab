@@ -17,7 +17,8 @@ The host file above is the duck's (`pollen-duck-sim`). Its `kind` picks the read
      "nxt_web": {"url": "http://127.0.0.1:8000", "project": "/work/robotics-lab/apps/nxt-web"},
      "scene": "scenes/apartment/scene.json", "start": [0, 0, 0], "params": null}
 
-`start` is x, y in metres and yaw in radians (the truth's unit); `project` is where `.venv/bin/nxt-web` is. The optional
+`start` is x, y in metres and yaw in radians (the truth's unit); `project` is where `.venv/bin/nxt-web` is. `nxt_web.gate` is the
+host:port of nxt-web's gate socket, where Mission Control reaches the robot (RFC-0033 gap 4); absent, the port beside `url`'s. The optional
 `takeover_names` is a file of client names (one per line) that may take the control lock from its holder, passed to nxt-web as
 `--takeover-names`; absent or null: nobody may.
 
@@ -94,6 +95,7 @@ class NxtHost:
     start: tuple            # x, y, yaw: metres, metres, radians (the unit of the truth's pose)
     params: Path | None     # JSON overriding nxt_lab.world.WorldParams, or None
     takeover_names: Path | None = None      # nxt-web's --takeover-names file, or None: nobody may take the lock
+    gate: str = ""          # host:port of nxt-web's gate socket (--gate-host, --gate-port): where Mission Control reaches the robot
 
     @property
     def truth_port(self) -> int:
@@ -101,11 +103,11 @@ class NxtHost:
         return urllib.parse.urlsplit(self.url).port
 
     def connections(self) -> dict:
-        return {"nxt-web": self.url}
+        return {"nxt-web": self.url, "nxt-gate": self.gate}
 
     def as_json(self) -> dict:
         return {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
-                "nxt_web": {"url": self.url, "project": str(self.project)}, "scene": str(self.scene),
+                "nxt_web": {"url": self.url, "project": str(self.project), "gate": self.gate}, "scene": str(self.scene),
                 "start": list(self.start), "params": None if self.params is None else str(self.params),
                 "takeover_names": None if self.takeover_names is None else str(self.takeover_names)}
 
@@ -148,8 +150,10 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
     if not isinstance(d.get("state"), str) or not d["state"]:
         raise bad("'state' must be a path")
     web = d.get("nxt_web")
-    if not isinstance(web, dict) or set(web) != {"url", "project"} or not all(isinstance(v, str) and v for v in web.values()):
-        raise bad("'nxt_web' must be {\"url\": nxt-web's address, \"project\": the apps/nxt-web checkout}")
+    if not isinstance(web, dict) or not {"url", "project"} <= set(web) <= {"url", "project", "gate"} \
+            or not all(isinstance(v, str) and v for v in web.values()):
+        raise bad("'nxt_web' must be {\"url\": nxt-web's address, \"project\": the apps/nxt-web checkout, and optionally "
+                  "\"gate\": host:port of its gate socket}")
     try:
         url = urllib.parse.urlsplit(web["url"])
         port = url.port
@@ -157,6 +161,10 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
         url, port = None, None
     if url is None or url.scheme != "http" or not url.hostname or not port or url.path not in ("", "/"):
         raise bad(f"'nxt_web.url' must be like http://127.0.0.1:8000, not {web['url']!r}")
+    gate = web.get("gate") or f"{url.hostname}:{port + 1}"       # nxt-web's own default: the port beside its HTTP one
+    ghost, _, gport = gate.rpartition(":")
+    if not ghost or "/" in ghost or not gport.isdigit():
+        raise bad(f"'nxt_web.gate' must be like 127.0.0.1:8001, not {web['gate']!r}")
     if not isinstance(d.get("scene"), str) or not d["scene"]:
         raise bad("'scene' must be the path of the scene.json nxt-web drives in")
     start = d.get("start")
@@ -171,7 +179,7 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
         raise bad("'takeover_names' must be a path or null")
     return NxtHost(source, d["kind"], robot, _path(d["state"]), f"http://{url.hostname}:{port}", _path(web["project"]),
                    _path(d["scene"]), tuple(float(v) for v in start), None if params is None else _path(params),
-                   None if names is None else _path(names))
+                   None if names is None else _path(names), gate)
 
 
 def parse_duck(d: dict, source: Path) -> Host:

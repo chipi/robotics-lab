@@ -57,6 +57,10 @@ pl = I.load(write({"installation": 1, "robots": {"nxt-shooterbot": {"placement":
 check("a robot's placement and its connections' addresses, as written; none when not named",
       pl.robot("nxt-shooterbot").placement == "workstation" and pl.robot("nxt-shooterbot").connections == {"nxt-web": "http://127.0.0.1:8000"}
       and pl.robot("duck").placement is None and pl.robot("duck").connections == {}, pl.robot("nxt-shooterbot"))
+gc = I.load(write({"installation": 1, "robots": {"nxt-shooterbot": {"connections": {"nxt-web": "http://127.0.0.1:8000", "nxt-gate": "127.0.0.1:8001"}}}},
+                  "gate-connection.json"))
+check("the NXT's gate socket is a connection beside its page: host:port, not a URL",
+      gc.robot("nxt-shooterbot").connections == {"nxt-web": "http://127.0.0.1:8000", "nxt-gate": "127.0.0.1:8001"}, gc.robot("nxt-shooterbot"))
 check("the source is the file read", inst.source == tmp / "installation.json")
 minimal = I.load(write({"installation": 1}, "minimal.json"))
 check("only the version is required: a machine running nothing", minimal.robots == {} and minimal.data is None and minimal.state is None)
@@ -121,6 +125,10 @@ CASES = [
     ("connections that are not an object", {**GOOD, "robots": {"duck": {"connections": "http://x"}}}, "robots.duck.connections must be an object"),
     ("a connection that is not an http(s) URL", {**GOOD, "robots": {"duck": {"connections": {"nxt-web": "127.0.0.1:8000"}}}},
      "robots.duck.connections.nxt-web must be an http(s) URL"),
+    ("the gate socket as a URL", {**GOOD, "robots": {"duck": {"connections": {"nxt-gate": "http://127.0.0.1:8001"}}}},
+     "robots.duck.connections.nxt-gate must be host:port"),
+    ("the gate socket with no port", {**GOOD, "robots": {"duck": {"connections": {"nxt-gate": "127.0.0.1"}}}},
+     "robots.duck.connections.nxt-gate must be host:port"),
     ("an empty variant", {**GOOD, "robots": {"duck": {"variant": ""}}}, "robots.duck.variant must be the name of a profile variant"),
     ("a registration that is not a path", {**GOOD, "robots": {"duck": {"registration": 7}}},
      "robots.duck.registration must be the path of the robot's registration file"),

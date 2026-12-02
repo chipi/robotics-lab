@@ -32,12 +32,13 @@ if not Path(NXT_WEB).exists():
 
 tmp = Path(tempfile.mkdtemp(prefix="mc-nxt-"))
 atexit.register(shutil.rmtree, tmp, True)
-with socket.socket() as s:
+with socket.socket() as s, socket.socket() as g:       # both held at once: two different ports
     s.bind(("127.0.0.1", 0))
-    PORT = s.getsockname()[1]
+    g.bind(("127.0.0.1", 0))
+    PORT, GATE_PORT = s.getsockname()[1], g.getsockname()[1]
 NXT = f"http://127.0.0.1:{PORT}"
 (tmp / "takeover.txt").write_text("operator-laptop  # may take the lock back\n")
-proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--config", str(tmp / "config.json"),
+proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--gate-port", str(GATE_PORT), "--config", str(tmp / "config.json"),
                          "--takeover-names", str(tmp / "takeover.txt")],
                         env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
@@ -74,8 +75,52 @@ def _try(fn):
 check("nxt-web --fake is up", wait(lambda: _try(lambda: nxt("GET", "/api/status")[1].get("connected")), 20) and nxt("GET", "/api/status")[1]["fake"] is True)
 
 FILE = json.loads((ROOT / "apps" / "mission-control" / "robots.nxt" / "nxt-1.json").read_text())
-FILE["adapter"]["url"] = NXT
+FILE["adapter"]["gate"] = f"127.0.0.1:{GATE_PORT}"        # Mission Control reaches nxt-web's gate socket; its HTTP port is read here as the page's
 FILE["adapter"]["allow_real_runs"] = True        # a file that holds the NXT itself is a real robot: a hand drive asks for the key (nxt-web here is --fake)
+
+# the address is the gate socket: the HTTP `url` the robot file named before RFC-0033 gap 4 is refused, saying what to write instead
+import socketserver  # noqa: E402
+
+from robotgate import ProtocolError  # noqa: E402
+
+from mission_control.nxt import NxtAdapter  # noqa: E402
+from mission_control.robots import ConfigError  # noqa: E402
+
+
+def refused_as(adapter_block, says):
+    try:
+        NxtAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], **adapter_block}}))
+    except ConfigError as exc:
+        return says in str(exc)
+    return False
+
+
+check("a robot file that names the HTTP `url` is refused, saying to name the gate socket instead",
+      refused_as({"url": NXT}, '"gate": "host:port"'))
+check("a gate that is not host:port is refused", refused_as({"gate": NXT}, "host:port") and refused_as({"gate": "127.0.0.1"}, "host:port"))
+
+
+class Newer(socketserver.StreamRequestHandler):
+    """A gate that speaks a protocol this side does not."""
+
+    def handle(self):
+        for line in self.rfile:
+            req = json.loads(line)
+            self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": {"name": "nxt-web", "version": "9", "protocol": 99}}) + "\n").encode())
+
+
+newer = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Newer)
+newer.daemon_threads = True
+threading.Thread(target=newer.serve_forever, daemon=True).start()
+try:
+    NxtAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "gate": f"127.0.0.1:{newer.server_address[1]}"}})).rpc("gate.who")
+    said = None
+except ProtocolError as exc:
+    said = str(exc)
+check("a gate that speaks a newer protocol is refused at hello, both numbers named", said is not None and "99" in said and "speaks gate protocol" in said, said)
+newer.shutdown()
+newer.server_close()
+
 mc = MissionControl([RobotConfig(FILE)], state_dir=tmp / "state")
 srv = serve(mc, "127.0.0.1", 0)
 BASE = f"http://127.0.0.1:{srv.server_address[1]}/api/v1"

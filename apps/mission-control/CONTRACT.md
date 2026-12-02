@@ -83,9 +83,9 @@ logged and on the event stream.
 ### The lock
 
 The exclusive control lock of RFC-0014 §3.3.3 and RFC-0017 is the gate of `robotgate` in front
-of every robot. HTTP has no connection to tie a lease to, so a lease is tied to a **session**: a
-random id that `acquire` returns and the holder sends with each drive, as nxt-web's `/api/lock`
-does. The robot's `lock` field is the gate's `who`: `{protocol, holder, since, lease_id,
+of every robot. Mission Control's HTTP API has no connection to tie a lease to, so a lease is tied
+to a **session**: a random id that `acquire` returns and the holder sends with each drive. The
+robot's `lock` field is the gate's `who`: `{protocol, holder, since, lease_id,
 expires_in_s}`, or `{protocol, holder: null, lease_id}`. Mission Control keeps no second copy.
 
 | Call | Meaning |
@@ -672,22 +672,40 @@ Anomalies from a run). The runner records the three as `not_enforced` in its own
 
 ## The NXT
 
-`adapter {"type": "nxt-web", "url": "http://127.0.0.1:8000", "full_speed_mps", "full_turn_rps"}`
+`adapter {"type": "nxt-web", "gate": "127.0.0.1:8001", "full_speed_mps", "full_turn_rps"}`
 (`robots.nxt/nxt-1.json`) is the NXT behind `nxt-web`, which is the only process on the brick's
-link,
-so nxt-web is the robot's gate (RFC-0017): its lock, its STOP and its takeover list
+link, so nxt-web is the robot's gate (RFC-0017): its lock, its STOP and its takeover list
 (`--takeover-names`) are the robot's, and the file's `control.takeover` and `control.lease_s` do not
-apply to it. Mission Control is a client: `POST /robots/{id}/lock` takes nxt-web's lock in the
-client's name and returns the session of this API; drive is `/api/drive` with nxt-web's session,
-STOP
-is `/api/stop`, who holds the lock is `/api/lock`, polled at the state rate (a lease that ended at
-nxt-web, by its own page's STOP, expiry or takeover, ends the API's session with nxt-web's reason).
-`vx` and `vyaw` become the tracks in percent: both tracks at 100 is `full_speed_mps`, the tracks 50
-apart each way is `full_turn_rps`. Those two are the factsheet's `maximumSpeed` and
-`maximumAngularSpeed` when the file has them; the NXT's speeds are not measured, so its factsheet
-has none and the file sets the two as assumed values (0.3 and 1.5). The state has `mode`, `velocity`
-(computed from the tracks), `tracks {left, right}`, `link`, `battery_mv`
-and no `pose`; `battery_pct` is null (the voltage to percent curve of the cells is not known).
+apply to it.
+
+**The link is JSON-RPC 2.0 in the gate protocol** (RFC-0033 gap 4), newline-delimited over TCP, to
+nxt-web's gate socket (`--gate-host`, default `127.0.0.1`, and `--gate-port`, default nxt-web's HTTP
+port plus one). Its HTTP API stays for nxt-web's own page; Mission Control no longer calls it. Both
+transports front the one lock in nxt-web, so a lease taken on either is seen on the other. `gate` is
+that socket's `host:port`; the registered NXT's address is the installation's
+`robots.<robot>.connections.nxt-gate`. The `url` this block used to take is refused with a message
+naming `gate`, and an installation that names only `connections.nxt-web` is refused naming
+`connections.nxt-gate`: the gate port is not derived from the page's, which would be a guess.
+Mission Control sends `hello {client}` first and checks the answered `protocol` with
+`robotgate.check_protocol`; a gate of another protocol is refused.
+
+Mission Control is a client of that socket. `POST /robots/{id}/lock` is `gate.acquire` (or
+`gate.takeover`) on a connection of its own for that API client, and the lease lives and ends with
+the connection (RFC-0017 §3.4); drive is `robot.move` with the two tracks in percent, STOP is
+`robot.stop` (never refused; `{ok, confirmed, errors}`), and who holds the lock is `gate.who`,
+polled at the state rate (a lease that ended at nxt-web, by its own page's STOP, expiry or takeover,
+ends the API's session with nxt-web's reason; a connection that closed ends it as `disconnected`).
+A refusal is the error `-32000` with `data {gate: <code>, protocol}`, the codes of the gate. State,
+health, the recording a drive session leaves and the facts are `robot.state`, `robot.health`,
+`robot.record.start`, `robot.record.stop` and `robot.diagnostics`, which need no lease. The methods
+are listed in `apps/nxt-web/README.md`.
+
+`vx` and `vyaw` become the tracks in percent here, not at nxt-web: both tracks at 100 is
+`full_speed_mps`, the tracks 50 apart each way is `full_turn_rps`. Those two are the factsheet's
+`maximumSpeed` and `maximumAngularSpeed` when the file has them; the NXT's speeds are not measured,
+so its factsheet has none and the file sets the two as assumed values (0.3 and 1.5). The state has
+`mode`, `velocity` (computed from the tracks), `tracks {left, right}`, `link`, `battery_mv` and no
+`pose`; `battery_pct` is null (the voltage to percent curve of the cells is not known).
 The NXT has no navigator, so a goal for it is a run in the state `refused` ("this robot has no
 navigator"), and it has no map or recogniser. It is reached through nxt-web only, never through a
 device; nxt-web offline is the robot offline, and STOP is then accepted and not confirmed.

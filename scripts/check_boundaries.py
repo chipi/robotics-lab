@@ -53,7 +53,7 @@ ALLOWED = {
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},
     "observatory": {"runfile"},
     "mission_control": {"robotgate", "runfile", "missions"},
-    "nxt_lab": {"runfile"},
+    "nxt_lab": {"runfile", "robotgate"},
     "duck_nav": {"runfile", "robotgate", "worldmodel"},
     "duck_lab": {"runfile", "robotgate", "worldmodel", "simhost", "labrunner", "duck_nav"},
 }

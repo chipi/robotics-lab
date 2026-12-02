@@ -89,12 +89,14 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "nxt-python" },
+    { name = "robotgate" },
     { name = "runfile" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "nxt-python", specifier = ">=3.5.1" },
+    { name = "robotgate", editable = "../../libs/gate" },
     { name = "runfile", editable = "../../libs/runfile" },
 ]
 
@@ -133,6 +135,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/00/6b/ce3727395e52b7b76
 wheels = [
     { url = "https://files.pythonhosted.org/packages/28/b8/27e6312e86408a44fe16bd28ee12dd98608b39f7e7e57884a24e8f29b573/pyusb-1.3.1-py3-none-any.whl", hash = "sha256:bf9b754557af4717fe80c2b07cc2b923a9151f5c08d17bdb5345dac09d6a0430", size = 58465, upload-time = "2025-01-08T23:45:00.029Z" },
 ]
+
+[[package]]
+name = "robotgate"
+version = "0.1.0"
+source = { editable = "../../libs/gate" }
 
 [[package]]
 name = "runfile"

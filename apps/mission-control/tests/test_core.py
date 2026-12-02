@@ -4,6 +4,7 @@ sites' objects, the event stream, the rates. The gate of RFC-0017 stands in fron
 drives it all, except the one test of a hung robot, which needs real threads.
 Run: cd apps/mission-control && uv run python tests/test_core.py"""
 
+import json
 import math
 import tempfile
 import threading
@@ -370,41 +371,64 @@ rt.gate.open = real_open
 check("STOP when the gate's protocol is not ours: accepted, confirmed False, no exception",
       isinstance(res, dict) and res["confirmed"] is False, res)
 
-# the NXT's gate: nxt-web answers 409 to /api/stop when the brick does not (not connected, a link error); STOP is still taken
-import http.server  # noqa: E402
-from mission_control.nxt import NxtGate  # noqa: E402
+# the NXT's gate: nxt-web's gate socket answers robot.stop {ok, confirmed, errors}; STOP is still taken when the brick does not answer
+import socketserver  # noqa: E402
+from mission_control.nxt import NxtGate, _NxtWire  # noqa: E402
 from mission_control.robots import Link  # noqa: E402
+from robotgate import PROTOCOL  # noqa: E402
+from runfile.jsonrpc import answer as rpc_answer  # noqa: E402
+
+STOP_REPLY = {"ok": True, "confirmed": True, "errors": []}
 
 
-class StopHandler(http.server.BaseHTTPRequestHandler):
-    status, body = 200, b'{"ok": true}'
-
-    def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        self.send_response(StopHandler.status)
-        self.send_header("Content-Length", str(len(StopHandler.body)))
-        self.end_headers()
-        self.wfile.write(StopHandler.body)
-
-    def log_message(self, *a):
-        pass
+def fake_nxt_web(method, params):
+    if method == "hello":
+        return {"name": "nxt-web", "version": "test", "protocol": PROTOCOL}
+    if method == "robot.stop":
+        return STOP_REPLY
+    raise ApiError(404, "unknown_method", method)
 
 
-nxt_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StopHandler)
+class StopHandler(socketserver.StreamRequestHandler):
+    def handle(self):
+        for line in self.rfile:
+            self.wfile.write((json.dumps(rpc_answer(line, fake_nxt_web)) + "\n").encode())
+
+
+nxt_srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), StopHandler)
+nxt_srv.daemon_threads = True
 threading.Thread(target=nxt_srv.serve_forever, daemon=True).start()
-ng = NxtGate(f"http://127.0.0.1:{nxt_srv.server_address[1]}", Link(lambda m, p: {}, clock), None)
+nxt_addr = ("127.0.0.1", nxt_srv.server_address[1])
+
+
+class NxtStub:
+    """What NxtGate asks of its adapter for a STOP: a new wire to nxt-web's gate."""
+
+    def connect(self, client):
+        return _NxtWire(nxt_addr, client)
+
+
+ng = NxtGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
 ncid = ng.open("page")
 reply = ng.handle(ncid, "robot.stop", {})
-check("NXT: nxt-web answered /api/stop: confirmed", reply.get("ok") is True and reply.get("confirmed") is True, reply)
-StopHandler.status, StopHandler.body = 409, b'{"ok": false, "error": "RuntimeError: not connected"}'
+check("NXT: nxt-web's gate answered robot.stop: confirmed", reply.get("ok") is True and reply.get("confirmed") is True, reply)
+STOP_REPLY = {"ok": True, "confirmed": False, "errors": ["RuntimeError: not connected"]}
 try:
     reply = ng.handle(ncid, "robot.stop", {})
 except Exception as exc:                   # noqa: BLE001
     reply = exc
-check("NXT: nxt-web took the STOP but the brick did not answer (409): accepted, not confirmed, the reason said, no exception",
+check("NXT: nxt-web took the STOP but the brick did not answer: accepted, not confirmed, the reason said, no exception",
       isinstance(reply, dict) and reply.get("ok") is True and reply.get("confirmed") is False and "not connected" in str(reply.get("errors")), reply)
 nxt_srv.shutdown()
 nxt_srv.server_close()
+try:
+    reply = NxtGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
+    ncid2 = reply.open("page")
+    reply = reply.handle(ncid2, "robot.stop", {})
+except ConnectionError as exc:
+    reply = exc
+check("NXT: nxt-web's gate not answering at all: STOP raises the connection error for the runtime to report unconfirmed",
+      isinstance(reply, ConnectionError), reply)
 
 # --- sites, objects and the object goals -------------------------------------------------------------
 mc, clock = boot()

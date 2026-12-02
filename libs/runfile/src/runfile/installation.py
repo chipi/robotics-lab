@@ -10,8 +10,9 @@ machine keeps its runs, its state and its services, and, per robot it runs, wher
                          "registration": "/work/robotics-lab/main/robots/duck/registration.json", "variant": "sim"}}}
 
 A robot whose software runs beside a connector over its own link (the NXT behind nxt-web) also names `placement` (where this machine
-runs it: one of its registration's `placements`) and `connections`, the address of each connector ("nxt-web": a URL), so Mission
-Control never assumes a localhost; a sensor in the robot's profile names the connection it comes from.
+runs it: one of its registration's `placements`) and `connections`, the address of each connector ("nxt-web": its HTTP URL, for its
+own page; "nxt-gate": host:port of its gate socket, where Mission Control reaches it, RFC-0033 gap 4), so Mission Control never
+assumes a localhost; a sensor in the robot's profile names the connection it comes from.
 
 `telemetry` (absent: off) names the `environment` and the OTLP/HTTP URL of each signal; `runs.archive_after_days` (default 30) is
 `observatory archive`'s age (docs/wip/TELEMETRY-RETENTION-DESIGN.md).
@@ -40,6 +41,7 @@ RUNS_KEYS = {"archive_after_days"}
 ARCHIVE_AFTER_DAYS = 30
 METRICS_INTERVAL_S = 15
 ROBOT_KEYS = {"navigator", "gate", "profile", "registration", "variant", "placement", "connections"}
+SOCKET_CONNECTIONS = {"nxt-gate"}     # connections whose address is host:port (a JSON-RPC socket), not an http(s) URL
 
 
 class InstallationError(ValueError):
@@ -64,7 +66,7 @@ class Robot:
     registration: Path | None = None      # the robot's registration file (runfile.registry); None: its package's entry point
     variant: str | None = None            # the profile variant this machine runs it in (sim, real); None: sim with a truth, else real
     placement: str | None = None          # where this machine runs the robot's software (one of its registration's placements)
-    connections: dict = field(default_factory=dict)   # connection name -> URL of the robot's connector here (nxt-web); sensors name theirs
+    connections: dict = field(default_factory=dict)   # connection name -> address of the robot's connector here (nxt-web: a URL; nxt-gate: host:port)
 
 
 @dataclass(frozen=True)
@@ -148,7 +150,11 @@ def parse(d, source: Path) -> Installation:
         if not isinstance(conns, dict):
             raise bad(f"robots.{name}.connections must be an object of connection name: URL")
         for cname, url in conns.items():
-            if not (isinstance(url, str) and url.startswith(("http://", "https://"))):
+            if cname in SOCKET_CONNECTIONS:
+                host, _, port = url.rpartition(":") if isinstance(url, str) else ("", "", "")
+                if not (host and "/" not in host and port.isdigit()):
+                    raise bad(f"robots.{name}.connections.{cname} must be host:port, not {url!r}")
+            elif not (isinstance(url, str) and url.startswith(("http://", "https://"))):
                 raise bad(f"robots.{name}.connections.{cname} must be an http(s) URL, not {url!r}")
         robots[name] = Robot(name, nav, _path(gate) if gate else None, _path(prof) if prof else None,
                              _path(reg) if reg else None, variant, placement, dict(conns))
