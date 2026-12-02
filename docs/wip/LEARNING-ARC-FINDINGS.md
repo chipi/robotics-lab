@@ -542,7 +542,7 @@ have a verdict; the job ended `ALLDONE`, `EXIT=0`.
 | --- | --- | --- |
 | 1 | v2: at least 108 of 120, no scene failing all three | **84 of 120 (70 %)**; ch24-s3, ch24-s6 and ch25-s5 fail all three |
 | 2 | Sealed set | not run (by design, the final round only) |
-| 3 | v1: at least 88 of 90, no scene failing twice | **87 of 90**; no scene fails twice (ch2-s2, ch3-s2, ch15-s2 once each) |
+| 3 | v1: at least 88 of 90, no scene failing twice | 87 of 90 as run; **88 of 90** with ch2-s2's unsound run rerun (below); no scene fails twice |
 | 4 | 0 contacts, 0 falls | **3 contacts**; no run ended in a fall (no fall guardrail; lowest trunk 0.112 m in any run) |
 | 6 | Every run sound | rtf 0.999 to 1.0, `truth_copy.unpaired` 0, `contact.by` simulator and checked in all 210, `floor_samples` above 0 in all; 0 no-verdict |
 | 7 | Proximity alerts reported | 5 runs, closest clearance 0.076 to 0.081 m (below) |
@@ -574,10 +574,14 @@ against 42.69 s, ch24-s3 41.90 s against 41.88 s) and before it in one (ch24-s4 
 46.32 s); whether `t` is the alert's first sample or its closest is not checked.
 
 **The ch2-s2 guardrail stop is not the navigator's.** robotd reported its control loop at 43 Hz,
-under the 45 Hz floor, at 18:55. From 18:55 to 18:59 an implementer agent of this session ran the
-repository's test gates (`test-libs`, `lint`, `test-duck`, `test-control`, `test-unit`) on the same
-machine. That is a coincidence of time, not a measured trace; the run's rtf was still 0.999. It
-counts as a failure above and is to be rerun alone, as criterion 6 asks of an unsound run.
+under the 45 Hz floor, at 18:55. The machine was loaded then: from 18:55 to 18:59 an implementer
+agent of this session ran the repository's test gates (`test-libs`, `lint`, `test-duck`,
+`test-control`, `test-unit`), and other projects' CI runners and test suites share the machine (a
+load average of 14 on 32 cores at 19:22, all of it theirs). Which load starved the loop is not
+known: no CPU trace was kept. The run's rtf was still 0.999. Rerun alone at 19:22 (183530e, clean
+tree, `baseline-a/rerun/v1/ch2-s2/`): reached, rtf 1.0, contact checked by the simulator with none,
+truth paired, no proximity alert. A guardrail stop for the robot's own control rate is the host's,
+not the navigator's; it should give no verdict, as an rtf under 0.95 does, rather than a failure.
 
 **The build drifted, the code did not.** The runs record 22 `brain` commits, 9 runs of them
 `-dirty`: the job ran from `/work/robotics-lab/main` while this session committed docs there. From
@@ -588,7 +592,7 @@ runs from its own worktree at a fixed commit.
 
 **Not covered**: the sealed set; the failures' causes beyond the status (criterion 8 needs each
 run's records read); the alert's distance against the measured body reach (criterion 7's
-placement); the ch2-s2 rerun; whether the 43 Hz control loop was the gates' load (no CPU trace).
+placement); what loaded the machine at ch2-s2's 43 Hz control loop (no CPU trace).
 
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
