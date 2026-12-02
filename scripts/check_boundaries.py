@@ -22,6 +22,12 @@ The duck's body server connection, `simhost.truth.Body`, is the duck kind's read
 importing it (`from simhost.truth import Body`) or naming it (`simhost.truth.Body`, `truth.Body`) is a failure; `simhost.truth_reader(host)`
 gives the host kind's reader. No file is exempt: the duck's probes ask for the reader too.
 
+Calling `.as_json()` outside simhost is a failure too: it hands over the host's whole file, every kind field at once.
+
+It is a lint for honest code, not a wall. It does not catch `getattr` with a variable attribute
+name, `vars(host)`, `operator.attrgetter`, `dataclasses.asdict`, `.as_json` reached by `getattr` or kept as a bound method, nor reading the
+host file's JSON directly, and it does not scan scripts/ (no project there).
+
 What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
 trick, an import in a file outside a project's folders. It reads imports, not behaviour.
 
@@ -175,6 +181,13 @@ def kind_field_reads(tree: ast.AST, fields=KIND_FIELDS):
             yield node.lineno, node.args[1].value
 
 
+def host_json_calls(tree: ast.AST):
+    """(line) of every `.as_json()` call: a host's whole file as a dict, every kind field at once (only the hosts have the method)."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "as_json":
+            yield node.lineno
+
+
 def body_uses(tree: ast.AST):
     """(line) of every `from simhost.truth import Body`, and every `simhost.truth.Body` or `truth.Body` named."""
     for node in ast.walk(tree):
@@ -216,6 +229,9 @@ def check(root: Path) -> list:
                 for line, field in kind_field_reads(tree, fields):
                     problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout, "
                                     f"socket; RFC-0028 rule 1)")
+                for line in host_json_calls(tree):
+                    problems.append(f"{rel}:{line}: calls .as_json(), a host's whole file with every kind's field in it: ask simhost for what you need "
+                                    f"(RFC-0028 rule 1)")
                 for line in body_uses(tree):
                     problems.append(f"{rel}:{line}: uses simhost.truth.Body, the duck kind's truth reader: ask simhost.truth_reader(host) (RFC-0028 rule 3)")
             seen = set()

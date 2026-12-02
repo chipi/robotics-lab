@@ -211,6 +211,14 @@ got = run(lambda r: (project(r, "robots/duck", "duck_lab", {}), probe(r, "def f(
 check("the duck's probes read the duck's sockets (RFC-0028 rule 5), and only those: any other field of a host is still simhost's",
       len(got) == 1 and "probes/p.py:2" in got[0] and "truth_port" in got[0], got)
 
+# a host's whole file as a dict hands every kind field over at once: outside simhost, calling .as_json() fails
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"contact.py": "def f(host):\n    return host.as_json()['truth_port']\n",
+                                                             "tests/t.py": "def h(host):\n    return host.as_json()\n"}),
+                     project(r, "libs/simhost", "simhost", {"cli.py": "def s(host):\n    return host.as_json()\n",
+                                                            "tests/t.py": "def h(host):\n    return host.as_json()\n"})))
+check("must fail: calling .as_json() on a host outside simhost fails in source and in tests; inside simhost it passes",
+      len(got) == 2 and any("contact.py:2" in g and "as_json" in g for g in got) and any("libs/runner/tests/t.py:2" in g for g in got), got)
+
 # the duck's body server connection is the duck kind's reader (RFC-0028 rule 3): outside simhost, importing or naming Body fails; the reader function passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "from simhost.truth import Body\n",
                                                              "walk.py": "import simhost\ndef f(h):\n    return simhost.truth.Body(1)\n",
