@@ -1,7 +1,8 @@
 # RFC-0028: The host kind contract, everything the runner asks of a simulator
 
-**Status:** Proposed, 2026-12-02. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md),
-which the operator accepted to build now, before its code. The number was reserved by
+**Status:** Accepted (the operator, 2026-12-02): steps 1 to 6 are built on branch `seams`, to
+merge when baseline-a ends; open questions 1, 2 and 4 as recommended, and question 3 answered in
+step 2. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The number was reserved by
 [NXT-D0](../wip/NXT-D0.md) §1.
 **Date:** 2026-12-02
 **Builds on:** [ADR-0027](../adr/ADR-0027-simulator-first.md) decision 1 (a simulator is a host
@@ -93,7 +94,7 @@ Each step comes with its tests first, on branch `seams`.
 - **Keep contact in the runner, with a branch per kind.** This is what exists. A third kind
   adds a third branch.
 
-## 6. Open questions
+## 6. Open questions (answered 2026-12-02: 1, 2 and 4 as recommended; 3 in step 2)
 
 1. Does `world` take the `Scene` or the `scene.json` path? Recommended: the `Scene`, validated
    and versioned (`scene_version`, RFC-0033 gap 3), and an output folder.

@@ -1,7 +1,7 @@
 # The decision inventory
 
 Every decision the RFCs made, one row each: 255 rows from 29 RFCs, extracted on 2026-11-30
-(RFC-0033's added on 2026-12-02).
+(RFC-0033's and RFC-0028's added on 2026-12-02).
 An RFC is a long read and carries several decisions; this is the list of them, with where each
 is recorded as an architecture decision, whether it is built, and whether a later RFC changed it.
 
@@ -425,6 +425,24 @@ status: Accepted
 | 40 | A learned plugin declares its layer and its robot, and a mismatch is refused; a model without a declaration loads when its sidecar supplies one | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
 | 41 | The navigator's `hello` reports the layers, and Mission Control shows each robot's layers, providers, health and hand-over shares | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
 | 42 | The words layer, plugin, provider replace slot and module | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
+
+## RFC-0028
+
+[The RFC](../rfc/RFC-0028-host-kind-contract.md) · [its rows in full](inventory/RFC-0028.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The host kind answers everything the runner asks of a simulator | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
+| 2 | Nothing outside simhost reads a kind's fields, and a boundary check enforces it | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 3 | A contact source says what it is: its name and its time resolution go into the result | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | Partial | - |
+| 4 | The simulated camera reads the pose from the kind's truth, not the duck's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 5 | A test-only third kind exercises the contract in the runner's tests | - | - | No | - |
+| 6 | The duck's probes may use the duck's kind directly | - | - | n/a | - |
+| 7 | The kind's world writer takes the validated, versioned Scene and an output folder | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 8 | A kind gives physics-step contacts before its runs count toward a milestone | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | No | - |
+| 9 | Gazebo's reset and its clock epoch are designed in the Gazebo kind's own step | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |
+| 10 | Gazebo is not made to look like Pollen's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |
 
 ## RFC-0030
 
