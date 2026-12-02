@@ -30,6 +30,8 @@ from duck_lab.nav.explore_run import ENDS
 from duck_lab.nav.run import NAV_FIXES, Navigator, nav_fixes
 from duck_lab.nav.runlog import RunLog
 from duck_lab.robot import SITES
+from runfile import jsonrpc
+from runfile.jsonrpc import UnknownMethod
 from runfile.navcontract import ENDS as GOAL_ENDS
 from worldmodel.objects import load_kinds
 from worldmodel.site import Site
@@ -72,7 +74,7 @@ class Payload:
 
     def call(self, method: str, p: dict):
         if method not in self.METHODS:
-            raise KeyError(f"no method {method!r}")
+            raise UnknownMethod(method)
         return getattr(self, self.METHODS[method])(p)
 
     def _hello(self, _p: dict) -> dict:
@@ -225,14 +227,7 @@ class Payload:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         for line in self.rfile:
-            try:
-                req = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            try:
-                out = {"jsonrpc": "2.0", "id": req.get("id"), "result": self.server.payload.call(req.get("method"), req.get("params") or {})}
-            except Exception as e:      # noqa: BLE001 - every error is the caller's answer
-                out = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32000, "message": f"{type(e).__name__}: {e}"}}
+            out = jsonrpc.answer(line, self.server.payload.call)
             self.wfile.write((json.dumps(out) + "\n").encode())
             self.wfile.flush()
             if self.server.payload.stopped.is_set():

@@ -13,10 +13,11 @@ from pathlib import Path
 
 from labrunner import geometry
 from labrunner.geometry import footprint_distance, obstacles
+from runfile.navcontract import TRUTH_GUARDRAILS
 from runfile.scenefile import Scene
 from worldmodel.site import inside
 
-TRUTH = ("contact", "fall", "drop_clearance", "no_go_area")         # by the truth (no_go_area: the robot inside it)
+TRUTH = TRUTH_GUARDRAILS
 GUARD_M = 0.05
 
 

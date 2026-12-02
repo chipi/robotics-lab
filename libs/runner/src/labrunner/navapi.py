@@ -48,7 +48,7 @@ from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, con
 from labrunner.rpc import Rpc
 from labrunner.guard import TRUTH, TruthGuard
 from runfile import build as runbuild
-from runfile import keys, registry, scenefile
+from runfile import jsonrpc, keys, registry, scenefile
 from runfile.catalog import default_data
 from runfile.navcontract import CALIBRATION_ENDS, ContractError, ENDS, check_hello, check_state, speaks
 from runfile.truthcopy import TruthCopy, TruthLog
@@ -388,11 +388,7 @@ class NavRunner:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         for line in self.rfile:
-            try:
-                req = json.loads(line)
-                reply = {"jsonrpc": "2.0", "id": req.get("id"), "result": self.server.runner.call(req["method"], req.get("params") or {})}
-            except Exception as exc:                                # noqa: BLE001 - every error is the caller's answer
-                reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": f"{type(exc).__name__}: {exc}"}}
+            reply = jsonrpc.answer(line, self.server.runner.call)
             try:
                 self.wfile.write((json.dumps(reply) + "\n").encode())
                 self.wfile.flush()

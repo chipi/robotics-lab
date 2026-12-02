@@ -19,6 +19,13 @@ SUCCESS = ("reached", "done")
 # the ends a stop asked from outside gives (goal.break, goal.cancel); a navigator's stop event is named by them
 STOPS = ("stopped_by_guardrail", "cancelled")
 
+# The goal kinds a navigator may take (`hello` names the ones it does) and the guardrails a goal may name: one list each for the
+# runner, the navigators and Mission Control (missions keeps its own copies, standard library only; a test holds them equal).
+GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
+GUARDRAILS = ("contact", "fall", "stuck", "time_limit", "max_speed", "drop_clearance", "no_go_area")
+# the ones judged by the truth, the runner's referee (no_go_area: the robot inside it)
+TRUTH_GUARDRAILS = ("contact", "fall", "drop_clearance", "no_go_area")
+
 GOAL_METHODS = ("hello", "goal.start", "goal.status", "goal.cancel", "goal.break")
 # what each kind of navigator answers besides the goal methods, and nothing else
 PAYLOAD_METHODS = GOAL_METHODS + ("localise", "stop")

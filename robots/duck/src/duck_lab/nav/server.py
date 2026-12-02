@@ -60,13 +60,14 @@ from duck_lab.nav.camera import CameraClient
 from duck_lab.nav.run import Navigator, decision
 from duck_lab.nav.runlog import RunLog
 from duck_lab.profile import load as load_profile
-from runfile.navcontract import CALIBRATION_METHODS, ENDS, HARNESS_ANOMALIES
+from runfile import jsonrpc
+from runfile.jsonrpc import UnknownMethod
+from runfile.navcontract import CALIBRATION_METHODS, ENDS, GOAL_KINDS, HARNESS_ANOMALIES
 from worldmodel.objects import load_kinds
 from worldmodel.semantic_map import CONFIRM_N, SemanticMap
 from worldmodel.site import Area, inside
 
 NAME, VERSION = "duck-nav-server", "0.2.0"
-GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
 
 
 def bad_start_pose(spec: dict) -> str | None:
@@ -695,21 +696,10 @@ class NavServer:
             return {"ok": True, "procedure": procedure, "params": params}
 
 
-class UnknownMethod(KeyError):
-    """The one KeyError that means "no such method"; any other KeyError in a handler is a bug and an internal error."""
-
-
 class Handler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         for line in self.rfile:
-            try:
-                req = json.loads(line)
-                result = self.server.nav.call(req["method"], req.get("params") or {})
-                reply = {"jsonrpc": "2.0", "id": req.get("id"), "result": result}
-            except UnknownMethod as exc:
-                reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32601, "message": f"no method {exc}"}}
-            except Exception as exc:                                # noqa: BLE001
-                reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": f"{type(exc).__name__}: {exc}"}}
+            reply = jsonrpc.answer(line, self.server.nav.call)
             try:
                 self.wfile.write((json.dumps(reply) + "\n").encode())
                 self.wfile.flush()

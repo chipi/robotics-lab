@@ -31,12 +31,13 @@ import math
 import threading
 import time
 
+from runfile.navcontract import GUARDRAILS
 from worldmodel.site import inside
 
 WATCH_S = 0.05
 KEEPOUT_SPACING_M = 0.05
 NAVIGATOR = ("stuck", "time_limit", "no_go_area", "max_speed")      # the navigator checks (no_go_area: in its planner)
-SUPPORTED = ("contact", "fall", "drop_clearance", "stuck", "time_limit", "no_go_area", "max_speed")
+SUPPORTED = GUARDRAILS
 ROBOT_SIDE = ("fall", "contact", "drop_clearance")      # the truth ones the robot's own sensors stand in for, in the order checked
 MAPD_BREAKS = {"bumped": "contact", "carried": "contact", "fell": "fall"}      # mapd's `lost` reasons (RFC-0002 §3.6) that are a guardrail
 

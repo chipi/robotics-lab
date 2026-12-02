@@ -132,7 +132,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 def rpc(method):
     with socket.create_connection(("127.0.0.1", srv.server_address[1]), timeout=5) as s:
         s.sendall((json.dumps({"id": 1, "method": method, "params": {}}) + "\n").encode())
-        return json.loads(s.makefile("r").readline())["error"]
+        return json.loads(s.makefile("r").readline())
 
 
 real_start = nav.start
@@ -140,6 +140,9 @@ nav.start = lambda p: {}["missing"]
 inside, unknown = rpc("goal.start"), rpc("no.such.method")
 nav.start = real_start
 srv.shutdown()
+check("must fail: both error replies carry the request's id (the runner's client waits for its own id, RFC-0033 §3)",
+      inside.get("id") == 1 and unknown.get("id") == 1, (inside.get("id"), unknown.get("id")))
+inside, unknown = inside["error"], unknown["error"]
 check("an unknown method is -32601 no method", unknown["code"] == -32601 and "no.such.method" in unknown["message"], unknown)
 check("a KeyError raised inside a handler is -32603, reported as KeyError, not as a missing method",
       inside["code"] == -32603 and "KeyError" in inside["message"] and "no method" not in inside["message"], inside)

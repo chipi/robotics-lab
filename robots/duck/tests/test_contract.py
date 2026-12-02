@@ -504,6 +504,16 @@ for state in ("aborted", "", None, "reaching"):
     check(f"state {state!r} is not the contract's", refused)
 check("every end of the contract is a state", all(check_state(s) == s for s in ENDS))
 
+# --- one vocabulary (RFC-0033 §4): what the duck's navigators take and check is named by the contract ---
+from duck_lab.nav import guardrails as guardrails_mod  # noqa: E402
+from runfile.navcontract import GOAL_KINDS, GUARDRAILS  # noqa: E402
+
+check("the payload's goal kinds are contract kinds", set(payload_mod.KINDS) <= set(GOAL_KINDS), payload_mod.KINDS)
+check("the navigator API's goal kinds are the contract's", server_mod.GOAL_KINDS == GOAL_KINDS, server_mod.GOAL_KINDS)
+check("the guardrails the navigator and the robot's sensors check are contract guardrails",
+      set(guardrails_mod.NAVIGATOR) | set(guardrails_mod.ROBOT_SIDE) | set(guardrails_mod.MAPD_BREAKS.values()) <= set(GUARDRAILS),
+      (guardrails_mod.NAVIGATOR, guardrails_mod.ROBOT_SIDE))
+
 print()
 print("CONTRACT", "FAIL " + ", ".join(failures) if failures else "PASS")
 raise SystemExit(1 if failures else 0)

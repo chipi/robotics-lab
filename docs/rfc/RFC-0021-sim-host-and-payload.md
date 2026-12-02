@@ -281,9 +281,10 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
    apartment exploration that finds objects through the camera's socket; `make sim-duck`, every
    scenario, including the drop clearance and contact stops, through the runner.
 
-   *Done 2026-11-21:* `duck_lab/camera_server.py` and `nav/camera.py` (the host file's `camera`
-   socket), `duck_lab/nav_runner.py` (`duck-nav-server`), the navigator API given only sockets
-   (`goal.break`, `no_camera`), `guardrails.TruthGuard`, `duck-explore` through `runner.Remote`.
+   *Done 2026-11-21:* `duck_lab/camera_server.py` (now `labrunner/camera.py`, RFC-0022) and
+   `nav/camera.py` (the host file's `camera` socket), `duck_lab/nav_runner.py` (`duck-nav-server`),
+   the navigator API given only sockets (`goal.break`, `no_camera`), `guardrails.TruthGuard`,
+   `duck-explore` through `runner.Remote`.
    - A 5-minute exploration through the runner, `--inventory`: 18 objects in 4 rooms, 598
      sightings from 598 looks the camera served (120 a minute, its period), no camera failure; the
      payload held 0 connections to the truth's port in 150 checks; the official run 3063 of 3063

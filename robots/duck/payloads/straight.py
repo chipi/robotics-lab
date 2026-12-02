@@ -19,7 +19,7 @@ import time
 import uuid
 from pathlib import Path
 
-from runfile import keys
+from runfile import jsonrpc, keys
 from runfile.mcapio import Recorder, new_run
 from runfile.navcontract import CONTRACT
 
@@ -151,7 +151,7 @@ class Straight:
 
     def call(self, method: str, p: dict):
         if method not in self.METHODS:
-            raise KeyError(f"no method {method!r}")
+            raise jsonrpc.UnknownMethod(method)
         if method == "hello":
             return {"name": "straight", "version": "0.2.0", "contract": CONTRACT, "kinds": ["point"], "camera": False,
                     "scale": 1.0}
@@ -200,11 +200,7 @@ class Straight:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         for line in self.rfile:
-            req = json.loads(line)
-            try:
-                out = {"jsonrpc": "2.0", "id": req.get("id"), "result": self.server.nav.call(req.get("method"), req.get("params") or {})}
-            except Exception as e:      # noqa: BLE001
-                out = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32000, "message": f"{type(e).__name__}: {e}"}}
+            out = jsonrpc.answer(line, self.server.nav.call)
             self.wfile.write((json.dumps(out) + "\n").encode())
             self.wfile.flush()
             if self.server.nav.stopped.is_set():

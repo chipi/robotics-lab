@@ -1,4 +1,4 @@
-"""The simulated camera as a sensor the host serves (RFC-0021 step 6, duck_lab/camera_server.py and duck_lab/nav/camera.py):
+"""The simulated camera as a sensor the host serves (RFC-0021 step 6, labrunner/camera.py and duck_lab/nav/camera.py):
 a fake body server holds the duck at a pose; the camera server reads it, the navigator's client asks over the socket and
 gets what the camera recognises, relative to the duck, and nothing of the world. The body server restarted (a reset) is
 connected again. No simulator.

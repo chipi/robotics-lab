@@ -1,6 +1,6 @@
 """The simulated camera as a sensor the host serves (RFC-0021 step 6): the runner's side, not the navigator's. It reads the
 truth itself (the host's body server) and answers on a socket with what the camera recognises, so the navigator gets what
-a real camera's detector would give it and never the truth (duck_lab.nav.sim_camera has the sensor model).
+a real camera's detector would give it and never the truth (labrunner.sim_camera has the sensor model).
 
     server = CameraServer(host, path).start()     # ...; server.stop()
 
@@ -21,6 +21,7 @@ from pathlib import Path
 
 from labrunner.sim_camera import SimCamera
 from labrunner import robots
+from runfile import jsonrpc
 from simhost.truth import Body
 
 
@@ -45,7 +46,7 @@ class CameraServer:
                 found = self.camera.detect(pose)
                 self.looks += 1
             return {"wall_ns": time.time_ns(), "detections": [asdict(d) for d in found]}
-        raise KeyError(method)
+        raise jsonrpc.UnknownMethod(method)
 
     def _truth(self) -> tuple:
         """The duck's true pose; the body server connected again once when it went away (a reset restarts it)."""
@@ -85,16 +86,7 @@ class CameraServer:
         class Handler(socketserver.StreamRequestHandler):
             def handle(self) -> None:
                 for line in self.rfile:
-                    try:
-                        req = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    try:
-                        out = {"jsonrpc": "2.0", "id": req.get("id"), "result": server.call(req.get("method"), req.get("params") or {})}
-                    except KeyError as e:
-                        out = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32601, "message": f"no method {e}"}}
-                    except Exception as e:      # noqa: BLE001 - every error is the caller's answer
-                        out = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32000, "message": f"{type(e).__name__}: {e}"}}
+                    out = jsonrpc.answer(line, server.call)
                     try:
                         self.wfile.write((json.dumps(out) + "\n").encode())
                         self.wfile.flush()

@@ -1,0 +1,50 @@
+"""The lab's JSON-RPC 2.0 replies (RFC-0033 §3): one table of error codes for every socket server, one line in and one line out.
+
+A reply carries the request's id whenever the request could be read, so a client that waits for its own id (labrunner.rpc,
+duck_lab.nav.client) gets the error at once instead of waiting for its timeout. A line that is not JSON is answered with id null:
+dropping it leaves its sender waiting for ever. Standard library only: a payload, a robot and the runner all import it."""
+
+import json
+
+PARSE_ERROR = -32700        # the line is not JSON; its id cannot be read
+INVALID_REQUEST = -32600    # JSON, but not a request (not an object, or no method)
+METHOD_NOT_FOUND = -32601   # no such method on this socket
+INTERNAL_ERROR = -32603     # the method raised: a bug, or a failure it did not mean to report
+REFUSED = -32000            # the server's own refusal, its reason in data (the gate's lease codes)
+
+
+class UnknownMethod(KeyError):
+    """The one KeyError that means "no such method"; any other KeyError in a handler is a bug and an internal error."""
+
+    def __str__(self) -> str:
+        return f"no method {self.args[0]!r}" if self.args else "no method"
+
+
+def result(rid, value) -> dict:
+    return {"jsonrpc": "2.0", "id": rid, "result": value}
+
+
+def error(rid, code: int, message: str, data=None) -> dict:
+    err = {"code": code, "message": message}
+    if data is not None:
+        err["data"] = data
+    return {"jsonrpc": "2.0", "id": rid, "error": err}
+
+
+def answer(line, call) -> dict:
+    """The reply to one request line: `call(method, params)` gives the result; what it raises becomes the error."""
+    try:
+        req = json.loads(line)
+    except ValueError as exc:
+        return error(None, PARSE_ERROR, f"not JSON: {exc}")
+    if not isinstance(req, dict):
+        return error(None, INVALID_REQUEST, "a request is a JSON object")
+    rid = req.get("id")
+    if not isinstance(req.get("method"), str):
+        return error(rid, INVALID_REQUEST, "a request names its method")
+    try:
+        return result(rid, call(req["method"], req.get("params") or {}))
+    except UnknownMethod as exc:
+        return error(rid, METHOD_NOT_FOUND, str(exc))
+    except Exception as exc:                                    # noqa: BLE001 - every error is the caller's answer
+        return error(rid, INTERNAL_ERROR, f"{type(exc).__name__}: {exc}")
