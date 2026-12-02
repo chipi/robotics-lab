@@ -96,7 +96,7 @@ def main() -> None:
         if not args.no_objects:
             path = simhost.socket(host, "camera")
             camera = CameraServer(host, path).start() if path is not None else None
-        sampler = Sampler(host).start()
+        sampler = Sampler(host)      # started below, once the watcher is attached: the first sample is the guard's and the log's
         nav = Remote(host, args.out, args.scene, name, Path(data), key, truth_log, run={"kind": "exploration"}, scene_file=scene.path,
                      payload=shlex.split(args.payload) if args.payload else None, camera=camera.path if camera else None,
                      extra=extra, depth_impairment=args.depth_impairment, local_controller=local_controller)
@@ -118,6 +118,7 @@ def main() -> None:
                 nav.break_goal("truth_guard", why)
                 nav.record(event="truth_guard", why=why)
         sampler.on_sample = watch
+        sampler.start()
         pose = nav.localise()
         (args.out / "start.json").write_text(json.dumps({"map": list(pose) if pose else None, "truth": list(sampler.latest.pose),
                                                           "scale": nav.scale}))

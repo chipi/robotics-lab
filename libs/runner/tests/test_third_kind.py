@@ -288,6 +288,31 @@ try:
           row["pass"] is None and row["contact"]["by"] == "simulator" and row["contact"]["checked"] is False, row.get("contact"))
     where["touches"] = None
 
+    # ---- lab-explore on the fake kind: its truth log and its guard get every sample from the sampler's t=0, as a challenge's do
+    import simhost.truth
+    from labrunner import explore_run
+
+    class SlowRemote(remote.Remote):
+        def __init__(self, *a, **kw):
+            time.sleep(0.3)             # the runner's setup after the sampler's first sample (the real Remote's takes a few tenths)
+            super().__init__(*a, **kw)
+
+    saved = remote.Remote, simhost.truth.Sampler, sys.argv
+    remote.Remote, simhost.truth.Sampler = SlowRemote, RecordingSampler
+    RecordingSampler.seen.clear()
+    explore_out = tmp / "explore-out"
+    sys.argv = ["lab-explore", "--host", str(host_file), "--minutes", "0.1", "--out", str(explore_out), "--miniview-data", str(tmp / "explore-data"), "--no-objects",
+                "--payload", f"{sys.executable} {STAND_IN}"]
+    try:
+        explore_run.main()
+    finally:
+        remote.Remote, simhost.truth.Sampler, sys.argv = saved
+    elog = [json.loads(x) for x in (explore_out / "truth.jsonl").read_text().splitlines()]
+    check("lab-explore: the truth log starts with the sampler's first sample, whatever the runner's setup takes after it",
+          elog and elog[0]["wall_ns"] == RecordingSampler.seen[0].wall_ns, (elog[0]["wall_ns"] - RecordingSampler.seen[0].wall_ns) / 1e9 if elog else None)
+    check("lab-explore: ... and every sample the sampler took is in the log, in order, and the log ends with the run (no verdict, no checker after it)",
+          [r["wall_ns"] for r in elog] == [x.wall_ns for x in RecordingSampler.seen], (len(elog), len(RecordingSampler.seen)))
+
     # ---- a host of the kind with no truth (a real robot's host file, said by the kind): nothing reads one
     where["truth"] = False
     refusals = {}
