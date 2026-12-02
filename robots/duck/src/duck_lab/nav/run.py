@@ -36,6 +36,7 @@ from duck_lab.nav.stuck import StuckWatch
 from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, head_settled, in_the_way,
                                      look_targets)
 from duck_lab.profile import load as load_profile
+from runfile.navcontract import TICKS_VERSION
 from worldmodel.objects import Limits
 from worldmodel.relocalise import Relocaliser
 from worldmodel.semantic_map import SemanticMap
@@ -353,7 +354,7 @@ class Navigator:
         # the sensor's mounting as this run used it, so a replay applies the same (duck-replay reads it); and the whole profile it
         # ran on (phase 5 step 1): the merged numbers, the file's checksum (its identity) and where it came from, so a run explains
         # itself with no store and a replay uses what the run used, not today's file
-        self.record(event="calibration", tof=self.tof_cal, odom_scale=self.scale, odom_by_speed=self.localisation.by_speed,
+        self.record(event="calibration", ticks_version=TICKS_VERSION, tof=self.tof_cal, odom_scale=self.scale, odom_by_speed=self.localisation.by_speed,
                     pivot_vx_mps=self.locomotion.pivot_vx, depth_impairment=self.range.impairment.record(),
                     **({"local_controller": self.controller.describe()} if self.controller.ident != plugins.RULES else {}),
                     profile={"id": self.profile.id, "variant": self.profile.variant, "plugins": dict(self.profile.plugins.data),

@@ -5,6 +5,7 @@ a real camera's detector would give it and never the truth (labrunner.sim_camera
     server = CameraServer(host, path).start()     # ...; server.stop()
 
 Newline JSON-RPC 2.0 on a unix socket (the robot's sockets' framing, duck_lab.nav.client.Rpc):
+  hello         -> {name, version, contract}    contract: runfile.navcontract.CAMERA_CONTRACT
   camera.info   -> {hfov_deg, range_m, period_s}
   camera.detect -> {wall_ns, detections: [{kind, x, y, radius, z0, z1, range_m, confidence, source}]}   relative to the duck
 The navigator's side is duck_lab.nav.camera.CameraClient."""
@@ -22,6 +23,7 @@ from pathlib import Path
 from labrunner.sim_camera import SimCamera
 from labrunner import robots
 from runfile import jsonrpc
+from runfile.navcontract import CAMERA_CONTRACT
 from simhost.truth import Body
 
 
@@ -38,6 +40,8 @@ class CameraServer:
         self.looks = 0
 
     def call(self, method: str, p: dict):
+        if method == "hello":
+            return {"name": "sim-camera", "version": 1, "contract": CAMERA_CONTRACT}
         if method == "camera.info":
             return {k: self.camera.cfg[k] for k in ("hfov_deg", "range_m", "period_s")}
         if method == "camera.detect":

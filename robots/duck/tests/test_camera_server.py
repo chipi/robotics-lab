@@ -16,6 +16,7 @@ import simhost
 from labrunner.camera import CameraServer
 from duck_lab.nav.camera import CameraClient
 from labrunner.sim_camera import SimCamera
+from runfile.navcontract import CAMERA_CONTRACT
 from worldmodel.semantic_map import Detection
 
 failures = []
@@ -121,6 +122,18 @@ except RuntimeError as e:
     second = str(e)
 check("a second runner on the same host is refused the camera's socket while the first serves it (one runner per simulator)",
       second is not None and "already served" in second and host.sockets["camera"].exists(), second)
+hello = server.call("hello", {})
+check("hello: the camera socket says its contract (RFC-0033 gap 3)", hello.get("contract") == CAMERA_CONTRACT and hello.get("name"), hello)
+real_call = server.call
+server.call = lambda m, p: {**real_call(m, p), "contract": CAMERA_CONTRACT + 1} if m == "hello" else real_call(m, p)
+try:
+    CameraClient(host.sockets["camera"])
+    newer = None
+except ValueError as e:
+    newer = str(e)
+server.call = real_call
+check("must fail: a navigator refuses a camera socket of another contract, naming both", newer and f"contract {CAMERA_CONTRACT + 1}" in newer
+      and f"reads {CAMERA_CONTRACT}" in newer, newer)
 client.close()
 server.stop()
 check("stopped: the socket is gone", not host.sockets["camera"].exists())

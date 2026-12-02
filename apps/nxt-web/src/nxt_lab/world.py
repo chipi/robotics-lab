@@ -135,6 +135,7 @@ class World:
     def from_scene(cls, path, params: WorldParams | None = None, start: tuple = (0.0, 0.0, 0.0)) -> "World":
         raw = Path(path).read_bytes()
         scene = json.loads(raw)
+        scenefile.check_version(scene, str(path))
         boxes = [Box(**{k: b[k] for k in ("name", "cx", "cy", "z0", "z1", "hx", "hy")}, yaw=b.get("yaw", 0.0))
                  for b in scene["boxes"]]
         return cls(boxes, scene.get("bounds"), params, start, scene.get("id", ""), hashlib.sha256(raw).hexdigest(),

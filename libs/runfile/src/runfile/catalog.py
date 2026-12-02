@@ -19,7 +19,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-from runfile import env, installation, keys, mcapio
+from runfile import env, installation, keys, mcapio, scenefile
 from runfile.index import Index
 from runfile.store import RunData
 from runfile.validate import BrokenRun
@@ -214,6 +214,7 @@ class Catalog:
         return sc if sc.get("id") == scene_id else None
 
     def put_scene(self, scene: dict) -> Path:
+        scenefile.check_version(scene, f"scene {scene.get('id')!r}")
         p = self.data / "scenes" / scene["id"] / "scene.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(scene, separators=(",", ":")))

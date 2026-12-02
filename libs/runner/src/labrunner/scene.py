@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from labrunner.frames import compose, inverse
+from runfile.scenefile import SCENE_VERSION
 
 SLAB_M = 0.05                 # a floor slab's thickness
 TOF_RANGE_M = 4.0             # the simulated depth sensor's range (microduck_rl sim/tof.py MAX_RANGE): beyond it, "no target"
@@ -140,7 +141,7 @@ def miniview_scene(scene: Scene) -> dict:
              for b in scene.boxes]
     hazards = [{"name": f.name, "kind": "drop", "x0": f.cx - f.hx, "x1": f.cx + f.hx, "y0": f.cy - f.hy, "y1": f.cy + f.hy,
                 "yaw": f.yaw, "depth": round(-f.z1, 3)} for f in scene.drops()]
-    return {"id": scene.id, "name": scene.name, "kind": "challenge", "frame": "world", "bounds": list(scene.bounds()),
+    return {"scene_version": SCENE_VERSION, "id": scene.id, "name": scene.name, "kind": "challenge", "frame": "world", "bounds": list(scene.bounds()),
             "boxes": boxes, "hazards": hazards}
 
 

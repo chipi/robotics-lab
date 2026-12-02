@@ -10,7 +10,7 @@ end to end in run time and each has its epoch; exploration runs have one epoch f
 import json
 from pathlib import Path
 
-from runfile.navcontract import STOPS, stop_before
+from runfile.navcontract import STOPS, TICKS_VERSION, stop_before
 from runfile.se2 import compose, inverse
 from runfile.store import END_KINDS, build, verdict_of
 
@@ -100,6 +100,8 @@ class DuckLog:
         ts = r["t"]
         t = self._time(ts)
         ev = r.get("event")
+        if ev == "calibration" and r.get("ticks_version", TICKS_VERSION) != TICKS_VERSION:
+            raise ValueError(f"ticks.jsonl: ticks_version {r['ticks_version']!r}, this reader reads {TICKS_VERSION} (RFC-0033 §3.4)")
         rest = lambda *drop: {k: v for k, v in r.items() if k not in ("t", "event", *drop)}  # noqa: E731
         if r.get("goal") is not None and ev in ("plan", "plan_kept"):
             self.seg["goal"] = r["goal"]

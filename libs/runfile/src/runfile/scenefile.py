@@ -16,6 +16,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+SCENE_VERSION = 1      # RFC-0033 gap 3; a file without it is version 1 (every scene written before 2026-12-02)
 REPOSITORY = Path(__file__).resolve().parents[4] / "scenes"     # libs/runfile/src/runfile -> the repository's scenes/
 HAZARD_KINDS = ("drop",)
 FIELDS = ("id", "name", "kind", "frame", "bounds", "boxes", "hazards", "rooms")
@@ -73,8 +74,17 @@ class Scene:
 
 
 def checksum(raw: dict) -> str:
-    """A scene's identity: sha256 of its JSON with sorted keys and no spacing."""
-    return "sha256:" + hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    """A scene's identity: sha256 of its JSON with sorted keys and no spacing. The version is the file's, not the world's: a scene
+    written with it has the identity it had without it, so no recorded run reads as run on a changed scene."""
+    world = {k: v for k, v in raw.items() if k != "scene_version"}
+    return "sha256:" + hashlib.sha256(json.dumps(world, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def check_version(raw: dict, where: str) -> None:
+    """A reader of scene.json takes version 1 (or none) and refuses another, naming it."""
+    v = raw.get("scene_version", SCENE_VERSION)
+    if v != SCENE_VERSION:
+        raise SceneError(f"{where}: scene_version {v!r}, this reader reads {SCENE_VERSION}")
 
 
 def _rect(where: str, d: dict) -> tuple:
@@ -91,6 +101,7 @@ def from_dict(raw: dict, path: Path | None = None) -> Scene:
     """A scene description, checked: every field there, the bounds the right way round, each room inside them and named once, each
     hazard of a known kind (a drop with its depth)."""
     where = str(path) if path else f"scene {raw.get('id')!r}"
+    check_version(raw, where)
     missing = [k for k in FIELDS if k not in raw]
     if missing:
         raise SceneError(f"{where}: no {', '.join(missing)}")

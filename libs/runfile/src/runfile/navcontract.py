@@ -22,6 +22,9 @@ STOPS = ("stopped_by_guardrail", "cancelled")
 # The goal kinds a navigator may take (`hello` names the ones it does) and the guardrails a goal may name: one list each for the
 # runner, the navigators and Mission Control (missions keeps its own copies, standard library only; a test holds them equal).
 GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
+# the versions of the navigator's other seams (RFC-0033 §3.4, gap 3): a reader takes its major and refuses another
+CAMERA_CONTRACT = 1       # the camera socket's methods: hello, camera.info, camera.detect
+TICKS_VERSION = 1         # ticks.jsonl: its first line, the calibration event, carries it
 GUARDRAILS = ("contact", "fall", "stuck", "time_limit", "max_speed", "drop_clearance", "no_go_area")
 # the ones judged by the truth, the runner's referee (no_go_area: the robot inside it)
 TRUTH_GUARDRAILS = ("contact", "fall", "drop_clearance", "no_go_area")
