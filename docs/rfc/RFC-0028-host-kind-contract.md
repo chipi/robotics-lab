@@ -2,8 +2,8 @@
 
 **Status:** Accepted (the operator, 2026-12-02): steps 1 to 6 are to be built on branch `seams`,
 to merge when baseline-a ends; open questions 1, 2 and 4 as recommended, and question 3 answered
-by a trace (section 6). Built on `seams` so far: steps 1 to 3 (2026-12-02), with the amendments
-marked in sections 3 and 6. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The
+by a trace (section 6). Built: steps 1 to 6 (2026-12-02), merged into main, with the amendments
+marked in sections 3, 4 and 6. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The
 number was reserved by [NXT-D0](../wip/NXT-D0.md) §1.
 **Date:** 2026-12-02
 **Builds on:** [ADR-0027](../adr/ADR-0027-simulator-first.md) decision 1 (a simulator is a host
@@ -86,7 +86,10 @@ Each step comes with its tests first, on branch `seams`.
 4. The camera through `truth(host)`.
 5. The boundary rule (rule 1) and the test-only kind (rule 4).
 6. Then RFC-0033 question 4: one RPC client in `runfile`, used by the kinds' readers and the
-   runner's clients.
+   runner's clients. Amended when built: the kinds' readers speak no JSON-RPC (Pollen's body
+   server over TCP, the NXT's HTTP), so `runfile.jsonrpc.Client` and `Stream` serve the three
+   JSON-RPC clients (`labrunner.rpc`, `duck_lab.nav.client`, `straight.py`); the gate's lease
+   refusal moves to `robotgate.lease_lost`.
 
 ## 5. Alternatives considered
 

@@ -3,10 +3,10 @@
 **Status:** Accepted (the operator, 2026-12-02): every gap of section 5 is to be built now, on
 branch `seams`, to merge when baseline-a ends; open question 1 as recommended (the profile's layer
 entry), 2 as recommended (the navigator API's schema), 3 as recommended (the two SE2 implementations
-stay) and 4 as recommended (one RPC client in `runfile`, after gap 1). Built so far on the branch:
-section 3.2, the error table (`runfile.jsonrpc`); section 4, the shared names
-(`runfile.navcontract`); the navigator API's schema (open question 2); and gaps 2 to 6. Gap 1 is
-designed in RFC-0028 before its code.
+stay) and 4 as recommended (one RPC client in `runfile`, after gap 1). Built on the branch and
+merged into main 2026-12-02: section 3.2, the error table (`runfile.jsonrpc`); section 4, the
+shared names (`runfile.navcontract`); the navigator API's schema (open question 2); gap 1 as
+RFC-0028; gaps 2 to 6; and the one JSON-RPC client (open question 4, `runfile.jsonrpc.Client`).
 **Date:** 2026-12-02
 **Builds on:** [RFC-0003](RFC-0003-robot-interface.md) (JSON-RPC for every robot),
 [RFC-0017](RFC-0017-robot-access.md) (the gate protocol), [RFC-0018](RFC-0018-lab-projects-and-seams.md)

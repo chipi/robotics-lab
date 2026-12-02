@@ -433,13 +433,13 @@ status: Accepted
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The host kind answers everything the runner asks of a simulator | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
-| 2 | Nothing outside simhost reads a kind's fields, and a boundary check enforces it | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
-| 3 | A contact source says what it is: its name and its time resolution go into the result | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | Partial | - |
-| 4 | The simulated camera reads the pose from the kind's truth, not the duck's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
-| 5 | A test-only third kind exercises the contract in the runner's tests | - | - | No | - |
+| 1 | The host kind answers everything the runner asks of a simulator | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | - |
+| 2 | Nothing outside simhost reads a kind's fields, and a boundary check enforces it | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | - |
+| 3 | A contact source says what it is: its name and its time resolution go into the result | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | Yes | - |
+| 4 | The simulated camera reads the pose from the kind's truth, not the duck's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | - |
+| 5 | A test-only third kind exercises the contract in the runner's tests | - | - | Yes | - |
 | 6 | The duck's probes may use the duck's kind directly | - | - | n/a | - |
-| 7 | The kind's world writer takes the scene it needs, read by shape, and an output folder | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | RFC-0028 §6 q1 amended |
+| 7 | The kind's world writer takes the scene it needs, read by shape, and an output folder | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | RFC-0028 §6 q1 amended |
 | 8 | A kind gives physics-step contacts before its runs count toward a milestone | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | No | - |
 | 9 | Gazebo's reset and its clock epoch are designed in the Gazebo kind's own step | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |
 | 10 | Gazebo is not made to look like Pollen's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |
@@ -517,13 +517,13 @@ status: Accepted
 | --- | --- | --- | --- | --- | --- |
 | 1 | A register of the seams: each has an owner, a version, one machine-readable shape and a test that runs both sides | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
 | 2 | JSON-RPC 2.0, one object per line, on every socket between our parts; HTTP only where a browser is the client; records in MCAP run format 2; names after ADR-0001 | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0007](ADR-0007-run-file-format-2.md) | Partial | - |
-| 3 | One error table: -32700 parse (id null), -32600 invalid, -32601 unknown method, -32603 an exception, -32000 a server's refusal with data; the request's id in every reply | - | - | No | - |
+| 3 | One error table: -32700 parse (id null), -32600 invalid, -32601 unknown method, -32603 an exception, -32000 a server's refusal with data; the request's id in every reply | - | - | Yes | - |
 | 4 | Every socket answers `hello` with its name, version and the number of the contract it speaks (`protocol` for the gate, `contract` for a navigator) | - | - | Partial | - |
 | 5 | Versions: a minor adds only; a reader accepts its major and refuses another; every seam carries a number | - | - | Partial | - |
-| 6 | A JSON Schema per method, kept by the seam's owner, the navigator API first; a seam's test runs the real client against the real server | - | - | No | - |
-| 7 | One vocabulary: the goal kinds and guardrail names in `runfile.navcontract`; `missions` keeps standard-library copies held equal by a test | - | - | No | - |
-| 8 | The host kind contract (RFC-0028): the scene writer and the contact source behind the kind, before Gazebo | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
-| 9 | The model check: a model's expected sha256 is written in the profile's layer entry, and loading refuses a mismatch or another robot's or layer's model | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
-| 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | No | - |
-| 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | No | - |
-| 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | - | - | Yes | - |
+| 6 | A JSON Schema per method, kept by the seam's owner, the navigator API first; a seam's test runs the real client against the real server | - | - | Partial | - |
+| 7 | One vocabulary: the goal kinds and guardrail names in `runfile.navcontract`; `missions` keeps standard-library copies held equal by a test | - | - | Yes | - |
+| 8 | The host kind contract (RFC-0028): the scene writer and the contact source behind the kind, before Gazebo | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | - |
+| 9 | The model check: a model's expected sha256 is written in the profile's layer entry, and loading refuses a mismatch or another robot's or layer's model | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | Yes | - |
+| 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | Yes | - |
+| 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | Yes | - |
+| 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | - | - | Yes | RFC-0028 §4 step 6 amended |
