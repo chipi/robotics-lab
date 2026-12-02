@@ -89,5 +89,8 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0032 — Robot abilities: a generic model for what a robot can do and who drives
   it](RFC-0032-robot-abilities.md) (Accepted, 2026-11-28: all six questions as recommended;
   nothing built)
+- [RFC-0033 — Seams and standards: one register of the contracts between the lab's
+  parts](RFC-0033-seams-and-standards.md) (Proposed, 2026-12-02; the error table and the shared
+  names built on branch `seams`)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
