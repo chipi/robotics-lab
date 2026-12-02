@@ -3,8 +3,9 @@
 **Status:** Accepted (the operator, 2026-12-02): every gap of section 5 is to be built now, on
 branch `seams`, to merge when baseline-a ends; open question 1 as recommended (the profile's layer
 entry), 2 as recommended (the navigator API's schema), 3 and 4 as recommended (both duplicates
-stay). Built so far on the branch: section 3.2, the error table (`runfile.jsonrpc`); and section
-4, the shared names (`runfile.navcontract`). Gap 1 is designed in RFC-0028 before its code.
+stay). Built so far on the branch: section 3.2, the error table (`runfile.jsonrpc`); section 4,
+the shared names (`runfile.navcontract`); and gaps 2, 3, 4 and 5. Gap 1 is designed in RFC-0028
+before its code.
 **Date:** 2026-12-02
 **Builds on:** [RFC-0003](RFC-0003-robot-interface.md) (JSON-RPC for every robot),
 [RFC-0017](RFC-0017-robot-access.md) (the gate protocol), [RFC-0018](RFC-0018-lab-projects-and-seams.md)
@@ -60,18 +61,18 @@ means a machine-readable description of the messages. "Test" means one that runs
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Navigator API | runner, Mission Control ↔ navigator | `libs/runner/CONTRACT.md`, `runfile.navcontract` | contract 1.9 | names only (tuples) | `robots/duck/tests/test_contract.py` (both duck navigators) |
 | 2 | Payload | navigator API ↔ payload | same, `PAYLOAD_METHODS` | contract 1.9 | names only | `test_contract.py`, `test_payload_replies.py` |
-| 3 | Gate | every client ↔ a robot | `libs/gate` (RFC-0017) | protocol 1 | none | `test_gate.py`, `test_gate_proxy.py` |
+| 3 | Gate | every client ↔ a robot | `libs/gate` (RFC-0017); a robot's reads in its profile's `control.open_methods` | protocol 1 | none | `test_gate.py`, `test_gate_proxy.py` |
 | 4 | Robot socket | gate ↔ Pollen's robotd | Pollen | robotd's own (v60 named in `robotgate`) | none | none of ours |
 | 5 | Host kind | runner ↔ a simulator | `libs/simhost` (RFC-0028, not written) | none | none | `test_simhost.py` |
 | 6 | Truth reader | runner ↔ the simulator's body server | `simhost.truth` | none | none | (to verify) |
-| 7 | Camera socket | navigator ↔ the runner's camera | `labrunner/camera.py` | none | none | `test_camera_server.py` |
+| 7 | Camera socket | navigator ↔ the runner's camera | `labrunner/camera.py` | `hello` contract 1 (`CAMERA_CONTRACT`) | none | `test_camera_server.py` |
 | 8 | Run format | every writer ↔ the Observatory | ADR-0007, `apps/observatory/CONTRACT.md` | format 2 | `runfile/schemas.py` (JSON Schema) | the Observatory's tests |
 | 9 | Observatory API | pages, agents ↔ Observatory | `apps/observatory/CONTRACT.md` | API 2 | none | `test_server.py` (to verify) |
 | 10 | Mission Control API | people, agents ↔ Mission Control | `apps/mission-control/CONTRACT.md` | API 1 | none | `test_api.py` (against a running server) |
 | 11 | Missions | Mission Control ↔ `missions` | a Python import | none | n/a | `test_vocabulary.py` (new) |
-| 12 | Scene file | scenes ↔ runner, simulators | `runfile.scenefile` | none | none | `test_scenefile.py` |
-| 13 | `ticks.jsonl` | navigator ↔ runner, Observatory | the duck's navigator | none | none | (to verify) |
-| 14 | Learned model | training ↔ the learned layer | `learned.py` | none | ONNX in/out shape | sha256 recorded, not checked |
+| 12 | Scene file | scenes ↔ runner, simulators | `runfile.scenefile` | `scene_version` 1 (absent is 1) | none | `test_scenefile.py`, `test_versions.py` |
+| 13 | `ticks.jsonl` | navigator ↔ runner, Observatory | the duck's navigator | `ticks_version` 1 on the first line (absent is 1) | none | `test_versions.py` (the reader's side) |
+| 14 | Learned model | training ↔ the learned layer | `learned.py`, `duck-model` | the declared robot and layer | ONNX in/out shape | `test_model_check.py` |
 | 15 | NXT | Mission Control ↔ the NXT | JSON-RPC through the gate (nxt-web `nxt_lab/gate.py`, `mission_control/nxt.py`) | `hello` protocol 1 | none | `test_gate_socket.py`, `test_nxt_adapter.py` |
 | 16 | Profile | the robot file ↔ every part | `runfile` profile | `profile_version` 1 and checksum | schema rules | `test_profile_schema.py` |
 
@@ -144,17 +145,23 @@ Not merged, on purpose:
    the contact source go behind the kind, and the runner asks the kind for a scene file and for
    contacts. This comes first because Gazebo is MVP 2's simulator and the third kind should need
    no runner change.
-2. **The model check ADR-0028 decided.** A model file travels with a sidecar
-   `{robot, layer, task, sha256, inputs, outputs}`. The learned layer refuses a model whose sha256
-   is not the expected one, or whose robot or layer is not its own (ADR-0028 decisions 2 and 3).
-   Where the expected value is written is open question 1.
-3. **Versions on the unversioned seams.** The camera socket gets a `hello`. `scene.json` gets
-   `scene_version`. `ticks.jsonl` gets a header line.
+2. **The model check ADR-0028 decided (built).** A model declares its robot and layer, in its
+   metadata or a sidecar `duck-model declare` writes, with the file's sha256. The profile names the
+   one model a run may load: `plugins.local_controller` `learned@<sha8>` beside
+   `models.local_controller.sha256` (open question 1). Loading refuses another file, another robot
+   or another layer, and a real profile cannot name a learned controller (ADR-0028 decisions 2, 3
+   and 6). A model named by no profile still loads in the simulator, its sha256 recorded.
+3. **Versions on the unversioned seams (built).** The camera socket answers `hello` with its
+   contract. `scene.json` carries `scene_version`, outside its checksum. `ticks.jsonl` carries
+   `ticks_version` on its first line, the calibration event, instead of a separate header line. A
+   file without one is version 1; a reader refuses another version, naming it.
 4. **The NXT seam (built).** JSON-RPC through the gate, as RFC-0003 agreed: nxt-web serves it on a
    socket beside its HTTP page, Mission Control calls it, and one lock fronts both. The
    alternative, a version on the HTTP API, was not taken.
-5. **The gate's robot-specific names.** `OPEN_METHODS` comes from the robot's profile, which lists
-   its read methods, instead of from the gate's code.
+5. **The gate's robot-specific names (built).** The gate passes the lab's own reads
+   (`robot.state`, `robot.health`) and the robot's, which its profile lists in
+   `control.open_methods`. `lab-gate` reads them from the robot's own profile, never a tuned
+   version in the store: they are the robot's interface, shipped with its code.
 6. **RFC-0018 §5.2** points to this register instead of its own table.
 
 ## 6. Open questions (answered 2026-12-02: all as recommended)

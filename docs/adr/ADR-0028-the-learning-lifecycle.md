@@ -59,9 +59,13 @@ one sensor. The DGX is the homelab's, shared with production.
 
 Partly: model checksums and `learned@<sha8>`, the braking, the recipe-bar harness
 (microduck-nav), the evaluation harness (robotics-evals), the challenge refusal of a real learned
-controller. Not built: the failure as an anomaly (`anomaly.py` has no kind for it),
-`libs/learning`, the request ledger, the promotion record, the Learning
-view, the robot-and-layer check, the refusal at profile save.
+controller. Built with RFC-0033 gap 2 (2026-12-02): the robot-and-layer check (a model declares
+both, in its metadata or a `duck-model declare` sidecar); the profile naming the one model a run
+may load (`models.local_controller.sha256`), loading refusing any other file; and the refusal of
+a learned controller in a real profile, which `validate_profile` makes and a store save runs
+(`test_model_check.py` tests `validate_profile`, not the save itself). Not built: the failure as
+an anomaly (`anomaly.py` has no kind for it), `libs/learning`, the request ledger, the promotion
+record, the Learning view.
 
 The duck's first application of this method, its steps and its gates (those in force and G1 to G6
 to build) are in [the learning arc's plan](../wip/LEARNING-ARC-PLAN.md) (2026-12-01).
