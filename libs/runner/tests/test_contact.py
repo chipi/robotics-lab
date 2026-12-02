@@ -70,9 +70,11 @@ TOUCH = {"run": "x", "samples": 1000, "posed": 40, "joints": "recorded", "gaps":
                       {"t": 12.55, "depth_m": 0.0021, "obstacle": "door_s", "part": "foot_left"}]}
 v = contact.judged(BASE, fake("touch", f"print({json.dumps(json.dumps([TOUCH]))})"), tmp)
 check("must fail: a MuJoCo contact fails the run, said as the judge's invariants are (contact at T s)",
-      v["pass"] is False and v["failed"] == ["contact at 12.5 s: foot_left into door_s, 2.1 mm deep (MuJoCo)"], v)
+      v["pass"] is False and v["failed"] == ["contact at 12.5 s: foot_left into door_s, 1.2 mm deep; deepest foot_left into door_s, 2.1 mm at 12.55 s (MuJoCo)"], v)
 check("... with its record: samples in contact, the deepest, the part, the gaps", v["contact"]["contact_samples"] == 2
       and v["contact"]["deepest_m"] == 0.0021 and v["contact"]["part"] == "foot_left" and v["contact"]["gap_m"] == {"door_s": -0.0021}, v["contact"])
+check("... and the first touch's own part, obstacle and depth beside the deepest's", (v["contact"]["first_t"], v["contact"]["first_part"],
+      v["contact"]["first_obstacle"], v["contact"]["first_depth_m"], v["contact"]["deepest_t"]) == (12.5, "foot_left", "door_s", 0.0012, 12.55), v["contact"])
 clear = {**TOUCH, "contacts": [], "gaps": {"door_s": {"gap_m": 0.004, "t": 12.5}}}
 v = contact.judged(BASE, fake("clear", f"print({json.dumps(json.dumps([clear]))})"), tmp)
 check("no contact: the verdict stands, the gaps recorded", v["pass"] is True and v["failed"] == [] and v["contact"]["checked"]
@@ -101,9 +103,29 @@ T = [{"t": 12.31, "sample_t": 12.35, "part": "foot_left", "other": "door_s", "de
      {"t": 12.36, "sample_t": 12.4, "part": "foot_left", "other": "door_s", "depth_m": 0.0011, "steps": 4},
      {"t": 3.0, "sample_t": 3.05, "part": "foot_left", "other": "rug", "depth_m": 0.002, "steps": 10}]
 v = contact.from_touches(BASE, T, OBST, 900, SIM_STEP_S)
-check("must fail: the simulator's touch into an obstacle fails the run, at the first touch, the deepest's part and depth",
-      v["pass"] is False and v["failed"] == ["contact at 12.31 s: foot_left into door_s, 1.1 mm deep (the simulator, in 2 samples of 50 ms)"], v)
+check("must fail: the simulator's touch into an obstacle fails the run, at the first touch, and says the deepest apart",
+      v["pass"] is False and v["failed"] == ["contact at 12.31 s: foot_left into door_s, 0.4 mm deep; deepest foot_left into door_s, 1.1 mm at 12.36 s "
+                                  "(the simulator, in 2 samples of 50 ms)"], v)
 check("... a world geom the scene does not call an obstacle (a floor, a rug) is not a contact", v["contact"]["contact_samples"] == 2, v["contact"])
+
+# baseline-A's ch3-s2 (rep1, v1): the first touch was jaw_soft 0.9 mm at 42.686 s, the deepest ankle_left 1.8 mm 1.7 s later. The fixture is the
+# touches the run's 947 samples took (the log up to the verdict), their `t` the sampler's clock, polled by the source as the sampler does.
+rec = Source("simulator", SIM_STEP_S, None, frozenset({"floor"}))
+for line in (Path(__file__).parent / "fixtures" / "ch3-s2-touches.jsonl").read_text().splitlines():
+    r = json.loads(line)
+    rec.poll(types.SimpleNamespace(t=r["t"], sim_time=r["sim_time"], touches=r["touches"]))
+v = contact.from_touches(BASE, rec.touches, {"box"}, 947, SIM_STEP_S)
+c = v["contact"]
+check("ch3-s2: the first touch's part, obstacle, depth and time are recorded as the first touch's", (c["first_t"], c["first_part"], c["first_obstacle"],
+      c["first_depth_m"]) == (42.686, "jaw_soft", "box", 0.00088), c)
+check("... the deepest keeps its meaning: its part, obstacle and depth, and when", (c["part"], c["obstacle"], c["deepest_m"], c["deepest_t"])
+      == ("ankle_left", "box", 0.00182, 44.391) and c["contact_samples"] == 74, c)
+check("... the verdict names the first touch's part at the first time, and the deepest apart, not the deepest's part at the first time",
+      v["failed"] == ["contact at 42.686 s: jaw_soft into box, 0.9 mm deep; deepest ankle_left into box, 1.8 mm at 44.391 s "
+                      "(the simulator, in 74 samples of 50 ms)"], v["failed"])
+one = contact.from_touches(BASE, [T[1]], OBST, 900, SIM_STEP_S)
+check("a run whose first touch is its deepest says it once, as before", one["failed"] == ["contact at 12.36 s: foot_left into door_s, 1.1 mm deep "
+      "(the simulator, in 1 samples of 50 ms)"] and one["contact"]["first_part"] == "foot_left" and one["contact"]["first_depth_m"] == 0.0011, one)
 v = contact.from_touches(BASE, T[2:], OBST, 900, SIM_STEP_S)
 check("no touch into an obstacle: the verdict stands", v["pass"] is True and v["contact"] == {"by": "simulator", "step_s": 0.005, "checked": True,
       "contact_samples": 0, "floor_samples": 900}, v)
@@ -145,7 +167,7 @@ check("by_source, MuJoCo's check: the checker's verdict, the block says by mujoc
       v["pass"] is True and v["contact"]["by"] == "mujoco" and v["contact"]["step_s"] == 0.05 and v["contact"]["checked"], v["contact"])
 v = contact.by_source(BASE, Source("mujoco", 0.05, fake("touch4", f"print({json.dumps(json.dumps([TOUCH]))})")), tmp, OBST)
 check("... a touch it found fails the run as before, the block still says by and step_s",
-      v["pass"] is False and v["failed"] == ["contact at 12.5 s: foot_left into door_s, 2.1 mm deep (MuJoCo)"]
+      v["pass"] is False and v["failed"] == ["contact at 12.5 s: foot_left into door_s, 1.2 mm deep; deepest foot_left into door_s, 2.1 mm at 12.55 s (MuJoCo)"]
       and v["contact"]["step_s"] == 0.05, v)
 v = contact.by_source(BASE, Source("mujoco", 0.05, bad_checker), tmp, OBST)
 check("... a checker that fails: no verdict, and the unchecked block says by mujoco and its step_s", v["pass"] is None

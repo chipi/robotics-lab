@@ -9,7 +9,7 @@ first, obstacles by the scene's names, no verdict on a duck host without either 
 review, the operator's go); 2026-12-02 accepted; 2026-12-02 the host kind says which source a host has,
 and `contact.step_s` records its time resolution (RFC-0028 step 3); 2026-12-02 the truth log and the
 judge run from the sampler's t=0 to the verdict, and no later; every truth row carries `t`, the sampler's clock, and the
-checker's times are on it (the referee's review).
+checker's times are on it; the first touch is recorded beside the deepest (the referee's review).
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
@@ -58,8 +58,11 @@ Pollen's venv: MuJoCo is in no repo venv.
       `gap_m` per obstacle and the `(trunk, body)` distance pairs a proximity alert is placed
       from, and its own contacts are recorded as `contact.repose`, deciding nothing.
 
-   The result records `contact`: `{by, step_s, checked, contact_samples, first_t, deepest_m,
-   obstacle, part}`. `step_s` is the source's time resolution in seconds, which the host kind
+   The result records `contact`: `{by, step_s, checked, contact_samples, first_t, first_part,
+   first_obstacle, first_depth_m, deepest_m, deepest_t, obstacle, part}`: the first touch is
+   `first_*` (its time, part, obstacle, depth) and the deepest is `deepest_m`, `deepest_t`, `obstacle`
+   and `part`, which are two touches when the first was shallow (ch3-s2: `jaw_soft` 0.9 mm at 42.686 s,
+   then `ankle_left` 1.8 mm at 44.391 s); the verdict text names both. `step_s` is the source's time resolution in seconds, which the host kind
    names (`simhost.contacts`): 0.005 for the simulator's touches (the body server's physics step),
    the truth sample period (0.05) for a check of recorded poses and for the footprint circle. A
    touch shorter than `step_s` can be missed, so a run judged by a coarser source says so. A run

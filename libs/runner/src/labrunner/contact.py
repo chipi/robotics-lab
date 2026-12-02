@@ -41,6 +41,16 @@ def failed(verdict: dict, why: str) -> dict:
     return {**verdict, "pass": False if verdict.get("pass") is not None else None, "failed": verdict.get("failed", []) + [why]}
 
 
+def touch_said(first: dict, deep: dict) -> str:
+    """The first touch (its time, part, obstacle, depth), and the deepest apart when it is another touch: a verdict that named the deepest's
+    part at the first's time would mix two touches. A touch is {t, part, obstacle or other, depth_m}."""
+    def one(x):
+        return f"{x['part']} into {x.get('obstacle') or x['other']}, {x['depth_m'] * 1000:.1f} mm"
+    if first is deep:
+        return f"contact at {first['t']} s: {one(first)} deep"
+    return f"contact at {first['t']} s: {one(first)} deep; deepest {one(deep)} at {deep['t']} s"
+
+
 def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: int, step_s: float) -> dict:
     """The verdict by the simulator's touches: each {t (run seconds), sample_t (the truth sample that took it), part, other,
     depth_m, steps}; those into an obstacle fail it. floor_samples: the samples with a foot on a floor; none at all means the
@@ -54,9 +64,9 @@ def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: in
     if not hits:
         return {**verdict, "contact": contact}
     first, deep = min(hits, key=lambda x: x["t"]), max(hits, key=lambda x: x["depth_m"])
-    contact.update(first_t=first["t"], deepest_m=deep["depth_m"], obstacle=deep["other"], part=deep["part"])
-    why = (f"contact at {first['t']} s: {deep['part']} into {deep['other']}, {deep['depth_m'] * 1000:.1f} mm deep "
-           f"(the simulator, in {contact['contact_samples']} samples of 50 ms)")
+    contact.update(first_t=first["t"], first_part=first["part"], first_obstacle=first["other"], first_depth_m=first["depth_m"],
+                   deepest_m=deep["depth_m"], deepest_t=deep["t"], obstacle=deep["other"], part=deep["part"])
+    why = f"{touch_said(first, deep)} (the simulator, in {contact['contact_samples']} samples of 50 ms)"
     return {**failed(verdict, why), "contact": contact}
 
 
@@ -81,13 +91,14 @@ def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s:
                "gap_m": {k: v["gap_m"] for k, v in sorted(o["gaps"].items())}, "pairs": o.get("pairs", [])}
     if c:
         deep = max(c, key=lambda e: e["depth_m"])
-        reading.update(first_t=c[0]["t"], deepest_m=deep["depth_m"], obstacle=deep["obstacle"], part=deep["part"])
+        reading.update(first_t=c[0]["t"], first_part=c[0]["part"], first_obstacle=c[0]["obstacle"], first_depth_m=c[0]["depth_m"],
+                       deepest_m=deep["depth_m"], deepest_t=deep["t"], obstacle=deep["obstacle"], part=deep["part"])
     if not decide:
         return {**verdict, "contact": {**verdict["contact"], "repose": reading}}
     contact = {"by": "mujoco", **({} if step_s is None else {"step_s": step_s}), **reading}
     if not c:
         return {**verdict, "contact": contact}
-    why = f"contact at {c[0]['t']} s: {contact['part']} into {contact['obstacle']}, {contact['deepest_m'] * 1000:.1f} mm deep (MuJoCo)"
+    why = f"{touch_said(c[0], deep)} (MuJoCo)"
     return {**failed(verdict, why), "contact": contact}
 
 
