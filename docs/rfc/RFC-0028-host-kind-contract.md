@@ -47,11 +47,20 @@ functions that take the host.
 | `reset(host, world)` | nothing, once a truth sample stamped after the reset is read | as now | as now |
 | `down(host)` | nothing | as now | as now |
 | `has_truth(host)` | true when the kind reads a truth | `truth_port` set | true |
-| `truth(host)` | a reader: `read()` gives a `Sample`, `close()` | `Body` on the port | `nxt.Truth` |
+| `truth(host)` | a reader: `read()` gives `(pose, z, quat, sim_time)`, `close()` | `Body` on the port | `nxt.Truth` |
 | `truth_address(host)` | the truth's (host, port), or none | `127.0.0.1`, `truth_port` | nxt-web's |
-| `contacts(host, obstacles)` | a contact source, or none | the touches op, else MuJoCo's check | the footprint circle |
-| `connections(host)` | {name: address} | its sockets | `nxt-web`, `nxt-gate` (built) |
+| `contacts(host, sampler, obstacles, floors, checker)` | a contact source, or none | the touches op, else MuJoCo's check | the footprint circle |
+| `checkout(host)` | the simulator's source checkout, whose commit a run's build records, or none | `microduck_rl` | none |
+| `socket(host, name)` | the Unix socket of the robot's `robot`, `depth`, `map`, `gate` or `camera`, or none (added by the review of the merge) | the host file's `sockets` | none: the robot is reached over TCP |
 | `simulates` | the sensor kinds it makes readings for | as now | as now |
+
+`socket` has a sibling, `require_socket(host, name)`, for a caller that cannot do without the socket:
+it raises a `HostError` naming the file, the kind and the socket. A caller that can do without
+asks `socket` and handles none: no camera, no zero move.
+
+`connections()` is not in the table: it is a method of `NxtHost` (`nxt-web` and `nxt-gate`, its
+page and its gate's address), read by the NXT's own code, not a function of the kind. The
+duck's sockets are the `socket` row.
 
 A contact source has `by` (its name: `simulator`, `mujoco`, `circle`), `step_s` (its time
 resolution: 0.005 for the touches op, the sample period for a check of recorded poses), `poll`
@@ -65,7 +74,13 @@ Rules:
 
 1. **Nothing outside `simhost` reads a kind's fields:** `truth_port`, `microduck_rl`,
    `scene_dir`, `scenarios`, `pollen`. `scripts/check_boundaries.py` already reads every file
-   with `ast`. It grows one rule for these attribute names outside `simhost`.
+   with `ast`. It grows one rule for these attribute names outside `simhost`. **Amended after
+   the merge:** `sockets` joined the list (the review found `host.sockets["camera"]` in the
+   runner, and the NXT's host has none), and so did a call of `.as_json()` on a host. The
+   navigator's own `sockets` dictionary (`duck_lab.nav`) and the duck's probes (rule 5) are not
+   flagged for `sockets`. The check is a lint for honest code, not a wall: it does not catch
+   `getattr` with a variable name, `vars(host)`, `attrgetter`, `asdict`, an `as_json` kept as a
+   bound method, or reading the host file's JSON directly, and it does not scan `scripts/`.
 2. **A contact source says what it is.** `result.json`'s `contact` records `by` (it does today)
    and adds `step_s`. A run judged by a coarser source says so (ADR-0029). A kind with no source
    gives no verdict, as a duck host with neither source does today.
@@ -146,5 +161,7 @@ Each step comes with its tests first, on branch `seams`.
 - Whether the NXT kind's runs skip the real-time factor check, given that it has no simulation
   time (`simhost/nxt.py:39`), was not read.
 - Whether any probe imports runner code that step 2 or 3 moves was not checked.
+- Whether the boundary check's blind spots (rule 1) hide a read today: the check passes, and
+  nothing else was searched for what it cannot see.
 - Rule 1's other fields after step 2: six probes read `scenarios` to re-reset to a world an
   earlier run wrote, and `runfile/build.py:97` reads `microduck_rl`; steps 3 and 5 take them.

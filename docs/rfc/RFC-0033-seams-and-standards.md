@@ -64,7 +64,7 @@ means a machine-readable description of the messages. "Test" means one that runs
 | 2 | Payload | navigator API ↔ payload | same, `PAYLOAD_METHODS` | contract 1.9 | the same file: the payload's methods are in it | `test_contract.py`, `test_payload_replies.py` |
 | 3 | Gate | every client ↔ a robot | `libs/gate` (RFC-0017); a robot's reads in its profile's `control.open_methods` | protocol 1 | none | `test_gate.py`, `test_gate_proxy.py` |
 | 4 | Robot socket | gate ↔ Pollen's robotd | Pollen | robotd's own (v60 named in `robotgate`) | none | none of ours |
-| 5 | Host kind | runner ↔ a simulator | `libs/simhost` (RFC-0028, not written) | none | none | `test_simhost.py` |
+| 5 | Host kind | runner ↔ a simulator | `libs/simhost` (RFC-0028, built) | none | none | `test_simhost.py` |
 | 6 | Truth reader | runner ↔ the simulator's body server | `simhost.truth` | none | none | (to verify) |
 | 7 | Camera socket | navigator ↔ the runner's camera | `labrunner/camera.py` | `hello` contract 1 (`CAMERA_CONTRACT`) | none | `test_camera_server.py` |
 | 8 | Run format | every writer ↔ the Observatory | ADR-0007, `apps/observatory/CONTRACT.md` | format 2 | `runfile/schemas.py` (JSON Schema) | the Observatory's tests |
@@ -94,14 +94,19 @@ are the navigator API in front of Mission Control, the duck's navigator API, the
 | Code | When | `id` |
 | --- | --- | --- |
 | -32700 | the line is not JSON | null (it cannot be read) |
-| -32600 | JSON, but not an object or no `method` | the request's, when it has one |
+| -32600 | JSON, but not an object, no `method`, or `params` that are not an object | the request's, when it has one |
 | -32601 | no such method (`UnknownMethod`, a `KeyError`) | the request's |
 | -32603 | the method raised: a bug, or a failure it did not mean to report | the request's |
 | -32000 | the server's own refusal, its reason in `data` (the gate's lease codes) | the request's |
 
 A refusal a method means to make, such as `start_failed` or `held`, stays in the result or in
-`-32000` with `data`. It is never an exception. Every reply echoes the request's id. The gate
-already followed the table.
+`-32000` with `data`. It is never an exception. Every reply echoes the request's id. Params that
+are not an object are `-32600` as well.
+
+The review of the merge found two gates that did not follow the table. The lease proxy
+(`labrunner/gate.py`) answered a request with no `method` with `-32700` and id null, and nxt-web's
+gate answered non-object params with `-32603`. Both now read a line with
+`runfile.jsonrpc.read_request`, which `answer` uses too.
 
 ### 3.3 Hello
 
