@@ -141,40 +141,58 @@ class Client:
 class Stream:
     """A subscription on its own socket, read on a daemon thread: the params of the latest `notification` kept in `latest`, and
     `on_message(latest)` called for each. `hello` (params) is sent first, unanswered: its reply is not a notification and is skipped.
-    `params` None leaves the request without any."""
+    `params` None leaves the request without any.
+
+    `close()` is quiet: the thread ends without a traceback. Any other failure of the thread (a line that is not JSON, a socket that
+    broke) is kept in `error` and raised on the thread as well, so `latest` going stale is not silent. The read is on the socket,
+    not a file made of it: a file object cannot be read again after its first timeout."""
 
     def __init__(self, path, method: str, params: dict | None, notification: str, on_message=None, hello: dict | None = None,
                  timeout: float = 1.0):
         self.latest = None
+        self.error = None
         self._notification, self._on_message = notification, on_message
         self._stop = threading.Event()
         self._sock = socket.socket(socket.AF_UNIX)
         self._sock.connect(str(path))
         self._sock.settimeout(timeout)
-        self._f = self._sock.makefile("rw")
+        lines = []
         if hello is not None:
-            self._f.write(json.dumps({"jsonrpc": "2.0", "id": 0, "method": "hello", "params": hello}) + "\n")
+            lines.append({"jsonrpc": "2.0", "id": 0, "method": "hello", "params": hello})
         req = {"jsonrpc": "2.0", "id": 1, "method": method}
         if params is not None:
             req["params"] = params
-        self._f.write(json.dumps(req) + "\n")
-        self._f.flush()
+        lines.append(req)
+        self._sock.sendall("".join(json.dumps(m) + "\n" for m in lines).encode())
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                line = self._f.readline()
-            except (TimeoutError, socket.timeout):
-                continue
-            if not line:
-                return
-            msg = json.loads(line)
-            if msg.get("method") == self._notification:
-                self.latest = msg["params"]
-                if self._on_message:
-                    self._on_message(self.latest)
+        buf = b""
+        try:
+            while not self._stop.is_set():
+                try:
+                    chunk = self._sock.recv(65536)
+                except (TimeoutError, socket.timeout):
+                    continue
+                if not chunk:
+                    return
+                *lines, buf = (buf + chunk).split(b"\n")
+                for line in lines:
+                    msg = json.loads(line)
+                    if msg.get("method") == self._notification:
+                        self.latest = msg["params"]
+                        if self._on_message:
+                            self._on_message(self.latest)
+        except Exception as exc:                                    # noqa: BLE001 - kept in .error, and raised as it always was
+            if self._stop.is_set() and isinstance(exc, (OSError, ValueError)):
+                return                                              # closed under the read
+            self.error = exc
+            raise
 
     def close(self) -> None:
         self._stop.set()
+        try:
+            self._sock.shutdown(socket.SHUT_RDWR)       # wakes a read in progress at once; the thread sees the stop
+        except OSError:
+            pass
         self._sock.close()

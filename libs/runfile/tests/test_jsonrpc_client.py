@@ -26,7 +26,7 @@ class Server:
         class Handler(socketserver.StreamRequestHandler):
             def handle(self):
                 def send(obj):
-                    self.wfile.write((json.dumps(obj) + "\n").encode())
+                    self.wfile.write(((obj if isinstance(obj, str) else json.dumps(obj)) + "\n").encode())
                     self.wfile.flush()
 
                 for line in self.rfile:
@@ -169,6 +169,11 @@ srv.stop()
 def feed(req, send):
     if req["method"] == "hello":
         send(jsonrpc.result(req["id"], {}))
+    if req["method"] == "sub.quiet":
+        send(jsonrpc.result(req["id"], {"subscribed": True}))
+        send({"jsonrpc": "2.0", "method": "state", "params": {"n": 1}})
+    if req["method"] == "sub.garbage":
+        send("this is not json")
     if req["method"] in ("sub", "sub.bare"):
         send(jsonrpc.result(req["id"], {"subscribed": True}))
         send({"jsonrpc": "2.0", "method": "other", "params": {"skip": True}})
@@ -197,6 +202,33 @@ wait_for(lambda: s2.latest is not None)
 check("params None sends none and no hello is sent unasked; on_message is optional",
       s2.latest is not None and "params" not in srv.seen[-1] and srv.seen[-1]["method"] == "sub.bare", srv.seen[-1])
 s2.close()
+# closing a stream is quiet: its thread ends without a traceback, whether the line was busy or had been silent past the read timeout;
+# an error that was not a close is kept in `.error` and still raised on the thread, as before
+crashes = []
+real_hook, threading.excepthook = threading.excepthook, crashes.append
+
+
+def streams_threads(before):
+    return [t for t in threading.enumerate() if t not in before]
+
+
+for idle in (0.0, 0.5):
+    before = set(threading.enumerate())
+    q = jsonrpc.Stream(srv.path, "sub.quiet", None, "state", timeout=0.2)
+    wait_for(lambda: q.latest is not None)
+    time.sleep(idle)
+    q.close()
+    ours = streams_threads(before)
+    for t in ours:
+        t.join(2.0)
+    check(f"a stream closed after {idle} s of silence: its thread ends, no traceback, no error", q.latest == {"n": 1}
+          and not any(t.is_alive() for t in ours) and crashes == [] and q.error is None, (crashes, [t.name for t in ours if t.is_alive()], q.error))
+g = jsonrpc.Stream(srv.path, "sub.garbage", None, "state", timeout=0.2)
+wait_for(lambda: g.error is not None and crashes)
+check("a stream that fails on its own (a line that is not JSON) keeps the error in .error and still raises it on its thread",
+      isinstance(g.error, ValueError) and len(crashes) == 1 and crashes[0].exc_value is g.error, (g.error, crashes))
+threading.excepthook = real_hook
+g.close()
 srv.stop()
 
 check.done()
