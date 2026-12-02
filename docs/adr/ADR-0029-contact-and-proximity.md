@@ -1,8 +1,12 @@
 # ADR-0029 — Contact is MuJoCo's collision (the simulator's, else on the recorded pose); the footprint circle is a proximity alert
 
-**Status:** Proposed (the operator approved the plan in chat on 2026-12-02: "We should definitely be
-able to know if real contact or our proximity alarm", "lets also adjust terminology to use
-proximity alert and contact"; the details below are for their review)
+**Status:** Accepted by the operator on 2026-12-02 ("accept adr029 and evolve as new findings come
+in"): a living decision, revised in place as findings come in, each revision dated below. Earlier
+the same day: "We should definitely be able to know if real contact or our proximity alarm", "lets
+also adjust terminology to use proximity alert and contact".
+**Revisions:** 2026-12-02 proposed (contact by the re-pose check); 2026-12-02 the simulator's touches
+first, obstacles by the scene's names, no verdict on a duck host without either (the advisor's
+review, the operator's go); 2026-12-02 accepted.
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-PLAN.md`](../wip/LEARNING-ARC-PLAN.md) (smaller margins; the

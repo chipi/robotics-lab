@@ -576,7 +576,7 @@ while the code ran from the worktree. Fixed with a scratch installation pointing
 registration (`scratch/installation-wt.json`, `INSTALL=` in `minilab.sh`); the rerun had no
 FormatError. The table counts the rerun only.
 
-### Contact and proximity alert (2026-12-02, ADR-0029 Proposed)
+### Contact and proximity alert (2026-12-02, ADR-0029 Accepted)
 
 Until today "contact" was the footprint circle: the trunk centre within `radius_m` 0.083 of an
 obstacle's outline. That is a disc, not the duck, and the circle's "contact" was never a touch the

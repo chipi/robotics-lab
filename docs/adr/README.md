@@ -53,7 +53,8 @@ checks; its own "Not covered" says what it can miss.
 - [ADR-0028 — The learning lifecycle](ADR-0028-the-learning-lifecycle.md) (Accepted; the
   declaration part awaits the advisor's second review)
 - [ADR-0029 — Contact is MuJoCo's collision (the simulator's, else on the recorded pose); the footprint
-  circle is a proximity alert](ADR-0029-contact-and-proximity.md) (Proposed)
+  circle is a proximity alert](ADR-0029-contact-and-proximity.md)
+  (Accepted, revised as findings come in)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;
