@@ -67,9 +67,9 @@ layer view, the Burger's `robot` providers and the Observatory's shares (RFC-002
 | Piece | Its job | Knows | Never knows | Where | Its contract |
 | --- | --- | --- | --- | --- | --- |
 | **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/` (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
-| **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth, the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
+| **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth (the pose, the joints and, with our patch to Pollen's body server, the touches of every physics step), the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
-| **Runner** | The referee: starts the navigator, gives it goals, reads the truth, judges, stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
+| **Runner** | The referee: starts the navigator, gives it goals, reads the truth, judges (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
 | **Gate** | The one lock in front of a robot: one driver at a time, a STOP that always works, takeover by name | Who holds the robot | What they do with it | `libs/gate` (`robotgate`, the rules), `libs/runner` (`lab-gate`, the proxy) | [RFC-0017](rfc/RFC-0017-robot-access.md) |
 | **Run format and the Observatory** | Every run recorded one way (format 2, MCAP); the viewer and its API, live and replay | Runs | Robots, hosts | `libs/runfile`, `apps/observatory` | [ADR-0007](adr/ADR-0007-run-file-format-2.md), [the Observatory's contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) |
 | **World model** | Objects, the semantic map, sites and their areas, for any robot | Places and things | Robots | `libs/worldmodel` | [RFC-0016](rfc/RFC-0016-objects-and-semantic-map.md) |
@@ -92,7 +92,7 @@ and a test checks that importing the payload or the navigator API loads neither.
 flowchart LR
   subgraph HOST["Host: a machine with a simulator (host file, kind pollen-duck-sim)"]
     SIM["Simulator<br/>robotd, depth sensor, mapd"]
-    TRUTH[("Truth<br/>body server")]
+    TRUTH[("Truth<br/>body server: pose,<br/>joints, touches")]
     CAM["Camera service<br/>(served by the runner)"]
   end
   subgraph RUN["Runner (the referee)"]
@@ -145,13 +145,36 @@ sequenceDiagram
   R->>N: start {point | explore}
   loop while it runs
     N->>H: move, read the depth and the map, ask the camera
-    R->>H: read the truth (20 Hz)
-    R->>R: judge: invariants, guard (a fall, the staircase)
+    R->>H: read the truth (20 Hz): pose, joints, the touches since the last read
+    R->>R: judge: invariants, guard (a fall, the staircase), the proximity alert
     R->>O: copy the navigator's run, the truth put in
   end
   R->>N: stop
+  R->>R: contact: the simulator's touches into an obstacle (the re-pose check beside it)
   R->>O: the verdict, the run finished
 ```
+
+### The referee: contact and the proximity alert
+
+[ADR-0029](adr/ADR-0029-contact-and-proximity.md) (Accepted 2026-12-02, revised as findings come
+in) separates two things the footprint circle used to be at once:
+
+- **Contact** is the body touching an obstacle: a duck collision geom penetrating one of the
+  scene's boxes. Its source, best first: **the simulator's touches** (our patch to Pollen's body
+  server, `robots/duck/sim/patches/body-server-touches.patch`, records every 5 ms physics step's
+  penetrations; the truth sampler polls them with each sample; `scripts/host-setup` applies the
+  patch, `scripts/host-check` checks it), else **MuJoCo's collision on the recorded pose** after the
+  run (`robots/duck/sim/contacts.py`, which also gives the body's gap to each obstacle). It fails
+  the run.
+- **The proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m`
+  of an obstacle. It is recorded and fails nothing; it is where planning and validation can lean on
+  a margin.
+- **No check, no verdict:** a duck host with neither contact source, or a run whose touches show
+  the feet never on the floor (a dead op), gets `pass: null` rather than the circle's guess. A host
+  whose body is the circle (the NXT's) keeps the circle as contact.
+
+**Not yet everywhere:** `lab-challenge` judges this way; `lab-eval`, `lab-explore`, a sequence and
+Mission Control's live `contact` guardrail (`labrunner.guard`) still use the circle.
 
 ### Mission Control
 
@@ -205,7 +228,7 @@ runner without the truth and the installation file).
 | Seam | What can change behind it | Defined in |
 | --- | --- | --- |
 | A layer's plugin (sensing, localisation and mapping, local control, locomotion; safety entries), with provider `ours` or `robot`; planning and behaviour's provider, `ours` or `robot` (the contract join) | another robot, or another plugin on the same robot (a learned local controller against `rules@1`) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
-| A simulator kind (reset, connections, truth reader, scene writer) | another simulator: Gazebo with the TurtleBot3 is planned | [RFC-0021 §3.1](rfc/RFC-0021-sim-host-and-payload.md) |
+| A simulator kind (reset, connections, truth reader, scene writer; for the duck, the body server's touches as the contact source) | another simulator: Gazebo with the TurtleBot3 is planned (its own contact source, or the re-pose check, or no verdict) | [RFC-0021 §3.1](rfc/RFC-0021-sim-host-and-payload.md) |
 | The host file | another machine (the workstation, the MacBook, a clean container) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | The payload contract (hello, localise, start, status, cancel, stop) | another navigator: `robots/duck/payloads/straight.py` is a second one | `duck_lab/payload.py` |
 | The navigator API | another robot's navigator, behind Mission Control | [Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) |

@@ -16,7 +16,9 @@ true, and the timeline of every stream](assets/screenshots/observatory-3d-dark-1
   branding), the NXT at the brick and the staging cut-over.
 - **The learning arc** runs before MVP 2: a learned obstacle-avoidance controller for the duck,
   trained in the public [chipi/microduck-nav](https://github.com/chipi/microduck-nav) and judged
-  against our rules on frozen scenarios in a private eval repository.
+  against our rules on frozen scenarios in a private eval repository. Since 2026-12-01 its training
+  steps wait on milestone A, the navigator through the hard scenes without contact: every learned
+  arm failed where the rules' navigator fails ([the plan](wip/LEARNING-ARC-PLAN.md)).
 - **MVP 2:** the TurtleBot3 Burger with ROS 2 and Gazebo ([RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)).
 
 [The handover](wip/HANDOVER.md) is the living status.
