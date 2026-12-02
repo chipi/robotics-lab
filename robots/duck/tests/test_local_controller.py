@@ -56,45 +56,7 @@ atexit.register(shutil.rmtree, tmp, True)
 NS = 1_000_000_000
 
 
-# ---- a tiny ONNX, written by hand (protobuf wire format): obs (1, 1343) -> MatMul(W) -> Add(b) -> action (1, 3) --------------------
-def varint(n):
-    out = bytearray()
-    while True:
-        b, n = n & 0x7F, n >> 7
-        out.append(b | (0x80 if n else 0))
-        if not n:
-            return bytes(out)
-
-
-def vi(num, n):
-    return varint(num << 3) + varint(n)
-
-
-def ld(num, data):
-    return varint(num << 3 | 2) + varint(len(data)) + data
-
-
-def text(num, s):
-    return ld(num, s.encode())
-
-
-def tensor(name, dims, values):
-    return b"".join(vi(1, d) for d in dims) + vi(2, 1) + text(8, name) + ld(9, struct.pack(f"<{len(values)}f", *values))
-
-
-def value_info(name, dims):
-    shape = b"".join(ld(1, vi(1, d)) for d in dims)
-    return text(1, name) + ld(2, ld(1, vi(1, 1) + ld(2, shape)))
-
-
-def write_onnx(path, weights, bias, input_name="obs", output_name="action", width=1343, meta=None):
-    nodes = ld(1, text(1, input_name) + text(1, "w") + text(2, "mm") + text(4, "MatMul")) + \
-        ld(1, text(1, "mm") + text(1, "b") + text(2, output_name) + text(4, "Add"))
-    graph = nodes + text(2, "g") + ld(5, tensor("w", [width, 3], weights)) + ld(5, tensor("b", [1, 3], bias)) + \
-        ld(11, value_info(input_name, [1, width])) + ld(12, value_info(output_name, [1, 3]))
-    props = b"".join(ld(14, text(1, k) + text(2, v)) for k, v in (meta or {}).items())
-    path.write_bytes(vi(1, 8) + text(2, "test") + ld(7, graph) + ld(8, text(1, "") + vi(2, 17)) + props)
-    return path
+from handonnx import DECLARED, write_onnx  # noqa: E402  (a tiny ONNX, written by hand)
 
 
 rng = random.Random(0)
@@ -480,7 +442,8 @@ for rate, step, lat in ((50, 0.02, 0.12), (10, 0.1, 0.0)):
 check("--model-rate 25 is refused (only 50 and 10 were trained)", refused_with("50", "10", model_rate=25))
 side = write_onnx(tmp / "side.onnx", [0.0] * (1343 * 3), [0.0, 0.0, 0.0])
 sidecar = Path(str(side) + ".json")
-sidecar.write_text(json.dumps({"task": "Mjlab-Nav-Deploy-MicroDuck", "policy_step_s": 0.1, "lateral_limit": 0.0, "obs_layout": "nav-1343-v1"}))
+sidecar.write_text(json.dumps({"task": "Mjlab-Nav-Deploy-MicroDuck", "policy_step_s": 0.1, "lateral_limit": 0.0, "obs_layout": "nav-1343-v1",
+                               **DECLARED}))
 sp = Learned(SIM, side).spec
 check("a sidecar <model>.onnx.json is read: the task, 0.1 s, lateral 0", sp == {"task": "Mjlab-Nav-Deploy-MicroDuck", "policy_step_s": 0.1,
       "lateral_limit": 0.0, "obs_layout": "nav-1343-v1", "source": "sidecar"}, sp)

@@ -67,27 +67,30 @@ def _number(raw: dict, key: str, where: str, minimum: float, strict: bool) -> fl
 
 def model_spec(path: Path, metadata: dict, model_rate: int | None = None) -> dict:
     """What the model was trained at: its task, policy step (s, the history's spacing) and lateral limit (m/s), and where that came from.
-    The order is the ONNX metadata (microduck-nav's export writes it), a sidecar `<model>.onnx.json`, then `--model-rate` (50 or 10):
+    The order is the ONNX metadata (microduck-nav's export writes it), a sidecar `<model>.onnx.json` that names policy_step_s (one that
+    only declares the robot and layer says nothing of the rate), then `--model-rate` (50 or 10):
     the first that exists decides, and a flag that disagrees with it is refused, not ignored. A model with none of them is refused, never
     guessed: run at a rate it did not train at, it reads a history of the wrong length."""
     if model_rate is not None and model_rate not in RATES:
         raise ValueError(f"--model-rate {model_rate}: only {' and '.join(map(str, RATES))} Hz were trained")
     sidecar = Path(str(path) + ".json")
+    side = None
+    if not metadata and sidecar.is_file():
+        try:
+            side = json.loads(sidecar.read_text())
+        except ValueError as exc:
+            raise ValueError(f"sidecar {sidecar}: not JSON ({exc})") from None
+        if not isinstance(side, dict):
+            raise ValueError(f"sidecar {sidecar}: a JSON object expected")
     if metadata:
         where, raw, source = f"{path} ONNX metadata", dict(metadata), "metadata"
-    elif sidecar.is_file():
-        where, source = f"sidecar {sidecar}", "sidecar"
-        try:
-            raw = json.loads(sidecar.read_text())
-        except ValueError as exc:
-            raise ValueError(f"{where}: not JSON ({exc})") from None
-        if not isinstance(raw, dict):
-            raise ValueError(f"{where}: a JSON object expected")
+    elif side is not None and "policy_step_s" in side:
+        where, raw, source = f"sidecar {sidecar}", side, "sidecar"
     elif model_rate is not None:
         step, lateral = RATES[model_rate]
         return {"task": None, "policy_step_s": step, "lateral_limit": lateral, "obs_layout": OBS_LAYOUT, "source": "flag"}
     else:
-        raise ValueError(f"{path}: the model does not say what rate it was trained at (no ONNX metadata, no sidecar {sidecar}) and "
+        raise ValueError(f"{path}: the model does not say what rate it was trained at (no ONNX metadata, no sidecar {sidecar} with policy_step_s) and "
                          f"--model-rate was not given: pass --model-rate 50 (Mjlab-Nav-MicroDuck) or 10 (Mjlab-Nav-Deploy-MicroDuck)")
     layout = raw.get("obs_layout", OBS_LAYOUT)
     if layout != OBS_LAYOUT:
@@ -98,6 +101,44 @@ def model_spec(path: Path, metadata: dict, model_rate: int | None = None) -> dic
         raise ValueError(f"{path}: --model-rate {model_rate} means a policy step of {RATES[model_rate][0]} s but the model's {source} says "
                          f"{spec['policy_step_s']} s: drop the flag or fix the {source}")
     return spec
+
+
+LAYER = "local_controller"
+
+
+def declaration(path: Path, metadata: dict, sha256: str) -> dict:
+    """The robot and layer the model was trained for (ADR-0028 decision 3), from its ONNX metadata or else its sidecar `<model>.onnx.json`;
+    neither is refused, never guessed. A sidecar that names a sha256 must name this file's: one that differs vouches for another model."""
+    sidecar = Path(str(path) + ".json")
+    side = {}
+    if sidecar.is_file():
+        try:
+            side = json.loads(sidecar.read_text())
+        except ValueError as exc:
+            raise ValueError(f"sidecar {sidecar}: not JSON ({exc})") from None
+        if not isinstance(side, dict):
+            raise ValueError(f"sidecar {sidecar}: a JSON object expected")
+        if "sha256" in side and side["sha256"] != sha256:
+            raise ValueError(f"sidecar {sidecar} names sha256 {str(side['sha256'])[:8]}..., the file is {sha256[:8]}...: the model was "
+                             f"replaced under its sidecar")
+    robot, layer = metadata.get("robot") or side.get("robot"), metadata.get("layer") or side.get("layer")
+    if not (robot and layer):
+        raise ValueError(f"{path}: the model does not declare its robot and layer (ADR-0028 decision 3): neither its ONNX metadata nor "
+                         f"a sidecar {sidecar} names them; write the sidecar with `duck-model declare {path}`")
+    return {"robot": robot, "layer": layer, "source": "metadata" if metadata.get("robot") and metadata.get("layer") else "sidecar"}
+
+
+def check_model(profile, sha256: str, declared: dict, path: Path) -> None:
+    """The model is this robot's and this layer's, and the one the profile names when it names one (ADR-0028 decisions 2 and 3). A profile
+    that names `rules@1` takes a candidate: the simulator runs it to be judged, and its sha256 goes in the run's record."""
+    robot = profile.data.get("id")
+    if declared["robot"] != robot or declared["layer"] != LAYER:
+        raise ValueError(f"{path}: the model declares robot {declared['robot']!r} and layer {declared['layer']!r} ({declared['source']}); "
+                         f"this is the {robot!r} robot's {LAYER} layer")
+    expected = profile.get("models.local_controller.sha256")
+    if expected and sha256 != expected:
+        raise ValueError(f"{path}: sha256 {sha256[:8]}..., the profile names {profile.plugins.data.get('local_controller')} "
+                         f"({expected[:8]}...): loading refuses another model")
 
 
 def brake_action() -> np.ndarray:
@@ -250,7 +291,10 @@ class Learned:
         if len(outs) != 1 or outs[0].shape[-1] != ACTION_DIM:
             raise ValueError(f"{self.path}: the model must give one output {ACTION_DIM} wide, it has {[(o.name, o.shape) for o in outs]}")
         self.input, self.output = ins[0], outs[0]
-        self.spec = model_spec(self.path, self.session.get_modelmeta().custom_metadata_map, model_rate)
+        metadata = self.session.get_modelmeta().custom_metadata_map
+        self.spec = model_spec(self.path, metadata, model_rate)
+        self.declared = declaration(self.path, metadata, self.sha256)
+        check_model(profile, self.sha256, self.declared, self.path)
         self.bind(profile)
         self.tick_s = tick_s
         self.residual = ResidualCommand(tick_s, limits=(LIMITS[0], self.spec["lateral_limit"], LIMITS[2]))
@@ -273,7 +317,8 @@ class Learned:
 
     def describe(self) -> dict:
         return {"name": self.name, "version": self.version, "ident": self.ident,
-                "model": {"path": str(self.path), "sha256": self.sha256, "task": self.spec["task"], "policy_step_s": self.spec["policy_step_s"],
+                "model": {"path": str(self.path), "sha256": self.sha256, "robot": self.declared["robot"], "layer": self.declared["layer"],
+                          "declared_by": self.declared["source"], "task": self.spec["task"], "policy_step_s": self.spec["policy_step_s"],
                           "lateral_limit": self.spec["lateral_limit"], "obs_layout": self.spec["obs_layout"], "spec_source": self.spec["source"],
                           "input": {"name": self.input.name, "shape": list(self.input.shape)},
                           "output": {"name": self.output.name, "shape": list(self.output.shape)}},

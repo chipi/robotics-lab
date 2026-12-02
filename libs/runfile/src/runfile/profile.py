@@ -167,6 +167,9 @@ INTERFACES = ("locomotion", "range_sensing", "localisation", "looking", "local_c
 # the blocks that need an interface's plugin: a profile with the block names the plugin
 NEEDS = {"locomotion": "locomotion", "sensors": "range_sensing", "localisation": "localisation", "looking": "looking"}
 PLUGIN = re.compile(r"^[a-z][a-z0-9_-]*@[1-9][0-9]*$")
+# a learned plugin is named by its model (ADR-0028 decision 2): learned@<the first 8 of its sha256>, the full sha256 in `models`
+LEARNED = re.compile(r"^learned@[0-9a-f]{8}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 META = ("measured", "why")
 
 # The sensors block (phase 5 E4) is a table of sensors by id, whatever the robot: {"<id>": {"kind": ..., ...}}. A sensor's kind says its
@@ -274,7 +277,7 @@ SCHEMA = {
     # the robot's parts that run beside the navigator, each with how its state is checked (checked in _check_subsystems)
     "subsystems": "any",
 }
-TOP = {"profile_version", "id", "label", "kind", "factsheet", "control", "plugins", "variants", *SCHEMA}
+TOP = {"profile_version", "id", "label", "kind", "factsheet", "control", "plugins", "models", "variants", *SCHEMA}
 REQUIRED = ("profile_version", "id", "label", "kind", "factsheet", "footprint", "locomotion", "plugins", "control")
 
 
@@ -542,12 +545,34 @@ def _check_one(p: dict, where: str) -> None:
     if extra:
         raise FormatError(f"{where}.plugins: unknown interfaces {sorted(extra)} (the interfaces are {list(INTERFACES)})")
     for k, v in plugins.items():
+        if k == "local_controller" and isinstance(v, str) and LEARNED.match(v):
+            continue
         if not (isinstance(v, str) and PLUGIN.match(v)):
             raise FormatError(f"{where}.plugins.{k} must be name@version (for example duck-walk@1), not {v!r}")
+    _check_models(plugins, p.get("models"), where)
     for block, interface in NEEDS.items():
         if block in p and interface not in plugins:
             raise FormatError(f"{where}.plugins: the {block} block needs a {interface} plugin")
     _check_numbers(p, where)
+
+
+def _check_models(plugins: dict, models, where: str) -> None:
+    """`models` holds the full sha256 of each learned plugin the profile names, so loading can refuse another file (ADR-0028 decision 2,
+    RFC-0033 open question 1): {"local_controller": {"sha256": "<64 hex>"}}, its first 8 the plugin's name after `learned@`."""
+    if models is None:
+        models = {}
+    if not isinstance(models, dict) or set(models) - set(INTERFACES):
+        raise FormatError(f"{where}.models must be an object of interface: {{sha256}}, not {models!r}")
+    for k, entry in models.items():
+        if not isinstance(entry, dict) or set(entry) != {"sha256"} or not (isinstance(entry["sha256"], str) and SHA256.match(entry["sha256"])):
+            raise FormatError(f"{where}.models.{k} must be {{\"sha256\": <64 lowercase hex>}}, not {entry!r}")
+        named = plugins.get(k)
+        if not (isinstance(named, str) and LEARNED.match(named) and named[len("learned@"):] == entry["sha256"][:8]):
+            raise FormatError(f"{where}.models.{k}: sha256 {entry['sha256'][:8]}... belongs to plugins.{k} learned@{entry['sha256'][:8]}, "
+                              f"which names {named!r}")
+    for k, named in plugins.items():
+        if isinstance(named, str) and LEARNED.match(named) and k not in models:
+            raise FormatError(f"{where}.plugins.{k} {named} needs its model's full sha256 in models.{k}.sha256")
 
 
 def validate_profile(raw) -> dict:
@@ -563,11 +588,16 @@ def validate_profile(raw) -> dict:
         if not isinstance(v, dict):
             raise FormatError(f"variants.{k} must be an object")
         for sub in v:
-            if sub not in SCHEMA and sub not in ("factsheet", "control", "plugins"):
+            if sub not in SCHEMA and sub not in ("factsheet", "control", "plugins", "models"):
                 raise FormatError(f"variants.{k}: {sub} is not a block a variant may change")
     _check_one({k: v for k, v in raw.items() if k != "variants"}, "profile")
     for name in variants:
-        _check_one(merge_variant(raw, name), f"variants.{name} merged")
+        merged = merge_variant(raw, name)
+        _check_one(merged, f"variants.{name} merged")
+        named = merged["plugins"].get("local_controller")
+        if name == "real" and isinstance(named, str) and LEARNED.match(named):
+            raise FormatError(f"variants.real merged: plugins.local_controller {named}: a learned controller is the simulator's until the "
+                              f"real-robot safety review (ADR-0028 decision 6)")
     return raw
 
 

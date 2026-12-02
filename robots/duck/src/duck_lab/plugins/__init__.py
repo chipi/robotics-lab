@@ -22,9 +22,11 @@ INTERFACES = {"locomotion": Locomotion, "range_sensing": RangeSensing, "localisa
 
 def load(profile) -> dict:
     """One instance of each interface's plugin the profile names, built from the profile (no I/O: sockets are opened by the
-    navigator when it binds them)."""
+    navigator when it binds them). A learned local controller is left to `local_controller`: it needs the run's model file."""
     out = {}
     for interface, spec in profile.plugins.data.items():
+        if interface == "local_controller" and spec.startswith("learned@"):
+            continue
         cls = REGISTRY.get(spec)
         if cls is None:
             raise LookupError(f"plugins.{interface}: no plugin {spec!r} (this package has {sorted(REGISTRY)})")
@@ -45,6 +47,9 @@ def local_controller(profile, setting: dict | None = None, tick_s: float = 0.1):
         return Learned(profile, setting["model"], tick_s, setting.get("model_rate"), bool(setting.get("lateral")), bool(setting.get("floor")),
                        bool(setting.get("pivot")))
     spec = profile.plugins.data.get("local_controller", "rules@1")
+    if spec.startswith("learned@"):
+        raise LookupError(f"plugins.local_controller: the profile names {spec}, a model file this run must be given: "
+                          f"--local-controller learned --model <the file whose sha256 is models.local_controller.sha256>")
     cls = REGISTRY.get(spec)
     if cls is None or not isinstance(cls(profile), LocalController):
         raise LookupError(f"plugins.local_controller: no plugin {spec!r} (this package has {sorted(REGISTRY)})")

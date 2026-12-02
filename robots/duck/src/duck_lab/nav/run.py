@@ -287,11 +287,9 @@ class Navigator:
         # first stop, so scaling about it keeps the duck where it is.
         # `profile_path`: the profile version its runner hands it (phase 5 step 1), else the robot's own file
         try:
-            self.configure(profile if profile is not None else load_profile(calibration, profile_path))
+            self.configure(profile if profile is not None else load_profile(calibration, profile_path), local_controller)
             if depth_impairment is not None:
                 self.range.set_impairment(self.profile, depth_impairment)
-            if local_controller:
-                self.controller = plugins.local_controller(self.profile, local_controller, TICK_S)
         except Exception:
             self.robot.close()
             raise
@@ -365,7 +363,7 @@ class Navigator:
             self.record(event="body_watch", **self._body.checked())     # the body's limits in force, and what is not checked
         self._start_health()           # after the calibration event: a run's first event says what it ran on
 
-    def configure(self, profile) -> None:
+    def configure(self, profile, local_controller: dict | None = None) -> None:
         """The robot's numbers, from its profile (RFC-0020): everything the navigator decides with that is the robot's and not its
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
         self.profile = profile
@@ -381,7 +379,7 @@ class Navigator:
         self.range = rs = self.plugins["range_sensing"]
         self.localisation = mp = self.plugins["localisation"]
         self.looking = self.plugins["looking"]
-        self.controller = plugins.local_controller(profile)
+        self.controller = plugins.local_controller(profile, local_controller, TICK_S)      # the run's model, when the profile names one
         lw.bind(getattr(self, "robot", None))
         self.looking.bind(getattr(self, "robot", None))
         self.loc = mp.belief          # the belief the localisation plugin owns: the frames logic below is shared
