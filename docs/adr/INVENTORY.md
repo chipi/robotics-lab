@@ -439,7 +439,7 @@ status: Accepted
 | 4 | The simulated camera reads the pose from the kind's truth, not the duck's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
 | 5 | A test-only third kind exercises the contract in the runner's tests | - | - | No | - |
 | 6 | The duck's probes may use the duck's kind directly | - | - | n/a | - |
-| 7 | The kind's world writer takes the validated, versioned Scene and an output folder | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 7 | The kind's world writer takes the scene it needs, read by shape, and an output folder | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | RFC-0028 §6 q1 amended |
 | 8 | A kind gives physics-step contacts before its runs count toward a milestone | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | No | - |
 | 9 | Gazebo's reset and its clock epoch are designed in the Gazebo kind's own step | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |
 | 10 | Gazebo is not made to look like Pollen's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | n/a | - |

@@ -42,7 +42,7 @@ functions that take the host.
 | Function | Returns | Duck (`pollen-duck-sim`) | NXT (`nxt-kinematic-sim`) |
 | --- | --- | --- | --- |
 | `parse(raw, source)` | the kind's host | as now | as now |
-| `world(host, scene, out)` | the kind's world file for a lab scene (`runfile.scenefile.Scene`) | `mjcf`, moved from `labrunner.scene` | the scene's own `scene.json`; nothing written |
+| `world(host, scene, out)` | the kind's world file for a lab scene, read by shape (section 6, question 1) | `mjcf`, moved to `simhost.duckworld`; reads the scene's `boxes` and `floors` | the scene's own `scene.json` (`scene.path`); nothing written |
 | `reset(host, world)` | nothing, once a truth sample stamped after the reset is read | as now | as now |
 | `down(host)` | nothing | as now | as now |
 | `has_truth(host)` | true when the kind reads a truth | `truth_port` set | true |
@@ -97,7 +97,14 @@ Each step comes with its tests first, on branch `seams`.
 ## 6. Open questions (answered 2026-12-02: 1, 2 and 4 as recommended; 3 by a trace)
 
 1. Does `world` take the `Scene` or the `scene.json` path? Recommended: the `Scene`, validated
-   and versioned (`scene_version`, RFC-0033 gap 3), and an output folder.
+   and versioned (`scene_version`, RFC-0033 gap 3), and an output folder. **Amended when built
+   (step 2, 2026-12-02):** the recommendation could not hold. The runfile `Scene` has rooms, bounds
+   and drops but no floors or boxes, and the duck's MuJoCo world is made of them; they exist only
+   in the challenge scene the runner draws per seed (`labrunner.scene.Scene`). `simhost` imports
+   no other package, so `world` reads the scene by shape: the duck's needs `id`, `boxes` and
+   `floors`; the NXT's needs `path`, its stored `scene.json`. Adding floors to `scene.json` would
+   change the Observatory's scene format; it waits until a kind must build a world from a stored
+   scene (Gazebo on the apartment).
 2. Must a kind give a physics-step contact source before its runs count toward a milestone?
    Recommended: yes. Runs judged by a coarser source are recorded and reported apart.
 3. Who places the robot at the scene's start: the world file or a call after the reset?
@@ -105,9 +112,13 @@ Each step comes with its tests first, on branch `seams`.
    and takes no position (`simulator.py:4`), so the lab moves the world instead: every challenge
    is drawn in the start's frame, and a probe's start re-frames it (`challenges.py:1`,
    `:665-678`). The NXT takes its host file's `start` (`nxt.py:82-85`). **The answer, for step
-   2:** a lab scene is in its start's frame, and every kind starts the robot at that origin; no
-   kind places the robot elsewhere. The NXT's host `start` then leaves the host file: an NXT
-   scene's own frame carries it, as the duck's does.
+   2:** the start is a pose in the scene's frame. A kind that cannot place the robot (Pollen's
+   body server) is given a scene re-framed so the start is its origin, as the challenges are; a
+   kind that can (nxt-web's `--start`) takes the start. **Corrected 2026-12-02:** this answer first
+   said the NXT's `start` leaves its host file. Step 2 showed it cannot: the apartment is one
+   frame shared by its judge, Mission Control and the Observatory, so re-drawing it around the
+   NXT's start moves every room and hazard, and a `start` in `scene.json` is a format change. The
+   NXT's `start` stays in its host file until a scene carries one.
 4. Gazebo's reset and clock. Its `reset all` sets simulation time to zero, and the sampler's
    clock epoch per reset is ADR-0027's unbuilt "clock epoch". Recommended: settle these in the
    Gazebo kind's own step, with this contract unchanged.
@@ -127,4 +138,5 @@ Each step comes with its tests first, on branch `seams`.
 - Whether the NXT kind's runs skip the real-time factor check, given that it has no simulation
   time (`simhost/nxt.py:39`), was not read.
 - Whether any probe imports runner code that step 2 or 3 moves was not checked.
-- The NXT's scenes: whether any is drawn with its start away from its origin (question 3).
+- Rule 1's other fields after step 2: six probes read `scenarios` to re-reset to a world an
+  earlier run wrote, and `runfile/build.py:97` reads `microduck_rl`; steps 3 and 5 take them.
