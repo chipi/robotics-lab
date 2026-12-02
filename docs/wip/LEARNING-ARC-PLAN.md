@@ -466,6 +466,33 @@ is within the flips, not a finding that the clean sensor is worse). The simulate
 not what fails them: the navigator against the geometry is. With impairment off the failures are
 17 refused, 10 stalled, 2 contacts, 2 stopped over 0.25 m from the goal.
 
+### Smaller margins (2026-12-02): passes the doors, touches in clutter
+
+The same 23 scenes, impairment off, today's margins (`footprint.lethal_m` 0.12,
+`locomotion.pivot.tight_m` 0.15) against smaller ones (0.10, 0.13; a scratch profile copy through a
+scratch installation; `footprint.radius_m`, the referee's 0.083, unchanged), interleaved, two
+repeats (`/work/microduck-nav-runs/r6/minilab-margin`, `scratchpad/margin_tally.py`). Every run
+has a verdict (rtf 1.0); every run's ticks carry its arm's `lethal_m`.
+
+| | Today's margins | Smaller margins |
+| --- | --- | --- |
+| Bottleneck under 0.155 m (6 scenes) | 4 of 12 | 9 of 12 |
+| Bottleneck 0.155 to 0.22 m (17 scenes) | 17 of 34 | 24 of 34 |
+| ch24 doorway (8 scenes) | 7 of 16 | 14 of 16 |
+| ch25 dense boxes (7 scenes) | 6 of 14 | 7 of 14 |
+| ch28 box behind a door (8 scenes) | 8 of 16 | 12 of 16 |
+| Total | 21 of 46 | 33 of 46 |
+| Contacts | 1 (ch24-s5, `door_n`) | 5 (ch25 2, ch28 3; none at a door) |
+| Refused / stalled | 13 / 10 | 4 / 5 |
+
+Today's margins give 21 of 46 here against 15 of 46 in the impairment-off arm above, the same
+setting: the flips between runs are that large. The smaller margins turn refusals and stalls into
+passes, all ch24 doors but two runs, and add contacts away from the doors: the dense boxes (`dense1`,
+`dense9`) and the hidden box in ch28 (three), closest approach 0.060 to 0.078 m. Why those five
+touched is not examined yet: whether the obstacle was in the memory, and how far the plan kept from
+it, are the next read, from their records, before any change. Not a fix to ship: one ring for
+both a doorway and open clutter is the trade-off this measures, and 5 contacts in 46 fail runs too.
+
 ## The gates
 
 ### In force
