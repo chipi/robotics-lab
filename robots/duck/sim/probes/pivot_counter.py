@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import simhost
+from simhost.duckworld import world_file
 from duck_lab.profile import load as load_profile
 
 _LOCO = load_profile("sim").locomotion
@@ -19,7 +20,7 @@ from duck_lab.nav.run import Navigator, host_links
 from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 scene_id = sys.argv[1]
-scene_xml = simhost.load().scenarios / scene_id / "scene.xml"
+scene_xml = world_file(simhost.load(), scene_id)
 for vx in [float(v) for v in sys.argv[2:]]:
     simhost.reset(simhost.load(), str(scene_xml))
     try:

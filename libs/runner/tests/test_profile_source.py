@@ -106,7 +106,7 @@ robots.get = lambda name=None: fake
 remote.subprocess.Popen = lambda *a, **kw: started.append(a) or (_ for _ in ()).throw(AssertionError("a process was started"))
 os.environ[installation.ENV] = str(tmp / "installation-missing.json")
 (tmp / "installation-missing.json").write_text(json.dumps({"installation": 1, "robots": {"rover": {"profile": str(tmp / "nope.json")}}}))
-host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1, kind="pollen-duck-sim")
+host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1, kind="pollen-duck-sim", microduck_rl=None)
 try:
     try:
         remote.Remote(host, tmp / "run", "apartment", "r1", tmp / "data", "rover/apartment/r1", truth_log=None)

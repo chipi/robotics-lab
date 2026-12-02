@@ -248,7 +248,8 @@ class Remote:
         # read one version, and the official run records it as judge_profile; only the robot's own navigator takes --profile
         profile = robots.given_profile() if payload is None else None
         self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
-                                "".join(f"-fix-{f}" for f in sorted(nav_fixes)) + ("" if clearance_m is None else f"-clearance-{clearance_m:g}"))
+                                "".join(f"-fix-{f}" for f in sorted(nav_fixes)) + ("" if clearance_m is None else f"-clearance-{clearance_m:g}"),
+                                sim_checkout=simhost.checkout(host) if variant == "sim" else None)
         self.clearance_m = clearance_m
         run = {**(run or {}), "judge_profile": describe(robots.profile_file()), "judge_scene": judge_scene(scene, scene_file),
                "judge_truth": judge_truth(host), "build": self.build}

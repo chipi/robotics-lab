@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import simhost
+from simhost.duckworld import world_file
 from duck_lab.nav.follow import FollowState, step
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load as load_profile
@@ -21,7 +22,7 @@ from duck_lab.nav.run import Navigator, host_links
 from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 scene_id, side, tries = sys.argv[1], sys.argv[2], int(sys.argv[3])
-scene_xml = simhost.load().scenarios / scene_id / "scene.xml"
+scene_xml = world_file(simhost.load(), scene_id)
 sign = 1.0 if side == "left" else -1.0
 for vx in [float(v) for v in sys.argv[4:]]:
     for k in range(tries):

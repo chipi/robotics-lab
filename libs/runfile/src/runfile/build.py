@@ -87,14 +87,14 @@ def identity(brain: str, ctrl: str, walker_: str, sim: str, preset: str, seed: i
     return parts
 
 
-def of(repo, host, variant: str, impairment: dict | None, ctrl: str = CONTROLLER) -> dict:
+def of(repo, host, variant: str, impairment: dict | None, ctrl: str = CONTROLLER, sim_checkout=None) -> dict:
     """The build a run on `host` records, read now: the brain from `repo`'s git, the simulator and the walking policy from the
-    host (`variant` "sim"; any other is a real robot: no simulator, a policy this machine cannot reach)."""
+    host (`variant` "sim"; any other is a real robot: no simulator, a policy this machine cannot reach). `sim_checkout`: the
+    simulator's source checkout, which the host's kind names (simhost.checkout) and this library does not look up; None names none."""
     sha = commit(repo, 12)
     brain = (sha or UNKNOWN) + (DIRTY if sha and dirty(repo) else "")
     sim = walk = None
     if variant == "sim":
-        rl = getattr(host, "microduck_rl", None)
-        sim, walk = (rl and commit(rl, 8)) or UNKNOWN, walker(host)
+        sim, walk = (sim_checkout and commit(sim_checkout, 8)) or UNKNOWN, walker(host)
     preset, seed = tof(impairment)
     return identity(brain, ctrl, walk or UNKNOWN, sim or REAL, preset, seed)

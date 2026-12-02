@@ -73,27 +73,22 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     key = keys.make_key(robots.get().NAME, scene.id, name)
     simhost.reset(host, str(path))
     obstacles, floors = {b.name for b in scene.boxes}, {f.name for f in scene.floors}
-    contact_cmd = contact.checker(host, sorted(obstacles))
-    judge = Judge(scene, contact_by="circle" if contact.circle_host(host) else "mujoco")
-    touched, floor = [], {"samples": 0}
     trail = explore.Trail(scene)
     truth_log = TruthLog(run_out / "truth.jsonl")
     nav = sampler = None
     t0 = time.monotonic()
     try:
         sampler = Sampler(host).start()
+        source = simhost.contacts(host, sampler, obstacles, floors, contact.checker_script())      # the sampler knows if the touches op is live
+        judge = Judge(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
 
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
         def watch(s: Sample) -> None:
-            kept = [x for x in s.touches or () if x["other"] not in floors]
-            floor["samples"] += len(kept) < len(s.touches or ())     # the feet on the floor: the touches op is live
+            kept = source.poll(s) if source else []
             truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time, joints=s.joints, touches=kept)
-            for x in kept:          # the touch's own time on the run's clock: the sample's, less how long before it in sim time
-                back = s.sim_time - x["first_t"] if s.sim_time is not None else 0.0
-                touched.append({**x, "t": round(s.t - back, 3), "sample_t": s.t})
             if sampler.samples % 40 == 1:
                 n = nav.truth_connections(simhost.truth_address(host))
                 if n is not None:
@@ -126,17 +121,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         if sampler.error:
             verdict = {**verdict, "pass": False, "failed": verdict["failed"] + [f"the truth sampler stopped: {sampler.error}"]}
         verdict = clocked(verdict, sampler.rtf_low())
-        if sampler.touching:
-            verdict = contact.from_touches(verdict, touched, obstacles, floor["samples"])
-            if contact_cmd:
-                verdict = contact.judged(verdict, contact_cmd, run_out, decide=False)
-        elif contact_cmd:
-            verdict = contact.judged(verdict, contact_cmd, run_out)
-        elif contact.circle_host(host):
-            verdict = {**verdict, "contact": {"by": "circle"}}
-        else:
-            verdict = contact.unchecked(verdict, "a duck host with neither the simulator's touches nor the checker (scripts/host-setup)",
-                                        by="none")
+        verdict = contact.by_source(verdict, source, run_out, obstacles)
         nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]))
     finally:
         if sampler is not None:

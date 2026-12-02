@@ -15,6 +15,7 @@ DROP_MARGIN_M = geometry.profile().judge.drop_margin_m
 REACHED_M = geometry.profile().judge.reached_m
 from labrunner.scene import TRUNK_START, Box, Scene, layout, miniview_scene, moved, slab
 import simhost
+from simhost.duckworld import world_file
 from labrunner.geometry import footprint_distance
 
 FOOTPRINT_M = geometry.profile().footprint.radius_m
@@ -200,7 +201,7 @@ with tempfile.TemporaryDirectory() as tmp:
     p = simhost.world(host, sc)
     xml = p.read_text()
     check("world: in the scenario's own folder under the host's scenarios, with `assets` linked to upstream's",
-          p == host.scenarios / sc.id / "scene.xml" and (p.parent / "assets").resolve() == (up / "assets").resolve())
+          p == world_file(host, sc.id) and (p.parent / "assets").resolve() == (up / "assets").resolve())
     check("world: the full-collision robot by absolute path, no floor plane, a geom per slab and box, the keyframes kept",
           f'<include file="{up / "robot_allcollisions_backlash.xml"}" />' in xml and 'type="plane"' not in xml
           and xml.count('type="box"') == len(sc.floors) + len(sc.boxes) and 'name="SIT"' in xml)

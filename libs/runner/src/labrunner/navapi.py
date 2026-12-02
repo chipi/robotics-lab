@@ -84,7 +84,8 @@ class GoalWatch:
         self.not_enforced = unchecked(runner.has_truth, guardrails)
         self.judge_truth = judge_truth(runner.host, self.not_enforced)
         self.build = runbuild.of(REPO, runner.host, runner.variant, impairment_in_force(runner.variant, getattr(runner, "depth_impairment", None), judge),
-                                ctrl=runbuild.controller(getattr(runner, "local_controller", None)))
+                                ctrl=runbuild.controller(getattr(runner, "local_controller", None)),
+                                sim_checkout=simhost.checkout(runner.host) if runner.variant == "sim" else None)
         self.truth_log = TruthLog(self.dir / "truth.jsonl") if runner.has_truth else None
         self.copy = TruthCopy(keys.run_dir(runner.payload_data, key), keys.run_dir(runner.data, key), key,
                               self.truth_log.nearest if self.truth_log else no_truth,

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import simhost
+from simhost.duckworld import world_file
 from duck_lab.profile import load as load_profile
 
 _LOCO = load_profile("sim").locomotion
@@ -21,7 +22,7 @@ from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure
 
 HOLD_VX = -0.06
 scene_id, tries = sys.argv[1], int(sys.argv[2])
-scene_xml = simhost.load().scenarios / scene_id / "scene.xml"
+scene_xml = world_file(simhost.load(), scene_id)
 for kick_vx in [float(v) for v in sys.argv[3:]]:
     for k in range(tries):
         simhost.reset(simhost.load(), str(scene_xml))

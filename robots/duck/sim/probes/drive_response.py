@@ -16,6 +16,7 @@ import socket
 import time
 
 import simhost
+from simhost.duckworld import world_file
 
 ap = argparse.ArgumentParser()
 ap.add_argument("mode", choices=["turn", "walk"])
@@ -30,7 +31,7 @@ host = simhost.load()
 
 
 def run(value: float) -> None:
-    simhost.reset(host, *([str(host.scenarios / args.scene / "scene.xml")] if args.scene else []))
+    simhost.reset(host, *([str(world_file(host, args.scene))] if args.scene else []))
     body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 

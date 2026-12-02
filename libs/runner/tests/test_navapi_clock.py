@@ -125,7 +125,7 @@ navapi.NavRunner.api, navapi.NavRunner._connect = api, lambda self: None
 navapi.GoalWatch.start = lambda self: self
 os.environ[installation.ENV] = str(tmp / "installation-missing.json")
 robots._resolved.clear()
-host = types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000, sockets={"depth": tmp / "d.sock", "map": tmp / "m.sock",
+host = types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000, microduck_rl=None, sockets={"depth": tmp / "d.sock", "map": tmp / "m.sock",
                              "camera": tmp / "c.sock", "gate": tmp / "g.sock"})
 
 

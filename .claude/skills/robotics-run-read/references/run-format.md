@@ -7,7 +7,7 @@ Sources: `apps/observatory/CONTRACT.md` ("Runs on disk - format 2"), `libs/runfi
 | File | Holds |
 | --- | --- |
 | `ticks.jsonl` | one JSON per line: a tick (`pose`, `vx`, `vyaw`, `tilt`, `t`, `truth`) or an event (`{"event": ..., "t": ...}`) |
-| `result.json` | a challenge run's verdict: `pass`, `failed`, `status`, `error_m`, `coverage`, `min_clearance_m`, and since ebe0b8a `build` |
+| `result.json` | a challenge run's verdict: `pass`, `failed`, `status`, `error_m`, `coverage`, `min_clearance_m`, `contact` (`by` the source: simulator, mujoco, circle or none; `step_s` its time resolution, from 2026-12-02; `checked`), and since ebe0b8a `build` |
 | `results.json` | an evaluation's list, one row per goal (`status`, `reached_truth`, `fell`, `contact`, `reflex_stops`) |
 | `start.json` | the belief and truth pose at the start (`map`, `truth`): the alignment between the two frames |
 | `truth.jsonl` | newer runs: truth samples (`wall_ns`, `pose`, `z`, `quat`), paired to a tick by its `wall_ns` |

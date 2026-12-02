@@ -13,7 +13,8 @@ package into several, and after.
 
 A host kind's fields are simhost's (RFC-0028 rule 1): outside libs/simhost, in source and in tests, reading one of KIND_FIELDS (an
 attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `simhost.has_truth(host)` or `simhost.truth_address(host)` for
-the truth, `simhost.world(host, scene)` for a scene's world file. Building a host is not reading it, so a test fake's `truth_port=1`
+the truth, `simhost.world(host, scene)` for a scene's world file (`simhost.duckworld.world_file` for one an earlier run wrote),
+`simhost.contacts(...)` for the contact source, `simhost.checkout(host)` for the simulator's source. Building a host is not reading it, so a test fake's `truth_port=1`
 keyword or `{"truth_port": 1}` dict, or an assignment to the attribute, passes: no file is exempt.
 
 What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
@@ -88,10 +89,9 @@ EXCEPTIONS: dict = {}
 # to be removed (each a knot cut by a later commit of the restructure)
 BASELINE = {}
 
-# attribute names that belong to a host kind, read only inside simhost (RFC-0028 rule 1 lists more: microduck_rl, scenarios, pollen;
-# each joins when the step that gives callers another way lands: scenes' world files are step 2's, `scenarios` waits on the duck's
-# probes, which read the folder a world was written to, and `microduck_rl` on contact, step 3)
-KIND_FIELDS = {"truth_port", "scene_dir"}
+# attribute names that belong to a host kind, read only inside simhost (RFC-0028 rule 1 also lists `pollen`: it is the duck's host file's
+# key, not an attribute of the host, so there is nothing for this check to read)
+KIND_FIELDS = {"truth_port", "scene_dir", "microduck_rl", "scenarios"}
 
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", ".git", "site"}
 
@@ -192,7 +192,7 @@ def check(root: Path) -> list:
                 continue
             if own != "simhost":
                 for line, field in kind_field_reads(tree):
-                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world; "
+                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout; "
                                     f"RFC-0028 rule 1)")
             seen = set()
             for line, name in imports(tree, module, f.name == "__init__.py"):

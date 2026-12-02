@@ -6,7 +6,8 @@ the same day: "We should definitely be able to know if real contact or our proxi
 also adjust terminology to use proximity alert and contact".
 **Revisions:** 2026-12-02 proposed (contact by the re-pose check); 2026-12-02 the simulator's touches
 first, obstacles by the scene's names, no verdict on a duck host without either (the advisor's
-review, the operator's go); 2026-12-02 accepted.
+review, the operator's go); 2026-12-02 accepted; 2026-12-02 the host kind says which source a host has,
+and `contact.step_s` records its time resolution (RFC-0028 step 3).
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
@@ -50,8 +51,12 @@ Pollen's venv: MuJoCo is in no repo venv.
       `gap_m` per obstacle and the `(trunk, body)` distance pairs a proximity alert is placed
       from, and its own contacts are recorded as `contact.repose`, deciding nothing.
 
-   The result records `contact`: `{by, checked, contact_samples, first_t, deepest_m, obstacle,
-   part}`.
+   The result records `contact`: `{by, step_s, checked, contact_samples, first_t, deepest_m,
+   obstacle, part}`. `step_s` is the source's time resolution in seconds, which the host kind
+   names (`simhost.contacts`): 0.005 for the simulator's touches (the body server's physics step),
+   the truth sample period (0.05) for a check of recorded poses and for the footprint circle. A
+   touch shorter than `step_s` can be missed, so a run judged by a coarser source says so. A run
+   with no source (`by: "none"`) has none to say.
 2. **Proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m` of an
    outline. It is recorded (`proximity`: its first time, the obstacle, the distance) and fails
    nothing. It no longer takes the judge's one `broken` slot, so it cannot hide a fall or a drop

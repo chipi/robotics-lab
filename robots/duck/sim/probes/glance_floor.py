@@ -15,6 +15,7 @@ from pathlib import Path
 
 from cliff_shim import cliff
 import simhost
+from simhost.duckworld import world_file
 from duck_lab.nav.run import Navigator, host_links
 from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
@@ -29,7 +30,7 @@ def sensor_yaw(state) -> float:
 
 
 for scene_id in sys.argv[1:]:
-    simhost.reset(simhost.load(), str(simhost.load().scenarios / scene_id / "scene.xml"))
+    simhost.reset(simhost.load(), str(world_file(simhost.load(), scene_id)))
     try:
         nav = Navigator(**host_links(simhost.load()), calibration="sim")
         truth = Body(simhost.truth_address(simhost.load()))

@@ -83,7 +83,7 @@ class Copy:
 
 
 remote.TruthCopy = Copy
-host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1, kind="pollen-duck-sim")
+host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1, kind="pollen-duck-sim", microduck_rl=None)
 tempfile.tempdir = str(tmp)                           # the payload's socket folder, removed with the rest
 
 

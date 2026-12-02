@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import simhost
+from simhost.duckworld import world_file
 from duck_lab.nav.run import Navigator, host_links
 from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
@@ -23,7 +24,7 @@ BEARINGS = (0, 45, 90, 120, -90)          # degrees from the heading, left posit
 TRIALS = 1
 
 for scene_id in sys.argv[1:]:
-    simhost.reset(simhost.load(), str(simhost.load().scenarios / scene_id / "scene.xml"))
+    simhost.reset(simhost.load(), str(world_file(simhost.load(), scene_id)))
     try:
         nav = Navigator(**host_links(simhost.load()), calibration="sim")
         truth = Body(simhost.truth_address(simhost.load()))
@@ -47,4 +48,4 @@ for scene_id in sys.argv[1:]:
             nav.close()
         except Exception:  # noqa: BLE001
             pass
-        simhost.down(simhost.load(), str(simhost.load().scenarios / scene_id / "scene.xml"))
+        simhost.down(simhost.load(), str(world_file(simhost.load(), scene_id)))

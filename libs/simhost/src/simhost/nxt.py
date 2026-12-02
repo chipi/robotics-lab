@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from simhost.contactsource import Source
 from simhost.host import NxtHost
 from simhost.simulator import command_of
 
@@ -84,6 +85,12 @@ def world(host: NxtHost, scene, out=None) -> Path:
         raise ValueError(f"the nxt kind's world is the scene's own scene.json, and {getattr(scene, 'id', scene)!r} has no file: "
                          f"read one with runfile.scenefile")
     return Path(path)
+
+
+def contacts(host: NxtHost, sampler, obstacles=(), floors=(), checker=None) -> Source:
+    """The NXT's body is the footprint circle, which the judge reads at every truth sample: its source has no physics step of its own, only
+    the sample's, and no checker (the host has no Pollen checkout to run one from)."""
+    return Source("circle", sampler.period, None, frozenset(floors))
 
 
 def _command(host: NxtHost, scene) -> list:

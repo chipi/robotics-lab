@@ -170,6 +170,18 @@ got = run(lambda r: (project(r, "libs/runner", "labrunner", {"challenge.py": "de
 check("must fail: reading .scene_dir (Pollen's scene folder: the duck's world writer is the one place) outside simhost fails; inside it passes",
       len(got) == 2 and any("challenge.py:2" in g and "scene_dir" in g for g in got) and any("tests/t.py:2" in g for g in got), got)
 
+got = run(lambda r: (project(r, "libs/runfile", "runfile", {"build.py": "def of(host):\n    return getattr(host, 'microduck_rl', None)\n"}),
+                     project(r, "libs/runner", "labrunner", {"contact.py": "def c(host):\n    return host.microduck_rl\n",
+                                                             "tests/t.py": "def t(host):\n    return host.scenarios / 'x'\n"}),
+                     project(r, "libs/simhost", "simhost", {"contactsource.py": "def c(host):\n    return host.microduck_rl\n",
+                                                            "duckworld.py": "def w(host):\n    return host.scenarios\n"})))
+check("must fail: reading .microduck_rl (also getattr) or .scenarios outside simhost fails in source and in tests; inside it passes",
+      len(got) == 3 and any("build.py:2" in g and "microduck_rl" in g for g in got) and any("contact.py:2" in g for g in got)
+      and any("tests/t.py:2" in g and "scenarios" in g for g in got) and not any("simhost" in g.split(":")[0] for g in got), got)
+got = run(lambda r: (project(r, "libs/runfile", "runfile", {"tests/t.py": "import types\nh = types.SimpleNamespace(microduck_rl=1, scenarios=2)\nh.microduck_rl = 3\n"}),
+                     project(r, "libs/simhost", "simhost", {})))
+check("a test fake that builds a host with them (keywords, an assignment) is not a read", got == [], got)
+
 # a file that does not parse is a failure, not silence
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)

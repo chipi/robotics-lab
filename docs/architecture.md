@@ -193,7 +193,9 @@ in) separates two things the footprint circle used to be at once:
   penetrations; the truth sampler polls them with each sample; `scripts/host-setup` applies the
   patch, `scripts/host-check` checks it), else **MuJoCo's collision on the recorded pose** after the
   run (`robots/duck/sim/contacts.py`, which also gives the body's gap to each obstacle). It fails
-  the run.
+  the run. The host kind says which source the host has (`simhost.contacts`), and the result's
+  `contact` records its name (`by`) and its time resolution (`step_s`: 0.005 s for the touches, the
+  truth sample period for the others).
 - **The proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m`
   of an obstacle. It is recorded and fails nothing; it is where planning and validation can lean on
   a margin.

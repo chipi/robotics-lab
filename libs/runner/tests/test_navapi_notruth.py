@@ -145,7 +145,7 @@ def with_variant(value):
 
 
 def host(truth):
-    return types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000 if truth else None,
+    return types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000 if truth else None, microduck_rl=None,
                                  sockets={"depth": tmp / "d.sock", "map": tmp / "m.sock", "camera": tmp / "c.sock",
                                           "gate": tmp / "g.sock"})
 

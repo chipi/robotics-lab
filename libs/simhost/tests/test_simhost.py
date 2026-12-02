@@ -388,6 +388,86 @@ except KeyError:
 check("world of a host whose kind the table does not know is a KeyError, not a guess", ok)
 check("the table's entries hold a world each", all(callable(k.world) for k in simhost.KINDS.values()))
 
+# the kind's contact source (RFC-0028 step 3, ADR-0029): which one the host has, its name and time resolution, the checker's command
+from simhost.truth import Sample  # noqa: E402
+
+script = tmp / "contacts.py"
+script.write_text("# the robot's checker, given by the runner\n")
+checkout_py = h.microduck_rl / ".venv" / "bin" / "python"
+checkout_py.parent.mkdir(parents=True)
+checkout_py.write_text("")
+want_cmd = [str(checkout_py), str(script), "--obstacles", "door_n,door_s"]
+live = simhost.contacts(h, tsampler, {"door_s", "door_n"}, {"floor"}, script)
+check("the duck on a patched body server: the simulator's touches, by 'simulator', at the body server's physics step (0.005 s: its TIMESTEP)",
+      live.by == "simulator" and live.step_s == 0.005, live)
+check("... with the checker's command beside it (the host's MuJoCo python, the robot's script, the scene's obstacles by name, sorted)",
+      live.command == want_cmd, live.command)
+dead = simhost.contacts(h, sampler, {"door_s", "door_n"}, {"floor"}, script)
+check("the duck on a body server without the op: MuJoCo's check of the recorded poses, by 'mujoco', at the truth sample period (0.02 s here, 50 Hz)",
+      dead.by == "mujoco" and dead.step_s == sampler.period == 0.02 and dead.command == want_cmd, dead)
+check("a sampler at the default rate says 0.05 s, the truth's 20 Hz", simhost.contacts(h, Sampler(h, hz=simhost.truth.HZ), {"a"}, (), script).step_s == 0.05)
+check("without obstacles the command carries no --obstacles", simhost.contacts(h, sampler, (), (), script).command == want_cmd[:2])
+check("must fail: the duck with no touches and no checker script given: no source (the run gets no verdict)",
+      simhost.contacts(h, sampler, {"door_s"}, {"floor"}, None) is None)
+check("must fail: ... nor with a script that is not there", simhost.contacts(h, sampler, {"door_s"}, {"floor"}, tmp / "nothing.py") is None)
+checkout_py.unlink()
+check("must fail: ... nor with no MuJoCo python in the host's checkout (scripts/host-setup not run)",
+      simhost.contacts(h, sampler, {"door_s"}, {"floor"}, script) is None)
+bare = simhost.contacts(h, tsampler, {"door_s"}, {"floor"}, script)
+check("the simulator's touches without the checker: still the simulator's, no command (no gaps, no pairs)",
+      bare.by == "simulator" and bare.command is None, bare)
+nx = simhost.contacts(nh, sampler, {"door_s"}, {"floor"}, script)
+check("the nxt kind: the footprint circle, by 'circle', at the truth sample period, no command (it has no Pollen checkout to run one from)",
+      nx.by == "circle" and nx.step_s == 0.02 and nx.command is None, nx)
+check("... whatever the sampler says of touches", simhost.contacts(nh, tsampler, set(), set(), None).by == "circle")
+try:
+    simhost.contacts(type("X", (), {"kind": "gazebo"})(), sampler, set())
+    ok = False
+except KeyError:
+    ok = True
+check("contacts of a host whose kind the table does not know is a KeyError, not a guess", ok)
+check("the table's entries hold a contact source each", all(callable(k.contacts) for k in simhost.KINDS.values()))
+
+# what a source keeps from each truth sample: a floor's touch is the foot standing (counted, not kept), an obstacle's is kept with its run time
+TOUCH = {"part": "foot_left", "other": "door_s", "first_t": 10.0, "last_t": 10.01, "depth_m": 0.001, "steps": 3}
+FLOOR = {**TOUCH, "other": "floor", "depth_m": 0.0002}
+src = simhost.contacts(h, tsampler, {"door_s"}, {"floor"}, None)
+
+
+def at(t, touches, sim=10.04):
+    return Sample(0, t, (0.0, 0.0, 0.0), 0.116, (1.0, 0.0, 0.0, 0.0), sim, None, touches)
+
+
+check("poll: a sample with a floor touch alone keeps nothing and counts a floor sample",
+      src.poll(at(1.0, (FLOOR,))) == [] and src.floor_samples == 1 and src.touches == [])
+kept = src.poll(at(2.0, (FLOOR, TOUCH)))
+check("poll: ... a floor and an obstacle together keeps the obstacle's (what the truth log writes), counts the floor",
+      kept == [TOUCH] and src.floor_samples == 2, kept)
+check("... its time on the run's clock is the sample's, less how long before it in simulated time (2.0 - (10.04 - 10.0)), and the sample's own",
+      src.touches == [{**TOUCH, "t": 1.96, "sample_t": 2.0}], src.touches)
+src.poll(at(3.0, None, sim=None))
+src.poll(at(4.0, (TOUCH,), sim=None))
+check("a sample with no touches (None: no op) changes nothing; a touch with no simulated time is placed at the sample's own time",
+      src.floor_samples == 2 and [x["t"] for x in src.touches] == [1.96, 4.0], src.touches)
+other = simhost.contacts(h, tsampler, {"door_s"}, {"floor"}, None)
+check("a source's record is its own (a second run starts empty)", other.touches == [] and other.floor_samples == 0)
+
+# where the simulator's source is, for a run's build (runfile.build records its commit); and the file a scene id was written to
+check("the duck's simulator source is its microduck_rl checkout; the nxt kind names none",
+      simhost.checkout(h) == h.microduck_rl == tmp / "rl" and simhost.checkout(nh) is None, simhost.checkout(h))
+try:
+    simhost.checkout(type("X", (), {"kind": "gazebo"})())
+    ok = False
+except KeyError:
+    ok = True
+check("checkout of a host whose kind the table does not know is a KeyError, not a guess", ok)
+check("the table's entries hold a checkout each", all(callable(k.checkout) for k in simhost.KINDS.values()))
+from simhost.duckworld import world_file  # noqa: E402
+
+check("world_file: the scene file a scene id was written to, which is where world writes it, default or under an output folder",
+      world_file(h, "t-s1") == simhost.world(h, lab) == h.scenarios / "t-s1" / "scene.xml"
+      and world_file(h, "t-s1", tmp / "elsewhere") == simhost.world(h, lab, tmp / "elsewhere"), world_file(h, "t-s1"))
+
 for why, d, says in [("a Pollen key on the nxt kind (a duck file copied over)", {**NXT, "pollen": {"microduck": "/a", "microduck_rl": "/b"}}, "unknown keys"),
                      ("cargo_bin on the nxt kind", {**NXT, "cargo_bin": "~/.cargo/bin"}, "unknown keys"),
                      ("sockets on the nxt kind", {**NXT, "sockets": {}}, "unknown keys"),
