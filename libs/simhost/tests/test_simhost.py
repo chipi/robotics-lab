@@ -226,6 +226,17 @@ try:
 except ValueError as e:
     msg = str(e)
 check("a host with no truth has no sampler, and says so", "no truth" in msg, msg)
+probed = Sampler(port_host, hz=50).probe()
+time.sleep(0.2)
+got = []
+check("probe() connects and knows the touches op but takes no sample: latest is None and the clock has not started",
+      probed.touching is False and probed.latest is None and probed.samples == 0 and probed._thread is None, (probed.touching, probed.samples))
+probed.on_sample = got.append
+probed.start()
+time.sleep(0.1)
+probed.stop()
+check("an on_sample set after probe() is given the first sample, at the sampler's start",
+      got and got[0] is not None and got[0].t < 0.05 and probed.samples >= len(got), [s.t for s in got[:3]])
 body2 = FakeBody(rtf=1.0)
 threading.Thread(target=body2.serve_forever, daemon=True).start()
 gone = Sampler(simhost.parse({**GOOD, "truth_port": body2.server_address[1]}, tmp / "gone.json"), hz=50).start()

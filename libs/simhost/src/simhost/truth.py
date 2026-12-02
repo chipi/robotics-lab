@@ -3,6 +3,7 @@
 
     sampler = Sampler(host, on_sample=lambda s: ...)    # s: Sample(wall_ns, t, pose [x, y, yaw], z, quat, sim_time, joints)
     sampler.start(); ...; sampler.latest; sampler.stop()
+    sampler.probe(); ...; sampler.on_sample = f; sampler.start()    # what the touches op's answer decides is built first, and nothing is missed
 
 `t` is seconds since the sampler started (the runner's clock); `wall_ns` the host's wall clock, the one the navigator
 stamps its rows with (`wall_ns`), so a sample pairs with a row by it. `sim_time` is the simulator's own time: the real-time
@@ -95,18 +96,26 @@ class Sampler:
         self.host, self.on_sample, self.period = host, on_sample, 1.0 / hz
         self.latest: Sample | None = None
         self.samples = 0
-        self.touching = False         # set by start: the body server answers the touches op
+        self.touching = False         # set by probe (start does): the body server answers the touches op
         self.error = None
         self._first = None           # (wall_ns, sim_time) of the first sample: the real-time factor's base
         self._stop = threading.Event()
         self._thread = None
         self._t0 = None
+        self._body = None
+
+    def probe(self) -> "Sampler":
+        """Connect and ask whether the body server has the touches op (`touching`), which the run's contact source and judge depend on, without
+        sampling: a run builds them between probe and start, so `on_sample` is set before the first sample and none is missed."""
+        from simhost.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
+        if self._body is None:
+            self._body = KINDS[self.host.kind].truth(self.host)     # the kind's reader: the duck's Body, the NXT's HTTP read
+            ask = getattr(self._body, "touches", None)
+            self.touching = ask is not None and ask() is not None      # the first call also drops what touched before the run
+        return self
 
     def start(self) -> "Sampler":
-        from simhost.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
-        self._body = KINDS[self.host.kind].truth(self.host)     # the kind's reader: the duck's Body, the NXT's HTTP read
-        ask = getattr(self._body, "touches", None)
-        self.touching = ask is not None and ask() is not None      # the first call also drops what touched before the run
+        self.probe()
         self._t0 = time.monotonic()
         self.sample()                # one at once: `latest` is set when start returns
         self._thread = threading.Thread(target=self._loop, name="truth-sampler", daemon=True)
@@ -163,6 +172,7 @@ class Sampler:
         if self._thread:
             self._thread.join(timeout=2)
         try:
-            self._body.close()
+            if self._body is not None:
+                self._body.close()
         except OSError:
             pass

@@ -11,6 +11,7 @@ import shutil
 import socket
 import sys
 import tempfile
+import time
 import types
 from dataclasses import dataclass
 from pathlib import Path
@@ -111,8 +112,39 @@ class FakeHost:
     state: Path
 
 
+CHECKER = tmp / "checker.py"
+CHECKER.write_text('''
+import json, os, time
+time.sleep(float(os.environ["CHECK_S"]))        # the real checker poses MuJoCo at every sample: about 1 s for a challenge run
+print(json.dumps([{"samples": 0, "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}, "pairs": []}]))
+''')
+os.environ["CHECK_S"] = "1.0"
+
+
+class RecordingSampler(Sampler):
+    """The samples the sampler took in the run, whether or not anything was watching."""
+    seen = []
+
+    def sample(self):
+        s = super().sample()
+        RecordingSampler.seen.append(s)
+        return s
+
+
+class RecordingJudge(challenge.Judge):
+    """The sample times the judge was given."""
+    checked = []
+
+    def check(self, t, truth, z):
+        RecordingJudge.checked.append(t)
+        return super().check(t, truth, z)
+
+
+challenge.Sampler, challenge.Judge = RecordingSampler, RecordingJudge
+slow = {"contacts_s": 0.0}             # how long the kind takes to name its source (the real one builds nothing slow; a runner's setup can)
+
 calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": []}
-where = {"pose": (0.0, 0.0, 0.0), "truth": True, "touches": None}       # what the fake simulator's truth says now, and whether it has one
+where = {"pose": (0.0, 0.0, 0.0), "truth": True, "touches": None, "checker": False}       # what the fake simulator's truth says now, and whether it has one
 source_by = {"by": "circle"}            # the one name `by_source` knows that a physics-less source takes
 
 
@@ -151,8 +183,9 @@ def fake_world(host, scene, out=None):
 
 def fake_contacts(host, sampler, obstacles=(), floors=(), checker=None):
     calls["contacts"].append((sampler.period, sorted(obstacles), checker))
+    time.sleep(slow["contacts_s"])
     if sampler.touching:
-        return Source("simulator", 0.01, None, frozenset(floors))
+        return Source("simulator", 0.01, [sys.executable, str(CHECKER)] if where["checker"] else None, frozenset(floors))
     return Source(source_by["by"], sampler.period) if source_by["by"] else None
 
 
@@ -175,10 +208,19 @@ try:
     where["pose"] = (scene.goal[0], scene.goal[1], 0.0)        # the fake simulator's robot stands on the goal
     data, out = tmp / "data", tmp / "out"
     os.environ["GOAL_S"] = "2.2"        # past the 40th truth sample: the runner counts the payload's connections to the truth's address
+    slow["contacts_s"] = 0.3            # the runner's setup after the sampler's first sample (the source, the judge, the navigator) takes this long
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    slow["contacts_s"] = 0.0
     os.environ["GOAL_S"] = "0.1"
     run_out = next((out / scene.id).iterdir())
     result = json.loads((run_out / "result.json").read_text())
+    log = [json.loads(x) for x in (run_out / "truth.jsonl").read_text().splitlines()]
+    check("the truth log starts with the sampler's first sample, whatever the runner's setup takes after it",
+          log and log[0]["wall_ns"] == RecordingSampler.seen[0].wall_ns, (log[0]["wall_ns"] - RecordingSampler.seen[0].wall_ns) / 1e9 if log else None)
+    check("... and every sample the sampler took is in the log, in order",
+          [r["wall_ns"] for r in log] == [x.wall_ns for x in RecordingSampler.seen], (len(log), len(RecordingSampler.seen)))
+    check("the judge was given the first sample too: its first time is the sampler's start", RecordingJudge.checked
+          and RecordingJudge.checked[0] < 0.1, RecordingJudge.checked[:3])
     check("the runner asked the kind for the world and the reset, with the world file the kind wrote",
           calls["world"] == [tmp / "worlds" / f"{scene.id}.world"] and calls["reset"] == [(str(calls["world"][0]),)], calls)
     check("the world as simulated is the kind's file, copied into the run", (run_out / "scene.xml").read_text() == f"world of {scene.id}: {len(scene.boxes)} boxes\n")

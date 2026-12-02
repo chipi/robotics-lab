@@ -78,8 +78,8 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     nav = sampler = None
     t0 = time.monotonic()
     try:
-        sampler = Sampler(host).start()
-        source = simhost.contacts(host, sampler, obstacles, floors, contact.checker_script())      # the sampler knows if the touches op is live
+        sampler = Sampler(host).probe()      # the sampler knows if the touches op is live, and has taken no sample: the first one is the watcher's
+        source = simhost.contacts(host, sampler, obstacles, floors, contact.checker_script())
         judge = Judge(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
@@ -102,6 +102,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
                 nav.break_goal(broken["rule"], broken["why"])
             nav.record(event="invariant", rule=broken["rule"], why=broken["why"])
         sampler.on_sample = watch
+        sampler.start()
         truth = lambda: sampler.latest.pose  # noqa: E731 - at most a sample period old: the duck stands at each use
         pose = nav.localise()
         if pose is None:
