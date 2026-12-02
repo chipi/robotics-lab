@@ -147,7 +147,7 @@ class Payload:
         result = None
         try:
             if kind == "point":
-                out = self.nav.go_to((float(params["x"]), float(params["y"])), contract.within_s(spec))
+                out = self.nav.go_to((float(params["x"]), float(params["y"])), contract.within_s(spec), contract.clearance_m(spec))
                 (state, reason), result = contract.of_go_to(out), out
             else:
                 if params.get("objects") or params.get("find"):

@@ -278,6 +278,7 @@ def leg_nav(results, flag=True):
     """A navigator with only go_to's loop real: each _go_to answers the next of `results`, recover counts its attempts."""
     nav = Navigator.__new__(Navigator)
     nav.abort, nav.sense, nav.recover_refusals = None, {}, flag
+    nav.fp, nav.record = load().footprint, lambda **e: None
     nav.calls, nav.recovered, nav.timeouts = 0, [], []
     queue = list(results)
 

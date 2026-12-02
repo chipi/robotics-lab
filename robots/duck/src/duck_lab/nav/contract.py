@@ -15,6 +15,12 @@ def within_s(spec: dict, default: float = DEFAULT_POINT_S) -> float:
     return float(((spec.get("conditions") or {}).get("done_when") or {}).get("within_s") or default)
 
 
+def clearance_m(spec: dict) -> float | None:
+    """The goal's own lethal ring (contract 1.9: `conditions.clearance_m`), None for the profile's."""
+    c = (spec.get("conditions") or {}).get("clearance_m")
+    return None if c is None else float(c)
+
+
 def minutes(spec: dict, default: float = DEFAULT_MINUTES) -> float:
     """The budget's minutes, cut to `done_when.within_s` when that is shorter."""
     budget = float((spec.get("budget") or {}).get("minutes") or default)

@@ -1,6 +1,6 @@
 # The navigator contract
 
-**Version 1.8.** What a navigator answers to its runner and to Mission Control: the duck's payload
+**Version 1.9.** What a navigator answers to its runner and to Mission Control: the duck's payload
 (`duck_lab.payload`, the courses' navigator) and its navigator API (`duck_lab.nav.server`, Mission
 Control's, behind `lab-nav-server`) both keep it, and another robot's navigator can. The names are in
 code once, in `runfile.navcontract`; the contract test (`robots/duck/tests/test_contract.py`) runs
@@ -47,7 +47,12 @@ own, saying both (`runfile.navcontract.check_hello`); a minor version adds and n
 `{kind, params, budget {minutes}, conditions {done_when {within_s}, guardrails}}`:
 
 - `point`: `params {x, y}`, in the navigator's map (the payload's) or the site's frame (the
-  navigator API's); its time limit is `conditions.done_when.within_s`.
+  navigator API's); its time limit is `conditions.done_when.within_s`. From 1.9,
+  `conditions.clearance_m` is the goal's own lethal ring, in place of the robot profile's
+  `footprint.lethal_m` for this goal only: how close a plan may pass an obstacle's centre line. It must
+  be above the footprint's radius and at most its `inflate_m`, or the goal ends `refused`. The duck's
+  navigator records it as a `clearance` event, with `source` `goal` or `profile`. A navigator older
+  than 1.9 ignores it, so a sender checks `hello`'s `contract` first.
 - `explore`: `budget.minutes`; `params` are the navigator's own options (the duck's payload:
   `objects`, `find`, `site`, `object_costs`, `relocalise`; its navigator API: `area`).
 - The navigator API's other kinds (`go_to_object`, `go_to_area`, `inventory`) are in
@@ -79,6 +84,13 @@ does not have as the navigator's failure, saying which (`runfile.navcontract.che
 A stop asked from outside is named in the navigator's own run as well: its stop event, and the run's
 verdict when the stop ends the run, is `stopped_by_guardrail` or `cancelled` (the duck's
 `Navigator.stop_goal`).
+
+## 1.9
+
+A point goal may name its own lethal ring, `conditions.clearance_m` (the `point` kind above), in
+place of the robot profile's `footprint.lethal_m` for that goal: a mission or a lab sweep sets the
+margin at run time, without a new profile. Additive; a navigator below 1.9 ignores it and plans at its
+profile's ring, so a client reads `hello`'s `contract` before relying on it.
 
 ## 1.8
 

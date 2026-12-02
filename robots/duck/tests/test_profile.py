@@ -89,6 +89,7 @@ OLD = {
                   "height_m": 0.272,            # evaluate.DUCK_HEIGHT_M
                   "overhead_clear_m": 0.30,     # evaluate.OVERHEAD_CLEAR_M, worldmodel.objects.OVERHEAD_M
                   "lethal_m": 0.12,             # grid.LETHAL_M
+                  "narrow_lethal_m": 0.10,      # new (2026-12-02): run.py --nav-fix narrow's fallback ring
                   "inflate_m": 0.28,            # grid.INFLATE_M
                   "standoff_m": 0.25,           # semantic_map.STAND_M
                   "goal_clearance_m": 0.35},    # evaluate.GOAL_CLEARANCE_M

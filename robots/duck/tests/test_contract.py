@@ -60,8 +60,8 @@ class FakeNav:
     def _tilt(self):
         return self.tilt_now
 
-    def go_to(self, goal, time_s):
-        FakeNav.calls.append((tuple(goal), time_s))
+    def go_to(self, goal, time_s, clearance_m=None):
+        FakeNav.calls.append((tuple(goal), time_s) + ((clearance_m,) if clearance_m is not None else ()))
         o = FakeNav.OUTCOME
         if isinstance(o, BaseException):
             raise o
@@ -183,6 +183,11 @@ for label, outcome, then, want in CASES:
             check(f"{name}: the broken guardrail is named", st.get("broken") == {"name": "contact", "detail": "touched the box"},
                   st.get("broken"))
     check(f"{label}: both navigators end the same", len(set(seen.values())) == 1, seen)
+
+for name, make in NAVIGATORS.items():
+    st = run_goal(make(), {"status": "reached"}, extra={"conditions": {**GOAL["conditions"], "clearance_m": 0.1}})
+    check(f"{name}: a goal's conditions.clearance_m (contract 1.9) reaches the navigator's go_to",
+          FakeNav.calls == [((1.5, -0.5), 7.0, 0.1)], FakeNav.calls)
 
 for name, make in NAVIGATORS.items():
     nav = make()

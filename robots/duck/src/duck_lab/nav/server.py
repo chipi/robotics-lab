@@ -408,14 +408,14 @@ class GoalRun:
     def _do_point(self) -> tuple:
         x, y = float(self.params["x"]), float(self.params["y"])
         self.target = (x, y)
-        return self._outcome(self.nav.go_to((x, y), self._within_s(contract.DEFAULT_POINT_S)))
+        return self._outcome(self.nav.go_to((x, y), self._within_s(contract.DEFAULT_POINT_S), contract.clearance_m(self.spec)))
 
     def _do_go_to_area(self) -> tuple:
         area = next((a for a in self.areas if a.aid == self.params["area"]), None)
         if area is None:
             return "refused", f"no area {self.params['area']!r} in the seed", None
         self.target = interior_point(area.polygon)
-        out = self.nav.go_to(self.target, self._within_s(300.0))
+        out = self.nav.go_to(self.target, self._within_s(300.0), contract.clearance_m(self.spec))
         state, reason, result = self._outcome(out)
         pose = self.nav.loc.pose()
         if state == "reached" and (pose is None or not inside(pose[:2], area.polygon)):

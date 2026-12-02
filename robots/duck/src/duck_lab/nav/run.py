@@ -52,12 +52,31 @@ NO_PROGRESS_S = 15.0
 # The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures):
 # stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
 # detour: a new route longer than the best so far counts progress from its own length (category B)
-# narrow: no way at the profile's lethal ring, a plan at NARROW_LETHAL_M (a doorway the memory narrowed by a few cm)
+# narrow: no way at the goal's lethal ring, a plan at the profile's footprint.narrow_lethal_m (a doorway the memory narrowed by a
+# few cm; 0.10 for every plan passed v2's doors 14 of 16 against 7 of 16 and came within the footprint of 5 boxes in clutter
+# against 1, 2026-12-02). Not with a goal's own clearance: that is the ring.
 NAV_FIXES = ("detour", "narrow", "stuck-gap")
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
-# 0.10 for every plan passed v2's doors 14 of 16 against 7 of 16 and touched 5 boxes in clutter against 1 (2026-12-02): smaller
-# only where the profile's ring has no way
-NARROW_LETHAL_M = 0.10
+
+
+def goal_ring(fp, clearance_m=None) -> float:
+    """The lethal ring a goal plans with: its own clearance (a mission's, the contract's conditions.clearance_m), else the
+    profile's footprint.lethal_m. ValueError when the clearance is not above the footprint's radius or is above its inflate_m."""
+    if clearance_m is None:
+        return fp.lethal_m
+    c = float(clearance_m)
+    if not fp.radius_m < c <= fp.inflate_m:
+        raise ValueError(f"clearance_m {c:g} is outside ({fp.radius_m:g}, {fp.inflate_m:g}]: above the footprint's radius, at most "
+                         f"its inflate_m")
+    return c
+
+
+def goal_rings(fp, clearance_m, narrow: bool) -> tuple:
+    """The rings a goal's plan tries, largest first: the goal's (goal_ring), then with the narrow fix on and no clearance of the
+    goal's own, the profile's footprint.narrow_lethal_m when it has one below it."""
+    ring = goal_ring(fp, clearance_m)
+    fallback = getattr(fp, "narrow_lethal_m", None) if narrow and clearance_m is None else None
+    return (ring, fallback) if fallback is not None and fallback < ring else (ring,)
 
 
 def plan_narrowing(grid_at, start: tuple, goal: tuple, rings: tuple) -> tuple:
@@ -236,6 +255,7 @@ class Navigator:
     _ranges = None           # (arrival time, depth frame), newest last: the controller's range history (a navigator built without __init__ has none)
     _applied = Twist()       # the command sent last tick, after the guards and the cap
     nav_fixes = frozenset()   # the fixes under test (NAV_FIXES), none by default
+    goal_clearance_m = None   # the goal's own lethal ring (go_to's clearance_m), None: the profile's
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
 
     def __init__(self, sockets: dict, log: Path | None = None,
@@ -902,7 +922,7 @@ class Navigator:
 
     def grid(self) -> CostGrid:
         g = self._map_raw = self.mapd_grid()
-        return CostGrid.from_map_grid(g, explained_by=self.blocked, lethal_m=self.fp.lethal_m, inflate_m=self.fp.inflate_m)   # the clearance model: exact points over whole cells
+        return CostGrid.from_map_grid(g, explained_by=self.blocked, lethal_m=self.ring_m, inflate_m=self.fp.inflate_m)   # the clearance model: exact points over whole cells
 
     def _remember(self, pts: list, pose: tuple) -> list:
         """Add obstacle points (relative to the sensor, trunk-heading frame) to the memory, a few cm
@@ -1133,12 +1153,24 @@ class Navigator:
         decision = getattr(self.controller, "decision", None)       # the learned controller says what it did: "pivot", "model", "idle", "brake"
         return {"requested": follower, "local": local, **({"decision": decision} if decision else {})}
 
-    def go_to(self, goal: tuple, timeout_s: float = 90.0) -> dict:
+    @property
+    def ring_m(self) -> float:
+        """The lethal ring the current goal plans with (goal_ring)."""
+        return self.fp.lethal_m if self.goal_clearance_m is None else self.goal_clearance_m
+
+    def go_to(self, goal: tuple, timeout_s: float = 90.0, clearance_m: float | None = None) -> dict:
         """One goal leg. With `recover_refusals` on, a refusal about the pose, not the goal (no room to turn, start boxed in: the
         explorer's rule, explore_run.recovered) costs a recovery at that pose (recover: a creep or an arc away, then a survey) and the
         leg is tried again in the time left, up to recovery.MAX_ATTEMPTS times; off, the leg ends at its first refusal, as before.
         Before it, the lab's goal legs had no recovery: 21 of the rules' and M2a's 36 avoidance_v2 failures ended at a refusal for no
-        room to turn (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read")."""
+        room to turn (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read").
+        `clearance_m`: this goal's lethal ring in place of the profile's (goal_ring); one out of its bounds refuses the goal."""
+        try:
+            ring = goal_ring(self.fp, clearance_m)
+        except ValueError as e:
+            return {"status": "refused", "why": str(e)}
+        self.goal_clearance_m = None if clearance_m is None else ring
+        self.record(event="clearance", goal=list(goal), ring_m=ring, source="profile" if clearance_m is None else "goal")
         start = time.monotonic()
         try:
             out = self._go_to(goal, timeout_s)
@@ -1153,6 +1185,7 @@ class Navigator:
             return out
         finally:
             self.sense = {}
+            self.goal_clearance_m = None
 
     def _go_to(self, goal: tuple, timeout_s: float) -> dict:
         start = time.monotonic()
@@ -1218,7 +1251,7 @@ class Navigator:
                 own = grid
 
                 def grid_at(ring):
-                    if ring == self.fp.lethal_m:
+                    if ring == self.ring_m:
                         return own
                     g = CostGrid.from_map_grid(self._map_raw, explained_by=self.blocked, lethal_m=ring, inflate_m=self.fp.inflate_m)
                     g = g.covering([pose[:2], goal] + seen + self.drops + self.edges).with_points(seen)
@@ -1226,12 +1259,12 @@ class Navigator:
                     g = g.with_blocked(self.edges, self.edge_lethal_m, self.edge_inflate_m)
                     return g.covering(suspected).with_blocked(suspected, self.edge_lethal_m, self.edge_inflate_m) if suspected else g
 
-                rings = (self.fp.lethal_m, NARROW_LETHAL_M) if "narrow" in self.nav_fixes else (self.fp.lethal_m,)
+                rings = goal_rings(self.fp, self.goal_clearance_m, "narrow" in self.nav_fixes)
                 raw, grid, ring = plan_narrowing(grid_at, pose[:2], aim, rings)
-                if ring != self.fp.lethal_m:
+                if ring != rings[0]:
                     self.record(event="narrowed", goal=goal, pose=pose,
-                                decision=decision("narrowed", "no way at the profile's lethal ring: planned at the fallback ring",
-                                                  lethal_m=self.fp.lethal_m, ring_m=ring))
+                                decision=decision("narrowed", "no way at the goal's lethal ring: planned at the fallback ring",
+                                                  lethal_m=rings[0], ring_m=ring))
                 if raw and aim != goal and path_length([pose[:2]] + raw) > self.hold_detour * math.dist(pose[:2], aim) + 0.3:
                     # the way to the held-off place goes round the drop: that place is across it, not this side of it
                     # (challenges 8 and 9: 13 of 20 refusals would have walked 2.4-7 m round the drop instead)
@@ -1332,10 +1365,10 @@ class Navigator:
                     pts = []
                 new = self._remember_frame(fv, pose)
                 ahead = path[st.target_index:] if path else []
-                if new and any(math.dist(q, w) < self.fp.lethal_m + 0.05 for q in new for w in ahead):
+                if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
                     self.record(event="replan_new_obstacle", points=len(new), pose=pose,
                                 decision=decision("replan_new_obstacle", "new obstacle points on the path ahead",
-                                                  points=len(new), margin_m=self.fp.lethal_m + 0.05))
+                                                  points=len(new), margin_m=self.ring_m + 0.05))
                     path = None
                     continue
             if tw.vx > 0 and pts and min(p[2] for p in pts) < self.cliff_stop_m:

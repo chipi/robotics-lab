@@ -88,6 +88,13 @@ def add_nav_fix_arg(ap) -> None:
                     help=f"any controller: the navigator's fixes under test, of {', '.join(NAV_FIXES)}; none by default")
 
 
+def add_clearance_arg(ap) -> None:
+    """A challenge's goal legs: each goal's own lethal ring (navigator contract 1.9, conditions.clearance_m)."""
+    ap.add_argument("--clearance", type=float, default=None, metavar="M",
+                    help="each goal's lethal ring in metres in place of the profile's footprint.lethal_m (above the footprint's "
+                         "radius, at most its inflate_m; a navigator refuses the goal otherwise); none by default")
+
+
 def controller_setting(args, ap) -> dict | None:
     """The run's local controller from the options: None for the profile's own, else {"name": "learned", "model": path[, "lateral": True][, "floor": True][, "pivot": True]}.
     A usage error (exit 2) for a model, --lateral, --floor or --pivot with no learned controller, a learned one with no model, or a model that is not a file."""
@@ -217,7 +224,7 @@ class Remote:
                  copy: TruthCopy | None = None, run: dict | None = None, payload: list | None = None,
                  camera: Path | None = None, extra: list | None = None, robot: Path | None = None, client: str | None = None,
                  scene_file: Path | None = None, depth_impairment: int | None = None, local_controller: dict | None = None,
-                 recover_refusals: bool = False, nav_fixes: tuple = ()):
+                 recover_refusals: bool = False, nav_fixes: tuple = (), clearance_m: float | None = None):
         """`copy`: an official run already being written (an evaluation's earlier goals), which this payload's run is copied
         on into (TruthCopy.next_source), else a new one; `run`: its run record's fields that are the runner's (`kind`);
         `camera`: the camera's socket the runner serves (labrunner.camera), handed to the payload as one of the robot's;
@@ -228,7 +235,8 @@ class Remote:
         a variant that is not the simulator's; `local_controller`: {"name": "learned", "model": path}, handed on as --local-controller and
         --model, the same refusal; `recover_refusals`: a goal leg refused at its pose recovers and tries again (the payload's
         --recover-refusals; `-recover` after the controller in the build's ctrl part); `nav_fixes`: the navigator's fixes under test
-        (the payload's --nav-fix; `-fix-<name>` each, after those). The run records its build (runfile.build), read here, at the run's start."""
+        (the payload's --nav-fix; `-fix-<name>` each, after those); `clearance_m`: every goal's own lethal ring (conditions.clearance_m;
+        `-clearance-<m>` last). The run records its build (runfile.build), read here, at the run's start."""
         if depth_impairment is not None and variant != "sim":
             raise ValueError(f"--depth-impairment is the simulator's: the {variant!r} robot's depth frames are not impaired")
         refuse_controller_unless_sim(local_controller, variant)
@@ -237,7 +245,8 @@ class Remote:
         # read one version, and the official run records it as judge_profile; only the robot's own navigator takes --profile
         profile = robots.given_profile() if payload is None else None
         self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
-                                "".join(f"-fix-{f}" for f in sorted(nav_fixes)))
+                                "".join(f"-fix-{f}" for f in sorted(nav_fixes)) + ("" if clearance_m is None else f"-clearance-{clearance_m:g}"))
+        self.clearance_m = clearance_m
         run = {**(run or {}), "judge_profile": describe(robots.profile_file()), "judge_scene": judge_scene(scene, scene_file),
                "judge_truth": judge_truth(host), "build": self.build}
         self.host, self.run_out = host, Path(run_out)
@@ -338,8 +347,10 @@ class Remote:
 
     def go_to(self, goal, timeout_s: float) -> dict:
         """As Navigator.go_to: {status, why, ...} with the contract's end as `status`, the goal in the payload's map."""
-        st = self._goal({"kind": "point", "params": {"x": float(goal[0]), "y": float(goal[1])},
-                         "conditions": {"done_when": {"within_s": float(timeout_s)}}})
+        conditions = {"done_when": {"within_s": float(timeout_s)}}
+        if self.clearance_m is not None:
+            conditions["clearance_m"] = float(self.clearance_m)
+        st = self._goal({"kind": "point", "params": {"x": float(goal[0]), "y": float(goal[1])}, "conditions": conditions})
         out = dict(st.get("result") or {})
         out["status"], out["why"] = st["state"], st.get("reason")
         return out

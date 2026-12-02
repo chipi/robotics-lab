@@ -19,6 +19,7 @@ them, and the run format's library is where the navigator, Mission Control and t
 import copy
 import hashlib
 import json
+import math
 import re
 from numbers import Real
 from pathlib import Path
@@ -222,7 +223,7 @@ class Sensors(dict):
 # `measured` and `why`.
 SCHEMA = {
     "body": {"description": "str", "urdf": "str"},
-    "footprint": {"shape": "str", "radius_m": "pos", "height_m": "pos", "overhead_clear_m": "pos", "lethal_m": "pos", "inflate_m": "pos",
+    "footprint": {"shape": "str", "radius_m": "pos", "height_m": "pos", "overhead_clear_m": "pos", "lethal_m": "pos", "narrow_lethal_m": "pos", "inflate_m": "pos",
                   "standoff_m": "pos", "goal_clearance_m": "pos"},
     "locomotion": {
         "cruise_mps": "pos", "slowest_mps": "pos", "yaw_max_rad_s": "pos", "yaw_gain": "pos", "kick_rad_s": "pos", "kick_s": "pos",
@@ -441,6 +442,9 @@ def _check_numbers(p: dict, where: str) -> None:
         raise FormatError(f"{where}.footprint.radius_m {fp['radius_m']:g} is above footprint.lethal_m {fp['lethal_m']:g}")
     if "inflate_m" in fp and "lethal_m" in fp and fp["lethal_m"] > fp["inflate_m"]:
         raise FormatError(f"{where}.footprint.lethal_m {fp['lethal_m']:g} is above footprint.inflate_m {fp['inflate_m']:g}")
+    if "narrow_lethal_m" in fp and not fp.get("radius_m", 0) < fp["narrow_lethal_m"] <= fp.get("lethal_m", math.inf):
+        raise FormatError(f"{where}.footprint.narrow_lethal_m {fp['narrow_lethal_m']:g} is not above footprint.radius_m and at most "
+                          f"footprint.lethal_m")
     _check_odometry((p.get("localisation") or {}).get("odometry") or {}, f"{where}.localisation.odometry")
     try:
         check_max_speed(p.get("guardrails") or [], fs)
