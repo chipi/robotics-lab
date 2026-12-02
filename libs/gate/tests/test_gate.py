@@ -476,6 +476,19 @@ check("must fail: a gate given no reads of the robot's passes only the lab's own
       and all(getattr(refusal(g, cid, m), "code", None) == "no_lease" for m in POLLEN_READS),
       [refusal(g, cid, m) for m in ("robot.modelApi", "tof.frame")])
 
+for code in robotgate.GATE_LEASE_CODES:
+    lost = robotgate.lease_lost("robot.move", {"code": -32000, "message": "no lease", "data": {"gate": code, "reason": "expired", "holder": "app"}})
+    check(f"a client's lease_lost reads a {code} refusal as LeaseLost, its method, message, code, reason and holder kept",
+          isinstance(lost, robotgate.LeaseLost) and isinstance(lost, RuntimeError) and str(lost) == "robot.move: no lease"
+          and (lost.code, lost.reason, lost.holder) == (code, "expired", "app"), vars(lost) if lost else lost)
+check("... a GateError's own reply is one", isinstance(robotgate.lease_lost("m", GateError("held", "held by app", holder="app").to_rpc()),
+                                                       robotgate.LeaseLost))
+check("must fail: lease_lost gives None for any other error (another gate code, no data, a bad type)",
+      robotgate.lease_lost("m", {"code": -32000, "message": "x", "data": {"gate": "stopped"}}) is None
+      and robotgate.lease_lost("m", {"code": -32603, "message": "x"}) is None
+      and robotgate.lease_lost("m", {"code": 1, "message": "x", "data": "text"}) is None
+      and robotgate.lease_lost("m", "an error that is not an object") is None)
+
 print()
 print("FAIL: " + ", ".join(failures) if failures else "all passed")
 raise SystemExit(1 if failures else 0)

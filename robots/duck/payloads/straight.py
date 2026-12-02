@@ -35,36 +35,14 @@ def wrap(a: float) -> float:
     return math.atan2(math.sin(a), math.cos(a))
 
 
-class Lines:
-    """One newline-JSON-RPC stream on a unix socket, read on a thread: the latest notification of `method` kept."""
-
-    def __init__(self, path: Path, request: dict, method: str):
-        self.latest, self.method = None, method
-        self._sock = socket.socket(socket.AF_UNIX)
-        self._sock.connect(str(path))
-        self._f = self._sock.makefile("rw")
-        self._f.write(json.dumps(request) + "\n")
-        self._f.flush()
-        threading.Thread(target=self._run, daemon=True).start()
-
-    def _run(self):
-        for line in self._f:
-            msg = json.loads(line)
-            if msg.get("method") == self.method:
-                self.latest = msg["params"]
-
-    def close(self):
-        self._sock.close()
-
-
 class Straight:
     def __init__(self, a):
         self.robot = socket.socket(socket.AF_UNIX)
         self.robot.connect(str(a.robot))
         self._rf = self.robot.makefile("rw")
         self._id = 0
-        self.state = Lines(a.robot, {"jsonrpc": "2.0", "id": 1, "method": "robot.subscribe", "params": {"hz": 20}}, "robot.state")
-        self.depth = Lines(a.depth, {"jsonrpc": "2.0", "id": 1, "method": "tof.stream"}, "tof.frame")
+        self.state = jsonrpc.Stream(a.robot, "robot.subscribe", {"hz": 20}, "robot.state")
+        self.depth = jsonrpc.Stream(a.depth, "tof.stream", None, "tof.frame")
         key = keys.make_key("duck", a.scene, a.name)
         self.rec = Recorder(keys.run_dir(a.data, key), new_run(key, dict(ROBOT), a.scene, "challenge", time.time_ns(), "writer",
                                                                writer={"program": "straight", "version": "0.1.0"},

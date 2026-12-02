@@ -65,6 +65,28 @@ def check_protocol(reply, peer: str = "the gate") -> int:
     return n
 
 
+GATE_LEASE_CODES = ("lease_ended", "held", "no_lease")
+
+
+class LeaseLost(RuntimeError):
+    """The gate (RFC-0017) refused a command because this client has no lease: it ended (`lease_ended`, with `reason`:
+    expired, stopped_by <who>, taken_over_by <who>, released), another client holds the robot (`held`) or it was never
+    acquired (`no_lease`). A navigator that gets this stops: the robot is already stopped, by the gate."""
+
+    def __init__(self, message: str, code: str, reason: str | None = None, holder: str | None = None):
+        super().__init__(message)
+        self.code, self.reason, self.holder = code, reason, holder
+
+
+def lease_lost(method: str, error) -> LeaseLost | None:
+    """What a client makes of a reply's error object (the `errors` of runfile.jsonrpc.Client): LeaseLost for a lease refusal
+    (`data.gate` one of GATE_LEASE_CODES), None for any other error."""
+    data = (error.get("data") or {}) if isinstance(error, dict) else {}
+    if isinstance(data, dict) and data.get("gate") in GATE_LEASE_CODES:
+        return LeaseLost(f"{method}: {error.get('message')}", data["gate"], data.get("reason"), data.get("holder"))
+    return None
+
+
 class JsonlLog:
     """RFC-0017 §3.6: one line per event, appended beside the gate's config."""
 
