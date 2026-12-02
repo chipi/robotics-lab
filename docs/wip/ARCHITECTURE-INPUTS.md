@@ -50,12 +50,15 @@ command that frame produced.
 - All sources must share one clock. ADR-0027's clock epoch is not built yet.
 - Joining by timestamp and downsampling are the reader's job.
 - Pollen's 50 Hz joints can be recorded if robotd exposes them; 15 joints at 50 Hz is cheap.
-- Contact should come from the simulator's own physics steps, not the 20 Hz truth sample. Whether
-  a contact between two samples can be missed today is not verified (the body server's `steps`
-  suggests counting at physics rate).
+- Contact comes from the simulator's own physics steps, not the 20 Hz truth sample. On the duck,
+  the body server's touches op (robotics-lab's `body-server-touches.patch`) reports every 5 ms
+  physics step's touch since the last sample, and the sampler collects them (`simhost/truth.py`,
+  `labrunner/contact.py` source 1). All 131 baseline-a runs read on 2026-12-02 have `contact.by`
+  "simulator" with the op live (`floor_samples` above 0). Only the fallback, MuJoCo's check of
+  recorded poses, misses a touch between two samples. A new kind (Gazebo) must give the same
+  physics-step source, or its runs say they were judged by a weaker one (RFC-0028).
 
 ## Open
 
 - A lab: the duck's measured frame-to-command latency from recorded runs, per scene.
-- A lab: whether the 20 Hz truth sample misses contacts the physics steps see.
 - Whether the rates and the latency budget also become a standard in RFC-0033.

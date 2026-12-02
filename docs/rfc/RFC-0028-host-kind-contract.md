@@ -1,0 +1,124 @@
+# RFC-0028: The host kind contract, everything the runner asks of a simulator
+
+**Status:** Proposed, 2026-12-02. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md),
+which the operator accepted to build now, before its code. The number was reserved by
+[NXT-D0](../wip/NXT-D0.md) §1.
+**Date:** 2026-12-02
+**Builds on:** [ADR-0027](../adr/ADR-0027-simulator-first.md) decision 1 (a simulator is a host
+kind; nothing outside it names Pollen, MuJoCo, Gazebo or ROS),
+[ADR-0029](../adr/ADR-0029-contact-and-proximity.md) (contact and proximity),
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) §3.4 (a reset returns when settled), NXT-D0 §1 (the minimal
+dispatch), RFC-0033 (register row 5).
+**Evidence:** the code read at 4f68ae8, and the `contact` block of baseline-a's first 131
+`result.json` files. Nothing was run for this RFC. What is not verified is in section 8.
+
+## 1. Motivation
+
+ADR-0027 decision 1 says the runner names no simulator. Today it does, in five places:
+
+| What | Where | What it knows of the duck's simulator |
+| --- | --- | --- |
+| The world file | `labrunner/scene.py:115` `mjcf`, called at `challenge.py:65` | MuJoCo XML from Pollen's `scene_backlash.xml`, through `host.scenarios` and `host.scene_dir` |
+| Contact | `labrunner/contact.py` | the body server's touches op (a Pollen patch); MuJoCo's check of recorded poses, run with `host.microduck_rl`'s python; `circle_host` decides a host has no physics because it has no Pollen checkout |
+| Truth | 22 reads of `host.truth_port` in the runner, Mission Control and the duck | one field used both as "this host has a truth" and as a TCP port |
+| The camera | `labrunner/camera.py:24-81` | opens the duck's body server (`simhost.truth.Body`) on that port |
+| The payload's independence | `challenge.py:98`, `remote.truth_connections` | counts TCP connections to the truth port, to show the navigator reads no truth |
+
+Gazebo, the simulator of MVP 2 (RFC-0025), would need an edit in each. That is gap 1.
+
+## 2. What exists
+
+`simhost.kinds.Kind` is five fields: `parse`, `reset`, `down`, `truth`, `simulates`. Two kinds
+use it: `pollen-duck-sim` and `nxt-kinematic-sim`. NXT-D0 §1 refused a base class until a third
+kind shows what the kinds share. Gazebo is that third kind and is not built. So this RFC writes
+the contract from what the runner asks, not from a third implementation.
+
+## 3. Proposal: the kind answers everything the runner asks of a simulator
+
+The `Kind` entry grows to the functions below. The runner calls them only through `simhost`
+functions that take the host.
+
+| Function | Returns | Duck (`pollen-duck-sim`) | NXT (`nxt-kinematic-sim`) |
+| --- | --- | --- | --- |
+| `parse(raw, source)` | the kind's host | as now | as now |
+| `world(host, scene, out)` | the kind's world file for a lab scene (`runfile.scenefile.Scene`) | `mjcf`, moved from `labrunner.scene` | the scene's own `scene.json`; nothing written |
+| `reset(host, world)` | nothing, once a truth sample stamped after the reset is read | as now | as now |
+| `down(host)` | nothing | as now | as now |
+| `has_truth(host)` | true when the kind reads a truth | `truth_port` set | true |
+| `truth(host)` | a reader: `read()` gives a `Sample`, `close()` | `Body` on the port | `nxt.Truth` |
+| `truth_address(host)` | the truth's (host, port), or none | `127.0.0.1`, `truth_port` | nxt-web's |
+| `contacts(host, obstacles)` | a contact source, or none | the touches op, else MuJoCo's check | the footprint circle |
+| `connections(host)` | {name: address} | its sockets | `nxt-web`, `nxt-gate` (built) |
+| `simulates` | the sensor kinds it makes readings for | as now | as now |
+
+A contact source has `by` (its name: `simulator`, `mujoco`, `circle`), `step_s` (its time
+resolution: 0.005 for the touches op, the sample period for a check of recorded poses), `poll`
+(per truth sample) and `finish` (per run, with the run's folder).
+
+Rules:
+
+1. **Nothing outside `simhost` reads a kind's fields:** `truth_port`, `microduck_rl`,
+   `scene_dir`, `scenarios`, `pollen`. `scripts/check_boundaries.py` already reads every file
+   with `ast`. It grows one rule for these attribute names outside `simhost`.
+2. **A contact source says what it is.** `result.json`'s `contact` records `by` (it does today)
+   and adds `step_s`. A run judged by a coarser source says so (ADR-0029). A kind with no source
+   gives no verdict, as a duck host with neither source does today.
+3. **The camera reads the pose from `truth(host)`,** not from the duck's body server.
+4. **A test-only third kind** exercises the contract in the runner's tests. It is neither the
+   duck nor the NXT, so a duck assumption left in the runner fails there first.
+5. **The duck's probes stay the duck's.** The 83 scripts in `robots/duck/sim/probes` may use
+   the duck's kind directly; they are not the runner.
+
+## 4. Order of building
+
+Each step comes with its tests first, on branch `seams`.
+
+1. `has_truth` and `truth_address` replace the 22 reads of `truth_port`. This is mechanical,
+   and it is the most callers.
+2. `world`: `mjcf` moves into the duck's kind. `labrunner.scene` keeps `miniview_scene`.
+3. `contacts`: `contact.py`'s three sources become two kinds' sources, and `circle_host` goes.
+4. The camera through `truth(host)`.
+5. The boundary rule (rule 1) and the test-only kind (rule 4).
+6. Then RFC-0033 question 4: one RPC client in `runfile`, used by the kinds' readers and the
+   runner's clients.
+
+## 5. Alternatives considered
+
+- **A base class or a `typing.Protocol` for `Kind`.** A table of functions already names the
+  contract, and a class adds nothing two kinds need. Revisit with Gazebo.
+- **Kinds as entry-point plugins.** Rejected in NXT-D0 §1: every kind lives in this repository.
+- **Gazebo made to look like Pollen's body server**, behind a bridge that speaks its ops. The
+  runner would not change, but every kind would pretend to be MuJoCo: geom names, a touches op,
+  an MJCF world. Rejected.
+- **Keep contact in the runner, with a branch per kind.** This is what exists. A third kind
+  adds a third branch.
+
+## 6. Open questions
+
+1. Does `world` take the `Scene` or the `scene.json` path? Recommended: the `Scene`, validated
+   and versioned (`scene_version`, RFC-0033 gap 3), and an output folder.
+2. Must a kind give a physics-step contact source before its runs count toward a milestone?
+   Recommended: yes. Runs judged by a coarser source are recorded and reported apart.
+3. Who places the robot at the scene's start: the world file or a call after the reset? The
+   duck's MJCF keeps Pollen's keyframes (`scene.py:115-134`). I have not traced where the duck's
+   start pose is set.
+4. Gazebo's reset and clock. Its `reset all` sets simulation time to zero, and the sampler's
+   clock epoch per reset is ADR-0027's unbuilt "clock epoch". Recommended: settle these in the
+   Gazebo kind's own step, with this contract unchanged.
+
+## 7. Consequences
+
+- The runner, the camera and the judge stop naming MuJoCo; a third kind adds a `KINDS` entry
+  and no runner edit.
+- `result.json`'s `contact` gains `step_s`; the run format stays 2 (an added field).
+- 22 call sites change in step 1, across three projects. The baseline's code does not change
+  under it: the work is on branch `seams`, merged when baseline-a ends.
+
+## 8. Not verified
+
+- Nothing was run. Gazebo is not installed here, and nothing in this RFC was checked against it.
+- The 22 reads of `truth_port` are counted, not classified one by one into predicate and port.
+- Whether the NXT kind's runs skip the real-time factor check, given that it has no simulation
+  time (`simhost/nxt.py:39`), was not read.
+- Whether any probe imports runner code that step 2 or 3 moves was not checked.
+- Section 6 question 3: where the duck's start pose is set.

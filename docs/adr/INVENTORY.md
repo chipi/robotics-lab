@@ -508,4 +508,4 @@ status: Accepted
 | 9 | The model check: a model's expected sha256 is written in the profile's layer entry, and loading refuses a mismatch or another robot's or layer's model | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
 | 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | No | - |
 | 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | No | - |
-| 12 | The two deliberate duplicates stay: two SE2 implementations (one wraps yaw) and three RPC clients | - | - | Yes | - |
+| 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | - | - | Yes | - |

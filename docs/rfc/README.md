@@ -80,6 +80,9 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   apps?](RFC-0024-one-platform.md) (Accepted, 2026-11-23: B, reached in C's order; step 3 built)
 - [RFC-0025 — From MVP 1 to MVP 2: the platform's architecture and its
   evolution](RFC-0025-mvp1-to-mvp2.md) (Accepted, 2026-11-23)
+- [RFC-0028 — The host kind contract: everything the runner asks of a
+  simulator](RFC-0028-host-kind-contract.md) (Proposed, 2026-12-02: RFC-0033's gap 1, designed
+  before its code)
 - [RFC-0030 — Missions: planning as a module, Mission Control as the executor; manual and auto
   modes](RFC-0030-missions.md) (Proposed, revision 2, 2026-11-26, after the advisor's review;
   modes and sequencing decided by the operator)
