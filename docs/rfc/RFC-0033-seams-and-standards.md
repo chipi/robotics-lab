@@ -4,7 +4,7 @@
 branch `seams`, to merge when baseline-a ends; open question 1 as recommended (the profile's layer
 entry), 2 as recommended (the navigator API's schema), 3 and 4 as recommended (both duplicates
 stay). Built so far on the branch: section 3.2, the error table (`runfile.jsonrpc`); section 4,
-the shared names (`runfile.navcontract`); and gaps 2, 3, 4 and 5. Gap 1 is designed in RFC-0028
+the shared names (`runfile.navcontract`); and gaps 2 to 6. Gap 1 is designed in RFC-0028
 before its code.
 **Date:** 2026-12-02
 **Builds on:** [RFC-0003](RFC-0003-robot-interface.md) (JSON-RPC for every robot),
@@ -162,7 +162,7 @@ Not merged, on purpose:
    (`robot.state`, `robot.health`) and the robot's, which its profile lists in
    `control.open_methods`. `lab-gate` reads them from the robot's own profile, never a tuned
    version in the store: they are the robot's interface, shipped with its code.
-6. **RFC-0018 §5.2** points to this register instead of its own table.
+6. **RFC-0018 §5.2 (built)** points to this register; its own table is kept as its first cut.
 
 ## 6. Open questions (answered 2026-12-02: all as recommended)
 

@@ -139,6 +139,10 @@ such as `nav2/`, and the integration tests that need several projects together.
 
 Four contracts hold it together. Nothing else may cross a project line.
 
+**Superseded as the list of seams (2026-12-02):** [RFC-0033's register](RFC-0033-seams-and-standards.md)
+lists all sixteen seams with their owner, version, shape and test, and is the one kept current.
+The table below is this RFC's first cut of four, kept as written.
+
 | Contract | What it fixes | Where it lives now | Version carried by |
 | --- | --- | --- | --- |
 | Run format | What a run file holds | ADR-0007, ADR-0019, `viewer/CONTRACT.md` | A format number in the run file |
