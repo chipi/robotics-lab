@@ -56,7 +56,9 @@ NO_PROGRESS_S = 15.0
 # narrow: no way at the goal's lethal ring, a plan at the profile's footprint.narrow_lethal_m (a doorway the memory narrowed by a
 # few cm; 0.10 for every plan passed v2's doors 14 of 16 against 7 of 16 and came within the footprint of 5 boxes in clutter
 # against 1, 2026-12-02). Not with a goal's own clearance: that is the ring.
-NAV_FIXES = ("detour", "narrow", "stuck-gap")
+# stand-memory: what the depth sensor sees while the duck stands for a look (glance_at: a glance, a step-look) joins the obstacle memory,
+# each frame placed with its own pose (ch3-s2's touched end of `box` was in view for two stands and never remembered)
+NAV_FIXES = ("detour", "narrow", "stand-memory", "stuck-gap")
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
 
 
@@ -859,7 +861,7 @@ class Navigator:
             self.record(event="glance", decision=decision("glance", "this robot cannot look: the spot stays unseen",
                                                           target=list(target)))
             return {"status": "unseen"}
-        hold = lambda: self.move(Twist())          # noqa: E731
+        hold = self._hold
         view = lambda: self._fv                    # noqa: E731
         self.glanced.append(tuple(target))
         look = self.looking.look_at(target, pose, hold, view, TICK_S)
@@ -890,6 +892,18 @@ class Navigator:
                                       + (" and saw its edge" if rim else (" and saw floor" if floor else ", nothing seen")),
                                       bearing_deg=round(math.degrees(rel)), distance_m=round(dist, 3), **out))
         return {**out, "rim_points": rim}
+
+    def _hold(self) -> None:
+        """One tick of a look: the duck is held with a zero command. With --nav-fix stand-memory the newest frame is also remembered,
+        through _remember_frame as go_to's loop does (its filters, the frame's own pose): the loop is blocked while the duck looks, and
+        a glance turns the head to places the walk never faces (ch3-s2: the touched end of `box`, 407 returns in the stand). After
+        the move, which brings the memory into the belief's frame; the depth stream's thread never touches the memory."""
+        self.move(Twist())
+        if "stand-memory" not in self.nav_fixes:
+            return
+        fv, pose = self._fv, self.localisation.pose()
+        if fv is not None and fv.ok and pose is not None and not (self.frames_on and self.loc.memory_pending()):
+            self._remember_frame(fv, pose)
 
     def look_along(self, edge: list, heading: float, pose: tuple) -> list:
         """After a cliff stop: look along the edge it saw, looking.along_m past each end (side_drops.look_targets). Where the

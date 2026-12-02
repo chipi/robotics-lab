@@ -706,6 +706,10 @@ explained, and the drift-since-sighting numbers that depend on it were withdrawn
 were swept (no jaw or leg geometry); the 0.1175 m reach is the advisor's figure, not re-derived;
 one passing run reads 0.0 cm true clearance, unexplained.
 
+**Built (2026-12-02), not yet run in any simulator:** the second fault's fix is
+`--nav-fix stand-memory` (a glance or step-look remembers the frames it sees, each with its own
+pose; `Navigator._hold`), off unless named.
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:

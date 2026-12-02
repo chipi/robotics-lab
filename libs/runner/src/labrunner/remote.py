@@ -71,7 +71,7 @@ def add_recover_arg(ap) -> None:
                          "up to three times; off, it ends at its first refusal")
 
 
-NAV_FIXES = ("detour", "narrow", "stuck-gap")    # the navigator's fixes under test (docs/wip/LEARNING-ARC-FINDINGS.md, the navigator's failures)
+NAV_FIXES = ("detour", "narrow", "stand-memory", "stuck-gap")    # the navigator's fixes under test (docs/wip/LEARNING-ARC-FINDINGS.md, the navigator's failures)
 
 
 def nav_fixes(s: str) -> tuple:

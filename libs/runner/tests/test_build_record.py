@@ -160,9 +160,15 @@ check("nav_fixes reach the payload as --nav-fix, and -fix-<name> follows -recove
       cmd[cmd.index("--nav-fix") + 1:cmd.index("--nav-fix") + 2] == ["stuck-gap"] and seen["run"]["build"]["ctrl"] == "rules@1-recover-fix-stuck-gap",
       (cmd, seen["run"]["build"]))
 check("none (the default): no --nav-fix", "--nav-fix" not in (start().get("cmd") or []))
+seen = start(nav_fixes=("stuck-gap", "stand-memory"))
+cmd = seen.get("cmd") or []
+check("stand-memory: handed to the payload and in the build tag, the fixes sorted",
+      cmd[cmd.index("--nav-fix") + 1:cmd.index("--nav-fix") + 2] == ["stand-memory,stuck-gap"]
+      and seen["run"]["build"]["ctrl"] == "rules@1-fix-stand-memory-fix-stuck-gap", (cmd, seen["run"]["build"]))
 fap = argparse.ArgumentParser()
 remote.add_nav_fix_arg(fap)
 check("--nav-fix: none by default, a named fix parsed", fap.parse_args([]).nav_fix == () and fap.parse_args(["--nav-fix", "stuck-gap"]).nav_fix == ("stuck-gap",))
+check("--nav-fix stand-memory parses, with another, sorted", fap.parse_args(["--nav-fix", "stuck-gap,stand-memory"]).nav_fix == ("stand-memory", "stuck-gap"))
 try:
     fap.parse_args(["--nav-fix", "stuck-gap,nonesuch"])
     unknown_taken = True
