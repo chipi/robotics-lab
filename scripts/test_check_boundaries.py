@@ -182,6 +182,18 @@ got = run(lambda r: (project(r, "libs/runfile", "runfile", {"tests/t.py": "impor
                      project(r, "libs/simhost", "simhost", {})))
 check("a test fake that builds a host with them (keywords, an assignment) is not a read", got == [], got)
 
+# the duck's body server connection is the duck kind's reader (RFC-0028 rule 3): outside simhost, importing or naming Body fails; the reader function passes
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "from simhost.truth import Body\n",
+                                                             "walk.py": "import simhost\ndef f(h):\n    return simhost.truth.Body(1)\n",
+                                                             "tests/t.py": "from simhost import truth\nb = truth.Body(2)\n",
+                                                             "ok.py": "import simhost\ndef f(h):\n    return simhost.truth_reader(h)\n",
+                                                             "other.py": "from simhost.truth import RTF_LOW, Sampler\nbody_server = None\n"}),
+                     project(r, "libs/simhost", "simhost", {"kinds.py": "from simhost.truth import Body\nB = Body\n",
+                                                            "tests/t.py": "import simhost\nb = simhost.truth.Body\n"})))
+check("must fail: importing or naming simhost.truth.Body outside simhost fails (import, simhost.truth.Body, truth.Body, also in tests); simhost.truth_reader, other truth names and simhost itself pass",
+      len(got) == 3 and any("camera.py:1" in g for g in got) and any("walk.py:3" in g for g in got) and any("libs/runner/tests/t.py:2" in g for g in got)
+      and not any("simhost/" in g.split(":")[0] for g in got), got)
+
 # a file that does not parse is a failure, not silence
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)

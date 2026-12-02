@@ -16,6 +16,9 @@ attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `simhost
 the truth, `simhost.world(host, scene)` for a scene's world file (`simhost.duckworld.world_file` for one an earlier run wrote),
 `simhost.contacts(...)` for the contact source, `simhost.checkout(host)` for the simulator's source. Building a host is not reading it, so a test fake's `truth_port=1`
 keyword or `{"truth_port": 1}` dict, or an assignment to the attribute, passes: no file is exempt.
+The duck's body server connection, `simhost.truth.Body`, is the duck kind's reader and is simhost's too (RFC-0028 rule 3): outside simhost
+importing it (`from simhost.truth import Body`) or naming it (`simhost.truth.Body`, `truth.Body`) is a failure; `simhost.truth_reader(host)`
+gives the host kind's reader. No file is exempt: the duck's probes ask for the reader too.
 
 What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
 trick, an import in a file outside a project's folders. It reads imports, not behaviour.
@@ -164,6 +167,16 @@ def kind_field_reads(tree: ast.AST):
             yield node.lineno, node.args[1].value
 
 
+def body_uses(tree: ast.AST):
+    """(line) of every `from simhost.truth import Body`, and every `simhost.truth.Body` or `truth.Body` named."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "simhost.truth" and any(a.name in ("Body", "*") for a in node.names):
+            yield node.lineno
+        elif isinstance(node, ast.Attribute) and node.attr == "Body" and (
+                (isinstance(node.value, ast.Name) and node.value.id == "truth") or (isinstance(node.value, ast.Attribute) and node.value.attr == "truth")):
+            yield node.lineno
+
+
 def check(root: Path) -> list:
     problems, used_baseline = [], set()
     provided = {}
@@ -194,6 +207,8 @@ def check(root: Path) -> list:
                 for line, field in kind_field_reads(tree):
                     problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout; "
                                     f"RFC-0028 rule 1)")
+                for line in body_uses(tree):
+                    problems.append(f"{rel}:{line}: uses simhost.truth.Body, the duck kind's truth reader: ask simhost.truth_reader(host) (RFC-0028 rule 3)")
             seen = set()
             for line, name in imports(tree, module, f.name == "__init__.py"):
                 bad = [m for m in FORBIDDEN_MODULES.get(unit, ()) if module and (name == m or name.startswith(m + "."))]

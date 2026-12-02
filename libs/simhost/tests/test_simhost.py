@@ -236,6 +236,11 @@ time.sleep(0.3)
 check("a body server that goes away stops the sampler with the error said (a judge with no truth must know)",
       gone.error is not None, gone.error)
 gone.stop()
+duck_reader = simhost.truth_reader(port_host)       # the kind's reader on the host (RFC-0028 step 4), before the body server goes
+r = duck_reader.read()
+duck_reader.close()
+check("the duck kind's reader: the body server's trunk, as (pose, z, quat, sim_time)", r[0][1] == -1.0 and abs(r[0][2] - 0.5) < 1e-9 and r[1] == 0.116
+      and len(r[2]) == 4 and r[3] is not None, r)
 body.shutdown()
 patched = FakeBody(rtf=1.0, touching=True)
 threading.Thread(target=patched.serve_forever, daemon=True).start()
@@ -527,6 +532,23 @@ check("a Sampler works on an nxt host: z is 0, the quaternion is the yaw alone, 
       first.pose == (1.0, 2.0, 0.5) and first.z == 0.0 and first.sim_time is None and nsampler.rtf() is None and first.joints is None
       and abs(first.quat[0] - math.cos(0.25)) < 1e-12 and abs(first.quat[3] - math.sin(0.25)) < 1e-12 and first.quat[1] == first.quat[2] == 0.0
       and len(got) >= 3, first)
+# the reader a caller asks of the host kind (RFC-0028 step 4): the same read() for both kinds, no kind named by the caller
+reader = simhost.truth_reader(live)
+r = reader.read()
+reader.close()
+check("the nxt kind's reader: read() gives (pose, z, quat, sim_time) and close() is safe", r[0] == (1.0, 2.0, 0.5) and r[1] == 0.0 and len(r[2]) == 4 and r[3] is None, r)
+try:
+    simhost.truth_reader(named)
+    refused = None
+except ValueError as e:
+    refused = str(e)
+check("must fail: no reader for a duck host file with truth_port null: refused saying so, never a connection to None", refused is not None and "no truth" in refused, refused)
+try:
+    simhost.truth_reader(type("X", (), {"kind": "gazebo"})())
+    ok = False
+except KeyError:
+    ok = True
+check("truth_reader of a host whose kind the table does not know is a KeyError, not a guess", ok)
 web.shutdown()
 web.server_close()
 web = stand_in((0, 0, 0), truth=False)

@@ -21,7 +21,6 @@ from labrunner import geometry
 FALLEN_Z_M = geometry.profile().judge.fall_z_m
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator, host_links
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 BAR_X, WALK_MPS, WALK_S, TICK_S = 0.6, 0.3, 30.0, 0.1
 YAW_RPS, YAW_HOLD_RAD = 0.0, 0.1   # --yaw: turn while walking (the navigator does, 0.1-0.2 rad/s), the sign flipped to hold the heading within YAW_HOLD_RAD   # it walks ~0.13 m/s: 30 s reaches a 0.5 m-tread flight's top
@@ -70,7 +69,7 @@ def trial(kind: str, h: float, k: int) -> dict:
         return next((f.z1 for f in floors if f.cx - f.hx <= x < f.cx + f.hx), 0.0)
 
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.truth_address(simhost.load()))
+    truth = simhost.truth_reader(simhost.load())
     if CMD_LOG:
         log, call = open(CMD_LOG, "a"), nav.robot.call
 

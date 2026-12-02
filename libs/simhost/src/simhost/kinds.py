@@ -81,6 +81,15 @@ def contacts(host, sampler, obstacles=(), floors=(), checker=None):
     return KINDS[host.kind].contacts(host, sampler, obstacles, floors, checker)
 
 
+def truth_reader(host):
+    """A reader of the host's truth, `read()` -> (pose, z, quat, sim_time) and `close()`: the duck's is its body server's connection (which also
+    has `pose()`, `height`, `joints` and `touches()`), the NXT's a read of nxt-web. The caller closes it; a read that fails raises OSError or
+    ValueError. A host with no truth is refused (ValueError), not connected to."""
+    if not has_truth(host):
+        raise ValueError(f"{host.source}: this host has no truth: no reader")
+    return KINDS[host.kind].truth(host)
+
+
 def checkout(host):
     """The simulator's source checkout, whose commit a run's build records (runfile.build), or None when the kind has none to name."""
     return KINDS[host.kind].checkout(host)

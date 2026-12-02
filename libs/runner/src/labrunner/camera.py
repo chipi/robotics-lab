@@ -1,6 +1,6 @@
 """The simulated camera as a sensor the host serves (RFC-0021 step 6): the runner's side, not the navigator's. It reads the
-truth itself (the host's body server) and answers on a socket with what the camera recognises, so the navigator gets what
-a real camera's detector would give it and never the truth (labrunner.sim_camera has the sensor model).
+truth itself (the host kind's reader, simhost.truth_reader: the pose is all it takes) and answers on a socket with what the
+camera recognises, so the navigator gets what a real camera's detector would give it and never the truth (labrunner.sim_camera has the sensor model).
 
     server = CameraServer(host, path).start()     # ...; server.stop()
 
@@ -25,7 +25,6 @@ from labrunner import robots
 from runfile import jsonrpc
 from runfile.navcontract import CAMERA_CONTRACT
 import simhost
-from simhost.truth import Body
 
 
 class CameraServer:
@@ -34,7 +33,7 @@ class CameraServer:
             raise ValueError(f"{host.source}: this host has no truth: no simulated camera")
         self.path = Path(path)
         self.camera = camera or SimCamera(config=robots.profile(variant).get("sensors.camera", {}), seed=seed)
-        self.address = simhost.truth_address(host)
+        self.host = host
         self._body = None
         self._lock = threading.Lock()        # one truth read, and the camera's random draws, at a time
         self._server = None
@@ -54,11 +53,11 @@ class CameraServer:
         raise jsonrpc.UnknownMethod(method)
 
     def _truth(self) -> tuple:
-        """The duck's true pose; the body server connected again once when it went away (a reset restarts it)."""
+        """The robot's true pose; the truth's reader connected again once when it went away (a reset restarts the duck's body server)."""
         for attempt in (1, 2):
             try:
                 if self._body is None:
-                    self._body = Body(self.address)
+                    self._body = simhost.truth_reader(self.host)
                 return self._body.read()[0]
             except (OSError, ValueError):
                 if self._body is not None:
@@ -84,7 +83,7 @@ class CameraServer:
             if in_use:
                 raise RuntimeError(f"{self.path}: a camera is already served there (another runner on this host): "
                                    f"one runner per simulator")
-        self._body = Body(self.address)
+        self._body = simhost.truth_reader(self.host)
         self.path.unlink(missing_ok=True)
         server = self
 

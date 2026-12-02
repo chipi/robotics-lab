@@ -30,7 +30,6 @@ from labrunner import geometry
 FALLEN_Z_M = geometry.profile().judge.fall_z_m
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator, host_links
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 BAR_X, BAR_DEEP_M, TICK_S, STUCK_M, STUCK_S, START_S = 0.6, 0.04, 0.1, 0.02, 3.0, 6.0
 LENGTH_M = 4.0
@@ -68,7 +67,7 @@ def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) ->
     sc = scene(h, k)
     simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.truth_address(simhost.load()))
+    truth = simhost.truth_reader(simhost.load())
     try:
         past = BAR_X + BAR_DEEP_M + 0.25
         ts, yaws, ys, xs, lowest = [], [], [], [], 1.0
@@ -105,7 +104,7 @@ def nav_trial(h: float, deadband: float, k: int, seconds: float, pace: bool = Tr
     sc = scene(h, k)
     simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.truth_address(simhost.load()))
+    truth = simhost.truth_reader(simhost.load())
     try:
         nav.locomotion.deadband = deadband
         if not pace:

@@ -18,7 +18,6 @@ from duck_lab.profile import load as load_profile
 _LOCO = load_profile("sim").locomotion
 KICK_RAD_S, KICK_S, TURN_RAD_S = _LOCO.kick_rad_s, _LOCO.kick_s, _LOCO.hold_rad_s
 from duck_lab.nav.run import Navigator, host_links
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 HOLD_VX = -0.06
 scene_id, tries = sys.argv[1], int(sys.argv[2])
@@ -28,7 +27,7 @@ for kick_vx in [float(v) for v in sys.argv[3:]]:
         simhost.reset(simhost.load(), str(scene_xml))
         try:
             nav = Navigator(**host_links(simhost.load()), calibration="sim")
-            truth = Body(simhost.truth_address(simhost.load()))
+            truth = simhost.truth_reader(simhost.load())
             time.sleep(3.0)
             x0, y0, a0 = truth.pose()
             start, turned, last, at1, along1 = time.monotonic(), 0.0, a0, None, None

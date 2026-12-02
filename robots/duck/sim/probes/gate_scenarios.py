@@ -27,7 +27,6 @@ from pathlib import Path
 from labrunner.gate import Proxy
 import simhost
 from duck_lab.nav.client import LeaseLost, Rpc
-from simhost.truth import Body
 from runfile.profile import open_methods
 
 DUCK_READS = open_methods(Path(__file__).resolve().parents[4] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
@@ -66,7 +65,7 @@ def last_json(path: Path) -> dict:
     return {}
 
 
-def displacement(body: Body, seconds: float) -> float:
+def displacement(body, seconds: float) -> float:
     a = body.pose()
     time.sleep(seconds)
     b = body.pose()
@@ -81,7 +80,7 @@ def scenario(name: str):
     atexit.register(shutil.rmtree, tmp, True)
     proxy = Proxy(tmp / "gate.sock", host.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=LEASE_S)
     proxy.start()
-    return tmp, proxy, Body(simhost.truth_address(host))
+    return tmp, proxy, simhost.truth_reader(host)
 
 
 def who(gate: Path) -> dict:
@@ -92,7 +91,7 @@ def who(gate: Path) -> dict:
         rpc.close()
 
 
-def moving(body: Body, start: tuple, metres: float = 0.3):
+def moving(body, start: tuple, metres: float = 0.3):
     return lambda: math.dist(body.pose()[:2], start[:2]) > metres
 
 

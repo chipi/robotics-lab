@@ -248,8 +248,7 @@ def main(argv=None) -> int:
     variant = "simulator" if is_simulator(gate, host) else "real"
     body = None
     if variant == "simulator":
-        from simhost.truth import Body
-        body = Body(simhost.truth_address(host))
+        body = simhost.truth_reader(host)
     state = State(gate)
     try:
         state.wait()

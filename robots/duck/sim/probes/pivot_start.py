@@ -19,7 +19,6 @@ from duck_lab.profile import load as load_profile
 PROFILE = load_profile("sim")
 LOCO = PROFILE.locomotion
 from duck_lab.nav.run import Navigator, host_links
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 scene_id, side, tries = sys.argv[1], sys.argv[2], int(sys.argv[3])
 scene_xml = world_file(simhost.load(), scene_id)
@@ -29,7 +28,7 @@ for vx in [float(v) for v in sys.argv[4:]]:
         simhost.reset(simhost.load(), str(scene_xml))
         try:
             nav = Navigator(**host_links(simhost.load()), calibration="sim")
-            truth = Body(simhost.truth_address(simhost.load()))
+            truth = simhost.truth_reader(simhost.load())
             time.sleep(3.0)
             x0, y0, a0 = truth.pose()
             target = [(math.cos(a0 + sign * 2.5), math.sin(a0 + sign * 2.5))]     # a point behind, to the given side: a pivot

@@ -17,7 +17,6 @@ from cliff_shim import cliff
 import simhost
 from simhost.duckworld import world_file
 from duck_lab.nav.run import Navigator, host_links
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 GLANCE_X_M, GLANCE_Y_M = 0.25, 0.45          # the floor point aimed at, in the trunk frame (ahead, aside)
 FLOOR_Z_M = -0.116                            # the floor below the trunk's origin (stand height)
@@ -33,7 +32,7 @@ for scene_id in sys.argv[1:]:
     simhost.reset(simhost.load(), str(world_file(simhost.load(), scene_id)))
     try:
         nav = Navigator(**host_links(simhost.load()), calibration="sim")
-        truth = Body(simhost.truth_address(simhost.load()))
+        truth = simhost.truth_reader(simhost.load())
         time.sleep(3.0)
         for side, name in ((1.0, "left"), (-1.0, "right")):
             ans = nav.robot.call("robot.look", {"x": GLANCE_X_M, "y": side * GLANCE_Y_M, "z": FLOOR_Z_M, "neck_pitch": 0.0}) or {}

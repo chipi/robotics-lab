@@ -30,7 +30,6 @@ from common import check, finish, installation_file
 
 from labrunner.gate import Proxy
 import simhost
-from simhost.truth import Body
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -104,7 +103,7 @@ def fresh_sim():
         proxy.stop()
     print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
     subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
-    body = Body(simhost.truth_address(HOST))
+    body = simhost.truth_reader(HOST)
     proxy = Proxy(tmp / "gate.sock", HOST.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
     proxy.start()
 

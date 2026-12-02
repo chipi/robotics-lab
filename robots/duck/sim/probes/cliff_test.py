@@ -15,7 +15,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from duck_lab.nav.frames import compose, inverse  # noqa: E402
 import simhost
 from duck_lab.nav.run import Navigator, host_links  # noqa: E402
-from simhost.truth import Body  # noqa: E402 - the probe's own truth, to measure with (the navigator has none)
 
 STAIRS = (-0.40, 0.00, -1.40, -0.70)   # x min, x max, y min, y max (apartment_layout.json)
 GUARD_M = 0.05
@@ -33,7 +32,7 @@ RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "run
 os.makedirs(RUNS, exist_ok=True)
 LOG = os.path.join(RUNS, "cliff-test.jsonl")
 nav = Navigator(**host_links(simhost.load()), log=LOG)
-truth = Body(simhost.truth_address(simhost.load()))
+truth = simhost.truth_reader(simhost.load())
 closest = [9.0]
 
 
