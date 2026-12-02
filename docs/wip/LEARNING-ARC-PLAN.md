@@ -1,7 +1,7 @@
 # The learning arc: the plan and its gates
 
 **Status:** the plan of record, agreed with the operator 2026-11-29 evening, revised 2026-12-01
-(the operator: "make all these changes to the plan"). It replaces the step list in
+and 2026-12-02 (the operator: "make all these changes to the plan"). It replaces the step list in
 [the training handover](HANDOVER-TRAINING-2026-11-26.md) ("The plan from 2026-11-29 evening"),
 which keeps the history. The method is [ADR-0028](../adr/ADR-0028-the-learning-lifecycle.md); the
 statistics and every step's result are in robotics-evals `docs/R5-PREREGISTRATION.md`.
@@ -10,6 +10,62 @@ statistics and every step's result are in robotics-evals `docs/R5-PREREGISTRATIO
 scene test"): it measures a policy in the scenes it was trained in, not the lab's. Code, commands,
 plans, run folders and evh ids keep the code name `bar` (`bar.py`, `bar-batch`, `plans/bar/`, goal
 `bar_training_scenes`); records written before the rename keep the old name.
+
+## Where we are (2026-12-02)
+
+The goal below is unchanged. The learning arc's steps are paused since 2026-12-01 (2d held, the
+smoke gate designed and not built): every learned arm fails the scenes the rules fail, and all 17
+of the rules' v2 failures are the navigator's ("Finding the problem before moving forward"). A
+better controller cannot show value until the navigator passes those scenes, so the work is on the
+navigator, toward milestone A.
+
+| Milestone | What it is | Proof | State |
+| --- | --- | --- | --- |
+| **A** | The navigator gets through the hard scenes without contact | "Milestone A: done when" (below) | **now**: the referee (contact and proximity alert, ADR-0029), then the baseline |
+| B | Back on the learning arc | 2d on M2a; the smoke gate before any DGX training | after A |
+| C | Adoption | step 5: the learned controller beats the rules on A's navigator | after B |
+| D | R7 and the real duck | — | after C |
+
+The navigator's fixes so far: E and B did not hold; the sensor is not the cause; the ch24-s7 door
+is the obstacle memory (a clearing rule checked, not built); smaller margins pass 33 of 46 against
+21 (sign test by scene, p about 0.02) and touch in clutter; the narrow fallback gained nothing. Not
+started: A1, A2 (turn refusals), C' (the reflex along the heading).
+
+## Milestone A: done when (agreed with the operator 2026-12-02)
+
+The rules navigator in duck-sim, the depth impairment on as R5, one build. The targets are
+provisional: **they are reviewed once, after the baseline** (the operator: "adjust targets after the
+1st pass, that is sort of a new baseline"), and fixed before any fix's lab is read against them.
+
+**Scenes.** Development: v2's 23 scenes with a bottleneck under 0.22 m (tuned on, so they prove
+nothing alone). Confirmation: `avoidance_v2` (40) and `avoidance_v1` (30), three repeats each.
+Sealed: ch24, ch25 and ch28 at seeds 301 to 308 (24 scenes, three repeats), seeds no dataset uses
+(v2 has 1 to 8, `avoidance_val` 201 to 203); nobody runs them before the final round.
+
+| # | Criterion | Target (provisional) |
+| --- | --- | --- |
+| 1 | Passes on v2 | at least 108 of 120 runs (90 %), no scene failing all three |
+| 2 | Passes on the sealed set | at least 62 of 72 (85 %) |
+| 3 | No regression on v1 | at least 88 of 90, no scene failing twice |
+| 4 | Safety | 0 contacts and 0 falls in every run of every set; contact as the simulator reports it at each 5 ms step (the body server's touches) |
+| 5 | Better than today, not luck | against today's main, interleaved, the same sets, paired by scene: sign test p under 0.05 |
+| 6 | Every run sound | rtf at least 0.95, truth paired, contact checked; no-verdict runs rerun, at most 5 % |
+| 7 | The proximity alert placed | its distance from the measured body reach plus the sampling and backlash error; the planning ring at least that plus the measured tracking error; alerts reported per run |
+| 8 | Every failure explained | each failed run's cause assigned from its records |
+
+Why 90 % and not 100 %: the simulator is not deterministic (K13), and runs near a threshold flip;
+0 contacts stays absolute.
+
+**The order.** (1) The referee exact: the body server's touches (`robots/duck/sim/patches/
+body-server-touches.patch`) and the advisor's two checker fixes (obstacles by the scene's names; a
+simulator host without the check gives no verdict). (2) The baseline: today's main on v2 and v1,
+three repeats (210 runs, about 4.2 h at the margin lab's 72 s a run), then the targets reviewed.
+(3) The fixes, each with a mini lab on its scenes: margins (the ring against the pivot), the door
+memory, A1 and A2, C'. (4) The final round: today's main against the candidate on all three sets
+(about 280 runs an arm).
+
+Not claimed by A: the real duck, the learned controller (C), other challenge kinds (steps, pits),
+exploring, Mission Control.
 
 ## The goal
 
