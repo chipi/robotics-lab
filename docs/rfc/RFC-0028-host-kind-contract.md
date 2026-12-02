@@ -2,7 +2,8 @@
 
 **Status:** Accepted (the operator, 2026-12-02): steps 1 to 6 are to be built on branch `seams`,
 to merge when baseline-a ends; open questions 1, 2 and 4 as recommended, and question 3 answered
-by a trace (section 6). It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The
+by a trace (section 6). Built on `seams` so far: steps 1 to 3 (2026-12-02), with the amendments
+marked in sections 3 and 6. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The
 number was reserved by [NXT-D0](../wip/NXT-D0.md) §1.
 **Date:** 2026-12-02
 **Builds on:** [ADR-0027](../adr/ADR-0027-simulator-first.md) decision 1 (a simulator is a host
@@ -54,7 +55,11 @@ functions that take the host.
 
 A contact source has `by` (its name: `simulator`, `mujoco`, `circle`), `step_s` (its time
 resolution: 0.005 for the touches op, the sample period for a check of recorded poses), `poll`
-(per truth sample) and `finish` (per run, with the run's folder).
+(per truth sample) and `finish` (per run, with the run's folder). **Amended when built (step 3,
+2026-12-02):** there is no `finish`. Its only work would be running MuJoCo's checker and reading
+its answer, which is judging, so the runner does it (`labrunner.contact.by_source`) with the
+command the source carries. The source is `simhost.contactsource.Source`; `step_s` 0.005 is the
+body server's `TIMESTEP` (`body_server.py:66` in Pollen's checkout).
 
 Rules:
 

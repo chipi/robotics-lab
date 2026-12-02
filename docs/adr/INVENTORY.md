@@ -434,7 +434,7 @@ status: Accepted
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | The host kind answers everything the runner asks of a simulator | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
-| 2 | Nothing outside simhost reads a kind's fields, and a boundary check enforces it | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 2 | Nothing outside simhost reads a kind's fields, and a boundary check enforces it | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
 | 3 | A contact source says what it is: its name and its time resolution go into the result | - | [ADR-0029](ADR-0029-contact-and-proximity.md) | Partial | - |
 | 4 | The simulated camera reads the pose from the kind's truth, not the duck's body server | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
 | 5 | A test-only third kind exercises the contract in the runner's tests | - | - | No | - |
