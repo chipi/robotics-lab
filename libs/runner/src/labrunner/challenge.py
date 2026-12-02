@@ -75,7 +75,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     obstacles, floors = {b.name for b in scene.boxes}, {f.name for f in scene.floors}
     trail = explore.Trail(scene)
     truth_log = TruthLog(run_out / "truth.jsonl")
-    nav = sampler = None
+    nav = sampler = stopped = None
     t0 = time.monotonic()
     try:
         sampler = Sampler(host).probe()      # the sampler knows if the touches op is live, and has taken no sample: the first one is the watcher's
@@ -106,19 +106,22 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         truth = lambda: sampler.latest.pose  # noqa: E731 - at most a sample period old: the duck stands at each use
         pose = nav.localise()
         if pose is None:
-            out_ = {"status": "refused", "why": "no pose on the map after the survey"}
-            verdict = judge.verdict(out_, truth())
+            decide = lambda: judge.verdict({"status": "refused", "why": "no pose on the map after the survey"}, truth())  # noqa: E731
         elif scene.mode == "sequence":
-            verdict = sequence.verdict(judge, scene, sequence.run(nav, scene, truth, judge.reached))
+            done = sequence.run(nav, scene, truth, judge.reached)
+            decide = lambda: sequence.verdict(judge, scene, done)  # noqa: E731
         elif scene.mode == "explore":
             (run_out / "start.json").write_text(json.dumps({"map": list(pose), "truth": truth(), "scale": nav.scale}))
             result = nav.explore(scene.time_s / 60)
-            rows = with_truth([json.loads(line) for line in open(run_out / "ticks.jsonl")], truth_log)
-            verdict = explore.verdict(scene, judge, trail, result, run_out, rows)
+            decide = lambda: explore.verdict(scene, judge, trail, result, run_out,   # noqa: E731
+                                             with_truth([json.loads(line) for line in open(run_out / "ticks.jsonl")], truth_log))
         else:
             map_from_world = compose(pose, inverse(truth()))
             out_ = nav.go_to(compose(map_from_world, (scene.goal[0], scene.goal[1], 0.0))[:2], scene.time_s)
-            verdict = judge.verdict(out_, truth())
+            decide = lambda: judge.verdict(out_, truth())  # noqa: E731
+        sampler.stop()        # the truth log and the judge end where the course did: the checker below (about 1 s) reads a log no longer written
+        stopped = time.monotonic()
+        verdict = decide()
         if sampler.error:
             verdict = {**verdict, "pass": False, "failed": verdict["failed"] + [f"the truth sampler stopped: {sampler.error}"]}
         verdict = clocked(verdict, sampler.rtf_low())
@@ -133,7 +136,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     copy = nav.copy.stats() if nav is not None else None
     row = {"challenge": challenge, "seed": seed, "scene": scene.id, "run": key, "right": scene.right,
            "goal": list(scene.goal), "jitter": [round(v, 4) for v in scene.jitter], "notes": scene.notes, **verdict,
-           "truth_hz": round(sampler.samples / max(time.monotonic() - t0, 1e-9), 1) if sampler else None,
+           "truth_hz": round(sampler.samples / max(stopped - t0, 1e-9), 1) if sampler and stopped else None,
            "rtf": sampler.rtf() if sampler else None, "clock": sampler.clock() if sampler else None, "truth_copy": copy, "payload": "process",
            "build": nav.build if nav is not None else None,
            "payload_truth_connections": route if nav is not None else None}

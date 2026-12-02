@@ -114,9 +114,10 @@ class FakeHost:
 
 CHECKER = tmp / "checker.py"
 CHECKER.write_text('''
-import json, os, time
+import json, os, sys, time
+rows = len(open(os.path.join(sys.argv[1], "truth.jsonl")).read().splitlines())      # read at its start, as the real one does
 time.sleep(float(os.environ["CHECK_S"]))        # the real checker poses MuJoCo at every sample: about 1 s for a challenge run
-print(json.dumps([{"samples": 0, "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}, "pairs": []}]))
+print(json.dumps([{"samples": rows, "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}, "pairs": []}]))
 ''')
 os.environ["CHECK_S"] = "1.0"
 
@@ -264,6 +265,21 @@ try:
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
     check("must fail: the same kind's touch into a scene obstacle fails the run, naming the obstacle and the part", row["pass"] is False
           and row["failed"] and row["failed"][0].startswith("contact at") and f"bumper into {scene.boxes[0].name}" in row["failed"][0], row.get("failed"))
+    # ---- the log ends at the verdict: the checker (about 1 s on the duck) reads a log that is no longer written
+    where["touches"], where["checker"] = {"floor": scene.floors[0].name, "hit": None}, True
+    RecordingSampler.seen.clear()
+    RecordingJudge.checked.clear()
+    time.sleep(1.1)                     # a run's folder is named by the second: this run is not the last one's, whose log it would append to
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    run_out = max((out / scene.id).iterdir())
+    log = [json.loads(x) for x in (run_out / "truth.jsonl").read_text().splitlines()]
+    check("the run with a slow checker is judged by the simulator's touches and the checker's reading is recorded beside them",
+          row["pass"] is True and row["contact"]["by"] == "simulator" and row["contact"]["repose"]["checked"] is True, row.get("contact"))
+    check("the truth log ends at the verdict: it has the rows the judge counted, none logged while the checker ran",
+          len(log) == row["truth_samples"] and len(RecordingJudge.checked) == row["truth_samples"], (len(log), row["truth_samples"], len(RecordingJudge.checked)))
+    check("... and the checker read the whole log, not a log still being written", row["contact"]["repose"]["samples"] == row["truth_samples"],
+          (row["contact"]["repose"]["samples"], row["truth_samples"]))
+    where["checker"] = False
     where["touches"] = {"floor": "no-such-floor", "hit": None}
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
     check("a kind's touches that never touch a floor: no verdict (the op answered nothing), by the simulator's source",

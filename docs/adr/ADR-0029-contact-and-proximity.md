@@ -7,7 +7,8 @@ also adjust terminology to use proximity alert and contact".
 **Revisions:** 2026-12-02 proposed (contact by the re-pose check); 2026-12-02 the simulator's touches
 first, obstacles by the scene's names, no verdict on a duck host without either (the advisor's
 review, the operator's go); 2026-12-02 accepted; 2026-12-02 the host kind says which source a host has,
-and `contact.step_s` records its time resolution (RFC-0028 step 3).
+and `contact.step_s` records its time resolution (RFC-0028 step 3); 2026-12-02 the truth log and the
+judge run from the sampler's t=0 to the verdict, and no later (the referee's review).
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
@@ -42,7 +43,9 @@ Pollen's venv: MuJoCo is in no repo venv.
    1. **the simulator's touches**: our patch to Pollen's body server
       (`robots/duck/sim/patches/body-server-touches.patch`, applied by `scripts/host-setup`,
       checked by `scripts/host-check`) records every 5 ms physics step's penetrations; the truth
-      sampler polls them with each sample (op `touches`) and the run keeps them in `truth.jsonl`.
+      sampler polls them with each sample (op `touches`) and the run keeps them in `truth.jsonl`,
+      which holds every sample from the sampler's t=0 to the verdict (the sampler stops before the
+      checker runs, so the checker reads the whole log and nothing is logged after the verdict).
       `contact.by: "simulator"`. A run with no floor touch at all (`floor_samples` 0: the duck
       always stands on something) has a dead op and no verdict.
    2. **MuJoCo's collision on the recorded pose**, after the run: the robot's checker
