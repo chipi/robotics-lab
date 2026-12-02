@@ -592,16 +592,17 @@ from a scale of Mission Control's. When `goal.start` says the navigator runs ano
 a decision saying so, with both versions. `GET /robots/{id}/sighting` is `404 no_sighting` (the
 camera runs with a goal, and its sightings are in the Observatory run).
 
-The navigator API, as the server speaks it: navigator contract **1.8**
+The navigator API, as the server speaks it: navigator contract **1.9**
 (`runfile.navcontract.CONTRACT`; the version history is in
-[`libs/runner/CONTRACT.md`](../../libs/runner/CONTRACT.md)). What each minor version added, for
-what Mission Control does with it: 1.1 `anomalies` in `goal.status`; 1.2 `not_enforced` in
-`goal.start`; 1.3 the `calibration.*` methods (a navigator below it drives no calibration);
-1.4 the robot checks `contact`, `fall` and `drop_clearance` for a name the runner cannot judge;
-1.5 `start_pose` (a navigator below it refuses a run that has one); 1.6 `goal.anomaly` and the
-`rtf_low` no-verdict run; 1.7 the `robot_guard` anomaly; 1.8 `site_pose` and `map` with
-`units: "site"` (the one owner of the frame and the scale). A minor version adds and never changes,
-so Mission Control accepts any navigator of major version 1 and refuses another major.
+[`libs/runner/CONTRACT.md`](../../libs/runner/CONTRACT.md)). What each minor version added, for what
+Mission Control does with it: 1.1 `anomalies` in `goal.status`; 1.2 `not_enforced` in `goal.start`;
+1.3 the `calibration.*` methods (a navigator below it drives no calibration); 1.4 the robot checks
+`contact`, `fall` and `drop_clearance` for a name the runner cannot judge; 1.5 `start_pose` (a
+navigator below it refuses a run that has one); 1.6 `goal.anomaly` and the `rtf_low` no-verdict run;
+1.7 the `robot_guard` anomaly; 1.8 `site_pose` and `map` with `units: "site"` (the one owner of the
+frame and the scale); 1.9 `conditions.clearance_m` on a point goal, its own lethal ring in place of
+the profile's (Mission Control does not send it yet). A minor version adds and never changes, so
+Mission Control accepts any navigator of major version 1 and refuses another major.
 
 | Method | Meaning |
 | --- | --- |

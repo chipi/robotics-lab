@@ -258,7 +258,7 @@ runner without the truth and the installation file).
 | A layer's plugin (sensing, localisation and mapping, local control, locomotion; safety entries), with provider `ours` or `robot`; planning and behaviour's provider, `ours` or `robot` (the contract join) | another robot, or another plugin on the same robot (a learned local controller against `rules@1`) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
 | A simulator kind (reset, connections, truth reader, scene writer; for the duck, the body server's touches as the contact source) | another simulator: Gazebo with the TurtleBot3 is planned (its own contact source, or the re-pose check, or no verdict) | [RFC-0021 §3.1](rfc/RFC-0021-sim-host-and-payload.md) |
 | The host file | another machine (the workstation, the MacBook, a clean container) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
-| The payload contract (hello, localise, start, status, cancel, stop) | another navigator: `robots/duck/payloads/straight.py` is a second one | `duck_lab/payload.py` |
+| The payload contract (`hello`, `localise`, `goal.start`, `goal.status`, `goal.cancel`, `goal.break`, `stop`; `runfile.navcontract`, 1.9) | another navigator: `robots/duck/payloads/straight.py` is a second one | `duck_lab/payload.py` |
 | The navigator API | another robot's navigator, behind Mission Control | [Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) |
 | Mission Control's adapters (`fake`, `duck-sim`, `duck-real`, `nxt-web`) | another robot in the control panel | [RFC-0014](rfc/RFC-0014-mission-control.md) |
 | The gate's protocol | another robot's lock | [RFC-0017](rfc/RFC-0017-robot-access.md) |
