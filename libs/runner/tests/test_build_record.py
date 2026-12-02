@@ -165,10 +165,16 @@ cmd = seen.get("cmd") or []
 check("stand-memory: handed to the payload and in the build tag, the fixes sorted",
       cmd[cmd.index("--nav-fix") + 1:cmd.index("--nav-fix") + 2] == ["stand-memory,stuck-gap"]
       and seen["run"]["build"]["ctrl"] == "rules@1-fix-stand-memory-fix-stuck-gap", (cmd, seen["run"]["build"]))
+seen = start(nav_fixes=("sweep-guard", "stand-memory"))
+cmd = seen.get("cmd") or []
+check("sweep-guard: handed to the payload and in the build tag, after the others (sorted)",
+      cmd[cmd.index("--nav-fix") + 1:cmd.index("--nav-fix") + 2] == ["stand-memory,sweep-guard"]
+      and seen["run"]["build"]["ctrl"] == "rules@1-fix-stand-memory-fix-sweep-guard", (cmd, seen["run"]["build"]))
 fap = argparse.ArgumentParser()
 remote.add_nav_fix_arg(fap)
 check("--nav-fix: none by default, a named fix parsed", fap.parse_args([]).nav_fix == () and fap.parse_args(["--nav-fix", "stuck-gap"]).nav_fix == ("stuck-gap",))
 check("--nav-fix stand-memory parses, with another, sorted", fap.parse_args(["--nav-fix", "stuck-gap,stand-memory"]).nav_fix == ("stand-memory", "stuck-gap"))
+check("--nav-fix sweep-guard parses, with another, sorted", fap.parse_args(["--nav-fix", "sweep-guard,stuck-gap"]).nav_fix == ("stuck-gap", "sweep-guard"))
 try:
     fap.parse_args(["--nav-fix", "stuck-gap,nonesuch"])
     unknown_taken = True

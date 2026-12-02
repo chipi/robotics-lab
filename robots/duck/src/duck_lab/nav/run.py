@@ -33,6 +33,7 @@ from duck_lab.nav.decision import decision
 from duck_lab.nav.frames import compose, move_xy
 from duck_lab.nav.runlog import JOINTS, RunLog
 from duck_lab.nav.stuck import StuckWatch
+from duck_lab.nav.sweep import sweep_hit
 from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, head_settled, in_the_way,
                                      look_targets)
 from duck_lab.profile import load as load_profile
@@ -58,7 +59,14 @@ NO_PROGRESS_S = 15.0
 # against 1, 2026-12-02). Not with a goal's own clearance: that is the ring.
 # stand-memory: what the depth sensor sees while the duck stands for a look (glance_at: a glance, a step-look) joins the obstacle memory,
 # each frame placed with its own pose (ch3-s2's touched end of `box` was in view for two stands and never remembered)
-NAV_FIXES = ("detour", "narrow", "stand-memory", "stuck-gap")
+# sweep-guard: each walking or arcing tick, before the command is sent, a disc of the profile's footprint.reach_m is swept round the trunk
+# along the command for SWEEP_HORIZON_S against the remembered obstacle points (nav/sweep.py); one it closes on stops the duck and replans
+# (ch24-s3 and ch24-s4 walked on into a post the memory held, the belief 0.1175 m of it or less)
+NAV_FIXES = ("detour", "narrow", "stand-memory", "stuck-gap", "sweep-guard")
+# 0.5 s is the horizon the swept check was measured at (docs/wip/LEARNING-ARC-FINDINGS.md, "The three contacts came from memory": it flagged
+# ch24-s3 2.1 s and ch24-s4 2.5 s before their touches, 15 of 171 passing runs at the 0.1175 m disc); at the walk's 0.2-0.3 m/s it is 0.10-0.15 m of
+# travel, about one body reach, and it is not tuned to anything else
+SWEEP_HORIZON_S = 0.5
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
 
 
@@ -893,6 +901,18 @@ class Navigator:
                                       bearing_deg=round(math.degrees(rel)), distance_m=round(dist, 3), **out))
         return {**out, "rim_points": rim}
 
+    def _sweep_hit(self, tw: Twist, pose: tuple, extra=()) -> dict | None:
+        """--nav-fix sweep-guard: what the command about to be sent closes on (nav/sweep.sweep_hit, the profile's footprint.reach_m over
+        SWEEP_HORIZON_S), against the depth memory and `extra` (the objects' points the planner added, as the last plan had them), or
+        None. Only a walk or an arc is swept: 0.05 m/s is how _walking and the stuck watch tell walking from a turn on the spot (whose
+        creep, the simulator's -0.06, is no walk); the speed cap is part of the command."""
+        if "sweep-guard" not in self.nav_fixes:
+            return None
+        vx = tw.vx if self.speed_cap is None else max(-self.speed_cap, min(self.speed_cap, tw.vx))
+        if vx <= 0.05:
+            return None
+        return sweep_hit(pose, vx, tw.vyaw, self.blocked + list(extra), self.fp.reach_m, SWEEP_HORIZON_S)
+
     def _hold(self) -> None:
         """One tick of a look: the duck is held with a zero command. With --nav-fix stand-memory the newest frame is also remembered,
         through _remember_frame as go_to's loop does (its filters, the frame's own pose): the loop is blocked while the duck looks, and
@@ -1202,6 +1222,8 @@ class Navigator:
 
     def _go_to(self, goal: tuple, timeout_s: float) -> dict:
         start = time.monotonic()
+        if "sweep-guard" in self.nav_fixes and getattr(self.fp, "reach_m", None) is None:
+            return {"status": "refused", "why": "--nav-fix sweep-guard needs footprint.reach_m in the profile (the walking reach it sweeps)"}
         if self.localisation.pose() is None and not self.fix():
             self.survey()
         if self.localisation.pose() is None:
@@ -1212,7 +1234,8 @@ class Navigator:
         following = None     # the path being followed; a replan keeps it unless it is blocked or much longer
         tight = False        # a tight pivot was logged this leg
         self._pace = pacing.CRUISE
-        reflex_stops = 0
+        reflex_stops = sweep_stops = 0
+        guard_extra = []     # the objects' points the last plan used, beside the depth memory: what the sweep guard sweeps against
         progress = Progress(start)
         held_at = None       # where a goal inside a drop's ring is held off at (nearest_free), once aimed at
         moves_seen = len(self._moves)
@@ -1243,7 +1266,8 @@ class Navigator:
                 except EmptyMap:
                     self.survey()
                     continue
-                seen = self.blocked + self.semantic_points()     # the depth sensor's points and the objects' (RFC-0016)
+                guard_extra = self.semantic_points()
+                seen = self.blocked + guard_extra     # the depth sensor's points and the objects' (RFC-0016)
                 grid = grid.covering([pose[:2], goal] + seen + self.drops + self.edges).with_points(seen)
                 grid = grid.with_blocked(self.drops, self.drop_lethal_m, self.drop_inflate_m)
                 grid = grid.with_blocked(self.edges, self.edge_lethal_m, self.edge_inflate_m)   # edges a glance measured
@@ -1497,6 +1521,24 @@ class Navigator:
                              values={**seen, "window_s": self.loco.stuck.window_s, "moved_max_m": self.loco.stuck.moved_max_m})
                 return {"status": "stalled", "why": "stuck: walking without moving", "time_s": round(now - start, 1),
                         **seen}
+            hit = self._sweep_hit(tw, pose, guard_extra)
+            if hit:
+                # what the reflex stop does (above): stop, record, look again (survey: a stand with a fix), face the path, plan again. Not
+                # what it does with the frame (the point is in the memory already) or its count; and the path followed is dropped
+                # with `path`: keep_current reads only the waypoints past the lookahead, which lie beyond the point, so the plan was
+                # kept and the same walk flagged again (429 stops in 1.2 s in tests/test_sweep_guard.py before this)
+                sweep_stops += 1
+                self.move(Twist())
+                self.record(event="sweep_guard", pose=pose, point=[round(v, 3) for v in hit["point"]], now_m=round(hit["now_m"], 3),
+                            swept_m=round(hit["swept_m"], 3), at_s=round(hit["at_s"], 2), vx=tw.vx, vyaw=round(tw.vyaw, 3),
+                            reach_m=self.fp.reach_m, horizon_s=SWEEP_HORIZON_S, stops=sweep_stops,
+                            decision=decision("sweep_guard", "the walk closes on a remembered point within the walking reach",
+                                              now_m=round(hit["now_m"], 3), swept_m=round(hit["swept_m"], 3), reach_m=self.fp.reach_m,
+                                              horizon_s=SWEEP_HORIZON_S, vx=tw.vx, vyaw=round(tw.vyaw, 3), stops=sweep_stops))
+                self.survey()
+                st.turning, st.turn_started, st.check_t = True, time.monotonic(), None
+                path = following = None
+                continue
             self.move(tw, nearest_mm=near, turning=st.turning, **self._local_record(fw, lc))
             if int(now / 1.0) != int((now - TICK_S) / 1.0):
                 self.fix()

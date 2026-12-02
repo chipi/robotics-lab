@@ -230,4 +230,14 @@ check("must fail: footprint.alert_m below radius_m is refused (the alert would b
 check("must fail: footprint.alert_m is a number above 0", *refused(with_footprint(alert_m="far"), "profile.footprint.alert_m"))
 check("must fail: footprint.alert_m is not 0", *refused(with_footprint(alert_m=0), "profile.footprint.alert_m"))
 
+# the walking reach (the navigator's --nav-fix sweep-guard): footprint.reach_m, a number above radius_m, the standing circle
+check("footprint.reach_m is optional: the small profile has none and validates", "reach_m" not in BASE["footprint"] and validate_profile(copy.deepcopy(BASE)))
+check("footprint.reach_m above radius_m validates and reads by attribute",
+      P.Profile(validate_profile(with_footprint(reach_m=0.1175))).footprint.reach_m == 0.1175)
+check("must fail: footprint.reach_m equal to radius_m is refused (the reach is beyond the standing circle)",
+      *refused(with_footprint(reach_m=0.1), "reach_m 0.1 is not above footprint.radius_m 0.1"))
+check("must fail: footprint.reach_m below radius_m is refused", *refused(with_footprint(reach_m=0.09), "reach_m 0.09 is not above footprint.radius_m 0.1"))
+check("must fail: footprint.reach_m is a number above 0", *refused(with_footprint(reach_m="far"), "profile.footprint.reach_m"))
+check("must fail: footprint.reach_m is not 0", *refused(with_footprint(reach_m=0), "profile.footprint.reach_m"))
+
 check.done()

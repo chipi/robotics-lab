@@ -706,9 +706,12 @@ explained, and the drift-since-sighting numbers that depend on it were withdrawn
 were swept (no jaw or leg geometry); the 0.1175 m reach is the advisor's figure, not re-derived;
 one passing run reads 0.0 cm true clearance, unexplained.
 
-**Built (2026-12-02), not yet run in any simulator:** the second fault's fix is
-`--nav-fix stand-memory` (a glance or step-look remembers the frames it sees, each with its own
-pose; `Navigator._hold`), off unless named.
+**Built (2026-12-02), not yet run in any simulator:** both fixes are behind `--nav-fix`, off unless
+named. `--nav-fix stand-memory`: a glance or step-look remembers the frames it sees, each with its
+own pose (`Navigator._hold`). `--nav-fix sweep-guard`: each walking or arcing tick sweeps a disc of
+`footprint.reach_m` (0.1175 m) along the command for 0.5 s against the memory (`nav/sweep.py`); a
+point it closes on stops the duck and replans (event `sweep_guard`). Tests replay the recorded
+frames and ticks only.
 
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
