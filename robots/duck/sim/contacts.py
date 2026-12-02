@@ -1,17 +1,21 @@
 """Did the duck's body touch an obstacle, by MuJoCo's own collision? A run's recorded world (its scene.xml, the file the body
 server simulated) posed at every truth sample (trunk position and orientation, the 15 joint positions) and MuJoCo's collision
-run on it: a contact is a duck collision geom penetrating an obstacle (a world box whose top is above the floor); the gap is
-MuJoCo's distance from the duck's collision geoms to the nearest obstacle. The referee's own number (a circle of
-footprint.radius_m round the trunk) is a proximity alert, not a contact (ADR-0029; labrunner.contact runs this after a run).
+run on it: a contact is a duck collision geom penetrating an obstacle (--obstacles, the scene's names; without it a world box
+whose top is above z 0); the gap is the distance from the duck's collision geoms to the nearest obstacle, and `pairs` gives
+the trunk's distance beside the body's gap at each posed sample (what a proximity alert is placed from). The referee's own
+number (a circle of footprint.radius_m round the trunk) is a proximity alert, not a contact (ADR-0029).
 
     /work/pollen/microduck_rl/.venv/bin/python robots/duck/sim/contacts.py <run dir> [...] [--json] [--key STAND] [--scene F]
+        [--obstacles a,b,...]
 
 A run dir needs scene.xml and truth.jsonl; rows without `joints` (runs before 2026-12-02) are posed at --key's keyframe joints,
 and the output says so. --scene: the world for a run that has no scene.xml of its own (the scenario's file is rewritten by the
 seed's next run: only right after the run is it the same world).
 
 Not covered: the truth is sampled at 20 Hz, so a touch shorter than 50 ms between two samples is missed; the backlash hinges
-(+-1 deg, not recorded) are at 0; the pose is the sample's, not integrated, so a contact is one the recorded pose has."""
+(+-1 deg, not recorded) are at 0; the pose is the sample's, not integrated, so a contact is one the recorded pose has. The
+simulator's own touches (the body server's touches op, patches/body-server-touches.patch) have none of these limits: where a
+run has them, they decide contact and this gives the gaps."""
 
 import argparse
 import json
@@ -27,8 +31,8 @@ from scipy.spatial import ConvexHull
 
 PROFILE = Path(__file__).resolve().parents[1] / "profile.json"
 NEAR_M = 0.30            # obstacles farther than this from the trunk are not measured (the gap is only wanted near one)
-REACH_M = 0.15           # a sample with the trunk farther than this from every obstacle is not posed: the body reaches 0.098 m
-                         # from the trunk at most (legs straight, Pollen's collision meshes, 2026-12-02)
+REACH_M = 0.15           # a sample with the trunk farther than this from every obstacle is not posed: the body reached 0.1175 m
+                         # from the trunk at most over a walking run's 1262 samples (the advisor's measure, ch24-s2, 2026-12-02)
 
 
 def world(scene_xml: Path) -> mujoco.MjModel:
@@ -37,18 +41,25 @@ def world(scene_xml: Path) -> mujoco.MjModel:
     inc = re.search(r'<include file="([^"]+)"', text)
     if not inc:
         raise SystemExit(f"{scene_xml}: no robot include; not a labrunner scene file")
-    d = Path(tempfile.mkdtemp(prefix="contacts-"))
-    os.symlink(Path(inc.group(1)).parent / "assets", d / "assets")
-    (d / "scene.xml").write_text(text)
-    return mujoco.MjModel.from_xml_path(str(d / "scene.xml"))
+    with tempfile.TemporaryDirectory(prefix="contacts-") as tmp:
+        d = Path(tmp)
+        os.symlink(Path(inc.group(1)).parent / "assets", d / "assets")
+        (d / "scene.xml").write_text(text)
+        return mujoco.MjModel.from_xml_path(str(d / "scene.xml"))
 
 
-def parts(m: mujoco.MjModel) -> tuple:
-    """(duck geoms that collide with a world box, obstacle geoms: world geoms whose top is above the floor)."""
+def parts(m: mujoco.MjModel, obstacles: set | None = None) -> tuple:
+    """(duck geoms that collide with a world box, obstacle geoms). The obstacles are the scene's own names when given (a raised
+    floor slab is not one); without them, world boxes whose top is above z 0, which takes a raised slab for an obstacle."""
     duck = [g for g in range(m.ngeom) if m.geom_bodyid[g] != 0 and (m.geom_contype[g] & 1 or m.geom_conaffinity[g] & 1)]
-    obst = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
-            and m.geom_pos[g][2] + m.geom_size[g][2] > 1e-3]
-    return duck, obst
+    world = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX]
+    if obstacles is not None:
+        obst = [g for g in world if mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) in obstacles]
+        missing = obstacles - {mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) for g in obst}
+        if missing:
+            raise SystemExit(f"obstacles not in the scene file: {sorted(missing)}")
+        return duck, obst
+    return duck, [g for g in world if m.geom_pos[g][2] + m.geom_size[g][2] > 1e-3]
 
 
 def point_gap(verts: np.ndarray, pos: np.ndarray, rot: np.ndarray, half: np.ndarray) -> float:
@@ -84,7 +95,7 @@ def name(m, kind, i) -> str:
     return mujoco.mj_id2name(m, kind, i) or f"#{i}"
 
 
-def check(run: Path, key: str | None, scene: Path | None) -> dict:
+def check(run: Path, key: str | None, scene: Path | None, obstacles: set | None = None) -> dict:
     m = world(scene or run / "scene.xml")
     d = mujoco.MjData(m)
     names = json.loads(PROFILE.read_text())["joints"]["names"]
@@ -92,14 +103,14 @@ def check(run: Path, key: str | None, scene: Path | None) -> dict:
     keyq = None
     if key:
         keyq = m.key_qpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_KEY, key)].copy()
-    duck, obst = parts(m)
+    duck, obst = parts(m, obstacles)
     duck_set, obst_set = set(duck), set(obst)
     hull = hulls(m, duck)
     mujoco.mj_kinematics(m, d)                      # the world boxes' frames: fixed, read once
     frames = {og: (d.geom_xpos[og].copy(), d.geom_xmat[og].reshape(3, 3).copy(), m.geom_size[og].copy()) for og in obst}
     rows = [json.loads(x) for x in (run / "truth.jsonl").read_text().splitlines() if x.strip()]
     t0 = rows[0]["wall_ns"] if rows else 0
-    out = {"run": str(run), "samples": len(rows), "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}}
+    out = {"run": str(run), "samples": len(rows), "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}, "pairs": []}
     posed_by_key = 0
     for r in rows:
         x, y, _ = r["pose"]
@@ -127,15 +138,18 @@ def check(run: Path, key: str | None, scene: Path | None) -> dict:
                 dg, og = (g1, g2) if g1 in duck_set else (g2, g1)
                 out["contacts"].append({"t": t, "depth_m": round(-float(c.dist), 4), "obstacle": name(m, mujoco.mjtObj.mjOBJ_GEOM, og),
                                         "part": name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[dg])})
-        verts = None
+        verts, body = None, None
         for og in obst:
             o = name(m, mujoco.mjtObj.mjOBJ_GEOM, og)
             if near[og] > NEAR_M:
                 continue
             verts = duck_verts(d, hull) if verts is None else verts
             gap = point_gap(verts, *frames[og])
+            body = gap if body is None else min(body, gap)
             if o not in out["gaps"] or gap < out["gaps"][o]["gap_m"]:
                 out["gaps"][o] = {"gap_m": round(float(gap), 4), "t": t}
+        # what a proximity alert is placed from: the trunk's distance (the circle's measure) beside the body's gap, per sample
+        out["pairs"].append({"t": t, "trunk_m": round(float(min(near.values())), 4), "body_m": round(float(body), 4)})
     if posed_by_key:
         out["joints"] = f"not recorded: the {posed_by_key} samples near an obstacle posed at keyframe {key}"
     elif not any(r.get("joints") is not None for r in rows):
@@ -162,8 +176,10 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--key", default=None, help="a keyframe's joints for samples with none recorded (INIT, STAND, SIT, FOLD)")
     ap.add_argument("--scene", type=Path, default=None)
+    ap.add_argument("--obstacles", default=None, help="the scene's obstacle names, comma separated (labrunner passes its Scene's boxes)")
     a = ap.parse_args()
-    results = [check(r, a.key, a.scene) for r in a.runs]
+    obstacles = set(a.obstacles.split(",")) if a.obstacles else None
+    results = [check(r, a.key, a.scene, obstacles) for r in a.runs]
     print(json.dumps(results) if a.json else "\n".join(summary(o) for o in results))
     return 0
 

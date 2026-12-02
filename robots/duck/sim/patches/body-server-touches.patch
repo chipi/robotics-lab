@@ -1,0 +1,83 @@
+--- a/src/mjlab_microduck/sim/body_server.py
++++ b/src/mjlab_microduck/sim/body_server.py
+@@ -181,6 +181,32 @@
+         self.data = mujoco.MjData(self.model)
+         self.lock = threading.Lock()
+         self.bodies: list[Body] = []
++        # robotics-lab's patch, the touches op: every physics step's penetrating contact between a
++        # duck's geom and a world geom, kept per pair until a client takes them. A sampler reading the
++        # pose at 20 Hz misses a touch shorter than 50 ms; this sees each 5 ms step.
++        self.world_geom = self.model.geom_bodyid == 0
++        self.touches: dict[tuple[int, int], list] = {}
++
++    def note_touches(self) -> None:
++        """Called with the lock held, after each mj_step: {(duck geom, world geom): [first_t, last_t, depth_m, steps]}."""
++        n = self.data.ncon
++        if not n:
++            return
++        c = self.data.contact
++        g1, g2, dist = c.geom1, c.geom2, c.dist
++        w1, w2 = self.world_geom[g1], self.world_geom[g2]
++        hit = np.flatnonzero((dist < 0) & (w1 != w2))
++        t = float(self.data.time)
++        for i in hit:
++            duck, other = (int(g2[i]), int(g1[i])) if w1[i] else (int(g1[i]), int(g2[i]))
++            seen = self.touches.get((duck, other))
++            if seen is None:
++                self.touches[(duck, other)] = [t, t, float(-dist[i]), 1]
++                continue
++            if seen[1] != t:            # a pair can touch at several points in one step: count steps, not points
++                seen[1] = t
++                seen[3] += 1
++            seen[2] = max(seen[2], float(-dist[i]))
+ 
+     def step(self, times: int = 1) -> None:
+         """Advance the world, taking the lock once for the whole batch.
+@@ -194,6 +220,7 @@
+         with self.lock:
+             for _ in range(times):
+                 mujoco.mj_step(self.model, self.data)
++                self.note_touches()
+                 # A duck nobody has enabled yet is put back where it was. Physics is shared, so
+                 # it cannot simply not be stepped — and a hand steadying one robot while another
+                 # walks about is an ordinary thing for a room to contain.
+@@ -241,6 +268,8 @@
+         # forty times what stepping four ducks' physics costs.
+         self.camera: Camera | None = None
+         self.trunk = int(model.jnt_qposadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
++        root = int(model.body_rootid[model.jnt_bodyid[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")]])
++        self.geoms = {g for g in range(model.ngeom) if int(model.body_rootid[model.geom_bodyid[g]]) == root}
+         self.trunk_dof = int(model.jnt_dofadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
+ 
+         self.actuator_slice = np.array(self.actuators)
+@@ -337,6 +366,21 @@
+                 "quat": [float(v) for v in quat],
+             },
+         }
++
++    def touches(self) -> dict:
++        """robotics-lab's patch: this duck's touches since the last call, then forgotten. `part` is the duck's body
++        (its collision geoms have no names), `other` the world geom's name (the floor is among them: which world geoms
++        are obstacles is the client's to say)."""
++        model = self.world.model
++        with self.world.lock:
++            mine = [k for k in self.world.touches if k[0] in self.geoms]
++            taken = [(k, self.world.touches.pop(k)) for k in mine]
++            now = float(self.world.data.time)
++        return {"sim_time": now, "touches": [
++            {"part": mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, model.geom_bodyid[d]) or f"geom{d}",
++             "other": mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, o) or f"geom{o}",
++             "first_t": round(v[0], 4), "last_t": round(v[1], 4), "depth_m": round(v[2], 5), "steps": v[3]}
++            for (d, o), v in taken]}
+ 
+     def slow_sensors(self) -> dict:
+         return {"volts": NOMINAL_VOLTS, "temps_c": [NOMINAL_TEMP_C] * len(JOINT_NAMES)}
+@@ -428,6 +472,8 @@
+             return body.slow_sensors()
+         if op == "tof":
+             return body.depth()
++        if op == "touches":
++            return body.touches()
+         raise ValueError(f"unknown op {op!r}")
+ 
+ 

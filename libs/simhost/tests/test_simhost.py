@@ -164,8 +164,8 @@ class FakeBody(socketserver.ThreadingTCPServer):
     simulated time running at `rtf` of the wall clock. Counts its connections."""
     allow_reuse_address = daemon_threads = True
 
-    def __init__(self, rtf: float):
-        self.rtf, self.t0, self.connections = rtf, time.monotonic(), 0
+    def __init__(self, rtf: float, touching: bool = False):
+        self.rtf, self.t0, self.connections, self.touching, self.asked = rtf, time.monotonic(), 0, touching, 0
         super().__init__(("127.0.0.1", 0), Handler)
 
 
@@ -176,6 +176,11 @@ class Handler(socketserver.StreamRequestHandler):
             req = json.loads(line)
             if req["op"] == "hello":
                 out = {"ok": True}
+            elif req["op"] == "touches":         # Pollen's own server has no such op; robotics-lab's patch adds it
+                self.server.asked += 1
+                out = ({"sim_time": 0.0, "touches": [{"part": "jaw_soft", "other": "wall", "first_t": 0.0, "last_t": 0.0, "depth_m": 0.001,
+                                                       "steps": 1}] if self.server.asked == 2 else []}
+                       if self.server.touching else {"error": "unknown op 'touches'"})
             else:
                 st = (time.monotonic() - self.server.t0) * self.server.rtf
                 yaw = 0.5
@@ -203,6 +208,8 @@ check("each sample carries the host's wall clock (what a navigator row is paired
 check("the real-time factor is the simulated time against the wall clock (0.5 here)", abs(sampler.rtf() - 0.5) < 0.05,
       sampler.rtf())
 check("one connection to the body server", body.connections == 1, body.connections)
+check("a body server without the touches op (Pollen's own): the sampler says so and every sample's touches are None",
+      sampler.touching is False and all(s.touches is None for s in seen), sampler.touching)
 clock = sampler.clock()
 check("the clock is the simulated seconds beside the wall seconds and their ratio (0.5 here)",
       clock is not None and abs(clock["rtf"] - 0.5) < 0.05 and abs(clock["sim_s"] / clock["wall_s"] - 0.5) < 0.05 and 0.3 < clock["wall_s"] < 1.5, clock)
@@ -230,6 +237,17 @@ check("a body server that goes away stops the sampler with the error said (a jud
       gone.error is not None, gone.error)
 gone.stop()
 body.shutdown()
+patched = FakeBody(rtf=1.0, touching=True)
+threading.Thread(target=patched.serve_forever, daemon=True).start()
+got_t = []
+tsampler = Sampler(simhost.parse({**GOOD, "truth_port": patched.server_address[1]}, tmp / "touch.json"), on_sample=got_t.append, hz=50).start()
+time.sleep(0.2)
+tsampler.stop()
+patched.shutdown()
+check("a patched body server: the sampler asks for touches once at start (dropping what touched before the run), then with every sample",
+      tsampler.touching and patched.asked >= len(got_t) + 1, (patched.asked, len(got_t)))
+check("... and each sample carries the touches taken since the sample before (here one, in the first sample)",
+      [len(s.touches) for s in got_t[:2]] == [1, 0] and got_t[0].touches[0]["other"] == "wall", [s.touches for s in got_t[:2]])
 
 # ---- the host kind nxt-kinematic-sim (RFC-0025 §3.4, NXT-D0): nxt-web --sim; no Pollen keys; a restart; a truth over HTTP -------
 import stat  # noqa: E402

@@ -36,6 +36,8 @@ class Sample:
     sim_time: float | None
     joints: tuple | None = None     # the joint positions in the wire's order (the profile's joints.names): the whole body, so a
                                     # MuJoCo check of a recorded pose says whether the body touched (robots/duck/sim/contacts.py)
+    touches: tuple | None = None    # the simulator's own touches since the sample before ({part, other, first_t, last_t, depth_m,
+                                    # steps}, its times sim_time's), every 5 ms physics step; None: this body server has no touches op
 
 
 class Body:
@@ -70,6 +72,16 @@ class Body:
         yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
         return (r["trunk"][0], r["trunk"][1], yaw), r["trunk"][2], (w, x, y, z), r.get("sim_time")
 
+    def touches(self) -> list | None:
+        """The simulator's touches since the last call, then forgotten by it; None from a body server without the op (Pollen's
+        own: robotics-lab's patch adds it, robots/duck/sim/patches/body-server-touches.patch, scripts/host-setup)."""
+        r = self._call({"op": "touches"})
+        if "error" in r:
+            if "unknown op" in r["error"]:
+                return None
+            raise RuntimeError(f"the body server's touches: {r['error']}")
+        return r["touches"]
+
     def close(self) -> None:
         self._sock.close()
 
@@ -81,6 +93,7 @@ class Sampler:
         self.host, self.on_sample, self.period = host, on_sample, 1.0 / hz
         self.latest: Sample | None = None
         self.samples = 0
+        self.touching = False         # set by start: the body server answers the touches op
         self.error = None
         self._first = None           # (wall_ns, sim_time) of the first sample: the real-time factor's base
         self._stop = threading.Event()
@@ -90,6 +103,8 @@ class Sampler:
     def start(self) -> "Sampler":
         from simhost.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
         self._body = KINDS[self.host.kind].truth(self.host)     # the kind's reader: the duck's Body, the NXT's HTTP read
+        ask = getattr(self._body, "touches", None)
+        self.touching = ask is not None and ask() is not None      # the first call also drops what touched before the run
         self._t0 = time.monotonic()
         self.sample()                # one at once: `latest` is set when start returns
         self._thread = threading.Thread(target=self._loop, name="truth-sampler", daemon=True)
@@ -98,7 +113,9 @@ class Sampler:
 
     def sample(self) -> Sample:
         pose, z, quat, sim_time = self._body.read()
-        s = Sample(time.time_ns(), round(time.monotonic() - self._t0, 3), pose, z, quat, sim_time, getattr(self._body, "joints", None))
+        touches = tuple(self._body.touches()) if self.touching else None
+        s = Sample(time.time_ns(), round(time.monotonic() - self._t0, 3), pose, z, quat, sim_time, getattr(self._body, "joints", None),
+                   touches)
         if self._first is None:
             self._first = (s.wall_ns, sim_time)
         self.latest = s

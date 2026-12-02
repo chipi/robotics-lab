@@ -398,6 +398,10 @@ MUJOCO_PYTHON ?= /work/pollen/microduck_rl/.venv/bin/python
 test-contacts: ## The contact check (robots/duck/sim/contacts.py) on a world built in the test: MuJoCo's collision, Pollen's venv (MUJOCO_PYTHON)
 	$(MUJOCO_PYTHON) robots/duck/sim/test_contacts.py
 
+.PHONY: test-touches
+test-touches: ## The body server's touches patch applied to a copy of Pollen's body_server.py, on a world built here (Pollen's venv)
+	$(MUJOCO_PYTHON) robots/duck/sim/test_touches.py
+
 .PHONY: robots rerun-export
 robots: ## The robots' descriptions (RFC-0011): the duck's URDF and meshes from Pollen's MuJoCo model (MUJOCO_PYTHON)
 	$(MUJOCO_PYTHON) robots/duck/from_mjcf.py

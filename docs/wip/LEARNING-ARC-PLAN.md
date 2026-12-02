@@ -602,21 +602,52 @@ runs recorded no joints, so the body is posed at a keyframe, read twice (STAND a
 | MuJoCo reading | Runs |
 | --- | --- |
 | Contact at both keyframes | 9 (deepest 0.7 to 7.6 mm; two at ch28's hidden box in contact for 4 s) |
-| No contact at either | 8 (ch24-s7 twice, ch25-s4 twice, ch28-s4, ch28-s5, ch24-s5 `door_n`, ch25-s3) |
+| Not shown to touch at either | 8 (ch24-s7 twice, ch25-s4 twice, ch28-s4, ch28-s5, ch24-s5 `door_n`, ch25-s3) |
 | Contact at INIT only | 1 (narrow on ch24-s2, `upper_leg_right` into `door_s`, 1.1 mm) |
 
 Of the smaller-margins arm's 5 contacts, 3 are MuJoCo contacts at both keyframes (ch25-s5 `dense1`,
 ch28-s1 and ch28-s7 the hidden box) and 2 are not (ch25-s4, ch28-s5). The base arm's one (ch24-s5,
 `door_n`) is not. The narrow arm's two are not at STAND, and ch24-s2 is at INIT: inconclusive.
 The parts that touch are legs (`upper_leg_*`, `ankle_left`) and, in ch28, the jaw. These old readings
-are approximations; a run recorded from today on is posed as it was.
+are approximations; a run recorded from today on is posed as it was. "Not shown to touch" is not
+"did not touch": a keyframe pose is not the pose the duck had.
 
-**Not covered**: the truth is sampled at 20 Hz, so a touch under 50 ms can fall between samples;
-the backlash hinges (about 1 degree) are posed at 0; the depth saturates near 4.6 mm when a pose is
-pushed 10 to 20 mm in (unexplained, so a depth over about 5 mm is a lower bound); `evaluate.py` and
-the explore runs still judge with the circle; the proximity alert's distance is the circle's
-`radius_m`, not yet placed where it helps planning (the operator's aim: as small a margin as avoids
-contacts, the alert where it can be planned and validated against).
+**The circle as a detector** (the advisor, 2026-12-02; all 92 margin-lab runs posed at STAND,
+`all_runs_STAND.txt`): every run MuJoCo found in contact was circle-flagged (3 of 3, all in the
+smaller-margins arm), so the circle missed none there; of the 18 circle contacts across the r6 labs,
+9 touched at both keyframes. Recall 100 % on 3 positives, precision 50 % on 18: a proximity alert,
+not a referee. The body reaches 117.5 mm from the trunk walking (the advisor's measure; 75 mm
+standing), so a circle of 83 mm cannot see a leg's reach either way.
+
+**The simulator's touches (2026-12-02, the operator's go for the advisor's item 1).** Both limits
+below are gone where the patch is applied: our patch to Pollen's body server
+(`robots/duck/sim/patches/body-server-touches.patch`, applied by `scripts/host-setup`, checked by
+`scripts/host-check`) records every 5 ms physics step's penetrations of a duck geom into a world geom;
+the sampler polls them with each truth sample, the run keeps them in `truth.jsonl`, and they decide
+contact (`contact.by: simulator`); the re-pose check still runs, for the gaps and the (trunk, body)
+pairs, its contacts recorded as `contact.repose`. Obstacles are the scene's `boxes` by name (the
+checker's `--obstacles`), so a raised slab is never one. A duck host with neither source gives no
+verdict instead of the circle. Checks: `make test-touches` (the patch applied to a copy of Pollen's
+file: a wall at 0.06 m touched by `jaw_soft` 12.8 mm deep, as `contacts.py` reads it; at 0.10 m in 40
+steps no touch; the floor reported and left out by the runner), `make test-contacts`, `make test-libs`.
+Live, on the running simulator through the runner's own sampler (`scratchpad/probe_touch.py`,
+under the sim lock): a wall whose face is at the spawn origin is touched (`neck_pitch` 30.7 mm deep,
+the duck falls into it), at 0.02 m too (`jaw_soft` 54.6 mm); at 0.04 m the spawn's overlap throws
+the duck clear before the first poll, which drops what touched before the run, so nothing is
+recorded; at 0.06 m there is no touch (the trunk settles 40 mm behind the spawn origin, so the wall
+is 100 mm from it). Five challenge runs on the new code (`r6/e2e-touch`, `r6/e2e-touch2`):
+`contact.by` simulator on all, a foot on the floor in 918 to 1093 samples a run (`floor_samples`;
+none in a whole run gives no verdict: a dead op), rtf 1.0, no obstacle touched. The margin lab's
+three touching scenes (ch25-s5, ch28-s1, ch28-s7, smaller margins, clean depth) did not touch again:
+a stall, a refusal and a pass at 133 mm, so a live obstacle touch in a challenge run is still unseen.
+
+**Not covered**: where the patch is not applied, the truth is sampled at 20 Hz, so a touch under 50
+ms can fall between samples, and the backlash hinges (about 1 degree) are posed at 0; the re-pose
+depth saturates near 4.6 mm when a pose is pushed 10 to 20 mm in (unexplained, so a depth over about
+5 mm is a lower bound); `evaluate.py` and the explore runs still judge with the circle; the
+proximity alert's distance is the circle's `radius_m`, not yet placed where it helps planning (the
+operator's aim: as small a margin as avoids contacts, the alert where it can be planned and
+validated against).
 
 ## The gates
 

@@ -72,8 +72,10 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     shutil.copyfile(path, run_out / "scene.xml")       # the world as simulated: the scenario's file is rewritten by the seed's next run
     key = keys.make_key(robots.get().NAME, scene.id, name)
     simhost.reset(host, str(path))
-    contact_cmd = contact.checker(host)
-    judge = Judge(scene, contact_by="mujoco" if contact_cmd else "circle")
+    obstacles, floors = {b.name for b in scene.boxes}, {f.name for f in scene.floors}
+    contact_cmd = contact.checker(host, sorted(obstacles))
+    judge = Judge(scene, contact_by="circle" if contact.circle_host(host) else "mujoco")
+    touched, floor = [], {"samples": 0}
     trail = explore.Trail(scene)
     truth_log = TruthLog(run_out / "truth.jsonl")
     nav = sampler = None
@@ -86,7 +88,12 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
         def watch(s: Sample) -> None:
-            truth_log.add(s.wall_ns, s.pose, s.z, s.quat, joints=s.joints)
+            kept = [x for x in s.touches or () if x["other"] not in floors]
+            floor["samples"] += len(kept) < len(s.touches or ())     # the feet on the floor: the touches op is live
+            truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time, joints=s.joints, touches=kept)
+            for x in kept:          # the touch's own time on the run's clock: the sample's, less how long before it in sim time
+                back = s.sim_time - x["first_t"] if s.sim_time is not None else 0.0
+                touched.append({**x, "t": round(s.t - back, 3), "sample_t": s.t})
             if sampler.samples % 40 == 1:
                 n = nav.truth_connections(host.truth_port)
                 if n is not None:
@@ -119,7 +126,17 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         if sampler.error:
             verdict = {**verdict, "pass": False, "failed": verdict["failed"] + [f"the truth sampler stopped: {sampler.error}"]}
         verdict = clocked(verdict, sampler.rtf_low())
-        verdict = contact.judged(verdict, contact_cmd, run_out) if contact_cmd else {**verdict, "contact": {"by": "circle"}}
+        if sampler.touching:
+            verdict = contact.from_touches(verdict, touched, obstacles, floor["samples"])
+            if contact_cmd:
+                verdict = contact.judged(verdict, contact_cmd, run_out, decide=False)
+        elif contact_cmd:
+            verdict = contact.judged(verdict, contact_cmd, run_out)
+        elif contact.circle_host(host):
+            verdict = {**verdict, "contact": {"by": "circle"}}
+        else:
+            verdict = contact.unchecked(verdict, "a duck host with neither the simulator's touches nor the checker (scripts/host-setup)",
+                                        by="none")
         nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]))
     finally:
         if sampler is not None:

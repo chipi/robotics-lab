@@ -38,17 +38,18 @@ names = json.loads(contacts.PROFILE.read_text())["joints"]["names"]
 wire = [float(key[stand.jnt_qposadr[j]]) if (j := mujoco.mj_name2id(stand, mujoco.mjtObj.mjOBJ_JOINT, n)) >= 0 else 0.0 for n in names]
 
 
-def run_with_wall(face_x: float, joints: bool) -> dict:
+def run_with_wall(face_x: float, joints: bool, obstacles: set | None = None) -> dict:
     d = Path(tempfile.mkdtemp(prefix="test-contacts-"))
     wall = f'<geom name="wall" type="box" size="0.02 0.5 0.25" pos="{face_x + 0.02} 0 0.25"/>'
     floor = '<geom name="floor" type="box" size="1 1 0.025" pos="0 0 -0.025"/>'
+    floor += '<geom name="raised" type="box" size="0.2 0.2 0.025" pos="-0.35 0 0.025"/>'   # a slab 5 cm up, its edge 0.15 m behind the trunk
     text = source.replace(INCLUDE, f'<include file="{ROBOT / "robot_allcollisions_backlash.xml"}" />').replace(FLOOR, floor + wall)
     (d / "scene.xml").write_text(text)
     row = {"wall_ns": 1, "pose": [0.0, 0.0, 0.0], "z": float(key[2]), "quat": [float(v) for v in key[3:7]]}
     if joints:
         row["joints"] = wire
     (d / "truth.jsonl").write_text(json.dumps(row) + "\n")
-    return contacts.check(d, None if joints else "STAND", None)
+    return contacts.check(d, None if joints else "STAND", None, obstacles)
 
 
 far = run_with_wall(0.10, joints=True)
@@ -64,6 +65,18 @@ by_key = run_with_wall(0.10, joints=False)
 check("the recorded joints in the wire's order pose the body as the keyframe does (the same gap)",
       abs(by_key["gaps"]["wall"]["gap_m"] - gap) < 1e-3, (by_key["gaps"]["wall"]["gap_m"], gap))
 check("... and a run posed by a keyframe says so", "keyframe STAND" in by_key["joints"], by_key["joints"])
+check("without the scene's names a raised floor slab is taken for an obstacle (the heuristic's limit)", "raised" in far["gaps"],
+      sorted(far["gaps"]))
+named = run_with_wall(0.10, joints=True, obstacles={"wall"})
+check("with the scene's names (--obstacles) it is not", sorted(named["gaps"]) == ["wall"], sorted(named["gaps"]))
+try:
+    run_with_wall(0.10, joints=True, obstacles={"wall", "sofa"})
+    check("an obstacle name the scene file lacks is refused", False)
+except SystemExit as e:
+    check("an obstacle name the scene file lacks is refused", "sofa" in str(e), e)
+p = far["pairs"][0] if far["pairs"] else {}
+check("each posed sample gives the trunk's distance beside the body's gap: the trunk 0.10 m from the wall, the body about 25 mm",
+      len(far["pairs"]) == 1 and abs(p["trunk_m"] - 0.10) < 0.002 and abs(p["body_m"] - gap) < 1e-3, far["pairs"])
 
 print("CONTACTS", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

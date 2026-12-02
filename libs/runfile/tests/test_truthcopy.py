@@ -198,6 +198,13 @@ jlog.add(2, [0, 0, 0], 0.1, [1, 0, 0, 0])
 back = TruthLog.load(tmp / "joints.jsonl").samples
 check("the joint positions are written beside the pose (4 dp) and read back; a sample without them has no field",
       back[0].get("joints") == [0.1235] * 15 and "joints" not in back[1], back)
+tlog = TruthLog(tmp / "touches.jsonl")
+touch = {"part": "jaw_soft", "other": "wall", "first_t": 1.0, "last_t": 1.01, "depth_m": 0.0012, "steps": 3}
+tlog.add(1, [0, 0, 0], 0.1, [1, 0, 0, 0], touches=[touch])
+tlog.add(2, [0, 0, 0], 0.1, [1, 0, 0, 0], touches=[])
+back = TruthLog.load(tmp / "touches.jsonl").samples
+check("the simulator's touches are written with their sample and read back; a sample with none has no field",
+      back[0].get("touches") == [touch] and "touches" not in back[1], back)
 
 # An evaluation through the split: a reset simulator and a new payload per goal, so one payload run per goal (its own times
 # from 0, its own map), copied one after the other into one official run (next_source).

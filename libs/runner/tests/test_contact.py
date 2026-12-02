@@ -1,4 +1,4 @@
-"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when MuJoCo judges contact (labrunner.contact),
+"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo judges contact (labrunner.contact),
 and still the contact where nothing else can (contact_by "circle"). The checker is faked here: a script that prints what
 robots/duck/sim/contacts.py --json prints (its own test, make test-contacts, runs MuJoCo)."""
 
@@ -85,11 +85,44 @@ check("a run already without a verdict (rtf_low) keeps it, the contact recorded 
       and low["no_verdict"].startswith("rtf_low") and low["contact"]["contact_samples"] == 2, low)
 
 
+v = contact.judged({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("touch3", f"print({json.dumps(json.dumps([TOUCH]))})"),
+                   tmp, decide=False)
+check("decide=False (the simulator's touches decided): the checker's contacts are recorded as repose and change nothing",
+      v["pass"] is True and v["failed"] == [] and v["contact"]["by"] == "simulator" and v["contact"]["repose"]["contact_samples"] == 2, v)
+v = contact.judged({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("crash2", "import sys; sys.exit('boom')"), tmp, decide=False)
+check("... and a checker that fails then leaves the verdict standing, saying why", v["pass"] is True and v["contact"]["repose"]["checked"] is False
+      and "boom" in v["contact"]["repose"]["why"], v)
+
+OBST = {"door_s", "door_n"}
+T = [{"t": 12.31, "sample_t": 12.35, "part": "foot_left", "other": "door_s", "depth_m": 0.0004, "steps": 2},
+     {"t": 12.36, "sample_t": 12.4, "part": "foot_left", "other": "door_s", "depth_m": 0.0011, "steps": 4},
+     {"t": 3.0, "sample_t": 3.05, "part": "foot_left", "other": "rug", "depth_m": 0.002, "steps": 10}]
+v = contact.from_touches(BASE, T, OBST, 900)
+check("must fail: the simulator's touch into an obstacle fails the run, at the first touch, the deepest's part and depth",
+      v["pass"] is False and v["failed"] == ["contact at 12.31 s: foot_left into door_s, 1.1 mm deep (the simulator, in 2 samples of 50 ms)"], v)
+check("... a world geom the scene does not call an obstacle (a floor, a rug) is not a contact", v["contact"]["contact_samples"] == 2, v["contact"])
+v = contact.from_touches(BASE, T[2:], OBST, 900)
+check("no touch into an obstacle: the verdict stands", v["pass"] is True and v["contact"] == {"by": "simulator", "checked": True,
+      "contact_samples": 0, "floor_samples": 900}, v)
+v = contact.from_touches(BASE, [], OBST, 0)
+check("must fail: no floor touch in the whole run is a dead touches op, not a clean run: no verdict", v["pass"] is None
+      and "not live" in v["no_verdict"] and v["contact"]["by"] == "simulator", v)
+
+
 class NoDuck:
     pass
 
 
-check("a host with no Pollen checkout (the NXT's) has no checker: the circle judges", contact.checker(NoDuck()) is None)
+class Duck:
+    microduck_rl = tmp / "no-checkout"
+
+
+check("a host with no Pollen checkout (the NXT's) has no checker: the circle judges", contact.checker(NoDuck()) is None
+      and contact.circle_host(NoDuck()))
+check("must fail: a duck host is never judged by the circle, with or without a checker (no verdict instead, in challenge.py)",
+      not contact.circle_host(Duck()) and contact.checker(Duck()) is None)
+v = contact.unchecked(BASE, "a duck host with neither", by="none")
+check("... its runs say why they have no verdict", v["pass"] is None and v["no_verdict"].startswith("contact_unchecked") and v["contact"]["by"] == "none", v)
 
 print("CONTACT", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

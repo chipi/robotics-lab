@@ -33,7 +33,8 @@ class TruthLog:
         self.ns, self.samples = [], []
         self._fh = open(path, "a") if path else None      # every sample also as a line of JSON: the audit trail, the offline input
 
-    def add(self, wall_ns: int, pose, z: float | None = None, quat=None, sim_time: float | None = None, joints=None) -> None:
+    def add(self, wall_ns: int, pose, z: float | None = None, quat=None, sim_time: float | None = None, joints=None,
+            touches=None) -> None:
         if self.ns and wall_ns < self.ns[-1]:
             raise ValueError(f"truth sample at {wall_ns} before the last one at {self.ns[-1]}")
         s = {"wall_ns": int(wall_ns), "pose": [round(v, 4) for v in pose[:3]],
@@ -42,6 +43,8 @@ class TruthLog:
             s["sim_time"] = round(sim_time, 4)
         if joints is not None:          # the body's joint positions (simhost Sample.joints): what a contact check poses the model with
             s["joints"] = [round(v, 4) for v in joints]
+        if touches:                     # the simulator's own touches since the sample before (simhost Sample.touches), floors left out
+            s["touches"] = list(touches)
         self.ns.append(s["wall_ns"])
         self.samples.append(s)
         if self._fh:
@@ -54,7 +57,7 @@ class TruthLog:
         for line in Path(path).read_text().splitlines():
             if line.strip():
                 s = json.loads(line)
-                log.add(s["wall_ns"], s["pose"], s.get("z"), s.get("quat"), s.get("sim_time"), s.get("joints"))
+                log.add(s["wall_ns"], s["pose"], s.get("z"), s.get("quat"), s.get("sim_time"), s.get("joints"), s.get("touches"))
         return log
 
     def nearest(self, wall_ns: int, max_gap_ns: int = MAX_GAP_NS) -> dict | None:

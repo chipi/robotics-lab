@@ -1,4 +1,4 @@
-# ADR-0029 — Contact is MuJoCo's collision on the recorded pose; the footprint circle is a proximity alert
+# ADR-0029 — Contact is MuJoCo's collision (the simulator's, else on the recorded pose); the footprint circle is a proximity alert
 
 **Status:** Proposed (the operator approved the plan in chat on 2026-12-02: "We should definitely be
 able to know if real contact or our proximity alarm", "lets also adjust terminology to use
@@ -31,19 +31,33 @@ Pollen's venv: MuJoCo is in no repo venv.
 
 ## Decision
 
-1. **Contact** is a duck collision geom penetrating an obstacle (a world box whose top is above the
-   floor) by MuJoCo's collision on a recorded truth sample. It fails the run. It is checked after the
-   run, by the robot's checker (`contacts.py`, run with the host's MuJoCo python), from the run's
-   `truth.jsonl` and `scene.xml`. The result records `contact`: `{checked, samples, first_t, deepest_m,
-   obstacle, part}` and `gap_m` per nearby obstacle (the body's smallest distance to it).
+1. **Contact** is a duck collision geom penetrating an obstacle (a box the scene lists in `boxes`, by
+   its name; floors and slabs are not obstacles). It fails the run. Its source, best first
+   (revised 2026-12-02, after the advisor's review):
+   1. **the simulator's touches**: our patch to Pollen's body server
+      (`robots/duck/sim/patches/body-server-touches.patch`, applied by `scripts/host-setup`,
+      checked by `scripts/host-check`) records every 5 ms physics step's penetrations; the truth
+      sampler polls them with each sample (op `touches`) and the run keeps them in `truth.jsonl`.
+      `contact.by: "simulator"`. A run with no floor touch at all (`floor_samples` 0: the duck
+      always stands on something) has a dead op and no verdict.
+   2. **MuJoCo's collision on the recorded pose**, after the run: the robot's checker
+      (`contacts.py --obstacles <the scene's box names>`, the host's MuJoCo python) on
+      `truth.jsonl` and `scene.xml`. `contact.by: "mujoco"`. With source 1 it still runs, for
+      `gap_m` per obstacle and the `(trunk, body)` distance pairs a proximity alert is placed
+      from, and its own contacts are recorded as `contact.repose`, deciding nothing.
+
+   The result records `contact`: `{by, checked, contact_samples, first_t, deepest_m, obstacle,
+   part}`.
 2. **Proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m` of an
    outline. It is recorded (`proximity`: its first time, the obstacle, the distance) and fails
    nothing. It no longer takes the judge's one `broken` slot, so it cannot hide a fall or a drop
    after it. `min_clearance_m` and `nearest` stay as they were.
 3. **No check, no verdict.** A run whose contact check could not run (no joints recorded, no
    `scene.xml`, the checker failed) has `pass: null` and `no_verdict: "contact_unchecked: <why>"`,
-   as `rtf_low` does. A host with no checker at all (the NXT, a real robot) judges contact by the
-   circle as before, and its result says `contact.by: "circle"`.
+   as `rtf_low` does. So does a duck host with neither source (`contact.by: "none"`): the same run is
+   never judged by the body on one host and by the circle on another. A host with no Pollen checkout
+   (the NXT, whose body is the circle) judges contact by the circle as before, and its result says
+   `contact.by: "circle"`.
 4. **Old results stay comparable**: a circle contact is `min_clearance_m < footprint.radius_m`, which
    every result already has. A tally reports both columns.
 
@@ -53,20 +67,21 @@ Pollen's venv: MuJoCo is in no repo venv.
 which box and how deep. The proximity alert stays where it was, so a lab can count near passes and
 contacts separately, and move the alert (a profile threshold) without changing what fails.
 
-**Negative.** A touch shorter than one truth period (50 ms at 20 Hz) between two samples is missed;
-the backlash hinges (±1°) are not recorded and sit at 0. The check needs the host's Pollen venv; a
-lab on a host without it gets the circle. A run takes about 10 s more (1,000 to 1,600 samples).
+**Negative.** We carry a patch to Pollen's code (the body server), re-applied on every host and on
+every pin bump. Without it, the checker (source 2) misses a touch shorter than one truth period
+(50 ms at 20 Hz) and sits the backlash hinges (±1°) at 0; source 1 has neither limit. A duck host with
+neither source gives no verdicts. The checker adds about 10 s to a run (1,000 to 1,600 samples).
 
 **Neutral.** Pass rates from before this change counted circle contacts as failures; a comparison
 across the change recomputes one side from `min_clearance_m`.
 
 ## Alternatives considered
 
-- **A contacts op in the body server.** Exact (every physics step), but Pollen's code: a patch the
-  operator applies on each host (`scripts/host-setup`). Kept as the later step if the 50 ms sampling
-  misses touches that matter.
+- **The re-pose check alone** (this ADR as first proposed): no patch to Pollen's code, but it
+  misses a touch between samples and the backlash. The advisor's review (2026-12-02) put the patch
+  first; the operator gave the go the same day.
 - **A larger circle or the outline at two keyframes** (`real_touch.py`): cheaper, but still a guess
   at the legs and head; the recorded joints make the guess unnecessary.
 - **A live check that stops the goal on contact.** The circle never stopped a run (`STOPS` is fall and
-  bounds), so a post-run check changes no run's course; live stopping can come with the body
-  server op.
+  bounds), so a post-run check changes no run's course. The touches op makes a live stop possible;
+  not done.
