@@ -656,6 +656,56 @@ post-merge run records a different `judge_profile.checksum` (gap 5 added `open_m
 profile), so runs after the merge are not grouped with baseline A by profile identity; each mini
 lab carries its own control arm.
 
+### The three contacts came from memory, not from the sensor's view (2026-12-02, read from baseline A's records)
+
+Asked before building the first contact fix the operator agreed (a clearance check in the depth
+sensor's frame). Read from the recorded depth frames (`depth_frame` in each run's MCAP, replayed
+with 0 diffs) and frames ray-cast from the truth pose; scripts in the session's scratchpad
+(`depthview/`). Exposure on the recorded trajectories, not outcomes: no stop was simulated.
+
+**The sensor never saw the touched faces before the touches.** The ToF's field is 45 deg; the
+touched faces were 60 to 123 deg off its axis (ch3-s2: the jaw into `box` after a pivot; ch24-s3:
+the jaw into `door_n` in an arc at 1 rad/s; ch24-s4: the right upper leg along `door_s`, 80 deg to
+the side). Each left the view 3.6 to 4.6 s before its touch. A sensor-frame stop at 0.12, 0.13 or
+0.15 m fires in no frame before any touch, recorded or ray-cast; across the 210 runs it fires in 0
+or 1 run and never while walking. **Dropped as the first fix.**
+
+**Two navigator faults instead:**
+
+1. **It walks on against its own memory.** In ch24-s3 and ch24-s4 the touched post was in the
+   obstacle layer (`blocked`), 1 to 6 cm from its true outline; the navigator's own clearance to it
+   was under its 0.12 m ring for the last 0.3 s (ch24-s3) and 1.5 s (ch24-s4) and nothing between
+   plans checks the body against memory. A per-tick check (a 0.1175 m disc swept 0.5 s along the
+   commanded motion, against `blocked`) flags ch24-s3 2.1 s and ch24-s4 2.5 s before the touch.
+   Memory kept on raw odometry instead of the belief would be worse (its points 7 to 14 cm off the
+   outline at the touch, against -3 to +10 cm).
+2. **What the duck sees while it stands is never remembered.** `_remember_frame` runs only in
+   `go_to`'s loop (`run.py` 1226, 1365); a glance or step-look blocks that loop (`glance_at`,
+   `run.py:862-865`), and `_on_frame` keeps only floor. In ch3-s2 the duck stood twice with the
+   touched end of `box` in view (judge 30.9 to 32.7 s and 36.1 to 38.1 s, the trunk 0.11 to 0.18 m
+   from it, 407 obstacle-band returns on it in the second); none reached memory, whose nearest
+   `box` point was 24 cm from the touch. Remembering those frames (an upper bound: every frame)
+   puts a point 1.2 cm from the touch, and the swept check then flags 0.7 s before it.
+
+**Cost of the swept check over the 210 runs** (memory rebuilt from the frames, matching the
+recorded snapshots to within 3 cm for 97 % of points):
+
+| Disc | Passing runs flagged (ticks) | Contact runs flagged | Other failures flagged |
+| --- | --- | --- | --- |
+| 0.105 m | 4 of 171 (59) | 2 of 3 | 1 of 36 |
+| 0.1175 m | 15 of 171 (152) | 2 of 3 | 2 of 36 |
+| 0.13 m | 22 of 171 (378) | 2 of 3 | 10 of 36 |
+
+At 0.1175 m the 15 flagged passes are ch24 doors (5), ch28 doors (7), clutter (2) and a chair: real
+approaches, 12 to 21 cm from the obstacle at the first flag (median 16). What a flag would do to
+them (a replan round, or a refusal) is the mini lab's question.
+
+**Not covered**: no stop simulated; the ch3-s2 fix is an upper bound (every frame); the per-run
+time offset between frame content and truth (-0.55 s in ch3-s2, up to +0.3 s in ch24-s4) is not
+explained, and the drift-since-sighting numbers that depend on it were withdrawn; only trunk discs
+were swept (no jaw or leg geometry); the 0.1175 m reach is the advisor's figure, not re-derived;
+one passing run reads 0.0 cm true clearance, unexplained.
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
