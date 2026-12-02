@@ -1,7 +1,7 @@
 """The simulator's truth, read by the runner (RFC-0021 step 2): Pollen's body server (this host kind's truth reader,
 §3.1) on the host's truth_port, sampled on a thread of its own. The payload never imports this.
 
-    sampler = Sampler(host, on_sample=lambda s: ...)    # s: Sample(wall_ns, t, pose [x, y, yaw], z, quat, sim_time)
+    sampler = Sampler(host, on_sample=lambda s: ...)    # s: Sample(wall_ns, t, pose [x, y, yaw], z, quat, sim_time, joints)
     sampler.start(); ...; sampler.latest; sampler.stop()
 
 `t` is seconds since the sampler started (the runner's clock); `wall_ns` the host's wall clock, the one the navigator
@@ -34,6 +34,8 @@ class Sample:
     z: float             # the trunk's height
     quat: tuple          # the trunk's whole orientation, w, x, y, z
     sim_time: float | None
+    joints: tuple | None = None     # the joint positions in the wire's order (the profile's joints.names): the whole body, so a
+                                    # MuJoCo check of a recorded pose says whether the body touched (robots/duck/sim/contacts.py)
 
 
 class Body:
@@ -43,7 +45,7 @@ class Body:
         self._sock = socket.create_connection((host, port), timeout=timeout)
         self._f = self._sock.makefile("rw")
         self._lock = threading.Lock()        # one request and its reply at a time (a test's threads share one Body)
-        self.height, self.quat = None, None
+        self.height, self.quat, self.joints = None, None, None
         self._call({"op": "hello", "protocol": 1, "joints": 15})
 
     def _call(self, req: dict) -> dict:
@@ -61,8 +63,9 @@ class Body:
         return pose
 
     def read(self) -> tuple:
-        """(pose, z, quat, sim_time) now."""
+        """(pose, z, quat, sim_time) now; the joint positions kept beside it (`joints`)."""
         r = self._call({"op": "read"})
+        self.joints = tuple(r["positions"]) if "positions" in r else None
         w, x, y, z = r["imu"]["quat"]
         yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
         return (r["trunk"][0], r["trunk"][1], yaw), r["trunk"][2], (w, x, y, z), r.get("sim_time")
@@ -95,7 +98,7 @@ class Sampler:
 
     def sample(self) -> Sample:
         pose, z, quat, sim_time = self._body.read()
-        s = Sample(time.time_ns(), round(time.monotonic() - self._t0, 3), pose, z, quat, sim_time)
+        s = Sample(time.time_ns(), round(time.monotonic() - self._t0, 3), pose, z, quat, sim_time, getattr(self._body, "joints", None))
         if self._first is None:
             self._first = (s.wall_ns, sim_time)
         self.latest = s

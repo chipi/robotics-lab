@@ -394,6 +394,10 @@ video: observatory-sync ## A run as a video with the robot's model (ADR-0017): m
 	  -o $(abspath $(or $(OUT),$(OBSERVATORY_STATE)/videos/$(subst /,-,$(RUN))-$(ENGINE).mp4))
 
 MUJOCO_PYTHON ?= /work/pollen/microduck_rl/.venv/bin/python
+.PHONY: test-contacts
+test-contacts: ## The contact check (robots/duck/sim/contacts.py) on a world built in the test: MuJoCo's collision, Pollen's venv (MUJOCO_PYTHON)
+	$(MUJOCO_PYTHON) robots/duck/sim/test_contacts.py
+
 .PHONY: robots rerun-export
 robots: ## The robots' descriptions (RFC-0011): the duck's URDF and meshes from Pollen's MuJoCo model (MUJOCO_PYTHON)
 	$(MUJOCO_PYTHON) robots/duck/from_mjcf.py

@@ -22,6 +22,7 @@ Pass rates for these are over the same seeds the others use; a run's result.json
 import argparse
 import json
 import shlex
+import shutil
 import sys
 import time
 from datetime import datetime
@@ -68,6 +69,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     name = datetime.now().strftime("run-%Y%m%d-%H%M%S")
     run_out = out / scene.id / name
     run_out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, run_out / "scene.xml")       # the world as simulated: the scenario's file is rewritten by the seed's next run
     key = keys.make_key(robots.get().NAME, scene.id, name)
     simhost.reset(host, str(path))
     judge = Judge(scene)
@@ -83,7 +85,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
         def watch(s: Sample) -> None:
-            truth_log.add(s.wall_ns, s.pose, s.z, s.quat)
+            truth_log.add(s.wall_ns, s.pose, s.z, s.quat, joints=s.joints)
             if sampler.samples % 40 == 1:
                 n = nav.truth_connections(host.truth_port)
                 if n is not None:

@@ -179,7 +179,7 @@ class Handler(socketserver.StreamRequestHandler):
             else:
                 st = (time.monotonic() - self.server.t0) * self.server.rtf
                 yaw = 0.5
-                out = {"trunk": [st, -1.0, 0.116], "sim_time": st,
+                out = {"trunk": [st, -1.0, 0.116], "sim_time": st, "positions": [0.1 * i for i in range(15)],
                        "imu": {"quat": [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]}}
             self.wfile.write((json.dumps(out) + "\n").encode())
 
@@ -195,6 +195,8 @@ sampler.stop()
 check("start() returns with a sample in hand: the trunk's x, y, yaw, its height and orientation",
       first is not None and first.pose[1] == -1.0 and abs(first.pose[2] - 0.5) < 1e-9 and first.z == 0.116
       and len(first.quat) == 4, first)
+check("... and the 15 joint positions as the body server answers them, in its order (a contact check poses the model with them)",
+      first.joints == tuple(0.1 * i for i in range(15)), first.joints)
 check("samples come on their own thread, at about the rate asked (50 Hz for 0.6 s)", 20 <= len(seen) <= 40, len(seen))
 check("each sample carries the host's wall clock (what a navigator row is paired by) and the runner's own t, in order",
       all(abs(s.wall_ns - time.time_ns()) < 5e9 for s in seen) and [s.t for s in seen] == sorted(s.t for s in seen))
@@ -307,7 +309,7 @@ first = nsampler.latest
 time.sleep(0.2)
 nsampler.stop()
 check("a Sampler works on an nxt host: z is 0, the quaternion is the yaw alone, there is no sim_time and so no rtf",
-      first.pose == (1.0, 2.0, 0.5) and first.z == 0.0 and first.sim_time is None and nsampler.rtf() is None
+      first.pose == (1.0, 2.0, 0.5) and first.z == 0.0 and first.sim_time is None and nsampler.rtf() is None and first.joints is None
       and abs(first.quat[0] - math.cos(0.25)) < 1e-12 and abs(first.quat[3] - math.sin(0.25)) < 1e-12 and first.quat[1] == first.quat[2] == 0.0
       and len(got) >= 3, first)
 web.shutdown()

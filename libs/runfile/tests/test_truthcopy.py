@@ -192,6 +192,12 @@ except ValueError:
     went_back = True
 check("a truth sample before the last one is refused", went_back)
 check("nearest: within the gap, else None", log.nearest(150, 60)["wall_ns"] == 100 and log.nearest(300, 60) is None)
+jlog = TruthLog(tmp / "joints.jsonl")
+jlog.add(1, [0, 0, 0], 0.1, [1, 0, 0, 0], joints=[0.123456] * 15)
+jlog.add(2, [0, 0, 0], 0.1, [1, 0, 0, 0])
+back = TruthLog.load(tmp / "joints.jsonl").samples
+check("the joint positions are written beside the pose (4 dp) and read back; a sample without them has no field",
+      back[0].get("joints") == [0.1235] * 15 and "joints" not in back[1], back)
 
 # An evaluation through the split: a reset simulator and a new payload per goal, so one payload run per goal (its own times
 # from 0, its own map), copied one after the other into one official run (next_source).
