@@ -530,6 +530,66 @@ proximity alert's distance is the circle's `radius_m`, not yet placed where it h
 operator's aim: as small a margin as avoids contacts, the alert where it can be planned and
 validated against).
 
+### Baseline A (2026-12-02): 171 of 210, three contacts, every run judged
+
+Milestone A's baseline (the plan's "done when", order step 2): the rules navigator in duck-sim, the
+default profile, the depth impairment on as R5, `avoidance_v2` (ch24 to ch28, seeds 1 to 8) and
+`avoidance_v1` (ch1 to ch4, ch14, ch15, seeds 1 to 5), three repeats, repeat-major
+(`/work/microduck-nav-runs/r6/baseline.sh`, `baseline-a/rep*/v*/`), 14:30 to 19:19 UTC. All 210 runs
+have a verdict; the job ended `ALLDONE`, `EXIT=0`.
+
+| # | Criterion (provisional target) | Baseline A |
+| --- | --- | --- |
+| 1 | v2: at least 108 of 120, no scene failing all three | **84 of 120 (70 %)**; ch24-s3, ch24-s6 and ch25-s5 fail all three |
+| 2 | Sealed set | not run (by design, the final round only) |
+| 3 | v1: at least 88 of 90, no scene failing twice | **87 of 90**; no scene fails twice (ch2-s2, ch3-s2, ch15-s2 once each) |
+| 4 | 0 contacts, 0 falls | **3 contacts**; no run ended in a fall (no fall guardrail; lowest trunk 0.112 m in any run) |
+| 6 | Every run sound | rtf 0.999 to 1.0, `truth_copy.unpaired` 0, `contact.by` simulator and checked in all 210, `floor_samples` above 0 in all; 0 no-verdict |
+| 7 | Proximity alerts reported | 5 runs, closest clearance 0.076 to 0.081 m (below) |
+| 8 | Every failure explained | by status only so far (below); not yet per run from the records |
+
+Per challenge, passes of all runs over three repeats: ch1 15/15, ch2 14/15, ch3 14/15, ch4 15/15,
+ch14 15/15, ch15 14/15; ch24 11/24, ch25 11/24, ch26 21/24, ch27 24/24, ch28 17/24. By repeat: 59,
+56 and 56 of 70. 19 of the 70 scenes changed outcome across the three repeats (16 of them on v2):
+near a threshold the simulator is not deterministic (K13), so one repeat of a scene is not a result.
+
+The 39 failures by the run's status: 22 refused (ch25 10, ch24 6, ch28 4, ch26 1, ch3 1), 15
+stalled (ch24 6, ch25 3, ch28 3, ch26 2, ch15 1), 1 reached with a contact (ch24), 1 stopped by a
+guardrail (ch2-s2, repeat 3).
+
+**The contacts**, each the simulator's touches op at the 5 ms step:
+
+- repeat 1, ch3-s2 (v1): the left ankle into the box, 1.8 mm deep, in 74 samples of 50 ms;
+- repeat 1, ch24-s3: the jaw into `door_n`, 1.9 mm, 81 samples;
+- repeat 2, ch24-s4: the right upper leg into `door_s`, 1.4 mm, 7 samples.
+
+All three are under 2 mm deep, at a door or a box. None repeated in the other two repeats of its
+scene.
+
+**The proximity alerts** (body within the alert distance of an obstacle): the three contact runs
+(94, 104 and 23 samples) and two passes, repeat 1 ch25-s4 (7 samples, `dense2`, 0.076 m) and
+repeat 2 ch26-s2 (4 samples, a chair leg, 0.078 m). Each contact run also raised the alert, but
+the alert's recorded time (`proximity.t`) is after the touch in two of the three (ch3-s2 42.90 s
+against 42.69 s, ch24-s3 41.90 s against 41.88 s) and before it in one (ch24-s4 45.90 s against
+46.32 s); whether `t` is the alert's first sample or its closest is not checked.
+
+**The ch2-s2 guardrail stop is not the navigator's.** robotd reported its control loop at 43 Hz,
+under the 45 Hz floor, at 18:55. From 18:55 to 18:59 an implementer agent of this session ran the
+repository's test gates (`test-libs`, `lint`, `test-duck`, `test-control`, `test-unit`) on the same
+machine. That is a coincidence of time, not a measured trace; the run's rtf was still 0.999. It
+counts as a failure above and is to be rerun alone, as criterion 6 asks of an unsound run.
+
+**The build drifted, the code did not.** The runs record 22 `brain` commits, 9 runs of them
+`-dirty`: the job ran from `/work/robotics-lab/main` while this session committed docs there. From
+2b79322 to 13ef080 the only Python changes in what a run executes are comments naming a renamed
+doc (499d672: `remote.py`'s `NAV_FIXES` comment, `run.py`, `learned.py`). What was uncommitted at
+the 9 dirty runs is not recorded; this session's uncommitted edits then were docs. A later baseline
+runs from its own worktree at a fixed commit.
+
+**Not covered**: the sealed set; the failures' causes beyond the status (criterion 8 needs each
+run's records read); the alert's distance against the measured body reach (criterion 7's
+placement); the ch2-s2 rerun; whether the 43 Hz control loop was the gates' load (no CPU trace).
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
