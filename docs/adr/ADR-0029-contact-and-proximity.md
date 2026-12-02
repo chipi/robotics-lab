@@ -8,8 +8,9 @@ also adjust terminology to use proximity alert and contact".
 first, obstacles by the scene's names, no verdict on a duck host without either (the advisor's
 review, the operator's go); 2026-12-02 accepted; 2026-12-02 the host kind says which source a host has,
 and `contact.step_s` records its time resolution (RFC-0028 step 3); 2026-12-02 the truth log and the
-judge run from the sampler's t=0 to the verdict, and no later; every truth row carries `t`, the sampler's clock, and the
-checker's times are on it; the first touch is recorded beside the deepest (the referee's review).
+judge run from the sampler's t=0 to the verdict, and no later; every truth row carries `t`, the
+sampler's clock, and the checker's times are on it; the first touch is recorded beside the deepest;
+the alert has its own distance, `footprint.alert_m` (the referee's review).
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
@@ -60,17 +61,23 @@ Pollen's venv: MuJoCo is in no repo venv.
 
    The result records `contact`: `{by, step_s, checked, contact_samples, first_t, first_part,
    first_obstacle, first_depth_m, deepest_m, deepest_t, obstacle, part}`: the first touch is
-   `first_*` (its time, part, obstacle, depth) and the deepest is `deepest_m`, `deepest_t`, `obstacle`
-   and `part`, which are two touches when the first was shallow (ch3-s2: `jaw_soft` 0.9 mm at 42.686 s,
-   then `ankle_left` 1.8 mm at 44.391 s); the verdict text names both. `step_s` is the source's time resolution in seconds, which the host kind
-   names (`simhost.contacts`): 0.005 for the simulator's touches (the body server's physics step),
-   the truth sample period (0.05) for a check of recorded poses and for the footprint circle. A
-   touch shorter than `step_s` can be missed, so a run judged by a coarser source says so. A run
-   with no source (`by: "none"`) has none to say.
-2. **Proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m` of an
-   outline. It is recorded (`proximity`: its first time, the obstacle, the distance) and fails
-   nothing. It no longer takes the judge's one `broken` slot, so it cannot hide a fall or a drop
-   after it. `min_clearance_m` and `nearest` stay as they were.
+   `first_*` (its time, part, obstacle, depth) and the deepest is `deepest_m`, `deepest_t`,
+   `obstacle` and `part`, which are two touches when the first was shallow (ch3-s2: `jaw_soft`
+   0.9 mm at 42.686 s, then `ankle_left` 1.8 mm at 44.391 s); the verdict text names both. `step_s`
+   is the source's time resolution in seconds, which the host kind names (`simhost.contacts`):
+   0.005 for the simulator's touches (the body server's physics step), the truth sample period
+   (0.05) for a check of recorded poses and for the footprint circle. A touch shorter than `step_s`
+   can be missed, so a run judged by a coarser source says so. A run with no source (`by: "none"`)
+   has none to say.
+2. **Proximity alert** is a ring round the trunk: the trunk's centre within `footprint.alert_m` of
+   an outline, else within `footprint.radius_m` when the profile gives no `alert_m`. It is recorded
+   (`proximity`: its first time, the obstacle, the distance; `alert_m` beside it: the distance the
+   run used) and fails nothing. The duck's `radius_m` 0.083 m is its standing reach and stays the
+   circle that is the contact where nothing better judges it (`contact_by` "circle") and the
+   navigator's reflex corridor; its `alert_m` is 0.13 m, the walking reach 0.1175 m
+   (`robots/duck/sim/contacts.py`) plus 0.012 m, one 50 ms sample's peak travel. It no longer takes
+   the judge's one `broken` slot, so it cannot hide a fall or a drop after it. `min_clearance_m` and
+   `nearest` stay as they were.
 3. **No check, no verdict.** A run whose contact check could not run (no joints recorded, no
    `scene.xml`, the checker failed) has `pass: null` and `no_verdict: "contact_unchecked: <why>"`,
    as `rtf_low` does. So does a duck host with neither source (`contact.by: "none"`): the same run is

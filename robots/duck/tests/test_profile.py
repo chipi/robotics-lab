@@ -76,6 +76,8 @@ def mutated(*path, to):
 check("the shipped profile validates (the base and both variants)", refused(RAW) is None, refused(RAW))
 check("sim and real are the two environments, named", SIM.variant == "sim" and REAL.variant == "real")
 check("a profile read by attribute: footprint.radius_m", SIM.footprint.radius_m == 0.083)
+check("the proximity alert is its own distance, beyond the walking reach 0.1175 m and the circle that stays the contact's and the navigator's",
+      SIM.footprint.alert_m == 0.13 and SIM.footprint.alert_m > 0.1175 + 0.012 - 1e-9 and SIM.footprint.radius_m == 0.083)
 check("a dotted path reads too, and a missing one is the default", SIM.get("locomotion.pivot.vx_mps") == -0.06 and SIM.get("no.such", 7) == 7)
 
 # ---- every number against the constant it replaces ---------------------------------------------------------------------------
@@ -90,6 +92,7 @@ OLD = {
                   "overhead_clear_m": 0.30,     # evaluate.OVERHEAD_CLEAR_M, worldmodel.objects.OVERHEAD_M
                   "lethal_m": 0.12,             # grid.LETHAL_M
                   "narrow_lethal_m": 0.10,      # new (2026-12-02): run.py --nav-fix narrow's fallback ring
+                  "alert_m": 0.13,              # new (2026-12-02): the referee's proximity alert: the walking reach 0.1175 + 0.012, a sample's travel
                   "inflate_m": 0.28,            # grid.INFLATE_M
                   "standoff_m": 0.25,           # semantic_map.STAND_M
                   "goal_clearance_m": 0.35},    # evaluate.GOAL_CLEARANCE_M
@@ -282,6 +285,7 @@ check("a turn limit above the maximum angular speed is refused", says(mutated("l
                                                                       "maximumAngularSpeed 1.5"))
 check("a turn kick below the rate the duck needs to start a turn from a stand is refused (the duck would stand and not turn)",
       says(mutated("locomotion", "kick_rad_s", to=1.0), "kick_rad_s 1", "stand_turn.min_rad_s 1.1"))
+check("an alert distance below the radius is refused", says(mutated("footprint", "alert_m", to=0.08), "alert_m 0.08", "radius_m 0.083"))
 check("a radius above the lethal ring is refused", says(mutated("footprint", "radius_m", to=0.13), "radius_m 0.13", "lethal_m 0.12"))
 check("a lethal ring above the inflation is refused", says(mutated("footprint", "lethal_m", to=0.3), "lethal_m 0.3", "inflate_m 0.28"))
 check("a max_speed guardrail above the maximum speed is refused",

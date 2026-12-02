@@ -56,6 +56,7 @@
     "overhead_clear_m": 0.30,
     "lethal_m": 0.12,
     "narrow_lethal_m": 0.10,
+    "alert_m": 0.13,
     "inflate_m": 0.28,
     "standoff_m": 0.25,
     "goal_clearance_m": 0.35

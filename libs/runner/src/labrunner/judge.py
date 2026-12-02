@@ -3,10 +3,10 @@
 The footprint geometry and thresholds are the phase 1 evaluation's (labrunner.geometry), so a challenge and the
 apartment are scored the same way.
 
-Contact and proximity (ADR-0029): the trunk's centre within footprint.radius_m of an obstacle's outline is a proximity alert,
-recorded and failing nothing, when the run's contact is judged by MuJoCo's collision on the recorded pose (`contact_by`
-"mujoco", labrunner.contact); where nothing can judge it so (`contact_by` "circle": the NXT, a real robot, the phase 1
-evaluation) the circle is the contact, as before.
+Contact and proximity (ADR-0029): the trunk's centre within the profile's footprint.alert_m (else footprint.radius_m) of an
+obstacle's outline is a proximity alert, recorded and failing nothing, when the run's contact is judged by MuJoCo's collision on the
+recorded pose (`contact_by` "mujoco", labrunner.contact); where nothing can judge it so (`contact_by` "circle": the NXT, a real robot,
+the phase 1 evaluation) the circle of footprint.radius_m is the contact, as before: the alert's distance is never the contact's.
 """
 
 import math
@@ -26,6 +26,7 @@ class Judge:
         self.contact_by = contact_by
         p = profile if profile is not None else geometry.profile()
         self.footprint, self.fallen_z, self.reached = p.footprint.radius_m, p.judge.fall_z_m, p.judge.reached_m
+        self.alert_m = p.get("footprint.alert_m", self.footprint)      # the standing circle is the contact's; the alert may reach farther (the walking reach)
         self.drop_margin = p.judge.drop_margin_m      # the trunk centre's nearest distance to a drop's outline (ADR-0015, the operator's)
         self.bounds_margin = p.judge.bounds_margin_m
         self.scene = scene
@@ -39,7 +40,7 @@ class Judge:
         self.min_clearance = (math.inf, None)
         self.min_drop = math.inf
         self.lowest = math.inf
-        self.proximity = None     # the first proximity alert: {"t", "obstacle", "clearance_m"}
+        self.proximity = None     # the first proximity alert (within alert_m): {"t", "obstacle", "clearance_m"}
         self.proximity_samples = 0
 
     def check(self, t: float, truth: tuple, z: float) -> dict | None:
@@ -54,7 +55,7 @@ class Judge:
         z -= self.scene.floor_top(p)      # above the floor it is on (a flight down, a step up)
         self.lowest = min(self.lowest, z)
         close = bool(self.obs) and near[0] < self.footprint
-        if close:
+        if bool(self.obs) and near[0] < self.alert_m:
             self.proximity_samples += 1
             if self.proximity is None:
                 self.proximity = {"t": round(t, 3), "obstacle": near[1], "clearance_m": round(near[0], 3)}
@@ -96,6 +97,6 @@ class Judge:
     def stats(self) -> dict:
         """What the truth samples said, whatever the challenge's outcome."""
         return {"min_clearance_m": round(self.min_clearance[0], 3), "nearest": self.min_clearance[1],
-                "proximity": self.proximity, "proximity_samples": self.proximity_samples,
+                "proximity": self.proximity, "proximity_samples": self.proximity_samples, "alert_m": self.alert_m,
                 "min_drop_m": None if self.min_drop == math.inf else round(self.min_drop, 3),
                 "lowest_trunk_m": round(self.lowest, 3), "truth_samples": self.samples}

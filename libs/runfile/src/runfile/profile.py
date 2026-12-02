@@ -241,7 +241,7 @@ class Sensors(dict):
 SCHEMA = {
     "body": {"description": "str", "urdf": "str"},
     "footprint": {"shape": "str", "radius_m": "pos", "height_m": "pos", "overhead_clear_m": "pos", "lethal_m": "pos", "narrow_lethal_m": "pos", "inflate_m": "pos",
-                  "standoff_m": "pos", "goal_clearance_m": "pos"},
+                  "standoff_m": "pos", "goal_clearance_m": "pos", "alert_m": "pos"},
     "locomotion": {
         "cruise_mps": "pos", "slowest_mps": "pos", "yaw_max_rad_s": "pos", "yaw_gain": "pos", "kick_rad_s": "pos", "kick_s": "pos",
         "hold_rad_s": "pos", "restep_rad": "pos", "pivot_first_deg": "pos", "pivot_done_deg": "pos", "slow_yaw_rad_s": "pos",
@@ -462,6 +462,9 @@ def _check_numbers(p: dict, where: str) -> None:
     if "narrow_lethal_m" in fp and not fp.get("radius_m", 0) < fp["narrow_lethal_m"] <= fp.get("lethal_m", math.inf):
         raise FormatError(f"{where}.footprint.narrow_lethal_m {fp['narrow_lethal_m']:g} is not above footprint.radius_m and at most "
                           f"footprint.lethal_m")
+    if "alert_m" in fp and fp["alert_m"] < fp.get("radius_m", 0):
+        raise FormatError(f"{where}.footprint.alert_m {fp['alert_m']:g} is below footprint.radius_m {fp['radius_m']:g}: the referee's proximity "
+                          f"alert (ADR-0029) is the ring beyond the circle that is the contact's and the navigator's")
     _check_odometry((p.get("localisation") or {}).get("odometry") or {}, f"{where}.localisation.odometry")
     try:
         check_max_speed(p.get("guardrails") or [], fs)

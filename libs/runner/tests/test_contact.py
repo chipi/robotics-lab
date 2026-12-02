@@ -58,6 +58,27 @@ except ValueError:
     check("an unknown contact_by is refused", True)
 
 
+# the proximity alert's own distance (footprint.alert_m, ADR-0029): the alert reads it, falling back to radius_m; the circle contact
+# (contact_by "circle") stays the radius
+wide = {**rover, "footprint": {**rover["footprint"], "alert_m": 0.6}}
+(tmp / "wide.json").write_text(json.dumps(wide))
+wprof = load_profile(tmp / "wide.json", "sim")
+w = Judge(room, profile=wprof, contact_by="mujoco")
+w.check(1.0, (0.43, 0.0, 0.0), 0.4)          # 0.55 m from the wall (its outline 0.02 m beyond x 1.0): outside the circle (0.5), inside the alert (0.6)
+check("alert_m: a trunk 0.55 m from the wall (radius 0.5, alert 0.6) is a proximity alert, and breaks nothing",
+      w.proximity == {"t": 1.0, "obstacle": "w", "clearance_m": 0.55} and w.proximity_samples == 1 and w.broken is None, w.proximity)
+check("... and the alert distance used is recorded with the stats, so a reader knows which ring the run had", w.stats()["alert_m"] == 0.6, w.stats())
+n = Judge(room, profile=prof, contact_by="mujoco")
+n.check(1.0, (0.43, 0.0, 0.0), 0.4)
+check("no alert_m in the profile: the alert is the radius, as before (0.55 m is no alert), and the stats say 0.5",
+      n.proximity is None and n.proximity_samples == 0 and n.stats()["alert_m"] == 0.5, (n.proximity, n.stats().get("alert_m")))
+wc = Judge(room, profile=wprof)
+check("must fail: contact_by circle, 0.55 m with alert 0.6: still no contact (the circle is the radius, 0.5)", wc.check(1.0, (0.43, 0.0, 0.0), 0.4) is None
+      and wc.proximity is not None, wc.broken)
+hit = wc.check(2.0, (0.53, 0.0, 0.0), 0.4)
+check("... and 0.45 m is the contact, said by the footprint 0.5 m, not the alert", hit and hit["rule"] == "contact" and "under the footprint 0.5 m" in hit["why"], hit)
+
+
 def fake(name: str, body: str) -> list:
     f = tmp / f"{name}.py"
     f.write_text(body)

@@ -213,4 +213,21 @@ duck = P.open_methods(P.Path(__file__).resolve().parents[3] / "robots" / "duck" 
 check("the duck's profile names Pollen's reads, which its gate passes without a lease",
       {"robot.subscribe", "tof.frame", "robot.modelApi", "pad.status"} <= set(duck), duck)
 
+
+def with_footprint(**kw):
+    raw = copy.deepcopy(BASE)
+    raw["footprint"].update(kw)
+    return raw
+
+
+# the proximity alert's own distance (ADR-0029): footprint.alert_m, beside radius_m, which stays the contact's and the navigator's
+check("footprint.alert_m is optional: the small profile has none and validates", "alert_m" not in BASE["footprint"] and validate_profile(copy.deepcopy(BASE)))
+check("footprint.alert_m above radius_m validates and reads by attribute",
+      P.Profile(validate_profile(with_footprint(alert_m=0.13))).footprint.alert_m == 0.13)
+check("footprint.alert_m equal to radius_m is fine (the alert is the circle)", validate_profile(with_footprint(alert_m=0.1)) is not None)
+check("must fail: footprint.alert_m below radius_m is refused (the alert would be inside the contact's circle)",
+      *refused(with_footprint(alert_m=0.09), "alert_m 0.09 is below footprint.radius_m 0.1"))
+check("must fail: footprint.alert_m is a number above 0", *refused(with_footprint(alert_m="far"), "profile.footprint.alert_m"))
+check("must fail: footprint.alert_m is not 0", *refused(with_footprint(alert_m=0), "profile.footprint.alert_m"))
+
 check.done()

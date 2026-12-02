@@ -196,9 +196,10 @@ in) separates two things the footprint circle used to be at once:
   the run. The host kind says which source the host has (`simhost.contacts`), and the result's
   `contact` records its name (`by`) and its time resolution (`step_s`: 0.005 s for the touches, the
   truth sample period for the others).
-- **The proximity alert** is the footprint circle: the trunk's centre within `footprint.radius_m`
-  of an obstacle. It is recorded and fails nothing; it is where planning and validation can lean on
-  a margin.
+- **The proximity alert** is a ring round the trunk: the trunk's centre within `footprint.alert_m`
+  of an obstacle (the profile's, else `footprint.radius_m`; the duck's is 0.13 m, its `radius_m`
+  0.083 m being the standing reach). It is recorded, with the distance the run used (`alert_m`),
+  and fails nothing; it is where planning and validation can lean on a margin.
 - **No check, no verdict:** a duck host with neither contact source, or a run whose touches show
   the feet never on the floor (a dead op), gets `pass: null` rather than the circle's guess. A host
   whose body is the circle (the NXT's) keeps the circle as contact.
