@@ -1,8 +1,8 @@
 # RFC-0028: The host kind contract, everything the runner asks of a simulator
 
-**Status:** Accepted (the operator, 2026-12-02): steps 1 to 6 are built on branch `seams`, to
-merge when baseline-a ends; open questions 1, 2 and 4 as recommended, and question 3 answered in
-step 2. It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The number was reserved by
+**Status:** Accepted (the operator, 2026-12-02): steps 1 to 6 are to be built on branch `seams`,
+to merge when baseline-a ends; open questions 1, 2 and 4 as recommended, and question 3 answered
+by a trace (section 6). It designs gap 1 of [RFC-0033](RFC-0033-seams-and-standards.md). The number was reserved by
 [NXT-D0](../wip/NXT-D0.md) §1.
 **Date:** 2026-12-02
 **Builds on:** [ADR-0027](../adr/ADR-0027-simulator-first.md) decision 1 (a simulator is a host
@@ -94,15 +94,20 @@ Each step comes with its tests first, on branch `seams`.
 - **Keep contact in the runner, with a branch per kind.** This is what exists. A third kind
   adds a third branch.
 
-## 6. Open questions (answered 2026-12-02: 1, 2 and 4 as recommended; 3 in step 2)
+## 6. Open questions (answered 2026-12-02: 1, 2 and 4 as recommended; 3 by a trace)
 
 1. Does `world` take the `Scene` or the `scene.json` path? Recommended: the `Scene`, validated
    and versioned (`scene_version`, RFC-0033 gap 3), and an output folder.
 2. Must a kind give a physics-step contact source before its runs count toward a milestone?
    Recommended: yes. Runs judged by a coarser source are recorded and reported apart.
-3. Who places the robot at the scene's start: the world file or a call after the reset? The
-   duck's MJCF keeps Pollen's keyframes (`scene.py:115-134`). I have not traced where the duck's
-   start pose is set.
+3. Who places the robot at the scene's start: the world file or a call after the reset?
+   **Traced 2026-12-02:** the duck's body server always starts the duck at the origin facing +x
+   and takes no position (`simulator.py:4`), so the lab moves the world instead: every challenge
+   is drawn in the start's frame, and a probe's start re-frames it (`challenges.py:1`,
+   `:665-678`). The NXT takes its host file's `start` (`nxt.py:82-85`). **The answer, for step
+   2:** a lab scene is in its start's frame, and every kind starts the robot at that origin; no
+   kind places the robot elsewhere. The NXT's host `start` then leaves the host file: an NXT
+   scene's own frame carries it, as the duck's does.
 4. Gazebo's reset and clock. Its `reset all` sets simulation time to zero, and the sampler's
    clock epoch per reset is ADR-0027's unbuilt "clock epoch". Recommended: settle these in the
    Gazebo kind's own step, with this contract unchanged.
@@ -122,4 +127,4 @@ Each step comes with its tests first, on branch `seams`.
 - Whether the NXT kind's runs skip the real-time factor check, given that it has no simulation
   time (`simhost/nxt.py:39`), was not read.
 - Whether any probe imports runner code that step 2 or 3 moves was not checked.
-- Section 6 question 3: where the duck's start pose is set.
+- The NXT's scenes: whether any is drawn with its start away from its origin (question 3).
