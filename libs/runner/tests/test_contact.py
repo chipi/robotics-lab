@@ -119,7 +119,7 @@ check("the checker's script is the selected robot's, in its simulator folder", c
 robots.get = lambda name=None: types.SimpleNamespace(NAME="rover", SIM=None)
 check("must fail: a robot with no simulator folder has none, and no source can name one", contact.checker_script() is None)
 robots.get = real_get
-v = contact.unchecked(BASE, "a duck host with neither", by="none")
+v = contact.unchecked(BASE, "no source", by="none")
 check("... its runs say why they have no verdict", v["pass"] is None and v["no_verdict"].startswith("contact_unchecked") and v["contact"]["by"] == "none", v)
 check("an unchecked block carries the source's step_s when the source is known, and none when it is not",
       contact.unchecked(BASE, "x", by="mujoco", step_s=0.05)["contact"] == {"by": "mujoco", "step_s": 0.05, "checked": False, "why": "x"}
@@ -154,9 +154,9 @@ v = contact.by_source(BASE, Source("circle", 0.05), tmp, OBST)
 check("by_source, the footprint circle: the judge's verdict stands, the block says by circle at the sample period",
       v["pass"] is True and v["contact"] == {"by": "circle", "step_s": 0.05}, v)
 v = contact.by_source(BASE, None, tmp, OBST)
-check("must fail: no source (a duck host with neither the touches nor the checker) is no verdict, by none, as before; there is no step_s to say",
-      v["pass"] is None and v["no_verdict"] == "contact_unchecked: a duck host with neither the simulator's touches nor the checker (scripts/host-setup)"
-      and v["contact"] == {"by": "none", "checked": False, "why": "a duck host with neither the simulator's touches nor the checker (scripts/host-setup)"}, v)
+check("must fail: no source (the duck with neither the touches nor the checker, or any kind that gives none) is no verdict, by none, as before; there is no step_s to say",
+      v["pass"] is None and v["no_verdict"] == "contact_unchecked: this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)"
+      and v["contact"] == {"by": "none", "checked": False, "why": "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)"}, v)
 try:
     contact.by_source(BASE, Source("guess", 0.1), tmp, OBST)
     check("a source named by something the judge does not know is refused", False)

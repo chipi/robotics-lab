@@ -208,7 +208,7 @@ def judge_truth(host, unenforced=()) -> dict:
     (simhost.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
     no one checked."""
     has = simhost.has_truth(host)
-    return {"available": has, "reason": None if has else f"truth_port is null in {host.source}", "unenforced": list(unenforced)}
+    return {"available": has, "reason": None if has else f"the host reads no truth ({host.source})", "unenforced": list(unenforced)}
 
 
 class _Loc:

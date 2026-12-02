@@ -212,7 +212,7 @@ try:
         check("without truth a goal finishes and its runner.json has no truth checked or sampled",
               s["truth_checked"] == [] and s["truth_samples"] == 0, s)
         check("must fail: without truth runner.json says truth is not available, and why",
-              (s.get("judge_truth") or {}).get("available") is False and "truth_port is null" in ((s.get("judge_truth") or {}).get("reason") or ""),
+              (s.get("judge_truth") or {}).get("available") is False and "reads no truth" in ((s.get("judge_truth") or {}).get("reason") or ""),
               s.get("judge_truth"))
         check("must fail: the goal's record lists the truth guardrails it asked for and no one enforced, and only those",
               s.get("not_enforced") == ["contact"], s.get("not_enforced"))
@@ -224,7 +224,7 @@ try:
     check("must fail: without truth goal.start tells the navigator which truth guardrails no one checks (contract 1.2)",
           sent.get("not_enforced") == ["fall", "no_go_area", "drop_clearance", "contact"], sent)
     check("must fail: without truth the official run records judge_truth: not available, the unenforced listed",
-          made["copy"][-1].run.get("judge_truth") == {"available": False, "reason": f"truth_port is null in {tmp / 'host.json'}",
+          made["copy"][-1].run.get("judge_truth") == {"available": False, "reason": f"the host reads no truth ({tmp / 'host.json'})",
                                                       "unenforced": ["fall", "no_go_area", "drop_clearance", "contact"]},
           made["copy"][-1].run)
     goal(r, [{"name": "stuck"}])

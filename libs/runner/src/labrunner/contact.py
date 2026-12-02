@@ -9,7 +9,7 @@ a source's reading does to a verdict is here:
 3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (labrunner.judge, contact_by "circle"): the
    NXT's body is that circle.
 
-A host with no source (a duck host with neither 1 nor 2) gives no verdict, as does a check that failed: the same run is never judged
+A host with no source (the duck's with neither 1 nor 2) gives no verdict, as does a check that failed: the same run is never judged
 one way here and another way on another host. With 1, the checker still runs for the gaps and the (trunk, body) pairs a proximity
 alert is placed from, and its contacts are recorded beside the simulator's (`repose`), deciding nothing."""
 
@@ -95,7 +95,7 @@ def by_source(verdict: dict, source, run_out: Path, obstacles: set) -> dict:
     """The run's verdict with its contact judged from the host kind's source (simhost.contacts; None: the host has none). The source
     says what it is (`by`) and its resolution (`step_s`), and the result's `contact` records both."""
     if source is None:
-        return unchecked(verdict, "a duck host with neither the simulator's touches nor the checker (scripts/host-setup)", by="none")
+        return unchecked(verdict, "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)", by="none")
     if source.by == "simulator":
         verdict = from_touches(verdict, source.touches, obstacles, source.floor_samples, source.step_s)
         return judged(verdict, source.command, run_out, decide=False) if source.command else verdict

@@ -237,7 +237,7 @@ finally:
 
 check("judge_truth of a host with no truth says so, naming the host file, with the unenforced listed",
       remote.judge_truth(types.SimpleNamespace(kind="pollen-duck-sim", truth_port=None, source=Path("host.json")), ["fall"])
-      == {"available": False, "reason": "truth_port is null in host.json", "unenforced": ["fall"]}
+      == {"available": False, "reason": "the host reads no truth (host.json)", "unenforced": ["fall"]}
       and remote.judge_truth(host) == {"available": True, "reason": None, "unenforced": []})
 
 # a registration with a profile and an installation without one: the navigator is handed the registration's profile, the referee reads it

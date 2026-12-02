@@ -88,8 +88,10 @@ class Body:
 
 class Sampler:
     def __init__(self, host: Host, on_sample=None, hz: float = HZ):
-        if host.truth_port is None:
-            raise ValueError(f"{host.source}: this host has no truth (truth_port is null)")
+        from simhost.kinds import has_truth     # kinds imports Body from here: read when a sampler is made, not at import
+
+        if not has_truth(host):
+            raise ValueError(f"{host.source}: this host has no truth")
         self.host, self.on_sample, self.period = host, on_sample, 1.0 / hz
         self.latest: Sample | None = None
         self.samples = 0

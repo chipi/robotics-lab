@@ -1,0 +1,273 @@
+"""A host kind that is neither the duck nor the NXT (RFC-0028 rule 4), made of fakes in this file, drives the runner's deepest path that
+runs without a simulator: labrunner.challenge.one, with the real Remote, a stand-in navigator process, the real Sampler and Judge and
+labrunner.contact, and the simulated camera. Whatever of the duck's or the NXT's the runner still assumes fails here first: a kind
+that does not name a truth port, a Pollen checkout or a scenes folder, and whose source is not one of the two kinds' sources.
+No simulator, no robot's package: a stand-in registration. Run: cd libs/runner && uv run python tests/test_third_kind.py"""
+
+import atexit
+import json
+import os
+import shutil
+import socket
+import sys
+import tempfile
+import types
+from dataclasses import dataclass
+from pathlib import Path
+
+import simhost
+from labrunner import camera, challenge, contact, robots
+from labrunner.challenges import build
+from runfile import installation
+from simhost.contactsource import Source
+from simhost.kinds import KINDS, Kind
+from simhost.truth import Sampler
+
+failures = []
+
+
+def check(name, cond, detail=""):
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{str(detail)[:300]}]" if detail else ""))
+    if not cond:
+        failures.append(name)
+
+
+KIND = "fake-sim"
+tmp = Path(tempfile.mkdtemp(prefix="third-kind-"))
+atexit.register(shutil.rmtree, tmp, True)
+tempfile.tempdir = str(tmp)                           # the payload's socket folder, removed with the rest
+
+# ---- the robot: a stand-in registration, as test_remote_contract's --------------------------------------------------------------
+profile = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",
+           "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
+                         "physicalParameters": {"maximumSpeed": 0.5}},
+           "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
+           "judge": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
+           "locomotion": {"cruise_mps": 0.3}, "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
+own = tmp / "own.json"
+own.write_text(json.dumps(profile))
+STAND_IN = tmp / "stand_in.py"
+STAND_IN.write_text('''
+import argparse, json, os, socketserver, time
+ap = argparse.ArgumentParser()
+ap.add_argument("--listen")
+a, _ = ap.parse_known_args()
+class H(socketserver.StreamRequestHandler):
+    def handle(self):
+        for line in self.rfile:
+            req = json.loads(line)
+            m = req["method"]
+            if m == "hello":
+                r = {"name": "stand-in", "version": "0", "contract": os.environ["CONTRACT"], "kinds": ["point"], "camera": False}
+            elif m == "localise":
+                r = {"pose": [0.0, 0.0, 0.0]}
+            elif m == "goal.status":
+                time.sleep(float(os.environ["GOAL_S"]))       # the goal takes a few truth samples (20 Hz)
+                r = {"state": "reached", "reason": None, "result": {"time_s": 1.0}, "broken": None, "pose": [0, 0, 0]}
+            elif m == "goal.start":
+                r = {"run_key": "rover/x/y"}
+            else:
+                r = {"ok": True}
+            self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": r}) + "\\n").encode()); self.wfile.flush()
+            if m == "stop":
+                os._exit(0)
+socketserver.UnixStreamServer(a.listen, H).serve_forever()
+''')
+fake_robot = types.SimpleNamespace(NAME="rover", PAYLOAD=[sys.executable, str(STAND_IN)], NAVIGATOR_API=["/bin/false"], SIM=tmp / "sim", PROFILE=own)
+robots.get = lambda name=None: fake_robot
+(tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"rover": {"profile": str(own)}}}))
+os.environ[installation.ENV] = str(tmp / "installation.json")
+from runfile.navcontract import CONTRACT  # noqa: E402
+
+os.environ["CONTRACT"], os.environ["GOAL_S"] = CONTRACT, "0.4"
+robots._resolved.clear()
+
+
+class Copy:
+    """The official run's copy (runfile.truthcopy) is its own test's: here the run it would copy is not written."""
+    rec, follower = None, types.SimpleNamespace(dir=tmp / "no-run")
+
+    def __init__(self, *a, **kw):
+        pass
+
+    def pump(self):
+        pass
+
+    def stats(self):
+        return {"ticks": 0}
+
+
+from labrunner import remote  # noqa: E402
+
+remote.TruthCopy = Copy
+
+
+# ---- the kind: every field a fake ------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class FakeHost:
+    """A host with nothing of the duck's or the NXT's: no truth port, no Pollen checkout, no scenes folder."""
+    kind: str
+    source: Path
+    sockets: dict
+    state: Path
+
+
+calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": []}
+where = {"pose": (0.0, 0.0, 0.0), "truth": True, "touches": None}       # what the fake simulator's truth says now, and whether it has one
+source_by = {"by": "circle"}            # the one name `by_source` knows that a physics-less source takes; see the finding in the report
+
+
+class FakeReader:
+    def read(self):
+        calls["truth_reads"] += 1
+        return where["pose"], 0.116, (1.0, 0.0, 0.0, 0.0), None
+
+    def close(self):
+        calls["truth_closed"] += 1
+
+
+class FakeTouchReader(FakeReader):
+    """A reader whose simulator reports its touches, as the duck's patched body server does: a foot on the floor, and `where["touches"]`."""
+
+    def touches(self):
+        return [{"part": "wheel", "other": where["touches"]["floor"], "first_t": 0.0, "last_t": 0.0, "depth_m": 0.001, "steps": 1},
+                *([{"part": "bumper", "other": where["touches"]["hit"], "first_t": 0.0, "last_t": 0.0, "depth_m": 0.002, "steps": 3}]
+                  if where["touches"]["hit"] else [])]
+
+
+def fake_parse(d, path):
+    return FakeHost(KIND, path, {k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "camera")}, tmp / "state")
+
+
+def fake_world(host, scene, out=None):
+    path = Path(out or tmp / "worlds") / f"{scene.id}.world"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"world of {scene.id}: {len(scene.boxes)} boxes\n")
+    calls["world"].append(path)
+    return path
+
+
+def fake_contacts(host, sampler, obstacles=(), floors=(), checker=None):
+    calls["contacts"].append((sampler.period, sorted(obstacles), checker))
+    if sampler.touching:
+        return Source("simulator", 0.01, None, frozenset(floors))
+    return Source(source_by["by"], sampler.period) if source_by["by"] else None
+
+
+fake_kind = Kind(parse=fake_parse, world=fake_world, reset=lambda host, *scene: calls["reset"].append(scene),
+                 down=lambda host, *scene: calls["down"].append(scene), has_truth=lambda host: where["truth"],
+                 truth_address=lambda host: ("127.0.0.1", 9), truth=lambda host: FakeTouchReader() if where["touches"] else FakeReader(), contacts=fake_contacts,
+                 checkout=lambda host: None, simulates=("fake-range",))
+KINDS[KIND] = fake_kind
+try:
+    host_file = tmp / "host.json"
+    host_file.write_text(json.dumps({"host": 1, "kind": KIND}))
+    host = simhost.load(host_file)
+    check("the kind's own parse reads its host file (no duck key, no nxt key)", isinstance(host, FakeHost) and host.kind == KIND, host)
+    check("the kind answers has_truth and truth_address from the table", simhost.has_truth(host) is True and simhost.truth_address(host) == ("127.0.0.1", 9))
+    check("a kind with no checkout names none: the run's build says unknown", simhost.checkout(host) is None)
+
+    # ---- challenge.one: a challenge run on the fake kind ---------------------------------------------------------------------------
+    seed = 1
+    scene = build("1", seed)
+    where["pose"] = (scene.goal[0], scene.goal[1], 0.0)        # the fake simulator's robot stands on the goal
+    data, out = tmp / "data", tmp / "out"
+    os.environ["GOAL_S"] = "2.2"        # past the 40th truth sample: the runner counts the payload's connections to the truth's address
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    os.environ["GOAL_S"] = "0.1"
+    run_out = next((out / scene.id).iterdir())
+    result = json.loads((run_out / "result.json").read_text())
+    check("the runner asked the kind for the world and the reset, with the world file the kind wrote",
+          calls["world"] == [tmp / "worlds" / f"{scene.id}.world"] and calls["reset"] == [(str(calls["world"][0]),)], calls)
+    check("the world as simulated is the kind's file, copied into the run", (run_out / "scene.xml").read_text() == f"world of {scene.id}: {len(scene.boxes)} boxes\n")
+    check("the sampler read the truth through the kind's reader and closed it", calls["truth_reads"] > 1 and calls["truth_closed"] >= 1, calls)
+    check("the truth log is the fake's: its poses and its height", (run_out / "truth.jsonl").exists()
+          and json.loads((run_out / "truth.jsonl").read_text().splitlines()[0])["z"] == 0.116)
+    check("the judge reads the fake's pose at the goal: the run passes", row["pass"] is True and result["pass"] is True, row)
+    check("the kind's contact source is asked once with the sampler, the scene's obstacles, and the robot's checker script",
+          len(calls["contacts"]) == 1 and calls["contacts"][0][1] == sorted(b.name for b in scene.boxes)
+          and calls["contacts"][0][2] == fake_robot.SIM / "contacts.py", calls["contacts"])
+    check("the result records the source the kind gave, and its time resolution (the sampler's period)",
+          result["contact"] == {"by": "circle", "step_s": calls["contacts"][0][0]}, result.get("contact"))
+    check("the run's build names no simulator checkout for a kind that has none", row["build"]["sim"] == "unknown", row["build"])
+    route = row["payload_truth_connections"]
+    check("the payload's connections to the truth are counted at the kind's address (where the kernel says), and it holds none",
+          route["max"] in (None, 0) and (route["checks"] >= 1 or not Path("/proc/net/tcp").exists()), route)
+
+    # ---- a kind with no contact source: no verdict, said without naming a duck --------------------------------------------------
+    source_by["by"] = None
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    check("a kind with no contact source gives no verdict, and the reason says the kind gave none, not that the host is a duck",
+          row["pass"] is None and row["contact"]["by"] == "none" and "a duck host" not in row["no_verdict"] and "this host's kind gave no contact source" in row["no_verdict"], row.get("no_verdict"))
+
+    # ---- a source name the runner does not judge ---------------------------------------------------------------------------------
+    source_by["by"] = "fake"
+    try:
+        challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+        said = None
+    except ValueError as e:
+        said = str(e)
+    check("a source named by a kind that the judge has no reading of is refused by name, not judged as another", said is not None
+          and "'fake'" in said, said)
+    source_by["by"] = "circle"
+
+    # ---- a kind whose simulator reports touches: judged by them, the source named as the kind says it, a touch of an obstacle fails the run
+    where["touches"] = {"floor": scene.floors[0].name, "hit": None}
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    check("a kind with touches and a foot on its floor: judged by the simulator's source, at the step the kind says, and the run passes",
+          row["pass"] is True and row["contact"]["by"] == "simulator" and row["contact"]["step_s"] == 0.01 and row["contact"]["checked"] is True, row.get("contact"))
+    where["touches"]["hit"] = scene.boxes[0].name
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    check("must fail: the same kind's touch into a scene obstacle fails the run, naming the obstacle and the part", row["pass"] is False
+          and row["failed"] and row["failed"][0].startswith("contact at") and f"bumper into {scene.boxes[0].name}" in row["failed"][0], row.get("failed"))
+    where["touches"] = {"floor": "no-such-floor", "hit": None}
+    row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
+    check("a kind's touches that never touch a floor: no verdict (the op answered nothing), by the simulator's source",
+          row["pass"] is None and row["contact"]["by"] == "simulator" and row["contact"]["checked"] is False, row.get("contact"))
+    where["touches"] = None
+
+    # ---- a host of the kind with no truth (a real robot's host file, said by the kind): nothing reads one
+    where["truth"] = False
+    refusals = {}
+    for what, fn in (("sampler", lambda: Sampler(host)), ("camera", lambda: camera.CameraServer(host, host.sockets["camera"])),
+                     ("reader", lambda: simhost.truth_reader(host))):
+        try:
+            fn()
+            refusals[what] = None
+        except ValueError as e:
+            refusals[what] = str(e)
+    check("must fail: a host with no truth has no sampler, no camera and no reader: each refuses, saying so", all(r and "no truth" in r for r in refusals.values()), refusals)
+    said = remote.judge_truth(host)
+    check("the run records the host read no truth, and why, without naming a duck's host-file key (truth_port)",
+          said["available"] is False and "truth_port" not in said["reason"] and str(host.source) in said["reason"], said)
+    check("the profile variant follows the kind's has_truth: a host with none is the real robot's", robots.variant(host) == "real")
+    where["truth"] = True
+
+    # ---- the simulated camera, on the kind's reader ------------------------------------------------------------------------------
+    class Eye:
+        cfg = {"hfov_deg": 60.0, "range_m": 3.0, "period_s": 0.2}
+
+        def __init__(self):
+            self.saw = []
+
+        def detect(self, pose):
+            self.saw.append(pose)
+            return []
+
+    eye, where["pose"], before = Eye(), (1.5, -0.5, 0.25), calls["truth_reads"]
+    server = camera.CameraServer(host, host.sockets["camera"], camera=eye).start()
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(str(host.sockets["camera"]))
+            s.sendall(b'{"jsonrpc": "2.0", "id": 1, "method": "camera.detect"}\n')
+            reply = json.loads(s.makefile().readline())
+    finally:
+        server.stop()
+    check("the camera looks at the pose the kind's reader gave, and answers with no pose", eye.saw == [(1.5, -0.5, 0.25)]
+          and set(reply["result"]) == {"wall_ns", "detections"} and calls["truth_reads"] > before, (eye.saw, reply))
+finally:
+    del KINDS[KIND]
+
+check("the fake kind is removed from the table after the test", list(KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim"], list(KINDS))
+print("test_third_kind", "FAIL " + ", ".join(failures) if failures else "PASS")
+sys.exit(1 if failures else 0)
