@@ -594,6 +594,68 @@ runs from its own worktree at a fixed commit.
 run's records read); the alert's distance against the measured body reach (criterion 7's
 placement); what loaded the machine at ch2-s2's 43 Hz control loop (no CPU trace).
 
+### The proximity alert sits inside the walking body (2026-12-02, read from baseline A's records)
+
+Asked by the operator after baseline A: why the alert's time is after the touch in two of the three
+contact runs. Read from the recorded files with the runner's own `Judge`, nothing re-run; the
+recomputed alert counts and minimum clearances equal the recorded ones in all 210 runs.
+
+**The alert is a point check with the standing reach.** It fires when the trunk's centre is within
+`footprint.radius_m` (0.083 m, `profile.json:53`) of an obstacle's outline (`judge.py:48-60`), at
+the first such 50 ms sample. 0.083 m is the standing duck's reach (`geometry.py:8-10`); walking,
+the body reaches 0.1175 m from the trunk (`robots/duck/sim/contacts.py:34`, the advisor's measure,
+not reproduced here). The re-pose pairs give at least 0.089 to 0.097 m toward the obstacle in the
+three contact runs (a lower bound). At the first alert sample the body was already 1 to 17 mm from
+the obstacle. The duck's speed is not the cause: it closed at 6 to 7 cm/s, at most 1.2 cm a sample.
+
+| Run | First touch (part) | Trunk clearance then | Alert | Alert minus touch |
+| --- | --- | --- | --- | --- |
+| ch3-s2 | 42.686 s (`jaw_soft`) | 0.093 m | 42.900 s | +0.214 s, a real inversion |
+| ch24-s3 | 41.881 s (`jaw_soft`) | 0.078 m | 41.900 s | +0.019 s, one sample, within the clock's error |
+| ch24-s4 | 46.321 s (`upper_leg_right`) | 0.068 m | 45.900 s | -0.421 s, alert first |
+
+**Four faults in the referee's records** (none changes a verdict): the truth log starts 0.251 s
+after the judge's clock (the watcher is attached after `Sampler.start()`, `challenge.py:81` and
+`:104`); the re-pose check counts from the first logged row (`contacts.py:112`), a different origin;
+`contact.part` and `deepest_m` name the deepest touch, not the first (ch3-s2's first was the jaw,
+the recorded part the left ankle); 31 to 40 truth rows are logged after the verdict, while the
+checker runs.
+
+**Alert distances against the record** (trunk clearance series of all 210 runs):
+
+| Alert distance | Fires a sample before the first touch | Runs alerting (of 210) |
+| --- | --- | --- |
+| 0.083 m (today) | 1 of 3 | 5 |
+| 0.109 m | 3 of 3 (ch3-s2 0.035 s ahead) | 13 |
+| 0.13 m (walking reach plus one sample's travel) | 3 of 3, 0.29 to 1.1 s ahead | 46 (36 passes) |
+
+**The navigator's 0.12 m ring is kept in its belief, and the belief is off by more than the
+margin.** `lethal_m` (0.12) is 2.5 mm above the walking reach, measured in the belief pose
+(scaled odometry and localisation fixes, `run.py:913-966`). Near obstacles (truth clearance under
+0.30 m, 26,621 ticks in 191 runs) the belief was off the truth by 6 cm on average, 11.6 cm at p95,
+16.8 cm at most; the split between drift since the run's start and the localiser's own error is
+not made. The ch24 doors leave ±2.4 cm (ch24-s4) and ±3.8 cm (ch24-s3) between two 0.12 m rings.
+In ch24-s4 the accepted plan put a waypoint 0.090 m from the true door edge; in ch24-s3 the duck
+was 12 to 17 cm off a stale plan at the touch. No baseline run used the narrow ring (210
+`clearance` events at 0.12 m, 0 `narrowed`). A larger `lethal_m` would close these doors in the
+plan and turn contacts into refusals.
+
+**Decided (the operator, 2026-12-02: "proximity alert ring should be bigger"; the plan accepted):**
+the alert gets its own profile distance, 0.13 m, beside `radius_m` (which the navigator's depth
+reflex also uses, `run.py:133`, so it stays); the alert stays a record that fails nothing
+(ADR-0029); the four record faults are fixed with failing tests from these records first. The
+first contact fix to try is a clearance check in the depth sensor's own frame, which no belief
+error enters (the reflex corridor is 0.123 m today), in a mini lab on the three contact scenes.
+
+**Not covered**: which body part sets each protrusion outside the three contact runs (needs the
+model); the 0.1175 m reach not reproduced; low obstacles (3D against 2D clearance); why ch24-s3's
+plan was stale; the cell size inferred (about 4.5 cm), not read.
+
+**The merge's review** (Fable 5.1, `seams` d263948..3e7d51d): no verdict path changed. Every
+post-merge run records a different `judge_profile.checksum` (gap 5 added `open_methods` to the
+profile), so runs after the merge are not grouped with baseline A by profile identity; each mini
+lab carries its own control arm.
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:

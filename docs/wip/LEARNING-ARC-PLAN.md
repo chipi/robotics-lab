@@ -24,7 +24,7 @@ navigator, toward milestone A.
 
 | Milestone | What it is | Proof | State |
 | --- | --- | --- | --- |
-| **A** | The navigator gets through the hard scenes without contact | "Milestone A: done when" (below) | **now**: the referee (contact and proximity alert, ADR-0029), then the baseline |
+| **A** | The navigator gets through the hard scenes without contact | "Milestone A: done when" (below) | **now**: baseline A read (171 of 210, 3 contacts); the referee's records and the alert distance fixed, then the fixes on the failed scenes |
 | B | Back on the learning arc | 2d on M2a; the smoke gate before any DGX training | after A |
 | C | Adoption | step 5: the learned controller beats the rules on A's navigator | after B |
 | D | R7 and the real duck | — | after C |
@@ -64,8 +64,11 @@ body-server-touches.patch`) and the advisor's two checker fixes (obstacles by th
 simulator host without the check gives no verdict). (2) The baseline: today's main on v2 and v1,
 three repeats (210 runs, about 4.2 h at the margin lab's 72 s a run), then the targets reviewed.
 (3) The fixes, each with a mini lab on its scenes: margins (the ring against the pivot), the door
-memory, A1 and A2, C'. (4) The final round: today's main against the candidate on all three sets
-(about 280 runs an arm).
+memory, A1 and A2, C'. The operator (2026-12-02): practise on the failed scenes first, three
+repeats, with a few passing neighbours as a guard; the full sets only in the final round. The
+first contact fix is a clearance check in the depth sensor's frame (the findings, "The proximity
+alert sits inside the walking body"). (4) The final round: today's main against the candidate on
+all three sets (about 280 runs an arm).
 
 Not claimed by A: the real duck, the learned controller (C), other challenge kinds (steps, pits),
 exploring, Mission Control.
@@ -73,8 +76,10 @@ exploring, Mission Control.
 ## The goal
 
 A learned local controller for the duck at least at M2a's level (NVIDIA's recipe on our duck),
-then better than the rules navigator in the lab: on `avoidance_v2` the rules score 23 of 40 with 0
-collisions, on `avoidance_v1` 30 of 30. The operator's words (2026-11-27, confirmed 2026-11-29):
+then better than the rules navigator in the lab: on `avoidance_v2` the rules scored 23 of 40
+with 0 collisions, on `avoidance_v1` 30 of 30, by the footprint circle. Under the simulator's touches
+(baseline A, 2026-12-02) they score 84 of 120 on v2 and 87 of 90 on v1, three repeats, with 3
+contacts. The operator's words (2026-11-27, confirmed 2026-11-29):
 "Get M2b to at least where NVIDIA is, and then we can go to R7; we need to be on top of the game."
 
 ## The rules of the arc
