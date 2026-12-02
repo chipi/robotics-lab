@@ -31,7 +31,7 @@ host = simhost.load()
 
 def run(value: float) -> None:
     simhost.reset(host, *([str(host.scenarios / args.scene / "scene.xml")] if args.scene else []))
-    body = socket.create_connection(("127.0.0.1", host.truth_port)).makefile("rw")
+    body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 
     def pose():

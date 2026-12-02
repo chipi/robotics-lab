@@ -43,7 +43,7 @@ asked, answers = [], {}
 
 def runner(truth):
     r = object.__new__(navapi.NavRunner)
-    r.has_truth, r.host, r.calibration = truth, types.SimpleNamespace(truth_port=7000 if truth else None), None
+    r.has_truth, r.host, r.calibration = truth, types.SimpleNamespace(kind="pollen-duck-sim", truth_port=7000 if truth else None), None
     r.api = lambda method, params=None: (asked.append((method, params)), answers[method]())[1]
     return r
 

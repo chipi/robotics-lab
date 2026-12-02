@@ -42,8 +42,8 @@ def main() -> None:
     from simhost.truth import Sampler
 
     host = simhost.load(args.host)
-    if host.truth_port is None:
-        sys.exit(f"lab-go: {host.source} has no truth (truth_port is null): the runner needs it for the run")
+    if not simhost.has_truth(host):
+        sys.exit(f"lab-go: {host.source} has no truth: the runner needs it for the run")
     name = args.run or time.strftime("go-%Y%m%d-%H%M%S")
     out = args.out or Path("runs") / name
     out.mkdir(parents=True, exist_ok=True)

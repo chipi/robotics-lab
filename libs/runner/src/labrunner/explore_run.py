@@ -74,8 +74,8 @@ def main() -> None:
     from simhost.truth import Sampler
 
     host = simhost.load(args.host)
-    if host.truth_port is None:
-        sys.exit(f"lab-explore: {host.source} has no truth (truth_port is null): the runner needs it for the guard and the run")
+    if not simhost.has_truth(host):
+        sys.exit(f"lab-explore: {host.source} has no truth: the runner needs it for the guard and the run")
     if args.depth_impairment is not None and robots.variant(host) != "sim":
         sys.exit(f"lab-explore: --depth-impairment is the simulator's: this host runs the {robots.variant(host)!r} robot, whose frames are not impaired")
     local_controller = controller_setting(args, ap)
@@ -105,7 +105,7 @@ def main() -> None:
         def watch(s) -> None:
             truth_log.add(s.wall_ns, s.pose, s.z, s.quat)
             if sampler.samples % 40 == 1:
-                n = nav.truth_connections(host.truth_port)
+                n = nav.truth_connections(simhost.truth_address(host))
                 if n is not None:
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)

@@ -11,8 +11,8 @@ import simhost  # noqa: E402
 HOST = simhost.load()      # the host's truth port and sockets (RFC-0021)
 
 vx, vyaw, with_id = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3] == "id"
-port = HOST.truth_port
-body = socket.create_connection(("127.0.0.1", port)).makefile("rw")
+address = simhost.truth_address(HOST)
+body = socket.create_connection(address).makefile("rw")
 body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 
 

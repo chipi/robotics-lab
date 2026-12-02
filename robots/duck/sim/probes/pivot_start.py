@@ -28,7 +28,7 @@ for vx in [float(v) for v in sys.argv[4:]]:
         simhost.reset(simhost.load(), str(scene_xml))
         try:
             nav = Navigator(**host_links(simhost.load()), calibration="sim")
-            truth = Body(simhost.load().truth_port)
+            truth = Body(simhost.truth_address(simhost.load()))
             time.sleep(3.0)
             x0, y0, a0 = truth.pose()
             target = [(math.cos(a0 + sign * 2.5), math.sin(a0 + sign * 2.5))]     # a point behind, to the given side: a pivot

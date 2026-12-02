@@ -2,8 +2,8 @@
 the commands that start one do, and hand the payload its sockets."""
 
 from simhost.host import DEFAULT, ENV, Host, HostError, NxtHost, load, parse, where
-from simhost.kinds import KINDS, down, reset
+from simhost.kinds import KINDS, down, has_truth, reset, truth_address
 from simhost.simulator import DEFAULT_SCENE, duck_sim
 
-__all__ = ["DEFAULT", "DEFAULT_SCENE", "ENV", "Host", "HostError", "KINDS", "NxtHost", "down", "duck_sim", "load", "parse",
-           "reset", "where"]
+__all__ = ["DEFAULT", "DEFAULT_SCENE", "ENV", "Host", "HostError", "KINDS", "NxtHost", "down", "duck_sim", "has_truth", "load", "parse",
+           "reset", "truth_address", "where"]

@@ -276,6 +276,26 @@ check("the duck's host is the same class and fields as before", isinstance(h, si
 check("the table has both kinds, each with the sensor kinds it simulates",
       list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
       and "tof8x8" in simhost.KINDS["pollen-duck-sim"].simulates)
+
+# what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
+check("the duck's host with a truth port has a truth, at loopback (where the body server listens) and that port",
+      simhost.has_truth(h) is True and simhost.truth_address(h) == ("127.0.0.1", 7801), simhost.truth_address(h))
+check("the duck's host file with `truth_port: null` (the real duck) has no truth and no address",
+      simhost.has_truth(named) is False and simhost.truth_address(named) is None, simhost.truth_address(named))
+check("the nxt kind has a truth, at nxt-web's address",
+      simhost.has_truth(nh) is True and simhost.truth_address(nh) == ("127.0.0.1", 8123), simhost.truth_address(nh))
+nb = simhost.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "url": "http://nxt-box:8200"}}, tmp / "nb.json")
+check("the nxt kind's address names nxt-web's host as the file does, not loopback",
+      simhost.truth_address(nb) == ("nxt-box", 8200), simhost.truth_address(nb))
+for fn in (simhost.has_truth, simhost.truth_address):
+    try:
+        fn(type("X", (), {"kind": "gazebo"})())
+        ok = False
+    except KeyError:
+        ok = True
+    check(f"{fn.__name__} of a host whose kind the table does not know is a KeyError, not a guess", ok)
+check("the table's entries hold both answers", all(callable(k.has_truth) and callable(k.truth_address) for k in simhost.KINDS.values()))
+
 for why, d, says in [("a Pollen key on the nxt kind (a duck file copied over)", {**NXT, "pollen": {"microduck": "/a", "microduck_rl": "/b"}}, "unknown keys"),
                      ("cargo_bin on the nxt kind", {**NXT, "cargo_bin": "~/.cargo/bin"}, "unknown keys"),
                      ("sockets on the nxt kind", {**NXT, "sockets": {}}, "unknown keys"),

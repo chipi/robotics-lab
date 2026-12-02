@@ -41,10 +41,10 @@ class Sample:
 
 
 class Body:
-    """One connection to the body server (newline JSON: hello, then read)."""
+    """One connection to the body server at `address`, (host, port) (newline JSON: hello, then read)."""
 
-    def __init__(self, port: int, host: str = "127.0.0.1", timeout: float = 5.0):
-        self._sock = socket.create_connection((host, port), timeout=timeout)
+    def __init__(self, address: tuple, timeout: float = 5.0):
+        self._sock = socket.create_connection(address, timeout=timeout)
         self._f = self._sock.makefile("rw")
         self._lock = threading.Lock()        # one request and its reply at a time (a test's threads share one Body)
         self.height, self.quat, self.joints = None, None, None

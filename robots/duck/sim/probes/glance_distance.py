@@ -26,7 +26,7 @@ for scene_id in sys.argv[1:]:
     simhost.reset(simhost.load(), str(simhost.load().scenarios / scene_id / "scene.xml"))
     try:
         nav = Navigator(**host_links(simhost.load()), calibration="sim")
-        truth = Body(simhost.load().truth_port)
+        truth = Body(simhost.truth_address(simhost.load()))
         time.sleep(3.0)
         for _ in range(30):                      # the localizer has no pose before mapd's first fix
             if nav.fix() and nav.loc.pose() is not None:

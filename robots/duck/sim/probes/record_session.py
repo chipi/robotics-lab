@@ -54,7 +54,7 @@ def main() -> None:
     n_stops, vx, vyaw, walk_s, stop_s = (int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]),
                                          float(sys.argv[6])) if len(sys.argv) > 6 else (6, 0.2, 0.25, 6.0, 4.0)
     out_dir.mkdir(parents=True, exist_ok=True)
-    body = socket.create_connection(("127.0.0.1", HOST.truth_port)).makefile("rw")
+    body = socket.create_connection(simhost.truth_address(HOST)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n")
     body.flush()
     body.readline()

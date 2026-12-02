@@ -87,13 +87,13 @@ try:
     for proc, way in ways:
         runner.PROC = proc
         fake = types.SimpleNamespace(proc=child)
-        n = Remote.truth_connections(fake, port)
-        m = Remote.truth_connections(fake, other.getsockname()[1])
+        n = Remote.truth_connections(fake, ("127.0.0.1", port))
+        m = Remote.truth_connections(fake, other.getsockname())
         check(f"{way}: the counter sees a process's connection to the port (1), and none to another (0)", n == 1 and m == 0,
               (n, m))
         me = types.SimpleNamespace(proc=types.SimpleNamespace(pid=999_999_999))
         check(f"{way}: a process that is gone is not counted as clean: None (not measured)",
-              Remote.truth_connections(me, port) is None)
+              Remote.truth_connections(me, ("127.0.0.1", port)) is None)
     if not ways:
         print("NOT RUN the connection counter (no /proc and no lsof: a run records it as not measured)")
 finally:

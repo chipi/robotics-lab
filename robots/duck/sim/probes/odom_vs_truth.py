@@ -22,7 +22,7 @@ seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 8.0
 runs = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 host = simhost.load()
 
-body = socket.create_connection(("127.0.0.1", host.truth_port)).makefile("rw")
+body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
 body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 rpc = socket.socket(socket.AF_UNIX); rpc.connect(str(host.sockets["robot"])); rf = rpc.makefile("rw")
 state = StateStream(host.sockets["robot"], hz=50)   # a reader thread: always the latest state

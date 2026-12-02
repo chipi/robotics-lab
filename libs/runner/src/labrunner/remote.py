@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import simhost
 from labrunner import robots
 from labrunner.rpc import Rpc
 from runfile import build as runbuild
@@ -151,10 +152,11 @@ def navigator_env() -> dict:
     return {k: v for k, v in os.environ.items() if k not in NOT_INHERITED}
 
 
-def truth_connections(pid: int, port: int) -> int | None:
-    """The TCP connections process `pid` holds to `port` on this host: its own sockets (/proc/<pid>/fd) matched by inode in
-    the kernel's TCP tables; where there is no /proc (macOS), `lsof` on the process. None when the process is gone or
-    neither can say: not measured, never 0."""
+def truth_connections(pid: int, address: tuple) -> int | None:
+    """The TCP connections process `pid` holds to the truth at `address`, (host, port), on this host (matched by the port): its
+    own sockets (/proc/<pid>/fd) matched by inode in the kernel's TCP tables; where there is no /proc (macOS), `lsof` on the
+    process. None when the process is gone or neither can say: not measured, never 0."""
+    port = address[1]
     if PROC.exists():
         try:
             fds = list((PROC / str(pid) / "fd").iterdir())
@@ -202,9 +204,10 @@ def judge_scene(scene: str, path: Path | None = None) -> dict | None:
 
 
 def judge_truth(host, unenforced=()) -> dict:
-    """What a run records about the truth it was judged by, beside judge_profile and judge_scene: whether the host had any (its
-    truth_port), why not, and the truth guardrails the goal asked for that no one checked."""
-    has = host.truth_port is not None
+    """What a run records about the truth it was judged by, beside judge_profile and judge_scene: whether the host had any
+    (simhost.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
+    no one checked."""
+    has = simhost.has_truth(host)
     return {"available": has, "reason": None if has else f"truth_port is null in {host.source}", "unenforced": list(unenforced)}
 
 
@@ -403,12 +406,12 @@ class Remote:
                 return None
             return self.copy.finish(verdict) if self.copy.rec is not None or self.copy.follower.dir.exists() else None
 
-    def truth_connections(self, port: int) -> int | None:
-        """How many TCP connections the payload's process holds to `port` now (the truth's): its own sockets (/proc/<pid>/fd)
+    def truth_connections(self, address: tuple) -> int | None:
+        """How many TCP connections the payload's process holds to `address` now (the truth's): its own sockets (/proc/<pid>/fd)
         matched by inode against the kernel's TCP tables, or where there is no /proc (macOS) `lsof`; None when neither can
         tell (not measured, not zero). The body server's port also takes joint targets (op `write`), so a connection would
         be an actuation path too."""
-        return truth_connections(self.proc.pid, port)
+        return truth_connections(self.proc.pid, address)
 
     def _zero_move(self) -> None:
         """robotd keeps the last command it was given: a payload that died mid-goal leaves the duck walking."""

@@ -95,7 +95,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
                 back = s.sim_time - x["first_t"] if s.sim_time is not None else 0.0
                 touched.append({**x, "t": round(s.t - back, 3), "sample_t": s.t})
             if sampler.samples % 40 == 1:
-                n = nav.truth_connections(host.truth_port)
+                n = nav.truth_connections(simhost.truth_address(host))
                 if n is not None:
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)

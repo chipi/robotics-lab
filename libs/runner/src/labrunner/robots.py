@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import simhost
 from runfile import registry
 from runfile.profile import load_profile
 from runfile.profilestore import describe
@@ -79,7 +80,7 @@ def gate_socket(host, name: str | None = None) -> Path:
 def variant(host, name: str | None = None) -> str:
     """The profile variant this machine runs the robot in, for its navigator and its referee alike: the installation's
     `robots.<name>.variant`, else `sim` on a host with a truth and `real`, the base profile, on one with none."""
-    return registry.variant(get(name).NAME, "sim" if host.truth_port is not None else "real")
+    return registry.variant(get(name).NAME, "sim" if simhost.has_truth(host) else "real")
 
 
 def _resolve(name: str | None) -> tuple:

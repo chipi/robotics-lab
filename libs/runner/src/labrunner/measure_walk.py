@@ -55,7 +55,7 @@ class Refused(SystemExit):
 
 def is_simulator(gate: Path, host) -> bool:
     """True only for a host that has a truth (a simulator) and whose own sockets include this gate: the one case run without --real."""
-    return host is not None and getattr(host, "truth_port", None) is not None and \
+    return host is not None and simhost.has_truth(host) and \
         Path(gate) in {Path(v) for v in host.sockets.values()}
 
 
@@ -249,7 +249,7 @@ def main(argv=None) -> int:
     body = None
     if variant == "simulator":
         from simhost.truth import Body
-        body = Body(host.truth_port)
+        body = Body(simhost.truth_address(host))
     state = State(gate)
     try:
         state.wait()

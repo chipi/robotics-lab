@@ -40,7 +40,7 @@ state.mkdir()
 policy = tmp / "velstand.onnx"
 policy.write_bytes(b"walk")
 (state / "robotd-duck-a.toml").write_text(f'[policy]\nwalk = "{policy}"\n')
-host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1,
+host = types.SimpleNamespace(sockets={"robot": tmp / "r.sock", "depth": tmp / "d.sock", "map": tmp / "m.sock"}, truth_port=1, kind="pollen-duck-sim",
                              microduck_rl=sim_repo, state=state, robot="duck-a")
 
 

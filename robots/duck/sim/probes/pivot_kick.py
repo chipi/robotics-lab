@@ -27,7 +27,7 @@ for kick_vx in [float(v) for v in sys.argv[3:]]:
         simhost.reset(simhost.load(), str(scene_xml))
         try:
             nav = Navigator(**host_links(simhost.load()), calibration="sim")
-            truth = Body(simhost.load().truth_port)
+            truth = Body(simhost.truth_address(simhost.load()))
             time.sleep(3.0)
             x0, y0, a0 = truth.pose()
             start, turned, last, at1, along1 = time.monotonic(), 0.0, a0, None, None

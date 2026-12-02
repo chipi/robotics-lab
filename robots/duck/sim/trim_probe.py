@@ -68,7 +68,7 @@ def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) ->
     sc = scene(h, k)
     simhost.reset(simhost.load(), str(mjcf(sc, simhost.load().scenarios, simhost.load().scene_dir)))
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.load().truth_port)
+    truth = Body(simhost.truth_address(simhost.load()))
     try:
         past = BAR_X + BAR_DEEP_M + 0.25
         ts, yaws, ys, xs, lowest = [], [], [], [], 1.0
@@ -105,7 +105,7 @@ def nav_trial(h: float, deadband: float, k: int, seconds: float, pace: bool = Tr
     sc = scene(h, k)
     simhost.reset(simhost.load(), str(mjcf(sc, simhost.load().scenarios, simhost.load().scene_dir)))
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.load().truth_port)
+    truth = Body(simhost.truth_address(simhost.load()))
     try:
         nav.locomotion.deadband = deadband
         if not pace:

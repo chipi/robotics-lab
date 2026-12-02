@@ -33,7 +33,7 @@ host = simhost.load()
 
 def leg(vx, vy):
     simhost.reset(host)
-    body = socket.create_connection(("127.0.0.1", host.truth_port)).makefile("rw")
+    body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
     rpc = socket.socket(socket.AF_UNIX); rpc.connect(str(host.sockets["robot"])); rf = rpc.makefile("rw")
     n = [0]

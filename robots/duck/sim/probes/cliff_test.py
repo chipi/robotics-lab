@@ -33,7 +33,7 @@ RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "run
 os.makedirs(RUNS, exist_ok=True)
 LOG = os.path.join(RUNS, "cliff-test.jsonl")
 nav = Navigator(**host_links(simhost.load()), log=LOG)
-truth = Body(simhost.load().truth_port)
+truth = Body(simhost.truth_address(simhost.load()))
 closest = [9.0]
 
 

@@ -11,6 +11,11 @@ with file, line and both units. Each project's `[tool.uv.sources]` path sources 
 Units are named by module prefix, not by folder (MODULES), so the same table holds while the code is carved out of one
 package into several, and after.
 
+A host kind's fields are simhost's (RFC-0028 rule 1): outside libs/simhost, in source and in tests, reading `.truth_port` (an
+attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `simhost.has_truth(host)` or `simhost.truth_address(host)`.
+Building a host is not reading it, so a test fake's `truth_port=1` keyword or `{"truth_port": 1}` dict, or an assignment to the
+attribute, passes: no file is exempt.
+
 What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
 trick, an import in a file outside a project's folders. It reads imports, not behaviour.
 
@@ -83,6 +88,10 @@ EXCEPTIONS: dict = {}
 # to be removed (each a knot cut by a later commit of the restructure)
 BASELINE = {}
 
+# attribute names that belong to a host kind, read only inside simhost (RFC-0028 rule 1 lists more: microduck_rl, scene_dir,
+# scenarios, pollen; each joins when the step that gives callers another way lands)
+KIND_FIELDS = {"truth_port"}
+
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", ".git", "site"}
 
 
@@ -143,6 +152,17 @@ def imports(tree: ast.AST, module, is_pkg: bool):
                 yield node.lineno, n
 
 
+def kind_field_reads(tree: ast.AST):
+    """(line, field) for every read of a KIND_FIELDS attribute, and every getattr/hasattr naming one; a store or a delete is
+    building a host, not reading it."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in KIND_FIELDS and isinstance(node.ctx, ast.Load):
+            yield node.lineno, node.attr
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("getattr", "hasattr") \
+                and len(node.args) > 1 and isinstance(node.args[1], ast.Constant) and node.args[1].value in KIND_FIELDS:
+            yield node.lineno, node.args[1].value
+
+
 def check(root: Path) -> list:
     problems, used_baseline = [], set()
     provided = {}
@@ -169,6 +189,10 @@ def check(root: Path) -> list:
             except SyntaxError as e:
                 problems.append(f"{rel}:{e.lineno}: does not parse: {e.msg}")
                 continue
+            if own != "simhost":
+                for line, field in kind_field_reads(tree):
+                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address; "
+                                    f"RFC-0028 rule 1)")
             seen = set()
             for line, name in imports(tree, module, f.name == "__init__.py"):
                 bad = [m for m in FORBIDDEN_MODULES.get(unit, ()) if module and (name == m or name.startswith(m + "."))]

@@ -201,11 +201,11 @@ for bad in ("0.5", "0", "-0.1", "abc,0.3"):
     check(f"must fail: --speeds {bad} is refused", refused)
 check("speeds parse", measure_walk.parse_speeds("0.2, 0.3") == [0.2, 0.3])
 
-sim_host = type("H", (), {"truth_port": 7801, "sockets": {"gate": Path("/g/sim-gate.sock"), "robot": Path("/g/sim.sock")}})()
+sim_host = type("H", (), {"kind": "pollen-duck-sim", "truth_port": 7801, "sockets": {"gate": Path("/g/sim-gate.sock"), "robot": Path("/g/sim.sock")}})()
 check("the simulator is a host with a truth whose sockets name this gate",
       measure_walk.is_simulator(Path("/g/sim-gate.sock"), sim_host) and not measure_walk.is_simulator(Path("/g/other.sock"), sim_host))
 check("no host file: nothing is the simulator", not measure_walk.is_simulator(Path("/g/sim-gate.sock"), None))
-check("a host with no truth is not a simulator", not measure_walk.is_simulator(Path("/g/sim-gate.sock"), type("H", (), {"truth_port": None, "sockets": {"gate": Path("/g/sim-gate.sock")}})()))
+check("a host with no truth is not a simulator", not measure_walk.is_simulator(Path("/g/sim-gate.sock"), type("H", (), {"kind": "pollen-duck-sim", "truth_port": None, "sockets": {"gate": Path("/g/sim-gate.sock")}})()))
 
 
 class FakeRobot:
@@ -380,7 +380,7 @@ check("--real walks through the gate: hello, who, subscribe, acquire, moves, rel
 check("the leg's gain is the stand-in's 0.4 of the asked speed, the real variant has no truth column",
       abs(res["legs"][0]["odom_gain"] - 0.4) < 0.1 and "truth_gain" not in res["legs"][0], res.get("legs"))
 gate2 = FakeGate(tmp / "sim-gate.sock")
-sim_like = type("H", (), {"truth_port": None, "sockets": {"gate": tmp / "sim-gate.sock"}})()
+sim_like = type("H", (), {"kind": "pollen-duck-sim", "truth_port": None, "sockets": {"gate": tmp / "sim-gate.sock"}})()
 code, out, err = run_main(["--gate", str(tmp / "sim-gate.sock"), "--speeds", "0.3"], host=sim_like)
 check("must fail: a host with no truth is not the simulator, so its own gate is refused without --real", isinstance(code, str) and "--real" in code, code)
 

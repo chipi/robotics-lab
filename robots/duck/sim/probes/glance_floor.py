@@ -32,7 +32,7 @@ for scene_id in sys.argv[1:]:
     simhost.reset(simhost.load(), str(simhost.load().scenarios / scene_id / "scene.xml"))
     try:
         nav = Navigator(**host_links(simhost.load()), calibration="sim")
-        truth = Body(simhost.load().truth_port)
+        truth = Body(simhost.truth_address(simhost.load()))
         time.sleep(3.0)
         for side, name in ((1.0, "left"), (-1.0, "right")):
             ans = nav.robot.call("robot.look", {"x": GLANCE_X_M, "y": side * GLANCE_Y_M, "z": FLOOR_Z_M, "neck_pitch": 0.0}) or {}

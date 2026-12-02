@@ -40,7 +40,7 @@ os.environ[installation.ENV] = str(inst)
 robots.select("nxt-shooterbot")
 host = simhost.load(host_file)
 # a duck-style host (sockets, no truth), as the runner's own tests stand one in: on it the runner got as far as `list(None)`
-duckish = types.SimpleNamespace(truth_port=None, source=host_file, sockets={k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "gate", "camera")})
+duckish = types.SimpleNamespace(kind="pollen-duck-sim", truth_port=None, source=host_file, sockets={k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "gate", "camera")})
 
 
 def refused(fn):

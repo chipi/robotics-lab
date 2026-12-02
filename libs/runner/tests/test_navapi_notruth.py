@@ -100,8 +100,8 @@ def copy(src, dst, key, truth, run=None):
     return c
 
 
-def connections(pid, port):
-    made["connections"].append((pid, port))
+def connections(pid, address):
+    made["connections"].append((pid, address))
     return 1
 
 
@@ -145,7 +145,7 @@ def with_variant(value):
 
 
 def host(truth):
-    return types.SimpleNamespace(source=tmp / "host.json", truth_port=7000 if truth else None,
+    return types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000 if truth else None,
                                  sockets={"depth": tmp / "d.sock", "map": tmp / "m.sock", "camera": tmp / "c.sock",
                                           "gate": tmp / "g.sock"})
 
@@ -187,7 +187,7 @@ try:
           g is not None and made["copy"][-1].run.get("build", {}).get("id", "").startswith("brain@") and g.summary()["build"] == g.build, made["copy"][-1].run)
     check("must fail: with truth the navigator is given the registration's profile (the installation names none)",
           "--profile" in cmd and cmd[cmd.index("--profile") + 1] == str(own), cmd)
-    check("with truth: the navigator's connections to the truth are looked at", made["connections"] == [(4242, 7000)], made["connections"])
+    check("with truth: the navigator's connections to the truth are looked at", made["connections"] == [(4242, ("127.0.0.1", 7000))], made["connections"])
     if r:
         r.close()
 

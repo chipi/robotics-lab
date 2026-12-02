@@ -150,6 +150,20 @@ check("the planning library with a path source to another library fails", len(go
 got = run(lambda r: (project(r, "apps/observatory", "observatory", {"a.py": "import missions\n"}), project(r, "libs/missions", "missions", {})))
 check("only Mission Control may import the planning library: the Observatory may not", len(got) == 1, got)
 
+# a host kind's field is read only inside simhost (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",
+                                                             "go.py": "def g(host):\n    return getattr(host, 'truth_port', None)\n",
+                                                             "tests/t.py": "def h(host):\n    return host.truth_port is None\n"}),
+                     project(r, "libs/simhost", "simhost", {"truth.py": "def s(host):\n    return host.truth_port\n",
+                                                            "tests/t.py": "def h(host):\n    return host.truth_port\n"})))
+check("must fail: reading .truth_port (also getattr) outside simhost fails in source and in tests; inside simhost it passes",
+      len(got) == 3 and any("camera.py:2" in g for g in got) and any("go.py:2" in g for g in got)
+      and any("libs/runner/tests/t.py:2" in g for g in got) and not any("simhost" in g.split(":")[0] for g in got), got)
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"tests/t.py": "import types\nfake = types.SimpleNamespace(truth_port=1)\n"
+                                                                          "H = type('H', (), {'truth_port': 7801})\nfake.truth_port = 2\n"}),
+                     project(r, "libs/simhost", "simhost", {})))
+check("a test fake that builds a host (a keyword, a dict key, an assignment) is not a read", got == [], got)
+
 # a file that does not parse is a failure, not silence
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)

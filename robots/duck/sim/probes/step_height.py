@@ -70,7 +70,7 @@ def trial(kind: str, h: float, k: int) -> dict:
         return next((f.z1 for f in floors if f.cx - f.hx <= x < f.cx + f.hx), 0.0)
 
     nav = Navigator(**host_links(simhost.load()))
-    truth = Body(simhost.load().truth_port)
+    truth = Body(simhost.truth_address(simhost.load()))
     if CMD_LOG:
         log, call = open(CMD_LOG, "a"), nav.robot.call
 

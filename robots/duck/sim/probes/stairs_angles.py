@@ -45,7 +45,7 @@ for i, (name, start, target) in enumerate(APPROACHES):
         continue
     simhost.reset(simhost.load())
     nav = Navigator(**host_links(simhost.load()), log=os.path.join(RUNS, f"stairs-{i}.jsonl"))
-    truth = Body(simhost.load().truth_port)
+    truth = Body(simhost.truth_address(simhost.load()))
     closest = [9.0]
 
     def guard(nav=nav, closest=closest):

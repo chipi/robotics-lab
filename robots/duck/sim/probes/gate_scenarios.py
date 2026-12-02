@@ -81,7 +81,7 @@ def scenario(name: str):
     atexit.register(shutil.rmtree, tmp, True)
     proxy = Proxy(tmp / "gate.sock", host.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=LEASE_S)
     proxy.start()
-    return tmp, proxy, Body(host.truth_port)
+    return tmp, proxy, Body(simhost.truth_address(host))
 
 
 def who(gate: Path) -> dict:

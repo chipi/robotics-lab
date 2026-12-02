@@ -145,8 +145,8 @@ def record_state(rec: Recorder, robot_socket: Path, hz: int, stop: threading.Eve
     s.close()
 
 
-def record_truth(rec: Recorder, port: int, hz: int, stop: threading.Event) -> None:
-    body = socket.create_connection(("127.0.0.1", port)).makefile("rw")
+def record_truth(rec: Recorder, address: tuple, hz: int, stop: threading.Event) -> None:
+    body = socket.create_connection(address).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
     while not stop.is_set():
         body.write('{"op":"read"}\n'); body.flush()
@@ -178,7 +178,7 @@ def main() -> None:
     ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
     ap.add_argument("--robot-socket", type=Path, help="robotd's socket (default: the host file's)")
     ap.add_argument("--hz", type=int, default=20, help="robotd state rate")
-    ap.add_argument("--body-port", type=int, help="the body server's port (default: the host file's truth_port)")
+    ap.add_argument("--body-port", type=int, help="the body server's port (default: the host's truth, from its host file)")
     ap.add_argument("--no-truth", action="store_true", help="a real duck: no simulator to ask")
     args = ap.parse_args()
     if args.add_frames:
@@ -188,21 +188,22 @@ def main() -> None:
     if args.out is None:
         ap.error("the output file is required")
 
+    truth = ("127.0.0.1", args.body_port)       # the --body-port flag's: the body server listens on loopback
     if args.robot_socket is None or (args.body_port is None and not args.no_truth):
         import simhost
         sim = simhost.load(args.host)
         args.robot_socket = args.robot_socket or sim.sockets["robot"]
         if args.body_port is None and not args.no_truth:
-            if sim.truth_port is None:
+            if not simhost.has_truth(sim):
                 ap.error(f"{sim.source}: this host has no truth: --no-truth")
-            args.body_port = sim.truth_port
+            truth = simhost.truth_address(sim)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rec = Recorder(args.out, {"robot": "microduck", "simulator": not args.no_truth,
                               "scene": os.environ.get("DUCK_SIM_SCENE", ""), "state_hz": args.hz})
     stop = threading.Event()
     threads = [threading.Thread(target=record_state, args=(rec, args.robot_socket, args.hz, stop), daemon=True)]
     if not args.no_truth:
-        threads.append(threading.Thread(target=record_truth, args=(rec, args.body_port, 10, stop), daemon=True))
+        threads.append(threading.Thread(target=record_truth, args=(rec, truth, 10, stop), daemon=True))
     for t in threads:
         t.start()
     try:

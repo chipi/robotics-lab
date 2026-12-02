@@ -109,7 +109,7 @@ class GoalWatch:
     def _sample(self, s) -> None:
         self.truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time)
         if self.sampler.samples % ROUTE_EVERY == 1:
-            n = truth_connections(self.runner.proc.pid, self.runner.host.truth_port)
+            n = truth_connections(self.runner.proc.pid, simhost.truth_address(self.runner.host))
             if n is not None:
                 self.route["checks"] += 1
                 self.route["max"] = max(self.route["max"] or 0, n)
@@ -226,7 +226,7 @@ class NavRunner:
         profile = robots.profile_source(self.robot_name)        # resolved first: a named version that does not exist refuses here
         self.scene = scenefile.load(scene)                      # the scene's drops, for the truth guard: none, the server does not start
         self.judge_scene = scenefile.describe(self.scene.path)
-        self.has_truth = host.truth_port is not None            # the host file's one signal: none, no sampler, no camera, no truth guardrails
+        self.has_truth = simhost.has_truth(host)                  # the host kind's one signal: none, no sampler, no camera, no truth guardrails
         self.variant = robots.variant(host, self.robot_name)    # the navigator's and the referee's: one
         if depth_impairment is not None and self.variant != "sim":
             raise ValueError(f"--depth-impairment is the simulator's: the {self.variant!r} robot's depth frames are not impaired")
