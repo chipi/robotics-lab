@@ -8,6 +8,32 @@ where each one lives today. The decisions behind it are in the RFCs and ADRs it 
 platform-wide ones are the [architecture ADRs](adr/README.md#architecture), and every RFC decision
 is a row of [the decision inventory](adr/INVENTORY.md).
 
+## The map
+
+![The lab map: the operator and Mission Control decide; the runner judges; the navigator drives
+through the gate; the hosts give the truth; runs are recorded and watched; the learning arc trains
+a local controller](assets/lab-map.svg)
+
+Green is code in this repository, purple is others' (Pollen's simulator and robot, the
+TurtleBot3), amber is the operator's own projects, blue is where we plan; a dashed box is
+designed or planned, not run. The design choices behind it, one line each:
+
+| Decision | In one line |
+| --- | --- |
+| [ADR-0022](adr/ADR-0022-the-truth-rule.md) | The navigator sees only what a real robot gives it; the truth is the runner's |
+| [ADR-0023](adr/ADR-0023-the-layer-model.md) | A robot fills fixed layers with its own named, versioned plugins |
+| [ADR-0020](adr/ADR-0020-robots-behind-our-own-interfaces.md) | Robots sit behind our own interfaces; robotd and ROS 2 are peer backends |
+| [ADR-0024](adr/ADR-0024-who-can-stop-or-act.md) | One gate per robot, STOP always works, irreversible acts are the operator's |
+| [ADR-0025](adr/ADR-0025-three-surfaces.md) | Mission Control operates, the Observatory explains, the operator's stack keeps |
+| [ADR-0026](adr/ADR-0026-goals-are-the-unit-of-operation.md) | Goals are the unit of operation; an LLM never moves a robot |
+| [ADR-0027](adr/ADR-0027-simulator-first.md) | A simulator is a host kind; the platform keeps wall time; real runs rehearse first |
+| [ADR-0028](adr/ADR-0028-the-learning-lifecycle.md) | The method moves between robots, a model is its checksums, the operator promotes |
+| [ADR-0029](adr/ADR-0029-contact-and-proximity.md) | Contact is the simulator's collision; the footprint circle is a proximity alert |
+| [ADR-0007](adr/ADR-0007-run-file-format-2.md) | Every run is recorded one way (format 2, MCAP) |
+
+Where the work stands is [the learning arc's plan](wip/LEARNING-ARC-PLAN.md): milestone A, the
+rules navigator through the hard scenes without contact, comes before the learned controller.
+
 ## The rule everything follows
 
 **The navigator sees only what a real robot would give it.** In a simulator the truth (where the
