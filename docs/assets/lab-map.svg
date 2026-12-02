@@ -1,13 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="lm" viewBox="0 0 1040 752" role="img" aria-labelledby="lm-title">
-  <title id="lm-title">The robotics lab map, 2026-12-02: the operator and Mission Control decide; the runner judges; the navigator drives through the gate; hosts give the truth; runs are recorded and watched; the learning arc trains a local controller</title>
+<svg xmlns="http://www.w3.org/2000/svg" class="lm" viewBox="0 0 1040 900" role="img" aria-labelledby="lm-title">
+  <title id="lm-title">The robotics lab map, 2026-12-02: the operator and Mission Control decide; the runner judges; the navigator drives through the gate; each robot runs in a simulator (a host kind) that gives the truth; runs are recorded and watched; the learning arc trains a local controller</title>
   <style>
     .lm { --lm-fg: #18211d; --lm-muted: #5a6a62; --lm-line: #c9d3cc; --lm-panel: #ffffff;
       --lm-ours: #0f6b5c; --lm-ours-bg: #e2f1ec; --lm-reuse: #6b4fa0; --lm-reuse-bg: #eee8f7;
-      --lm-mine: #9a5b12; --lm-mine-bg: #f7ecdc; --lm-plan: #3d5a80; --lm-plan-bg: #e5ecf5; }
+      --lm-mine: #9a5b12; --lm-mine-bg: #f7ecdc; --lm-plan: #5b6672; --lm-plan-bg: #eceff2;
+      --lm-app: #1d5fa6; --lm-app-bg: #e2ecf8; --lm-robot: #b5452b; --lm-robot-bg: #f9e7e1; }
     @media (prefers-color-scheme: dark) {
       .lm { --lm-fg: #e3ebe6; --lm-muted: #9aaba2; --lm-line: #34413a; --lm-panel: #1a221e;
         --lm-ours: #5fc3ad; --lm-ours-bg: #173029; --lm-reuse: #b49ae0; --lm-reuse-bg: #2a2238;
-        --lm-mine: #e0a85c; --lm-mine-bg: #33271a; --lm-plan: #8fb0d8; --lm-plan-bg: #1d2836; }
+        --lm-mine: #e0a85c; --lm-mine-bg: #33271a; --lm-plan: #a9b4bf; --lm-plan-bg: #252b31;
+        --lm-app: #7fb2ec; --lm-app-bg: #1b2a3d; --lm-robot: #f0937a; --lm-robot-bg: #3a2420; }
     }
     .lm .bg { fill: var(--lm-panel); }
     .lm .t { font: 600 14px "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--lm-fg); }
@@ -18,6 +20,10 @@
     .lm .reuse { fill: var(--lm-reuse-bg); stroke: var(--lm-reuse); stroke-width: 1.5; }
     .lm .mine { fill: var(--lm-mine-bg); stroke: var(--lm-mine); stroke-width: 1.5; }
     .lm .plan { fill: var(--lm-plan-bg); stroke: var(--lm-plan); stroke-width: 1.5; }
+    .lm .app { fill: var(--lm-app-bg); stroke: var(--lm-app); stroke-width: 1.5; }
+    .lm .robot { fill: var(--lm-robot-bg); stroke: var(--lm-robot); stroke-width: 1.5; }
+    .lm .bus { stroke: var(--lm-ours); stroke-width: 1.5; fill: none; stroke-dasharray: 2 4; }
+    .lm .seam { font: 500 11px "IBM Plex Mono", ui-monospace, Menlo, monospace; fill: var(--lm-ours); }
     .lm .op { fill: var(--lm-panel); stroke: var(--lm-fg); stroke-width: 1.5; }
     .lm .dash { stroke-dasharray: 5 4; }
     .lm .flow { stroke: var(--lm-muted); stroke-width: 1.5; fill: none; marker-end: url(#lm-ar); }
@@ -30,7 +36,7 @@
       <path class="head" d="M0,0 L10,5 L0,10 z"/>
     </marker>
   </defs>
-  <rect class="bg" x="0" y="0" width="1040" height="752"/>
+  <rect class="bg" x="0" y="0" width="1040" height="900"/>
 
   <text class="lane" x="20" y="20">DECIDE</text>
   <line class="grid" x1="0" y1="146" x2="1040" y2="146"/>
@@ -38,9 +44,11 @@
   <line class="grid" x1="0" y1="304" x2="1040" y2="304"/>
   <text class="lane" x="20" y="324">NAVIGATE</text>
   <line class="grid" x1="0" y1="472" x2="1040" y2="472"/>
-  <text class="lane" x="20" y="492">HOSTS AND ROBOTS</text>
-  <line class="grid" x1="0" y1="610" x2="1040" y2="610"/>
-  <text class="lane" x="20" y="630">RECORD AND LEARN</text>
+  <text class="lane" x="20" y="492">ROBOTS</text>
+  <line class="grid" x1="0" y1="600" x2="1040" y2="600"/>
+  <text class="lane" x="20" y="620">SIMULATORS (HOST KINDS)</text>
+  <line class="grid" x1="0" y1="760" x2="1040" y2="760"/>
+  <text class="lane" x="20" y="780">RECORD AND LEARN</text>
 
   <!-- DECIDE -->
   <rect class="op" x="24" y="30" width="170" height="100" rx="8"/>
@@ -49,7 +57,7 @@
   <text class="s" x="38" y="92">every go for what is</text>
   <text class="s" x="38" y="108">risky or shared</text>
 
-  <rect class="ours" x="230" y="30" width="340" height="100" rx="8"/>
+  <rect class="app" x="230" y="30" width="340" height="100" rx="8"/>
   <text class="t" x="244" y="56">Mission Control</text>
   <text class="s" x="244" y="76">robots, readiness, sites, goals, live status, STOP</text>
   <text class="s" x="244" y="92">goals are the unit; an LLM never moves a robot</text>
@@ -71,7 +79,7 @@
   <text class="s" x="244" y="256">the footprint circle = a proximity alert that fails nothing</text>
   <text class="m" x="244" y="278">libs/runner · ADR-0029 accepted 2026-12-02</text>
   <path class="flow" d="M400,130 L420,176"/>
-  <text class="m" x="424" y="160">goals, status</text>
+  <text class="seam" x="424" y="160">navigator API</text>
 
   <!-- NAVIGATE -->
   <rect class="ours" x="24" y="336" width="176" height="120" rx="8"/>
@@ -95,66 +103,105 @@
   <text class="m" x="744" y="444">libs/gate · ADR-0024</text>
 
   <path class="flow" d="M465,288 L465,334"/>
-  <text class="m" x="472" y="318">goals, cancel, break</text>
+  <text class="seam" x="472" y="318">payload contract</text>
   <path class="flow" d="M200,396 L228,396"/>
   <path class="flow" d="M700,396 L728,396"/>
-  <text class="m" x="704" y="388">move</text>
+  <text class="seam" x="703" y="388">gate</text>
   <path class="flow dash" d="M560,130 L560,160 L875,160 L875,334"/>
-  <text class="m" x="884" y="250">STOP, takeover</text>
+  <text class="seam" x="884" y="250">gate: STOP</text>
 
-  <!-- HOSTS AND ROBOTS -->
-  <rect class="reuse" x="24" y="504" width="330" height="92" rx="8"/>
-  <text class="t" x="38" y="530">Simulated duck (pollen-duck-sim)</text>
-  <text class="s" x="38" y="550">Pollen's daemons and MuJoCo body server;</text>
-  <text class="s" x="38" y="566">truth: pose, joints, touches (our patch)</text>
-  <text class="m" x="38" y="586">ADR-0027 simulator first · runs here</text>
+  <!-- ROBOTS: one id each, variants sim and real (ADR-0027) -->
+  <text class="s" x="24" y="524">a robot is one id with</text>
+  <text class="s" x="24" y="540">variants sim and real;</text>
+  <text class="s" x="24" y="556">its connector does not</text>
+  <text class="s" x="24" y="572">know it is simulated</text>
+  <text class="m" x="24" y="590">ADR-0027</text>
 
-  <rect class="ours" x="372" y="504" width="200" height="92" rx="8"/>
-  <text class="t" x="386" y="530">NXT simulator</text>
-  <text class="s" x="386" y="550">nxt-web --sim, kinematic;</text>
-  <text class="s" x="386" y="566">its body is the circle</text>
-  <text class="m" x="386" y="586">nxt-kinematic-sim · built</text>
+  <rect class="robot" x="230" y="504" width="240" height="84" rx="8"/>
+  <text class="t" x="244" y="528">Microduck</text>
+  <text class="s" x="244" y="546">Pollen's robotd, depth, mapd, camera</text>
+  <text class="s" x="244" y="562">sim runs here; real designed</text>
+  <text class="m" x="244" y="580">robots/duck</text>
 
-  <rect class="reuse dash" x="590" y="504" width="200" height="92" rx="8"/>
-  <text class="t" x="604" y="530">Real Microduck</text>
-  <text class="s" x="604" y="550">same navigator, real variant;</text>
-  <text class="s" x="604" y="566">no truth</text>
-  <text class="m" x="604" y="586">designed, not run</text>
+  <rect class="robot" x="490" y="504" width="210" height="84" rx="8"/>
+  <text class="t" x="504" y="528">LEGO NXT</text>
+  <text class="s" x="504" y="546">nxt-web over HTTP; the brick</text>
+  <text class="s" x="504" y="562">by USB or Bluetooth</text>
+  <text class="m" x="504" y="580">apps/nxt-web · built</text>
 
-  <rect class="reuse dash" x="810" y="504" width="210" height="92" rx="8"/>
-  <text class="t" x="824" y="530">TurtleBot3 Burger</text>
-  <text class="s" x="824" y="550">ROS 2 and Gazebo,</text>
-  <text class="s" x="824" y="566">the second robot</text>
-  <text class="m" x="824" y="586">MVP 2 · RFC-0025 · planned</text>
+  <rect class="robot dash" x="730" y="504" width="290" height="84" rx="8"/>
+  <text class="t" x="744" y="528">TurtleBot3 Burger</text>
+  <text class="s" x="744" y="546">a ROS 2 node (Jazzy), the second robot</text>
+  <text class="s" x="744" y="562">its own SLAM and Nav2 may fill layers</text>
+  <text class="m" x="744" y="580">MVP 2 · RFC-0025 · planned</text>
 
-  <path class="flow" d="M300,456 L260,502"/>
-  <text class="m" x="276" y="490">depth, map</text>
-  <path class="flow" d="M780,456 L340,502"/>
-  <path class="truth" d="M214,502 L214,268 L228,268"/>
-  <text class="m" x="176" y="484">truth</text>
+  <path class="flow" d="M300,456 L300,502"/>
+  <text class="seam" x="306" y="486">robot sockets</text>
+  <path class="flow" d="M770,456 L450,502"/>
+  <path class="flow" d="M800,456 L620,502"/>
+  <path class="flow dash" d="M900,456 L900,502"/>
+
+  <!-- SIMULATORS: a simulator is a host kind; the truth is the runner's -->
+  <rect class="robot dash" x="24" y="632" width="176" height="112" rx="8"/>
+  <text class="t" x="38" y="656">Real hardware</text>
+  <text class="s" x="38" y="676">the same connectors,</text>
+  <text class="s" x="38" y="692">no simulator, no truth</text>
+  <text class="m" x="38" y="714">the NXT brick runs;</text>
+  <text class="m" x="38" y="732">the duck's is designed</text>
+
+  <rect class="reuse" x="230" y="632" width="240" height="112" rx="8"/>
+  <text class="t" x="244" y="656">MuJoCo</text>
+  <text class="s" x="244" y="676">Pollen's duck-sim and body server,</text>
+  <text class="s" x="244" y="692">physics every 5 ms; truth: pose,</text>
+  <text class="s" x="244" y="708">joints, touches (our patch)</text>
+  <text class="m" x="244" y="734">pollen-duck-sim · built</text>
+
+  <rect class="reuse" x="490" y="632" width="210" height="112" rx="8"/>
+  <text class="t" x="504" y="656">Kinematic sim (ours)</text>
+  <text class="s" x="504" y="676">no physics, the wall clock;</text>
+  <text class="s" x="504" y="692">truth: its own pose;</text>
+  <text class="s" x="504" y="708">contact is the circle</text>
+  <text class="m" x="504" y="734">nxt-kinematic-sim · built</text>
+
+  <rect class="reuse dash" x="730" y="632" width="290" height="112" rx="8"/>
+  <text class="t" x="744" y="656">Gazebo Harmonic 8</text>
+  <text class="s" x="744" y="676">ROS 2 Jazzy, turtlebot3_gazebo; SDF</text>
+  <text class="s" x="744" y="692">scenes written from scene.json;</text>
+  <text class="s" x="744" y="708">truth from the model pose</text>
+  <text class="m" x="744" y="734">gazebo-turtlebot3 · planned</text>
+
+  <path class="flow" d="M350,588 L350,630"/>
+  <path class="flow" d="M595,588 L595,630"/>
+  <path class="flow dash" d="M875,588 L875,630"/>
+  <text class="seam" x="356" y="612">host kind</text>
+
+  <path class="truth" d="M440,632 L440,618 L214,618 L214,268 L228,268"/>
+  <path class="bus" d="M680,632 L680,618 L440,618"/>
+  <path class="bus" d="M1000,632 L1000,618 L680,618"/>
+  <text class="seam" x="150" y="484">truth reader</text>
 
   <!-- RECORD AND LEARN -->
-  <rect class="ours" x="24" y="642" width="250" height="96" rx="8"/>
-  <text class="t" x="38" y="668">Runs (format 2, MCAP)</text>
-  <text class="s" x="38" y="688">the navigator's own run,</text>
-  <text class="s" x="38" y="704">the truth put in by the runner</text>
-  <text class="m" x="38" y="728">libs/runfile · ADR-0007</text>
+  <rect class="ours" x="24" y="792" width="250" height="96" rx="8"/>
+  <text class="t" x="38" y="818">Runs (format 2, MCAP)</text>
+  <text class="s" x="38" y="838">the navigator's own run,</text>
+  <text class="s" x="38" y="854">the truth put in by the runner</text>
+  <text class="m" x="38" y="878">libs/runfile · ADR-0007</text>
 
-  <rect class="ours" x="294" y="642" width="250" height="96" rx="8"/>
-  <text class="t" x="308" y="668">Observatory</text>
-  <text class="s" x="308" y="688">every run, live or replayed:</text>
-  <text class="s" x="308" y="704">belief against truth, alarms</text>
-  <text class="m" x="308" y="728">apps/observatory · built</text>
+  <rect class="app" x="294" y="792" width="250" height="96" rx="8"/>
+  <text class="t" x="308" y="818">Observatory</text>
+  <text class="s" x="308" y="838">every run, live or replayed:</text>
+  <text class="s" x="308" y="854">belief against truth, alarms</text>
+  <text class="m" x="308" y="878">apps/observatory · built</text>
 
-  <rect class="mine" x="564" y="642" width="456" height="96" rx="8"/>
-  <text class="t" x="578" y="668">The learning arc: a learned local controller</text>
-  <text class="s" x="578" y="688">microduck-nav trains on the DGX (the homelab runs the swaps);</text>
-  <text class="s" x="578" y="704">robotics-evals pre-registers, the lab judges against the rules</text>
-  <text class="m" x="578" y="728">ADR-0028 · paused until milestone A</text>
+  <rect class="mine" x="564" y="792" width="456" height="96" rx="8"/>
+  <text class="t" x="578" y="818">The learning arc: a learned local controller</text>
+  <text class="s" x="578" y="838">microduck-nav trains in mjlab (MuJoCo Warp, GPU) on the DGX;</text>
+  <text class="s" x="578" y="854">robotics-evals pre-registers, the lab judges against the rules</text>
+  <text class="m" x="578" y="878">ADR-0028 · paused until milestone A</text>
 
-  <path class="flow" d="M230,222 L8,222 L8,690 L22,690"/>
-  <text class="m" x="30" y="214">official run</text>
-  <path class="flow" d="M274,690 L292,690"/>
-  <path class="flow dash" d="M800,640 L800,476 L702,452"/>
-  <text class="m" x="808" y="626">adopted only after the lab</text>
+  <path class="flow" d="M230,222 L8,222 L8,840 L22,840"/>
+  <text class="seam" x="30" y="214">run format 2</text>
+  <path class="flow" d="M274,840 L292,840"/>
+  <path class="flow dash" d="M715,790 L715,466 L702,454"/>
+  <text class="m" x="723" y="782">adopted only after the lab</text>
 </svg>

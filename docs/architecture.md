@@ -11,12 +11,14 @@ is a row of [the decision inventory](adr/INVENTORY.md).
 ## The map
 
 ![The lab map: the operator and Mission Control decide; the runner judges; the navigator drives
-through the gate; the hosts give the truth; runs are recorded and watched; the learning arc trains
-a local controller](assets/lab-map.svg)
+through the gate to a robot; each robot runs in a simulator (a host kind) that gives the truth; runs
+are recorded and watched; the learning arc trains a local controller](assets/lab-map.svg)
 
-Green is code in this repository, purple is others' (Pollen's simulator and robot, the
-TurtleBot3), amber is the operator's own projects, blue is where we plan; a dashed box is
-designed or planned, not run. The design choices behind it, one line each:
+Colour is a component's role: blue is what the operator uses (Mission Control, the Observatory),
+green the platform's own code, red a robot, purple a simulator (a host kind), amber the operator's
+own projects, grey where we plan; a dashed box is designed or planned, not run. A green label on an
+edge names its seam ([The seams](#the-seams-where-something-else-can-be-plugged-in)). The design
+choices behind it, one line each:
 
 | Decision | In one line |
 | --- | --- |
