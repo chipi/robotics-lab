@@ -1,6 +1,7 @@
 # The decision inventory
 
-Every decision the RFCs made, one row each: 243 rows from 28 RFCs, extracted on 2026-11-30.
+Every decision the RFCs made, one row each: 255 rows from 29 RFCs, extracted on 2026-11-30
+(RFC-0033's added on 2026-12-02).
 An RFC is a long read and carries several decisions; this is the list of them, with where each
 is recorded as an architecture decision, whether it is built, and whether a later RFC changed it.
 
@@ -488,3 +489,23 @@ status: Accepted
 | 7 | An artefact may run only after a four-step approval: contract check, simulator rehearsal, frozen-set scoring, the operator's signature | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
 | 8 | Measured, not declared; read before write; no code of ours on the robot | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Unknown | yes |
 | 9 | A robot's lifetime record is one read-only timeline assembled from what we already keep plus the robot's own report | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
+
+## RFC-0033
+
+[The RFC](../rfc/RFC-0033-seams-and-standards.md) · [its rows in full](inventory/RFC-0033.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A register of the seams: each has an owner, a version, one machine-readable shape and a test that runs both sides | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
+| 2 | JSON-RPC 2.0, one object per line, on every socket between our parts; HTTP only where a browser is the client; records in MCAP run format 2; names after ADR-0001 | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0007](ADR-0007-run-file-format-2.md) | Partial | - |
+| 3 | One error table: -32700 parse (id null), -32600 invalid, -32601 unknown method, -32603 an exception, -32000 a server's refusal with data; the request's id in every reply | - | - | No | - |
+| 4 | Every socket answers `hello` with its name, version and the number of the contract it speaks (`protocol` for the gate, `contract` for a navigator) | - | - | Partial | - |
+| 5 | Versions: a minor adds only; a reader accepts its major and refuses another; every seam carries a number | - | - | Partial | - |
+| 6 | A JSON Schema per method, kept by the seam's owner, the navigator API first; a seam's test runs the real client against the real server | - | - | No | - |
+| 7 | One vocabulary: the goal kinds and guardrail names in `runfile.navcontract`; `missions` keeps standard-library copies held equal by a test | - | - | No | - |
+| 8 | The host kind contract (RFC-0028): the scene writer and the contact source behind the kind, before Gazebo | [ADR-0027](ADR-0027-simulator-first.md) | - | No | - |
+| 9 | The model check: a model's expected sha256 is written in the profile's layer entry, and loading refuses a mismatch or another robot's or layer's model | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |
+| 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | No | - |
+| 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | No | - |
+| 12 | The two deliberate duplicates stay: two SE2 implementations (one wraps yaw) and three RPC clients | - | - | Yes | - |

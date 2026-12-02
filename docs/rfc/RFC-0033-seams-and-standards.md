@@ -1,8 +1,10 @@
 # RFC-0033: Seams and standards, one register of the contracts between the lab's parts
 
-**Status:** Proposed, 2026-12-02. Two parts are built with it on branch `seams`, to merge when
-baseline-a ends: section 3.2, the error table (`runfile.jsonrpc`); and section 4, the shared names
-(`runfile.navcontract`). Nothing else is built.
+**Status:** Accepted (the operator, 2026-12-02): every gap of section 5 is to be built now, on
+branch `seams`, to merge when baseline-a ends; open question 1 as recommended (the profile's layer
+entry), 2 as recommended (the navigator API's schema), 3 and 4 as recommended (both duplicates
+stay). Built so far on the branch: section 3.2, the error table (`runfile.jsonrpc`); and section
+4, the shared names (`runfile.navcontract`). Gap 1 is designed in RFC-0028 before its code.
 **Date:** 2026-12-02
 **Builds on:** [RFC-0003](RFC-0003-robot-interface.md) (JSON-RPC for every robot),
 [RFC-0017](RFC-0017-robot-access.md) (the gate protocol), [RFC-0018](RFC-0018-lab-projects-and-seams.md)
@@ -154,7 +156,7 @@ Not merged, on purpose:
    its read methods, instead of from the gate's code.
 6. **RFC-0018 §5.2** points to this register instead of its own table.
 
-## 6. Open questions
+## 6. Open questions (answered 2026-12-02: all as recommended)
 
 1. Where does a model's expected sha256 live: the profile's layer entry, the sidecar, or the
    record of the training run (RFC-0031)? ADR-0028 says a model is named by its SHA-256 but not
@@ -199,3 +201,5 @@ Not merged, on purpose:
   their tests (`test_jsonrpc.py`, `test_rpc_replies.py`, `test_payload_replies.py`,
   `test_vocabulary.py`, and an id check in `test_nav_server.py`). They merge after baseline-a, so
   the running baseline's code does not change under it.
+- 2026-12-02: accepted by the operator, who asked for every gap now: "why not do everything? that
+  seems like where we want to be". The four open questions as recommended.

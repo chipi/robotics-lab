@@ -90,7 +90,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   it](RFC-0032-robot-abilities.md) (Accepted, 2026-11-28: all six questions as recommended;
   nothing built)
 - [RFC-0033 — Seams and standards: one register of the contracts between the lab's
-  parts](RFC-0033-seams-and-standards.md) (Proposed, 2026-12-02; the error table and the shared
-  names built on branch `seams`)
+  parts](RFC-0033-seams-and-standards.md) (Accepted, 2026-12-02: every gap to build now, the
+  questions as recommended; the error table and the shared names built on branch `seams`)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
