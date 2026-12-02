@@ -16,7 +16,7 @@ from pathlib import Path
 import simhost
 from labrunner import remote, robots
 from labrunner.navapi import NavRunner
-from runfile import installation, truthcopy
+from runfile import installation, scenefile, truthcopy
 
 failures = []
 
@@ -68,6 +68,12 @@ for cmd in ([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbo
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
     check(f"{cmd[2].rsplit('.', 1)[1]} on the command line: exit 1, one line naming the robot, no traceback",
           p.returncode == 1 and WHY in p.stderr and "Traceback" not in p.stderr, (p.returncode, p.stderr[-300:]))
+
+# the nxt kind's world for a real lab scene (RFC-0028 step 2): the scene's own file, nothing written, nothing started
+apartment = scenefile.load("apartment")
+check("the nxt host's world for the apartment (a runfile Scene) is its own scene.json, and nothing is written for it",
+      simhost.world(host, apartment, tmp / "world-out") == REPO / "scenes" / "apartment" / "scene.json" and not (tmp / "world-out").exists()
+      and not (tmp / "state").exists(), simhost.world(host, apartment))
 
 print("test_no_navigator", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

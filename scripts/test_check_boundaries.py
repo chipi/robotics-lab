@@ -164,6 +164,12 @@ got = run(lambda r: (project(r, "libs/runner", "labrunner", {"tests/t.py": "impo
                      project(r, "libs/simhost", "simhost", {})))
 check("a test fake that builds a host (a keyword, a dict key, an assignment) is not a read", got == [], got)
 
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"challenge.py": "def f(host):\n    return host.scene_dir\n",
+                                                             "tests/t.py": "def h(host):\n    return getattr(host, 'scene_dir')\n"}),
+                     project(r, "libs/simhost", "simhost", {"duckworld.py": "def w(host):\n    return host.scene_dir\n"})))
+check("must fail: reading .scene_dir (Pollen's scene folder: the duck's world writer is the one place) outside simhost fails; inside it passes",
+      len(got) == 2 and any("challenge.py:2" in g and "scene_dir" in g for g in got) and any("tests/t.py:2" in g for g in got), got)
+
 # a file that does not parse is a failure, not silence
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)

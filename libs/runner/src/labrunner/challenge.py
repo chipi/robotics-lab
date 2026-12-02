@@ -33,7 +33,7 @@ from labrunner.challenges import CHALLENGES, build
 from labrunner.judge import Judge
 from labrunner.remote import (Remote, add_clearance_arg, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg,
                               controller_setting, impairment_seed)
-from labrunner.scene import miniview_scene, mjcf
+from labrunner.scene import miniview_scene
 from labrunner.frames import compose, inverse
 from runfile import keys
 from runfile.catalog import default_data
@@ -62,7 +62,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     the runner reads the truth (its own sampler), judges, and writes the official run with the truth put in (runner.Remote,
     runfile.truthcopy). `start` and `goal`: a probe of one moment of a seed's run (challenges.build)."""
     scene = build(challenge, seed, start=start, goal=goal)
-    path = mjcf(scene, host.scenarios, host.scene_dir)
+    path = simhost.world(host, scene)
     sc = data / "scenes" / scene.id / "scene.json"
     sc.parent.mkdir(parents=True, exist_ok=True)
     sc.write_text(json.dumps(miniview_scene(scene), separators=(",", ":")))

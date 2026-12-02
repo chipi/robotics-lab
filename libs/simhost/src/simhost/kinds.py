@@ -1,6 +1,7 @@
-"""The host kinds: per kind, how its host file is read, how it is reset, whether and where it has a truth, what its truth reader
-is, and which sensor kinds it simulates. A table of functions; nothing more is generalised (docs/wip/NXT-D0.md §1: two kinds do
-not yet show what a base class would hold, and RFC-0028 writes the contract from what these two have in common)."""
+"""The host kinds: per kind, how its host file is read, what world file it writes for a lab scene, how it is reset, whether and where
+it has a truth, what its truth reader is, and which sensor kinds it simulates. A table of functions; nothing more is generalised
+(docs/wip/NXT-D0.md §1: two kinds do not yet show what a base class would hold, and RFC-0028 writes the contract from what these two
+have in common)."""
 
 from __future__ import annotations
 
@@ -9,13 +10,14 @@ from dataclasses import dataclass
 from typing import Callable
 
 from simhost import host as H
-from simhost import nxt, simulator
+from simhost import duckworld, nxt, simulator
 from simhost.truth import Body
 
 
 @dataclass(frozen=True)
 class Kind:
     parse: Callable          # (dict, source path) -> the kind's host
+    world: Callable          # (host, scene, out) -> the path reset takes: a lab scene's world file, written under `out` if the kind writes one
     reset: Callable          # (host, scene) -> None, when the simulator stands at the start (scene optional where it has a default)
     down: Callable           # (host, scene) -> None
     has_truth: Callable      # (host) -> bool: the host reads a truth (a real robot's host file has none)
@@ -34,10 +36,16 @@ def _nxt_address(host):
 
 
 KINDS = {
-    "pollen-duck-sim": Kind(H.parse_duck, simulator.reset, simulator.down, lambda host: host.truth_port is not None, _duck_address,
-                            lambda host: Body(_duck_address(host)), ("tof8x8", "camera")),
-    "nxt-kinematic-sim": Kind(H.parse_nxt, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, ("range",)),
+    "pollen-duck-sim": Kind(H.parse_duck, duckworld.world, simulator.reset, simulator.down, lambda host: host.truth_port is not None,
+                            _duck_address, lambda host: Body(_duck_address(host)), ("tof8x8", "camera")),
+    "nxt-kinematic-sim": Kind(H.parse_nxt, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, ("range",)),
 }
+
+
+def world(host, scene, out=None):
+    """The path the host's reset takes for a lab scene: the duck's scene.xml, written under `out` (default: the host's own scenarios
+    folder); the NXT's, the scene's own scene.json, nothing written. `scene` is read by shape (each kind says which, in its module)."""
+    return KINDS[host.kind].world(host, scene, out)
 
 
 def reset(host, *scene) -> None:

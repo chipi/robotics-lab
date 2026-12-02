@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from labrunner.scene import Scene, mjcf, slab, wall
+from labrunner.scene import Scene, slab, wall
 import simhost
 from labrunner import geometry
 
@@ -62,7 +62,7 @@ def scene(kind: str, h: float, trial: int) -> Scene:
 
 def trial(kind: str, h: float, k: int) -> dict:
     sc = scene(kind, h, k)
-    simhost.reset(simhost.load(), str(mjcf(sc, simhost.load().scenarios, simhost.load().scene_dir)))
+    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
     floors = [f for f in sc.floors if f.name != "threshold"]
 
     def floor_under(x: float) -> float:

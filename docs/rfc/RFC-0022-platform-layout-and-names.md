@@ -139,7 +139,7 @@ Reading the imports before moving anything changed four things in §3–§6:
 | --- | --- |
 | `challenge/runner.py` | `labrunner/remote.py` |
 | `challenge/run.py` (`duck-challenge`) | `labrunner/challenge.py` (`lab-challenge`) |
-| `challenge/judge.py`, `challenges.py`, `scene.py`, `sequence.py`, `explore.py`, `floor.py` | `labrunner/`; the scene writer's MuJoCo part (`mjcf`) stays in `labrunner/scene.py` for now: it takes the runner's `Scene`, and `simhost` (the standard library only) cannot import the runner. It moves to the kind when a second kind brings its own writer |
+| `challenge/judge.py`, `challenges.py`, `scene.py`, `sequence.py`, `explore.py`, `floor.py` | `labrunner/`; the scene writer's MuJoCo part (`mjcf`) stays in `labrunner/scene.py` for now: it takes the runner's `Scene`, and `simhost` (the standard library only) cannot import the runner. It moves to the kind when a second kind brings its own writer (done: `simhost/duckworld.py`, RFC-0028 step 2, which reads the scene by shape) |
 | `nav_runner.py` (`duck-nav-server`) | `labrunner/navapi.py` (`lab-nav-server`) |
 | `camera_server.py`, `nav/sim_camera.py` | `labrunner/camera.py`, `labrunner/sim_camera.py` |
 | `nav/evaluate.py` (`duck-eval`) | `labrunner/geometry.py` (the footprint and the layout) and `labrunner/evaluate.py` (`lab-eval`) |

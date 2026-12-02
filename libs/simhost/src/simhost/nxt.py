@@ -15,6 +15,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from simhost.host import NxtHost
 from simhost.simulator import command_of
@@ -73,6 +74,16 @@ def stop(host: NxtHost) -> None:
                 break
             time.sleep(0.1)
     pid_file.unlink(missing_ok=True)
+
+
+def world(host: NxtHost, scene, out=None) -> Path:
+    """The world nxt-web drives in is the scene's own scene.json: nothing is written, so `out` is not used. A scene with no file of
+    its own (one built in memory, as the duck's challenges are) is no world for this kind."""
+    path = getattr(scene, "path", None)
+    if path is None:
+        raise ValueError(f"the nxt kind's world is the scene's own scene.json, and {getattr(scene, 'id', scene)!r} has no file: "
+                         f"read one with runfile.scenefile")
+    return Path(path)
 
 
 def _command(host: NxtHost, scene) -> list:

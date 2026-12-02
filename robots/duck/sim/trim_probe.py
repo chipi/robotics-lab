@@ -23,7 +23,7 @@ import math
 import time
 import types
 
-from labrunner.scene import Scene, mjcf, slab, wall
+from labrunner.scene import Scene, slab, wall
 import simhost
 from labrunner import geometry
 
@@ -66,7 +66,7 @@ def unwrap(yaws: list) -> list:
 
 def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) -> dict:
     sc = scene(h, k)
-    simhost.reset(simhost.load(), str(mjcf(sc, simhost.load().scenarios, simhost.load().scene_dir)))
+    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
     nav = Navigator(**host_links(simhost.load()))
     truth = Body(simhost.truth_address(simhost.load()))
     try:
@@ -103,7 +103,7 @@ def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) ->
 
 def nav_trial(h: float, deadband: float, k: int, seconds: float, pace: bool = True) -> dict:
     sc = scene(h, k)
-    simhost.reset(simhost.load(), str(mjcf(sc, simhost.load().scenarios, simhost.load().scene_dir)))
+    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
     nav = Navigator(**host_links(simhost.load()))
     truth = Body(simhost.truth_address(simhost.load()))
     try:
