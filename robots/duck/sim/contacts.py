@@ -8,9 +8,9 @@ number (a circle of footprint.radius_m round the trunk) is a proximity alert, no
     /work/pollen/microduck_rl/.venv/bin/python robots/duck/sim/contacts.py <run dir> [...] [--json] [--key STAND] [--scene F]
         [--obstacles a,b,...]
 
-A run dir needs scene.xml and truth.jsonl; rows without `joints` (runs before 2026-12-02) are posed at --key's keyframe joints,
-and the output says so. --scene: the world for a run that has no scene.xml of its own (the scenario's file is rewritten by the
-seed's next run: only right after the run is it the same world).
+A run dir needs scene.xml and truth.jsonl; times are the run's clock, the rows' `t` (run_t). Rows without `joints` (runs before 2026-12-02)
+are posed at --key's keyframe joints, and the output says so. --scene: the world for a run that has no scene.xml of its own (the
+scenario's file is rewritten by the seed's next run: only right after the run is it the same world).
 
 Not covered: the truth is sampled at 20 Hz, so a touch shorter than 50 ms between two samples is missed; the backlash hinges
 (+-1 deg, not recorded) are at 0; the pose is the sample's, not integrated, so a contact is one the recorded pose has. The
@@ -91,6 +91,13 @@ def duck_verts(d, hull: list) -> np.ndarray:
     return np.concatenate([d.geom_xpos[g] + v @ d.geom_xmat[g].reshape(3, 3).T for g, v in hull])
 
 
+def run_t(row: dict, t0: int) -> float:
+    """A row's time on the run's clock, the sampler's (the judge's `proximity.t` and the simulator's `contact.first_t` are on it): the row's
+    own `t`. A log from before rows carried it (until 2026-12-02) has none: seconds since its first row, `t0` its wall_ns, which the
+    runner logged ~0.25 s after the sampler's start, so those times are that much early."""
+    return row["t"] if "t" in row else (row["wall_ns"] - t0) / 1e9
+
+
 def name(m, kind, i) -> str:
     return mujoco.mj_id2name(m, kind, i) or f"#{i}"
 
@@ -131,7 +138,7 @@ def check(run: Path, key: str | None, scene: Path | None, obstacles: set | None 
         d.qpos[3:7] = r["quat"]
         mujoco.mj_fwdPosition(m, d)
         out["posed"] += 1
-        t = round((r["wall_ns"] - t0) / 1e9, 2)
+        t = round(run_t(r, t0), 3)
         for c in d.contact[:d.ncon]:
             g1, g2 = int(c.geom1), int(c.geom2)
             if {g1, g2} & duck_set and {g1, g2} & obst_set and c.dist < 0:

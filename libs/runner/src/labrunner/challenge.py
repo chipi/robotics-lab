@@ -88,7 +88,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
 
         def watch(s: Sample) -> None:
             kept = source.poll(s) if source else []
-            truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time, joints=s.joints, touches=kept)
+            truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time, joints=s.joints, touches=kept, t=s.t)
             if sampler.samples % 40 == 1:
                 n = nav.truth_connections(simhost.truth_address(host))
                 if n is not None:

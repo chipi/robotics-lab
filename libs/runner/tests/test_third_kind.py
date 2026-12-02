@@ -222,6 +222,8 @@ try:
           [r["wall_ns"] for r in log] == [x.wall_ns for x in RecordingSampler.seen], (len(log), len(RecordingSampler.seen)))
     check("the judge was given the first sample too: its first time is the sampler's start", RecordingJudge.checked
           and RecordingJudge.checked[0] < 0.1, RecordingJudge.checked[:3])
+    check("every row carries the sample's run-relative t, the sampler's clock (the judge's and the contact's): the first is at the start",
+          all(r.get("t") == x.t for r, x in zip(log, RecordingSampler.seen)) and log[0].get("t", 1) < 0.1, [r.get("t") for r in log[:3]])
     check("the runner asked the kind for the world and the reset, with the world file the kind wrote",
           calls["world"] == [tmp / "worlds" / f"{scene.id}.world"] and calls["reset"] == [(str(calls["world"][0]),)], calls)
     check("the world as simulated is the kind's file, copied into the run", (run_out / "scene.xml").read_text() == f"world of {scene.id}: {len(scene.boxes)} boxes\n")

@@ -206,6 +206,14 @@ back = TruthLog.load(tmp / "touches.jsonl").samples
 check("the simulator's touches are written with their sample and read back; a sample with none has no field",
       back[0].get("touches") == [touch] and "touches" not in back[1], back)
 
+tlog = TruthLog(tmp / "clock.jsonl")
+tlog.add(1, [0, 0, 0], 0.1, [1, 0, 0, 0], t=0.0)
+tlog.add(2, [0, 0, 0], 0.1, [1, 0, 0, 0], t=0.05)
+tlog.add(3, [0, 0, 0], 0.1, [1, 0, 0, 0])
+back = TruthLog.load(tmp / "clock.jsonl").samples
+check("a sample's run-relative t (the sampler's clock) is written and read back; one given none has no field",
+      [b.get("t") for b in back] == [0.0, 0.05, None] and "t" not in back[2], back)
+
 # An evaluation through the split: a reset simulator and a new payload per goal, so one payload run per goal (its own times
 # from 0, its own map), copied one after the other into one official run (next_source).
 two = rows_of(2)

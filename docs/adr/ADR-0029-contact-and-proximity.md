@@ -8,7 +8,8 @@ also adjust terminology to use proximity alert and contact".
 first, obstacles by the scene's names, no verdict on a duck host without either (the advisor's
 review, the operator's go); 2026-12-02 accepted; 2026-12-02 the host kind says which source a host has,
 and `contact.step_s` records its time resolution (RFC-0028 step 3); 2026-12-02 the truth log and the
-judge run from the sampler's t=0 to the verdict, and no later (the referee's review).
+judge run from the sampler's t=0 to the verdict, and no later; every truth row carries `t`, the sampler's clock, and the
+checker's times are on it (the referee's review).
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
 trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
@@ -48,6 +49,9 @@ Pollen's venv: MuJoCo is in no repo venv.
       checker runs, so the checker reads the whole log and nothing is logged after the verdict).
       `contact.by: "simulator"`. A run with no floor touch at all (`floor_samples` 0: the duck
       always stands on something) has a dead op and no verdict.
+      Each row carries `t`, seconds on the sampler's clock, which is the clock of `proximity.t`,
+      `contact.first_t` and the checker's times (`repose` `first_t`, `gap_m` and `pairs` `t`); a log
+      from before rows had `t` is timed from its first row, which was logged about 0.25 s late.
    2. **MuJoCo's collision on the recorded pose**, after the run: the robot's checker
       (`contacts.py --obstacles <the scene's box names>`, the host's MuJoCo python) on
       `truth.jsonl` and `scene.xml`. `contact.by: "mujoco"`. With source 1 it still runs, for
