@@ -58,8 +58,6 @@ class Gate:
         self.c = controller
 
     def call(self, conn: _Conn, method: str, params: dict):
-        if not isinstance(params, dict):
-            raise ValueError("params must be an object")
         c = self.c
         if method == "hello":
             name = params.get("client")

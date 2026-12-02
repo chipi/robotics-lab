@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 from robotgate import LEASE_SECONDS, PROTOCOL, Gate, GateError, JsonlLog, load_names
+from runfile import jsonrpc
 
 TICK_S = 0.25
 RATE_SLACK = 0.25     # a state up to a quarter period early still counts as due: robotd's jitter never drops one
@@ -203,13 +204,9 @@ class _Client:
 
     def _handle(self, line: str) -> None:
         try:
-            req = json.loads(line)
-            method, rid = req["method"], req.get("id")
-            params = req.get("params") or {}
-            if not isinstance(params, dict):
-                raise ValueError("params must be an object")
-        except (json.JSONDecodeError, KeyError, ValueError, TypeError) as exc:
-            self.send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"bad request: {exc}"}})
+            method, rid, params = jsonrpc.read_request(line)
+        except jsonrpc.BadRequest as bad:
+            self.send(bad.reply)
             return
         if method == "hello":
             name = params.get("client")

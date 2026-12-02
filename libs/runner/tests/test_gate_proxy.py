@@ -225,6 +225,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a bad line is an error reply, and the connection stays", wait_for(lambda: any(n.get("error", {}).get("code") == -32700 for n in a.notes))
           and a.call("gate.who")["result"]["holder"] == "navigator")
 
+    # the lab's one error table (RFC-0033 section 3.2): -32600 for a line that is no request, the request's id echoed when it has one
+    a.sock.sendall(b'{"jsonrpc": "2.0", "id": 41, "params": {}}\n')
+    check("a request with no method is -32600 with the request's id", wait_for(lambda: 41 in a.replies)
+          and a.replies.pop(41)["error"]["code"] == -32600, a.replies)
+    upstream_states = robotd.methods().count("robot.state")
+    a.sock.sendall(b'{"jsonrpc": "2.0", "id": 42, "method": "robot.state", "params": [1]}\n')
+    check("params that are not an object are -32600 with the request's id, and nothing went upstream", wait_for(lambda: 42 in a.replies)
+          and a.replies.pop(42)["error"]["code"] == -32600 and robotd.methods().count("robot.state") == upstream_states, a.replies)
+    n_notes = len(a.notes)
+    a.sock.sendall(b"[1, 2]\n")
+    check("a line that is JSON but no object is -32600 with id null", wait_for(lambda: len(a.notes) > n_notes)
+          and a.notes[-1]["error"]["code"] == -32600 and a.notes[-1]["id"] is None, a.notes[-1:])
+    check("and the connection stays", a.call("gate.who")["result"]["holder"] == "navigator")
+
     # the subscribe stream
     sa = a.call("robot.subscribe", {"hz": 20})
     sb = b.call("robot.subscribe", {"hz": 10})

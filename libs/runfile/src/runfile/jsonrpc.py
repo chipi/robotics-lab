@@ -36,19 +36,40 @@ def error(rid, code: int, message: str, data=None) -> dict:
     return {"jsonrpc": "2.0", "id": rid, "error": err}
 
 
-def answer(line, call) -> dict:
-    """The reply to one request line: `call(method, params)` gives the result; what it raises becomes the error."""
+class BadRequest(Exception):
+    """A line that is no request; `reply` is the error to send for it (the table's -32700 or -32600, the id when it could be read)."""
+
+    def __init__(self, reply: dict):
+        super().__init__(reply["error"]["message"])
+        self.reply = reply
+
+
+def read_request(line):
+    """(method, id, params) of a request line, or a BadRequest holding the reply. A server that answers its own methods (the lease
+    proxy) reads its lines with this, so it speaks the table as `answer` does."""
     try:
         req = json.loads(line)
     except ValueError as exc:
-        return error(None, PARSE_ERROR, f"not JSON: {exc}")
+        raise BadRequest(error(None, PARSE_ERROR, f"not JSON: {exc}")) from None
     if not isinstance(req, dict):
-        return error(None, INVALID_REQUEST, "a request is a JSON object")
+        raise BadRequest(error(None, INVALID_REQUEST, "a request is a JSON object"))
     rid = req.get("id")
     if not isinstance(req.get("method"), str):
-        return error(rid, INVALID_REQUEST, "a request names its method")
+        raise BadRequest(error(rid, INVALID_REQUEST, "a request names its method"))
+    params = req.get("params") or {}
+    if not isinstance(params, dict):
+        raise BadRequest(error(rid, INVALID_REQUEST, "params must be an object"))
+    return req["method"], rid, params
+
+
+def answer(line, call) -> dict:
+    """The reply to one request line: `call(method, params)` gives the result; what it raises becomes the error."""
     try:
-        return result(rid, call(req["method"], req.get("params") or {}))
+        method, rid, params = read_request(line)
+    except BadRequest as bad:
+        return bad.reply
+    try:
+        return result(rid, call(method, params))
     except UnknownMethod as exc:
         return error(rid, METHOD_NOT_FOUND, str(exc))
     except Exception as exc:                                    # noqa: BLE001 - every error is the caller's answer

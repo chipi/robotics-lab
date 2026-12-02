@@ -42,6 +42,17 @@ noname = jsonrpc.answer(json.dumps({"id": 10, "params": {}}), call)
 check("a request without a method is -32600, the id echoed", noname["id"] == 10 and noname["error"]["code"] == -32600, noname)
 listed = jsonrpc.answer(b"[1, 2]", call)
 check("a request that is not an object is -32600 with id null", listed["id"] is None and listed["error"]["code"] == -32600, listed)
+bad_params = jsonrpc.answer(json.dumps({"id": 14, "method": "echo", "params": [1, 2]}), call)
+check("params that are not an object are -32600 (not an internal error), the id echoed", bad_params["id"] == 14
+      and bad_params["error"]["code"] == -32600 and "params" in bad_params["error"]["message"], bad_params)
+try:
+    jsonrpc.read_request(json.dumps({"id": 15, "params": {}}))
+    read = None
+except jsonrpc.BadRequest as e:
+    read = e.reply
+check("read_request is what answer reads a line with: a line that is no request is a BadRequest holding the reply to send",
+      read is not None and read["id"] == 15 and read["error"]["code"] == -32600
+      and jsonrpc.read_request(b'{"id": 16, "method": "echo", "params": {"a": 1}}') == ("echo", 16, {"a": 1}), read)
 no_params = jsonrpc.answer(json.dumps({"id": 11, "method": "echo"}), call)
 check("no params is an empty object", no_params["result"] == {}, no_params)
 refused = jsonrpc.error(12, jsonrpc.REFUSED, "held", {"gate": "held"})

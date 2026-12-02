@@ -121,7 +121,11 @@ try:
     bad = a.raw("{not json")
     check("a line that is not JSON is -32700 with id null, and the connection stays", bad["id"] is None and bad["error"]["code"] == -32700
           and a.call("gate.who").get("result", {}).get("holder") is None, bad)
-    check("a request with no method is -32600, the id echoed", a.raw(json.dumps({"id": 5, "params": {}}))["error"]["code"] == -32600)
+    noname = a.raw(json.dumps({"id": 5, "params": {}}))
+    check("a request with no method is -32600, the id echoed", noname["error"]["code"] == -32600 and noname["id"] == 5, noname)
+    listed = a.raw(json.dumps({"jsonrpc": "2.0", "id": 6, "method": "robot.state", "params": [1, 2]}))
+    check("params that are not an object are -32600 (invalid request), not -32603, the id echoed",
+          listed["id"] == 6 and listed["error"]["code"] == -32600 and "params" in listed["error"]["message"], listed)
     who = a.call("gate.who")["result"]
     check("gate.who is open and carries the protocol", who["holder"] is None and who["protocol"] == PROTOCOL and "lease_id" in who, who)
 
