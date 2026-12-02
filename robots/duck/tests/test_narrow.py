@@ -1,7 +1,7 @@
 """A goal's lethal ring (nav/run.py goal_ring, goal_rings, plan_narrowing): a goal's own clearance (a mission's
 conditions.clearance_m) in place of the profile's footprint.lethal_m, and with --nav-fix narrow the profile's
 footprint.narrow_lethal_m only when the goal's ring has no way. The recorded ch24-s7 refusal (tests/fixtures/door_ch24_s7.json):
-the memory's points 2-6 cm inside the doorway closed it at lethal 0.12 (docs/wip/LEARNING-ARC-PLAN.md, the ch24-s7 door; smaller
+the memory's points 2-6 cm inside the doorway closed it at lethal 0.12 (docs/wip/LEARNING-ARC-FINDINGS.md, the ch24-s7 door; smaller
 margins pass the doors, come close in clutter)."""
 
 import json

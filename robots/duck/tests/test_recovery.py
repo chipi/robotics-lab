@@ -262,7 +262,7 @@ check("choose: an arc the room forbids is the survey alone; the rest of the choi
       recovery.choose(1, 420, False, drop_left, arc_ok=False) == "creep" and recovery.choose(1, 240, False, drop_left, arc_ok=False) == "stand"
       and recovery.choose(1, 420, False, drop_left) == "arc")
 
-# --- a goal leg's recovery (Navigator.recover_refusals; docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read") ------------
+# --- a goal leg's recovery (Navigator.recover_refusals; docs/wip/LEARNING-ARC-FINDINGS.md, "No room to turn, read") ------------
 check("a refusal about the pose: no room to turn (with its numbers), a start boxed in, a start in a lethal cell",
       recovery.pose_refusal({"status": "refused", "why": "no room to turn (0.15 m to an obstacle, inf m to a drop)"})
       and recovery.pose_refusal({"status": "refused", "why": "start boxed in"})

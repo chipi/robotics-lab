@@ -1,5 +1,5 @@
 """Where do goal legs end "no room to turn", and what would have freed them? Desk only, from recorded challenge runs
-(docs/wip/LEARNING-ARC-PLAN.md, the sideways track's S4 input).
+(docs/wip/LEARNING-ARC-FINDINGS.md, the sideways track's S4 input).
 
     uv run python robots/duck/sim/probes/refusals.py <runs root> [<runs root> ...]
 

@@ -9,8 +9,8 @@ first, obstacles by the scene's names, no verdict on a duck host without either 
 review, the operator's go); 2026-12-02 accepted.
 **Date:** 2026-12-02
 **Context documents:** [ADR-0015](ADR-0015-scenario-runner.md) ("No contact list": truth is the
-trunk pose), [`docs/wip/LEARNING-ARC-PLAN.md`](../wip/LEARNING-ARC-PLAN.md) (smaller margins; the
-real-touch check), `libs/runner/CONTRACT.md` 1.9 (`conditions.clearance_m`)
+trunk pose), [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (smaller
+margins; the real-touch check), `libs/runner/CONTRACT.md` 1.9 (`conditions.clearance_m`)
 
 ## Context
 

@@ -331,7 +331,7 @@ class Learned:
         kick = self.pivot_min and abs(req[0]) < 1e-9 and abs(req[2]) >= self.pivot_min
         # `pivot`: the hold after the kick too (vx -0.06, 0.8 rad/s in the simulator): the follower turns on the spot with vx <= 0 and only
         # then. Without it the hold went to the model, whose forward command made the navigator refuse a turn it had granted: 9 of M2a's
-        # 13 "no room to turn" on avoidance_v2 (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read").
+        # 13 "no room to turn" on avoidance_v2 (docs/wip/LEARNING-ARC-FINDINGS.md, "No room to turn, read").
         hold = self.pivot and req[0] <= 0.0 and abs(req[2]) > 1e-9
         if kick or hold:
             # The residual's yaw limit (0.75) is under the walker's turn floor, so a model pivot never starts the duck; training's clip is on

@@ -49,7 +49,7 @@ REPLAN_S = 3.0
 PROGRESS_M = 0.10
 NO_PROGRESS_S = 15.0
 
-# The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-PLAN.md, the navigator's failures):
+# The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-FINDINGS.md, the navigator's failures):
 # stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
 # detour: a new route longer than the best so far counts progress from its own length (category B)
 # narrow: no way at the goal's lethal ring, a plan at the profile's footprint.narrow_lethal_m (a doorway the memory narrowed by a
@@ -1163,7 +1163,7 @@ class Navigator:
         explorer's rule, explore_run.recovered) costs a recovery at that pose (recover: a creep or an arc away, then a survey) and the
         leg is tried again in the time left, up to recovery.MAX_ATTEMPTS times; off, the leg ends at its first refusal, as before.
         Before it, the lab's goal legs had no recovery: 21 of the rules' and M2a's 36 avoidance_v2 failures ended at a refusal for no
-        room to turn (docs/wip/LEARNING-ARC-PLAN.md, "No room to turn, read").
+        room to turn (docs/wip/LEARNING-ARC-FINDINGS.md, "No room to turn, read").
         `clearance_m`: this goal's lethal ring in place of the profile's (goal_ring); one out of its bounds refuses the goal."""
         try:
             ring = goal_ring(self.fp, clearance_m)
