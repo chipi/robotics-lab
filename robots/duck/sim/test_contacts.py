@@ -12,7 +12,7 @@ from pathlib import Path
 import mujoco
 
 sys.path.insert(0, str(Path(__file__).parent))
-import contacts  # noqa: E402
+import contacts
 
 ROBOT = Path("/work/pollen/microduck_rl/src/mjlab_microduck/robot/microduck")
 failures = []

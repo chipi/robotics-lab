@@ -23,6 +23,8 @@ What the simulator gives, checked on 2026-11-16:
   (RFC-0021), ~40 s).
 - **Every world geom is seen.** The depth sensor casts `mj_ray` against all of them.
 - **No contact list.** The body server does not expose MuJoCo's contacts; truth is the trunk pose.
+  (Since 2026-12-02 the truth also records the joints, and contact is MuJoCo's collision on the
+  recorded pose: [ADR-0029](ADR-0029-contact-and-proximity.md).)
 
 ## Decision
 

@@ -28,7 +28,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from labrunner import explore, robots, sequence
+from labrunner import contact, explore, robots, sequence
 from labrunner.challenges import CHALLENGES, build
 from labrunner.judge import Judge
 from labrunner.remote import (Remote, add_clearance_arg, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg,
@@ -72,7 +72,8 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     shutil.copyfile(path, run_out / "scene.xml")       # the world as simulated: the scenario's file is rewritten by the seed's next run
     key = keys.make_key(robots.get().NAME, scene.id, name)
     simhost.reset(host, str(path))
-    judge = Judge(scene)
+    contact_cmd = contact.checker(host)
+    judge = Judge(scene, contact_by="mujoco" if contact_cmd else "circle")
     trail = explore.Trail(scene)
     truth_log = TruthLog(run_out / "truth.jsonl")
     nav = sampler = None
@@ -118,6 +119,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         if sampler.error:
             verdict = {**verdict, "pass": False, "failed": verdict["failed"] + [f"the truth sampler stopped: {sampler.error}"]}
         verdict = clocked(verdict, sampler.rtf_low())
+        verdict = contact.judged(verdict, contact_cmd, run_out) if contact_cmd else {**verdict, "contact": {"by": "circle"}}
         nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]))
     finally:
         if sampler is not None:

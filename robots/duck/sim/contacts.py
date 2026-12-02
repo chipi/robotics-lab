@@ -2,7 +2,7 @@
 server simulated) posed at every truth sample (trunk position and orientation, the 15 joint positions) and MuJoCo's collision
 run on it: a contact is a duck collision geom penetrating an obstacle (a world box whose top is above the floor); the gap is
 MuJoCo's distance from the duck's collision geoms to the nearest obstacle. The referee's own number (a circle of
-footprint.radius_m round the trunk) is a proximity alert, not a contact (docs/wip/LEARNING-ARC-PLAN.md, contact or proximity).
+footprint.radius_m round the trunk) is a proximity alert, not a contact (ADR-0029; labrunner.contact runs this after a run).
 
     /work/pollen/microduck_rl/.venv/bin/python robots/duck/sim/contacts.py <run dir> [...] [--json] [--key STAND] [--scene F]
 
@@ -15,7 +15,6 @@ Not covered: the truth is sampled at 20 Hz, so a touch shorter than 50 ms betwee
 
 import argparse
 import json
-import math
 import os
 import re
 import sys
@@ -28,6 +27,8 @@ from scipy.spatial import ConvexHull
 
 PROFILE = Path(__file__).resolve().parents[1] / "profile.json"
 NEAR_M = 0.30            # obstacles farther than this from the trunk are not measured (the gap is only wanted near one)
+REACH_M = 0.15           # a sample with the trunk farther than this from every obstacle is not posed: the body reaches 0.098 m
+                         # from the trunk at most (legs straight, Pollen's collision meshes, 2026-12-02)
 
 
 def world(scene_xml: Path) -> mujoco.MjModel:
@@ -50,12 +51,12 @@ def parts(m: mujoco.MjModel) -> tuple:
     return duck, obst
 
 
-def box_gap(m, d, verts: np.ndarray, og: int) -> float:
+def point_gap(verts: np.ndarray, pos: np.ndarray, rot: np.ndarray, half: np.ndarray) -> float:
     """The smallest signed distance from the duck's posed vertices to the box: negative inside it (by the depth). Vertices only:
     a box edge into a mesh face between vertices is not seen (the walls' edges are vertical, the meshes dense). Not
     mj_geomDistance: MuJoCo 3.10 answers 0.0 for a mesh and a box within distmax whatever the gap (2026-12-02, ch24-s2)."""
-    local = (verts - d.geom_xpos[og]) @ d.geom_xmat[og].reshape(3, 3)
-    q = np.abs(local) - m.geom_size[og]
+    local = (verts - pos) @ rot
+    q = np.abs(local) - half
     outside = np.linalg.norm(np.maximum(q, 0.0), axis=1)
     inside = np.minimum(q.max(axis=1), 0.0)
     return float((outside + inside).min())
@@ -94,11 +95,18 @@ def check(run: Path, key: str | None, scene: Path | None) -> dict:
     duck, obst = parts(m)
     duck_set, obst_set = set(duck), set(obst)
     hull = hulls(m, duck)
+    mujoco.mj_kinematics(m, d)                      # the world boxes' frames: fixed, read once
+    frames = {og: (d.geom_xpos[og].copy(), d.geom_xmat[og].reshape(3, 3).copy(), m.geom_size[og].copy()) for og in obst}
     rows = [json.loads(x) for x in (run / "truth.jsonl").read_text().splitlines() if x.strip()]
     t0 = rows[0]["wall_ns"] if rows else 0
-    out = {"run": str(run), "samples": len(rows), "joints": "recorded", "contacts": [], "gaps": {}}
+    out = {"run": str(run), "samples": len(rows), "posed": 0, "joints": "recorded", "contacts": [], "gaps": {}}
     posed_by_key = 0
     for r in rows:
+        x, y, _ = r["pose"]
+        trunk = np.array([[x, y, r["z"]]])
+        near = {og: point_gap(trunk, *frames[og]) for og in obst}
+        if not near or min(near.values()) > REACH_M:
+            continue
         if r.get("joints") is None:
             if keyq is None:
                 continue
@@ -108,10 +116,10 @@ def check(run: Path, key: str | None, scene: Path | None) -> dict:
             d.qpos[:] = m.qpos0
             for i, a in adr:
                 d.qpos[a] = r["joints"][i]
-        x, y, _ = r["pose"]
         d.qpos[0:3] = (x, y, r["z"])
         d.qpos[3:7] = r["quat"]
         mujoco.mj_fwdPosition(m, d)
+        out["posed"] += 1
         t = round((r["wall_ns"] - t0) / 1e9, 2)
         for c in d.contact[:d.ncon]:
             g1, g2 = int(c.geom1), int(c.geom2)
@@ -122,15 +130,14 @@ def check(run: Path, key: str | None, scene: Path | None) -> dict:
         verts = None
         for og in obst:
             o = name(m, mujoco.mjtObj.mjOBJ_GEOM, og)
-            ox, oy = m.geom_pos[og][:2]
-            if math.hypot(ox - x, oy - y) > NEAR_M + float(np.max(m.geom_size[og][:2])):
+            if near[og] > NEAR_M:
                 continue
             verts = duck_verts(d, hull) if verts is None else verts
-            gap = box_gap(m, d, verts, og)
+            gap = point_gap(verts, *frames[og])
             if o not in out["gaps"] or gap < out["gaps"][o]["gap_m"]:
                 out["gaps"][o] = {"gap_m": round(float(gap), 4), "t": t}
     if posed_by_key:
-        out["joints"] = f"{posed_by_key} of {len(rows)} samples posed at keyframe {key}, not recorded"
+        out["joints"] = f"not recorded: the {posed_by_key} samples near an obstacle posed at keyframe {key}"
     elif not any(r.get("joints") is not None for r in rows):
         out["joints"] = "none recorded: no samples checked (give --key)"
     return out
