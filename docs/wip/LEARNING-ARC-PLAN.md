@@ -493,6 +493,75 @@ touched is not examined yet: whether the obstacle was in the memory, and how far
 it, are the next read, from their records, before any change. Not a fix to ship: one ring for
 both a doorway and open clutter is the trade-off this measures, and 5 contacts in 46 fail runs too.
 
+### The narrow fallback (2026-12-02): refusals become stalls, not passes
+
+`run.py --nav-fix narrow` (68e236d, off by default): when no way exists at the profile's lethal ring
+(0.12), plan again at `footprint.narrow_lethal_m` 0.10; the tight pivot stays 0.15. The same 23
+scenes, off against on, interleaved, two repeats (`/work/microduck-nav-runs/r6/minilab-narrow`,
+`scratchpad/arm_tally.py`). Every run has a verdict.
+
+| | Off | On (fallback) |
+| --- | --- | --- |
+| Bottleneck under 0.155 m (6 scenes) | 4 of 12 | 4 of 12 |
+| Bottleneck 0.155 to 0.22 m (17 scenes) | 15 of 34 | 13 of 34 |
+| Total | 19 of 46 | 17 of 46 |
+| Refused / stalled | 15 / 10 | 8 / 19 |
+| Contacts (the circle) | 0 | 2 (ch24-s2, ch25-s3) |
+| ch24-s7 (the fixture door) | 0 of 2 | 0 of 2 |
+
+The fallback turns half the refusals into stalls ("15 s without getting closer"), and no more
+passes; ch24-s7 fails in both. Not a fix to ship. The smaller-margins arm above (33 of 46) also had
+the tight pivot at 0.13; the fallback changes only the ring, so the pivot may carry the gain. That is
+a hypothesis, not tested.
+
+My mistake, the first attempt at repeat 2: 42 runs crashed with `FormatError: unknown fields
+['narrow_lethal_m']`, because the lab read main's working-tree profile through main's registration
+while the code ran from the worktree. Fixed with a scratch installation pointing at the worktree's
+registration (`scratch/installation-wt.json`, `INSTALL=` in `minilab.sh`); the rerun had no
+FormatError. The table counts the rerun only.
+
+### Contact and proximity alert (2026-12-02, ADR-0029 Proposed)
+
+Until today "contact" was the footprint circle: the trunk centre within `radius_m` 0.083 of an
+obstacle's outline. That is a disc, not the duck, and the circle's "contact" was never a touch the
+physics saw. The referee now separates the two
+([ADR-0029](../adr/ADR-0029-contact-and-proximity.md), c150944):
+
+- **Contact**: MuJoCo's collision, a duck collision geom into an obstacle, at the recorded pose of a
+  truth sample (truth rows keep the 15 joint positions since 5fe7a08; a run dir keeps `scene.xml`).
+  It fails the run. `robots/duck/sim/contacts.py`, under Pollen's venv (MuJoCo is in no repo venv).
+- **Proximity alert**: the circle, recorded (`proximity`, `proximity_samples`) and failing nothing.
+- No check (the checker crashed, no joints recorded) is `pass: null`, `no_verdict: contact_unchecked`.
+  A host without a Pollen checkout (the NXT's) keeps the circle as the contact (`contact.by: circle`).
+
+Checks: `make test-contacts` (a wall 0.10 m ahead of the keyframe pose: no contact, gap 24.8 mm; at
+0.06 m: contact, `jaw_soft` 12.8 mm deep); a positive control moving a recorded pose 2 mm into a door
+gives 1.1 mm, 5 mm gives 3.9 mm. End to end on ch24-s2 with `--clearance 0.1`
+(`r6/e2e-contact/ch24-s2/run-20261202-130559`): pass, `contact.by` mujoco, checked, 0 contacts,
+gaps `door_s` 55.8 mm and `door_n` 59.1 mm, joints on 1262 of 1262 rows, rtf 1.0.
+
+**Every circle contact in the r6 labs, read again** (`scratchpad/old_contacts.sh`): 18 runs. Those
+runs recorded no joints, so the body is posed at a keyframe, read twice (STAND and INIT):
+
+| MuJoCo reading | Runs |
+| --- | --- |
+| Contact at both keyframes | 9 (deepest 0.7 to 7.6 mm; two at ch28's hidden box in contact for 4 s) |
+| No contact at either | 8 (ch24-s7 twice, ch25-s4 twice, ch28-s4, ch28-s5, ch24-s5 `door_n`, ch25-s3) |
+| Contact at INIT only | 1 (narrow on ch24-s2, `upper_leg_right` into `door_s`, 1.1 mm) |
+
+Of the smaller-margins arm's 5 contacts, 3 are MuJoCo contacts at both keyframes (ch25-s5 `dense1`,
+ch28-s1 and ch28-s7 the hidden box) and 2 are not (ch25-s4, ch28-s5). The base arm's one (ch24-s5,
+`door_n`) is not. The narrow arm's two are not at STAND, and ch24-s2 is at INIT: inconclusive.
+The parts that touch are legs (`upper_leg_*`, `ankle_left`) and, in ch28, the jaw. These old readings
+are approximations; a run recorded from today on is posed as it was.
+
+**Not covered**: the truth is sampled at 20 Hz, so a touch under 50 ms can fall between samples;
+the backlash hinges (about 1 degree) are posed at 0; the depth saturates near 4.6 mm when a pose is
+pushed 10 to 20 mm in (unexplained, so a depth over about 5 mm is a lower bound); `evaluate.py` and
+the explore runs still judge with the circle; the proximity alert's distance is the circle's
+`radius_m`, not yet placed where it helps planning (the operator's aim: as small a margin as avoids
+contacts, the alert where it can be planned and validated against).
+
 ## The gates
 
 ### In force
