@@ -13,6 +13,8 @@
         .../state?t=                                  the moment: belief, truth, distance, depth, signals, semantic map, last event
         .../events?kinds=                             what happened, when
         .../semantic?from=&to=                        the semantic map's snapshots and the camera's sightings, in the map frame (RFC-0016)
+        .../clearance                                 the truth's clearance to the nearest obstacle at every tick, with the alert ring and the radius,
+                                                      or {"available": false, "why"} (ADR-0030)
         .../presence                                  when each stream has data (the timeline's rows)
         .../live?since=                               Server-Sent Events, one per record, named by its kind, id = seq;
                                                       then `status`; resumes after `since` or Last-Event-ID
@@ -46,6 +48,7 @@ import re
 import shutil
 import threading
 import time
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -177,6 +180,44 @@ def semantic_window(sem: dict, t_from: float | None, t_to: float | None) -> dict
         hi = len(rows) if t_to is None else bisect.bisect_right(ts, t_to)
         return rows[lo:hi]
     return {"objects": cut(sem["objects"]), "sightings": cut(sem["sightings"])}
+
+
+def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
+    """The clearance route's answer for a run (`ts` and `truths`: its ticks' times and truth poses): the ground-truth clearance at every
+    tick with a truth (observatory.clearance.series), the ring the run alerted at (`alert_m`) and the robot's radius (`radius_m`), and
+    where each was read (`source`). The truth is the one `observatory clearance` reads: OBSERVATORY_LAYOUT, else the run's own challenge
+    scene file when it is the run's (anomalies.scene_layout). The ring is the one its proximity_alert events name (the runner records the
+    one it judged by), else the robot's profile file as it is now, which may be newer than the run's; the radius is the run record's
+    (`robot.radius`, what the detectors use), else the profile's. Without a layout, or a tick with a truth: {"available": false, "why"}."""
+    from observatory import anomalies, clearance
+
+    paths = [p for p in (env.get("LAYOUT") or "").split(os.pathsep) if p]
+    try:
+        layouts = [json.loads(Path(p).read_text()) for p in paths]
+        why = None
+        if not layouts:
+            paths, layouts, why = anomalies.scene_layout(data, run)
+        truth = anomalies.Truth.from_layouts(layouts) if layouts else None
+    except (OSError, ValueError) as e:
+        return {"available": False, "why": f"the layout: {e}"}
+    if truth is None:
+        return {"available": False, "why": why}
+    line = clearance.series(types.SimpleNamespace(t=ts, truth=truths), truth)
+    if not line["t"]:
+        return {"available": False, "why": line["why"]}
+    name = keys.split_key(run["key"])[0]
+    try:
+        fp = json.loads((robots.ROOT / name / "profile.json").read_text()).get("footprint") or {}
+    except (OSError, ValueError):
+        fp = {}
+    named = next(((e["anomaly"].get("values") or {}).get("alert_m") for e in run["events"]
+                  if (e.get("anomaly") or {}).get("anomaly") == "proximity_alert"), None)
+    pick = lambda *ways: next(((v, how) for v, how in ways if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0), (None, None))  # noqa: E731
+    alert, alert_from = pick((named, "the run's proximity_alert events"), (fp.get("alert_m"), f"robots/{name}/profile.json, as it is now"))
+    radius, radius_from = pick(((run.get("robot") or {}).get("radius"), "the run's record, robot.radius"),
+                               (fp.get("radius_m"), f"robots/{name}/profile.json, as it is now"))
+    return {"available": True, **line, "alert_m": alert, "radius_m": radius,
+            "source": {"layout": paths, "alert_m": alert_from, "radius_m": radius_from}}
 
 
 def presence(run: dict, frames: dict, sig: dict | None = None, raw: list | None = None, sem: dict | None = None) -> dict:
@@ -389,7 +430,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 raise HttpError(400, str(e)) from None
             what = parts[4] if len(parts) > 4 else ""
-            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "presence", "live"):
+            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "clearance", "presence", "live"):
                 raise HttpError(404, "not found")
             ld = cat.get(key)
             if ld is None:
@@ -554,6 +595,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with ld.data.changed:
                 sem = {k: list(v) for k, v in ld.data.sem.items()}
             return self._json(semantic_window(sem, t_from, t_to))
+        if what == "clearance":
+            if n == 0:
+                return self._json({"available": False, "why": "the run has no ticks yet"})
+            return self._json(clearance_line(cat.data, run, f["t"][:n], f["truth"][:n]))
         if n == 0 and run["samples"] == 0:
             raise HttpError(409, "the run has no ticks yet")
         frames = {k: (v[:n] if k in PER_TICK else list(v)) for k, v in f.items()}

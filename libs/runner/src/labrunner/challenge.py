@@ -83,6 +83,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         judge = Judge(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
+        judge.on_alert = lambda a: nav.anomaly(a["values"]["truth_t"], a)
 
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
@@ -125,8 +126,10 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         if sampler.error:
             verdict = {**verdict, "pass": False, "failed": verdict["failed"] + [f"the truth sampler stopped: {sampler.error}"]}
         verdict = clocked(verdict, sampler.rtf_low())
-        verdict = contact.by_source(verdict, source, run_out, obstacles)
-        nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]))
+        touches = []
+        verdict = contact.by_source(verdict, source, run_out, obstacles, touches)
+        nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]),
+                   **contact.replay(verdict, touches, nav.copy.run_time))
     finally:
         if sampler is not None:
             sampler.stop()

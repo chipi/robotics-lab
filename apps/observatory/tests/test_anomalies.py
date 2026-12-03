@@ -285,7 +285,25 @@ harness = {**robot_event("guardrail_broken", "critical", duration=0.0, margin=No
 h = [a for a in A.analyse(make(still(10, [1.0, 1.0, 0.0]), events=[(2.0, "anomaly", harness)]), None)["anomalies"] if a["anomaly"] == "guardrail_broken"]
 check("must fail: the harness's (the runner's truth guard, recorded by the navigator) is read too, keeping its source",
       [(a["source"], a["severity"], a["module"]) for a in h] == [("harness", "critical", "runner")], h)
-check("the robot's kinds are the RFC's vocabulary, each named once", len(set(A.ROBOT_KINDS)) == len(A.ROBOT_KINDS) == 22 and "robot_guard" in A.ROBOT_KINDS and "guardrail_unenforced" in A.ROBOT_KINDS and "rtf_low" in A.ROBOT_KINDS)
+check("the robot's kinds are the RFC's vocabulary, each named once", len(set(A.ROBOT_KINDS)) == len(A.ROBOT_KINDS) == 23 and "robot_guard" in A.ROBOT_KINDS and "guardrail_unenforced" in A.ROBOT_KINDS and "rtf_low" in A.ROBOT_KINDS)
+
+# the runner's own proximity alert (labrunner.judge: the trunk entering and leaving the alert ring), as the judge writes it into the run
+ALERT = {"anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor", "detector": "proximity_alert", "version": 1,
+         "summary": "0.118 m from wall_n, inside the 0.13 m alert", "margin": 0.012, "truth": [1.25, 2.5],
+         "values": {"phase": "enter", "obstacle": "wall_n", "clearance_m": 0.118, "alert_m": 0.13, "truth_t": 3.0}}
+OUT = {**ALERT, "severity": "info", "summary": "out of the alert; the tightest was 0.071 m from wall_n", "margin": 0.059,
+       "values": {**ALERT["values"], "phase": "exit", "clearance_m": 0.14, "min_clearance_m": 0.071, "truth_t": 4.0}}
+pa = make(still(30, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", ALERT), (4.1, "anomaly", OUT)])
+got = [a for a in A.analyse(pa, None)["anomalies"] if a["anomaly"] == "proximity_alert"]
+check("the runner's proximity alerts are read from the run as records of the harness: enter then exit, with the truth place and the margin",
+      [(a["source"], a["module"], a["severity"], a["t"], a["margin"], a["where"].get("truth"), a["values"]["phase"]) for a in got]
+      == [("harness", "runner", "minor", 3.1, 0.012, [1.25, 2.5], "enter"), ("harness", "runner", "info", 4.1, 0.059, [1.25, 2.5], "exit")], got)
+check("... `--detector proximity_alert` asks for them, and another detector does not bring them",
+      len(A.analyse(pa, None, ["proximity_alert"])["anomalies"]) == 2
+      and not [a for a in A.analyse(pa, None, ["stuck"])["anomalies"] if a["anomaly"] == "proximity_alert"])
+check("must fail: a proximity alert that does not say it is the harness's or the robot's is not read",
+      not [a for a in A.analyse(make(still(30, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", {**ALERT, "source": "analysis"})]), None)["anomalies"]
+           if a["anomaly"] == "proximity_alert"])
 
 
 # ---- fixtures: slices of real recordings -----------------------------------------------------------------------------

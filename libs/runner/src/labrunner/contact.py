@@ -51,14 +51,17 @@ def touch_said(first: dict, deep: dict) -> str:
     return f"contact at {first['t']} s: {one(first)} deep; deepest {one(deep)} at {deep['t']} s"
 
 
-def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: int, step_s: float) -> dict:
+def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: int, step_s: float, listed: list | None = None) -> dict:
     """The verdict by the simulator's touches: each {t (run seconds), sample_t (the truth sample that took it), part, other,
     depth_m, steps}; those into an obstacle fail it. floor_samples: the samples with a foot on a floor; none at all means the
-    op answered but reported nothing (the duck always stands on something), so no verdict. step_s: the source's, recorded."""
+    op answered but reported nothing (the duck always stands on something), so no verdict. step_s: the source's, recorded.
+    `listed`: filled with the touches into an obstacle as {t, part, obstacle, depth_m} for the replay (`replay`); the verdict is the same."""
     if not floor_samples:
         return unchecked(verdict, "the simulator reported no floor touch in the whole run: its touches op is not live", by="simulator",
                          step_s=step_s)
     hits = [x for x in touches if x["other"] in obstacles]
+    if listed is not None:
+        listed.extend({"t": x["t"], "part": x["part"], "obstacle": x["other"], "depth_m": x["depth_m"]} for x in hits)
     contact = {"by": "simulator", "step_s": step_s, "checked": True, "contact_samples": len({x["sample_t"] for x in hits}),
                "floor_samples": floor_samples}
     if not hits:
@@ -70,10 +73,10 @@ def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: in
     return {**failed(verdict, why), "contact": contact}
 
 
-def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s: float | None = None) -> dict:
+def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s: float | None = None, listed: list | None = None) -> dict:
     """The checker's reading put in. decide: a contact fails the run ("contact at T s", as the judge's invariants read) and a
     failed check leaves it without a verdict; else (the simulator's touches decided) it is recorded as `contact.repose`. step_s: the
-    source's, recorded when the checker decides."""
+    source's, recorded when the checker decides. `listed`: as in from_touches, filled with its contacts when it decides."""
     try:
         p = subprocess.run([*cmd, str(run_out), "--json"], capture_output=True, text=True, timeout=TIMEOUT_S)
         if p.returncode:
@@ -95,6 +98,8 @@ def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s:
                        deepest_m=deep["depth_m"], deepest_t=deep["t"], obstacle=deep["obstacle"], part=deep["part"])
     if not decide:
         return {**verdict, "contact": {**verdict["contact"], "repose": reading}}
+    if listed is not None:
+        listed.extend({k: e[k] for k in ("t", "part", "obstacle", "depth_m")} for e in c)
     contact = {"by": "mujoco", **({} if step_s is None else {"step_s": step_s}), **reading}
     if not c:
         return {**verdict, "contact": contact}
@@ -102,16 +107,44 @@ def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s:
     return {**failed(verdict, why), "contact": contact}
 
 
-def by_source(verdict: dict, source, run_out: Path, obstacles: set) -> dict:
+def by_source(verdict: dict, source, run_out: Path, obstacles: set, listed: list | None = None) -> dict:
     """The run's verdict with its contact judged from the host kind's source (simhost.contacts; None: the host has none). The source
-    says what it is (`by`) and its resolution (`step_s`), and the result's `contact` records both."""
+    says what it is (`by`) and its resolution (`step_s`), and the result's `contact` records both. `listed`: the touches that decided it, for `replay`."""
     if source is None:
         return unchecked(verdict, "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)", by="none")
     if source.by == "simulator":
-        verdict = from_touches(verdict, source.touches, obstacles, source.floor_samples, source.step_s)
+        verdict = from_touches(verdict, source.touches, obstacles, source.floor_samples, source.step_s, listed)
         return judged(verdict, source.command, run_out, decide=False) if source.command else verdict
     if source.by == "mujoco":
-        return judged(verdict, source.command, run_out, step_s=source.step_s)
+        return judged(verdict, source.command, run_out, step_s=source.step_s, listed=listed)
     if source.by == "circle":
         return {**verdict, "contact": {"by": "circle", "step_s": source.step_s}}
     raise ValueError(f"a contact source named {source.by!r}: simulator, mujoco or circle")
+
+
+ONSET_GAP_S = 0.5        # a part's touch of an obstacle this long after its last one is a new touching episode
+LISTED_MAX = 40          # the onsets a run's replay lists; a part dragged along a wall for a minute has hundreds
+
+
+def replay(verdict: dict, listed: list, to_run=None, gap_s: float = ONSET_GAP_S, limit: int = LISTED_MAX) -> dict:
+    """What the replay reads of the run's contact, as fields of the `judged` event's raw (the result.json is not changed by it). Checked
+    (contact.checked): `contacts`, the first touch of each touching episode of a part against an obstacle (`limit` of them, the rest
+    counted in `contacts_omitted`) and the run's deepest touch (`deepest`: true) when it is not one of them, each {t, truth_t, part,
+    obstacle, depth_m, by, ...}: `truth_t` is the sampler's clock, as contact.first_t is; `t` is `to_run` of it, the replay's. Not checked: no
+    list, which would read as no contact, but `contacts_checked` false and why."""
+    c = verdict.get("contact") or {}
+    if not c.get("checked"):
+        return {"contacts_checked": False, "contacts_by": c.get("by"),
+                "contacts_why": c.get("why") or "judged by the footprint circle, which has no body to list a touch of"}
+    last, onsets = {}, []
+    for x in sorted(listed, key=lambda x: x["t"]):
+        k = (x["part"], x["obstacle"])
+        if k not in last or x["t"] - last[k] > gap_s:
+            onsets.append(x)
+        last[k] = x["t"]
+    deep = max(listed, key=lambda x: x["depth_m"], default=None)
+    kept = onsets[:limit] + ([deep] if deep is not None and not any(deep is x for x in onsets[:limit]) else [])
+    out = [{"t": None if to_run is None else to_run(x["t"]), "truth_t": x["t"], "part": x["part"], "obstacle": x["obstacle"],
+            "depth_m": x["depth_m"], "by": c["by"], **({"deepest": True} if x is deep else {})} for x in sorted(kept, key=lambda x: x["t"])]
+    return {"contacts_checked": True, "contacts_by": c["by"], "contacts": out,
+            **({"contacts_omitted": len(onsets) - limit} if len(onsets) > limit else {})}

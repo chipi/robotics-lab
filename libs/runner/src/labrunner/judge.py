@@ -7,6 +7,9 @@ Contact and proximity (ADR-0029): the trunk's centre within the profile's footpr
 obstacle's outline is a proximity alert, recorded and failing nothing, when the run's contact is judged by MuJoCo's collision on the
 recorded pose (`contact_by` "mujoco", labrunner.contact); where nothing can judge it so (`contact_by` "circle": the NXT, a real robot,
 the phase 1 evaluation) the circle of footprint.radius_m is the contact, as before: the alert's distance is never the contact's.
+
+Each entry into and exit from the alert ring is also handed to `on_alert` as an anomaly record (source `harness`, detector
+`proximity_alert`) for the run's replay; it changes no verdict and no field of the result.
 """
 
 import math
@@ -42,6 +45,8 @@ class Judge:
         self.lowest = math.inf
         self.proximity = None     # the first proximity alert (within alert_m): {"t", "obstacle", "clearance_m"}
         self.proximity_samples = 0
+        self.on_alert = None      # called with an anomaly record (ALERT, below) each time the trunk enters the alert ring and each time it leaves
+        self._ring = None         # while inside: {"tightest": (clearance, obstacle)}
 
     def check(self, t: float, truth: tuple, z: float) -> dict | None:
         """One truth sample; the first invariant it breaks (and only the run's first), else None."""
@@ -55,10 +60,13 @@ class Judge:
         z -= self.scene.floor_top(p)      # above the floor it is on (a flight down, a step up)
         self.lowest = min(self.lowest, z)
         close = bool(self.obs) and near[0] < self.footprint
-        if bool(self.obs) and near[0] < self.alert_m:
+        inside = bool(self.obs) and near[0] < self.alert_m
+        if inside:
             self.proximity_samples += 1
             if self.proximity is None:
                 self.proximity = {"t": round(t, 3), "obstacle": near[1], "clearance_m": round(near[0], 3)}
+        if self.obs:
+            self._track_ring(t, p, near, inside)
         x0, x1, y0, y1 = self.bounds
         m = self.bounds_margin
         if z < self.fallen_z:
@@ -75,6 +83,32 @@ class Judge:
             return None
         self.broken = {"t": round(t, 3), "rule": why[0], "why": why[1]}
         return self.broken
+
+    def _track_ring(self, t: float, p: tuple, near: tuple, inside: bool) -> None:
+        """The proximity alert as it happens (an anomaly of the harness, RFC-0019, for the replay): one record when the trunk's centre comes
+        within alert_m of an outline and one when it is out again, the episode's tightest clearance in the second. A run that ends inside
+        has the first only: the run's end is not the trunk leaving."""
+        if inside and self._ring is None:
+            self._ring = {"tightest": near}
+            self._alert("enter", t, p, near)
+        elif inside:
+            self._ring["tightest"] = min(self._ring["tightest"], near)
+        elif self._ring is not None:
+            self._alert("exit", t, p, near, self._ring["tightest"])
+            self._ring = None
+
+    def _alert(self, phase: str, t: float, p: tuple, near: tuple, tightest: tuple | None = None) -> None:
+        if self.on_alert is None:
+            return
+        low = tightest or near
+        values = {"phase": phase, "obstacle": low[1], "clearance_m": round(near[0], 4), "alert_m": self.alert_m, "truth_t": round(t, 3)}
+        if tightest:
+            values["min_clearance_m"] = round(low[0], 4)
+        said = (f"{near[0]:.3f} m from {near[1]}, inside the {self.alert_m:g} m alert" if phase == "enter"
+                else f"out of the alert; the tightest was {low[0]:.3f} m from {low[1]}")
+        self.on_alert({"anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor" if phase == "enter" else "info",
+                       "detector": "proximity_alert", "version": 1, "summary": said, "values": values,
+                       "margin": round(self.alert_m - low[0], 4), "truth": [round(p[0], 3), round(p[1], 3)]})
 
     def verdict(self, out: dict, truth_end: tuple) -> dict:
         """PASS when no invariant broke and the outcome is the right one: `reach` — the navigator said reached and truth is

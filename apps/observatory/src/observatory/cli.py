@@ -272,23 +272,12 @@ def _truth_layouts(args, run) -> tuple:
     """(paths, layouts, why): --layout or OBSERVATORY_LAYOUT; else, for a scene the runner built (kind `challenge`) whose file in the
     data folder is the one the run recorded (`judge_scene`), its boxes as a layout: what the simulator ran. `why` says why a scene
     file was not used."""
+    from observatory import anomalies
+
     paths, layouts = _layouts(args)
     if layouts:
         return paths, layouts, None
-    sid = str(run.run.get("scene") or "")
-    if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
-        return [], [], f"the run's scene {sid!r} is not a scene id"
-    path = Path(args.data) / "scenes" / sid / "scene.json"
-    try:
-        raw = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return [], [], f"no scene file {path}"
-    if raw.get("kind") != "challenge":
-        return [], [], f"{path} is a {raw.get('kind')!r} scene, not one the runner built: name the simulator's layout"
-    changed = scenefile.changed_since(run.run.get("judge_scene"), path)
-    if changed is not False:
-        return [], [], f"{path} " + ("has changed since the run" if changed else "is not known to be the run's (it recorded no checksum)")
-    return [str(path)], [scenefile.layout_from_boxes(raw)], None
+    return anomalies.scene_layout(args.data, run.run)
 
 
 def cmd_anomalies(args) -> None:

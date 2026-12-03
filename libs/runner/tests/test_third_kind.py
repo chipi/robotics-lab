@@ -97,6 +97,9 @@ class Copy:
     def stats(self):
         return {"ticks": 0}
 
+    def run_time(self, sampler_t):
+        return None
+
 
 from labrunner import remote  # noqa: E402
 

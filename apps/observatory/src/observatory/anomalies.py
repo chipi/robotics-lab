@@ -11,11 +11,14 @@ needs, and whether it is on the default track. A detector earns the default trac
 """
 
 import bisect
+import json
 import math
 import re
 import statistics
 from collections import deque
+from pathlib import Path
 
+from runfile import scenefile
 from runfile.se2 import compose, inverse
 from runfile.store import build
 
@@ -255,6 +258,26 @@ class Run:
             if tr:
                 w["truth"] = [round(tr[0], 3), round(tr[1], 3)]
         return w
+
+
+def scene_layout(data, run: dict) -> tuple:
+    """(paths, layouts, why) of the truth a run reads from its own scene: for a scene the runner built (kind `challenge`) whose file in the
+    data folder is the one the run recorded (`judge_scene`), its boxes as a layout, what the simulator ran. `why` says why a scene file
+    was not used. `run` is the run's record."""
+    sid = str(run.get("scene") or "")
+    if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
+        return [], [], f"the run's scene {sid!r} is not a scene id"
+    path = Path(data) / "scenes" / sid / "scene.json"
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return [], [], f"no scene file {path}"
+    if raw.get("kind") != "challenge":
+        return [], [], f"{path} is a {raw.get('kind')!r} scene, not one the runner built: name the simulator's layout"
+    changed = scenefile.changed_since(run.get("judge_scene"), path)
+    if changed is not False:
+        return [], [], f"{path} " + ("has changed since the run" if changed else "is not known to be the run's (it recorded no checksum)")
+    return [str(path)], [scenefile.layout_from_boxes(raw)], None
 
 
 def _wrap(a: float) -> float:
@@ -635,10 +658,11 @@ DETECTORS = {d.id: d for d in (
 # The kinds the navigator tags (the format's vocabulary, RFC-0019 section 3.1; no robot code is imported): `--detector` takes them too.
 # guardrail_broken is recorded by the navigator for the harness (the runner's truth guard, `goal.break`): source "harness"; so is
 # guardrail_unenforced (a guardrail the runner had no truth to check, `goal.start`'s `not_enforced`), and rtf_low (the simulator ran under real time, `goal.anomaly`).
+# proximity_alert is the runner's own, written by the judge into the run as the trunk enters and leaves the alert ring (labrunner.judge, ADR-0029): source "harness".
 TAGGED_SOURCES = ("robot", "harness")
 ROBOT_KINDS = ("fix_jump_held", "mapd_lost", "reloc_refused", "stuck", "frames_parted", "refusal_burst", "room_disagrees", "head_off_walk",
                "refused_unexplained", "camera_failed", "thread_failed", "stop_latched", "lease_lost", "joint_overload", "joint_tracking",
-               "motor_hot", "loop_slow", "robot_unhealthy", "guardrail_broken", "guardrail_unenforced", "rtf_low", "robot_guard")
+               "motor_hot", "loop_slow", "robot_unhealthy", "guardrail_broken", "guardrail_unenforced", "rtf_low", "robot_guard", "proximity_alert")
 
 
 def robot_records(run: Run) -> list:

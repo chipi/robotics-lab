@@ -9,6 +9,7 @@ epoch the payload's writer could not (adapters/duck.py writes it from the first 
     copy = TruthCopy(payload_run_dir, official_run_dir, key, log.nearest)
     while running: copy.pump()           # live: the Observatory follows the official run, truth about a poll late
     copy.add(copy.last_t, "event", {...})  # the runner's own records (the verdict)
+    copy.add_ahead(copy.run_time(sample_t), "event", {...})   # one at the time of a truth sample, which the copy may not have reached
     copy.finish("passed")
 
 A tick with no sample within `max_gap_ns` keeps no truth and is counted (`unpaired`): the Observatory draws a tick with no
@@ -17,6 +18,7 @@ truth as it does on a real robot. The payload's own `end` is not copied (its wri
 
 import bisect
 import json
+import math
 import uuid
 from pathlib import Path
 
@@ -92,6 +94,8 @@ class TruthCopy:
         self.offset = 0.0            # added to the current source's times (0 for the first source)
         self._seg_next = 0           # the official run's segments are numbered as they are written, across sources
         self._held = None            # a segment with no goal, written only if the run goes on in the same source or ends
+        self._ahead = []             # the runner's records at a time the copy has not reached yet: (t, kind, payload), in time order
+        self.sampler_to_run = None   # the run's time less the sampler's, from the last tick paired with a sample that has a `t` (s)
         self.sources = 1
 
     @property
@@ -134,6 +138,7 @@ class TruthCopy:
                 self.src_end = p
                 continue
             t += self.offset
+            self._flush_ahead(t)
             if self._held is not None:   # a segment with no goal that was not the run's last: written as it came
                 self._segment(*self._held)
                 self._held = None
@@ -164,6 +169,8 @@ class TruthCopy:
             return
         self.paired += 1
         self.max_gap_seen_ns = max(self.max_gap_seen_ns, abs(s["wall_ns"] - wall))
+        if s.get("t") is not None:
+            self.sampler_to_run = t - (s["t"] + (wall - s["wall_ns"]) / 1e9)
         p["truth"] = list(s["pose"])
         if s.get("z") is not None and s.get("quat") is not None:
             p["truth_3d"] = {"z": s["z"], "quat": list(s["quat"])}
@@ -176,6 +183,23 @@ class TruthCopy:
         """The runner's own record (an invariant, the verdict), at `t` or the run's last time if that is later."""
         self.rec.add(max(t, self.rec.last_t), kind, payload)
 
+    def run_time(self, sampler_t: float) -> float | None:
+        """The run's time of a moment on the sampler's clock (a truth sample's `t`, which the judge and the contact source time by): the
+        two clocks start apart, by about 0.1 s in the records, and run at one rate. None before a tick has been paired with a timed sample."""
+        return None if self.sampler_to_run is None else sampler_t + self.sampler_to_run
+
+    def add_ahead(self, t: float, kind: str, payload: dict) -> None:
+        """The runner's record at run time `t`, which may be later than the last record copied: it is held until the copy passes `t`, so the
+        file stays in time order (a record written ahead of a tick still to be copied would make that tick go back, and the reader drops it)."""
+        if t <= self.rec.last_t and not self._ahead:
+            self.add(t, kind, payload)
+        else:
+            self._ahead.append((max(t, self._ahead[-1][0] if self._ahead else t), kind, payload))
+
+    def _flush_ahead(self, t: float) -> None:
+        while self._ahead and self._ahead[0][0] <= t:
+            self.add(*self._ahead.pop(0))
+
     def finish(self, verdict: str | None = None) -> Path:
         """What the payload wrote last, then the end (the runner's verdict, else the payload's), then the run compacted."""
         self.pump()
@@ -184,6 +208,7 @@ class TruthCopy:
         if self._held is not None:       # the last source's own last segment: the run's last, kept
             self._segment(*self._held)
             self._held = None
+        self._flush_ahead(math.inf)
         end = dict(self.src_end or {"verdict": "ended"})
         if verdict is not None:
             end["verdict"] = verdict

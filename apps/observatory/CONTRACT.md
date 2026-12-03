@@ -117,6 +117,33 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
   robot's eye (RFC-0013: where the sensor was), `derived` and `t_src` are for a replay (a reader with
   `keep_raw`), not for the pages.
 
+  **The runner's own events** (a challenge run, `labrunner.challenge`; no format change:
+  events, as the navigator's):
+  - `anomaly` with `raw.source` `harness`, `module` `runner`, `detector` and `anomaly`
+    `proximity_alert`, `version` 1: the ground-truth trunk centre entering and leaving the alert
+    ring (`footprint.alert_m`, ADR-0029) round an obstacle's outline, written live at the run's time
+    of the truth sample (a record is held until the copy of the payload's run passes its time, so
+    the file stays in time order). The record is RFC-0019's, so the alarms lane and the jump read it
+    as any anomaly: `severity` `minor` entering and `info` leaving, `summary`, `margin` (the ring
+    less the clearance, or less the episode's tightest when leaving), `truth` `[x, y]` (the world
+    frame), and `values` `{phase: "enter" | "exit", obstacle, clearance_m, alert_m, truth_t}`; at
+    `exit` also `min_clearance_m` and the `obstacle` it was tightest to. It has no `where.belief`
+    (the runner does not ask the payload where it thinks it is while it samples), so the map draws
+    its ring at `truth` in the world frame and no diamond. `truth_t` is the sampler's clock, the one
+    `result.json`'s `proximity.t` and `contact.first_t` are on, which starts about 0.1 s after the
+    run's. A run that ends inside the ring has its `enter` and no `exit`. `observatory anomalies`
+    reads them with the robot's own (`--detector proximity_alert`).
+  - `judged`, at the end, with the contact the run was judged by in `raw`: `contacts_checked`
+    (bool), `contacts_by` (`simulator`, `mujoco`, `circle`, `none`); when checked, `contacts`,
+    `[{t, truth_t, part, obstacle, depth_m, by}]`: the first touch of each touching episode of a
+    part against an obstacle (a touch within 0.5 s of the part's last one is the same episode), at most
+    40, and the run's deepest touch (`deepest: true`) when it is not one of them, `t` the run's time
+    (null while no tick was paired with a timed truth sample), `truth_t` the sampler's;
+    `contacts_omitted` counts the onsets over 40. An empty list is a run checked with no touch. When
+    not checked (a dead touches op, a failed checker, a host with no source, the footprint circle),
+    no list: `contacts_checked` false and `contacts_why`. `raw` of an event other than `anomaly` is
+    read with `keep_raw` only (`mcapio.read(..., keep_raw=True)`).
+
   `raw` holds every source field a message has no field of its own for; non-finite numbers in it are
   the strings
   `"inf"`, `"-inf"`, `"nan"`. A tick is read only when its last message has arrived.
@@ -161,6 +188,7 @@ are final until the file changes (size, mtime, inode). A restart opens only runs
 | `.../state?t=` | belief, truth, distance, depth returns, the last event at t (a `room` event is not one: it is in `semantic`), and for a run with a semantic map its `semantic` (below) |
 | `.../semantic?from=&to=` | the semantic map (ADR-0019): `{"objects": [{t, objects, changes}], "sightings": [{t, pose, hfov_deg, range_m, seen}]}`, the records with a time in the window (both optional; 400 for `from` after `to`), whole map snapshots and camera sightings, parts as lists, objects in the robot's map frame; `{"objects": [], "sightings": []}` for a run with neither |
 | `.../events?kinds=` | what happened, when |
+| `.../clearance` | the ground truth's clearance to the nearest obstacle at every tick with a truth, columnar (below): `{"available": true, "t": [s], "clearance_m": [m], "obstacle": [index], "obstacles": [names], "alert_m", "radius_m", "source": {"layout": [paths], "alert_m", "radius_m"}}`, or `{"available": false, "why"}` (no layout the run is known to have been judged in, no truth, no ticks yet); 409 for a broken run, 404 for a run that does not exist |
 | `.../presence` | per stream, the spans or times it has data |
 | `.../live?since=SEQ` | Server-Sent Events, below |
 | `GET /api/v1/robots` | the robots with a description (`robots/<robot>/robot.urdf` under `OBSERVATORY_ROBOTS`, default the repository's `robots/`): `[{"name", "label", "description": true, "links", "joints", "meshes", "meshes_missing", "simulator", "backend"}]` (RFC-0011 §3.4; the rest from `robot.json`) |

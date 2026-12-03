@@ -329,6 +329,15 @@ class Remote:
             if self.copy.rec is not None:
                 self.copy.add(self.copy.last_t, "event", event(ev, f"{ev} {text}".strip(), **row))
 
+    def anomaly(self, sampler_t: float, record: dict) -> None:
+        """The runner's anomaly (source `harness`, RFC-0019: the record is the event's raw) in the official run, at the run's time of the truth
+        sample `sampler_t` is the clock of; at the last record's time while no tick has been paired with a sample to give the clocks' offset."""
+        text = f"anomaly {record['anomaly']} ({record['severity']}): {record['summary']}"
+        with self._lock:
+            if self.copy.rec is not None:
+                t = self.copy.run_time(sampler_t)
+                self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event("anomaly", text, **record))
+
     def localise(self) -> tuple | None:
         try:
             return tuple(self.call("localise")["pose"])

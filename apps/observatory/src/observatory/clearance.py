@@ -13,7 +13,8 @@ the combined term, smaller than the two percentiles added when the errors do not
 The map frame is anchored to the truth at the run's first paired tick (and at each new epoch), so the localization error is the
 drift since then plus the localizer's error, as in every earlier belief-against-truth figure of the lab.
 
-    res = clearance.measure(anomalies.Run(records), anomalies.Truth.from_layouts([layout]))"""
+    res = clearance.measure(anomalies.Run(records), anomalies.Truth.from_layouts([layout]))
+    line = clearance.series(run, truth)           # the clearance at every tick, for a lane"""
 
 from __future__ import annotations
 
@@ -114,6 +115,25 @@ def measure(run, truth, near_m: float = NEAR_M, keep: bool = False) -> dict:
            "near": {"n": len(near), "within_m": near_m, **{f"{k}_p95_m": r4(_p95(v)) for k, v in samples.items()}}}
     if keep:
         out["samples"] = samples
+    return out
+
+
+def series(run, truth) -> dict:
+    """The ground-truth clearance at every tick that has a truth, as `measure` takes it at the tightest point: {t, clearance_m, obstacle}
+    as columns, `obstacle` an index into `obstacles` (the layout's solid geoms by name, in its order) of the one nearest the truth there.
+    A run with no truth or a layout with no obstacle has empty columns and says why."""
+    names = [g["name"] for g in truth.obstacles]
+    out = {"t": [], "clearance_m": [], "obstacle": [], "obstacles": names}
+    if not names or not any(run.truth):
+        out["why"] = "no obstacle in the layout" if not names else "no truth"
+        return out
+    at = {n: k for k, n in reversed(list(enumerate(names)))}
+    for i, tr in enumerate(run.truth):
+        if tr:
+            c, name = truth.clearance(tr[0], tr[1])
+            out["t"].append(round(run.t[i], 3))
+            out["clearance_m"].append(round(c, 4))
+            out["obstacle"].append(at[name])
     return out
 
 
