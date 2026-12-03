@@ -324,6 +324,7 @@ export function buildRun(run, fr, world) {
   };
   const L = { group: new THREE.Group(), obj: {}, pick: {} };
   const add = (id, o) => { L.obj[id] = o; L.group.add(o); return o; };
+  L.absent = new Set();       // the objects with nothing to draw at the playhead (update says which), hidden whatever their switch says
 
   const posG = new Grow(Float32Array, 3), trkG = new Grow(Float32Array, 3), maskG = new Grow(Uint8Array, 1);
   const bTrack = add('belief.track', new ThickLine(C.belief, 2)), bRobot = add('belief.pose', robotMesh(r, h, C.belief));
@@ -331,12 +332,16 @@ export function buildRun(run, fr, world) {
   bRobot.traverse((o) => { o.userData.pick = () => ({ kind: 'robot', index: 0 }); });
   Object.defineProperty(L, 'pose', { get: () => posG.a });
 
-  let tTrack, tRobot, rel = null, tpG = null, trG = null;
+  let tTrack, tRobot, rel = null, tpG = null, trG = null, tkG = null;
   if (world) {
-    tpG = new Grow(Float32Array, 3); trG = new Grow(Float32Array, 3);
+    tpG = new Grow(Float32Array, 3); trG = new Grow(Float32Array, 3); tkG = new Grow(Uint8Array, 1);
     tTrack = add('truth.track', new ThickLine(C.truth, 2)); tRobot = add('truth.pose', robotMesh(r, h, C.truth)); tRobot.position.z = 0.02;
     tRobot.traverse((o) => { o.userData.pick = () => ({ kind: 'robot', index: 1 }); });
     Object.defineProperty(L, 'tpose', { get: () => tpG.a });
+    // the made segments of the truth's track in its draw range (for this repository's tests): an unmade one is all index 0
+    L.truthTrackMade = () => { const g = tTrack.geometry, a = g.index.array, k0 = g.drawRange.start / 6, n = g.drawRange.count / 6, out = [];
+      for (let k = k0; k < k0 + n; k++) if (a[k * 6 + 1] > 0) out.push(k);
+      return out; };
     rel = add('rel.belief_truth', lineObj(new Float32Array(6), C.rel));
   }
 
@@ -505,8 +510,8 @@ export function buildRun(run, fr, world) {
     }
     if (!ringObj) return;
     const s = alerts.reduce((m, q) => (q.from <= t && (q.to == null ? t <= run.t1 : t < q.to) ? q : m), null), c = tpG.a;
-    ringObj.visible = !!s;
-    if (!s) { L.alertRing = noRing(); return; }
+    ringObj.visible = !!s && !!tkG.a[i];
+    if (!ringObj.visible) { L.alertRing = noRing(); return; }
     ringObj.position.set(c[i * 3], c[i * 3 + 1], 0.03); ringObj.scale.set(s.r, s.r, 1);
     L.alertRing = { visible: true, r: ringObj.scale.x, centre: [c[i * 3], c[i * 3 + 1]], from: s.from, to: s.to ?? run.t1 };
   };
@@ -593,24 +598,24 @@ export function buildRun(run, fr, world) {
 
   const extendTicks = (a, b) => {
     posG.need(b); trkG.need(b); maskG.need(b + 1);
-    if (world) { tpG.need(b); trG.need(b); }
-    let lastTruth = (world && fr.truth.slice(a, b).find(Boolean)) || [0, 0, 0];     // a tick without truth wears the last one
+    if (world) { tpG.need(b); trG.need(b); tkG.need(b); }
     for (let i = a; i < b; i++) {
       const [x, y, yaw] = fr.belief[i], [wx, wy, ey] = tf(fr.t[i])(x, y);
       posG.a.set([wx, wy, yaw + ey], i * 3);
       trkG.a.set([wx, wy, 0.01], i * 3);
       maskG.a[i] = 1;
-      if (world) {
-        lastTruth = fr.truth[i] || lastTruth;
-        tpG.a.set(lastTruth, i * 3);
-        trG.a.set([lastTruth[0], lastTruth[1], 0.01], i * 3);
+      // a tick without a truth has none drawn: no marker, no error line, no ring, a gap in the track (the Moment panel says "none" for it too)
+      if (world && fr.truth[i]) {
+        tkG.a[i] = 1;
+        tpG.a.set(fr.truth[i], i * 3);
+        trG.a.set([fr.truth[i][0], fr.truth[i][1], 0.01], i * 3);
       }
     }
     // a track's segment k joins ticks k and k+1: made now if both are loaded (the ones beside the new ticks are)
     for (let k = Math.max(a - 1, 0); k < b; k++) {
       if (!(maskG.a[k] && maskG.a[k + 1])) continue;
       bTrack.seg(trkG.a, k);
-      if (world) tTrack.seg(trG.a, k);
+      if (world && tkG.a[k] && tkG.a[k + 1]) tTrack.seg(trG.a, k);
     }
     bTrack.flush();
     if (world) tTrack.flush();
@@ -717,12 +722,16 @@ export function buildRun(run, fr, world) {
     };
     bTrack.range(...trackRange('belief.track')); bTrack.setWidth(size('belief.track'));
     if (world) {
-      tRobot.position.set(tpose[i * 3], tpose[i * 3 + 1], 0.02);
-      tRobot.rotation.z = tpose[i * 3 + 2];
+      const known = !!tkG.a[i];
+      for (const id of ['truth.pose', 'rel.belief_truth']) L.absent[known ? 'delete' : 'add'](id);
+      if (known) {
+        tRobot.position.set(tpose[i * 3], tpose[i * 3 + 1], 0.02);
+        tRobot.rotation.z = tpose[i * 3 + 2];
+        const a = rel.geometry.attributes.position;
+        a.array.set([pose[i * 3], pose[i * 3 + 1], 0.05, tpose[i * 3], tpose[i * 3 + 1], 0.05]);
+        a.needsUpdate = true;
+      }
       tTrack.range(...trackRange('truth.track')); tTrack.setWidth(size('truth.track'));
-      const a = rel.geometry.attributes.position;
-      a.array.set([pose[i * 3], pose[i * 3 + 1], 0.05, tpose[i * 3], tpose[i * 3 + 1], 0.05]);
-      a.needsUpdate = true;
     }
     for (const [k, id] of DEPTH_KINDS) {
       const { mode, n: w } = cfg(id);

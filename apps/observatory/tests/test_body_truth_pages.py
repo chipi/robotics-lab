@@ -54,6 +54,15 @@ def ticks(truth):
     return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0] if truth else None, cmd=[0.3, 0.0], depth=[]) for k in range(30)]
 
 
+# the same, with no truth before tick 5 and none at ticks 15 to 19: a simulator that stopped answering for a while
+GAP = set(range(5)) | set(range(15, 20))
+
+
+def gappy():
+    return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=None if k in GAP else [0.1 * k, 0.0, 0.0], cmd=[0.3, 0.0], depth=[])
+            for k in range(30)]
+
+
 PROBLEMS = [alert(1.3, "enter", ALERT_A, [0.3, 0.0]), alert(1.9, "exit", ALERT_A, [0.9, 0.0]), alert(3.0, "enter", ALERT_B, [2.0, 0.0], "door")]
 END = (3.95, "end", {"verdict": "timeout"})
 # (the moment, the ring's radius there): an enter, inside, just before the exit; an enter, inside, and the last tick of an enter with no exit
@@ -75,6 +84,8 @@ with tempfile.TemporaryDirectory() as tmp:
     head = [(0.0, "epoch", {"map_to_world": EPOCH})]
     make_run(data, "arm/room/truth2d", sorted([*head, *ticks(True), *PROBLEMS, END], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
     make_run(data, "arm/room/notruth", sorted([*head, *ticks(False), END], key=lambda r: r[0]), started_at_ns=1_700_000_000 * 10**9)
+    make_run(data, "arm/room/gaps", sorted([*head, *gappy(), alert(2.4, "enter", ALERT_A, [1.4, 0.0]), alert(2.9, "exit", ALERT_A, [1.4, 0.0]), END],
+                                           key=lambda r: r[0]), started_at_ns=1_600_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -147,6 +158,35 @@ with tempfile.TemporaryDirectory() as tmp:
                   close(s["body"][:2], belief) and abs(s["body"][2] - STAND_Z) < 1e-3 and s["ghost"]["visible"] is False and s["ring"]["visible"] is False,
                   (s["body"], belief, s["ghost"]["visible"], s["ring"]))
         check("... and no console error", not nt.logs, nt.logs)
+
+        # ---- a run whose truth is missing at the start and for a while in the middle: nothing real is drawn where it is not known ------------
+        gp = open_page(b, "gaps")
+        gp.evaluate("window.miniview.setOverlay('trail', true)")
+        drawn = lambda: gp.evaluate(f"(() => {{ const b = {A}.bodies(); return [b.truthShown, b.errorLineShown, b.truthTrackMade, b.trail]; }})()")  # noqa: E731
+        for t, known in ((1.2, False), (1.7, True), (2.6, False), (3.3, True)):
+            k = round((t - 1.0) / 0.1)
+            s = seen(gp, t)
+            shown, line, _, _ = drawn()
+            want = [0.1 * k, 0.0] if known else world(0.1 * k, 0.0)
+            check(f"must fail: truth {'known' if known else 'not known'} at t={t}: the truth's marker and the error line are {'drawn' if known else 'not drawn'}, "
+                  f"the body stands at the {'truth' if known else 'belief'}", shown is known and line is known and close(s["body"][:2], want), (shown, line, s["body"], want))
+        s = seen(gp, 2.6)
+        check("must fail: inside an alert at a tick with no truth (2.6 s), no ring is drawn round a truth that is not known", s["ring"]["visible"] is False, s["ring"])
+        s = seen(gp, 3.9)
+        made = drawn()[2]
+        check("must fail: the truth's track has no segment that reaches a tick without a truth (ticks 0 to 5 and 14 to 20 are not joined)",
+              bool(made) and not set(made) & (set(range(5)) | set(range(14, 20))), made)
+        for t, first in ((2.4, 0.5), (3.3, 2.0)):
+            seen(gp, t)
+            tr = drawn()[3]
+            check(f"must fail: the trail at t={t} starts at the first tick of the truth's stretch (x = {first}), not across the gap",
+                  tr["visible"] and tr["first"] is not None and abs(tr["first"][0] - first) < 1e-4, tr)
+        sel = lambda t: (seen(gp, t), call(gp, "window.miniview.select({kind: 'robot', index: 1})"), gp.evaluate("window.miniview.state().selection"))[2]  # noqa: E731
+        known, unknown = sel(1.7), sel(2.6)
+        call(gp, "window.miniview.select(null)")
+        check("must fail: the truth robot can be selected where the truth is known (1.7 s), and is nothing where it is not (2.6 s)",
+              (known or {}).get("stream") == "truth.pose" and unknown is None, (known, unknown))
+        check("... and no console error", not gp.logs, gp.logs)
         b.close()
     httpd.shutdown()
 

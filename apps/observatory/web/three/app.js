@@ -144,7 +144,8 @@ function placeTrail() {
   const atTruth = bodyAtTruth(), P = atTruth ? RW.tpose : R().pose, i = M.i;
   const key = atTruth ? 'truth' : 'belief';
   if (trailFor !== key) { trail.setColors({ head: C[key], fadeTo: stg.tokens.bg }); trailFor = key; }
-  const [a] = fr.ranges.find(([x, y]) => x <= i && i < y) ?? [i];
+  let [a] = fr.ranges.find(([x, y]) => x <= i && i < y) ?? [i];
+  if (atTruth) for (let k = i; k >= a; k--) if (!fr.truth[k]) { a = k + 1; break; }     // the truth's trail starts after the last tick without one
   const pts = [];
   for (let k = Math.max(a, i - TRAIL_MAX + 1); k <= i; k++) pts.push([P[k * 3], P[k * 3 + 1], TRAIL_Z]);
   trail.set(pts);
@@ -197,7 +198,7 @@ function placeCams() {
     views.place('eye', { pos: e.pos, forward: a.forward, up: a.up });
   }
   // the robot where the truth had it, else where it believed it was (in the world frame), as the Robot layer stands it
-  const i = M.i, P = RW.tpose && fr.truth[i] ? RW.tpose : RW.pose, x = P[i * 3], y = P[i * 3 + 1], yaw = P[i * 3 + 2], c = Math.cos(yaw), s = Math.sin(yaw);
+  const i = M.i, P = truthAt(i) ? RW.tpose : RW.pose, x = P[i * 3], y = P[i * 3 + 1], yaw = P[i * 3 + 2], c = Math.cos(yaw), s = Math.sin(yaw);
   views.place('chase', { pos: [x - 0.9 * c, y - 0.9 * s, 0.55], target: [x + 0.35 * c, y + 0.35 * s, 0.08] });
 }
 
@@ -225,7 +226,7 @@ function applyVis() {
   for (const [Rn, on] of [[RW, w], [RM, !w]]) {
     if (!Rn) continue;
     Rn.group.visible = on;
-    for (const [id, o] of Object.entries(Rn.obj)) o.visible = S.shown(id);
+    for (const [id, o] of Object.entries(Rn.obj)) o.visible = S.shown(id) && !Rn.absent.has(id);
   }
 }
 
@@ -236,7 +237,7 @@ function describe(sel) {
   let o;
   if (sel.kind === 'robot') {
     const tr = sel.index === 1;
-    if (tr && M.frame === 'map') return null;
+    if (tr && (M.frame === 'map' || !fr.truth?.[i])) return null;      // the truth is not drawn in the map frame, nor at a tick without one
     const P = tr ? RW.tpose : Rn.pose;
     if (!P) return null;
     o = { stream: tr ? 'truth.pose' : 'belief.pose', detail: `${tr ? 'truth' : 'belief'} robot`, p: [P[i * 3], P[i * 3 + 1]], height: run.robot.height, tick: i, yaw: P[i * 3 + 2], frame: tr ? 'world' : M.frame };
@@ -525,6 +526,7 @@ const adapter = {
         headColour: n ? hex(new THREE.Color(...g.attributes.color.array.slice((n - 1) * 3, n * 3))) : null, layer: trail.object.layers.mask },
       inspector: { open: !inspPanel.hidden, rows: inspPanel.querySelectorAll('.insp-row').length, focused: inspHost.contains(document.activeElement), selected: insp?.selected() ?? null },
       truthPose: RW?.tpose ? [...RW.tpose.slice(M.i * 3, M.i * 3 + 3)] : null, beliefPose: RW ? [...RW.pose.slice(M.i * 3, M.i * 3 + 3)] : null,
+      truthShown: RW?.obj['truth.pose']?.visible ?? null, errorLineShown: RW?.obj['rel.belief_truth']?.visible ?? null, truthTrackMade: RW?.truthTrackMade?.() ?? null,
     };
   },
   // the Robot layer as drawn: shown, where its root is, how many parts (for this repository's tests)
