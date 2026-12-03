@@ -631,8 +631,27 @@ check("challenge 27: 4-5 posts along the way on alternate sides, each across the
       all(len(ps) == sc.notes["posts"] and 4 <= len(ps) <= 5 and all(a.cy * b.cy < 0 for a, b in zip(ps, ps[1:]))
           and all(a.cx < b.cx for a, b in zip(ps, ps[1:])) and all(abs(p.cy) < p.hy for p in ps) for ps, sc in zip(posts, c27))
       and {len(ps) for ps in posts} == {4, 5}, [len(ps) for ps in posts])
+def _door(sc):
+    s, n = (next(b for b in sc.boxes if b.name == k) for k in ("door_s", "door_n"))
+    return round((n.cy - n.hx) - (s.cy + s.hx), 4)       # a wall along y: its length is hx, turned by its yaw
+
+
+gap_runs = {g: [chmod.draw("24", s, gap_m=g)[0] for s in range(1, 13)] for g in (0.40, 0.58)}      # unmoved: the door along y
+check("challenge 24 with its gap set (the calibration sweep, ADR-0030): the doorway wall leaves that gap, notes and id say so",
+      all(abs(_door(sc) - g) < 1e-3 and sc.notes["gap_m"] == g and sc.notes["gap_set"] is True and sc.id == f"ch24-s{s}-gap{round(g * 1000)}"
+          for g, scs in gap_runs.items() for s, sc in enumerate(scs, 1)), [(sc.id, _door(sc)) for sc in gap_runs[0.40][:2]])
+check("challenge 24 with its gap set: a path at the footprint in every seed",
+      all(chmod.reachable(sc.boxes, sc.goal) for scs in gap_runs.values() for sc in scs))
+check("challenge 24 without a gap set: the scene and its id are the seed's own", build("24", 3, gap_m=None) == build("24", 3))
+for bad in (("2", 0.5), ("24", 0.0), ("24", 1.2)):
+    try:
+        build(bad[0], 1, gap_m=bad[1])
+        check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", False)
+    except ValueError:
+        check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", True)
+
 c28 = V2["28"]
-hid = [next(b for b in sc.boxes if b.name == "hidden") for sc in c28]
+hid =[next(b for b in sc.boxes if b.name == "hidden") for sc in c28]
 check("challenge 28: one box at least 0.2 m behind the doorway wall, 7 bodies, the gap in DOOR_BEHIND_GAP_M",
       all(len(sc.boxes) == 7 and h.cx - h.hx >= sc.notes["door_x_m"] + 0.2 - 1e-3 and
           chmod.DOOR_BEHIND_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.DOOR_BEHIND_GAP_M[1] + 1e-3 for sc, h in zip(c28, hid)))

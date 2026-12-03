@@ -57,11 +57,11 @@ def floats(n: int):
 def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, payload: list | None = None,
         start: tuple | None = None, goal: tuple | None = None, depth_impairment: int | None = None,
         local_controller: dict | None = None, recover_refusals: bool = False, nav_fixes: tuple = (),
-        clearance_m: float | None = None) -> dict:
+        clearance_m: float | None = None, gap_m: float | None = None) -> dict:
     """One challenge run, the navigator as a payload process (RFC-0021 §3): it gets the robot's sockets and nothing else;
     the runner reads the truth (its own sampler), judges, and writes the official run with the truth put in (runner.Remote,
     runfile.truthcopy). `start` and `goal`: a probe of one moment of a seed's run (challenges.build)."""
-    scene = build(challenge, seed, start=start, goal=goal)
+    scene = build(challenge, seed, start=start, goal=goal, gap_m=gap_m)
     path = simhost.world(host, scene)
     sc = data / "scenes" / scene.id / "scene.json"
     sc.parent.mkdir(parents=True, exist_ok=True)
@@ -172,6 +172,8 @@ def main() -> None:
     ap.add_argument("--start", type=floats(3), help="x,y,yaw: a probe starts the duck here, named in the seed's world as a run of it "
                     "shows it (ticks, truth); every run then uses --seed itself")
     ap.add_argument("--goal", type=floats(2), help="x,y in the seed's world: a probe goes to this one goal (mode go), whatever the challenge")
+    ap.add_argument("--gap-m", type=float, help="set the doorway's gap in metres, every run (a calibration sweep, ADR-0030; challenge 24 "
+                    "only); the scene id gets -gap<mm>")
     add_impairment_arg(ap)
     add_controller_args(ap)
     add_recover_arg(ap)
@@ -196,7 +198,7 @@ def main() -> None:
             row = one(host, args.challenge, args.seed + (0 if probe else i), args.miniview_data, args.out,
                       shlex.split(args.payload) if args.payload else None, start=args.start, goal=args.goal,
                       depth_impairment=impairment_seed(args.depth_impairment, i, probe), local_controller=local_controller,
-                      recover_refusals=args.recover_refusals, nav_fixes=args.nav_fix, clearance_m=args.clearance)
+                      recover_refusals=args.recover_refusals, nav_fixes=args.nav_fix, clearance_m=args.clearance, gap_m=args.gap_m)
             rows.append(row)
             keys = ("scene", "run", "pass", "failed", "status", "error_m", "min_clearance_m", "min_drop_m")
             more = ("reached", "belief_error_m", "heading_error_deg", "coverage", "end", "entered", "no_verdict")      # challenges 21-23

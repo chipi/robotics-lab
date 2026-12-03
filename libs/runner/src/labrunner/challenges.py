@@ -538,12 +538,15 @@ def _drawn(cid: str, seed: int, tries: int, draw):
     raise RuntimeError(f"challenge {cid}, seed {seed}: no scene with a path in {tries} draws")
 
 
-def narrow_doorway(seed: int, rng: random.Random) -> Scene:
+def narrow_doorway(seed: int, rng: random.Random, gap_m: float | None = None) -> Scene:
     """A narrow doorway with the approach off-axis (challenge 24): a wall across a 3 m room 1.0-1.3 m ahead with a gap of
     NARROW_GAP_M (the duck is 0.166 m across), its middle 0.7-1.0 m to one side of the start's line, so the doorway is outside
-    the sensor's view from the start and must be found, and the goal beyond it. Challenge 2's gaps are 0.42-0.8 m, on the axis."""
+    the sensor's view from the start and must be found, and the goal beyond it. Challenge 2's gaps are 0.42-0.8 m, on the axis.
+    `gap_m` sets the gap for the calibration sweep (ADR-0030); the drawn one is still taken from the seed, so the rest of the
+    draw is the seed's."""
     def draw():
         gap, x, side = rng.uniform(*NARROW_GAP_M), rng.uniform(1.0, 1.3), rng.choice((-1, 1))
+        gap = gap if gap_m is None else gap_m
         door = side * rng.uniform(0.7, 1.0)
         gx = x + rng.uniform(0.9, 1.2)
         goal = (round(gx, 3), round(max(-1.0, min(1.0, door + rng.uniform(-0.3, 0.3))), 3))
@@ -551,6 +554,10 @@ def narrow_doorway(seed: int, rng: random.Random) -> Scene:
                                                                wall("door_n", x, door + gap / 2, x, 1.5)]
         return boxes, goal, (gap, door, x, gx)
     boxes, goal, (gap, door, x, gx) = _drawn("24", seed, 50, draw)
+    if gap_m is not None:
+        return Scene(f"ch24-s{seed}-gap{round(gap_m * 1000)}", f"Doorway {gap * 100:.0f} cm (set), off-axis", boxes,
+                     [slab("floor", -0.6, gx + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
+                     notes={"gap_m": gap_m, "gap_set": True, "door_y_m": round(door, 3), "door_x_m": round(x, 3)})
     return Scene(f"ch24-s{seed}", f"Narrow doorway {gap * 100:.0f} cm, off-axis", boxes, [slab("floor", -0.6, gx + 0.6, -1.5, 1.5)],
                  goal, "reach", 90.0, notes={"gap_m": round(gap, 3), "door_y_m": round(door, 3), "door_x_m": round(x, 3)})
 
@@ -654,20 +661,32 @@ CHALLENGES = {"1": corridor, "2": doorway, "3": corner_in_doorway, "4": box_in_o
               "24": narrow_doorway, "25": dense_boxes, "26": chair_cluster, "27": slalom, "28": box_behind_door}
 
 
-def draw(challenge: str, seed: int) -> tuple:
+GAP_SETTABLE = ("24",)      # the challenges whose gap a calibration sweep may set (ADR-0030)
+GAP_SET_M = (0.10, 1.0)     # a set gap: wider than nothing, and its doorway still inside challenge 24's 3 m room
+
+
+def draw(challenge: str, seed: int, gap_m: float | None = None) -> tuple:
     """The challenge's scene for this seed in the seed's world (not yet moved), and the start's jitter (x, y, yaw) in it."""
     rng = random.Random(f"{challenge}-{seed}")
-    scene = CHALLENGES[challenge](seed, rng)
+    if gap_m is None:
+        scene = CHALLENGES[challenge](seed, rng)
+    elif challenge not in GAP_SETTABLE:
+        raise ValueError(f"challenge {challenge}: its gap cannot be set (only challenges {', '.join(GAP_SETTABLE)})")
+    elif not GAP_SET_M[0] <= gap_m <= GAP_SET_M[1]:
+        raise ValueError(f"a set gap of {gap_m} m is outside {GAP_SET_M[0]} to {GAP_SET_M[1]} m")
+    else:
+        scene = CHALLENGES[challenge](seed, rng, gap_m=gap_m)
     d, a = START_JITTER
     return scene, (rng.uniform(-d, d), rng.uniform(-d, d), rng.uniform(-a, a))
 
 
-def build(challenge: str, seed: int, start: tuple | None = None, goal: tuple | None = None) -> Scene:
+def build(challenge: str, seed: int, start: tuple | None = None, goal: tuple | None = None, gap_m: float | None = None) -> Scene:
     """The challenge's scene for this seed, as the duck meets it: drawn, then moved by the start's jitter.
 
     A probe of one moment of a run: `start` (x, y, yaw) and `goal` (x, y) are named in the seed's world, as that run's ticks and
-    truth show it; the duck starts at `start` and the run goes to `goal` alone (mode go), whatever the challenge's mode."""
-    scene, jitter = draw(challenge, seed)
+    truth show it; the duck starts at `start` and the run goes to `goal` alone (mode go), whatever the challenge's mode.
+    `gap_m`: the doorway's gap set, for the calibration sweep (GAP_SETTABLE)."""
+    scene, jitter = draw(challenge, seed, gap_m)
     if goal is not None:
         scene = replace(scene, goal=tuple(round(v, 4) for v in compose(jitter, (goal[0], goal[1], 0.0))[:2]), mode="go", right="reach",
                         goals=())
