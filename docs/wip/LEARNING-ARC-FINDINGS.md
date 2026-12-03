@@ -713,6 +713,104 @@ own pose (`Navigator._hold`). `--nav-fix sweep-guard`: each walking or arcing ti
 point it closes on stops the duck and replans (event `sweep_guard`). Tests replay the recorded
 frames and ticks only.
 
+### The contact mini lab stopped; main against the baseline commit; what refuses at the doors (2026-12-02/03)
+
+**The contact mini lab (control, stand, both; 3 contact scenes and 5 guard scenes) was stopped after
+15 of 72 runs were judged (rep 1, 5 scenes x 3 arms; a 16th was cut mid-run).** The fix arms had 0
+contacts in the 4 runs on ch3-s2 and ch24-s3, the sweep guard fired in none of the 15, and the
+control arm passed 1 of 5. It was stopped because its control arm passed less than baseline A had,
+and not resumed: contacts were 1 of 21 failures in the A/B below, so 9 runs per arm on the 3 contact
+scenes could not show the fixes work, and their recorded-data tests already cover the contacts they
+were built for. The fixes stay behind `--nav-fix`, off.
+
+**Main (3e13da0) against baseline A's commit (2b79322), control, interleaved, 6 scenes x 3 reps: 9
+of 18 for base, 6 of 18 for main, one-sided Fisher p = 0.25.** No regression shown at this power
+(only a drop of about 50 % to 15 % would have shown). On ch28-s7 main was 0 of 7 against 3 of 7
+across two A/Bs (p = 0.096), then 2 of 3 in the diagnostic below. Main had 2 first-plan refusals
+before any walk, base 0. Both commits ran below baseline A on the same scenes (11 of 18), and their
+first maps are narrower: the 10th percentile of the widest lethal ring that still leaves a path is
+0.14 m for base and 0.20 m for main, against 0.24 m in baseline A. Main's figure leaves out its two
+first-plan refusals, which recorded no map and are its narrowest (counted as 0, main's is at or
+under base's); 0.24 m is the top of the rings tried, so baseline A's is a floor. Cause unknown, so
+baseline A is no yardstick for a later day; only an interleaved control is.
+
+**What fails on the four worst scenes (main, ch24-s7, ch25-s2, ch28-s1, ch28-s7, 3 reps): 5 of 12
+pass; 3 stalls, 3 "no room to turn", 1 door contact; no "no path" refusal.** Read with the runs'
+truth (the 9 "no room to turn" refusals and the stalls across the A/B and this run):
+
+1. **ch25-s2 (clutter), 6 of 9 refusals: mostly a real squeeze.** The truth's room at the refusal
+   was under the 0.15 m a tight pivot needs in 4 (0.026 to 0.144 m) and over it in 2 (0.166 and
+   0.208 m). The duck walked too close to the boxes; whether the plan or the path following put it
+   there is not determined. The belief was 5.9 to 11.1 cm off, and the map's room 0.139 to 0.150 m
+   in 5 of 6: the belief sat at the threshold while the true position scattered around it.
+2. **ch28 (door), 3 of 9 refusals: mostly the turn rules, not the map.** The truth had 0.214 m of
+   room in each. In 2 the depth sensor read under the arc's 300 mm (189 and 217 mm, `duck_walk.py`
+   `arc_clear`), so no arc; in one of them the map's room (0.165 m) was over the tight pivot's 0.15
+   m and the one-tight-pivot-per-spot rule refused it (a tight pivot 2.6 s earlier, 6 cm away). Only
+   1 (the sensor at 406 mm, the map's room 0.140 m) was the map's room alone. The map's room reads 4
+   to 5 cm short of the truth's from the clearance model (it measures to a wall cell's square, up to
+   a cell short, `CLEARANCE-MODEL.md`) and 0 to 3 cm from the belief (5 to 7 cm off).
+3. **Stalls (ch24-s7, ch28-s1): a replan loop.** New obstacle points near the door move the plan
+   onto a longer way (the diagnostic's rep 1 on ch24-s7: 3.3 m to 6.5 m) until "15 s without getting
+   closer".
+4. **ch24-s7: a 0.271 m door** leaves 5.3 cm a side for the footprint's 0.083 m radius and 1.8 cm
+   for the walking reach (0.1175 m), with a belief and map 3 to 7 cm off; 0 of 9 across both commits
+   (one run reached the goal with a door contact).
+
+**Every one of the 9 was an arc refused and a tight pivot refused.** The arc: by the depth sensor's
+300 mm in 3 (189, 217, 295 mm), by the grid or the drops otherwise (not split). The tight pivot: by
+the room under 0.15 m in 7, by the one-per-spot rule in 2 (the map's room 0.165 and 0.150 m). By the
+advisor's reading (not re-checked here), in 7 of 9 a tight pivot had been granted 0.1 to 2.6 s
+earlier at 0.151 to 0.170 m and the room then read 0.139 to 0.149 m: the pivot's creep. These are
+the locomotion plugin's rules (`duck-walk@1`), not the local controller's (`rules@1` passes the
+follower's command unchanged). They are there for contacts (b7 r2: four tight pivots took the room
+from 0.206 to 0.034 m), so loosening them is a safety trade, not a fix.
+
+The map's door is narrower than the real one on ch28 (0.34 to 0.41 m against 0.43 to 0.45 m) in
+passing and failing runs alike: the clearance model's constant shortfall, not what decides the
+outcome. The belief runs ahead of the truth along the track (+0.048 m median at 40 s, 39 of 44 runs
+over the A/B, the diagnostic and the earlier ch28-s7 A/B), the same as in baseline A (+0.050 m, 95
+of 113). It is not the walking odometry: belief over truth while walking is 0.997 over 153 m in the
+same runs and 0.997 over 400 m in baseline A. Where it comes from (pivots, standing, the map's
+fixes) is not measured.
+
+**The operator's decision (2026-12-03), on a reading since corrected.** Taken on "these four scenes
+are at the edge of what the current localisation allows", with door gaps under about 0.30 m out of
+the milestone A target for now. The advisor's review (Fable 5.1) corrected the reading: the belief
+costs ch28 0 to 3 cm of room, and the turn rules, not the map, refused at ch28's doors. As worded,
+the decision covers ch24-s7 (0.271 m) only; ch28 (0.43 to 0.45 m) and ch25-s2 (clutter) are not
+under 0.30 m, and are back with the operator. The failures sit in the navigator stack (the map, the
+belief, path clearance and the locomotion plugin's turn rules), not in the local controller
+`rules@1`. An odometry-scale experiment was agreed and dropped before it ran: its premise (a 3.5 %
+scale error) was false, as above.
+
+**How experiments run from here (the operator, 2026-12-02).** Before each: the question; the
+decision each result leads to; the budget in runs and time; the result that means a dead end. At a
+dead end the work stops and goes to the operator, not into a further side check.
+
+**Side findings, open:**
+
+- Stopping a `long-job` leaves the navigator's payload process running (it is in its own session):
+  one drove the simulated duck for 60 s after its job was stopped. On a real duck that is a safety
+  fault; the runner's SIGTERM path should stop its payload.
+- A scratch installation's `registration.json` resolves the profile and navigator from the checkout
+  it names, not from the worktree a job runs in: baseline A and the mini lab ran main's checkout
+  (which was at the stated commits, so the code matched).
+- A refusal for "no path" records no `world`: `_record_world` runs only after a plan (`run.py`
+  1352). Recording it before the refusal is a one-line change, tried uncommitted in this diagnostic
+  (it never fired: no "no path" refusal happened).
+- `truth_copy.unpaired` is 1 in 18 of the A/B's 36 runs and in all 12 of the diagnostic's; the
+  sim-run checklist wants 0. Which sample it is, not checked.
+- `robots/duck/sim/odom_by_speed.py` reads the truth from `ticks.jsonl` and finds none in runs from
+  the payload-process runner (the truth is in `truth.jsonl`); it ends in a division by zero.
+
+**Not covered**: the A/B's 6 refusals of other kinds (on ch28-s1, ch28-s7, ch24-s7 and ch24-s5; 2 of
+them before any walk), not read; the A/B's power (18 runs a side); the cause of the narrower first
+maps; the stall reading rests on the timelines read in full, and at least one of main's ch28-s7
+stalls is not that pattern (the A/B's rep 1: no plan in its last 9 s); whether the sensor's 189 and
+217 mm were the door's face or a spurious return; the door-gap reading of ch24 is not valid (it
+assumed a door in a wall along y).
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
