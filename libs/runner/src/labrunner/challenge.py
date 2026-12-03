@@ -101,7 +101,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
                 return
             if broken["rule"] in STOPS:
                 nav.break_goal(broken["rule"], broken["why"])
-            nav.record(event="invariant", rule=broken["rule"], why=broken["why"])
+            nav.record(event="invariant", rule=broken["rule"], why=broken["why"], at=s.t)
         sampler.on_sample = watch
         sampler.start()
         truth = lambda: sampler.latest.pose  # noqa: E731 - at most a sample period old: the duck stands at each use
@@ -121,6 +121,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
             out_ = nav.go_to(compose(map_from_world, (scene.goal[0], scene.goal[1], 0.0))[:2], scene.time_s)
             decide = lambda: judge.verdict(out_, truth())  # noqa: E731
         sampler.stop()        # the truth log and the judge end where the course did: the checker below (about 1 s) reads a log no longer written
+        judge.end()
         stopped = time.monotonic()
         verdict = decide()
         if sampler.error:

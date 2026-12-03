@@ -56,6 +56,7 @@ import uuid
 from pathlib import Path
 
 from runfile import env, keys, scenefile
+from runfile.profile import checksum as profile_checksum
 from observatory import query, robots
 from runfile.catalog import Catalog
 
@@ -187,8 +188,9 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
     tick with a truth (observatory.clearance.series), the ring the run alerted at (`alert_m`) and the robot's radius (`radius_m`), and
     where each was read (`source`). The truth is the one `observatory clearance` reads: OBSERVATORY_LAYOUT, else the run's own challenge
     scene file when it is the run's (anomalies.scene_layout). The ring is the one its proximity_alert events name (the runner records the
-    one it judged by), else the robot's profile file as it is now, which may be newer than the run's; the radius is the run record's
-    (`robot.radius`, what the detectors use), else the profile's. Without a layout, or a tick with a truth: {"available": false, "why"}."""
+    one it judged by), else the profile the run was judged by (`judge_profile`: its file, read only if its checksum is still the
+    recorded one; a stored version never changes), else the robot's profile file as it is now, which may be newer than the run's; the
+    radius is the run record's (`robot.radius`, what the detectors use), else the judged-by profile's, else the file's as it is now. Without a layout, or a tick with a truth: {"available": false, "why"}."""
     from observatory import anomalies, clearance
 
     paths = [p for p in (env.get("LAYOUT") or "").split(os.pathsep) if p]
@@ -198,23 +200,38 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
         if not layouts:
             paths, layouts, why = anomalies.scene_layout(data, run)
         truth = anomalies.Truth.from_layouts(layouts) if layouts else None
-    except (OSError, ValueError) as e:
-        return {"available": False, "why": f"the layout: {e}"}
+        line = None if truth is None else clearance.series(types.SimpleNamespace(t=ts, truth=truths), truth)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:   # a geom short of a field fails in the series, not the load
+        return {"available": False, "why": f"the layout: {type(e).__name__}: {e}"}
     if truth is None:
         return {"available": False, "why": why}
-    line = clearance.series(types.SimpleNamespace(t=ts, truth=truths), truth)
     if not line["t"]:
         return {"available": False, "why": line["why"]}
     name = keys.split_key(run["key"])[0]
+
+    def footprint(path):
+        try:
+            raw = json.loads(Path(path).read_text())
+            fp = raw.get("footprint") or {}
+        except (OSError, ValueError, AttributeError, TypeError):
+            return None, {}
+        return raw, fp if isinstance(fp, dict) else {}
+
+    judged = run.get("judge_profile") if isinstance(run.get("judge_profile"), dict) else {}
+    raw, jfp = footprint(judged["path"]) if judged.get("path") else (None, {})
     try:
-        fp = json.loads((robots.ROOT / name / "profile.json").read_text()).get("footprint") or {}
-    except (OSError, ValueError):
-        fp = {}
+        same = raw is not None and bool(judged.get("checksum")) and profile_checksum(raw) == judged["checksum"]
+    except ValueError:              # not a valid profile (runfile.profile.FormatError): not the one the run was judged by
+        same = False
+    jfp = jfp if same else {}
+    jname = f"the run's judge_profile ({judged.get('path')}, version {judged.get('version')})"
+    fp = footprint(robots.ROOT / name / "profile.json")[1]
     named = next(((e["anomaly"].get("values") or {}).get("alert_m") for e in run["events"]
                   if (e.get("anomaly") or {}).get("anomaly") == "proximity_alert"), None)
     pick = lambda *ways: next(((v, how) for v, how in ways if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0), (None, None))  # noqa: E731
-    alert, alert_from = pick((named, "the run's proximity_alert events"), (fp.get("alert_m"), f"robots/{name}/profile.json, as it is now"))
-    radius, radius_from = pick(((run.get("robot") or {}).get("radius"), "the run's record, robot.radius"),
+    alert, alert_from = pick((named, "the run's proximity_alert events"), (jfp.get("alert_m"), jname),
+                             (fp.get("alert_m"), f"robots/{name}/profile.json, as it is now"))
+    radius, radius_from = pick(((run.get("robot") or {}).get("radius"), "the run's record, robot.radius"), (jfp.get("radius_m"), jname),
                                (fp.get("radius_m"), f"robots/{name}/profile.json, as it is now"))
     return {"available": True, **line, "alert_m": alert, "radius_m": radius,
             "source": {"layout": paths, "alert_m": alert_from, "radius_m": radius_from}}

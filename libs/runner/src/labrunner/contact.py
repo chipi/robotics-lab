@@ -52,7 +52,7 @@ def touch_said(first: dict, deep: dict) -> str:
 
 
 def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: int, step_s: float, listed: list | None = None) -> dict:
-    """The verdict by the simulator's touches: each {t (run seconds), sample_t (the truth sample that took it), part, other,
+    """The verdict by the simulator's touches: each {t (the truth sampler's clock, seconds), sample_t (the truth sample that took it), part, other,
     depth_m, steps}; those into an obstacle fail it. floor_samples: the samples with a foot on a floor; none at all means the
     op answered but reported nothing (the duck always stands on something), so no verdict. step_s: the source's, recorded.
     `listed`: filled with the touches into an obstacle as {t, part, obstacle, depth_m} for the replay (`replay`); the verdict is the same."""

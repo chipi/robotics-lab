@@ -321,13 +321,20 @@ class Remote:
             except FileNotFoundError:
                 pass                       # the payload has not opened its run yet
 
-    def record(self, **row) -> None:
-        """A runner's event in the official run (the course's per-goal row, an invariant, the verdict), at the run's time."""
+    def record(self, at: float | None = None, **row) -> None:
+        """A runner's event in the official run (the course's per-goal row, an invariant, the verdict), at the run's time; with `at`
+        (the truth sampler's clock of the sample it is about) at that sample's run time, as an anomaly is, so an invariant and the
+        alert from the same sample keep their order in the file."""
         ev = row.pop("event")
         text = row.get("why") or " ".join(f"{k} {v}" for k, v in row.items() if k in ("n", "status", "rule"))
         with self._lock:
-            if self.copy.rec is not None:
+            if self.copy.rec is None:
+                return
+            if at is None:
                 self.copy.add(self.copy.last_t, "event", event(ev, f"{ev} {text}".strip(), **row))
+            else:
+                t = self.copy.run_time(at)
+                self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event(ev, f"{ev} {text}".strip(), **row))
 
     def anomaly(self, sampler_t: float, record: dict) -> None:
         """The runner's anomaly (source `harness`, RFC-0019: the record is the event's raw) in the official run, at the run's time of the truth

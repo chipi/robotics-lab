@@ -49,14 +49,15 @@ def walk(scene: Scene, xs: list, on_alert=True):
         j.on_alert = alerts.append
     for i, x in enumerate(xs):
         j.check(round(i * 0.05, 3), (x, 0.0, 0.0), 0.4)
+    j.end()
     return j, alerts
 
 
 # ---- the judge: one record in, one out, each time the trunk crosses the alert ring (0.6 m) -------------------------------------------------
 
-PATH = [0.0, 0.2, 0.3, 0.40, 0.43, 0.45, 0.35, 0.2, 0.1, 0.4, 0.46, 0.5, 0.3]          # clearances 0.98, 0.78, 0.68, 0.58, 0.55, 0.53, 0.63 ...
+PATH = [0.0, 0.2, 0.3, 0.40, 0.43, 0.45, 0.35, 0.2] + [0.1] * 9 + [0.4, 0.46, 0.5, 0.3]   # clearances 0.98, 0.78, 0.68, 0.58, 0.55, 0.53, 0.63 ...
 j, a = walk(room, PATH)
-check("a path that crosses the alert ring twice: two enters and two exits, in that order",
+check("a path that crosses the alert ring twice, out for 0.5 s between: two enters and two exits, in that order",
       [x["values"]["phase"] for x in a] == ["enter", "exit", "enter", "exit"], [x["values"]["phase"] for x in a])
 check("the first enter: at its sample's time (0.15 s), the clearance, the obstacle, the ring it used, the trunk's place",
       a[0]["values"]["truth_t"] == 0.15 and a[0]["values"]["clearance_m"] == 0.58 and a[0]["values"]["obstacle"] == "w"
@@ -67,7 +68,11 @@ check("it is an anomaly of the harness as the pages read one: name, source, seve
 check("the first exit: out of the ring at 0.35 m (0.63 m clear), the episode's tightest (0.53 m) said beside it, info",
       a[1]["values"]["truth_t"] == 0.3 and a[1]["values"]["clearance_m"] == 0.63 and a[1]["values"]["min_clearance_m"] == 0.53
       and a[1]["severity"] == "info" and a[1]["margin"] == 0.07 and "tightest was 0.530 m from w" in a[1]["summary"], a[1])
-check("the second episode has its own tightest (0.48 m at x 0.5)", a[3]["values"]["min_clearance_m"] == 0.48 and a[2]["values"]["truth_t"] == 0.45, a[2:])
+check("the second episode has its own tightest (0.48 m at x 0.5)", a[3]["values"]["min_clearance_m"] == 0.48 and a[2]["values"]["truth_t"] == 0.85, a[2:])
+check("... its exit, out at 1.0 s and the course over before 0.5 s passed, is said by the judge's end", a[3]["values"]["truth_t"] == 1.0, a[3])
+_, edge = walk(room, [0.0, 0.40, 0.35, 0.41, 0.36, 0.42, 0.35, 0.40, 0.2, 0.1])
+check("a path along the ring's edge, out and back within 0.5 s, is one episode: one enter and one exit, the tightest of it all",
+      [x["values"]["phase"] for x in edge] == ["enter", "exit"] and edge[1]["values"]["min_clearance_m"] == 0.56, edge)
 check("the records' times do not go back", [x["values"]["truth_t"] for x in a] == sorted(x["values"]["truth_t"] for x in a))
 check("an enter has no minimum of its own", "min_clearance_m" not in a[0]["values"] and "min_clearance_m" not in a[2]["values"])
 
@@ -119,6 +124,7 @@ for t in (0.2, 0.3, 0.4):
 cp.pump()
 anomaly(0.35)                                                  # run time 0.45: ahead of the last tick copied (0.4)
 check("a record at a time the copy has not reached is held, not written back in time", len(cp._ahead) == 1 and abs(cp._ahead[0][0] - 0.45) < 1e-6, cp._ahead)
+remote.Remote.record(stub, event="invariant", rule="fall", why="fell", at=0.35)   # the judge's invariant from the same sample as that alert
 tick(0.5)
 tick(0.6)
 cp.pump()
@@ -129,16 +135,18 @@ cp.finish("passed")
 recs = list(mcapio.read(keys.run_dir(official, okey), keep_raw=True))
 order = [(round(t, 3), k) for t, k, _ in recs if k in ("tick", "event")]
 check("the official run, in file order: the ticks and the events between them, no time going back",
-      [x[1] for x in order] == ["tick", "event", "tick", "tick", "tick", "event", "tick", "tick", "event"]
+      [x[1] for x in order] == ["tick", "event", "tick", "tick", "tick", "event", "event", "tick", "tick", "event"]
       and [x[0] for x in order] == sorted(x[0] for x in order), order)
-check("... and the runner's record, not the payload's, wrote them: the events are the anomaly's alone, no ahead record is left",
-      [p["kind"] for _, k, p in recs if k == "event"] == ["anomaly"] * 3 and not cp._ahead)
+check("... and the runner's record, not the payload's, wrote them: the anomalies and the invariant, no ahead record is left",
+      [p["kind"] for _, k, p in recs if k == "event"] == ["anomaly", "anomaly", "invariant", "anomaly"] and not cp._ahead)
 ev = [(round(t, 3), p) for t, k, p in recs if k == "event"]
 check("the one at sampler 0.35 s is at 0.45 s of the run, and is a `harness` anomaly with its values as the pages read them",
       ev[1][0] == 0.45 and ev[1][1]["kind"] == "anomaly" and ev[1][1]["raw"]["source"] == "harness" and ev[1][1]["raw"]["values"]["truth_t"] == 0.35
       and ev[1][1]["text"] == "anomaly proximity_alert (minor): 0.580 m from w", ev[1])
 check("must fail: one for a moment the copy has passed is written at the copy's time, not back in time (a time that goes back is dropped by the reader)",
-      ev[2][0] == 0.6 and sum(k == "tick" for _, k, _ in recs) == 6, ev[2])
+      ev[3][0] == 0.6 and sum(k == "tick" for _, k, _ in recs) == 6, ev[3])
+check("must fail: an invariant from the same sample as an alert is at that sample's run time, after the alert, not before it at the copy's",
+      ev[2][0] == 0.45 and ev[2][1]["kind"] == "invariant" and ev[2][1]["text"] == "invariant fell", ev[:3])
 fresh = TruthCopy(keys.run_dir(payload_dir, key), keys.run_dir(official, keys.make_key("rover", "r", "other")), "rover/r/other", log.nearest)
 check("before a tick is paired with a timed sample there is no offset to give", fresh.run_time(1.0) is None)
 

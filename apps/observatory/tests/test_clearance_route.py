@@ -10,7 +10,7 @@ from pathlib import Path
 
 from helpers import Checks, catalog, get, make_run, run_record, serve, tick
 from observatory import anomalies as A, clearance as C
-from runfile import keys, mcapio, scenefile
+from runfile import keys, mcapio, profilestore, scenefile
 
 check = Checks("CLEARANCE_ROUTE")
 
@@ -80,6 +80,12 @@ with tempfile.TemporaryDirectory() as tmp:
     made("duck/ch-syn/unrecorded", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})])
     made("duck/room/noscene", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], judge_scene={"id": "room", "path": "x", "checksum": "sha256:0"})
     made("duck/ch-syn/ticks-later", HEAD + [(1.5, "end", {"verdict": "reached"})], **judged)
+    by = Path(tmp) / "judged-by.json"
+    own = json.loads((Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json").read_text())
+    by.write_text(json.dumps({**own, "footprint": {**own["footprint"], "alert_m": 0.21}}))
+    made("duck/ch-syn/judged-by", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged, judge_profile=profilestore.describe(by))
+    made("duck/ch-syn/judged-stale", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
+         judge_profile={**profilestore.describe(by), "checksum": "sha256:0"})
     cat = catalog(data)
     httpd, base = serve(cat, follow=False)
     api = lambda p, **kw: get(base, "/api/v1" + p, **kw)  # noqa: E731
@@ -93,6 +99,12 @@ with tempfile.TemporaryDirectory() as tmp:
     code, r2, _ = api("/runs/duck/ch-syn/clear/clearance")
     check("a run with no alert event reads the robot's profile file for the ring (0.13 today) and says it is the file as it is now",
           code == 200 and r2["alert_m"] == 0.13 and "profile.json, as it is now" in r2["source"]["alert_m"], r2)
+    code, rj, _ = api("/runs/duck/ch-syn/judged-by/clearance")
+    check("a run with no alert event but a judge_profile whose file still has its checksum reads the ring from that profile, said so",
+          code == 200 and rj["alert_m"] == 0.21 and "judge_profile" in rj["source"]["alert_m"] and str(by) in rj["source"]["alert_m"], rj)
+    code, rs, _ = api("/runs/duck/ch-syn/judged-stale/clearance")
+    check("must fail: a judge_profile whose file changed since the run is not read: the file as it is now, said so",
+          code == 200 and rs["alert_m"] == 0.13 and "as it is now" in rs["source"]["alert_m"], rs)
     code, r3, _ = api("/runs/duck/ch-syn/untruthed/clearance")
     check("must fail: a run with no truth is not available, and says so", code == 200 and r3 == {"available": False, "why": "no truth"}, r3)
     code, r4, _ = api("/runs/duck/ch-syn/unrecorded/clearance")
@@ -122,6 +134,12 @@ with tempfile.TemporaryDirectory() as tmp:
         code, r9, _ = api("/runs/duck/ch-syn/alerted/clearance")
         check("must fail: a layout that cannot be read is not available, and says which", code == 200 and r9["available"] is False
               and "the layout:" in r9["why"] and "missing.json" in r9["why"], r9)
+        bad = Path(tmp) / "bad.json"
+        bad.write_text(json.dumps({"geoms": [{k: v for k, v in WALL["geoms"][0].items() if k != "size"}]}))
+        os.environ["OBSERVATORY_LAYOUT"] = str(bad)
+        code, r10, _ = api("/runs/duck/ch-syn/alerted/clearance")
+        check("must fail: a layout whose geom has no position or size is not available, and says so (not a 500)",
+              code == 200 and r10["available"] is False and "the layout:" in r10["why"], (code, r10))
     finally:
         os.environ.pop("OBSERVATORY_LAYOUT")
     httpd.shutdown()

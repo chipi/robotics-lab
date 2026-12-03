@@ -138,10 +138,11 @@ class TruthCopy:
                 self.src_end = p
                 continue
             t += self.offset
-            self._flush_ahead(t)
-            if self._held is not None:   # a segment with no goal that was not the run's last: written as it came
+            if self._held is not None:   # a segment with no goal that was not the run's last: written as it came, before what was held ahead of it
+                self._flush_ahead(self._held[0])
                 self._segment(*self._held)
                 self._held = None
+            self._flush_ahead(t)
             if kind == "segment":
                 p = dict(p, **{k: round(p[k] + self.offset, 6) for k in ("t_start", "t_end")
                                if isinstance(p.get(k), (int, float))})

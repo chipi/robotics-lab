@@ -262,4 +262,91 @@ check("a payload's run has its goal's segment and a trailing one with no goal", 
 check("... copied with a next goal after it: its trailing one dropped, the last run's kept, numbered in order",
       segs == [(0, "reached"), (1, "reached"), (2, None)], segs)
 
+# A runner's record held ahead (add_ahead) between a segment with no goal and the rest of the same payload's run: the segment
+# goes in at its own time, before the held record, and the file's time never goes back (the reader drops a record that does).
+rows = rows_of(1)
+data = tmp / "ahead-held"
+w = Writer(data / "payload", "p", False)
+key = keys.make_key("duck", "room", "official")
+copy = TruthCopy(w.dir, keys.run_dir(data / "official", key), key, truth_log(rows).nearest)
+for r in without_truth(rows[:3]):
+    w.row(r)
+copy.pump()
+t_seg = copy.rec.last_t + 0.01
+w.rec.add(t_seg, "segment", {"index": 0, "t_start": 0.0, "t_end": t_seg, "origin_src": 0.0})
+copy.pump()
+copy.add_ahead(t_seg - 0.005, "event", {"kind": "anomaly", "text": "held before"})
+copy.add_ahead(t_seg + 0.02, "event", {"kind": "anomaly", "text": "held ahead"})
+for r in without_truth(rows[3:]):
+    w.row(r)
+try:
+    copy.pump()
+    w.close()
+    copy.finish()
+    recs = comparable(keys.run_dir(data / "official", key))
+    err = None
+except ValueError as e:
+    recs, err = [], str(e)
+times = [t for t, _, _ in recs]
+order = [p.get("text", k) for _, k, p in recs if k == "segment" or (k == "event" and p.get("text", "").startswith("held"))]
+before = [t for t, k, p in recs if k == "event" and p.get("text") == "held before"]
+check("a segment with no goal, then a record held ahead, then more of the run: copied, time never going back",
+      err is None and times == sorted(times), err or times[:8])
+check("... each at its own time: the record held for before the segment, the segment, the record held for after it",
+      order[:3] == ["held before", "segment", "held ahead"] and before and abs(before[0] - (t_seg - 0.005)) < 1e-6, (order, before, t_seg))
+
+# finish() with records still held ahead of the last tick: written before the end, the end not before them.
+rows = rows_of(1)
+data = tmp / "ahead-finish"
+payload = write(data / "payload", "p", without_truth(rows), False)
+key = keys.make_key("duck", "room", "official")
+copy = TruthCopy(payload, keys.run_dir(data / "official", key), key, truth_log(rows).nearest)
+copy.pump()
+copy.add_ahead(copy.rec.last_t + 5.0, "event", {"kind": "anomaly", "text": "late"})
+copy.finish("passed")
+recs = comparable(keys.run_dir(data / "official", key))
+late = [t for t, k, p in recs if k == "event" and p.get("text") == "late"]
+check("finish: a record held ahead of the last tick is written, before the end, at its time",
+      late and recs[-1][1] == "end" and recs[-1][0] >= late[0] and abs(late[0] - (recs[-2][0])) < 1e-6, (late, recs[-2:]))
+
+# run_time: a sample's own clock to the run's, from the paired ticks; None before any tick is paired with a timed sample.
+rows = rows_of(1)
+data = tmp / "run-time"
+payload = write(data / "payload", "p", without_truth(rows), False)
+key = keys.make_key("duck", "room", "official")
+timed = TruthLog()
+for r in (r for r in rows if "truth" in r):
+    timed.add(r["wall_ns"], r["truth"], r["truth_z"], r["truth_quat"], t=(r["wall_ns"] - T0) / 1e9 - 7.0)   # the sampler's clock
+copy = TruthCopy(payload, keys.run_dir(data / "official", key), key, timed.nearest)
+before = copy.run_time(0.0)
+copy.finish()
+t_last, last = [(t, p) for t, k, p in comparable(keys.run_dir(data / "official", key)) if k == "tick"][-1]
+s_last = timed.nearest(rows[-2]["wall_ns"])["t"]
+check("run_time: None before a tick is paired; then a sample's time on the sampler's clock is its tick's time in the run",
+      before is None and abs(copy.run_time(s_last) - t_last) < 2e-3, (before, copy.run_time(s_last), t_last))
+
+# Records held ahead across goals: one held when the next goal's payload starts, and one at the very time of that goal's first
+# tick, where the copy also opens the goal's map <- world epoch.
+data = tmp / "ahead-next"
+src1 = write(data / "p1", "p1", without_truth(goal1), False)
+src2 = write(data / "p2", "p2", without_truth(goal2), False)
+key = keys.make_key("duck", "room", "official")
+copy = TruthCopy(src1, keys.run_dir(data / "official", key), key, truth_log(two).nearest)
+copy.pump()
+t_between = round(copy.rec.last_t + 0.5, 6)
+copy.add_ahead(t_between, "event", {"kind": "anomaly", "text": "between"})
+copy.next_source(src2)
+t_first = round(copy.offset + next(r["t"] for r in goal2 if "truth" in r), 6)
+copy.add_ahead(t_first, "event", {"kind": "anomaly", "text": "at the epoch"})
+copy.finish("passed")
+recs = comparable(keys.run_dir(data / "official", key))
+times = [t for t, _, _ in recs]
+at = {p.get("text"): i for i, (_, k, p) in enumerate(recs) if k == "event"}
+check("next_source: a record held when the next goal starts is written at its time, before that goal's first record; time never goes back",
+      times == sorted(times) and recs[at["between"]][0] == t_between and recs[at["between"] + 1][0] >= t_first and not copy._ahead,
+      (t_between, t_first, recs[at["between"]:at["between"] + 2]))
+check("a record held for the time of a goal's first tick is written before that tick's epoch and the tick (one time, the runner's first)",
+      [(t, k) for t, k, _ in recs[at["at the epoch"]:at["at the epoch"] + 3]] == [(t_first, "event"), (t_first, "epoch"), (t_first, "tick")],
+      recs[at["at the epoch"]:at["at the epoch"] + 3])
+
 check.done()

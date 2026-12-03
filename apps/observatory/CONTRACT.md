@@ -131,8 +131,14 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     (the runner does not ask the payload where it thinks it is while it samples), so the map draws
     its ring at `truth` in the world frame and no diamond. `truth_t` is the sampler's clock, the one
     `result.json`'s `proximity.t` and `contact.first_t` are on, which starts about 0.1 s after the
-    run's. A run that ends inside the ring has its `enter` and no `exit`. `observatory anomalies`
-    reads them with the robot's own (`--detector proximity_alert`).
+    run's. A run that ends inside the ring has its `enter` and no `exit`. Leaving is said once the
+    trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `labrunner.contact`); back inside sooner, the
+    episode goes on. So an `exit`'s `truth_t`, `truth` and `clearance_m` are the first sample
+    outside, exact, but its time in the file can be up to 0.5 s later (the copy has passed that
+    sample's time; a run's end says a waiting `exit` at once). `observatory anomalies` reads them
+    with the robot's own (`--detector proximity_alert`).
+  - `invariant`, the judge's first broken one, at the run's time of the truth sample it broke on,
+    held as an alert is, so an alert and an invariant from one sample keep their order.
   - `judged`, at the end, with the contact the run was judged by in `raw`: `contacts_checked`
     (bool), `contacts_by` (`simulator`, `mujoco`, `circle`, `none`); when checked, `contacts`,
     `[{t, truth_t, part, obstacle, depth_m, by}]`: the first touch of each touching episode of a
@@ -188,7 +194,7 @@ are final until the file changes (size, mtime, inode). A restart opens only runs
 | `.../state?t=` | belief, truth, distance, depth returns, the last event at t (a `room` event is not one: it is in `semantic`), and for a run with a semantic map its `semantic` (below) |
 | `.../semantic?from=&to=` | the semantic map (ADR-0019): `{"objects": [{t, objects, changes}], "sightings": [{t, pose, hfov_deg, range_m, seen}]}`, the records with a time in the window (both optional; 400 for `from` after `to`), whole map snapshots and camera sightings, parts as lists, objects in the robot's map frame; `{"objects": [], "sightings": []}` for a run with neither |
 | `.../events?kinds=` | what happened, when |
-| `.../clearance` | the ground truth's clearance to the nearest obstacle at every tick with a truth, columnar (below): `{"available": true, "t": [s], "clearance_m": [m], "obstacle": [index], "obstacles": [names], "alert_m", "radius_m", "source": {"layout": [paths], "alert_m", "radius_m"}}`, or `{"available": false, "why"}` (no layout the run is known to have been judged in, no truth, no ticks yet); 409 for a broken run, 404 for a run that does not exist |
+| `.../clearance` | the ground truth's clearance to the nearest obstacle at every tick with a truth, columnar (below): `{"available": true, "t": [s], "clearance_m": [m], "obstacle": [index], "obstacles": [names], "alert_m", "radius_m", "source": {"layout": [paths], "alert_m", "radius_m"}}`, or `{"available": false, "why"}` (no layout the run is known to have been judged in, no truth, no ticks yet). The ring is the run's `proximity_alert` events', else its `judge_profile`'s (read only while that file still has the recorded checksum), else the robot's profile file as it is now; `source.alert_m` says which; 409 for a broken run, 404 for a run that does not exist |
 | `.../presence` | per stream, the spans or times it has data |
 | `.../live?since=SEQ` | Server-Sent Events, below |
 | `GET /api/v1/robots` | the robots with a description (`robots/<robot>/robot.urdf` under `OBSERVATORY_ROBOTS`, default the repository's `robots/`): `[{"name", "label", "description": true, "links", "joints", "meshes", "meshes_missing", "simulator", "backend"}]` (RFC-0011 §3.4; the rest from `robot.json`) |

@@ -16,6 +16,7 @@ import math
 
 from labrunner.scene import Scene, layout
 from labrunner import geometry
+from labrunner.contact import ONSET_GAP_S
 from labrunner.geometry import footprint_distance, obstacles
 
 
@@ -46,7 +47,7 @@ class Judge:
         self.proximity = None     # the first proximity alert (within alert_m): {"t", "obstacle", "clearance_m"}
         self.proximity_samples = 0
         self.on_alert = None      # called with an anomaly record (ALERT, below) each time the trunk enters the alert ring and each time it leaves
-        self._ring = None         # while inside: {"tightest": (clearance, obstacle)}
+        self._ring = None         # while inside: {"tightest": (clearance, obstacle), "out": the first sample outside, (t, p, near), or None}
 
     def check(self, t: float, truth: tuple, z: float) -> dict | None:
         """One truth sample; the first invariant it breaks (and only the run's first), else None."""
@@ -86,16 +87,31 @@ class Judge:
 
     def _track_ring(self, t: float, p: tuple, near: tuple, inside: bool) -> None:
         """The proximity alert as it happens (an anomaly of the harness, RFC-0019, for the replay): one record when the trunk's centre comes
-        within alert_m of an outline and one when it is out again, the episode's tightest clearance in the second. A run that ends inside
-        has the first only: the run's end is not the trunk leaving."""
-        if inside and self._ring is None:
-            self._ring = {"tightest": near}
+        within alert_m of an outline and one when it is out again, the episode's tightest clearance in the second. Out again means out for
+        ONSET_GAP_S (as a contact's episode): a trunk back inside sooner goes on with the same episode, so a path along the ring's edge is
+        one alert, not one per sample. The exit is said at the first sample outside, written once confirmed. A run that ends inside has
+        the enter only: the run's end is not the trunk leaving."""
+        ring = self._ring
+        if inside and ring is None:
+            self._ring = {"tightest": near, "out": None}
             self._alert("enter", t, p, near)
         elif inside:
-            self._ring["tightest"] = min(self._ring["tightest"], near)
-        elif self._ring is not None:
-            self._alert("exit", t, p, near, self._ring["tightest"])
-            self._ring = None
+            ring["out"] = None
+            ring["tightest"] = min(ring["tightest"], near)
+        elif ring is not None:
+            if ring["out"] is None:
+                ring["out"] = (t, p, near)
+            if t - ring["out"][0] >= ONSET_GAP_S:
+                self._exit()
+
+    def _exit(self) -> None:
+        self._alert("exit", *self._ring["out"], self._ring["tightest"])
+        self._ring = None
+
+    def end(self) -> None:
+        """The course is over: an exit still waiting for its ONSET_GAP_S is said (the trunk did leave); a trunk still inside is not."""
+        if self._ring is not None and self._ring["out"] is not None:
+            self._exit()
 
     def _alert(self, phase: str, t: float, p: tuple, near: tuple, tightest: tuple | None = None) -> None:
         if self.on_alert is None:
