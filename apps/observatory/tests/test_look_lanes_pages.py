@@ -200,6 +200,9 @@ with sync_playwright() as p:
     pg.focus("#lanesL .lane-s[data-fold='sec.world']")
     pg.keyboard.press("Enter")
     check("a header is a button: the keyboard opens it", pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.world\"]').getAttribute('aria-expanded')") == "true")
+    # a re-render between two key presses (a run's presence arriving late does one) keeps the focus on the header, else Space reaches the page and plays
+    pg.evaluate("window.miniview.setVisible('events', true)")
+    check("a re-render of the lanes keeps the focus on the header", pg.evaluate("document.activeElement?.matches('#lanesL .lane-s[data-fold=\"sec.world\"]') ?? false"))
     pg.keyboard.press("Space")
     check("... and Space folds it again", pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.world\"]').getAttribute('aria-expanded')") == "false")
 

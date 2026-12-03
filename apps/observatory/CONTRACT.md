@@ -141,7 +141,10 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     with the robot's own (`--detector proximity_alert`).
   - `invariant`, the judge's first broken one, at the run's time of the truth sample it broke on,
     held as an alert is, so an alert and an invariant from one sample keep their order.
-  - `judged`, at the end, with the contact the run was judged by in `raw`: `contacts_checked`
+  - `judged`, at the end, with the judge's verdict in `raw`: `pass` (true, false, or null for no
+    verdict), `failed` (each rule it failed, apart; the event's text joins them), `no_verdict` (why
+    there is none, else null); a run written before 2026-12-03 has none of the three. And the
+    contact the run was judged by: `contacts_checked`
     (bool), `contacts_by` (`simulator`, `mujoco`, `circle`, `none`); when checked, `contacts`,
     `[{t, truth_t, part, obstacle, depth_m, by}]`: the first touch of each touching episode of a
     part against an obstacle (a touch within 0.5 s of the part's last one is the same episode), at most
@@ -149,8 +152,9 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     (null while no tick was paired with a timed truth sample), `truth_t` the sampler's;
     `contacts_omitted` counts the onsets over 40. An empty list is a run checked with no touch. When
     not checked (a dead touches op, a failed checker, a host with no source, the footprint circle),
-    no list: `contacts_checked` false and `contacts_why`. `raw` of an event other than `anomaly` is
-    read with `keep_raw` only (`mcapio.read(..., keep_raw=True)`).
+    no list: `contacts_checked` false and `contacts_why`. `raw` of an event other than `anomaly`,
+    `judged` and `invariant` (`wire.RAW_KINDS`) is read with `keep_raw` only
+    (`mcapio.read(..., keep_raw=True)`).
 
   `raw` holds every source field a message has no field of its own for; non-finite numbers in it are
   the strings
@@ -304,6 +308,8 @@ fails when the two part).
 - `judge_scene` (a runner's run): the scene file it was judged in, `{id, path, checksum}`
   (`runfile.scenefile.describe`). `scene_changed`: `true` when the data folder's scene file is no
   longer that one, `false` when it is, `null` when the run recorded none or there is no file.
+  `judge_profile` and `judge_truth` (a runner's run): the profile it was judged by and the truth the
+  judge had (`{available, reason, unenforced}`), as the run record has them.
 - `t0`, `t1`: the span of every record (poses, signals, plans, maps, events), not only the poses.
   While a run is live,
   `verdict` is `live`. `status` is `live`, `ended`, `stopped` or `broken`.
@@ -312,7 +318,9 @@ fails when the two part).
   epoch per goal). The data view ignores epochs and draws the map frame as it is.
 - `events`: the notable ones only (stops, refusals, recoveries, ends, the navigator's glances); every
   event is in the file. A recording that wrote a `glance` as not notable is read as notable all the
-  same (`wire.ALWAYS_NOTABLE`).
+  same (`wire.ALWAYS_NOTABLE`). The judge's events carry their record: a `judged` event `judged`
+  (`pass`, `failed`, `no_verdict` and the `contacts*` fields, those it has), an `invariant` event
+  `invariant` (`{rule, why}`); an `anomaly` event `anomaly`.
 - `streams`: what the run holds, one entry per stream in tree order, counts kept as records arrive:
 
   ```json
@@ -552,9 +560,25 @@ exploreSnapshot() -> the body as a PNG data URL
   - **Decided** (`#tabDecided`, the right panel's fourth tab, `state().tab === "decided"`): the run's
     events (those not switched off in the Events popover) as `.dec` rows with `data-t` = the event's
     time: the rule (the decision's, else the kind), the reason, the values it compared; a stop is
-    `.hot`, the judge's `invariant` and the final **verdict** row (a run that is not live) `.judge`;
-    the last row at or before the playhead is `.now`; a click (or Enter) seeks to its time.
-    `state().decided` is `{n, now}` (rows, and the time of the one at the playhead or null);
+    `.hot`, the judge's `invariant` (its rule under its why) and the final **verdict** row (a run that
+    is not live) `.judge`; the last row at or before the playhead is `.now`; a click (or Enter) seeks
+    to its time. A `judged` event with the verdict's fields is the **judge's verdict** row
+    (`.dec.judged`: a status badge PASS, FAIL or NO VERDICT with its reason, and each failed rule,
+    `.dfail li`, under a NO VERDICT headed as not a FAIL), and the final row is then labelled
+    **navigator's verdict** (the run's `end`: the payload's own, or `ended` when it wrote
+    none). Under the
+    judge's row, `.djudge`: the contacts it was judged by (`.dcontacts`, one row per contact with its
+    time, part, obstacle and depth, the deepest `.deepest`; a row with a run time is `[data-ct]`, and
+    a click or Enter seeks to it; how many were not listed), or why they were not checked; and the
+    run's `judge_truth` (the simulator's truth, or why there was none, and the guardrails asked for
+    and not enforced). A `judged` event without those fields (an older run) is a plain row with the
+    contacts under it when it has them; a run with `judge_truth` and no `judged` event shows the truth
+    after the final row, and a run with no events says "Nothing decided yet." above its verdict. An
+    event pushed live is the event the run's summary has, every kind (`runstore.eventOf`). The list
+    is rebuilt on a live event and, with a selection, on a time step; a focused row keeps the focus
+    (so does a lane control when the lanes are drawn again). `state().decided` is `{n, now}` (the
+    events listed, not counting the verdict or contact rows, and the time of the one at the playhead
+    or null);
     `state().eye` is the eye camera as drawn `{source, frame_t, position, forward, up, fov}` while
     `eye` or `watch` is the view, else null.
   - **The watch page**: `GET /watch/<robot>/<scene>/<run>` or `.../latest` serves

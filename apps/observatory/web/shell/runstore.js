@@ -25,6 +25,15 @@ const DEPTH_STREAM = { f: 'sensors.depth.floor', o: 'sensors.depth.obstacle', v:
 const TICK_FIELDS = ['t', 'belief', 'truth', 'truth_3d', 'tilt', 'cmd', 'depth', 'plan_at', 'world_at'];
 // the navigator's anomaly record (RFC-0019) as an event keeps it: the same fields libs/runfile's store.py keeps
 const ANOMALY_FIELDS = ['anomaly', 'source', 'module', 'severity', 'detector', 'version', 'summary', 'values', 'margin', 'where', 'evidence', 'related', 'duration_s', 'truth'];
+// the judge's records as their events keep them: store.py's JUDGE_FIELDS
+const JUDGE_FIELDS = { judged: ['pass', 'failed', 'no_verdict', 'contacts_checked', 'contacts_by', 'contacts', 'contacts_omitted', 'contacts_why'], invariant: ['rule', 'why'] };
+const picked = (raw, ks) => Object.fromEntries(ks.filter((k) => k in raw).map((k) => [k, raw[k]]));
+// an event pushed live, in the shape the run's summary has it (store.py apply), so a run watched live and one reopened read the same
+export function eventOf(d) {
+  const own = { anomaly: ANOMALY_FIELDS, ...JUDGE_FIELDS }[d.kind], r = own && d.raw ? picked(d.raw, own) : {};
+  return { t: d.t, kind: d.kind, text: d.text, ...(d.decision && { decision: d.decision }), ...(d.kind === 'room' && { room: d.room ?? null, votes: d.votes ?? {} }),
+    ...(d.kind === 'area' && { area: d.area || {} }), ...(d.kind === 'site' && { site: d.site || {} }), ...(Object.keys(r).length && { [d.kind]: r }) };
+}
 const idle = () => new Promise((r) => setTimeout(r, 0));
 
 // the first index in [a, b) whose time is >= x (strict: > x)
@@ -301,8 +310,7 @@ export class RunStore {
       }
     } else if (kind === 'event') {
       this._span(d.t);
-      r.events.push({ t: d.t, kind: d.kind, text: d.text, ...(d.decision && { decision: d.decision }), ...(d.kind === 'room' && { room: d.room ?? null, votes: d.votes ?? {} }),
-        ...(d.kind === 'anomaly' && d.raw && { anomaly: Object.fromEntries(ANOMALY_FIELDS.filter((k) => k in d.raw).map((k) => [k, d.raw[k]])) }) });
+      r.events.push(eventOf(d));
       this._count('events');
       if (d.kind === 'anomaly') this._count('anomalies');
     } else if (kind === 'depth_frame') {

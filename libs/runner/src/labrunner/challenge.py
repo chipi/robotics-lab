@@ -129,8 +129,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         verdict = clocked(verdict, sampler.rtf_low())
         touches = []
         verdict = contact.by_source(verdict, source, run_out, obstacles, touches)
-        nav.record(event="judged", why=f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"]),
-                   **contact.replay(verdict, touches, nav.copy.run_time))
+        nav.record(event="judged", **judged(verdict, touches, nav.copy.run_time))
     finally:
         if sampler is not None:
             sampler.stop()
@@ -146,6 +145,14 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
            "payload_truth_connections": route if nav is not None else None}
     (run_out / "result.json").write_text(json.dumps(row, indent=1))
     return row
+
+
+def judged(verdict: dict, touches: list, to_run=None) -> dict:
+    """The `judged` event's fields: its text (`why`), the verdict with each failed rule apart (`pass`, `failed`, `no_verdict`), and the contact
+    it was judged by (contact.replay)."""
+    why = f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"])
+    return {"why": why, "pass": verdict["pass"], "failed": verdict["failed"], "no_verdict": verdict.get("no_verdict"),
+            **contact.replay(verdict, touches, to_run)}
 
 
 def clocked(verdict: dict, low: dict | None) -> dict:

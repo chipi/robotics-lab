@@ -12,7 +12,7 @@ import threading
 import types
 from pathlib import Path
 
-from labrunner import contact, remote
+from labrunner import challenge, contact, remote
 from labrunner.judge import Judge
 from labrunner.scene import Scene, slab, wall
 from runfile import keys, mcapio
@@ -200,6 +200,18 @@ circle = contact.by_source(BASE, Source("circle", 0.05), tmp, OBST, [])
 r = contact.replay(circle, [])
 check("must fail: the footprint circle has no body to list a touch of: checked false, said", "contacts" not in r and r["contacts_checked"] is False
       and r["contacts_by"] == "circle" and "circle" in r["contacts_why"], r)
+
+# ---- the judged event: the verdict with each failed rule apart, beside its text (the replay's stage 1) ------------------------------------
+failed = {**clean, "pass": False, "failed": ["never reached the goal", "touched sofa"]}
+j = challenge.judged(failed, [], lambda t: t)
+check("must fail: judged keeps the verdict and each failed rule apart, with the text it always had",
+      (j["why"], j["pass"], j["failed"], j["no_verdict"]) == ("never reached the goal; touched sofa", False, ["never reached the goal", "touched sofa"], None), j)
+check("and the contact it was judged by", (j["contacts_checked"], j["contacts"]) == (True, []), j)
+low = challenge.judged({**failed, "pass": None, "no_verdict": "rtf_low: 0.8 under 0.95"}, [])
+check("no verdict: pass is none and the reason is its own field", (j2 := low)["pass"] is None and j2["no_verdict"] == "rtf_low: 0.8 under 0.95"
+      and j2["why"] == "NO VERDICT, rtf_low: 0.8 under 0.95", low)
+ok = challenge.judged({**clean, "pass": True, "failed": []}, [])
+check("a pass: PASS, an empty failed list", (ok["why"], ok["pass"], ok["failed"]) == ("PASS", True, []), ok)
 
 
 def fake(name: str, body: str) -> list:

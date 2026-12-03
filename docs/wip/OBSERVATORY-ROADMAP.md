@@ -98,6 +98,16 @@ from the alert distance the run recorded, not the profile as it is now. The deck
 (the operator, 2026-12-03; [ADR-0032](../adr/ADR-0032-the-observatory-draws-with-three-js-only.md)),
 so each map stage is built once.
 
+**Stage 1, built 2026-12-03:** the runner's `judged` event carries `pass`, `failed` and
+`no_verdict` beside its text; the store keeps the `judged` and `invariant` events' records and the
+run's `judge_truth`; the Decided tab shows the judge's verdict (each failed rule apart) labelled
+apart from the navigator's, the contacts it was judged by (a click seeks to one) or why they were
+not checked, and the truth the judge had (`test_judged_pages`), live as well as reopened. A run
+recorded before it has no verdict fields (no run on disk was opened to count them): its `judged`
+row is its text, and its contacts and `judge_truth` show only if the run recorded them (item 5's
+runs record the contacts). A no-verdict run still lists the rules it broke, headed as not a FAIL.
+Not done here: the judge's events in the timeline lanes (stage 7), a contact on the map (stage 2).
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Judge.check`, `contact.replay` and the page's lanes

@@ -166,12 +166,23 @@ export function createLanes(ctx) {
         if (s.missOpen) for (const id of s.miss) lane(id, true);
       }
     }
+    const had = focused();
     left.innerHTML = L.join('');
     right.innerHTML = '<canvas class="lanes-cv" aria-hidden="true"></canvas>' + R.join('');
+    had?.();
     cv = right.firstChild;
     gapBands();
     paint();
     nearIdx = -2; syncTime();
+  }
+  // the lane control that has the focus, as a function that focuses its copy after a render (a late re-render, a run's presence arriving, would
+  // otherwise drop a keyboard user's focus to the page, where Space plays); a lane gone with the render hands it to its section's header
+  function focused() {
+    const a = document.activeElement, panel = left.contains(a) ? left : right.contains(a) ? right : null;
+    const k = panel && ['fold', 'miss', 'lane'].find((x) => a.dataset?.[x] != null);
+    if (!k) return null;
+    const sel = `.${CSS.escape(a.classList[0])}[data-${k}="${CSS.escape(a.dataset[k])}"]`, sec = a.dataset.sec ?? a.closest('[data-sec]')?.dataset.sec;
+    return () => (panel.querySelector(sel) || (sec != null && left.querySelector(`[data-fold="${CSS.escape(sec)}"]`)))?.focus({ preventScroll: true });
   }
   function clear() { left.innerHTML = ''; right.innerHTML = ''; cv = null; model = []; }
   const rowOf = (el) => ({ top: el.offsetTop, h: el.offsetHeight });

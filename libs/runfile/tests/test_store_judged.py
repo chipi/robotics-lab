@@ -1,0 +1,68 @@
+"""A run keeps what its judge said (the Observatory's replay, stage 1): a `judged` event carries the verdict (`pass`, `failed`,
+`no_verdict`) and the contact it was judged by, an `invariant` event its rule and why, and the run record the truth it was judged by
+(`judge_truth`). Run: cd libs/runfile && uv run python tests/test_store_judged.py"""
+
+import atexit
+import shutil
+import tempfile
+from pathlib import Path
+
+from runfile import keys, mcapio
+from runfile.adapters.duck import ROBOT
+from runfile.store import build
+
+failures = []
+
+
+def check(name, cond, detail=""):
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{str(detail)[:300]}]" if detail else ""))
+    if not cond:
+        failures.append(name)
+
+
+tmp = Path(tempfile.mkdtemp(prefix="store-judged-"))
+atexit.register(shutil.rmtree, tmp, True)
+
+CONTACTS = [{"t": 4.2, "truth_t": 104.2, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.012, "by": "mujoco"},
+            {"t": 7.9, "truth_t": 107.9, "part": "head", "obstacle": "door_left", "depth_m": 0.031, "by": "mujoco", "deepest": True}]
+JUDGED = {"kind": "judged", "text": "judged touched sofa; never reached the goal", "notable": True, "t_src": None,
+          "raw": {"why": "touched sofa; never reached the goal", "pass": False, "failed": ["touched sofa", "never reached the goal"],
+                  "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco", "contacts": CONTACTS, "contacts_omitted": 3}}
+INVARIANT = {"kind": "invariant", "text": "invariant the trunk fell to 0.08 m", "notable": True, "t_src": None,
+             "raw": {"rule": "fallen", "why": "the trunk fell to 0.08 m"}}
+OTHER = {"kind": "tight_pivot", "text": "tight_pivot room_m 0.156", "notable": True, "t_src": 3.0, "raw": {"room_m": 0.156}}
+TRUTH = {"available": True, "reason": None, "unenforced": ["max_tilt"]}
+
+
+def run_of(name, events, **fields):
+    key = keys.make_key("duck", "apartment", name)
+    rec = dict(mcapio.new_run(key, dict(ROBOT), "apartment", "challenge", 1_000_000_000), **fields)
+    return build(mcapio.read(mcapio.write(keys.run_dir(tmp, key), rec, events).parent)).run
+
+
+run = run_of("judged", [(3.0, "event", OTHER), (5.0, "event", INVARIANT), (9.0, "event", JUDGED), (9.5, "end", {"verdict": "ended"})],
+             judge_truth=TRUTH)
+by_kind = {e["kind"]: e for e in run["events"]}
+j = by_kind["judged"].get("judged", {})
+check("must fail: the judged event keeps the verdict, each failed rule apart",
+      (j.get("pass"), j.get("failed"), j.get("no_verdict")) == (False, ["touched sofa", "never reached the goal"], None), j)
+check("and the contacts it was judged by, with what was left out",
+      (j.get("contacts_checked"), j.get("contacts_by"), j.get("contacts"), j.get("contacts_omitted")) == (True, "mujoco", CONTACTS, 3), j)
+check("not the raw's `why`, which is the event's text", "why" not in j, j)
+check("must fail: the invariant keeps its rule and why", by_kind["invariant"].get("invariant") == {"rule": "fallen", "why": "the trunk fell to 0.08 m"},
+      by_kind["invariant"])
+check("must fail: the run keeps the truth it was judged by", run.get("judge_truth") == TRUTH, run.get("judge_truth"))
+check("other events are unchanged", by_kind["tight_pivot"] == {"t": 3.0, "kind": "tight_pivot", "text": OTHER["text"]}, by_kind["tight_pivot"])
+
+old = dict(JUDGED, text="judged NO VERDICT, rtf_low: 0.8 under 0.95",
+           raw={"why": "NO VERDICT, rtf_low: 0.8 under 0.95", "contacts_checked": False, "contacts_by": "none", "contacts_why": "a dead touches op"})
+run2 = run_of("older", [(9.0, "event", old), (9.5, "end", {"verdict": "ended"})])
+check("a run recorded before the verdict's fields keeps the contact fields it has, and no verdict fields",
+      run2["events"][0].get("judged") == {"contacts_checked": False, "contacts_by": "none", "contacts_why": "a dead touches op"}, run2["events"][0])
+check("a run with no judge_truth has none", "judge_truth" not in run2, run2.get("judge_truth"))
+run3 = run_of("bare", [(9.0, "event", dict(JUDGED, raw={})), (9.5, "end", {"verdict": "ended"})])
+check("a judged event with an empty raw has no `judged` key", "judged" not in run3["events"][0], run3["events"][0])
+
+print()
+print("STORE JUDGED", "FAIL " + ", ".join(failures) if failures else "PASS")
+raise SystemExit(1 if failures else 0)

@@ -88,6 +88,7 @@ def _unxy(points) -> list:
 
 # kinds a recording from before the adapter listed them as notable wrote as not notable, but that are decisions a page shows (RFC-0013)
 ALWAYS_NOTABLE = ("glance", "room", "area", "site")
+RAW_KINDS = ("anomaly", "judged", "invariant")      # events whose raw is their record (the judge's verdict, contacts and broken rule): kept without keep_raw
 SENSOR_FRAME = "tof"          # the depth sensor's own frame_id: the raw frame is an image of it, not a place in the map
 
 
@@ -441,7 +442,7 @@ class Assembler:
                 d["area"] = o.get("area") or {}
             if o["kind"] == "site":
                 d["site"] = o.get("site") or {}
-            if o["kind"] == "anomaly":                     # the record is the event: kept without keep_raw, which keeps the rest of `raw` (RFC-0019 §4.1)
+            if o["kind"] in RAW_KINDS:                     # the record is the event: kept without keep_raw, which keeps the rest of `raw` (RFC-0019 §4.1)
                 d["raw"] = o.get("raw") or {}
             if self.keep_raw:
                 d.update(notable=o.get("notable", True), t_src=o.get("t_src"), raw=o.get("raw", {}))
