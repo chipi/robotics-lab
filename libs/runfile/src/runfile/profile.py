@@ -139,6 +139,8 @@ def open_methods(path) -> list:
 
 def check_max_speed(guardrails: list, factsheet: dict) -> None:
     """A max_speed guardrail is the limit applied; `maximumSpeed` is what the robot can do: the limit may not be above the ability."""
+    if not isinstance(guardrails, list) or not all(isinstance(g, dict) and isinstance(g.get("name"), str) for g in guardrails):
+        raise FormatError("guardrails is a list of objects, each with a name")
     ability = (factsheet.get("physicalParameters") or {}).get("maximumSpeed")
     if ability is None:
         return
@@ -155,6 +157,8 @@ def check_capabilities(caps, guardrails: list) -> None:
     """What the robot can do (RFC-0014 §3.3.1): its keys, and every guardrail of its own among the guardrails it can check."""
     if not isinstance(caps, dict) or set(caps) - CAPABILITY_KEYS:
         raise FormatError(f"capabilities keys are {sorted(CAPABILITY_KEYS)}")
+    if not isinstance(caps.get("guardrails", []), list):
+        raise FormatError("capabilities.guardrails is a list of names")
     can = set(caps.get("guardrails", []))
     for g in guardrails:
         name = g.get("name") if isinstance(g, dict) else None

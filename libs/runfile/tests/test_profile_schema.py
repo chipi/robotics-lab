@@ -122,7 +122,11 @@ for name, extra, why in (
         ("a rate that is not above 0", {"rates": {"map_hz": 0}}, "rates.map_hz must be a number above 0"),
         ("a capability key that is not one", {"capabilities": {**CAPS, "teleport": True}}, "capabilities keys are"),
         ("a guardrail of its own it cannot check", {"capabilities": {**CAPS, "guardrails": []},
-                                                    "guardrails": [{"name": "max_speed", "mps": 0.2}]}, "not in capabilities.guardrails")):
+                                                    "guardrails": [{"name": "max_speed", "mps": 0.2}]}, "not in capabilities.guardrails"),
+        ("guardrails as names, not objects", {"guardrails": ["max_speed"]}, "guardrails is a list of objects"),
+        ("a guardrail with no name", {"guardrails": [{"mps": 0.2}]}, "guardrails is a list of objects"),
+        ("guardrails an object, not a list", {"guardrails": {"name": "max_speed", "mps": 0.2}}, "guardrails is a list of objects"),
+        ("capabilities.guardrails not a list", {"capabilities": {**CAPS, "guardrails": "max_speed"}}, "capabilities.guardrails is a list")):
     ok, why_ = refused({**copy.deepcopy(BASE), **extra}, why)
     check(f"refused: {name}", ok, why_)
 check("rates and capabilities within the rules validate", validate_profile({**copy.deepcopy(BASE), "capabilities": CAPS,

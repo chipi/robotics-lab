@@ -56,7 +56,7 @@ import uuid
 from pathlib import Path
 
 from runfile import env, keys, scenefile
-from runfile.profile import checksum as profile_checksum
+from runfile.profile import checksum as profile_checksum, merge_variant
 from observatory import query, robots
 from runfile.catalog import Catalog
 
@@ -209,19 +209,24 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
         return {"available": False, "why": line["why"]}
     name = keys.split_key(run["key"])[0]
 
-    def footprint(path):
+    def footprint(path, variant=None):
+        """(the file's raw profile, its footprint in `variant`, as the runner judged a challenge run: robots.profile("sim")); a path
+        that is not a plain file under 1 MB (a run record names it; a FIFO or a device would hold the request) is (None, {})."""
         try:
-            raw = json.loads(Path(path).read_text())
-            fp = raw.get("footprint") or {}
+            p = Path(path)
+            if not p.is_file() or p.stat().st_size > 1 << 20:
+                return None, {}
+            raw = json.loads(p.read_text())
+            fp = (merge_variant(raw, variant) if variant else raw).get("footprint") or {}
         except (OSError, ValueError, AttributeError, TypeError):
             return None, {}
         return raw, fp if isinstance(fp, dict) else {}
 
     judged = run.get("judge_profile") if isinstance(run.get("judge_profile"), dict) else {}
-    raw, jfp = footprint(judged["path"]) if judged.get("path") else (None, {})
+    raw, jfp = footprint(judged["path"], "sim") if judged.get("path") else (None, {})
     try:
         same = raw is not None and bool(judged.get("checksum")) and profile_checksum(raw) == judged["checksum"]
-    except ValueError:              # not a valid profile (runfile.profile.FormatError): not the one the run was judged by
+    except (ValueError, KeyError, TypeError):   # not a valid profile (runfile.profile.FormatError): never a 500 for a file's content
         same = False
     jfp = jfp if same else {}
     jname = f"the run's judge_profile ({judged.get('path')}, version {judged.get('version')})"

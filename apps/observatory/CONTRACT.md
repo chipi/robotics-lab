@@ -134,8 +134,10 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     run's. A run that ends inside the ring has its `enter` and no `exit`. Leaving is said once the
     trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `labrunner.contact`); back inside sooner, the
     episode goes on. So an `exit`'s `truth_t`, `truth` and `clearance_m` are the first sample
-    outside, exact, but its time in the file can be up to 0.5 s later (the copy has passed that
-    sample's time; a run's end says a waiting `exit` at once). `observatory anomalies` reads them
+    outside, exact, but its time in the file can be later by up to 0.5 s and one sample period
+    (about 0.55 s at the sampler's 20 Hz): the copy has passed that sample's time, and a record
+    already held for a later time (an invariant) goes first. A run's end says a waiting `exit` at
+    once. `observatory anomalies` reads them
     with the robot's own (`--detector proximity_alert`).
   - `invariant`, the judge's first broken one, at the run's time of the truth sample it broke on,
     held as an alert is, so an alert and an invariant from one sample keep their order.

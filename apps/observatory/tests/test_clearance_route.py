@@ -86,6 +86,14 @@ with tempfile.TemporaryDirectory() as tmp:
     made("duck/ch-syn/judged-by", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged, judge_profile=profilestore.describe(by))
     made("duck/ch-syn/judged-stale", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
          judge_profile={**profilestore.describe(by), "checksum": "sha256:0"})
+    broken = Path(tmp) / "broken.json"
+    broken.write_text(json.dumps({**own, "guardrails": ["max_speed"]}))   # an object, but not a valid profile
+    made("duck/ch-syn/judged-broken", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
+         judge_profile={**profilestore.describe(by), "path": str(broken)})
+    made("duck/ch-syn/judged-gone", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
+         judge_profile={**profilestore.describe(by), "path": str(Path(tmp) / "gone.json")})
+    made("duck/ch-syn/judged-dir", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
+         judge_profile={**profilestore.describe(by), "path": tmp})
     cat = catalog(data)
     httpd, base = serve(cat, follow=False)
     api = lambda p, **kw: get(base, "/api/v1" + p, **kw)  # noqa: E731
@@ -105,6 +113,10 @@ with tempfile.TemporaryDirectory() as tmp:
     code, rs, _ = api("/runs/duck/ch-syn/judged-stale/clearance")
     check("must fail: a judge_profile whose file changed since the run is not read: the file as it is now, said so",
           code == 200 and rs["alert_m"] == 0.13 and "as it is now" in rs["source"]["alert_m"], rs)
+    for name in ("judged-broken", "judged-gone", "judged-dir"):
+        code, rb, _ = api(f"/runs/duck/ch-syn/{name}/clearance")
+        check(f"must fail: a judge_profile path that is not a valid profile file ({name}) is not read: 200, the file as it is now",
+              code == 200 and rb["alert_m"] == 0.13 and "as it is now" in rb["source"]["alert_m"], (code, rb))
     code, r3, _ = api("/runs/duck/ch-syn/untruthed/clearance")
     check("must fail: a run with no truth is not available, and says so", code == 200 and r3 == {"available": False, "why": "no truth"}, r3)
     code, r4, _ = api("/runs/duck/ch-syn/unrecorded/clearance")

@@ -349,4 +349,23 @@ check("a record held for the time of a goal's first tick is written before that 
       [(t, k) for t, k, _ in recs[at["at the epoch"]:at["at the epoch"] + 3]] == [(t_first, "event"), (t_first, "epoch"), (t_first, "tick")],
       recs[at["at the epoch"]:at["at the epoch"] + 3])
 
+# finish with a trailing segment held and a record held for a time before it: written before the segment, at its own time, as pump does.
+rows = rows_of(1)
+data = tmp / "ahead-held-finish"
+w = Writer(data / "payload", "p", False)
+for r in without_truth(rows):
+    w.row(r)
+key = keys.make_key("duck", "room", "official")
+copy = TruthCopy(w.dir, keys.run_dir(data / "official", key), key, truth_log(rows).nearest)
+copy.pump()
+t_seg = copy.rec.last_t + 0.05
+w.rec.add(t_seg, "segment", {"index": 0, "t_start": 0.0, "t_end": t_seg, "origin_src": 0.0})     # no outcome: held, the run's last
+copy.pump()
+t_before = round(t_seg - 0.03, 6)
+copy.add_ahead(t_before, "event", {"kind": "anomaly", "text": "before the trailing segment"})
+copy.finish("passed")
+tail = [(t, k) for t, k, _ in comparable(keys.run_dir(data / "official", key))][-3:]
+check("finish: a record held for before the run's trailing segment is written before it, at its own time",
+      tail == [(t_before, "event"), (round(t_seg, 6), "segment"), (round(t_seg, 6), "end")], tail)
+
 check.done()

@@ -206,7 +206,8 @@ class TruthCopy:
         self.pump()
         if self.rec is None:
             raise ValueError(f"{self.src}: no run to copy")
-        if self._held is not None:       # the last source's own last segment: the run's last, kept
+        if self._held is not None:       # the last source's own last segment: the run's last, kept, after what was held for before it
+            self._flush_ahead(self._held[0])
             self._segment(*self._held)
             self._held = None
         self._flush_ahead(math.inf)
