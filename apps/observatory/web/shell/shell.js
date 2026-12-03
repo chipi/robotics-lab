@@ -1303,15 +1303,20 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
   function legendHtml() {
     if (!M.run) return '';
-    const w = M.frame === 'world', sh = (id) => shown(id), sem = (id) => !!adapter.semantic && sh(id);
+    const w = M.frame === 'world', sh = (id) => shown(id), sem = (id) => !!adapter.semantic && sh(id), sp = problemSpans(M.run.events || []);
     const L = [['Belief', 'data-belief', sh('belief.pose') || sh('belief.track')], ['Truth', 'data-truth', w && (sh('truth.pose') || sh('truth.track'))], ['Plan', 'data-plan', sh('plan.path'), 1],
       ['Floor', 'data-floor', sh('sensors.depth.floor')], ['Obstacle', 'data-depth-obstacle', sh('sensors.depth.obstacle')], ['Overhead', 'data-depth-overhead', sh('sensors.depth.overhead')], ['Below floor', 'data-drop', sh('sensors.depth.below')],
       ['Memory', 'data-obstacle', sh('world.obstacles')], ['Drop', 'data-drop', sh('world.drops')], ['Gap near the plan', 'data-gap', sh('world.gaps')], ['Occupied', 'data-occupied', sh('world.grid')], ['Hazard', 'data-drop', w && sh('scene.hazards')],
       // the semantic map (ADR-0019): its colours are tokens that do not change with the theme; a faint key is an object not yet confirmed
       ['Object', 'data-object', sem('semantic.objects')], ['Object, not yet', 'data-object', sem('semantic.objects'), 0, 1], ['Landmark', 'data-landmark', sem('semantic.objects')],
       ['Field of view', 'data-wedge', sem('semantic.sighting')], ['Detection', 'data-seen', sem('semantic.sighting')],
-      ['Area', 'data-area', sem('semantic.areas'), true]];
-    return L.filter((x) => x[2]).map(([n, c, , ln, faint]) => `<span><i class="${ln ? 'ln' : ''}" style="background:var(--${c})${faint ? ';opacity:.4' : ''}"></i>${n}</span>`).join('');
+      ['Area', 'data-area', sem('semantic.areas'), true],
+      // the marks the problems draw in the world frame (the truth's): a cross where a part touched, a ring of the alert's distance round the body
+      ['Error (belief to truth)', 'scene-rel', w && sh('rel.belief_truth'), true],
+      ['Contact', 'data-contact', w && sh('anomalies') && sp.some((x) => x.kind === 'contact'), 'x'],
+      ['Alert distance', 'data-ring', w && sh('anomalies') && sp.some((x) => x.kind === 'alert' && x.r > 0), 'ring']];
+    const shape = (ln) => (ln === 'x' || ln === 'ring' ? ln : ln ? 'ln' : '');
+    return L.filter((x) => x[2]).map(([n, c, , ln, faint]) => `<span><i class="${shape(ln)}" style="--c:var(--${c});background:var(--${c})${faint ? ';opacity:.4' : ''}"></i>${n}</span>`).join('');
   }
   const renderLegend = () => { $('legend').innerHTML = legendHtml(); };
   // where the legend is hidden (narrow windows) the overlays popover carries the colour keys

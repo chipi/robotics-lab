@@ -134,6 +134,7 @@ with tempfile.TemporaryDirectory() as tmp:
         b = launch(p)
         page = open_page(b, "prob1")
         err, warn = (page.evaluate(f"({RGB})('{n}')") for n in ("status-error", "status-warn"))
+        contact_c, ring_c = (page.evaluate(f"({RGB})('{n}')") for n in ("data-contact", "data-ring"))     # the map's marks are data, never a status's colour (ADR-0021)
         t1 = page.evaluate("window.miniview.internals.shell().M.run.t1")
         check("the page opens with no errors", not page.logs, page.logs)
 
@@ -145,9 +146,12 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: a contact with a contact point is marked at `pos`; one without is marked at its `truth` position",
               len(cs) == 3 and all(close(c["at"], CONTACT_AT[round(c["t"], 3)][0]) and c["from"] == CONTACT_AT[round(c["t"], 3)][1] for c in cs), cs)
         check("... each says its part and obstacle", [(c["part"], c["obstacle"]) for c in cs] == [("foot_l", "sofa"), ("head", "door"), ("foot_r", "wall")], cs)
-        check("must fail: the markers are in the error colour (not a severity's)", all(c.get("hex") and page.evaluate(
-            "(h) => { const e = document.createElement('i'); e.style.color = h; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", c["hex"]) == err
-            for c in cs) and bool(cs), (cs, err))
+        check("must fail: the markers are in the contact colour (not a status's or a severity's)", all(c.get("hex") and page.evaluate(
+            "(h) => { const e = document.createElement('i'); e.style.color = h; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", c["hex"]) == contact_c
+            for c in cs) and bool(cs), (cs, contact_c))
+
+        lg = page.evaluate("[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])")
+        check("must fail: the legend keys the contact cross and the alert ring, each with its shape", ["Contact", "x"] in lg and ["Alert distance", "ring"] in lg, lg)
 
         # ---- a click on a marker seeks (it is dimmed, the playhead being before it) ---------------------------------------------------
         at(page, 0)
@@ -157,6 +161,13 @@ with tempfile.TemporaryDirectory() as tmp:
         until(page, "Math.abs(window.miniview.state().t - 1.5) < 0.06")
         check("must fail: a click on a contact marker seeks to its time, dimmed or not", abs(page.evaluate("window.miniview.state().t") - 1.5) < 0.06, page.evaluate("window.miniview.state().t"))
 
+        at(page, 2.0)
+        xy = probe(page, f"{HOOK}.project({[0.55, 0.6, 0.05]})")
+        got = probe(page, f"{HOOK}.pixelAt({xy[0]}, {xy[1]})") if isinstance(xy, list) else None
+        want = [int(v) for v in contact_c[contact_c.index("(") + 1:-1].replace(",", " ").split()[:3]]
+        check("must fail: the first contact's cross is drawn in the contact colour, at full strength once the playhead is past it",
+              isinstance(got, list) and all(abs(g - w) < 45 for g, w in zip(got, want)), (got, want))
+
         # ---- the alert's ring ------------------------------------------------------------------------------------------
         at(page, 1.5)
         r = ring(page)
@@ -165,8 +176,8 @@ with tempfile.TemporaryDirectory() as tmp:
         rim = [0.5 + ALERT_A, 0.0, 0.03]
         xy = probe(page, f"{HOOK}.project({rim})")
         got = probe(page, f"{HOOK}.pixelAt({xy[0]}, {xy[1]})")
-        want = [int(v) for v in warn[warn.index("(") + 1:-1].replace(",", " ").split()[:3]]
-        check("must fail: the ring is drawn, in the warn colour, at the recorded distance from the truth", all(abs(a - w) < 45 for a, w in zip(got, want)), (got, want))
+        want = [int(v) for v in ring_c[ring_c.index("(") + 1:-1].replace(",", " ").split()[:3]]
+        check("must fail: the ring is drawn, in the ring colour (not the warn status's), at the recorded distance from the truth", all(abs(a - w) < 45 for a, w in zip(got, want)), (got, want))
         at(page, 1.0)
         got0 = probe(page, f"{HOOK}.pixelAt({xy[0]}, {xy[1]})")
         check("must fail: before the span there is no ring (nothing drawn where it was)", ring(page).get("visible") is False and ring(page).get("r") is None

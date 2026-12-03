@@ -54,10 +54,10 @@
   --status-live: #f5df2e; --status-live-soft: #4c492f; --status-live-on: #f5df2e;
   /* data (never a status), axes */
   --data-belief: #4f8cff; --data-truth: #34c065; --data-plan: #e6b400; --data-obstacle: #ff9600; --data-drop: #ee44ee;
-  --data-floor: #3cc85a; --data-depth-obstacle: #f0503f; --data-depth-overhead: #4a86ee; --data-box: #8a8a96; --data-occupied: #8a8a90; --data-free: #2f4a39;
-  --data-gap: #ff8c1a;
+  --data-floor: #007977; --data-depth-obstacle: #c23f00; --data-depth-overhead: #bba3e8; --data-box: #8a8a96; --data-occupied: #b9c4df; --data-free: #2f4a39;
+  --data-gap: #c03365; --data-contact: #ffaaa9; --data-ring: #ffcca1;
   /* the semantic map (RFC-0016): the same in both themes, chosen to read on both */
-  --data-object: #2e9e5b; --data-landmark: #e89a00; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
+  --data-object: #2e9e5b; --data-landmark: #007da3; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
   --axis-x: #ef5350; --axis-y: #66bb6a; --axis-z: #5b8def;
   /* the robot's-eye HUD (the same in both themes); -head, -warn-text, -error, -error-text and -strong are the five more colours of the HUD box in shell.css */
   --hud-bg: rgba(8, 20, 18, .82); --hud-line: #2c8a66; --hud-text: #9fd9c4; --hud-key: #6aa898; --hud-value: #e8fff6; --hud-warn: #e0a030;
@@ -98,9 +98,9 @@
   --status-neutral: #546a85; --status-neutral-soft: #d6dae1; --status-neutral-on: #394e68;
   --status-live: #c9a800; --status-live-soft: #e9e5cb; --status-live-on: #635200;
   --data-belief: #4682ff; --data-truth: #28b45a; --data-plan: #e6b400; --data-obstacle: #ff9600; --data-drop: #e600e6;
-  --data-floor: #3cc85a; --data-depth-obstacle: #e63228; --data-depth-overhead: #3c78e6; --data-box: #8a8a96; --data-occupied: #505050; --data-free: #cdeccd;
-  --data-gap: #ff8c1a;
-  --data-object: #2e9e5b; --data-landmark: #e89a00; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
+  --data-floor: #447d7b; --data-depth-obstacle: #8b2a00; --data-depth-overhead: #5e00a6; --data-box: #8a8a96; --data-occupied: #3e475e; --data-free: #cdeccd;
+  --data-gap: #86003e; --data-contact: #a82c38; --data-ring: #c77618;
+  --data-object: #2e9e5b; --data-landmark: #007da3; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
   --axis-x: #e03030; --axis-y: #30b030; --axis-z: #3060e0;
   --hud-bg: rgba(8, 20, 18, .82); --hud-line: #2c8a66; --hud-text: #9fd9c4; --hud-key: #6aa898; --hud-value: #e8fff6; --hud-warn: #e0a030;
   --hud-head: #5fe0a8; --hud-warn-text: #ffe2a8; --hud-error: #e05a4f; --hud-error-text: #ffd0cb; --hud-strong: #ffffff;
@@ -138,9 +138,9 @@
     --status-neutral: #546a85; --status-neutral-soft: #d6dae1; --status-neutral-on: #394e68;
     --status-live: #c9a800; --status-live-soft: #e9e5cb; --status-live-on: #635200;
     --data-belief: #4682ff; --data-truth: #28b45a; --data-plan: #e6b400; --data-obstacle: #ff9600; --data-drop: #e600e6;
-    --data-floor: #3cc85a; --data-depth-obstacle: #e63228; --data-depth-overhead: #3c78e6; --data-box: #8a8a96; --data-occupied: #505050; --data-free: #cdeccd;
-    --data-gap: #ff8c1a;
-    --data-object: #2e9e5b; --data-landmark: #e89a00; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
+    --data-floor: #447d7b; --data-depth-obstacle: #8b2a00; --data-depth-overhead: #5e00a6; --data-box: #8a8a96; --data-occupied: #3e475e; --data-free: #cdeccd;
+    --data-gap: #86003e; --data-contact: #a82c38; --data-ring: #c77618;
+    --data-object: #2e9e5b; --data-landmark: #007da3; --data-seen: #d62ba8; --data-wedge: #3c78e6; --data-area: #7a5cff;
     --axis-x: #e03030; --axis-y: #30b030; --axis-z: #3060e0;
     --hud-bg: rgba(8, 20, 18, .82); --hud-line: #2c8a66; --hud-text: #9fd9c4; --hud-key: #6aa898; --hud-value: #e8fff6; --hud-warn: #e0a030;
     --hud-head: #5fe0a8; --hud-warn-text: #ffe2a8; --hud-error: #e05a4f; --hud-error-text: #ffd0cb; --hud-strong: #ffffff;

@@ -71,7 +71,7 @@ THEMED = (
     + ["text-1", "text-2", "text-3", "text-on-solid", "text-on-light"]
     + ["accent", "accent-soft", "accent-ring", "accent-text", "accent-on", "accent-hover", "danger-solid"]
     + [f"status-{s}{x}" for s in STATUSES for x in ("", "-soft", "-on")]
-    + ["data-" + n for n in ("belief", "truth", "plan", "obstacle", "drop", "floor", "depth-obstacle", "depth-overhead", "box", "occupied", "free", "gap", "object", "landmark", "seen", "wedge", "area")]
+    + ["data-" + n for n in ("belief", "truth", "plan", "obstacle", "drop", "floor", "depth-obstacle", "depth-overhead", "box", "occupied", "free", "gap", "object", "landmark", "seen", "wedge", "area", "contact", "ring")]
     + ["axis-x", "axis-y", "axis-z"] + ["hud-" + n for n in ("bg", "line", "text", "key", "value", "warn")]
     + ["scene-" + n for n in ("bg", "floor", "grid", "grid-major", "label", "rel", "select", "box-fill", "gap-hatch", "sky", "ground", "sun", "shadow", "sky-k", "sun-k")]
     + [f"ramp-seq-{i}" for i in range(1, 10)] + [f"ramp-div-{i}" for i in range(1, 10)] + [f"ramp-cat-{i}" for i in range(1, 9)]
@@ -211,6 +211,26 @@ check("the scene's lights and background differ between light and dark", all(lig
 check("the scene's lights are numbers", all(re.fullmatch(r"\d*\.?\d+", v) for v in (first["--scene-sky-k"], first["--scene-sun-k"], light["--scene-sky-k"], light["--scene-sun-k"])))
 check("the major grid line is stronger than the grid in both themes", all(contrast(parse(t["--scene-grid-major"])[:3], parse(t["--scene-floor"])[:3]) > contrast(parse(t["--scene-grid"])[:3], parse(t["--scene-floor"])[:3]) for t in (first, light)))
 check("the status and the data are not the same token (data colours are never a status)", not any(first[f"--data-{d}"] == first[f"--status-{s}"] for d in ("belief", "truth", "plan", "obstacle") for s in STATUSES if s != "unknown"))
+
+# ---- the 3D view's colours: any two it draws together are told apart, under deuteranopia and protanopia too ----
+# The data tokens, the belief-to-truth error line (scene-rel), and the anomaly pins' severity colours (status-error, status-warn, text-2). The pairs below
+# PAIR_MIN that no change has fixed yet are held at what they measured on 2026-12-03 (two tokens unchanged since), so none gets worse and no new one appears.
+DRAWN_3D = [n for n in THEMED if n.startswith("--data-")] + ["--scene-rel", "--status-error", "--status-warn", "--text-2"]
+PAIR_MIN = 0.045
+HELD = {("--data-plan", "--data-obstacle"): 0.023, ("--data-obstacle", "--status-warn"): 0.008, ("--data-drop", "--data-wedge"): 0.019,
+        ("--data-drop", "--data-area"): 0.028, ("--data-wedge", "--data-area"): 0.037, ("--data-belief", "--data-wedge"): 0.042,
+        ("--data-belief", "--data-area"): 0.030, ("--data-truth", "--data-obstacle"): 0.043}
+for th, t in (("dark", first), ("light", light), ("light (system)", media)):
+    t = {**first, **t}
+    low = {}
+    for a, b in itertools.combinations(DRAWN_3D, 2):
+        x, y = parse(t[a])[:3], parse(t[b])[:3]
+        m = min(delta_e(x, y), delta_e(simulate(x, DEUTAN), simulate(y, DEUTAN)), delta_e(simulate(x, PROTAN), simulate(y, PROTAN)))
+        held = HELD.get((a, b), HELD.get((b, a)))
+        if m < (PAIR_MIN if held is None else held - 0.001):
+            low[f"{a}/{b}"] = round(m, 3)
+    check(f"{th}: any two of the 3D view's colours are {PAIR_MIN} apart in OKLab (normal, deutan and protan), but for the {len(HELD)} pairs held where they were",
+          not low, low)
 
 # ---- no app declares a token again; no hex in an app stylesheet ----
 SHEETS = [ROOT / "apps" / "mission-control" / "src" / "mission_control" / "web" / "style.css",

@@ -149,8 +149,9 @@ with tempfile.TemporaryDirectory() as tmp:
         names = legend()
         check("the legend has the objects (confirmed, not yet, landmark), the field of view and the detections", {"Object", "Object, not yet", "Landmark", "Field of view", "Detection"} <= set(names), names)
         dots = page.evaluate("Object.fromEntries([...document.querySelectorAll('#legend span')].map((e) => [e.textContent, getComputedStyle(e.querySelector('i')).backgroundColor]))")
-        check("... each in the colour the scene draws it in (green, amber, blue, magenta), the one not yet confirmed faint",
-              dots["Object"] == "rgb(46, 158, 91)" and dots["Landmark"] == "rgb(232, 154, 0)" and dots["Field of view"] == "rgb(60, 120, 230)" and dots["Detection"] == "rgb(214, 43, 168)"
+        lm = page.evaluate("(() => { const e = document.createElement('i'); e.style.color = 'var(--data-landmark)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()")
+        check("... each in the colour the scene draws it in (green, the landmark's token, blue, magenta), the one not yet confirmed faint",
+              dots["Object"] == "rgb(46, 158, 91)" and dots["Landmark"] == lm and dots["Field of view"] == "rgb(60, 120, 230)" and dots["Detection"] == "rgb(214, 43, 168)"
               and page.evaluate("getComputedStyle([...document.querySelectorAll('#legend span')].find((e) => e.textContent === 'Object, not yet').querySelector('i')).opacity") == "0.4", dots)
         call(page, "window.miniview.setVisible('semantic.sighting', false)")
         check("switching the sighting off takes its two entries away, the objects' stay", {"Field of view", "Detection"}.isdisjoint(legend()) and "Landmark" in legend(), legend())

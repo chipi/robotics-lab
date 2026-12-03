@@ -792,6 +792,13 @@ otherwise the command lists the candidates. `--data` or `OBSERVATORY_DATA` names
 
 ## Colours (UXS-001)
 
-belief `#4682ff`, truth `#28b45a`, plan `#e6b400`, obstacles `#ff9600`, hazards and drops `#e600e6`,
-depth f `#3cc85a`, o `#e63228`, v `#3c78e6`, b `#e600e6`, occupied `#505050`, free `#cdeccd`,
-axes x `#e03030` y `#30b030` z `#3060e0`, scene boxes `#8a8a96`.
+The values live in `libs/web/tokens.css`, one per theme; the page reads them, so this list names the
+tokens, not the hues. Belief `--data-belief`, truth `--data-truth`, plan `--data-plan`, obstacle memory
+`--data-obstacle`, hazards and drops `--data-drop`; depth floor `--data-floor`, obstacle
+`--data-depth-obstacle`, overhead `--data-depth-overhead`, below floor `--data-drop`; map cells
+`--data-occupied` and `--data-free`, gaps near the plan `--data-gap`; scene boxes `--data-box`; a
+contact's cross `--data-contact`, an alert's ring `--data-ring`; the belief-to-truth line `--scene-rel`;
+axes `--axis-x`, `--axis-y`, `--axis-z`. Data colours never carry a status (ADR-0021); the contact and
+the ring are data, so they no longer borrow the error and warn colours. `libs/web/tests/test_tokens.py`
+checks that any two colours the 3D view draws are at least 0.045 apart in OKLab, also under
+deuteranopia and protanopia, except eight pairs held at their 2026-12-03 values.

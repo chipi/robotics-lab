@@ -253,7 +253,8 @@ def run_page(b, base, rid, other):
     # display: point size and line width change the drawing
     page.click("#tree .row[data-id='sensors.depth.floor'] .name")
     call(f"window.miniview.setTime({TA})")
-    floor = (60, 200, 90)
+    fh = ev("getComputedStyle(document.documentElement).getPropertyValue('--data-floor').trim()")      # the floor returns' colour, as the page has it
+    floor = tuple(int(fh[k:k + 2], 16) for k in (1, 3, 5))
     n_small = count_colour(stage_png(), floor)
     page.click("#pszv")
     page.fill("#pszv", "14")

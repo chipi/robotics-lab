@@ -211,9 +211,17 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .lg span { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .lg i { width: 9px; height: 9px; border-radius: 50%; display: block; }
 .lg i.ln { height: 2px; width: 12px; border-radius: 0; }
+.lg i.x { background: none !important; position: relative; border-radius: 0; }
+.lg i.x::before, .lg i.x::after { content: ''; position: absolute; left: -1px; top: 3.5px; width: 11px; height: 2px; background: var(--c); }
+.lg i.x::before { transform: rotate(45deg); } .lg i.x::after { transform: rotate(-45deg); }
+.lg i.ring { background: none !important; box-shadow: inset 0 0 0 2px var(--c); }
 .legend span { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .legend i { width: 9px; height: 9px; border-radius: 50%; display: block; }
 .legend i.ln { height: 2px; width: 12px; border-radius: 0; }
+.legend i.x { background: none !important; position: relative; border-radius: 0; }
+.legend i.x::before, .legend i.x::after { content: ''; position: absolute; left: -1px; top: 3.5px; width: 11px; height: 2px; background: var(--c); }
+.legend i.x::before { transform: rotate(45deg); } .legend i.x::after { transform: rotate(-45deg); }
+.legend i.ring { background: none !important; box-shadow: inset 0 0 0 2px var(--c); }
 /* isolate: three.js's CSS2DRenderer gives every label a z-index to sort them by depth; kept inside the slot, they stay under
    the view's corner (scale, legend), which they otherwise covered */
 .slot { position: absolute; border: 1px solid var(--hairline-4); touch-action: none; isolation: isolate; }

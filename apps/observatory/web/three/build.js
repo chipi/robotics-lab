@@ -12,7 +12,7 @@ export function readPalette(el = document.documentElement) {
   Object.assign(C, {
     belief: v('data-belief'), truth: v('data-truth'), plan: v('data-plan'), obst: v('data-obstacle'), hazard: v('data-drop'), occ: v('data-occupied'),
     object: v('data-object'), landmark: v('data-landmark'), seen: v('data-seen'), wedge: v('data-wedge'), area: v('data-area'),
-    free: v('data-free'), x: v('axis-x'), y: v('axis-y'), z: v('axis-z'), box: v('data-box'), grid: t.grid, rel: t.rel, gap: v('data-gap'), fog: t.label,
+    free: v('data-free'), contact: v('data-contact'), ring: v('data-ring'), x: v('axis-x'), y: v('axis-y'), z: v('axis-z'), box: v('data-box'), grid: t.grid, rel: t.rel, gap: v('data-gap'), fog: t.label,
     boxFill: [fill.color, fill.alpha], depth: { f: v('data-floor'), o: v('data-depth-obstacle'), v: v('data-depth-overhead'), b: v('data-drop') },
     mask: v('text-on-solid'), error: v('status-error'), warn: v('status-warn'), dim: v('text-2'), label: t.label, pill: v('hud-bg'), pillText: v('hud-strong'),
   });
@@ -458,8 +458,8 @@ export function buildRun(run, fr, world) {
       const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : null;
       const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
       if (!from) continue;
-      const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
-      L.contacts.push(entry); pinAt('cross', C.error, at, ct, entry);
+      const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.contact, past: false };
+      L.contacts.push(entry); pinAt('cross', C.contact, at, ct, entry);
     }
     if (!a) continue;
     const at = Number.isFinite(a.values?.t) ? a.values.t : e.t;
@@ -492,7 +492,7 @@ export function buildRun(run, fr, world) {
   const noRing = () => ({ visible: false, r: null, centre: null, from: null, to: null });
   L.alertRing = noRing();
   if (alerts.length) {
-    ringObj = new ThickLine(C.warn, 2.5);
+    ringObj = new ThickLine(C.ring, 2.5);
     const N = 72, unit = [];
     for (let k = 0; k <= N; k++) unit.push(Math.cos((2 * Math.PI * k) / N), Math.sin((2 * Math.PI * k) / N), 0);
     ringObj.set(new Float32Array(unit), N + 1); ringObj.range(0, N + 1);
