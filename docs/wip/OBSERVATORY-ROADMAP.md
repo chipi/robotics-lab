@@ -51,6 +51,48 @@ term made it fail?
 6. Course procedures from RFC-0034 run their analysis through the Observatory, so the profile's
    measured terms come from a command, not a scratchpad.
 
+### What the replay does not show yet (inventory, 2026-12-03)
+
+The operator: "I need complete observatory solution ... we need to close all the gaps". Items 3 to 5
+above, opened up: what a run records, judges or detects that a person replaying it cannot see, or
+cannot see at its time and place. Read from the code on main and the item 5 commit (4dcbffd, which
+records the alerts and contacts and adds `GET .../clearance`; it closes no gap on the page).
+
+- **Contacts.** `contact.replay` puts them in the `judged` event's raw, but the run store keeps an
+  event's raw only for `anomaly` events (`libs/runfile/src/runfile/store.py`, `apply`), so the page
+  never receives them.
+- **The judge's verdict, `no_verdict` and its guards.** The `judged` event reaches the page as its
+  text only; the run record's `judge_truth` and `judge_profile` are not copied by `apply`.
+- **Proximity alerts.** Recorded as anomaly events; the map draws their pins for the whole run, with
+  no ring of the alert's radius and no span from enter to exit.
+- **The clearance line.** Served, not drawn; the Moment tab's nearest obstacle says "not in the data".
+- **Detector findings and the tightest point.** `observatory anomalies` and `observatory clearance`
+  on the command line only.
+- **The timeline lanes.** `lanes.js` keeps error, alert and warn, so an alert's exit (info) and every
+  kind `status.js` does not map (`invariant`, `judged`, `stalled`, `recovery`) are left out.
+- **Recorded nowhere with a time or place.** Every broken invariant after the first, the drop margin
+  (`min_drop_m`, `lowest_trunk_m`), the truth copy's integrity (`unpaired`, `max_gap_ms`).
+
+Stages, by what each shows of where a run went wrong; each ends with a page test and a must-fail case:
+
+| Stage | What the replay gains | Work | Size |
+| --- | --- | --- | --- |
+| 1 | The judge's verdict, failed list and `no_verdict` reason, the contacts listed (part, obstacle, depth), the truth guards' state | store and page | S |
+| 2 | Contacts and alerts on the map at their time: a marker at the truth pose, the alert's ring from enter to exit, pins that follow the playhead, a problems lane | page | M |
+| 3 | The clearance lane with the alert and radius lines, the minimum marked, the nearest obstacle named | page | M |
+| 4 | Detector findings from a route computed on request and cached (the operator's yes, 2026-12-03), drawn apart from what the runner recorded | server and page | M/L |
+| 5 | The tightest point: a jump to it and its error terms, as `observatory clearance` gives them | server and page | S/M |
+| 6 | Recorded by the runner: each contact as its own event with its position, every invariant, the drop margin, the integrity figures (an ADR first: it changes what a run records) | runner | M |
+| 7 | The navigator's own events in the lanes, from a read of what `robots/duck` emits | page | S |
+
+Choices made unless the operator says otherwise: a contact's marker at the truth pose of its tick
+until stage 6 records its own; the judge's verdict beside the navigator's, labelled apart; the ring
+from the alert distance the run recorded, not the profile as it is now. Open: whether the deck page
+is in scope (recommended no, with the limit in the Observatory's CONTRACT).
+
+**Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
+whether clicking a pin selects it is not checked; no test was run.
+
 ## MVP v2: the TurtleBot3 Burger in Gazebo (ROS 2, SLAM)
 
 The question it answers: does the same replay and the same measurement work for a second kind of
