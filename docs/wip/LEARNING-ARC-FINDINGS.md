@@ -885,6 +885,36 @@ series (its upper tail), the distance columns are sizes. A p95 from 15 to 24 run
 interval here. The JSON outputs are not committed; `observatory clearance` over the same runs
 remakes them.
 
+### Challenge 28 at the clearances where challenge 24 passed: 24 of 24 (2026-12-03)
+
+Asked (the operator's go, 2026-12-03): does challenge 28's layout pass at the clearance at which
+challenge 24's does, so that the floor is a clearance for any layout? Decided beforehand: at least
+9 of 12 at 0.58 m sets the floor as a clearance; failures with room to spare would put the turn
+rules, not the margins, in question. `sweep_gap28.sh`, main ad6d377 (no uncommitted code), seeds 1
+to 12 at door gaps 0.58 and 0.70 m (median clearance 0.204 and 0.229 m, as ch24's at 0.40 and
+0.46), depth impairment seeded per seed, 24 runs in 27 minutes.
+
+- **24 of 24 passed**, all reached, no contact (the simulator's touches, checked), real-time factor
+  1.0. The floor holds for this layout too: ADR-0030's question is answered yes for ch24 and ch28.
+- **The margin was spent in three runs.** The ground truth came within 0.072 m (ch28-s4-gap700),
+  0.077 m (s7-gap580) and 0.113 m (s7-gap700) of the hidden box, under the circumscribed radius
+  (0.1175 m), the first two under the referee's 0.083 m circle; the simulator found no touch. Five
+  runs raised the proximity alert (0.13 m), all at the hidden box.
+- **The hidden box, not the door, is where the room goes.** The tightest point was the hidden box in
+  11 of 24 runs (8 of 12 at 0.70 m). Its localization error is large: in s4-gap700 the normal error
+  was 0.069 m and the cross-track error -0.086 m at the tightest point; in s7-gap580 the normal
+  error 0.098 m.
+- **ch28's error terms are ch28's, not ch24's, at the same clearance.** Pooled over 3,988 near ticks:
+  lateral 0.093, distance 0.107, normal 0.093, cross-track 0.060, plan loss 0.114 m p95, against
+  ch24's sweep at 0.047, 0.076, 0.056, 0.054 and 0.067. Baseline A's ch28 had a normal error of
+  0.106. The plan loss here (0.114) is at the accepted term (0.113): the floor has no slack on this
+  layout, and a run in the tail can touch.
+- `truth_copy.unpaired` is 1 in every run (the open item above); not read further.
+
+**Not covered**: why the localization error is larger near the hidden box (the box seen late, a
+pivot near it, or the map; not read); 12 seeds a gap, no interval on the pass rate; no gap under
+0.58 m on this layout, so where ch28 starts to fail is not placed.
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
