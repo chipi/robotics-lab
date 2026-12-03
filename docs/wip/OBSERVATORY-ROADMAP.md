@@ -141,7 +141,14 @@ then the operator's.
    ([ADR-0033](../adr/ADR-0033-what-a-run-records-of-where-it-went-wrong.md), 2026-12-03); stage 6
    is built (above).
 5. The baseline on challenges 29 to 31 (ADR-0030 decision 8), sized first, with the operator's go;
-   after stage 6, so its runs record each contact.
+   after stage 6, so its runs record each contact. Sized at 3 repeats of seeds 301 to 308 (72 runs,
+   the operator's go). Stopped by the operator's choice after 29 runs (2026-12-03, 17:45): the host
+   ran at a load of 11 to 76 on 32 cores (other work and CI), and 10 of the first 17 runs had a
+   truth-sample stall over 100 ms (baseline A: 13 of 211); ch30-s308 failed with a 1.07 s stall and
+   is unsound by `truth_copy.unpaired`. Rep 1 read 8 of 8, 7 of 8 and 8 of 8 on challenges 29 to 31;
+   whether the load lowered it is not known. The runs are kept apart
+   (`microduck-nav-runs/r6/baseline-floor-loaded`, with the load sampled every 10 s) and are not the
+   baseline; all 72 run again, on 4981d46, when the operator says the host is quiet.
 6. An assessment on the baseline's runs (the operator, 2026-12-03): open them in the Observatory
    with what stage 6 records and stage 1 shows, read this inventory again against them, and bring
    the operator what should change in the remaining stages (2, 3, 4, 5, 7) or in RFC-0034 before
