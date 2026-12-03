@@ -181,3 +181,13 @@ def boxes_from_layout(layout: dict) -> list:
                       "z0": round(g["pos"][2] - hz, 4), "z1": round(g["pos"][2] + hz, 4),
                       "hx": hx, "hy": hy, "yaw": g.get("yaw", 0.0)})
     return boxes
+
+
+def layout_from_boxes(raw: dict) -> dict:
+    """A scene description's boxes as a simulator layout (`{"geoms": [...]}`, labrunner.scene.layout's rule, floors left out): the
+    truth a recording is checked against when the scene is one the runner built, whose boxes are exactly what was simulated."""
+    def g(b: dict) -> dict:
+        hz = (b["z1"] - b["z0"]) / 2
+        return {"name": b["name"], "type": "box", "pos": [b["cx"], b["cy"], b["z0"] + hz], "size": [b["hx"], b["hy"], hz],
+                "yaw": b.get("yaw", 0.0), "collides": True}
+    return {"scene": raw.get("id"), "geoms": [g(b) for b in raw.get("boxes") or ()]}

@@ -1,0 +1,146 @@
+"""observatory.clearance and the `clearance` command on made-up runs whose numbers are known: the localization error split in the
+truth's heading frame, the cross-track error's sign, the tightest point's split (truth = plan - following - localization), and
+the truth a challenge run reads from its own scene file only when the file is the one the run recorded.
+Run: cd apps/observatory && uv run python tests/test_clearance.py"""
+
+import argparse
+import json
+import math
+import tempfile
+from pathlib import Path
+
+from helpers import T0_NS, Checks
+
+from observatory import anomalies as A, cli, clearance as C
+from runfile import mcapio, scenefile
+
+check = Checks("CLEARANCE")
+
+
+def make(ticks, plan, m2w=(0.0, 0.0, 0.0), extra=None, epochs=()):
+    """A run: ticks (t, belief, truth), one plan at t=0 (map frame), the given map-to-world, and later epochs (t, map-to-world)."""
+    recs = [(0.0, "epoch", {"map_to_world": list(m2w)}), (0.0, "plan", {"path": [list(p) for p in plan]})]
+    recs += [(t, "epoch", {"map_to_world": list(m)}) for t, m in epochs]
+    recs += [(t, "tick", {"belief": list(b), "truth": list(tr) if tr else None, "tilt": None, "cmd": [0.1, 0.0], "depth": None,
+                          "t_src": t, "raw": {}}) for t, b, tr in ticks]
+    run = mcapio.new_run("duck/syn/run-1", {"name": "duck", "radius": 0.083, "height": 0.272}, "syn", "challenge", T0_NS, "writer")
+    run.update(extra or {})
+    return A.Run([(0.0, "run", run)] + recs)
+
+
+WALL = {"geoms": [{"name": "wall", "type": "box", "pos": [0.0, 0.5, 0.25], "size": [2.0, 0.05, 0.25], "yaw": 0.0, "collides": True}]}
+TRUTH = A.Truth.from_layouts([WALL])                         # the wall's near face is y = 0.45
+
+# ---- the pieces ----------------------------------------------------------------------------------------------------------
+
+lon, lat = C.localization_error((1.02, 0.05, 0.0), (1.0, 0.10, 0.0))
+check("localization error, heading +x: 2 cm ahead, 5 cm to the right", abs(lon - 0.02) < 1e-12 and abs(lat + 0.05) < 1e-12, (lon, lat))
+lon, lat = C.localization_error((1.0, 1.03, 0.0), (1.0, 1.0, math.pi / 2))
+check("heading +y: an error along +y is ahead, not to the side", abs(lon - 0.03) < 1e-12 and abs(lat) < 1e-12, (lon, lat))
+lon, lat = C.localization_error((0.97, 1.0, 0.0), (1.0, 1.0, math.pi / 2))
+check("heading +y: an error along -x is to the left", abs(lon) < 1e-12 and abs(lat - 0.03) < 1e-12, (lon, lat))
+
+d, at = C.cross_track((0.5, 0.05), [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)])
+check("cross-track: left of the path is +, with the path's nearest point", abs(d - 0.05) < 1e-12 and at == (0.5, 0.0), (d, at))
+d, _ = C.cross_track((0.5, -0.05), [(1.0, 0.0), (0.0, 0.0)])
+check("cross-track: the same point is right of the reversed path", abs(d - 0.05) < 1e-12, d)
+check("cross-track: a path under two points has none", C.cross_track((0.0, 0.0), [(0.0, 0.0)]) == (None, None))
+d, at = C.cross_track((0.92, 0.03), [(1.0, 0.0), (2.0, 0.0)])
+check("cross-track: behind the first waypoint, across the path, not to the waypoint (the review's case: 0.085 before)",
+      abs(d - 0.03) < 1e-12 and abs(at[0] - 0.92) < 1e-12, (d, at))
+d, _ = C.cross_track((2.5, -0.04), [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)])
+check("cross-track: past the last waypoint, across the path", abs(d + 0.04) < 1e-12, d)
+d, _ = C.cross_track((1.5, 0.5), [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)])
+check("cross-track: inside a corner, the nearer segment", abs(abs(d) - 0.5) < 1e-12, d)
+
+# ---- a run: the tightest point and its split --------------------------------------------------------------------------------
+
+ticks = [(i * 0.1, (0.1 * i + 0.02, 0.05, 0.0) if i == 10 else (0.1 * i, 0.0, 0.0),
+          (0.1 * i, 0.10, 0.0) if i == 10 else (0.1 * i, 0.0, 0.0)) for i in range(20)]
+res = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH)
+tp = res["tightest"]
+sp = tp["split"]
+check("the tightest point is the tick where the truth was nearest the wall", tp["t"] == 1.0 and tp["obstacle"] == "wall"
+      and abs(tp["clearance_m"] - 0.35) < 1e-9, tp)
+check("there, the localization error (2 cm ahead, 5 cm right) and the cross-track error (5 cm left of the plan)",
+      abs(tp["longitudinal_m"] - 0.02) < 1e-9 and abs(tp["lateral_m"] + 0.05) < 1e-9 and abs(tp["cross_track_m"] - 0.05) < 1e-9, tp)
+check("the split: plan 0.45, belief 0.40, truth 0.35; following 0.05 and localization 0.05",
+      [round(sp[k], 4) for k in ("plan_m", "belief_m", "truth_m", "following_m", "localization_m")] == [0.45, 0.40, 0.35, 0.05, 0.05], sp)
+check("the normal error at the tightest point is the room the belief overstated toward the wall", abs(tp["normal_m"] - 0.05) < 1e-9, tp)
+check("near: every tick within 0.30 m of the wall is none here (the wall is 0.45 m off), and the tightest is 0.35",
+      res["near"]["n"] == 0 and res["near"]["lateral_p95_m"] is None, res["near"])
+res = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH, near_m=0.40)
+check("near 0.40: the one tick inside, its sizes as the percentiles", res["near"]["n"] == 1 and abs(res["near"]["lateral_p95_m"] - 0.05) < 1e-9
+      and abs(res["near"]["cross_track_p95_m"] - 0.05) < 1e-9, res["near"])
+
+shift = (0.5, -0.2, math.pi / 2)                             # map (u, v) -> world (0.5 - v, -0.2 + u)
+to_map = lambda x, y: (y + 0.2, 0.5 - x)  # noqa: E731
+moved = [(t, (*to_map(b[0], b[1]), b[2] - math.pi / 2), tr) for t, b, tr in ticks]
+res2 = C.measure(make(moved, [to_map(0.0, 0.0), to_map(3.0, 0.0)], m2w=shift), TRUTH)
+check("the belief and the plan are in the map frame: a turned and shifted map-to-world gives the same split",
+      res2["tightest"]["split"] == res["tightest"]["split"] or all(abs(res2["tightest"]["split"][k] - sp[k]) < 1e-9 for k in sp),
+      res2["tightest"]["split"])
+
+res = C.measure(make([(0.0, (0.0, 0.0, 0.0), None)], [(0.0, 0.0), (1.0, 0.0)]), TRUTH)
+check("must fail: a run with no truth has no tightest point, and says so", res["tightest"] is None and res["why"] == "no truth", res)
+res = C.measure(make(ticks, [(0.0, 0.0), (1.0, 0.0)]), A.Truth.from_layouts([{"geoms": []}]))
+check("must fail: a layout with no obstacle, said", res["tightest"] is None and "no obstacle" in res["why"], res)
+res = C.measure(make(ticks, [(0.0, 0.0)]), TRUTH)
+check("a plan under two points: no cross-track error and no plan clearance, the localization part still there",
+      res["tightest"]["cross_track_m"] is None and res["tightest"]["split"]["plan_m"] is None
+      and abs(res["tightest"]["split"]["localization_m"] - 0.05) < 1e-9, res["tightest"])
+
+# ---- a doorway: belief and truth either side of the middle; a plan from an earlier epoch; pooling --------------------------------
+
+POSTS = A.Truth.from_layouts([{"geoms": [
+    {"name": "post_a", "type": "box", "pos": [1.0, 0.45, 0.25], "size": [0.05, 0.25, 0.25], "yaw": 0.0, "collides": True},
+    {"name": "post_b", "type": "box", "pos": [1.0, -0.45, 0.25], "size": [0.05, 0.25, 0.25], "yaw": 0.0, "collides": True}]}])
+door = [(i * 0.1, (0.6 + 0.04 * i, -0.03 if i == 10 else 0.0, 0.0), (0.6 + 0.04 * i, 0.03 if i == 10 else 0.0, 0.0)) for i in range(21)]
+res = C.measure(make(door, [(0.0, 0.0), (2.0, 0.0)]), POSTS)
+tp = res["tightest"]
+check("a 0.40 m door, the truth 3 cm toward post A and the belief 3 cm toward B: the localization cost is 6 cm toward A, not zero",
+      tp["obstacle"] == "post_a" and abs(tp["split"]["truth_m"] - 0.17) < 1e-9 and abs(tp["split"]["localization_m"] - 0.06) < 1e-9
+      and abs(tp["split"]["plan_m"] - 0.20) < 1e-9 and abs(tp["split"]["following_m"] + 0.03) < 1e-9, tp["split"])
+
+later = [(t, b, tr) for t, b, tr in ticks]
+res = C.measure(make(later, [(0.0, 0.0), (3.0, 0.0)], epochs=[(0.5, (0.0, 0.0, 0.0))]), TRUTH)
+check("must fail: a plan from before the epoch in force is not the plan in force (an earlier goal's map)",
+      res["tightest"]["cross_track_m"] is None and res["tightest"]["split"]["plan_m"] is None, res["tightest"])
+
+one = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH, near_m=0.40, keep=True)
+two = C.measure(make(door, [(0.0, 0.0), (2.0, 0.0)]), POSTS, keep=True)
+pool = C.pooled([one, two, {"run": "x", "tightest": None}])
+check("pooled: every near tick of every run, the runs without samples left out", pool["runs"] == 2
+      and pool["ticks"] == len(one["samples"]["lateral"]) + len(two["samples"]["lateral"]) and pool["normal_p95_m"] is not None, pool)
+check("measure without keep carries no samples", "samples" not in C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH))
+
+# ---- the truth a run reads: --layout, else its own challenge scene file, only when it is the run's ----------------------------
+
+scene = {"id": "ch-syn", "kind": "challenge", "boxes": scenefile.boxes_from_layout(WALL)}
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp)
+    (data / "scenes" / "ch-syn").mkdir(parents=True)
+    path = data / "scenes" / "ch-syn" / "scene.json"
+    path.write_text(json.dumps(scene))
+    args = argparse.Namespace(data=str(data), layout=None)
+    rec = {"id": "ch-syn", "path": str(path), "checksum": scenefile.checksum(scene)}
+
+    paths, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": rec}))
+    check("a challenge run reads its own scene file as the truth, when the checksum is the run's", paths == [str(path)] and why is None
+          and A.Truth.from_layouts(layouts).clearance(0.0, 0.0)[1] == "wall", (paths, why))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": {**rec, "checksum": "sha256:0"}}))
+    check("must fail: a scene file changed since the run is not used, and said", not layouts and "changed" in why, why)
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn"}))
+    check("must fail: a run that recorded no checksum is not matched to the file", not layouts and "not known" in why, why)
+    path.write_text(json.dumps({**scene, "kind": "room"}))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": rec}))
+    check("must fail: a scene that is not one the runner built is never the truth (name the simulator's layout)",
+          not layouts and "not one the runner built" in why, why)
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "../ch-syn", "judge_scene": rec}))
+    check("must fail: a scene id that leaves the scenes folder", not layouts and why, why)
+    lay = data / "layout.json"
+    lay.write_text(json.dumps(WALL))
+    paths, layouts, why = cli._truth_layouts(argparse.Namespace(data=str(data), layout=[str(lay)]), make(ticks, [], extra={"scene": "x"}))
+    check("--layout wins over the scene file", paths == [str(lay)] and len(layouts) == 1 and why is None, paths)
+
+check.done()

@@ -6,6 +6,10 @@ stays as it is: the MCAP topics (`/miniview/*`), schema names and profile, `wind
 The variables are `OBSERVATORY_*`; the `MINIVIEW_*` names of before the rename are read when the
 new one is not set (the new one wins when both are).
 
+Generalising across robots (a 3D pose, a world that plugs in, detectors that declare what they
+need) follows ADR-0031: an abstraction is built when three different cases have recorded runs. The
+ledger of what is in hand and what is still needed is `docs/wip/PLATFORM-ROADMAP.md`.
+
 `observatory serve` (or `make observatory-up`, in Docker) serves the pages and the API over the
 lab's data folder (`--data`, else `OBSERVATORY_DATA`, else the installation file's `data`,
 `runfile.installation`; no machine's path in the code, the workstation's `/work/robotics-lab/data`
@@ -651,13 +655,23 @@ again. The shell gives the adapter `M` (the model), `shown(id, view)`, `cfg(id)`
 
 `observatory scenes | runs <scene> | events <key|name> [--kinds a,b] | events --all --kind K |
 anomalies <run> [--detector a,b] [--min-severity S] [--experimental] [--layout F] |
+clearance <runs...> [--layout F] [--near M] [--json] |
 state <run> --at t | objects <run> --at t [--json] | sensor <run> --at t [--json] |
 frame <run> --at t | film <run> --at t [--span S --n N] | video <run> -o F | import | repair <key> |
 compact <key> | index | archive | serve | render-serve | mcp | scene <id> [--file F]`
 (`scene`: the repository's `scenes/<id>/scene.json`, or F, copied into the data folder). The
 command is `observatory`; `miniview` is the same entry point (`pyproject.toml`
-`[project.scripts]`). `scenes`, `runs`, `events`, `anomalies`, `state`, `objects` and `sensor`
-take `--json`. `anomalies` runs the detectors of RFC-0019 over the recording and writes nothing;
+`[project.scripts]`). `scenes`, `runs`, `events`, `anomalies`, `clearance`, `state`, `objects` and
+`sensor` take `--json`. `anomalies` runs the detectors of RFC-0019 over the recording and writes
+nothing; `clearance` (`observatory.clearance`, ADR-0030) gives each run's tightest point (its
+ground-truth clearance and obstacle) split into the plan's clearance, the cross-track error and the
+localization error (longitudinal and lateral, in the truth's heading frame, and the normal error:
+the room it overstated toward the obstacle nearest the truth), the 95th percentiles over the ticks
+within `--near` (0.30 m) of an obstacle, and the same pooled over every run named (`--json`:
+`{runs, pooled}`); it writes nothing. Both take
+the truth from `--layout`, else `OBSERVATORY_LAYOUT`, else, for a run on a scene the runner built
+(`kind: challenge`), that scene's file in the data folder when its checksum is the one the run
+recorded (`judge_scene`); otherwise the detectors that need a layout say they did not apply;
 `archive [--days N] [--archive P] [--robot R] [--apply]` is a dry run unless `--apply`, and leaves
 official, young and live runs; `video` renders a run with an engine (`--engine`, `--fps`,
 `--size`, `--from`, `--to`, `--inset`, `--intro`, `--hide`, ADR-0017) and `render-serve` is the

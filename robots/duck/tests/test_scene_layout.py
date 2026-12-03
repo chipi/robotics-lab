@@ -78,5 +78,14 @@ try:
 except ValueError as e:
     check("must fail: a truth guard with neither a scene nor a layout", "scene" in str(e), e)
 
+from labrunner import challenges, scene as runscene
+
+for ch, seed in (("24", 4), ("28", 1), ("25", 2)):
+    built = challenges.build(ch, seed)
+    ours = runscene.layout(built)["geoms"]
+    read = scenefile.layout_from_boxes(runscene.miniview_scene(built))["geoms"]
+    check(f"ch{ch} s{seed}: the scene file's boxes as a layout are the runner's own geoms, floors left out",
+          read == [g for g in ours if not g["name"].startswith("floor_")], (len(read), len(ours)))
+
 print("SCENE LAYOUT", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

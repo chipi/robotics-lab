@@ -268,15 +268,38 @@ def _layouts(args) -> tuple:
     return paths, out
 
 
+def _truth_layouts(args, run) -> tuple:
+    """(paths, layouts, why): --layout or OBSERVATORY_LAYOUT; else, for a scene the runner built (kind `challenge`) whose file in the
+    data folder is the one the run recorded (`judge_scene`), its boxes as a layout: what the simulator ran. `why` says why a scene
+    file was not used."""
+    paths, layouts = _layouts(args)
+    if layouts:
+        return paths, layouts, None
+    sid = str(run.run.get("scene") or "")
+    if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
+        return [], [], f"the run's scene {sid!r} is not a scene id"
+    path = Path(args.data) / "scenes" / sid / "scene.json"
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return [], [], f"no scene file {path}"
+    if raw.get("kind") != "challenge":
+        return [], [], f"{path} is a {raw.get('kind')!r} scene, not one the runner built: name the simulator's layout"
+    changed = scenefile.changed_since(run.run.get("judge_scene"), path)
+    if changed is not False:
+        return [], [], f"{path} " + ("has changed since the run" if changed else "is not known to be the run's (it recorded no checksum)")
+    return [str(path)], [scenefile.layout_from_boxes(raw)], None
+
+
 def cmd_anomalies(args) -> None:
     from observatory import anomalies
 
     key, folder = _run_folder(args, args.run)
-    paths, layouts = _layouts(args)
     detectors = [d for chunk in args.detector for d in chunk.split(",") if d] or None
     try:
-        truth = anomalies.Truth.from_layouts(layouts) if layouts else None
         run = anomalies.Run(mcapio.read(folder, keep_raw=True))
+        paths, layouts, why = _truth_layouts(args, run)
+        truth = anomalies.Truth.from_layouts(layouts) if layouts else None
         res = anomalies.analyse(run, truth, detectors, args.min_severity, experimental=args.experimental)
     except (ValueError, BrokenRun) as e:
         raise SystemExit(f"{key}: {e}") from None
@@ -296,13 +319,57 @@ def cmd_anomalies(args) -> None:
     if robot:
         print(f"  tagged by the robot while it ran, read from the run's own events: {len(robot)} ("
               + ", ".join(f"{k} {robot.count(k)}" for k in dict.fromkeys(robot)) + ")")
-    for d, why in res["not_applied"].items():
-        print(f"  did not apply: {d}: {why}")
+    for d, reason in res["not_applied"].items():
+        print(f"  did not apply: {d}: {reason}")
+    if why and res["not_applied"]:
+        print(f"  no truth layout: {why}")
+    elif paths:
+        print(f"  truth: {', '.join(paths)}")
     loose = [anomalies.DETECTORS[d] for d in res["ran"] if not anomalies.DETECTORS[d].default]
     if loose:
         print("  experimental, not quiet on the clean runs: " + "; ".join(f"{d.id} ({d.note})" for d in loose))
-    for why in dict.fromkeys(res["not_run"].values()):
-        print(f"  not run, {why}: " + ", ".join(d for d, w in res["not_run"].items() if w == why))
+    for reason in dict.fromkeys(res["not_run"].values()):
+        print(f"  not run, {reason}: " + ", ".join(d for d, w in res["not_run"].items() if w == reason))
+
+
+def cmd_clearance(args) -> None:
+    """Each run's tightest point and the localization and cross-track errors there and near obstacles, and those errors pooled over
+    every run's near ticks (observatory.clearance)."""
+    from observatory import anomalies, clearance
+
+    out = []
+    for name in args.runs:
+        key, folder = _run_folder(args, name)
+        try:
+            run = anomalies.Run(mcapio.read(folder, keep_raw=True))
+            _, layouts, why = _truth_layouts(args, run)
+            if not layouts:
+                out.append({"run": key, "tightest": None, "why": why})
+                continue
+            out.append({"run": key, **clearance.measure(run, anomalies.Truth.from_layouts(layouts), args.near, keep=True)})
+        except (ValueError, BrokenRun) as e:
+            raise SystemExit(f"{key}: {e}") from None
+    pool = {**clearance.pooled(out), "within_m": args.near, "no_tightest_point": sum(r["tightest"] is None for r in out)}
+    for r in out:
+        r.pop("samples", None)
+    if args.json:
+        print(json.dumps({"runs": out, "pooled": pool}, indent=1))
+        return
+    print(f"{'run':<44} {'t':>6} {'clear':>6} {'obstacle':<10} {'lon':>7} {'lat':>7} {'normal':>7} {'xtrack':>7} | "
+          f"near n {'lat95':>6} {'norm95':>6} {'xt95':>6}")
+    f = lambda v: "-" if v is None else f"{v:+.3f}"  # noqa: E731
+    for r in out:
+        tp = r["tightest"]
+        if tp is None:
+            print(f"{r['run']:<44} no tightest point: {r.get('why')}")
+            continue
+        n = r["near"]
+        print(f"{r['run']:<44} {tp['t']:6.1f} {tp['clearance_m']:6.3f} {tp['obstacle'] or '-':<10} {f(tp['longitudinal_m']):>7} "
+              f"{f(tp['lateral_m']):>7} {f(tp['normal_m']):>7} {f(tp['cross_track_m']):>7} | {n['n']:6d} {f(n['lateral_p95_m']):>6} "
+              f"{f(n['normal_p95_m']):>6} {f(n['cross_track_p95_m']):>6}")
+    print(f"pooled over {pool['ticks']} ticks within {args.near} m of an obstacle in {pool['runs']} runs ({pool['no_tightest_point']} "
+          f"without a tightest point), p95: lateral {f(pool['lateral_p95_m'])}, longitudinal {f(pool['longitudinal_p95_m'])}, "
+          f"distance {f(pool['distance_p95_m'])}, normal {f(pool['normal_p95_m'])}, cross-track {f(pool['cross_track_p95_m'])}")
 
 
 def cmd_state(args) -> None:
@@ -510,6 +577,14 @@ def main() -> None:
                                                      "the detectors that need the real world say they did not apply without one")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_anomalies)
+    p = sub.add_parser("clearance", help="each run's tightest point: its true clearance, and the localization error (longitudinal, "
+                       "lateral) and cross-track error there; writes nothing")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--layout", action="append", help="the simulator's truth layout (repeatable, merged); a challenge run's own scene "
+                   "file by default")
+    p.add_argument("--near", type=float, default=0.30, help="metres: the ticks this near an obstacle make the percentiles")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_clearance)
     p = sub.add_parser("state", help="the state of a run at a moment")
     p.add_argument("run")
     p.add_argument("--at", type=float, required=True)

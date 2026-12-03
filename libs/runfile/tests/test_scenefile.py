@@ -98,6 +98,12 @@ check("a layout's boxes: no floor, nothing that does not collide, a cylinder as 
       [b["name"] for b in boxes] == ["wall", "bin"] and boxes[1] == {"name": "bin", "cx": 0.2, "cy": 0.3, "z0": 0.0, "z1": 0.3,
                                                                   "hx": 0.1, "hy": 0.1, "yaw": 0.0}, boxes)
 
+back = scenefile.layout_from_boxes({"id": "room", "boxes": boxes})
+check("a scene's boxes as a layout: the inverse of boxes_from_layout for a box, every geom solid",
+      back["geoms"][0] == {"name": "wall", "type": "box", "pos": [1.0, 0.0, 0.25], "size": [0.05, 1.0, 0.25], "yaw": 0.0,
+                           "collides": True} and back["scene"] == "room" and all(g["collides"] for g in back["geoms"]), back)
+check("a scene with no boxes: an empty layout", scenefile.layout_from_boxes({"id": "x", "boxes": []})["geoms"] == [])
+
 apt = scenefile.load("apartment")
 check("the repository's apartment: six rooms, one drop, its bounds", [r.name for r in apt.rooms] ==
       ["kitchen", "living", "office", "bedroom", "bath", "corridor"] and [h["name"] for h in apt.drops] == ["stairs"]
