@@ -39,7 +39,7 @@ order, or against what reference.
 | Calibration motions | navigator API `calibration.*` (`nav/calibration.py` `STEPS`) | built; one motion, `odometry_scale` |
 | The reference | the runner adds the host's ground truth (`{by, distance_m, from, to}`, a distance); on a real robot the operator's tape | built for `odometry_scale` only |
 | Keeping a value | Mission Control's `keep`: the operator keeps or discards, and it saves a new profile version (`profiles.save`) | built for `odometry_scale`; it does not change the committed `profile.json`, whose `variants.sim` numbers are edited by hand |
-| The error terms ADR-0030 uses | `variants.sim.error_budget.terms` (built 2026-12-03): the floor and three measured terms as plain numbers, one `measured` and one `why` for all four; `observatory clearance` gives the normal and cross-track errors (pooled over ticks) and each run's plan loss, but not the plan loss's statistic, the p95 over runs of each run's p95 (computed outside the tool) | built, in a flat shape; the floor kept by the operator as the terms' value, not measured |
+| The error terms ADR-0030 uses | `variants.sim.error_budget.terms` (built 2026-12-03): the floor and three measured terms as plain numbers, one `measured` and one `why` for all four; `observatory clearance` gives the normal and cross-track errors (pooled over ticks) and each run's plan loss, but not the plan loss's statistic, the p95 over runs of each run's p95 (computed outside the tool) | built, in a flat shape; the floor kept by the operator as the terms' value, not measured. *Since step 2 (2026-12-03): a record per term (section 3.1).* |
 | The scene generator reading the floor | `labrunner.challenges.floor_clearance_m` (the `sim` variant), challenges 29 to 31 drawn from it | built (step 5) |
 
 The shape is right: a procedure measures, a reference gives the ground truth, the operator keeps
@@ -199,6 +199,14 @@ A measured floor is re-run after any term moves.
    shared `measured` split per term, each with its statistic, its count (192 runs for the plan
    loss; ticks for the pooled normal and cross-track errors) and commits; the floor derived;
    `map_discretization_m` and `rotation_drift_m` `null`.
+   **Done (2026-12-03):** `profile.json` is version 2. The plan loss 0.113 (0.1127) over 192 runs,
+   the normal error 0.089 (0.0893) and the cross-track error 0.060 (0.0597) each over 26,699 near
+   ticks, all `clearance`; the floor `derived:` with its formula; `rotation_drift_m` names its
+   procedure, `map_discretization_m` none (its test is not named). The counts are from a rerun of
+   `observatory clearance` over baseline A's 211 runs, which now reports each error's own count
+   (`<kind>_n`): every near tick had a plan in force, so the cross-track error and the plan loss are
+   over all 26,699. The rerun's per-run figures equal the first run's. Found on the way: the pooled
+   `runs` counted the 19 runs with no near tick (211, not 192); fixed.
 3. The characterization-test runner and the `traversability` analysis, tested on the sweep's
    records; `observatory clearance` named as the `clearance` test for steps 6 and 7, with the plan
    loss's statistic (the p95 over runs of each run's p95) added to it.

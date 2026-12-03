@@ -112,7 +112,8 @@ def measure(run, truth, near_m: float = NEAR_M, keep: bool = False) -> dict:
                         "cross_track_m": r4(r["xt"]),
                         "split": {"plan_m": r4(cp), "belief_m": r4(r["cb"]), "truth_m": r4(r["c"]),
                                   "following_m": r4(None if cp is None else cp - r["cb"]), "localization_m": r4(r["normal"])}},
-           "near": {"n": len(near), "within_m": near_m, **{f"{k}_p95_m": r4(_p95(v)) for k, v in samples.items()}}}
+           "near": {"n": len(near), "within_m": near_m, **{f"{k}_p95_m": r4(_p95(v)) for k, v in samples.items()},
+                    **{f"{k}_n": len(v) for k, v in samples.items()}}}
     if keep:
         out["samples"] = samples
     return out
@@ -139,10 +140,12 @@ def series(run, truth) -> dict:
 
 def pooled(results: list) -> dict:
     """The near ticks of every run measured with keep=True, pooled: each error's 95th percentile over all of them (a run with many
-    near ticks weighs more, as in the lab's earlier pooled figures), with the tick and run counts."""
-    runs = [r for r in results if r.get("samples")]
+    near ticks weighs more, as in the lab's earlier pooled figures), with the tick and run counts and each error's own count (`<kind>_n`:
+    the cross-track error and the plan loss leave out the ticks with no plan in force)."""
+    runs = [r for r in results if r.get("samples") and r["samples"]["lateral"]]
     out = {"runs": len(runs), "ticks": sum(len(r["samples"]["lateral"]) for r in runs)}
     for k in KINDS:
         v = _p95([x for r in runs for x in r["samples"][k]])
         out[f"{k}_p95_m"] = None if v is None else round(v, 4)
+        out[f"{k}_n"] = sum(len(r["samples"][k]) for r in runs)
     return out

@@ -359,7 +359,8 @@ def cmd_clearance(args) -> None:
     print(f"pooled over {pool['ticks']} ticks within {args.near} m of an obstacle in {pool['runs']} runs ({pool['no_tightest_point']} "
           f"without a tightest point), p95: lateral {f(pool['lateral_p95_m'])}, longitudinal {f(pool['longitudinal_p95_m'])}, "
           f"distance {f(pool['distance_p95_m'])}, normal {f(pool['normal_p95_m'])}, cross-track {f(pool['cross_track_p95_m'])}, "
-          f"plan loss {f(pool['plan_loss_p95_m'])}")
+          f"plan loss {f(pool['plan_loss_p95_m'])}; the cross-track over {pool['cross_track_n']} ticks and the plan loss over "
+          f"{pool['plan_loss_n']} (a plan in force)")
 
 
 def cmd_state(args) -> None:

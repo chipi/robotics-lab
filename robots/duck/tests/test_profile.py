@@ -170,8 +170,9 @@ OLD = {
                      "beyond_m": [0.1, 0.2, 0.3, 0.4],                                 # run.BEYOND_M
                      "assoc_m": DUCK_LIMITS.assoc_m, "unique_m": DUCK_LIMITS.unique_m,    # semantic_map.ASSOC_M, UNIQUE_M
                      # new in ADR-0030 (no constant before it): the simulator's minimum passage width and the measured terms
-                     "terms": {"min_passage_width_m": {"value": 0.46}, "plan_loss_m": {"value": 0.113},
-                               "normal_error_m": {"value": 0.089}, "cross_track_m": {"value": 0.060}}},
+                     # with their counts (RFC-0034 step 2): runs for the plan loss, near ticks for the pooled two
+                     "terms": {"min_passage_width_m": {"value": 0.46}, "plan_loss_m": {"value": 0.113, "n": 192},
+                               "normal_error_m": {"value": 0.089, "n": 26699}, "cross_track_m": {"value": 0.060, "n": 26699}}},
     "judge": {"fall_z_m": 0.06,                       # evaluate.FALLEN_Z_M
               "drop_margin_m": 0.15,                  # challenge.judge.DROP_MARGIN_M
               "reached_m": 0.25,                      # evaluate.REACHED_M
@@ -254,6 +255,10 @@ check("the minimum passage width and its terms are the simulator's alone (ADR-00
       SIM.error_budget.terms.min_passage_width_m.value == 0.46 and REAL.get("error_budget.terms") is None
       and all(t.get("measured") and t.get("why") for t in SIM.error_budget.terms.data.values()))
 terms = SIM.error_budget.terms
+check("the committed profile is version 2, its terms records: the two not measured are null with a reason, the floor derived",
+      RAW["profile_version"] == 2 and terms.map_discretization_m.value is None and terms.rotation_drift_m.value is None
+      and terms.rotation_drift_m.procedure == "rotation_drift" and terms.min_passage_width_m.stat.startswith("derived:")
+      and terms.min_passage_width_m.n is None and terms.plan_loss_m.procedure == "clearance", terms.data)
 check("the committed floor is its formula, twice the walking reach plus the plan loss, to the nearest 0.01 m",
       terms.min_passage_width_m.value == round(2 * (SIM.footprint.reach_m + terms.plan_loss_m.value), 2),
       (terms.min_passage_width_m.value, 2 * (SIM.footprint.reach_m + terms.plan_loss_m.value)))

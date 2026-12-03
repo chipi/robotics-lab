@@ -116,6 +116,17 @@ pool = C.pooled([one, two, {"run": "x", "tightest": None}])
 check("pooled: every near tick of every run, the runs without samples left out", pool["runs"] == 2
       and pool["ticks"] == len(one["samples"]["lateral"]) + len(two["samples"]["lateral"]) and pool["normal_p95_m"] is not None, pool)
 check("measure without keep carries no samples", "samples" not in C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH))
+stale = C.measure(make(later, [(0.0, 0.0), (3.0, 0.0)], epochs=[(0.5, (0.0, 0.0, 0.0))]), TRUTH, near_m=0.40, keep=True)
+check("must fail: each error says how many near ticks it is over (no plan in force: no cross-track, no plan loss)",
+      stale["near"].get("cross_track_n") == 0 and stale["near"].get("plan_loss_n") == 0
+      and stale["near"].get("normal_n") == stale["near"]["n"] > 0, stale["near"])
+far = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH, near_m=0.01, keep=True)
+check("must fail: a run with no tick near an obstacle is not one of the pooled runs",
+      far["near"]["n"] == 0 and C.pooled([one, far])["runs"] == 1, (far["near"], C.pooled([one, far])))
+pool = C.pooled([one, stale])
+check("must fail: pooled, each error's count of ticks, the ticks without a plan in force left out of the cross-track and plan loss",
+      pool.get("normal_n") == pool["ticks"] and pool.get("cross_track_n") == len(one["samples"]["cross_track"]) < pool["ticks"]
+      and pool.get("plan_loss_n") == len(one["samples"]["plan_loss"]), pool)
 
 # ---- the truth a run reads: --layout, else its own challenge scene file, only when it is the run's ----------------------------
 
