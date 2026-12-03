@@ -11,7 +11,6 @@ const OVERLAYS = [
   ['legend', 'the legend', ['key']],
   ['hazards_top', 'the real hazards over the model', ['obstacles']],
   ['floor', 'the floor', ['3d', 'shadow']],
-  ['ghost', 'the belief ghost', ['body']],
   ['trail', 'the trail', ['path']],
   ['xray', 'the x-ray body', ['body']],
   ['inspector', 'the model inspector', ['body']],
@@ -37,6 +36,7 @@ export function verbSpecs(app) {
     const eyeView = ['eye', 'chase', 'watch'].includes(M.view);
     if (M.frame !== 'world') add({ id: 'frame.world', title: 'Frame: World', section: 'View', keywords: ['truth', 'scene'] }, () => mv.setFrame('world'));
     if (M.frame !== 'map' && !eyeView) add({ id: 'frame.map', title: 'Frame: Map', section: 'View', keywords: ['robot', 'belief'] }, () => mv.setFrame('map'));
+    if (M.frame === 'world') add({ id: 'belief', title: `Belief: ${M.belief ? 'hide' : 'show'}`, section: 'View', keywords: ['ghost', 'estimate', 'pose', 'track'] }, () => mv.setBelief(!M.belief));
   }
   if (run) add({ id: 'view.fit', title: 'Fit the run in the view', section: 'View', keywords: ['zoom', 'frame'], hotkey: 'F' }, () => app.fit());
 

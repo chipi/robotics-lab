@@ -67,6 +67,14 @@ with tempfile.TemporaryDirectory() as tmp:
     cat.put_scene(SCENE)
     make_run(data, "duck/room/prob1", records(*PROBLEMS), started_at_ns=1_800_000_000 * 10**9)
     make_run(data, "duck/room/clean1", records(), started_at_ns=1_700_000_000 * 10**9)
+    # two parts on one box at once: each episode ends at its own exit (the recorder keeps one per part and obstacle)
+    make_run(data, "duck/room/both1", records(contact(1.2, "enter", "foot_l", "box", truth=[0.2, 0.0]), contact(1.3, "enter", "foot_r", "box", truth=[0.3, 0.0]),
+                                              contact(1.5, "exit", "foot_r", "box"), contact(1.8, "exit", "foot_l", "box")), started_at_ns=1_600_000_000 * 10**9)
+    # judged by the MuJoCo checker: no contact events, the contacts in the judged event's list (one with a point, one without)
+    JUDGED = {"why": "contact", "pass": False, "failed": ["contact"], "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
+              "contacts": [{"t": 2.0, "part": "head", "obstacle": "door", "depth_m": 0.01, "pos": [1.0, 0.3, 0.1]}, {"t": 2.5, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002}]}
+    make_run(data, "duck/room/mjc1", records((3.9, "event", {"kind": "judged", "text": "judged contact", "notable": True, "t_src": None, "raw": JUDGED})),
+             started_at_ns=1_500_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -255,6 +263,29 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: at 390 px there is no sideways scroll and the problems lane's bars are on the screen", max(sw[:2]) <= sw[2]
               and isinstance(box, list) and 0 <= box[0] and box[1] <= 390 and box[2] > 0, (sw, box))
         check("... and no console error", not ph.logs, ph.logs)
+
+        # ---- Space on a bar seeks too (a button's keys) ------------------------------------------------------------------------------------
+        at(page, 1.0)
+        page.focus("#plane .pb.contact >> nth=1")
+        page.keyboard.press(" ")
+        page.wait_for_timeout(700)          # Space is also the page's play key: a playhead that runs past 2.4 is a play, not a seek
+        check("must fail: Space on a problems bar seeks to its start, as Enter does (and does not start playing)", abs(page.evaluate("window.miniview.state().t") - 2.4) < 0.06,
+              page.evaluate("window.miniview.state().t"))
+
+        # ---- two contacts open at once -----------------------------------------------------------------------------------------------------
+        lanes = lambda pg: pg.evaluate("[...document.querySelectorAll('#plane .pb')].map((m) => m.getAttribute('aria-label'))")        # noqa: E731
+        both = open_page(b, "both1")
+        lb = lanes(both)
+        check("must fail: two parts on one box at once (the later one off first): each bar ends at its own part's exit", any("foot_l on box, from 1.20 s to 1.80 s" in x for x in lb)
+              and any("foot_r on box, from 1.30 s to 1.50 s" in x for x in lb) and len(lb) == 2 and not both.logs, (lb, both.logs))
+
+        # ---- a run judged by the MuJoCo checker: its listed contacts --------------------------------------------------------------------
+        mj = open_page(b, "mjc1")
+        at(mj, 3.0)
+        lm, cm = lanes(mj), cts(mj)
+        check("must fail: a checker-judged run shows each listed contact: a bar each, and a cross at its point, else at the truth at its time",
+              len(lm) == 2 and all("contact" in x for x in lm) and len(cm) == 2
+              and close(cm[0]["at"], [1.0, 0.3]) and close(cm[1]["at"], [1.5, 0.0]) and not mj.logs, (lm, cm, mj.logs))
 
         # ---- a run with none --------------------------------------------------------------------------------------------------------------
         clean = open_page(b, "clean1")

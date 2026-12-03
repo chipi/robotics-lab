@@ -689,9 +689,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         g1 = at(1.0)
         check("ghost: it follows the playhead (belief x %.2f at 1 s, %.2f at 2 s)" % (g1["beliefPose"][0], bd["beliefPose"][0]),
               near3(g1["ghost"]["pos"][:2], g1["beliefPose"][:2], 1e-4) and abs(g1["ghost"]["pos"][0] - bd["ghost"]["pos"][0]) > 0.15, (g1["ghost"], bd["ghost"]))
-        pg.evaluate("window.miniview.setOverlay('ghost', false)")
-        check("ghost: the Overlays row (setOverlay 'ghost') hides it", bodies()["ghost"]["visible"] is False and pg.evaluate("window.miniview.config().overlays.ghost") is False)
-        pg.evaluate("window.miniview.setOverlay('ghost', true)")
+        pg.evaluate("window.miniview.setBelief(false)")
+        check("ghost: the Belief switch off hides it", bodies()["ghost"]["visible"] is False)
+        pg.evaluate("window.miniview.setBelief(true)")
         pg.evaluate("window.miniview.setFrame('map')")
         pg.wait_for_function(f"{A}.bodies().ghost.visible === false")
         check("ghost: in the map frame the body is the belief itself, so no ghost", bodies()["ghost"]["visible"] is False)
@@ -699,7 +699,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         pg.wait_for_function(f"{A}.bodies().ghost.visible === true")
         open_run("arm/room/r1", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
-        check("ghost: a run without the truth's whole pose draws the body at the belief, so there is no ghost beside it", at(2.0)["ghost"]["visible"] is False)
+        g1 = at(2.0)
+        check("ghost: a run whose truth is only the plane pose (no truth_3d) still stands the body at the truth, with the ghost at the belief",
+              g1["ghost"]["visible"] and near3(pg.evaluate(f"{A}.body().pos")[:2], g1["truthPose"][:2], 1e-4) and near3(g1["ghost"]["pos"][:2], g1["beliefPose"][:2], 1e-4), g1)
 
         open_run("arm/room/r3", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
@@ -761,8 +763,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         def fresh(width=1440, height=900):
             return b.new_context(viewport={"width": width, "height": height}, color_scheme="dark").new_page()
 
-        def open_on(p, key="arm/room/r1", view="3d", reload=False):
-            boot(p, f"{base}/web/three/#scene=room&run={key}&view={view}", timeout=30000, reload=reload)
+        def open_on(p, key="arm/room/r1", view="3d", reload=False, belief=True):
+            boot(p, f"{base}/web/three/#scene=room&run={key}&view={view}", timeout=30000, reload=reload, belief=belief)
             p.wait_for_function("window.miniview.state().run !== null")
             p.evaluate("window.miniview.whenLoaded()")
             p.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
@@ -812,18 +814,36 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         p3 = fresh()
         p3.set_default_timeout(30000)
         open_on(p3, "arm/room/r3")
-        g_on = p3.evaluate(f"{A}.bodies().ghost")
-        check("ghost setting: a fresh profile has the ghost on, shown, and its row ticked", p3.evaluate("window.miniview.config().overlays.ghost") is True and g_on["visible"] is True
-              and p3.evaluate("(document.getElementById('ovBtn').click(), document.querySelector('input[data-ov=ghost]').checked)") is True, g_on)
-        p3.click("input[data-ov=ghost]")
-        check("ghost setting: unticking the row hides the ghost", p3.evaluate(f"{A}.bodies().ghost.visible") is False)
-        open_on(p3, "arm/room/r3", reload=True)
-        check("ghost setting: the off choice survives a reload (the ghost is hidden, the config says off, the row is unticked)",
-              p3.evaluate("window.miniview.config().overlays.ghost") is False and p3.evaluate(f"{A}.bodies().ghost.visible") is False
-              and p3.evaluate("(document.getElementById('ovBtn').click(), document.querySelector('input[data-ov=ghost]').checked)") is False)
-        p3.click("input[data-ov=ghost]")
-        open_on(p3, "arm/room/r3", reload=True)
-        check("ghost setting: ticking it again is kept too (on after a reload)", p3.evaluate("window.miniview.config().overlays.ghost") is True and p3.evaluate(f"{A}.bodies().ghost.visible") is True)
+        # the Belief switch: one button beside World and Map; off until a viewer turns it on, then remembered; it hides every belief layer
+        BELIEF = ["belief.pose", "belief.track", "rel.belief_truth"]
+        drawn = lambda: p3.evaluate(f"{A}.drawnNow({BELIEF!r})")      # noqa: E731
+        pressed = lambda: p3.evaluate("document.getElementById('beliefBtn').getAttribute('aria-pressed')")      # noqa: E731
+        p3 = fresh()
+        p3.set_default_timeout(30000)
+        open_on(p3, "arm/room/r3", belief=False)
+        d0, g0 = drawn(), p3.evaluate(f"{A}.bodies().ghost.visible")
+        check("must fail: Belief: a fresh profile has it off: no belief pose, track, ghost or line to the truth, the button not pressed, the truth body shown",
+              not any(d0.values()) and g0 is False and pressed() == "false" and p3.evaluate(f"{A}.body().visible") is True
+              and p3.evaluate("window.miniview.state().truth") is not None, (d0, g0, pressed()))
+        p3.click("#beliefBtn")
+        p3.wait_for_function(f"{A}.bodies().ghost.visible === true")
+        d1 = drawn()
+        check("must fail: Belief: the button turns on all of them, and it reads pressed", all(d1.values()) and pressed() == "true", (d1, pressed()))
+        open_on(p3, "arm/room/r3", reload=True, belief=False)
+        check("must fail: Belief: the on choice survives a reload", all(drawn().values()) and p3.evaluate(f"{A}.bodies().ghost.visible") is True, drawn())
+        p3.keyboard.press("b")
+        p3.wait_for_function(f"{A}.bodies().ghost.visible === false")
+        check("must fail: Belief: B turns it off again, every layer with it", not any(drawn().values()) and pressed() == "false", drawn())
+        p3.evaluate("window.miniview.setFrame('map')")
+        dm = p3.evaluate(f"{A}.drawnNow(['belief.pose', 'belief.track'])")
+        check("must fail: Belief: in the map frame the robot is the belief: its pose and track are drawn, the button is disabled and reads pressed",
+              all(dm.values()) and p3.evaluate("document.getElementById('beliefBtn').disabled") is True and pressed() == "true", dm)
+        p3.evaluate("window.miniview.setFrame('world')")
+        open_on(p3, "arm/room/r3", reload=True, belief=False)
+        check("must fail: Belief: the off choice survives a reload too", not any(drawn().values()) and p3.evaluate(f"{A}.bodies().ghost.visible") is False, drawn())
+        check("Belief: the Overlays menu has no separate ghost row any more",
+              p3.evaluate("(document.getElementById('ovBtn').click(), document.querySelector('input[data-ov=ghost]'))") is None)
+        check("no console error", not getattr(p3, "logs", []), getattr(p3, "logs", []))
         p3.context.close()
 
         PH = "document.querySelectorAll('#camCtl button')"

@@ -486,8 +486,9 @@ each call once it has drawn (set it to `false` before calling, then wait for `tr
 load(scene, run)            setTime(t)                  setView("top|front|back|left|right|three|3d|eye|chase|watch")
 setFrame("world|map")       setVisible(streamId, bool)  setTimeMode(streamId, "at|window|upto", seconds)
 setRelation("belief_truth|depth_pose", bool)            setViewVisible(view, streamId, bool)
-setOverlay("coords|gizmo|legend|hazards_top", bool)     any other overlay the page has (the three.js page: floor, ghost, open_scene, trail, xray, inspector); false for an unknown name
+setOverlay("coords|gizmo|legend|hazards_top", bool)     any other overlay the page has (the three.js page: floor, open_scene, trail, xray, inspector); false for an unknown name
 setData(bool)               true is setFrame("map"), false setFrame("world") (the older name)
+setBelief(bool)             the Belief switch: the belief group in the world frame (pose, track, ghost, line to the truth)
 select({kind, index})       scenes()                    jump(dir, kind?)   next (1) or previous (-1) event mark, of one kind or any; resolves with t
 focus("robot")              the 3D camera on the robot at the playhead (true, or false for another value or a run with no pose)
 momentLink({focus?})        the link `<page>#scene=..&run=..&view=3d&t=<s>&focus=robot` to the playhead, or null with no run open (opening it lands there, paused, framed; an unknown focus is ignored)
@@ -541,17 +542,27 @@ exploreSnapshot() -> the body as a PNG data URL
   `rl.layouts.observatory`, `panels.open` and `panels.angles` of the layout in use). The older key
   `miniview.left` is read once, by the store, when no layout is saved yet, to carry `open` and
   `angles` over into a layout named `default`; it is not written for them again. The three.js page
-  still writes its own viewer preferences there (the floor, the ghost, `open_scene`).
+  still writes its own viewer preferences there (the floor, `open_scene`).
   The timeline's rows and the Moment's signals follow the same order. `setVisible` and
   `setSection` take a node id or a name; the names before the sections still resolve (`Sensors`
   is Senses, `Robot` Body, `Signals` Other values).
+- **The Belief switch** (the view's own bar, beside Signals; key B; `setBelief`): in the world
+  frame it shows or hides the whole belief group: the belief pose, the belief track, the translucent
+  ghost and the line from the belief to the truth. It is off until a viewer turns it on, and the
+  choice is kept in this browser (`rl.belief`). In the map frame the robot is the belief, so the
+  belief is drawn there whatever the switch says, and the button is disabled.
 - **The Robot layer** (RFC-0011 §3.2, the three.js page): the run's robot's body in the views
-  (`body.model`, its eye in the Body section): in the world frame of a run with `truth_3d`, the
-  root link (the trunk) at the truth's whole pose; otherwise at the belief's x, y and yaw in the
-  frame looked at, tilted by `tilt`, at the registry's `stand_z`. The joints at the playhead, each
-  joint's link in the colour of its worst state (RFC-0024 step 2): the worst anomaly naming it
-  (`joint_overload`, `joint_tracking`, `motor_hot`: `values.joint`) at or before the playhead, major
-  and critical the error colour, minor the warn colour; a joint none names keeps its own colour.
+  (`body.model`, its eye in the Body section), drawn where the robot really is: in the world frame,
+  at a tick with a truth, the root link (the trunk) at the truth's whole pose (`truth_3d`) or, with
+  a plane truth only (x, y, yaw), at that x, y and yaw, upright, at the registry's `stand_z`; the
+  belief is then the translucent ghost beside it (with the Belief switch on), and the proximity
+  alert's ring (round the truth) is centred on the body's floor position. With no truth at the tick
+  (a real robot's run) or in the map frame (the truth is not drawn there), one body at the belief's
+  x, y and yaw in the frame looked at, tilted by `tilt`, at `stand_z`, no ghost. The joints at the
+  playhead, each joint's link in the colour of its worst state (RFC-0024 step 2): the worst anomaly
+  naming it (`joint_overload`, `joint_tracking`, `motor_hot`: `values.joint`) at or before the
+  playhead, major and critical the error colour, minor the warn colour; a joint none names keeps its
+  own colour.
 - **The robot's eye, what it decided and the watch page** (RFC-0013, prototype; the three.js page
   only, `createShell(adapter, {eye: true, watch})`).
   - **Views `eye`, `chase`, `watch`** (`setView`, `#view=` of the URL hash; the layout switch has Eye

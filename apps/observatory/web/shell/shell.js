@@ -73,6 +73,7 @@ const AXES = {
   right: { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] },
 };
 // a group's name (and the names before the sections, 2026-11-16) to its node
+const beliefStored = () => { try { return localStorage.getItem('rl.belief') === '1'; } catch (_) { return false; } };
 const GROUP_IDS = { Scene: 'g.scene', 'Robot (belief)': 'g.belief', Belief: 'g.belief', Truth: 'g.truth', 'World model': 'g.world', IMU: 'g.imu',
   World: 'sec.world', Body: 'sec.body', Senses: 'sec.senses', Mind: 'sec.mind', 'Other values': 'sec.other',
   Sensors: 'sec.senses', Robot: 'sec.body', Signals: 'sec.other', 'g.sensors': 'sec.senses', 'g.robot': 'sec.body', 'g.Signals': 'sec.other', Plan: 'plan.path', 'g.plan': 'plan.path' };
@@ -207,7 +208,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     t: 0, i: 0, view: 'top', frame: 'world', on: {}, vv: {}, modes: {}, rel: { belief_truth: true, depth_pose: false },
     size: {}, sel: null, selNode: null, ov: { coords: !watch, gizmo: true, legend: true, hazards_top: watch }, open: {}, query: '', hideMissing: false,
     tab: watch ? 'decided' : 'moment', secOpen: {}, kinds: {}, rows: !watch, play: { on: false, speed: 1, loop: false }, loading: false, theme: 'dark', follow: true, sigs: false,
-    angles: prefs().angles !== false, robot: null, watch,
+    angles: prefs().angles !== false, robot: null, watch, belief: beliefStored(),
   };
   const knownViews = () => (eye ? [...VIEWS, ...EYE_VIEWS] : VIEWS);
   let T = { tree: [], nodes: {}, parents: {}, order: [], leaves: () => [] };
@@ -250,8 +251,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   // the span the timeline marks as recorded: the ticks', else the samples' (a run with signals and no pose); null when there is nothing yet
   const dataSpan = () => (hasTicks() ? tickSpan() : hasSignals() && sampleN() ? [store.sig.t[0], store.sig.t[sampleN() - 1]] : null);
 
-  // a stream shows when it is in the run and it, its parent and its groups are on, here and (given a view) in that view
+  // a stream shows when it is in the run and it, its parent and its groups are on, here and (given a view) in that view. The Belief switch hides the belief group
+  // in the world frame (its pose, its track, the ghost, the line to the truth); in the map frame the belief is the robot itself, so the switch does not apply there.
+  const beliefHidden = (id) => !M.belief && M.frame === 'world' && (id === 'g.belief' || (T.parents[id] || []).includes('g.belief'));
   function shown(id, view) {
+    if (beliefHidden(id)) return false;
     if (id === 'rel.belief_truth') return M.rel.belief_truth && M.frame === 'world' && shown('belief.pose', view) && shown('truth.pose', view);
     // the scene's real hazards drawn over the robot's model, so what is there and not in the model reads (RFC-0013 mockup A)
     if (id === 'hazards.top') return M.ov.hazards_top && M.frame === 'world' && shown('scene.hazards', view);
@@ -550,7 +554,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         adapter.setRun(M.run, M.fr);
       }
       if (kind === 'event' && !(d.kind in M.kinds)) M.kinds[d.kind] = d.kind !== 'leg';
-      if (kind === 'event' && d.kind === 'anomaly' && built && hasTicks()) adapter.setRun(M.run, M.fr);      // the pins are built from the run's events
+      if (kind === 'event' && (d.kind === 'anomaly' || d.kind === 'contact' || d.kind === 'judged') && built && hasTicks()) adapter.setRun(M.run, M.fr);      // the pins and crosses are built from the run's events
       grew();
     },
     onStatus: () => { renderChrome(); grew(); },
@@ -695,6 +699,13 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     renderChrome(); writeHash();
     if (M.run) { renderTree(); renderProps(); renderInsp(); if (hasTicks()) adapter.draw(); }
     return M.frame;
+  }
+  // the Belief switch, remembered in this browser; off until a viewer turns it on
+  function setBelief(on) {
+    M.belief = !!on;
+    try { localStorage.setItem('rl.belief', M.belief ? '1' : '0'); } catch (_) { /* private mode */ }
+    refresh();
+    return M.belief;
   }
   function setVisible(id, v) {
     const nid = nodeId(id);
@@ -1270,6 +1281,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     if (app.classList.contains('scenes')) $('scenes-link').setAttribute('aria-current', 'page'); else $('scenes-link').removeAttribute('aria-current');
     $('layoutSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === M.view));
     $('frameSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.frame === M.frame));
+    $('beliefBtn').setAttribute('aria-pressed', M.belief || M.frame === 'map'); $('beliefBtn').disabled = M.frame === 'map';
     $('runinfo').innerHTML = r ? `<b>${esc(r.robot.name)}</b> · ${esc(r.kind)} · <span class="num">${(r.t1 - r.t0).toFixed(1)} s</span> · ${r.ticks || !r.samples ? `<span class="num">${r.ticks}</span> ticks` : ''}${r.ticks && r.samples ? ' · ' : ''}${r.samples ? `<span class="num">${r.samples}</span> samples` : ''}` : 'no run open';
     $('runinfo').title = $('runinfo').textContent;      // the chip shortens with an ellipsis in a narrow bar; the whole text stays in the tooltip. The verdict is not in it: the Run button beside it shows it
     app.classList.toggle('signals-only', signalsOnly());
@@ -1510,7 +1522,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     jump: async (dir, kind) => { if (M.run) stepEvent(dir, kind); return M.t; },
     // the 3D camera on what is named (only 'robot' now): true when it moved, false for another value or a run with no pose
     focus: async (what) => focusOn(what),
-    setView, setFrame, setVisible, setTimeMode, setRelation, setViewVisible,
+    setView, setFrame, setVisible, setTimeMode, setRelation, setViewVisible, setBelief,
     // an overlay on or off: coords, gizmo, legend, hazards_top (the scene's real hazards drawn over the robot's model)
     setOverlay: (name, on) => { if (!(name in M.ov)) return false; M.ov[name] = !!on; renderChrome(); if (hasTicks()) adapter.draw(); adapter.persist?.(); return !!on; },
     select: (sel) => select(sel),
@@ -1566,6 +1578,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('scenespage').onclick = (e) => { const tr = e.target.closest('tr[data-run]'); if (tr) window.miniview.load(tr.dataset.scene, tr.dataset.run); };
   $('layoutSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) window.miniview.setView(b.dataset.view); };
   $('frameSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) window.miniview.setFrame(b.dataset.frame); };
+  $('beliefBtn').onclick = () => setBelief(!M.belief);
   $('themeBtn').onclick = () => applyTheme(M.theme === 'dark' ? 'light' : 'dark', true);
   $('tm-badge').onclick = () => setFollow(!M.follow);
   $('sigBtn').onclick = () => { M.sigs = !M.sigs; renderChrome(); renderSignals(); };
@@ -1585,7 +1598,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     <label class="cb"><input type="checkbox" data-ov="gizmo" ${M.ov.gizmo ? 'checked' : ''}>Axis gizmo</label>
     <label class="cb"><input type="checkbox" data-ov="floor" ${M.ov.floor ? 'checked' : ''}>Floor (3D and chase)</label>
     ${'open_scene' in M.ov ? `<div class="cb" role="group" aria-label="Open the 3D view on">Open the 3D view on <span class="seg sm">${[['robot', 'Robot', !M.ov.open_scene], ['scene', 'Whole scene', M.ov.open_scene]].map(([k, l, on]) => `<button type="button" data-open="${k}" aria-pressed="${on}">${l}</button>`).join('')}</span></div>` : ''}
-    ${'ghost' in M.ov ? [['ghost', 'Belief ghost beside the truth body'], ['trail', 'Trail to the playhead'], ['xray', 'X-ray body'], ['inspector', 'Model inspector (I)']].map(([k, l]) => `<label class="cb"><input type="checkbox" data-ov="${k}" ${M.ov[k] ? 'checked' : ''}>${l}</label>`).join('') : ''}
+    ${'trail' in M.ov ? [['trail', 'Trail to the playhead'], ['xray', 'X-ray body'], ['inspector', 'Model inspector (I)']].map(([k, l]) => `<label class="cb"><input type="checkbox" data-ov="${k}" ${M.ov[k] ? 'checked' : ''}>${l}</label>`).join('') : ''}
     <label class="cb"><input type="checkbox" data-ov="legend" ${M.ov.legend ? 'checked' : ''}>Legend</label>${legendHidden() && M.run ? `<h6>Legend</h6><div class="lg" id="lgpop">${legendHtml()}</div>` : ''}`,
   (p) => {
     p.querySelectorAll('[data-ov]').forEach((c) => (c.onchange = () => {
@@ -1670,7 +1683,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   });
   $('alane').addEventListener('mouseleave', () => { tip.hidden = true; });
   $('plane').addEventListener('click', (e) => { const m = e.target.closest('.pb'); if (m) setTime(+m.dataset.from); });
-  $('plane').addEventListener('keydown', (e) => { const m = e.target.closest('.pb'); if (m && e.key === 'Enter') setTime(+m.dataset.from); });
+  $('plane').addEventListener('keydown', (e) => { const m = e.target.closest('.pb'); if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setTime(+m.dataset.from); } });
   $('plane').addEventListener('mousemove', (e) => {
     const m = e.target.closest('.pb');
     if (!m) { tip.hidden = true; return; }
@@ -1709,7 +1722,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const d = document.createElement('div'); d.className = 'help';
     d.innerHTML = '<div><h3>Keyboard</h3>' + [['Space', 'Play / pause'], ['← →', 'Step a tick'], ['Shift ← →', 'Step 1 s'], [', .', 'Previous / next event (of the chosen kind)'], ['Home End', 'Start / end'],
       ['Shift ↑ ↓', 'Speed'], ['H', 'Hide selected'], ['Alt H', 'Show all'], ['Shift H', 'Isolate selected'], ['/', 'Search streams'],
-      ['1 2 3', 'Top / Three / 3D'], ['W', 'World / map'], ['F', 'Fit the run'], ...('inspector' in M.ov ? [['I', 'Model inspector']] : []), ['?', 'This list'], ['Esc', 'Close']]
+      ['1 2 3', 'Top / Three / 3D'], ['W', 'World / map'], ['B', 'Belief on / off'], ['F', 'Fit the run'], ...('inspector' in M.ov ? [['I', 'Model inspector']] : []), ['?', 'This list'], ['Esc', 'Close']]
       .map(([k, v]) => `<span class="kbd" style="font-size:11px;padding:1px 5px">${k}</span><span>${v}</span>`).join('') + '</div>';
     d.onclick = () => d.remove(); document.body.appendChild(d);
   }
@@ -1739,6 +1752,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     else if (k === '2') setView('three');
     else if (k === '3') setView('3d');
     else if (lk === 'w') setFrame(M.frame === 'world' ? 'map' : 'world');
+    else if (lk === 'b') setBelief(!M.belief);
     else if (lk === 'f') fit();
   });
 
@@ -1879,6 +1893,7 @@ const TEMPLATE = `
     <div class="vhead">
       <span class="vt" id="vt"></span>
       <span class="grow"></span>
+      <button type="button" class="vbtn" id="beliefBtn" aria-pressed="false" aria-label="Belief" aria-keyshortcuts="B" title="Show the robot's belief beside the truth: its pose, its track, the see-through body and the line between them (B). In the map frame the robot is the belief."><svg class="i" data-i="pose"></svg><span class="vbtn-t">Belief</span></button>
       <button type="button" class="vbtn" id="sigBtn" hidden aria-pressed="false" aria-label="Signals" title="Signals: the robot's values as charts, with the joints' limits, over the view"><svg class="i" data-i="signals"></svg><span class="vbtn-t">Signals</span></button>
       <span class="timemode jumps" id="jumps" hidden role="group" aria-label="Jump between events"><button class="mini" id="jprev" title="Previous event of the chosen kind (,)" aria-label="Previous event"><svg class="i" data-i="left" style="width:12px;height:12px"></svg></button><button class="mini" id="jkind" title="The kind of event , and . jump to" aria-haspopup="true">any</button><button class="mini" id="jnext" title="Next event of the chosen kind (.)" aria-label="Next event"><svg class="i" data-i="right" style="width:12px;height:12px"></svg></button></span>
       <button class="icon-btn" id="paletteBtn" title="Command palette (Ctrl+K)" aria-label="Command palette" aria-keyshortcuts="Control+K Meta+K"><svg class="i" data-i="command"></svg></button>

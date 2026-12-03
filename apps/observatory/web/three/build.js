@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gapCells } from '../shell/gaps.js';
 import { LANDMARK_MIN } from '../shell/semantic.js';
-import { problemSpans } from '../shell/problems.js';
+import { problemSpans, withJudgedContacts } from '../shell/problems.js';
 import { readStageTokens, parseColor } from '/lib/stage/stage.js';
 
 // The scene's colours, read from the tokens (--data-*, --axis-*, --scene-*, --hud-*, --status-*) by readPalette: CSS text (THREE.Color takes
@@ -439,12 +439,20 @@ export function buildRun(run, fr, world) {
   L.anomalies = []; L.contacts = [];
   const pinned = new Map(), joins = new Map(), isXY = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
   const pinAt = (shape, hex, p, t, entry) => { const k = shape + hex, g = pinned.get(k) || pinned.set(k, { shape, hex, items: [] }).get(k); g.items.push({ p, t, entry }); };
-  for (const e of run.events || []) {
+  // the truth at the tick at or before t: where a contact the checker listed without a point stands (its list has no truth position)
+  const truthAt = (t) => {
+    let lo = 0, hi = (fr.t?.length || 0) - 1, k = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (fr.t[m] <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+    for (; k >= 0; k--) if (isXY(fr.truth?.[k])) return fr.truth[k];
+    return null;
+  };
+  for (const e of withJudgedContacts(run.events || [])) {
     const a = e.anomaly, c = e.contact;
     if (c && world && c.phase === 'enter') {
-      const from = isXY(c.pos) ? 'pos' : isXY(c.truth) ? 'truth' : null;
+      const tr = isXY(c.truth) ? c.truth : c.from_judged ? truthAt(e.t) : null;
+      const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
       if (!from) continue;
-      const at = c[from], entry = { t: e.t, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
+      const at = from === 'pos' ? c.pos : tr, entry = { t: e.t, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
       L.contacts.push(entry); pinAt('cross', C.error, at, e.t, entry);
     }
     if (!a) continue;
@@ -499,6 +507,12 @@ export function buildRun(run, fr, world) {
     if (!s) { L.alertRing = noRing(); return; }
     ringObj.position.set(c[i * 3], c[i * 3 + 1], 0.03); ringObj.scale.set(s.r, s.r, 1);
     L.alertRing = { visible: true, r: ringObj.scale.x, centre: [c[i * 3], c[i * 3 + 1]], from: s.from, to: s.to ?? run.t1 };
+  };
+  // the ring is round the robot as drawn: the page puts the solid body, then puts the ring at the body's floor position (the truth's, when the body stands at it)
+  L.putRing = (x, y) => {
+    if (!L.alertRing.visible) return;
+    ringObj.position.set(x, y, 0.03);
+    L.alertRing = { ...L.alertRing, centre: [x, y] };
   };
   const setSighting = (sighting) => {
     const key = sighting ? sighting.t : null;

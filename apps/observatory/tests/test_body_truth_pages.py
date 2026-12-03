@@ -1,0 +1,153 @@
+"""The solid body stands where the robot really is (the operator's rule: "draw the duck where the duck really is"), in headless Chromium: whenever a run
+has a truth at the playhead, in the world frame, the solid body is at the truth's x, y and yaw (upright, at the robot's standing height, `stand_z`) and the
+translucent belief ghost at the belief, even when the truth is only the plane pose [x, y, yaw] with no `truth_3d`; the proximity alert's ring (round the
+truth) always surrounds the solid body, its centre being the body's floor position at every moment of an alert (enter, inside, just before the exit,
+and an enter with no exit); a run with no truth at all has one body at the belief, no ghost and no ring; the map frame keeps the body at the belief
+(the truth is not drawn there). Needs the system Chromium and Playwright.
+Run: cd apps/observatory && uv run python tests/test_body_truth_pages.py"""
+
+import atexit
+import math
+import os
+import shutil
+import struct
+import tempfile
+from pathlib import Path
+
+TMP = Path(tempfile.mkdtemp())
+atexit.register(shutil.rmtree, TMP, True)
+os.environ["MINIVIEW_ROBOTS"] = str(TMP / "robots")
+
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+from helpers import Checks, boot, catalog, make_run, serve, tick  # noqa: E402
+from observatory.shots import launch  # noqa: E402
+
+check = Checks("BODY TRUTH PAGES")
+STAND_Z = 0.05
+_v = [(x, y, z) for x in (-0.06, 0.06) for y in (-0.06, 0.06) for z in (0.0, 0.1)]
+_f = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+arm = TMP / "robots" / "arm"
+(arm / "meshes").mkdir(parents=True)
+(arm / "robot.urdf").write_text('<robot name="arm"><link name="base"><visual><geometry><mesh filename="meshes/base.stl"/></geometry>'
+                                '<material name="b"><color rgba="0.8 0.6 0.3 1"/></material></visual></link></robot>')
+(arm / "robot.json").write_text('{"label": "Test arm", "stand_z": %s}' % STAND_Z)
+(arm / "meshes" / "base.stl").write_bytes(bytes(80) + struct.pack("<I", len(_f)) + b"".join(
+    struct.pack("<3f", 0, 0, 0) + b"".join(struct.pack("<3f", *_v[i]) for i in f) + struct.pack("<H", 0) for f in _f))
+
+SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+EPOCH = [0.5, -0.2, 0.3]
+ALERT_A, ALERT_B = 0.37, 0.52
+
+
+def alert(t, phase, alert_m, truth, obstacle="sofa"):
+    values = {"phase": phase, "obstacle": obstacle, "clearance_m": 0.3, "alert_m": alert_m, "truth_t": round(100 + t, 3)}
+    if phase == "exit":
+        values["min_clearance_m"] = 0.21
+    raw = {"event": "anomaly", "anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor" if phase == "enter" else "info",
+           "detector": "proximity_alert", "version": 1, "summary": f"proximity alert {phase}", "values": values, "margin": 0.05, "truth": truth}
+    return (t, "event", {"kind": "anomaly", "text": f"anomaly proximity_alert: {phase}", "notable": True, "t_src": t, "raw": raw})
+
+
+# ticks 1.0 .. 3.9 s: tick k at t = 1 + 0.1 k, the truth at x = 0.1 k (a plane pose, no truth_3d), the belief (map frame) at the same x, a world-frame offset away
+def ticks(truth):
+    return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0] if truth else None, cmd=[0.3, 0.0], depth=[]) for k in range(30)]
+
+
+PROBLEMS = [alert(1.3, "enter", ALERT_A, [0.3, 0.0]), alert(1.9, "exit", ALERT_A, [0.9, 0.0]), alert(3.0, "enter", ALERT_B, [2.0, 0.0], "door")]
+END = (3.95, "end", {"verdict": "timeout"})
+# (the moment, the ring's radius there): an enter, inside, just before the exit; an enter, inside, and the last tick of an enter with no exit
+MOMENTS = [(1.3, ALERT_A), (1.6, ALERT_A), (1.8, ALERT_A), (3.0, ALERT_B), (3.7, ALERT_B), (3.9, ALERT_B)]
+A = "window.miniview.internals.adapter"
+close = lambda a, b, tol=1e-3: a is not None and b is not None and len(a) == len(b) and all(abs(x - y) < tol for x, y in zip(a, b))  # noqa: E731
+
+
+def world(x, y):
+    """A map-frame point in the world frame through the run's epoch (a rotation, then the offset)."""
+    c, s = math.cos(EPOCH[2]), math.sin(EPOCH[2])
+    return [EPOCH[0] + c * x - s * y, EPOCH[1] + s * x + c * y]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / "data"
+    cat = catalog(data)
+    cat.put_scene(SCENE)
+    head = [(0.0, "epoch", {"map_to_world": EPOCH})]
+    make_run(data, "arm/room/truth2d", sorted([*head, *ticks(True), *PROBLEMS, END], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "arm/room/notruth", sorted([*head, *ticks(False), END], key=lambda r: r[0]), started_at_ns=1_700_000_000 * 10**9)
+    httpd, base = serve(cat, follow=False)
+
+    def ready(page, t=60000):
+        page.wait_for_function("window.__ready === true", timeout=t)
+
+    def call(page, js):
+        page.evaluate("window.__ready = false")
+        page.evaluate(js)
+        ready(page)
+
+    def open_page(b, run):
+        page = b.new_context(viewport={"width": 1400, "height": 900}, color_scheme="dark").new_page()
+        page.logs = []
+        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text and "GL Driver Message" not in m.text else None)
+        page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
+        boot(page, f"{base}/web/three/#scene=room&run=arm/room/{run}&view=3d", "window.miniview !== undefined", 30000)
+        ready(page)
+        page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
+        page.evaluate("window.miniview.whenLoaded()")
+        page.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
+        return page
+
+    def seen(page, t):
+        """What is drawn at t: the solid body's root, the ghost, the ring, and the poses the layers hold."""
+        call(page, f"window.miniview.setTime({t})")
+        return page.evaluate(f"""() => {{ const a = {A}, b = a.bodies(), body = a.body(), pr = a.problems();
+          return {{ body: body.pos, quat: body.quat, ghost: b.ghost, ring: pr.alertRing, truth: b.truthPose, belief: b.beliefPose }}; }}""")
+
+    with sync_playwright() as p:
+        b = launch(p)
+        page = open_page(b, "truth2d")
+        check("the page opens with no errors", not page.logs, page.logs)
+
+        for t, r in MOMENTS:
+            k = round((t - 1.0) / 0.1)
+            truth, belief = [0.1 * k, 0.0], world(0.1 * k, 0.0)
+            s = seen(page, t)
+            bx = s["body"][:2]
+            check(f"t={t}: the solid body's floor position is the truth at the playhead (a plane truth, no truth_3d)", close(bx, truth), (bx, truth))
+            check(f"t={t}: the body stands upright at its standing height ({STAND_Z})", abs(s["body"][2] - STAND_Z) < 1e-3
+                  and abs(s["quat"][1]) < 1e-3 and abs(s["quat"][2]) < 1e-3, (s["body"], s["quat"]))
+            check(f"t={t}: the belief ghost is shown at the belief's floor position", s["ghost"]["visible"] is True and close(s["ghost"]["pos"][:2], belief)
+                  and close(s["ghost"]["pos"][:2], s["belief"][:2]), (s["ghost"], belief, s["belief"]))
+            check(f"t={t}: the ghost is not in the body (the belief is away from the truth)", math.dist(s["ghost"]["pos"][:2], bx) > 0.05, (s["ghost"]["pos"], bx))
+            check(f"t={t}: the alert ring is drawn, and its centre is the solid body's floor position (within 1 mm)", s["ring"]["visible"] is True
+                  and close(s["ring"]["centre"], bx), (s["ring"], bx))
+            check(f"t={t}: the body is inside the ring (distance < r = {r})", s["ring"]["visible"] is True and abs(s["ring"]["r"] - r) < 1e-3
+                  and math.dist(s["ring"]["centre"], bx) < s["ring"]["r"], (s["ring"], bx))
+
+        # the truth's yaw: the plane truth's heading turns the body, upright
+        s = seen(page, 3.7)
+        check("the body's heading is the truth's (0 rad here, not the belief's 0.3 from the epoch)",
+              abs(2 * math.atan2(s["quat"][3], s["quat"][0])) < 1e-3, s["quat"])
+
+        # the map frame is the belief's: the truth is not drawn there, the body is the belief itself, no ghost, no ring
+        call(page, "window.miniview.setFrame('map')")
+        s = seen(page, 3.7)
+        check("the map frame: the body is at the belief (map coordinates), no ghost, no ring",
+              close(s["body"][:2], [2.7, 0.0]) and s["ghost"]["visible"] is False and s["ring"]["visible"] is False, s)
+        call(page, "window.miniview.setFrame('world')")
+        check("no console error", not page.logs, page.logs)
+
+        # ---- a run with no truth at all (a real robot): one body at the belief, no ghost, no ring -------------------------------
+        nt = open_page(b, "notruth")
+        for t in (1.6, 3.7):
+            k = round((t - 1.0) / 0.1)
+            s = seen(nt, t)
+            belief = world(0.1 * k, 0.0)
+            check(f"no truth at all, t={t}: one body at the belief (floor position and height), no ghost, no ring",
+                  close(s["body"][:2], belief) and abs(s["body"][2] - STAND_Z) < 1e-3 and s["ghost"]["visible"] is False and s["ring"]["visible"] is False,
+                  (s["body"], belief, s["ghost"]["visible"], s["ring"]))
+        check("... and no console error", not nt.logs, nt.logs)
+        b.close()
+    httpd.shutdown()
+
+check.done()

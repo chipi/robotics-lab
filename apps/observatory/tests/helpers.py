@@ -100,10 +100,18 @@ LANE_PIXELS = """(() => { const cv = document.querySelector('#dlanes canvas.lane
     let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 40) n++; return [d.dataset.lane, n]; }); })()"""
 
 
-def boot(page, url, ready="window.miniview !== undefined && window.__ready === true", timeout=None, reload=False, _match="ERR_NETWORK_CHANGED"):
+_BELIEF_ON = set()
+
+
+def boot(page, url, ready="window.miniview !== undefined && window.__ready === true", timeout=None, reload=False, _match="ERR_NETWORK_CHANGED", belief=True):
     """goto `url` (reload=True: as a new document, even when only the hash differs from the page's) and wait for `ready`; one reload when the wait times
-    out after a request failed with `_match`."""
+    out after a request failed with `_match`. belief=True turns the page's Belief switch on, as a viewer who had turned it on before (it is off until
+    then): most tests read the belief layers. A test of the switch itself passes belief=False on a page of its own."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    if belief and id(page) not in _BELIEF_ON:
+        page.add_init_script("try { localStorage.setItem('rl.belief', '1'); } catch (_) { /* about:blank has no storage */ }")
+        _BELIEF_ON.add(id(page))
 
     hits = []
     # Docker veth churn on this host makes Chromium abort in-flight module loads with ERR_NETWORK_CHANGED, which leaves the page dead

@@ -20,7 +20,7 @@ const LAYER = Object.fromEntries(DRAWN.map((id, k) => [id, k + 1]));
 const DEPTH_NAME = { f: 'floor', o: 'obstacle', v: 'overhead', b: 'below the floor' };
 const deg = (r) => (r * 180) / Math.PI;
 
-let S, M, renderer, scene, views, marker, canvas, stg, camBar, camToggle, floorSaved = true, camPending = false, camFocused = false, ovSaved = { ghost: true, open_scene: false };
+let S, M, renderer, scene, views, marker, canvas, stg, camBar, camToggle, floorSaved = true, camPending = false, camFocused = false, ovSaved = { open_scene: false };
 let camRun = null;
 let sceneG = null, scn = null, run = null, fr = null, RW = null, RM = null, rebuilding = false;
 const R = () => (M.frame === 'world' ? RW : RM);
@@ -85,50 +85,55 @@ async function buildBody() {
   shadow = stg.contactShadow(body.root);                            // the stage's lights (made at init) shade the body; everything else is drawn flat
   if (fr) adapter.draw();
 }
-// where the belief puts the trunk at tick i (pose P: its x, y and yaw), tilted by the IMU, at the robot's standing height: [position, quaternion wxyz]
-function beliefPlace(P, i) {
-  const tl = fr.tilt?.[i];
+// where a plane pose P (x, y and yaw) puts the trunk at tick i, at the robot's standing height: [position, quaternion wxyz]. The belief's is tilted by the
+// IMU; a plane truth has no tilt (it is upright)
+function planePlace(P, i, tilted) {
+  const tl = tilted ? fr.tilt?.[i] : null;
   const yaw = P[i * 3 + 2], pitch = tl ? (tl[0] * Math.PI) / 180 : 0, roll = tl ? (tl[1] * Math.PI) / 180 : 0;
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(roll, pitch, yaw, 'ZYX'));
   return [[P[i * 3], P[i * 3 + 1], S.robot()?.stand_z ?? 0], [q.w, q.x, q.y, q.z]];
 }
-// the trunk where the truth had it (the whole pose, ADR-0016) in the world frame of a simulated run; else at the belief's
-// x, y and yaw (the frame being looked at), tilted by the IMU, at the robot's standing height
+// "Draw the duck where the duck really is": in the world frame, whenever the run has a truth at the playhead, the solid body stands at the truth, with the
+// truth's whole pose when the tick has one (ADR-0016), else at its plane x, y and yaw, upright, at the robot's standing height. Otherwise (no truth at
+// this tick: a real robot's run; or the map frame, the belief's own, where the truth is not drawn) it stands at the belief's x, y and yaw (the frame being
+// looked at), tilted by the IMU. The belief is drawn as a ghost beside the body only in the first case. The alert ring follows the body (placeBody).
+const truthAt = (i) => !!fr && !!RW?.tpose && M.frame === 'world' && !!fr.truth?.[i];
 function placeBody() {
   if (!body) return;
   const on = !!fr && !!RW && S.shown('body.model');
   body.root.visible = on;
   shadow.visible = on;
-  const i = M.i, t3 = on && M.frame === 'world' ? fr.truth_3d?.[i] : null;
+  const i = M.i, atTruth = on && truthAt(i), t3 = atTruth ? fr.truth_3d?.[i] : null;
   // with the body shown no marker fills its cylinder (the body would sit inside a coloured haze: belief and truth are often
   // where it is); the marker it stands in for drops the outline too, keeping its heading line and dot. Hidden parts stay
   // pickable (the raycaster does not skip them)
-  const standIn = !on ? null : t3 && RW.tpose ? RW.obj['truth.pose'] : R().obj['belief.pose'];
+  const standIn = !on ? null : atTruth ? RW.obj['truth.pose'] : R().obj['belief.pose'];
   for (const m of [RW?.obj['truth.pose'], RW?.obj['belief.pose'], RM?.obj['belief.pose']]) {
     if (!m) continue;
     m.children[0].visible = !on;
     m.children[1].visible = m !== standIn;
   }
   if (!on) return;
-  if (t3 && RW.tpose) body.place([RW.tpose[i * 3], RW.tpose[i * 3 + 1], t3.z], t3.quat);
-  else body.place(...beliefPlace(R().pose, i));
+  if (t3) body.place([RW.tpose[i * 3], RW.tpose[i * 3 + 1], t3.z], t3.quat);
+  else body.place(...planePlace(atTruth ? RW.tpose : R().pose, i, !atTruth));
+  if (M.frame === 'world') RW.putRing(body.root.position.x, body.root.position.y);       // the ring is round the solid body: its centre is the value the body was just placed at
   body.pose(S.joints());
   shadow.update();
   body.health(jointStates(S.anomalies(), M.t), tokenColors());       // each joint by the worst anomaly naming it at or before the playhead
 }
 
-// The body stands at the truth (world frame, a whole truth pose at this tick): only then is the belief a second opinion beside it. Without
-// the truth's whole pose the body is drawn at the belief, so a ghost would sit exactly in it.
-const bodyAtTruth = () => !!body?.root.visible && M.frame === 'world' && !!RW?.tpose && !!fr?.truth_3d?.[M.i];
+// The body stands at the truth (world frame, a truth at this tick): only then is the belief a second opinion beside it. Without a truth the body is drawn
+// at the belief, so a ghost would sit exactly in it.
+const bodyAtTruth = () => !!body?.root.visible && truthAt(M.i);
 
-// the belief ghost: the same body in the belief's pose, translucent, in the belief's colour; shown while the truth body is, belief or not near it (no
+// the belief ghost: the same body in the belief's pose, translucent, in the belief's colour; shown while the truth body is and the belief is on, near it or not (no
 // tolerance below which it hides: the offset between them is the thing it shows, and zero is an answer)
 function placeGhost() {
   if (!ghost) return;
-  const on = bodyAtTruth() && M.ov.ghost && S.shown('belief.pose');
+  const on = bodyAtTruth() && S.shown('belief.pose');      // the Belief switch (shell.js setBelief) hides the belief pose, so the ghost with it
   ghost.root.visible = on;
   if (!on) return;
-  ghost.place(...beliefPlace(RW.pose, M.i));
+  ghost.place(...planePlace(RW.pose, M.i, true));
   ghost.pose(S.joints());
 }
 
@@ -287,7 +292,7 @@ function robotAt(i = M.i, full = false) {
     if (full) out.quaternion = q.toArray();
     return out;
   }
-  const P = M.frame === 'world' && RW.tpose && fr.truth_3d?.[i] ? RW.tpose : R().pose;                  // the rule placeBody follows
+  const P = truthAt(i) ? RW.tpose : R().pose;                  // the rule placeBody follows
   if (!P) return null;
   return { position: [P[i * 3], P[i * 3 + 1], h2], yaw: P[i * 3 + 2] };
 }
@@ -406,8 +411,8 @@ const adapter = {
     setLayers(trail.object, 'body.model');
     trail.object.visible = false;
     scene.add(trail.object);
-    ovSaved = { ghost: prefs().ghost !== false, open_scene: prefs().open_scene === true };     // the ghost is on and the view opens on the robot until a viewer chooses otherwise
-    Object.assign(M.ov, { ghost: ovSaved.ghost, open_scene: ovSaved.open_scene, trail: true, xray: false, inspector: false });       // overlays like the floor: the Overlays menu and setOverlay
+    ovSaved = { open_scene: prefs().open_scene === true };     // the view opens on the robot until a viewer chooses otherwise
+    Object.assign(M.ov, { open_scene: ovSaved.open_scene, trail: true, xray: false, inspector: false });       // overlays like the floor: the Overlays menu and setOverlay
     buildInspector(stage);
     views.home3d = () => (run && fr && RW && (camFocused || !M.ov.open_scene) ? robotFrame(camTick(), camFocused) : null);       // null: the fixed iso that sees the whole scene
     const css = document.createElement('link');
@@ -557,6 +562,8 @@ const adapter = {
   cursor: (x, y) => views.cursorAt(x, y),
   scale: () => views.scale(),
   layerOf: (id) => 1 << LAYER[id],
+  // whether each of the run's layers is drawn now, in the frame being looked at (for this repository's tests)
+  drawnNow: (ids) => Object.fromEntries(ids.map((id) => [id, !!(R()?.group.visible && R().obj[id]?.visible)])),
   layerBits: (view) => views.layerMask(view),
   fillsDrawn: (pane) => (views.layerMask(pane) & (1 << LAYER['fill.boxes'])) !== 0,
   project: (p) => views.project(p),

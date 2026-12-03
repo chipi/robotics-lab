@@ -6,6 +6,7 @@ moment, overlays and streams. The list is rebuilt from the state when it is show
 dangerous and none acts on a robot (the Observatory has no STOP).
 Run: cd apps/observatory && uv run --frozen python tests/test_look_verbs_pages.py"""
 
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -174,7 +175,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     c0 = camera()
     run_verb("cam.view.top")
     c1 = camera()
-    check("Camera: Top moves the 3D camera (it looks down)", c1["position"] != c0["position"] and abs(c1["position"][2]) > abs(c1["position"][0]) * 3, (c0["position"], c1["position"]))
+    # looks down: above its target, wherever the robot stands (the body is at the truth now, not near the origin)
+    p, q = c1["position"], c1["target"]
+    check("Camera: Top moves the 3D camera (it looks down)", p != c0["position"] and abs(p[2] - q[2]) > math.hypot(p[0] - q[0], p[1] - q[1]) * 3, (c0["position"], p, q))
     run_verb("cam.fit-scene")
     c2 = camera()
     run_verb("cam.fit-robot")
