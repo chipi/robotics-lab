@@ -228,7 +228,13 @@ What the checks do not cover is as large as what they do.
   `minilab-imp/clean/ch25-s4`: "0.082 m from dense2, under the footprint 0.083 m"; 14 pass:false
   runs are of this kind). A2 and B1 therefore rest on 8 runs; A2 says nothing about the 142.
 - **Contact events in the current record format.** No record has one, so the current format's
-  contact events are not checked; CAN'T TELL.
+  contact events are not checked; CAN'T TELL. Left open by the operator (2026-12-03) after 5 runs
+  made to touch did not: `lab-challenge 24` seeds 3 to 5 with `--clearance 0.085` (refused, and
+  two reached at 0.113 and 0.143 m), and seeds 4 and 5 with the doorway at `--gap-m 0.22` under
+  the legs' 0.235 m span (both stalled before the door); 0.20 m builds no scene. None has a touch
+  in `truth.jsonl`. The path is covered by the runner's tests with simulated touches only
+  (`test_contact`, `test_run_records`); `scripts/stabilize/verify_touch.py` is ready for a run
+  that touches.
 - **A3 and A5 rest on one made case each** ("A3 and A5"): one way of falling (limp, mid-walk, on
   a flat floor) and one way of running slow (stalls of 0.3 s). Not a fall off a drop, a tip-over
   while walking, a fall at the goal, or a clock slow from load; not a run slow for only part of it.
