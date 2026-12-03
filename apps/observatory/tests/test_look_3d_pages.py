@@ -825,8 +825,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("must fail: Belief: a fresh profile has it off: no belief pose, track, ghost or line to the truth, the button not pressed, the truth body shown",
               not any(d0.values()) and g0 is False and pressed() == "false" and p3.evaluate(f"{A}.body().visible") is True
               and p3.evaluate("window.miniview.state().truth") is not None, (d0, g0, pressed()))
+        dim = p3.evaluate("[...document.querySelectorAll('.row[data-id]')].filter((r) => /^belief\\./.test(r.dataset.id)).map((r) => [r.dataset.id, r.classList.contains('inh') || r.classList.contains('off')])")
+        check("must fail: Belief off: the stream list shows the belief rows dimmed, as the picture has none", len(dim) >= 2 and all(d for _, d in dim), dim)
         p3.click("#beliefBtn")
         p3.wait_for_function(f"{A}.bodies().ghost.visible === true")
+        lit = p3.evaluate("[...document.querySelectorAll('.row[data-id]')].filter((r) => /^belief\\./.test(r.dataset.id)).map((r) => [r.dataset.id, r.classList.contains('inh') || r.classList.contains('off')])")
+        check("must fail: Belief on: the belief rows are not dimmed", len(lit) >= 2 and not any(d for _, d in lit), lit)
         d1 = drawn()
         check("must fail: Belief: the button turns on all of them, and it reads pressed", all(d1.values()) and pressed() == "true", (d1, pressed()))
         open_on(p3, "arm/room/r3", reload=True, belief=False)

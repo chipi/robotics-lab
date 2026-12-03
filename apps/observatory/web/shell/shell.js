@@ -946,7 +946,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       const s = n.s, miss = s?.missing;
       if (miss) nMiss++;
       const ps = T.parents[n.id], opened = M.open[n.id] || (M.query && n.kids);
-      const st = triState(n), inh = !ps.every((x) => M.on[x] !== false), sty = styleOf(n.id);
+      // a row hidden by a group above it, or by the Belief switch, reads dimmed: the list says what the picture shows
+      const st = triState(n), inh = !ps.every((x) => M.on[x] !== false) || beliefHidden(n.id), sty = styleOf(n.id);
       if (n.section) return sectionRow(n, opened, st);
       if (n.model) {
         h += `<div class="row model" role="treeitem" data-id="${esc(n.id)}" aria-level="${d + 1}" aria-selected="${M.selNode === n.id}" title="Explore the robot's body (the Explore tab)" style="padding-left:${4 + d * 14}px">`
