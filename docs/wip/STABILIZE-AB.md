@@ -51,9 +51,9 @@ statement. Counts are over all 705 runs; "tested" is how many the check applied 
 | A1 pass:true = true trunk ended within reached_m, no touch, no fall, within time allowed | HOLDS | 443 pass:true runs tested, 0 violations. 142 of them are 2026-12-01 runs with no simulator touch list: for those the touch part cannot be checked | Last truth sample within 0.25 m of the goal in all 443; lowest trunk z over all runs 0.1074 m (fall line 0.06 m); longest pass within the table limit. Time allowed: `time_s` in `challenges.py` (see above) |
 | A1b result.json error_m is the true distance at the stop | HOLDS (705 of 705; the 3 below resolved 2026-12-03) | 702 hold | `baseline-a/rep1/v2/ch25-s5/run-20261202-154608`: error_m 1.209, the last 2 s of samples span 1.2010 to 1.2021. `baseline-a/rep2/v2/ch24-s4/run-20261202-165150`: error_m 0.173, samples span 0.1479 to 0.1676. `e2e-contact/ch24-s2/run-20261202-130559`: 0.179 against 0.1565 to 0.1568. Largest gap 22 mm. The duck drifts after the navigator stops, so error_m is the figure at the stop, not at the last sample; I read this as the expected lag, but the number is not a truth sample. Not one of your A statements; reported because it is the same quantity A1 rests on. No pass flips on it Resolved: in each, error_m is the true distance at the evaluator's last sample (row `truth_samples`: 1.2086, 0.1728, 0.1794); the 2 s I read run past the verdict, in logs written before 207dbe9 (see B3). |
 | A2 any touch makes pass false | HOLDS | 8 runs have a touch in the simulator's list, 8 of 8 are pass:false | e.g. `ab-regress-6/rep2/cur/ch24-s4` (3 parts into door_n, 7 samples): pass false, `failed` names the contact. Only 8 runs can exercise this (see not covered) |
-| A3 a fall makes pass false | CAN'T TELL | 0 falls in 705 runs | Lowest trunk z 0.1074 m, never near 0.06 m. Check proven by plant only |
+| A3 a fall makes pass false | HOLDS on one real fall (2026-12-03); CAN'T TELL over the 705 | 0 falls in 705 runs; 1 made on purpose | Lowest trunk z over the 705 0.1074 m. The made fall: see "A3 and A5" |
 | A4 failure reason is what happened | BROKEN (3 of 116) | 116 verdicts checked (stalled by path, stuck, timeout, "said reached"); 68 stalled runs without `scene.xml` only got a straight-line check; 126 `refused` and 1 `stopped_by_guardrail` not checked | The 3 are stalls: `ab-regress-6/rep3/base/ch24-s5/run-20261202-230914` ("15 s without getting closer" but my shortest way to the goal got 0.255 m shorter in the 15 s window, limit 0.1 m; navigator's own path_left 3.0 m, best_left 2.89 m), `ab-regress-6/rep3/cur/ch24-s7/run-20261202-231226` (0.201 m shorter; straight-line gain 0.132 m), `baseline-a/rep3/v2/ch25-s8/run-20261202-182219` (0.196 m; straight-line 0.209 m). Stuck: 5 of 5 true displacement 0.035 to 0.043 m in 3 s (limit 0.05). Timeouts: 4 of 4 truth spans 90 to 122 s, consistent with their limits. "Said reached X": no violation (X matches the true final distance). The stall measure is mine (2 cm grid, 5 cm tolerance); the navigator measures its own belief of the path, so a gap can be a map difference rather than a bad verdict: the runs are real candidates, not proven bugs |
-| A5 rtf under 0.95 means pass null | CAN'T TELL | 0 runs with a whole-run rtf under 0.95 (range 0.999 to 1.000, 388 runs with a sim clock; 317 runs have none) | Lowest 5 s window 0.968 (`baseline-floor-loaded/rep1/ch29-s302`). Proven by plant only |
+| A5 rtf under 0.95 means pass null | HOLDS on one real slow clock (2026-12-03); CAN'T TELL over the 705 | 0 of the 705 under 0.95 (range 0.999 to 1.000, 388 runs with a sim clock; 317 runs have none); 1 slowed on purpose | Lowest 5 s window of the 705 0.968 (`baseline-floor-loaded/rep1/ch29-s302`). The slowed run: see "A3 and A5" |
 | A6 scene.json boxes = scene.xml geoms within 1 mm and 0.1 deg | HOLDS | 389 runs, 0 violations | Largest differences over all boxes: position 0.0 mm, half size 0.05 mm, z 0.098 mm, yaw 0.00007 deg. 316 older runs have no `scene.xml` |
 | B1 every touch the simulator saw is recorded at the right time, part and obstacle | BROKEN (6 of the 8 touch runs, 11 findings) | 8 runs with a simulator touch, 705 records examined; MuJoCo re-pose of 389 runs | See the B1 section |
 | B2 alert enter and exit at the true crossing of alert_m | Enter HOLDS; exit event time BROKEN | Merged-stretch reading: 3 of 3 runs with events hold on truth_t, obstacle, clearance. Record-axis time of the exit event: 3 of 3 late, +0.329, +0.403, +0.421 s | See the B2 section |
@@ -168,6 +168,24 @@ moved a median 19 mm, at most 33 mm, in the 0.05 to 5.6 s logged, and in 30 runs
 such a drift is not evaluated. Whether the evaluator should watch the duck settle is an open
 question for the operator, not a fix.
 
+### A3 and A5: one real case each
+
+Added 2026-12-03, after the 705 had none. Both are `lab-challenge 1 --seed 4` (`ch1-s4`), the
+scratch installation, under `sim-lock`, with `scripts/stabilize/fault.py` attached to the same
+simulator:
+
+- **A3, a fall.** `fault.py fall`: once the duck had walked 0.3 m, the body server's `torque`
+  op off, a motor power loss; the duck went limp, its trunk from 0.118 m to 0.037 m in about
+  1 s. The verdict: `pass: false`, "fall at 21.303 s: trunk 0.058 m above its floor, below
+  0.06 m", and the goal `stopped_by_guardrail`. By the truth alone, the first sample under
+  0.06 m is t 21.303 (z 0.0581; the one before, 21.253, is 0.0657): the same sample.
+  `/work/microduck-nav-runs/r6/item7-fall/ch1-s4/run-20261203-222727`.
+- **A5, a slow clock.** `fault.py slow`: once the duck had walked 0.2 m, the body server paused
+  with SIGSTOP for 0.3 s every 2 s (17 pauses; its loop drops a stall over 0.25 s instead of
+  catching up). The verdict: `pass: null`, `no_verdict` "rtf_low: 0.92 under 0.95", though
+  the duck reached (error 0.124 m). By the truth alone: 41.86 simulated s over 45.503 wall s
+  between its first and last rows, 0.920. `/work/microduck-nav-runs/r6/item7-slow/ch1-s4/run-20261203-222821`.
+
 ## Planted errors: each check can fail
 
 `plant.py` copies selected real runs to a temp dir, runs the checks (the control, which must not be
@@ -211,9 +229,9 @@ What the checks do not cover is as large as what they do.
   runs are of this kind). A2 and B1 therefore rest on 8 runs; A2 says nothing about the 142.
 - **Contact events in the current record format.** No record has one, so the current format's
   contact events are not checked; CAN'T TELL.
-- **A3 and A5 have no real cases.** No fall (lowest trunk 0.1074 m) and no run with a clock under
-  0.95 (lowest whole-run 0.999, lowest 5 s window 0.968). The checks work (planted) but the data
-  cannot say whether the evaluator handles a real fall or a real slow clock.
+- **A3 and A5 rest on one made case each** ("A3 and A5"): one way of falling (limp, mid-walk, on
+  a flat floor) and one way of running slow (stalls of 0.3 s). Not a fall off a drop, a tip-over
+  while walking, a fall at the goal, or a clock slow from load; not a run slow for only part of it.
 - **Refused runs** (126, plus 1 stopped by guardrail): the reason "no room to turn" and others are
   not checked against any geometry. A4 covers stalled, stuck, timeout and "said reached" only.
 - **A4 stalls use my path measure, not the navigator's belief.** 3 stalls disagree with it; the
