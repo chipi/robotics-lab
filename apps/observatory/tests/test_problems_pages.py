@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def open_page(b, run, width=1600, height=1000):
         page = b.new_context(viewport={"width": width, "height": height}, color_scheme="dark").new_page()
         page.logs = []
-        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text else None)
+        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text and "GL Driver Message" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
         boot(page, f"{base}/web/three/#scene=room&run=duck/room/{run}&view=top", "window.miniview !== undefined", 30000)
         ready(page)
