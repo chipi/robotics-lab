@@ -356,8 +356,9 @@ def cmd_clearance(args) -> None:
         print(f"{r['run']:<44} {tp['t']:6.1f} {tp['clearance_m']:6.3f} {tp['obstacle'] or '-':<10} {f(tp['longitudinal_m']):>7} "
               f"{f(tp['lateral_m']):>7} {f(tp['normal_m']):>7} {f(tp['cross_track_m']):>7} | {n['n']:6d} {f(n['lateral_p95_m']):>6} "
               f"{f(n['normal_p95_m']):>6} {f(n['cross_track_p95_m']):>6}")
+    none_near = sum(r["tightest"] is not None and not r["near"]["n"] for r in out)
     print(f"pooled over {pool['ticks']} ticks within {args.near} m of an obstacle in {pool['runs']} runs ({pool['no_tightest_point']} "
-          f"without a tightest point), p95: lateral {f(pool['lateral_p95_m'])}, longitudinal {f(pool['longitudinal_p95_m'])}, "
+          f"without a tightest point, {none_near} with no tick that near), p95: lateral {f(pool['lateral_p95_m'])}, longitudinal {f(pool['longitudinal_p95_m'])}, "
           f"distance {f(pool['distance_p95_m'])}, normal {f(pool['normal_p95_m'])}, cross-track {f(pool['cross_track_p95_m'])}, "
           f"plan loss {f(pool['plan_loss_p95_m'])}; the cross-track over {pool['cross_track_n']} ticks and the plan loss over "
           f"{pool['plan_loss_n']} (a plan in force)")

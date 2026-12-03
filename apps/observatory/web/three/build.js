@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { gapCells } from '../shell/gaps.js';
 import { LANDMARK_MIN } from '../shell/semantic.js';
+import { problemSpans } from '../shell/problems.js';
 import { readStageTokens, parseColor } from '/lib/stage/stage.js';
 
 // The scene's colours, read from the tokens (--data-*, --axis-*, --scene-*, --hud-*, --status-*) by readPalette: CSS text (THREE.Color takes
@@ -276,7 +277,7 @@ function pointsObj(pos, colors, size) {
   return p;
 }
 
-// an anomaly pin's shape as a white texture (--text-on-solid, white in both themes) the severity's colour multiplies: a dot, a diamond, a ring
+// a pin's shape as a white texture (--text-on-solid, white in both themes) the colour multiplies: a dot, a diamond, a ring (anomalies), a cross (a contact)
 const pinTextures = {};
 function pinTexture(shape) {
   if (pinTextures[shape]) return pinTextures[shape];
@@ -285,6 +286,7 @@ function pinTexture(shape) {
   g.fillStyle = g.strokeStyle = C.mask; g.lineWidth = 9; g.beginPath();
   if (shape === 'diamond') { g.moveTo(32, 4); g.lineTo(60, 32); g.lineTo(32, 60); g.lineTo(4, 32); g.closePath(); g.fill(); }
   else if (shape === 'ring') { g.arc(32, 32, 24, 0, 7); g.stroke(); }
+  else if (shape === 'cross') { g.lineWidth = 12; g.lineCap = 'round'; g.moveTo(10, 10); g.lineTo(54, 54); g.moveTo(54, 10); g.lineTo(10, 54); g.stroke(); }
   else { g.arc(32, 32, 27, 0, 7); g.fill(); }
   return (pinTextures[shape] = new THREE.CanvasTexture(c));
 }
@@ -429,26 +431,75 @@ export function buildRun(run, fr, world) {
   // force at its time in the world frame, as it is in the map frame), a dot for what the robot said and a diamond for what the harness found;
   // in the world frame of a simulated run also a ring where it was (`truth`) joined to the pin by a line. Coloured by severity. Built from the
   // run's events, as the areas are; the page builds the run again when a live run records one.
+  // The problems on it (the replay's stage 2): a cross in the error colour where each contact began, at its contact point (`pos`, world frame) or, a record
+  // without one, at the trunk's truth position; and, while the playhead is inside a proximity alert, a ring of the distance the run recorded round the truth.
+  // Both in the world frame only, as the truth is. A pin after the playhead is drawn dimmed, one at or before it at full strength: two draws of the same points,
+  // the dimmed one over the range after the playhead (the pins of a group are in time order).
   const pinsG = add('anomalies', new THREE.Group());
-  L.anomalies = [];
-  const pinned = new Map(), joins = new Map();
+  L.anomalies = []; L.contacts = [];
+  const pinned = new Map(), joins = new Map(), isXY = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  const pinAt = (shape, hex, p, t, entry) => { const k = shape + hex, g = pinned.get(k) || pinned.set(k, { shape, hex, items: [] }).get(k); g.items.push({ p, t, entry }); };
   for (const e of run.events || []) {
-    const a = e.anomaly;
+    const a = e.anomaly, c = e.contact;
+    if (c && world && c.phase === 'enter') {
+      const from = isXY(c.pos) ? 'pos' : isXY(c.truth) ? 'truth' : null;
+      if (!from) continue;
+      const at = c[from], entry = { t: e.t, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
+      L.contacts.push(entry); pinAt('cross', C.error, at, e.t, entry);
+    }
     if (!a) continue;
     const hex = sevHex(a.severity), b = a.where?.belief ? tf(e.t)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
-    const pin = (shape, p) => { const k = shape + hex, g = pinned.get(k) || pinned.set(k, { shape, hex, pos: [], ts: [] }).get(k); g.pos.push(p[0], p[1], 0.05); g.ts.push(e.t); };
-    if (b) pin(a.source === 'harness' ? 'diamond' : 'dot', b);
-    if (w) pin('ring', w);
+    const entry = { t: e.t, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
+    if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, e.t, entry);
+    if (w) pinAt('ring', hex, w, e.t, entry);
     if (b && w) { const j = joins.get(hex) || joins.set(hex, []).get(hex); j.push(b[0], b[1], 0.05, w[0], w[1], 0.05); }
-    L.anomalies.push({ t: e.t, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]] });
+    L.anomalies.push(entry);
   }
-  for (const { shape, hex, pos, ts } of pinned.values()) {
-    const p = pointsObj(new Float32Array(pos), null, shape === 'ring' ? 12 : 14);
-    Object.assign(p.material, { map: pinTexture(shape), alphaTest: 0.3, depthTest: false, color: col(hex) });
-    p.renderOrder = 7; p.userData.pick = (hit) => ({ kind: 'anomaly', t: ts[hit.index] });
-    pinsG.add(p);
+  const DIM = 0.35;
+  const pinDraws = [];
+  for (const { shape, hex, items } of pinned.values()) {
+    items.sort((x, y) => x.t - y.t);
+    const pos = new Float32Array(items.length * 3), ts = items.map((x) => x.t), kind = shape === 'cross' ? 'contact' : 'anomaly';
+    items.forEach((x, k) => pos.set([x.p[0], x.p[1], 0.05], k * 3));
+    const draw = (opacity) => {
+      const p = pointsObj(pos, null, shape === 'ring' ? 12 : 14);
+      Object.assign(p.material, { map: pinTexture(shape), alphaTest: 0.3 * opacity, opacity, depthTest: false, color: col(hex) });
+      p.renderOrder = 7; p.userData.pick = (hit) => ({ kind, t: ts[hit.index] });
+      pinsG.add(p);
+      return p;
+    };
+    pinDraws.push({ items, ts, now: draw(1), later: draw(DIM) });
   }
   for (const [hex, pos] of joins) { const l = segs(pos, hex); l.frustumCulled = false; l.renderOrder = 7; l.material.depthTest = false; pinsG.add(l); }
+  // the alert's span the playhead is in: a ring of its distance round the truth at the playhead (a unit circle, scaled to the distance, which stays in pixels wide)
+  const alerts = world ? problemSpans(run.events || []).filter((s) => s.kind === 'alert' && s.r > 0) : [];
+  let ringObj = null;
+  const noRing = () => ({ visible: false, r: null, centre: null, from: null, to: null });
+  L.alertRing = noRing();
+  if (alerts.length) {
+    ringObj = new ThickLine(C.warn, 2.5);
+    const N = 72, unit = [];
+    for (let k = 0; k <= N; k++) unit.push(Math.cos((2 * Math.PI * k) / N), Math.sin((2 * Math.PI * k) / N), 0);
+    ringObj.set(new Float32Array(unit), N + 1); ringObj.range(0, N + 1);
+    ringObj.material.depthTest = false; ringObj.renderOrder = 7; ringObj.visible = false;
+    pinsG.add(ringObj);
+  }
+  // at the playhead (time t, tick i): which pins are past, and the ring. The span of an enter with no exit goes to the run's end, wherever a live run has got to; the
+  // exit itself is outside (the trunk has left), the enter inside
+  const setPins = (i, t) => {
+    for (const { items, ts, now, later } of pinDraws) {
+      let n = 0;
+      while (n < ts.length && ts[n] <= t) n++;
+      now.geometry.setDrawRange(0, n); later.geometry.setDrawRange(n, ts.length - n);
+      items.forEach((x, k) => { x.entry.past = k < n; });
+    }
+    if (!ringObj) return;
+    const s = alerts.reduce((m, q) => (q.from <= t && (q.to == null ? t <= run.t1 : t < q.to) ? q : m), null), c = tpG.a;
+    ringObj.visible = !!s;
+    if (!s) { L.alertRing = noRing(); return; }
+    ringObj.position.set(c[i * 3], c[i * 3 + 1], 0.03); ringObj.scale.set(s.r, s.r, 1);
+    L.alertRing = { visible: true, r: ringObj.scale.x, centre: [c[i * 3], c[i * 3 + 1]], from: s.from, to: s.to ?? run.t1 };
+  };
   const setSighting = (sighting) => {
     const key = sighting ? sighting.t : null;
     if (key === sightingKey) return;
@@ -685,6 +736,7 @@ export function buildRun(run, fr, world) {
     obst.material.size = size('world.obstacles'); drops.material.size = size('world.drops');
     setGaps(wi, pi);
     setObjects(fr.objectsAt?.(t) ?? null); setSighting(fr.sightingAt?.(t) ?? null);
+    setPins(i, t);
   };
   L.append(fullRange(fr));
   return L;

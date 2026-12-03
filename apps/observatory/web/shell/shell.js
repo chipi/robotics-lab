@@ -27,6 +27,7 @@ import { seqScale, inkOn, jointLimits, catVar } from './sigviz.js';
 import { chainsOf } from '/lib/body/robot.js';
 import { sensorFromFrame, sensorFromTrunk, trunkQuat, axes as sensorAxes, FOV_DEG, attentionAt } from './eye.js';
 import { statusOf, glyph, label } from '/lib/status.js';
+import { problemSpans } from './problems.js';
 import { mountTopBar } from '/lib/brand.js';
 import { lazyOpen } from '/lib/lazy.js';
 import { createTimeMode } from './timemode.js';
@@ -1358,6 +1359,20 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // an alarm carries its status glyph (never colour alone) and says its severity and its status to a screen reader
     $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(e.t)}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${e.t.toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
     $('alarmsN').textContent = al.length;
+    renderProblems();
+  }
+  // the problems lane (the replay's stage 2): a bar per contact and per proximity alert, from its enter to its exit (an enter with no exit, to the run's end), and a status
+  // that is never colour alone: the glyph in the bar, the word in its label. A contact is an error and an alert a warning, as the map draws them.
+  const PROBLEM_STATUS = { contact: 'error', alert: 'warn' };
+  function renderProblems() {
+    const sp = problemSpans(M.run.events), end = M.run.t1;
+    $('plane').hidden = $('plabel').hidden = !sp.length;
+    $('plane').innerHTML = sp.map((s) => {
+      const st = PROBLEM_STATUS[s.kind], to = s.to ?? end, what = s.kind === 'contact' ? `contact, ${s.part ?? 'a part'} on ${s.obstacle ?? 'an obstacle'}` : `proximity alert, ${s.obstacle ?? 'an obstacle'}`;
+      return `<span class="pb ${s.kind}" style="left:${pct(s.from)}%;width:${Math.max(0, pct(to) - pct(s.from))}%" data-from="${s.from}" role="button" tabindex="0" `
+        + `aria-label="${esc(`${label(st)}: ${what}, from ${s.from.toFixed(2)} s to ${s.to == null ? 'the end of the run' : s.to.toFixed(2) + ' s'}`)}"><b class="g" aria-hidden="true">${glyph(st)}</b></span>`;
+    }).join('');
+    $('problemsN').textContent = sp.length;
   }
   // the events that are anomalies (RFC-0019), with their place in the run's events
   const anomalyEvents = () => M.run.events.flatMap((e, i) => (e.anomaly ? [[e, i]] : []));
@@ -1626,11 +1641,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('tLast').onclick = () => setTime(M.run?.t1 ?? 0);
 
   // seeking on the strip: click or drag on the ruler, the data rows, the range bar, or an event marker
-  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane']) {
+  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane', 'plane']) {
     const el = $(id);
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !M.run) return;
-      if (e.target.closest('.mk, .dl-name')) return;
+      if (e.target.closest('.mk, .pb, .dl-name')) return;
       el.setPointerCapture(e.pointerId); setTime(tFromX(e.clientX));
     });
     el.addEventListener('pointermove', (e) => { if (M.run && el.hasPointerCapture(e.pointerId)) setTime(tFromX(e.clientX)); });
@@ -1654,6 +1669,15 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
   });
   $('alane').addEventListener('mouseleave', () => { tip.hidden = true; });
+  $('plane').addEventListener('click', (e) => { const m = e.target.closest('.pb'); if (m) setTime(+m.dataset.from); });
+  $('plane').addEventListener('keydown', (e) => { const m = e.target.closest('.pb'); if (m && e.key === 'Enter') setTime(+m.dataset.from); });
+  $('plane').addEventListener('mousemove', (e) => {
+    const m = e.target.closest('.pb');
+    if (!m) { tip.hidden = true; return; }
+    tip.textContent = m.getAttribute('aria-label');
+    tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
+  });
+  $('plane').addEventListener('mouseleave', () => { tip.hidden = true; });
   dragField($('tfT'), { get: () => M.t, set: (v) => setTime(v), lo: -1e9, hi: 1e9, k: () => (M.run ? (M.run.t1 - M.run.t0) / 700 : 0.05), fmt: (v) => (+v).toFixed(2) });
   dragField($('tfK'), {
     get: () => (hasTicks() ? M.i + 1 : sampleIdx(M.t) + 1),
@@ -1903,6 +1927,8 @@ const TEMPLATE = `
     <div class="mlane" id="mlane"></div>
     <div class="alabel" id="alabel" hidden>Alarms <span class="mono" id="alarmsN">0</span></div>
     <div class="mlane alane" id="alane" hidden></div>
+    <div class="alabel plabel" id="plabel" hidden>Problems <span class="mono" id="problemsN">0</span></div>
+    <div class="mlane plane" id="plane" hidden></div>
     <div class="lanes" id="lanes"><div class="lanes-l" id="lanesL"></div><div class="dlanes" id="dlanes"></div></div>
     <div class="tlfill-l"></div>
     <div class="range" id="range"><div class="bar" id="rbar"></div></div>

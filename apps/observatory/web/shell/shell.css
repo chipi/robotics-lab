@@ -224,7 +224,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 #tags { position: absolute; inset: 0; pointer-events: none; }
 
 /* timeline */
-.tl { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: 34px 26px auto auto 12px;
+.tl { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: 34px 26px auto auto auto 12px;
   gap: 0; background: var(--surface-2); }
 .tl > * { min-width: 0; min-height: 0; }
 .transport { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line); height: 34px; display: flex; align-items: center; gap: 0; padding: 0 var(--sp-1); border-bottom: 1px solid var(--line); background: var(--surface-3); }
@@ -244,7 +244,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 /* lanes */
 /* the lanes under the scrubber (lanes.js): a header lane per section that folds to its summary lane, a lane per stream, the data drawn on one canvas. A tone per
    section from the categorical ramp tokens, mixed into the surface so it stays quiet; full colour is for a status, the selected lane and the playhead. */
-.lanes { grid-column: 1 / -1; grid-row: 4; max-height: calc(46vh - 72px); display: grid; grid-template-columns: var(--left) minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.lanes { grid-column: 1 / -1; grid-row: 5; max-height: calc(46vh - 72px); display: grid; grid-template-columns: var(--left) minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .lanes[hidden] { display: none; }
 .lanes-l { border-right: 1px solid var(--line); }
 .lane-s, .lane-l, .lane-m { display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 30px; margin: 0; border: 0; border-top: 1px solid var(--hairline-2); border-radius: 0; background: none;
@@ -297,8 +297,9 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .mk.stop i { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 12px solid currentColor; background: none; border-radius: 0; }
 .mk:hover { filter: brightness(1.35); }
 /* the alarms lane (RFC-0019): a dot for what the robot said, a diamond for what the harness found, in the severity's colour */
-.alabel { grid-column: 1; grid-row: 3; height: 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); border-right: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-1); }
-.alabel[hidden] { display: none; }
+.alabel, .plabel { grid-column: 1; grid-row: 3; height: 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); border-right: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-1); }
+.alabel[hidden], .plabel[hidden] { display: none; }
+.plabel { grid-row: 4; height: 34px; }
 .alane { grid-row: 3; }
 .mk.al { top: 4px; width: 18px; height: 18px; margin-left: -9px; }
 .mk.al i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
@@ -307,11 +308,19 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 /* the event the playhead is on (lanes.js): a ring round its mark, on both lanes */
 .mk.near::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 16px; transform: translateX(-50%); border: 1.5px solid var(--accent); border-radius: var(--radius-2); pointer-events: none; }
 .mk.al.critical, .mk.al.major { color: var(--status-error); } .mk.al.minor { color: var(--status-warn); } .mk.al.info { color: var(--status-neutral); }
-.range { grid-column: 2; grid-row: 5; position: relative; height: 12px; border-top: 1px solid var(--line); background: var(--surface-0); cursor: pointer; touch-action: none; }
+/* the problems lane (the replay's stage 2): a bar per contact (the error colour, lower row) and per proximity alert (the warn colour, upper row: they overlap in time), from its enter to its exit; the status glyph in the bar, its word in the label */
+.plane { grid-row: 4; height: 34px; }
+.pb { position: absolute; top: 3px; height: 14px; min-width: 14px; box-sizing: border-box; display: flex; align-items: center; padding-left: 4px; border: 1.5px solid currentColor; border-radius: var(--radius-2);
+  background: color-mix(in srgb, currentColor 26%, transparent); cursor: pointer; color: var(--status-error); }
+.pb.contact { top: 18px; }
+.pb.alert { color: var(--status-warn); }
+.pb .g { font: 700 9px/1 var(--font-ui); pointer-events: none; }
+.pb:hover { filter: brightness(1.35); }
+.range { grid-column: 2; grid-row: 6; position: relative; height: 12px; border-top: 1px solid var(--line); background: var(--surface-0); cursor: pointer; touch-action: none; }
 .range .bar { position: absolute; top: 2px; height: 7px; border-radius: var(--radius-2); background: var(--control-track); }
 .range .bar::before, .range .bar::after { content: ""; position: absolute; top: -1px; width: 6px; height: 9px; border-radius: var(--radius-2); background: var(--control-knob); }
 .range .bar::before { left: -1px; } .range .bar::after { right: -1px; }
-.tlfill-l { grid-column: 1; grid-row: 5; border-right: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--surface-0); }
+.tlfill-l { grid-column: 1; grid-row: 6; border-right: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--surface-0); }
 .overlay { position: absolute; top: 0; bottom: 0; left: var(--left); right: 0; pointer-events: none; overflow: hidden; }
 .ph { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; z-index: 4; }
 .ph .head { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--text-on-solid); font: 500 var(--fs-1) var(--font-mono);
@@ -353,17 +362,17 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
   .status { order: 5; grid-column: 1; }
   .gizmo, .legend { display: none; }
   .vcorner { bottom: auto; top: 34px; }
-  .tl { grid-template-columns: minmax(0, 1fr); grid-template-rows: 34px 26px 34px 26px auto auto 12px; }
+  .tl { grid-template-columns: minmax(0, 1fr); grid-template-rows: 34px 26px 34px 26px auto auto auto 12px; }
   .transport { grid-column: 1; grid-row: 1; border-right: 0; flex-wrap: wrap; height: auto; min-height: 34px; }
   .tlopts { grid-column: 1; grid-row: 2; border-right: 0; }
-  .ruler { grid-column: 1; grid-row: 3; } .mlane { grid-column: 1; grid-row: 4; } .alane { grid-column: 1; grid-row: 5; } .alabel { display: none; }
-  .lanes { grid-column: 1; grid-row: 6; grid-template-columns: minmax(0, 1fr); max-height: 300px; } .lanes-l, .tlfill-l { display: none; }
+  .ruler { grid-column: 1; grid-row: 3; } .mlane { grid-column: 1; grid-row: 4; } .alane { grid-column: 1; grid-row: 5; } .alabel, .plabel { display: none; } .plane { grid-column: 1; grid-row: 6; }
+  .lanes { grid-column: 1; grid-row: 7; grid-template-columns: minmax(0, 1fr); max-height: 300px; } .lanes-l, .tlfill-l { display: none; }
   /* no label column on a phone: the names sit on the lanes, and are what a tap folds or selects */
   .dl { height: 34px; } .dl.sec { height: 38px; } .dl.spark { height: 48px; } .dl.miss { display: none; }
   .dl-name { display: flex; position: absolute; left: var(--sp-2); top: 50%; transform: translateY(-50%); z-index: 4; align-items: center; max-width: 60%; padding: 1px var(--sp-1); border-radius: var(--radius-1);
     background: color-mix(in srgb, var(--surface-2) 75%, transparent); color: var(--text-1); font-size: var(--fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dl.sec .dl-name { font-weight: 600; }
-  .range { grid-column: 1; grid-row: 7; }
+  .range { grid-column: 1; grid-row: 8; }
   .overlay { left: 0; top: 60px; }
 }
 @media (max-width: 600px) { .readout { display: none; } }

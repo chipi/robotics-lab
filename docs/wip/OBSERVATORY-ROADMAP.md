@@ -122,6 +122,17 @@ mutants. Not done here: the operator's Pollen checkout still has the v1 patch un
 page lists `contact` events by their text but does not draw them (stage 2); no simulator run was
 made with it.
 
+**Stage 2, built 2026-12-03:** on the map, in the world frame, a cross in the error colour where
+each contact began (its contact point, else the trunk's truth position), and while the playhead is
+inside a proximity alert a ring of the distance the run recorded (`values.alert_m`) round the truth;
+pins and crosses after the playhead are dimmed, and a click on either seeks. Under the Alarms lane a
+Problems lane draws each contact and alert from its enter to its exit (an enter with no exit, to the
+run's end), with its glyph and word, a button a click or Enter seeks with. One pairing
+(`web/shell/problems.js`) feeds the map and the lane. Tests: `test_problems_pages`, must-fail
+checks for each. Not done here: a contact with neither a point nor a truth position has no cross; the
+belief-to-truth lines of the anomaly pins are not dimmed; the open span of a live run is tested only
+reopened.
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Judge.check`, `contact.replay` and the page's lanes

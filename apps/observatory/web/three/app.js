@@ -436,11 +436,11 @@ const adapter = {
       rc.setFromCamera({ x, y }, s.camera);
       rc.layers.mask = views.layerMask(s.name);
       rc.params.Points.threshold = 7 * views.metresPerPx(s);
-      const rank = { anomaly: -1, depth: 0, robot: 1, cell: 2 };
+      const rank = { anomaly: -1, contact: -1, depth: 0, robot: 1, cell: 2 };
       const hits = rc.intersectObject(R().group, true)
         .map((h) => ({ h, sel: h.object.userData.pick?.(h) })).filter((x) => x.sel && x.sel.kind in rank)
         .sort((a, b) => rank[a.sel.kind] - rank[b.sel.kind] || (a.h.distanceToRay ?? a.h.distance) - (b.h.distanceToRay ?? b.h.distance));
-      if (hits[0]?.sel.kind === 'anomaly') S.seek(hits[0].sel.t);      // a pin on the map: the playhead goes to its anomaly
+      if (hits[0]?.sel.kind === 'anomaly' || hits[0]?.sel.kind === 'contact') S.seek(hits[0].sel.t);      // a pin on the map: the playhead goes to its anomaly or contact
       else S.pick(hits.length ? hits[0].sel : null);
     };
   },
@@ -543,8 +543,15 @@ const adapter = {
   // the semantic map as drawn at the playhead, in the world frame: how many objects and confirmed ones (labelled), and the current sighting
   semantic: () => (RW ? { ...RW.semantic, objectsVisible: RW.obj['semantic.objects'].visible && S.shown('semantic.objects'),
     sightingVisible: RW.obj['semantic.sighting'].visible && S.shown('semantic.sighting'), labelPx: labelPx() } : null),
-  // the anomaly pins as drawn in the frame being looked at: [{t, severity, source, belief, truth}] (for this repository's tests), and whether they are shown
+  // the anomaly pins as drawn in the frame being looked at: [{t, severity, source, belief, truth, past}] (past: at or before the playhead, drawn at full strength; for this repository's tests), and whether they are shown
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
+  // the problems as drawn in the frame being looked at (for this repository's tests): a marker per contact [{t, part, obstacle, at: [x, y], from: 'pos'|'truth', hex, past}], the
+  // alert's ring at the playhead, and whether the layer is shown; the anomaly pins above say which of them are past too
+  problems: () => {
+    if (!R()) return null;
+    const shown = R().obj.anomalies.visible && S.shown('anomalies');
+    return { contacts: R().contacts, alertRing: { ...R().alertRing, visible: R().alertRing.visible && shown }, visible: shown };
+  },
   // tick i's returns as drawn in the world frame, by kind
   returns: (i) => RW?.returnsAt(i) ?? null,
   cursor: (x, y) => views.cursorAt(x, y),

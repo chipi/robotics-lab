@@ -1,0 +1,269 @@
+"""Contacts and alerts on the map at their time, and a problems lane (the replay's stage 2), in headless Chromium: a contact marker (a cross, the error
+colour) at its contact point `pos`, else at its `truth` position; the proximity alert's ring round the robot's truth position at the playhead, from the
+distance the run recorded (`values.alert_m`, not the profile's), only from its enter to its exit (an enter with no exit lasts to the run's end); anomaly
+pins and contact markers dimmed while the playhead is before them; and one lane on the timeline with a bar per contact and per alert (a click seeks to
+its start), each with its status glyph and word. The map frame has none of the map's: contacts and the ring are in the world frame, as the truth is.
+Run: cd apps/observatory && uv run python tests/test_problems_pages.py"""
+
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from helpers import Checks, boot, catalog, make_run, serve, tick
+from observatory.shots import launch
+
+check = Checks("PROBLEMS PAGES")
+SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+EPOCH = [0.5, -0.2, 0.3]
+ALERT_A, ALERT_B = 0.37, 0.52              # what the run recorded; the duck's profile says 0.13 now, so a ring drawn from the profile is not either
+
+
+def contact(t, phase, part, obstacle, **kw):
+    raw = {"phase": phase, "t": t, "truth_t": round(100 + t, 3), "part": part, "obstacle": obstacle, "by": "simulator", **kw}
+    return (t, "event", {"kind": "contact", "text": f"contact {phase} {part} {obstacle}", "notable": True, "t_src": None, "raw": raw})
+
+
+def alert(t, phase, alert_m, truth, obstacle="sofa"):
+    values = {"phase": phase, "obstacle": obstacle, "clearance_m": 0.3, "alert_m": alert_m, "truth_t": round(100 + t, 3)}
+    if phase == "exit":
+        values["min_clearance_m"] = 0.21
+    raw = {"event": "anomaly", "anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor" if phase == "enter" else "info",
+           "detector": "proximity_alert", "version": 1, "summary": f"proximity alert {phase}", "values": values, "margin": 0.05, "truth": truth}
+    return (t, "event", {"kind": "anomaly", "text": f"anomaly proximity_alert: {phase}", "notable": True, "t_src": t, "raw": raw})
+
+
+def jump(t, belief, truth):
+    raw = {"event": "anomaly", "anomaly": "pose_jump", "source": "robot", "module": "mapd", "severity": "major", "detector": "pose_jump_rule", "version": 1,
+           "summary": "pose_jump: made up for the test", "values": {"jump_m": 0.9}, "margin": 0.1, "where": {"frame": "map", "belief": belief}, "truth": truth}
+    return (t, "event", {"kind": "anomaly", "text": "anomaly pose_jump (major)", "notable": True, "t_src": t, "raw": raw})
+
+
+# ticks 1.0 .. 3.9 s, the truth walking along +x (world frame): tick k at t = 1 + 0.1 k is at x = 0.1 k
+TICKS = [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(30)]
+PROBLEMS = [
+    alert(1.3, "enter", ALERT_A, [0.3, 0.0]), contact(1.5, "enter", "foot_l", "sofa", truth=[0.5, 0.0], pos=[0.55, 0.6, 0.04], depth_m=0.003),
+    contact(1.8, "exit", "foot_l", "sofa", truth=[0.8, 0.0], deepest_m=0.004, duration_s=0.3), alert(1.9, "exit", ALERT_A, [0.9, 0.0]),
+    jump(2.2, [0.5, 0.0], [1.2, 0.0]),
+    contact(2.4, "enter", "head", "door", truth=[1.4, 0.0], depth_m=0.01), contact(2.6, "exit", "head", "door", truth=[1.6, 0.0]),
+    alert(3.0, "enter", ALERT_B, [2.0, 0.0], "door"),
+    contact(3.6, "enter", "foot_r", "wall", truth=[2.6, 0.0], pos=[2.65, -0.6, 0.05]),     # no exit: lasts to the run's end
+]
+END = (3.95, "end", {"verdict": "timeout"})
+
+
+def records(*events):
+    return sorted([(0.0, "epoch", {"map_to_world": EPOCH}), *TICKS, *events, END], key=lambda r: r[0])
+
+
+CONTACT_AT = {1.5: ([0.55, 0.6], "pos"), 2.4: ([1.4, 0.0], "truth"), 3.6: ([2.65, -0.6], "pos")}
+close = lambda a, b, tol=1e-3: a is not None and b is not None and all(abs(x - y) < tol for x, y in zip(a, b))  # noqa: E731
+RGB = "(name) => { const e = document.createElement('i'); e.style.color = `var(--${name})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }"
+HOOK = "window.miniview.internals.adapter"
+
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / "data"
+    cat = catalog(data)
+    cat.put_scene(SCENE)
+    make_run(data, "duck/room/prob1", records(*PROBLEMS), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "duck/room/clean1", records(), started_at_ns=1_700_000_000 * 10**9)
+    httpd, base = serve(cat, follow=False)
+
+    def ready(page, t=60000):
+        page.wait_for_function("window.__ready === true", timeout=t)
+
+    def until(page, js, t=4000):
+        try:
+            page.wait_for_function(js, timeout=t)
+        except Exception:
+            pass
+
+    def call(page, js):
+        page.evaluate("window.__ready = false")
+        r = page.evaluate(js)
+        ready(page)
+        return r
+
+    def at(page, t):
+        call(page, f"window.miniview.setTime({t})")
+
+    def probe(page, js):
+        """What a hook says, or None when the page has no such hook (a feature missing is a failed check, not a crash)."""
+        try:
+            return page.evaluate(js)
+        except Exception as e:
+            return {"error": str(e)[:120]}
+
+    def try_click(page, sel):
+        try:
+            page.click(sel, timeout=3000)
+        except Exception:
+            pass
+
+    def open_page(b, run, width=1600, height=1000):
+        page = b.new_context(viewport={"width": width, "height": height}, color_scheme="dark").new_page()
+        page.logs = []
+        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text else None)
+        page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
+        boot(page, f"{base}/web/three/#scene=room&run=duck/room/{run}&view=top", "window.miniview !== undefined", 30000)
+        ready(page)
+        page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
+        page.evaluate("window.miniview.whenLoaded()")
+        return page
+
+    problems = lambda page: probe(page, f"{HOOK}.problems()")        # noqa: E731
+    ring = lambda page: (problems(page) or {}).get("alertRing") or {}        # noqa: E731
+    cts = lambda page: (problems(page) or {}).get("contacts") or []        # noqa: E731
+    t1 = None
+
+    with sync_playwright() as p:
+        b = launch(p)
+        page = open_page(b, "prob1")
+        err, warn = (page.evaluate(f"({RGB})('{n}')") for n in ("status-error", "status-warn"))
+        t1 = page.evaluate("window.miniview.internals.shell().M.run.t1")
+        check("the page opens with no errors", not page.logs, page.logs)
+
+        # ---- contacts on the map ---------------------------------------------------------------------------------------
+        pr = problems(page)
+        cs = (pr or {}).get("contacts") or []
+        check("must fail: one marker per contact's enter (its exit has none), in the world frame, shown", isinstance(pr, dict) and pr.get("visible") is True
+              and [round(c["t"], 3) for c in cs] == sorted(CONTACT_AT), pr)
+        check("must fail: a contact with a contact point is marked at `pos`; one without is marked at its `truth` position",
+              len(cs) == 3 and all(close(c["at"], CONTACT_AT[round(c["t"], 3)][0]) and c["from"] == CONTACT_AT[round(c["t"], 3)][1] for c in cs), cs)
+        check("... each says its part and obstacle", [(c["part"], c["obstacle"]) for c in cs] == [("foot_l", "sofa"), ("head", "door"), ("foot_r", "wall")], cs)
+        check("must fail: the markers are in the error colour (not a severity's)", all(c.get("hex") and page.evaluate(
+            "(h) => { const e = document.createElement('i'); e.style.color = h; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", c["hex"]) == err
+            for c in cs) and bool(cs), (cs, err))
+
+        # ---- a click on a marker seeks (it is dimmed, the playhead being before it) ---------------------------------------------------
+        at(page, 0)
+        px = probe(page, f"{HOOK}.project({[0.55, 0.6, 0.05]})")
+        if isinstance(px, list):
+            page.mouse.click(px[0], px[1])
+        until(page, "Math.abs(window.miniview.state().t - 1.5) < 0.06")
+        check("must fail: a click on a contact marker seeks to its time, dimmed or not", abs(page.evaluate("window.miniview.state().t") - 1.5) < 0.06, page.evaluate("window.miniview.state().t"))
+
+        # ---- the alert's ring ------------------------------------------------------------------------------------------
+        at(page, 1.5)
+        r = ring(page)
+        check("must fail: inside the first alert's span the ring is shown, of the radius the run recorded (not the profile's 0.13), round the truth at the playhead",
+              r.get("visible") is True and abs((r.get("r") or 0) - ALERT_A) < 1e-6 and close(r.get("centre"), [0.5, 0.0]) and close([r.get("from"), r.get("to")], [1.3, 1.9]), r)
+        rim = [0.5 + ALERT_A, 0.0, 0.03]
+        xy = probe(page, f"{HOOK}.project({rim})")
+        got = probe(page, f"{HOOK}.pixelAt({xy[0]}, {xy[1]})")
+        want = [int(v) for v in warn[warn.index("(") + 1:-1].replace(",", " ").split()[:3]]
+        check("must fail: the ring is drawn, in the warn colour, at the recorded distance from the truth", all(abs(a - w) < 45 for a, w in zip(got, want)), (got, want))
+        at(page, 1.0)
+        got0 = probe(page, f"{HOOK}.pixelAt({xy[0]}, {xy[1]})")
+        check("must fail: before the span there is no ring (nothing drawn where it was)", ring(page).get("visible") is False and ring(page).get("r") is None
+              and any(abs(a - w) > 45 for a, w in zip(got0, want)), (ring(page), got0))
+        for t, why in ((1.9, "at the exit (the trunk is out)"), (2.2, "between the spans"), (2.9, "just before the second")):
+            at(page, t)
+            check(f"must fail: {why}, t={t}, no ring", ring(page).get("visible") is False, ring(page))
+        at(page, 1.3)
+        check("the ring is there at the enter itself", ring(page).get("visible") is True, ring(page))
+        at(page, 3.5)
+        r = ring(page)
+        check("must fail: the second alert's ring has its own recorded distance, round the truth there",
+              r.get("visible") is True and abs((r.get("r") or 0) - ALERT_B) < 1e-6 and close(r.get("centre"), [2.5, 0.0]) and r.get("from") == 3.0, r)
+        at(page, t1)
+        r = ring(page)
+        check("must fail: an enter with no exit lasts to the run's end: the ring is there at the last tick, its span ends at the run's end",
+              r.get("visible") is True and abs(r.get("to") - t1) < 1e-6, (r, t1))
+
+        # ---- the pins follow the playhead --------------------------------------------------------------------------------------
+        at(page, 2.0)
+        pins = probe(page, f"{HOOK}.anomalies()")
+        by = {round(q["t"], 3): q.get("past") for q in (pins or {}).get("pins", [])}
+        check("must fail: an anomaly pin at or before the playhead is at full strength, one after it dimmed (past says which)",
+              by == {1.3: True, 1.9: True, 2.2: False, 3.0: False}, pins)
+        check("must fail: a contact marker likewise", {round(c["t"], 3): c.get("past") for c in cts(page)} == {1.5: True, 2.4: False, 3.6: False}, problems(page))
+        at(page, 2.4)
+        check("a pin whose time is the playhead's is not dimmed (at or before)", {round(c["t"], 3): c.get("past") for c in cts(page)}.get(2.4) is True, problems(page))
+        at(page, 2.2)
+        by = {round(q["t"], 3): q.get("past") for q in probe(page, f"{HOOK}.anomalies()")["pins"]}
+        check("... nor an anomaly's", by[2.2] is True and by[3.0] is False, by)
+
+        # the dimming is drawn, not only said: the marker's centre is further from the floor's colour when past
+        LOOK = """([x, y]) => { const bg = window.miniview.internals.adapter.pixelAt(x + 40, y), d = [];
+          for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const c = window.miniview.internals.adapter.pixelAt(x + dx, y + dy); d.push(Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2])); }
+          return Math.max(...d); }"""
+        px = probe(page, f"{HOOK}.project({[0.55, 0.6, 0.05]})")
+        at(page, 1.0)
+        dim = probe(page, f"({LOOK})({px})")
+        at(page, 1.6)
+        full = probe(page, f"({LOOK})({px})")
+        check("must fail: the marker the playhead has not reached is drawn fainter than the one it has", isinstance(dim, (int, float)) and isinstance(full, (int, float))
+              and full > 60 and dim < 0.75 * full, (dim, full))
+
+        # ---- the map frame has none of it --------------------------------------------------------------------------------------
+        at(page, 1.5)
+        call(page, "window.miniview.setFrame('map')")
+        pr = problems(page)
+        check("must fail: in the map frame there are no contact markers and no ring (they are in the world frame, as the truth is)",
+              isinstance(pr, dict) and pr.get("contacts") == [] and ring(page).get("visible") is False, pr)
+        call(page, "window.miniview.setFrame('world')")
+        call(page, "window.miniview.setVisible('anomalies', false)")
+        check("the anomalies layer's switch hides the markers and the ring too", (problems(page) or {}).get("visible") is False and ring(page).get("visible") is False, problems(page))
+        call(page, "window.miniview.setVisible('anomalies', true)")
+
+        # ---- the problems lane ---------------------------------------------------------------------------------------------------
+        BARS = """[...document.querySelectorAll('#plane .pb')].map((m) => { const r = m.getBoundingClientRect();
+          return { cls: m.className, from: +m.dataset.from, label: m.getAttribute('aria-label'), glyph: m.querySelector('.g')?.textContent, left: r.left, right: r.right, color: getComputedStyle(m).color }; })"""
+        bars = probe(page, BARS)
+        check("must fail: the lane and its label are shown, one bar per contact and per alert", isinstance(bars, list) and len(bars) == 5
+              and probe(page, "!document.getElementById('plane').hidden && !document.getElementById('plabel').hidden") is True
+              and "5" in page.evaluate("document.getElementById('plabel').textContent"), bars)
+        kinds = [(b_["cls"].split()[1], round(b_["from"], 3)) for b_ in bars] if isinstance(bars, list) and len(bars) == 5 else None
+        check("must fail: contacts and alerts apart, each bar starting at its enter", kinds == [("alert", 1.3), ("contact", 1.5), ("contact", 2.4), ("alert", 3.0), ("contact", 3.6)], kinds)
+        check("must fail: a status is not colour alone: a contact bar is the error colour with its glyph and the word `error`, an alert bar the warn colour with its glyph and `warning`",
+              isinstance(bars, list) and len(bars) == 5
+              and all(b_["color"] == (err if "contact" in b_["cls"] else warn) and b_["glyph"] == ("✕" if "contact" in b_["cls"] else "▲")
+                      and ("error" if "contact" in b_["cls"] else "warning") in b_["label"] for b_ in bars), bars)
+        check("... a label says the part, the obstacle and the span", isinstance(bars, list) and len(bars) == 5 and "foot_l" in bars[1]["label"] and "sofa" in bars[1]["label"]
+              and "1.50" in bars[1]["label"] and "1.80" in bars[1]["label"], bars and bars[1]["label"])
+        wid = [b_["right"] - b_["left"] for b_ in bars] if isinstance(bars, list) and len(bars) == 5 else None
+        check("must fail: a bar is as long as its span (the 0.3 s contact against the 0.2 s one)", wid is not None and 1.3 < wid[1] / wid[2] < 1.7, wid)
+        at(page, t1)
+        end_x = page.evaluate("document.getElementById('ph').getBoundingClientRect().left")
+        bars = probe(page, BARS)
+        check("must fail: the open alert's and the open contact's bars reach the playhead at the run's end", isinstance(bars, list) and len(bars) == 5
+              and abs(bars[3]["right"] - end_x) < 3 and abs(bars[4]["right"] - end_x) < 3, (bars and [bars[3]["right"], bars[4]["right"]], end_x))
+        at(page, 0)
+        try_click(page, "#plane .pb.contact >> nth=1")
+        until(page, "Math.abs(window.miniview.state().t - 2.4) < 0.06")
+        check("must fail: a click on a problems bar seeks to the span's start", abs(page.evaluate("window.miniview.state().t") - 2.4) < 0.06, page.evaluate("window.miniview.state().t"))
+        try_click(page, "#plane .pb.alert >> nth=0")
+        until(page, "Math.abs(window.miniview.state().t - 1.3) < 0.06")
+        check("... an alert's too", abs(page.evaluate("window.miniview.state().t") - 1.3) < 0.06, page.evaluate("window.miniview.state().t"))
+        at(page, 0)
+        page.focus("#plane .pb.contact >> nth=1")
+        page.keyboard.press("Enter")
+        until(page, "Math.abs(window.miniview.state().t - 2.4) < 0.06")
+        check("must fail: a problems bar is reached by the keyboard (a button in the tab order) and Enter seeks to its start",
+              page.evaluate("document.activeElement?.classList.contains('pb')") is True
+              and page.evaluate("document.activeElement.getAttribute('role')") == "button"
+              and abs(page.evaluate("window.miniview.state().t") - 2.4) < 0.06, page.evaluate("window.miniview.state().t"))
+        check("the alarms lane still has the anomalies, one mark each", page.evaluate("document.querySelectorAll('#alane .mk.al').length") == 4
+              and page.evaluate("document.querySelectorAll('#mlane .mk').length") >= 9)
+        check("no console error", not page.logs, page.logs)
+
+        # ---- phone width -----------------------------------------------------------------------------------------------------------------
+        ph = open_page(b, "prob1", width=390, height=844)
+        sw = ph.evaluate("[document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth]")
+        box = probe(ph, "(() => { const r = document.querySelector('#plane .pb').getBoundingClientRect(); return [r.left, r.right, r.width, document.getElementById('plane').getBoundingClientRect().top]; })()")
+        check("must fail: at 390 px there is no sideways scroll and the problems lane's bars are on the screen", max(sw[:2]) <= sw[2]
+              and isinstance(box, list) and 0 <= box[0] and box[1] <= 390 and box[2] > 0, (sw, box))
+        check("... and no console error", not ph.logs, ph.logs)
+
+        # ---- a run with none --------------------------------------------------------------------------------------------------------------
+        clean = open_page(b, "clean1")
+        at(clean, 2.0)
+        pr = problems(clean)
+        check("must fail: a run with no problem has no problems lane (it and its label hidden), no marker and no ring", isinstance(pr, dict)
+              and probe(clean, "document.getElementById('plane').hidden && document.getElementById('plabel').hidden && document.getElementById('plane').children.length === 0") is True
+              and pr.get("contacts") == [] and ring(clean).get("visible") is False and not clean.logs, (pr, clean.logs))
+        b.close()
+    httpd.shutdown()
+
+check.done()
