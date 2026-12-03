@@ -36,10 +36,12 @@ trying to make our software work and not beat those margins."
 | Tight pivot needs, on the map | 0.15 m | rule | `locomotion.pivot.tight_m` |
 | Arc refused when the sensor reads under | 300 mm, ahead | rule | `locomotion.arc.clear_mm` |
 | Map's discretization error (room short of the ground truth's) | 4 to 5 cm at ch28's doors; up to a cell (0.0455 m) | measured | findings; `CLEARANCE-MODEL.md` |
-| Localization error near obstacles, against ground truth | 6 cm mean, 11.6 cm p95, 16.8 cm max | measured | findings, baseline A |
+| Localization error near obstacles, against ground truth (distance) | 6 cm mean, 11.6 cm p95, 16.8 cm max | measured | findings, baseline A |
+| Localization error's room lost (normal error), pooled ticks | 0.089 m p95; 1.7 to 10.6 cm by chapter | measured | findings, "measured per tick" |
 | Localization error's cost to the map's room | 0 to 3 cm at ch28's refusals | measured | findings |
 | Walking odometry, estimated over ground-truth distance | 0.997 | measured | findings |
-| Cross-track error (path-tracking error) | not measured | unknown | plan, criterion 7 |
+| Cross-track error (path-tracking error), pooled ticks | 0.060 m p95 | measured | findings, "measured per tick" |
+| Plan loss (cross-track and localization together), per-run p95, its p95 over runs | **0.113 m** | measured | findings; the operator, 2026-12-03 |
 | Room lost per tight pivot (in-place rotation drift) | 1 to 4 cm | advisor's reading, not re-checked | findings |
 
 ### What the terms ask of a narrow passage
@@ -48,11 +50,17 @@ Centre to the nearest obstacle outline, the same measure as the clearance:
 
 - **The room rule.** Where the arc is refused, the map must read 0.15 m; at ch28's doors it read 4 to
   5 cm short from the cells and 0 to 3 cm from the localization error: about **0.23 m** of true room.
-- **Contact.** The circumscribed radius (walking) plus the localization error near obstacles: 0.18 m
-  at the mean, **0.23 m** at p95, plus the cross-track error, which is not measured. The map's
+- **Contact.** The circumscribed radius (walking) plus the plan loss: 0.1175 + 0.113 = **0.23 m**.
+  The plan loss is measured per tick as the plan's clearance less the ground truth's, so it holds the
+  cross-track and the localization error together, not added; the term is the 95th percentile over
+  baseline A's 192 runs of each run's own p95, so a run that lingers near walls (ch25) weighs as one
+  run (pooled over ticks it is 0.096 m). Accepted by the operator on 2026-12-03. The map's
   discretization error does not add here: a map that reads short keeps the duck further off.
 
-So about 0.23 m a side, a centred door of about 0.46 m, before the unmeasured cross-track error.
+So about 0.23 m a side, a centred door of about 0.46 m. The term depends on the scene (the room the
+localization error costs runs from 1.7 cm in ch1 to 10.6 cm in ch28), so it covers baseline A's
+scenes in the simulator, one code state; the planner's offset from the passage's middle (6.6 cm in
+ch24-s10 at 0.40 m) is not in it.
 Every milestone A scene but ch25's widest is under it: ch25's clearance reaches 0.240 m, and those
 of ch24 and ch28 are 0.183 m and under.
 
