@@ -716,9 +716,11 @@ def _parent(ch, s):
 
 
 kept = {ch: [_parent(ch, s) for s in range(1, 13)] for ch in ("29", "31")}
-check("challenges 29 and 31 draw from their parent's seed: the parent's room and start in most seeds (a parent's first draw with no "
-      "way at the floor is drawn again)", all(sum(k for k, _, _ in kept[ch]) >= 9 for ch in kept),
+check("challenges 29 and 31 draw from their parent's seed: the parent's room and start, 31 in every seed, 29 in most (a parent's "
+      "first draw with no way at the floor is drawn again)", sum(k for k, _, _ in kept["29"]) >= 9 and all(k for k, _, _ in kept["31"]),
       {ch: sum(k for k, _, _ in v) for ch, v in kept.items()})
+goals = sum(chmod.draw("30", s)[0].goal == chmod.draw("25", s)[0].goal for s in range(1, 13))
+check("challenge 30 draws from 25's seed: 25's goal in most seeds (its wider lattice and start are its own)", goals >= 9, goals)
 
 
 def _in_line(sc):
@@ -731,8 +733,8 @@ same = [(round(_in_line(sc), 4), round(_in_line(ps), 4)) for k, sc, ps in kept["
 check("challenge 31's box moves out with the wider gap: as much of it in line with the opening as in 28 on the same seed",
       same and all(a_ == b_ for a_, b_ in same) and all(0.1 < a_ < 0.2 for a_, _ in same), same)
 wide = {ch: [sc.id for sc in scs if chmod.reachable(sc.boxes, sc.goal, FLOOR_R + 0.03, chmod.FLOOR_CELL_M)] for ch, scs in ODD.items()}
-check("challenges 29-31 are at the floor, not over it: in each, a disc 3 cm wider than the floor's finds no way in some seed",
-      all(len(ids) < len(ODD[ch]) for ch, ids in wide.items()), {ch: len(ids) for ch, ids in wide.items()})
+check("challenges 29-31 are at the floor, not over it: in each, a disc 3 cm wider than the floor's finds no way in 9 or more of 12 seeds",
+      all(len(ids) <= 3 for ids in wide.values()), {ch: len(ids) for ch, ids in wide.items()})
 real = robots.profile("real")
 check("the real duck has no floor until it is measured (variants.real)", real.get("error_budget.terms.min_passage_width_m") is None)
 _profile = chmod.geometry.profile

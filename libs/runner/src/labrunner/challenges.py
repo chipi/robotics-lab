@@ -499,7 +499,7 @@ DENSE_PITCH_M = (0.45, 0.55)     # challenge 25: column to column
 FLOOR_DOOR_GAP_M = (0.46, 0.52)       # challenge 29
 FLOOR_DENSE_GAP_M = (0.46, 0.54)      # challenge 30
 FLOOR_DENSE_PITCH_M = (0.66, 0.76)
-FLOOR_BEHIND_GAP_M = (0.54, 0.62)     # challenge 31: its box placed from the gap's edge (box_behind_door_at_floor)
+FLOOR_BEHIND_GAP_M = (0.58, 0.66)     # challenge 31: its box placed from the gap's edge (box_behind_door_at_floor)
 FLOOR_PARENT = {"29": "24", "30": "25", "31": "28"}   # each draws from its parent's seed: the parent's room, the gap from its own range
 FLOOR_CELL_M = 0.02                   # the floor check's grid: an accepted path's true clearance is under the radius by at most
                                       # c^2/(4r), 0.4 mm here, but a way up to c/sqrt(2) wider can be refused, so a gap at a range's
@@ -722,7 +722,7 @@ def dense_boxes_at_floor(seed: int, rng: random.Random) -> Scene:
 
 def box_behind_door_at_floor(seed: int, rng: random.Random) -> Scene:
     """Challenge 28's box behind a doorway inside the operational design domain (challenge 31): a gap of FLOOR_BEHIND_GAP_M, the
-    scene's clearance at least `floor_clearance_m`. The box moves out with the gap's edge (its near face 0.13 m from the middle line,
+    scene's clearance at least `floor_clearance_m`. The box moves out with the gap's edge (its near face 0.15 m from the middle line,
     not 28's 0.05 m), so as much of it is in line with the opening as in 28 on the same seed: met once through, as in 28."""
     face = 0.05 + (FLOOR_BEHIND_GAP_M[0] - DOOR_BEHIND_GAP_M[0]) / 2
     fl = _floor("31")
