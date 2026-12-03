@@ -11,7 +11,7 @@ Mission Control merges the robot's, the site's and the goal's guardrails into on
 - `time_limit {seconds}`: the run's clock.
 - `stuck`: the navigator's own "walking without getting anywhere" decision (nav/stuck.py).
 - `contact`, `fall`, `drop_clearance {m}`: in the simulator by the truth (the body server's trunk pose and height) against the
-  apartment's layout, as the challenge judge and the phase 1 evaluation read it: contact is the trunk centre within
+  apartment's layout, as the challenge evaluator and the phase 1 evaluation read it: contact is the trunk centre within
   FOOTPRINT_M of an obstacle's outline, a fall is the trunk below FALLEN_Z_M, a drop_clearance is the trunk centre within `m`
   of a drop's outline. The navigator never reads the truth; the runner does, and a real robot would
   report these itself (RFC-0014 §3.4.1: a run says which conditions were checkable).
@@ -21,7 +21,7 @@ Mission Control merges the robot's, the site's and the goal's guardrails into on
   newly lost as `bumped` or `carried`, a drop_clearance is the belief's distance to the drops the forward sensor has seen. They
   are weaker than the truth: each says what it cannot see (`RobotSide`). Where a runner has the truth they are not enforced but still
   run, record only (E2): `Guard`'s `shadow` says what each would have done (`on_record`, once per name) and stops nothing, so a
-  run shows where the robot's own sensors and the referee agree and where they do not.
+  run shows where the robot's own sensors and the evaluator agree and where they do not.
 
 A broken guardrail stops the run: the guard calls `on_break(name, detail)` (the runner, through the API's `goal.break`), the
 run sets `nav.abort` (every loop of the navigator and the explorer ends at its next tick, the robot is stopped) and ends
@@ -157,7 +157,7 @@ class Guard:
 
     def _record_only(self, now: float, tilt, seen, drop_m) -> None:
         """Beside a truth the robot's own checks only say what they would have done (E2): once per name (dropped from the shadow after,
-        so a held fall does not hide a contact behind it), and the run goes on: the runner's referee judges."""
+        so a held fall does not hide a contact behind it), and the run goes on: the runner's evaluator evaluates."""
         hit = self.shadow.check(now, tilt, seen, drop_m)
         if hit:
             self.shadow.names.remove(hit[0])

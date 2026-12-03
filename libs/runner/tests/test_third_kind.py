@@ -1,5 +1,5 @@
 """A host kind that is neither the duck nor the NXT (RFC-0028 rule 4), made of fakes in this file, drives the runner's deepest path that
-runs without a simulator: labrunner.challenge.one, with the real Remote, a stand-in navigator process, the real Sampler and Judge and
+runs without a simulator: labrunner.challenge.one, with the real Remote, a stand-in navigator process, the real Sampler and Evaluator and
 labrunner.contact, and the simulated camera. Whatever of the duck's or the NXT's the runner still assumes fails here first: a kind
 that does not name a truth port, a Pollen checkout or a scenes folder, and whose source is not one of the two kinds' sources.
 No simulator, no robot's package: a stand-in registration. Run: cd libs/runner && uv run python tests/test_third_kind.py"""
@@ -39,11 +39,11 @@ atexit.register(shutil.rmtree, tmp, True)
 tempfile.tempdir = str(tmp)                           # the payload's socket folder, removed with the rest
 
 # ---- the robot: a stand-in registration, as test_remote_contract's --------------------------------------------------------------
-profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-           "judge": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
+           "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3}, "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
 own.write_text(json.dumps(profile))
@@ -148,16 +148,16 @@ class RecordingSampler(Sampler):
         return s
 
 
-class RecordingJudge(challenge.Judge):
-    """The sample times the judge was given."""
+class RecordingEvaluator(challenge.Evaluator):
+    """The sample times the evaluator was given."""
     checked = []
 
     def check(self, t, truth, z):
-        RecordingJudge.checked.append(t)
+        RecordingEvaluator.checked.append(t)
         return super().check(t, truth, z)
 
 
-challenge.Sampler, challenge.Judge = RecordingSampler, RecordingJudge
+challenge.Sampler, challenge.Evaluator = RecordingSampler, RecordingEvaluator
 slow = {"contacts_s": 0.0}             # how long the kind takes to name its source (the real one builds nothing slow; a runner's setup can)
 
 calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": [], "payload_closed": 0}
@@ -225,7 +225,7 @@ try:
     where["pose"] = (scene.goal[0], scene.goal[1], 0.0)        # the fake simulator's robot stands on the goal
     data, out = tmp / "data", tmp / "out"
     os.environ["GOAL_S"] = "2.2"        # past the 40th truth sample: the runner counts the payload's connections to the truth's address
-    slow["contacts_s"] = 0.3            # the runner's setup after the sampler's first sample (the source, the judge, the navigator) takes this long
+    slow["contacts_s"] = 0.3            # the runner's setup after the sampler's first sample (the source, the evaluator, the navigator) takes this long
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
     slow["contacts_s"] = 0.0
     os.environ["GOAL_S"] = "0.1"
@@ -236,9 +236,9 @@ try:
           log and log[0]["wall_ns"] == RecordingSampler.seen[0].wall_ns, (log[0]["wall_ns"] - RecordingSampler.seen[0].wall_ns) / 1e9 if log else None)
     check("... and every sample the sampler took is in the log, in order",
           [r["wall_ns"] for r in log] == [x.wall_ns for x in RecordingSampler.seen], (len(log), len(RecordingSampler.seen)))
-    check("the judge was given the first sample too: its first time is the sampler's start", RecordingJudge.checked
-          and RecordingJudge.checked[0] < 0.1, RecordingJudge.checked[:3])
-    check("every row carries the sample's run-relative t, the sampler's clock (the judge's and the contact's): the first is at the start",
+    check("the evaluator was given the first sample too: its first time is the sampler's start", RecordingEvaluator.checked
+          and RecordingEvaluator.checked[0] < 0.1, RecordingEvaluator.checked[:3])
+    check("every row carries the sample's run-relative t, the sampler's clock (the evaluator's and the contact's): the first is at the start",
           all(r.get("t") == x.t for r, x in zip(log, RecordingSampler.seen)) and log[0].get("t", 1) < 0.1, [r.get("t") for r in log[:3]])
     check("the runner asked the kind for the world and the reset, with the world file the kind wrote",
           calls["world"] == [tmp / "worlds" / f"{scene.id}.world"] and calls["reset"] == [(str(calls["world"][0]),)], calls)
@@ -246,7 +246,7 @@ try:
     check("the sampler read the truth through the kind's reader and closed it", calls["truth_reads"] > 1 and calls["truth_closed"] >= 1, calls)
     check("the truth log is the fake's: its poses and its height", (run_out / "truth.jsonl").exists()
           and json.loads((run_out / "truth.jsonl").read_text().splitlines()[0])["z"] == 0.116)
-    check("the judge reads the fake's pose at the goal: the run passes", row["pass"] is True and result["pass"] is True, row)
+    check("the evaluator reads the fake's pose at the goal: the run passes", row["pass"] is True and result["pass"] is True, row)
     check("the kind's contact source is asked once with the sampler, the scene's obstacles, and the robot's checker script",
           len(calls["contacts"]) == 1 and calls["contacts"][0][1] == sorted(b.name for b in scene.boxes)
           and calls["contacts"][0][2] == fake_robot.SIM / "contacts.py", calls["contacts"])
@@ -263,21 +263,21 @@ try:
     check("a kind with no contact source gives no verdict, and the reason says the kind gave none, not that the host is a duck",
           row["pass"] is None and row["contact"]["by"] == "none" and "a duck host" not in row["no_verdict"] and "this host's kind gave no contact source" in row["no_verdict"], row.get("no_verdict"))
 
-    # ---- a source name the runner does not judge ---------------------------------------------------------------------------------
+    # ---- a source name the runner does not evaluate ---------------------------------------------------------------------------------
     source_by["by"] = "fake"
     try:
         challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
         said = None
     except ValueError as e:
         said = str(e)
-    check("a source named by a kind that the judge has no reading of is refused by name, not judged as another", said is not None
+    check("a source named by a kind that the evaluator has no reading of is refused by name, not evaluated as another", said is not None
           and "'fake'" in said, said)
     source_by["by"] = "circle"
 
-    # ---- a kind whose simulator reports touches: judged by them, the source named as the kind says it, a touch of an obstacle fails the run
+    # ---- a kind whose simulator reports touches: evaluated by them, the source named as the kind says it, a touch of an obstacle fails the run
     where["touches"] = {"floor": scene.floors[0].name, "hit": None}
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
-    check("a kind with touches and a foot on its floor: judged by the simulator's source, at the step the kind says, and the run passes",
+    check("a kind with touches and a foot on its floor: evaluated by the simulator's source, at the step the kind says, and the run passes",
           row["pass"] is True and row["contact"]["by"] == "simulator" and row["contact"]["step_s"] == 0.01 and row["contact"]["checked"] is True, row.get("contact"))
     where["touches"]["hit"] = scene.boxes[0].name
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
@@ -286,16 +286,16 @@ try:
     # ---- the log ends at the verdict: the checker (about 1 s on the duck) reads a log that is no longer written
     where["touches"], where["checker"] = {"floor": scene.floors[0].name, "hit": None}, True
     RecordingSampler.seen.clear()
-    RecordingJudge.checked.clear()
+    RecordingEvaluator.checked.clear()
     calls["payload_closed"] = 0
     time.sleep(1.1)                     # a run's folder is named by the second: this run is not the last one's, whose log it would append to
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
     run_out = max((out / scene.id).iterdir())
     log = [json.loads(x) for x in (run_out / "truth.jsonl").read_text().splitlines()]
-    check("the run with a slow checker is judged by the simulator's touches and the checker's reading is recorded beside them",
+    check("the run with a slow checker is evaluated by the simulator's touches and the checker's reading is recorded beside them",
           row["pass"] is True and row["contact"]["by"] == "simulator" and row["contact"]["repose"]["checked"] is True, row.get("contact"))
-    check("the truth log ends at the verdict: it has the rows the judge counted, none logged while the checker ran",
-          len(log) == row["truth_samples"] and len(RecordingJudge.checked) == row["truth_samples"], (len(log), row["truth_samples"], len(RecordingJudge.checked)))
+    check("the truth log ends at the verdict: it has the rows the evaluator counted, none logged while the checker ran",
+          len(log) == row["truth_samples"] and len(RecordingEvaluator.checked) == row["truth_samples"], (len(log), row["truth_samples"], len(RecordingEvaluator.checked)))
     check("... and the checker read the whole log, not a log still being written", row["contact"]["repose"]["samples"] == row["truth_samples"],
           (row["contact"]["repose"]["samples"], row["truth_samples"]))
     check("the copy is told the truth ended at the log's last sample, before the navigator is closed (its last tick is after the truth)",
@@ -346,7 +346,7 @@ try:
         except ValueError as e:
             refusals[what] = str(e)
     check("must fail: a host with no truth has no sampler, no camera and no reader: each refuses, saying so", all(r and "no truth" in r for r in refusals.values()), refusals)
-    said = remote.judge_truth(host)
+    said = remote.evaluator_truth(host)
     check("the run records the host read no truth, and why, without naming a duck's host-file key (truth_port)",
           said["available"] is False and "truth_port" not in said["reason"] and str(host.source) in said["reason"], said)
     check("the profile variant follows the kind's has_truth: a host with none is the real robot's", robots.variant(host) == "real")

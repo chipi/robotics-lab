@@ -56,7 +56,7 @@ for scene_id in sys.argv[1:]:
                         used.append(fv)
                 time.sleep(0.03)
             # drop_points ignores drops more than CORRIDOR_DROP_M aside (the cliff stop is for the way ahead), so a side look
-            # is judged by depth_points: "below" returns are the hole seen; floor height error only on open floor
+            # is evaluated by depth_points: "below" returns are the hole seen; floor height error only on open floor
             below, lat, zerr, edges, rim = [], [], [], [], []
             for fv in used:
                 pts = cliff.depth_points(fv.frame, fv.state)

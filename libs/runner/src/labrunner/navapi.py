@@ -13,7 +13,7 @@ get stays here:
 - **The camera:** served on the host file's camera socket (labrunner.camera), from the truth.
 - **The truth guardrails** (`contact`, `fall`, `drop_clearance`, the robot inside a `no_go_area`): checked against the
   truth (labrunner.guard.TruthGuard); a broken one stops the run through the API's `goal.break`, and the run ends
-  `stopped_by_guardrail` as one the navigator broke itself. Judged by the profile version read at each `goal.start`,
+  `stopped_by_guardrail` as one the navigator broke itself. Evaluated by the profile version read at each `goal.start`,
   the one the navigator reads; a navigator answering another one has its goal cancelled.
 - **The clock:** the simulator's time beside the wall clock's, in each truth sample (`truth.jsonl`) and as `clock {sim_s, wall_s,
   rtf}` in the run's `runner.json`. A real-time factor under `--rtf-low` (default simhost.truth.RTF_LOW) after a few seconds is the
@@ -44,7 +44,7 @@ import simhost
 from labrunner import robots
 from labrunner.camera import CameraServer
 from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, impairment_in_force,
-                              judge_truth, navigator_env, refuse_controller_unless_sim, truth_connections)
+                              evaluator_truth, navigator_env, refuse_controller_unless_sim, truth_connections)
 from labrunner.rpc import Rpc
 from labrunner.guard import TRUTH, TruthGuard
 from runfile import build as runbuild
@@ -72,26 +72,26 @@ READS = ("map", "state", "objects", "inventory", "site_pose")   # what the navig
 class GoalWatch:
     """One goal run: its truth sampled, its truth guardrails checked, its run copied into the official one."""
 
-    def __init__(self, runner: "NavRunner", key: str, guardrails: list, judge, navigator_profile: dict | None = None):
-        """`judge`: the profile this goal is judged by (labrunner.robots.read_profile, read at its goal.start), recorded in the
+    def __init__(self, runner: "NavRunner", key: str, guardrails: list, evaluator, navigator_profile: dict | None = None):
+        """`evaluator`: the profile this goal is evaluated by (labrunner.robots.read_profile, read at its goal.start), recorded in the
         official run and runner.json beside what the navigator said it runs (`navigator_profile`)."""
         self.runner, self.key = runner, key
-        self.judge, self.navigator_profile = judge.meta, navigator_profile
+        self.evaluator, self.navigator_profile = evaluator.meta, navigator_profile
         _, _, name = keys.split_key(key)
         self.dir = runner.out / name
         self.dir.mkdir(parents=True, exist_ok=True)
-        # asked for and checked by no one: the goal runs, and says so (here, and in the run's judge_truth)
+        # asked for and checked by no one: the goal runs, and says so (here, and in the run's evaluator_truth)
         self.not_enforced = unchecked(runner.has_truth, guardrails)
-        self.judge_truth = judge_truth(runner.host, self.not_enforced)
-        self.build = runbuild.of(REPO, runner.host, runner.variant, impairment_in_force(runner.variant, getattr(runner, "depth_impairment", None), judge),
+        self.evaluator_truth = evaluator_truth(runner.host, self.not_enforced)
+        self.build = runbuild.of(REPO, runner.host, runner.variant, impairment_in_force(runner.variant, getattr(runner, "depth_impairment", None), evaluator),
                                 ctrl=runbuild.controller(getattr(runner, "local_controller", None)),
                                 sim_checkout=simhost.checkout(runner.host) if runner.variant == "sim" else None)
         self.truth_log = TruthLog(self.dir / "truth.jsonl") if runner.has_truth else None
         self.copy = TruthCopy(keys.run_dir(runner.payload_data, key), keys.run_dir(runner.data, key), key,
                               self.truth_log.nearest if self.truth_log else no_truth,
-                              run={"judge_profile": self.judge, "judge_scene": runner.judge_scene,
-                                   "judge_truth": self.judge_truth, "build": self.build})
-        self.guard = TruthGuard(guardrails, profile=judge, scene=runner.scene) if runner.has_truth else None
+                              run={"evaluator_profile": self.evaluator, "evaluator_scene": runner.evaluator_scene,
+                                   "evaluator_truth": self.evaluator_truth, "build": self.build})
+        self.guard = TruthGuard(guardrails, profile=evaluator, scene=runner.scene) if runner.has_truth else None
         self.broken = None
         self.state = None
         self.rtf_low = None           # the clock when its factor first read below the threshold: the run has no verdict
@@ -191,13 +191,13 @@ class GoalWatch:
                 "clock": self.sampler.clock() if self.sampler else None,
                 "no_verdict": f"rtf_low: {self.rtf_low['rtf']} under {self.runner.rtf_low}" if self.rtf_low else None,
                 "truth_samples": self.sampler.samples if self.sampler else 0, "truth_error": self.sampler.error if self.sampler else None, "truth_copy": self.copy.stats(),
-                "truth_connections": dict(self.route), "judge_profile": self.judge, "navigator_profile": self.navigator_profile,
-                "judge_scene": self.runner.judge_scene, "judge_truth": self.judge_truth, "build": self.build}
+                "truth_connections": dict(self.route), "evaluator_profile": self.evaluator, "navigator_profile": self.navigator_profile,
+                "evaluator_scene": self.runner.evaluator_scene, "evaluator_truth": self.evaluator_truth, "build": self.build}
 
 
 class CalibrationWatch:
     """The truth over one calibration (contract 1.3): sampled from the call that starts it, read at the marks the navigator names when
-    it is done. The reference a procedure is judged by: how far the robot went between its first mark and its last, by the host's truth."""
+    it is done. The reference a procedure is evaluated by: how far the robot went between its first mark and its last, by the host's truth."""
 
     def __init__(self, host):
         self.log = TruthLog()
@@ -228,9 +228,9 @@ class NavRunner:
         api_cmd = robots.navigator_command("NAVIGATOR_API")     # a robot with no navigator (the NXT) is refused here, before anything starts
         profile = robots.profile_source(self.robot_name)        # resolved first: a named version that does not exist refuses here
         self.scene = scenefile.load(scene)                      # the scene's drops, for the truth guard: none, the server does not start
-        self.judge_scene = scenefile.describe(self.scene.path)
+        self.evaluator_scene = scenefile.describe(self.scene.path)
         self.has_truth = simhost.has_truth(host)                  # the host kind's one signal: none, no sampler, no camera, no truth guardrails
-        self.variant = robots.variant(host, self.robot_name)    # the navigator's and the referee's: one
+        self.variant = robots.variant(host, self.robot_name)    # the navigator's and the evaluator's: one
         if depth_impairment is not None and self.variant != "sim":
             raise ValueError(f"--depth-impairment is the simulator's: the {self.variant!r} robot's depth frames are not impaired")
         self.depth_impairment = depth_impairment                # every goal's navigator runs with it (its seed), and every run records it
@@ -312,23 +312,23 @@ class NavRunner:
         if self.goal is not None:
             self.goal.finish()          # (the navigator API refuses a second goal while one runs: this one is over)
             self._merge(self.goal.route)
-        # the referee reads the profile again at each goal, from the one source the navigator reads it from (the installation's
+        # the evaluator reads the profile again at each goal, from the one source the navigator reads it from (the installation's
         # version, or the robot's own): a version chosen since applies to both from this goal (the operator's decision e)
-        judge = robots.read_profile(registry.profile_file(self.robot_name), self.variant)   # errors are the caller's answer, never an exit
+        evaluator = robots.read_profile(registry.profile_file(self.robot_name), self.variant)   # errors are the caller's answer, never an exit
         asked = unchecked(self.has_truth, (p.get("conditions") or {}).get("guardrails") or [])
         # told to the navigator (contract 1.2), which raises one anomaly each; a 1.1 navigator ignores the field and raises none
         reply = self.api("goal.start", {**p, "not_enforced": asked} if asked else p)
         if isinstance(reply, dict) and reply.get("run_key"):
             guardrails = (p.get("conditions") or {}).get("guardrails") or []
             theirs = reply.get("profile")
-            self.goal = GoalWatch(self, reply["run_key"], guardrails, judge, theirs).start()
+            self.goal = GoalWatch(self, reply["run_key"], guardrails, evaluator, theirs).start()
             self.goals += 1
-            if theirs and theirs.get("checksum") and theirs["checksum"] != judge.meta["checksum"]:
-                # a version chosen between the two reads: never judged by other numbers than it runs; the run is cancelled
+            if theirs and theirs.get("checksum") and theirs["checksum"] != evaluator.meta["checksum"]:
+                # a version chosen between the two reads: never evaluated by other numbers than it runs; the run is cancelled
                 self.api("goal.cancel")
                 raise RuntimeError(f"the navigator started {reply['run_key']} on profile {theirs['checksum'][:15]}… (version "
-                                   f"{theirs.get('version')}), the runner read {judge.meta['checksum'][:15]}… (version "
-                                   f"{judge.meta['version']}): the profile changed while the goal started; it is cancelled, "
+                                   f"{theirs.get('version')}), the runner read {evaluator.meta['checksum'][:15]}… (version "
+                                   f"{evaluator.meta['version']}): the profile changed while the goal started; it is cancelled, "
                                    f"start it again")
         return reply
 

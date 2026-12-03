@@ -14,7 +14,7 @@ from runfile.profile import FormatError, canonical, checksum, validate_profile
 check = Checks("PROFILE SCHEMA")
 
 BASE = {
-    "profile_version": 2, "id": "rover", "label": "A test rover", "kind": "rover",
+    "profile_version": 3, "id": "rover", "label": "A test rover", "kind": "rover",
     "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                   "physicalParameters": {"maximumSpeed": 0.5, "maximumAngularSpeed": 2.0}},
     "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []},
@@ -60,17 +60,17 @@ for name, edit in (("label", lambda p: p.__setitem__("label", "Another rover")),
 # schema versions
 newer = copy.deepcopy(BASE)
 newer["profile_version"] = P.PROFILE_VERSION + 1
-ok, why = refused(newer, "reads version 2 only")
+ok, why = refused(newer, f"reads version {P.PROFILE_VERSION} only")
 check("a profile newer than the reader is refused, saying which it reads", ok, why)
 for bad in (0, "1", True, None, 1.0):
     b = copy.deepcopy(BASE)
     b["profile_version"] = bad
-    ok, why = refused(b, "reads version 2 only")
+    ok, why = refused(b, f"reads version {P.PROFILE_VERSION} only")
     check(f"profile_version {bad!r} is refused", ok, why)
 
 older = copy.deepcopy(BASE)
 older["profile_version"] = P.PROFILE_VERSION - 1
-ok, why = refused(older, "reads version 2 only")
+ok, why = refused(older, f"reads version {P.PROFILE_VERSION} only")
 check("must fail: a profile in an older version is refused, not converted (one version is read; files are converted once)", ok, why)
 
 # the new blocks

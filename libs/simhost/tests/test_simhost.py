@@ -213,7 +213,7 @@ check("a body server without the touches op (Pollen's own): the sampler says so 
 clock = sampler.clock()
 check("the clock is the simulated seconds beside the wall seconds and their ratio (0.5 here)",
       clock is not None and abs(clock["rtf"] - 0.5) < 0.05 and abs(clock["sim_s"] / clock["wall_s"] - 0.5) < 0.05 and 0.3 < clock["wall_s"] < 1.5, clock)
-check("must fail: 0.5 in 0.6 s of wall time is not judged (RTF_MIN_WALL_S, 5 s: the first samples are noise)", sampler.rtf_low() is None)
+check("must fail: 0.5 in 0.6 s of wall time is not evaluated (RTF_MIN_WALL_S, 5 s: the first samples are noise)", sampler.rtf_low() is None)
 real_min = simhost.truth.RTF_MIN_WALL_S
 simhost.truth.RTF_MIN_WALL_S = 0.3
 check("past the minimum wall time a factor of 0.5 is under RTF_LOW (0.95) and the clock comes back", simhost.truth.RTF_LOW == 0.95
@@ -244,7 +244,7 @@ body2.shutdown()
 body2.server_close()
 gone._body._sock.shutdown(2)          # the body server gone: the next read fails
 time.sleep(0.3)
-check("a body server that goes away stops the sampler with the error said (a judge with no truth must know)",
+check("a body server that goes away stops the sampler with the error said (an evaluator with no truth must know)",
       gone.error is not None, gone.error)
 gone.stop()
 duck_reader = simhost.truth_reader(port_host)       # the kind's reader on the host (RFC-0028 step 4), before the body server goes

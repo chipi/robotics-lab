@@ -1,6 +1,6 @@
 ---
 name: robotics-run-read
-description: Read a duck run and say what happened. Summarises a run directory (the runner's folder under robots/duck/runs/, or a data-folder run with run.mcap) into the verdict and its judge, the build identity, the ticks with requested/applied, the stops and guards that fired, and belief against truth. Use when asked "what happened in run X", "did it pass", "why did it stop", "which build was that", "does this run open in the Observatory", or before comparing two runs. Do not use to run or score a batch (use challenge-batch) or to start the simulator (use sim-run).
+description: Read a duck run and say what happened. Summarises a run directory (the runner's folder under robots/duck/runs/, or a data-folder run with run.mcap) into the verdict and its evaluator, the build identity, the ticks with requested/applied, the stops and guards that fired, and belief against truth. Use when asked "what happened in run X", "did it pass", "why did it stop", "which build was that", "does this run open in the Observatory", or before comparing two runs. Do not use to run or score a batch (use challenge-batch) or to start the simulator (use sim-run).
 metadata:
   permissions:
     read: [robots/duck/runs, "<data folder>/runs", "~/.config/robotics-lab/installation.json"]
@@ -27,15 +27,15 @@ Read-only. Nothing here starts the simulator, writes into a run, or imports into
 ```
 
 Every field the script cannot find says `recorded: false` and why. Report that as it is: a run from before 2026-11-26 (ebe0b8a) has no
-`build` and no requested/applied; an explore run has no result file; a run with no `run.mcap` has no judge record.
+`build` and no requested/applied; an explore run has no result file; a run with no `run.mcap` has no evaluator record.
 
 ## Success: several signals, reported rung by rung
 
 A run "passed" only when these agree. One alone is not proof.
 
-1. **Verdict**: `result.json` `pass` and `failed` (the runner's judge, against the simulator's truth). `end` in `run.mcap` is `ended`
+1. **Verdict**: `result.json` `pass` and `failed` (the runner's evaluator, against the simulator's truth). `end` in `run.mcap` is `ended`
    whatever the outcome, so it says the file closed, not that the run passed.
-2. **Judge**: `judge_profile`, `judge_scene`, `judge_truth` in the run record. `judge_truth.available: false` or a non-empty
+2. **Evaluator**: `evaluator_profile`, `evaluator_scene`, `evaluator_truth` in the run record. `evaluator_truth.available: false` or a non-empty
    `unenforced` means the truth checks did not all run.
 3. **Build**: `build.id`, and `dirty: true` means the tree differed from the commit; two runs compare only if their ids differ in the part
    under test. `build.seed` is the depth-impairment seed, not the scenario seed.

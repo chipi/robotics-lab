@@ -42,7 +42,7 @@ None of the above, as far as we found, puts all of these together:
 - **Safety first, scored by truth:** a seeded challenge course (ours, 1–23) and a whole-home exploring
   final, every run from scratch; contacts and falls fail the run.
 - **Watchable:** every run replays in the Observatory with what the robot saw and decided and, once
-  RFC-0019 is built, an anomaly timeline that shows where it went wrong; good for judges and
+  RFC-0019 is built, an anomaly timeline that shows where it went wrong; good for evaluates and
   spectators, and for the video and live views (the teaser is one).
 - **A ready community:** Pollen's Microduck owners have the same robot and the same simulator.
 
@@ -50,13 +50,13 @@ None of the above, as far as we found, puts all of these together:
 
 1. **A Microduck navigation league.** People bring their own navigator as a plugin (behind RFC-0020's
    interfaces) or drive through Mission Control's API; it runs our challenge course and an apartment
-   in the simulator, then, for the brave, in real homes. Cheapest to start: the course, the judge and
-   the Observatory exist.
+   in the simulator, then, for the brave, in real homes. Cheapest to start: the course, the
+   evaluator and the Observatory exist.
 2. **An arena for any robot.** The same, open to other bodies: each brings its profile, and the course
    draws its heights and widths from it (RFC-0008: challenges follow the robot's capability).
 3. **Enter BARN.** Run our navigator on BARN's robot through the Nav2 bridge (RFC-0015, parked after
    its first drive), to see ourselves against others on an existing, respected benchmark.
-4. **Our course as a public benchmark.** Publish the challenge definitions, the judge and a scoreboard,
+4. **Our course as a public benchmark.** Publish the challenge definitions, the evaluator and a scoreboard,
    with hidden seeds so nobody tunes to them.
 5. **Live events.** Mission Control's live view, the Observatory's watch page and the video panels make
    a run something to watch as it happens.
@@ -64,7 +64,7 @@ None of the above, as far as we found, puts all of these together:
 ## 5. What it would take
 
 - A public scoreboard, and a way to submit (a plugin package, or a client of Mission Control's API).
-- Hidden seeds and a fixed judge version, so results compare.
+- Hidden seeds and a fixed evaluator version, so results compare.
 - Robot profiles and plugins (RFC-0020): phase 3 of the plan.
 - Anomalies on the timeline (RFC-0019): phases 3 and 5.
 - A second body running on the platform (the EV3): phase 6.

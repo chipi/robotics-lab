@@ -192,17 +192,17 @@ class Recorder:
             world = self._world()
             key = f"{nxt_run.ROBOT}/{self._scene()}/{name}"
             geometry = nxt_run.geometry_from(config.to_dict(), "config")
-            judge_scene = None
+            evaluator_scene = None
             if world is not None:
                 if geometry is None:      # a sim has no brick to measure: the wheel geometry its own tachos imply, so the belief exists
                     d, w = world.params.track_geometry()
                     geometry = nxt_run.Geometry(d, w, config.left, config.right, config.invert_left, config.invert_right, "sim world")
                 if world.scene_id:
-                    judge_scene = {"id": world.scene_id, "path": world.scene_path, "checksum": world.scene_checksum,
+                    evaluator_scene = {"id": world.scene_id, "path": world.scene_path, "checksum": world.scene_checksum,
                                    "sha256": world.scene_sha256}
             run = nxt_run.run_record(key, time.time_ns(), "writer", {c: nxt_run.kind_of(c) for c in columns}, geometry,
                                      {"name": f"{name}.csv"}, writer={"program": "nxt-web", "version": "0.1.0"}, scene=self._scene(),
-                                     judge_scene=judge_scene)
+                                     evaluator_scene=evaluator_scene)
             writer = RunWriter(keys.run_dir(self.miniview_data, key), run)
             if world is None:
                 nxt_run.header(writer, geometry)       # a sim's epoch is written with its first truth: that is what places the map in the world

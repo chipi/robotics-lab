@@ -3,7 +3,7 @@
 A robot's profile names one implementation of each (`plugins`: `duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`), loaded by name
 (`duck_lab.plugins.load`). A plugin is built from the profile and holds the robot's numbers as instance state, so two robots
 can run in one process. Hazard memory (edges, drops, suspected drops, what the floor showed) is the navigator's, not a plugin's:
-a plugin is handed the hazards it must judge a motion against and returns classified frames, never remembers them.
+a plugin is handed the hazards it must evaluate a motion against and returns classified frames, never remembers them.
 
 Checked by `isinstance` (the classes are runtime-checkable Protocols): tests/test_plugins.py holds the duck's four to them, and a
 robot that cannot look (`capable = False`) to what the navigator then does.

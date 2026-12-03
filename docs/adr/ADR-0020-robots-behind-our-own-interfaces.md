@@ -103,7 +103,7 @@ joins a robot to the gate is called a connector here.
 
 ## Consequences
 
-- The Burger reuses the runner, the judge, the gate, the run format, the Observatory and Mission
+- The Burger reuses the runner, the evaluator, the gate, the run format, the Observatory and Mission
   Control. Joined at the contract, it does not use our navigator: its seam is the navigator
   contract, so a profile must allow a robot with no plugins. Joined at the interface, it uses
   our navigator, which RFC-0025 makes ours for any robot (a legged duck, a differential-drive

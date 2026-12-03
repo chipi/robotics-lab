@@ -15,7 +15,7 @@ from runfile.scenefile import SCENE_VERSION
 SLAB_M = 0.05                 # a floor slab's thickness
 TOF_RANGE_M = 4.0             # the simulated depth sensor's range (microduck_rl sim/tof.py MAX_RANGE): beyond it, "no target"
 # The trunk stands this far ahead of the start once the duck has settled (truth at a run's start, 2026-11-16's challenge
-# runs: x 0.044-0.058 m, y about 0); contacts are judged from the trunk, so a wall close ahead is placed from here.
+# runs: x 0.044-0.058 m, y about 0); contacts are evaluated from the trunk, so a wall close ahead is placed from here.
 TRUNK_START = (0.05, 0.0)
 
 
@@ -78,8 +78,8 @@ class Scene:
 
     def floor_top(self, p: tuple) -> float:
         """The top of the floor under p (0 where none): the highest piece that holds it, a bar under 6 cm deep left out
-        (walked over, not stood on), so a fall is judged from the floor the duck is on, not from 0. A drop is no floor:
-        over a hole the fall is judged from 0, as before."""
+        (walked over, not stood on), so a fall is evaluated from the floor the duck is on, not from 0. A drop is no floor:
+        over a hole the fall is evaluated from 0, as before."""
         holes = self.drops()
         tops = [f.z1 for f in self.floors if f not in holes and min(f.hx, f.hy) >= 0.03 and _inside(p, f)]
         return max(tops, default=0.0)

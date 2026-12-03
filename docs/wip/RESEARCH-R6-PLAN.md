@@ -17,7 +17,7 @@ site-packages`, `NV` = `$HOME/.cache/robotics-lab-tests/research/isaaclab` (bran
 2. The homelab already runs this stack (mjlab 1.3.0, torch 2.9.1+cu129 on the GB10): no new
    stack, no new CUDA, only our task code in the container.
 3. B is not cheaper in effort: a new CUDA 13, torch 2.11, Warp 1.17 stack, unproven on this
-   task's GB10 (section 2), and the result would train on Newton and be judged on MuJoCo.
+   task's GB10 (section 2), and the result would train on Newton and be evaluated on MuJoCo.
 4. C (NVIDIA's task as is, their walker) is not the fair comparison; it is only the reference
    arm that plan section 8 already asks us to report beside ours. It needs B's stack too.
 5. Everything is gated by cheap CPU checks (section 5) before the first GPU swap; one decision
@@ -67,7 +67,7 @@ training, about 0.5 h of GPU-mode window; the whole programme about 8 to 12 GPU 
 
 NVIDIA's task is 2,302 lines (`wc -l` over `OBS`: env_cfg 427, events 368, sensors 310, rewards
 299, commands 255, geometry 129, actions 103, navigation_distribution 103, symmetry 93, PPO cfg 58,
-terminations 31, observations 38, rest 44). Estimates below are judgements from those sizes, marked
+terminations 31, observations 38, rest 44). Estimates below are evaluations from those sizes, marked
 NOT VERIFIED; code only, tests extra (about 500 to 700 lines).
 
 | # | Part | From (NVIDIA) | To (mjlab) | Est. lines |
@@ -262,7 +262,7 @@ A failed check blocks the swap; a passed one is not evidence the policy learns.
 ## Not covered
 
 - Nothing was run: no import, no ray test, no training, no export. Every line estimate and
-  every GPU-time estimate is a judgement from file sizes and the one measured walking run.
+  every GPU-time estimate is an evaluation from file sizes and the one measured walking run.
 - The ray-cast cost on the GB10 was not measured; 3.2 to 4.5 s per iteration is a guess.
 - Whether mjlab or the BVH ray path runs on CPU, whether mocap or per-world site moves are seen by
   `rays`, whether `onnx` is installed in the venv, whether rsl_rl 5.0.1 accepts a Beta head: all

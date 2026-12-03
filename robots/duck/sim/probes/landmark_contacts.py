@@ -1,4 +1,4 @@
-"""Contacts with the lm_* landmarks in exploring runs (RFC-0016: the judge counts them since 2026-11-18): for each, the
+"""Contacts with the lm_* landmarks in exploring runs (RFC-0016: the evaluator counts them since 2026-11-18): for each, the
 landmark, when, what the duck was doing (the command, the last events), and the remembered obstacle points near the
 landmark at the time (placed in the world through the start's map-to-world): seen or not, and how far off.
 

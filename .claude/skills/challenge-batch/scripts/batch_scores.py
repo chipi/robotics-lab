@@ -9,7 +9,7 @@ be imported. Read only on the runs; writes only the --out file you name. Starts 
 A run is a folder with a result.json (lab-challenge writes it) and its ticks.jsonl. Per run, one row:
   item_id          the frozen dataset's item for the run's scene (with --dataset), else the scene id (then the set is not frozen: said so)
   success          1 when result.json `pass` is true, 0 when false; a run with `pass: null` (no verdict, rtf_low) has no row and fails the batch
-  collisions       1 when a failed entry starts with "contact" (the judge records only the FIRST broken invariant), else 0
+  collisions       1 when a failed entry starts with "contact" (the evaluator records only the FIRST broken invariant), else 0
   falls            1 when a failed entry starts with "fall"
   min_clearance    result.json min_clearance_m
   time_s           the simulator's seconds (clock.sim_s), else the last tick's t

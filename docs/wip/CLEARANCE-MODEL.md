@@ -36,7 +36,7 @@ Margins are unchanged: `LETHAL_M` 0.12 m, the tight pivot 0.11 m. Only the measu
    points keep open where whole cells close it. Mutation checks on each.
 2. Replay: `sim/probes/room_models.py` on the recorded refusals.
 3. Closed loop, 10 seeds each: challenges 6 and 7 against 6/10 and 3/10, then 1–5, 8 and 9 for
-   regressions. Contacts and drop margins are judged by truth, so a model that cuts too fine shows
+   regressions. Contacts and drop margins are evaluated by truth, so a model that cuts too fine shows
    up as a failure, not a pass.
 
 ## Results, 2026-11-16 (closed loop, 10 seeds each)

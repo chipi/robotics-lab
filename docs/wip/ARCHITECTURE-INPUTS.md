@@ -56,7 +56,7 @@ command that frame produced.
   `labrunner/contact.py` source 1). All 131 baseline-a runs read on 2026-12-02 have `contact.by`
   "simulator" with the op live (`floor_samples` above 0). Only the fallback, MuJoCo's check of
   recorded poses, misses a touch between two samples. A new kind (Gazebo) must give the same
-  physics-step source, or its runs say they were judged by a weaker one (RFC-0028).
+  physics-step source, or its runs say they were evaluated by a weaker one (RFC-0028).
 
 ## Open
 

@@ -30,7 +30,7 @@ item built.
   (`make observatory-up`, healthy, 1629 runs); the old `--keep` test folders were deleted.
 - Phase 5 step 1 and the second review are done and pushed: the installation file and profile
   versions, robots registered by file (Mission Control and the runner have no robot's package), the
-  checksum over the profile as stored, the referee judging by the version the navigator runs,
+  checksum over the profile as stored, the evaluator evaluating by the version the navigator runs,
   whole-number state streams, the navigator never reading the installation, one gate socket, the
   forget rule (K45). What each is and how it was proven: [the step 1
   design](PHASE5-STEP1-DESIGN.md).
@@ -139,7 +139,7 @@ against `params {x, y}`), end states, and versions (`hello` has a version; the n
 - A version in `hello` and `ping`; the runner refuses a navigator whose major version it does not
   know, saying both versions.
 - The duck's payload and API move to the one vocabulary; the runner (`labrunner/remote.py`,
-  `navapi.py`), Mission Control's adapter (`mission_control/duck.py`) and the courses' judge read
+  `navapi.py`), Mission Control's adapter (`mission_control/duck.py`) and the courses' evaluator read
   it.
 
 **Decided (the operator, 2026-11-22):** the end states are reached, done, refused, not_found,
@@ -197,7 +197,8 @@ is unit-tested only (no challenge in 1-11, seed 1, breaks an invariant).
 the challenge batch as in item 1, verdicts matching (the old code in a worktree at `642a82b`,
 alternating runs, seed 1; challenge 7 is expected to fail on both, K40); `make sim-duck`; the
 explore score of one apartment run equal before and after (`explore_score.py` reads the rooms); a
-run records the scene's checksum beside `judge_profile`, and a run whose scene file changed says so.
+run records the scene's checksum beside `evaluator_profile`, and a run whose scene file changed says
+so.
 
 **Start here.** Read `labrunner/geometry.py` (`APARTMENT`), `rooms.py` (`ROOMS`, `STAIRS`),
 `guard.py` (`STAIRS`, the drop it adds), `sim_camera.py`, `challenge.py` (the `scene.json` it
@@ -216,7 +217,7 @@ tread's top); the Observatory reads the repository's scene file (its own copy in
 `boxes_from_layout`). The runner's rooms score, the explore score, the truth guard, `lab-explore`'s
 drop guard, `lab-eval`'s bounds and `lab-nav-server` read it for their `--scene`; the guard takes
 the scene's drops only (`STAIRS` and the added stairwell are gone from `rooms.py` and `guard.py`,
-`geometry.APARTMENT` too). A run records `judge_scene` {id, path, checksum} beside `judge_profile`
+`geometry.APARTMENT` too). A run records `evaluator_scene` {id, path, checksum} beside `evaluator_profile`
 (a challenge's: the scene file written for it); the Observatory keeps it and its run answer says
 `scene_changed`. `observatory scene <id>` copies the repository's file (`observatory/scenes.py`
 deleted). Proof: `test_scenefile` (23 checks, 9 must-fail), the duck's `test_scene_layout` (13: the
@@ -226,7 +227,7 @@ changed after a run said), `test_profile_source` (the run records the scene); 7 
 `make ci-fast` PASS; the explore score and `lab-rooms` of 8 recorded runs (b11 r1-r5, b13 r1-r3)
 byte for byte the same before and after; challenges 1-11, seed 1, the main checkout (`bff565c`) and
 this code alternating: the same verdict in 11 of 11 (9 pass; 6 and 7 fail on both, K40), and the
-11 new runs record `judge_scene` matching their scene file. Challenge 6 failed differently on the
+11 new runs record `evaluator_scene` matching their scene file. Challenge 6 failed differently on the
 two sides, so it ran twice more on each: before refused, stalled, reached (1 of 3); after stalled,
 refused, refused (0 of 3); both sides show both failures, too few runs to tell 1 of 3 from 0 of 3.
 `make sim-duck` PASS 48 FAIL 0 (its `drop_clearance` stop names the scene's `stairs`). Not covered:
@@ -237,16 +238,16 @@ after the push:** `observatory scene apartment` replaces the data folder's 57-bo
 **Part 2 done 2026-11-23 (the robot read when a command starts).** No module-level `robots.get()`,
 `robots.profile()` or `robots.sim_dir()` left in the runner: `geometry.py` has `profile()`,
 `layout_path()`, `goals_path()` (its `ROBOT`, `LAYOUT`, `GOALS`, `PROFILE` and the numbers from it
-are gone); `Judge(scene, profile=None)` keeps its numbers (fall height, footprint, margins, reach),
+are gone); `Evaluator(scene, profile=None)` keeps its numbers (fall height, footprint, margins, reach),
 `sequence.run` takes `reached_m`, `floor.lattice`, the truth guard, `lab-eval` and the explore
 score read the profile when called, `SimCamera` its files when made. The duck's probes and tests
 read the same values at their top. Proof: `test_import` (in the runner's own environment, no robot
-registered: every labrunner module imports, and the judge judges by the profile it is given), in
-`make test-libs`; 5 mutants killed (a module-level profile or sim folder read, the judge ignoring
-its profile or its reach, a sequence ignoring `reached_m`); `make ci-fast` PASS; the explore score
-and `lab-rooms` of the 8 runs the same as before item 2; on the simulator challenges 1 and 8 pass,
-21 and 22 pass on part 1's code (`cb1c1cf`) and on this; `make sim-duck` PASS 48 FAIL 0. Not
-covered: `lab-eval` and `lab-explore` not run live (as part 1).
+registered: every labrunner module imports, and the evaluator evaluates by the profile it is given),
+in `make test-libs`; 5 mutants killed (a module-level profile or sim folder read, the evaluator
+ignoring its profile or its reach, a sequence ignoring `reached_m`); `make ci-fast` PASS; the
+explore score and `lab-rooms` of the 8 runs the same as before item 2; on the simulator challenges 1
+and 8 pass, 21 and 22 pass on part 1's code (`cb1c1cf`) and on this; `make sim-duck` PASS 48 FAIL 0.
+Not covered: `lab-eval` and `lab-explore` not run live (as part 1).
 
 ### 3. RFC-0023 steps 2 and 3, side by side
 
@@ -271,7 +272,7 @@ covered: `lab-eval` and `lab-explore` not run live (as part 1).
      severity critical, naming the guardrail; its own guardrails (a time limit spent) are none. The
      Observatory reads `harness` beside `robot`. Proof: `tests/test_contract.py` on both navigators,
      5 of 5 mutants killed, `make ci-fast` PASS. Live (2026-11-23): challenge 1 seed 1 under a test
-     installation whose profile puts `judge.fall_z_m` at 0.5 m (above the trunk) raised one
+     installation whose profile puts `evaluator.fall_z_m` at 0.5 m (above the trunk) raised one
      `guardrail_broken`, critical, source `harness` ("fall: trunk 0.116 m above its floor, below
      0.5 m"). Not covered: no real challenge breaks the truth guard on purpose.
   3. **The live feed: done (2026-11-23).** The navigator contract is 1.1: the navigator API's
@@ -316,7 +317,7 @@ covered: `lab-eval` and `lab-explore` not run live (as part 1).
 - **The truth signal** is the host file's `truth_port: null`, as it already is for the sampler
   and the camera. There is no second flag.
 - **The variant** comes from the installation: `robots.<name>.variant`. The default is `sim` when
-  the host has truth and the base (real) profile when it has none. The judge and the navigator are
+  the host has truth and the base (real) profile when it has none. The evaluator and the navigator are
   given the same variant: `navapi.py`'s hard-coded `"sim"` goes, and `--variant` is passed.
 - **The truth guardrails** (`contact`, `fall`, `drop_clearance`, `no_go_area`) on a truth-less
   host: the goal runs; the run records them as `not_enforced`; one harness `warning` anomaly per
@@ -325,7 +326,7 @@ covered: `lab-eval` and `lab-explore` not run live (as part 1).
   missing number is read as 0 and accepted), plus a minimal holder line from `gate.who` on
   Mission Control's robot view. The rest of the robot page stays for RFC-0023 step 4.
 - **The profile finding is fixed here.** Today the runner passes `--profile` only when the
-  installation names one, so the navigator reads its own default while the judge reads the
+  installation names one, so the navigator reads its own default while the evaluator reads the
   registration's. Fix: `profile_source` falls back to the registration's profile. Fix
   `remote.py` the same way. A failing test comes first.
 
@@ -341,7 +342,7 @@ Proof:
 - Live on the simulator, `tests/sim_duck.py --only point,profile,drop`: `PASS sim_duck`.
 - `tests/sim_duck.py --no-truth` (the runner given the host file with `truth_port: null`):
   `PASS sim_duck`. A goal asking `drop_clearance 3.0`, `contact` and `fall` ran and was reached.
-  Three `guardrail_unenforced` alarms arrived live. `judge_truth` reads "not available" in the
+  Three `guardrail_unenforced` alarms arrived live. `evaluator_truth` reads "not available" in the
   runner's record and the Observatory's. No camera was served, and none of the 187 ticks was
   paired.
 
@@ -357,7 +358,7 @@ Not covered:
    `--camera`, no sampler, no `TruthLog`, no `TruthGuard` and no `truth_connections`. The official
    copy is made unpaired.
 2. The unenforced guardrails, recorded and warned.
-3. The run record's `judge_truth`.
+3. The run record's `evaluator_truth`.
 4. The profile fallback.
 5. The variant.
 6. The gate protocol's version.
@@ -494,7 +495,7 @@ Bluetooth (D10); a Pi-based sensor module on the robot follows in MVP 2, and D0 
 | D3 | Host kind `nxt-kinematic-sim` in `simhost`: dispatch, reset, truth. **Done 2026-11-23** (`simhost.KINDS`, `NxtHost`, `libs/simhost/src/simhost/nxt.py`, nxt-web's `GET /api/sim/truth`; `libs/simhost/tests/test_simhost.py`) | M | no |
 | D4 | The NXT registered like the duck: profile, variants `sim`/`real`, description. **Done 2026-11-23** (`robots/nxt-shooterbot/registration.json` and `profile.json`; registration `placements`, installation `placement` and `connections`; `robots.nxt-registered/nxt-1.json`; `apps/mission-control/tests/test_nxt_registered.py`, `test_nxt_page.py`) | M | no |
 | D5 | Mission Control shows its sensors, stops and alarms. **Done 2026-11-23** (`nxt.py` `NxtWatcher` and the state's `sensors`, `battery_pct`, `flags`; nxt-web's `/api/status` gains `sensors`, `sensors_age_s` and `stops`; the robot page's facts line; the page's "Not fit" at idle was nxt-web's running program reported as a status flag; `test_nxt_adapter.py`, `test_nxt_page.py`, `test_sim.py`) | M | no |
-| D6 | A drive session from Mission Control records a format 2 run. **Done 2026-11-23** (`NxtGate` starts nxt-web's recorder with the first session that holds the robot and stops it with the last, never one someone else started; in `--sim` nxt-web's recorder writes the run itself as `nxt/<scene>/<run>` with the scene's id and sha256 in `judge_scene`, the truth beside the belief in every tick and the map <- world epoch; `test_recorder_sim.py`, `test_nxt_adapter.py`) | M | no |
+| D6 | A drive session from Mission Control records a format 2 run. **Done 2026-11-23** (`NxtGate` starts nxt-web's recorder with the first session that holds the robot and stops it with the last, never one someone else started; in `--sim` nxt-web's recorder writes the run itself as `nxt/<scene>/<run>` with the scene's id and sha256 in `evaluator_scene`, the truth beside the belief in every tick and the map <- world epoch; `test_recorder_sim.py`, `test_nxt_adapter.py`) | M | no |
 | D7 | `make sim-nxt`: the scenario end to end, PASS in the foreground. **Done 2026-11-23** (`apps/mission-control/tests/sim_nxt.py`: simhost starts nxt-web `--sim`, a client drives it by hand through Mission Control's API, the obstacle stop, STOP, takeover, deadman, and the run opened in the Observatory's API with truth; `lab-go`/`lab-nav-server --robot nxt-shooterbot` now refuse with "no navigator API"; [NXT-SIM.md](NXT-SIM.md)) | M | no |
 | D8 | Docs: stale `nxt/` paths, ROADMAP, ADR-0013 names, a sim recipe. **Done 2026-11-23** (the paths, ROADMAP, ADR-0013 and the recipe [NXT-SIM.md](NXT-SIM.md)) | S | no |
 | D9 | Measured numbers into the sim; one real and one sim run compared | S | yes |
@@ -576,15 +577,15 @@ For item 2; **decided (the operator accepted the recommendation, 2026-11-22).**
   writes a challenge's `scene.json` into the data folder.
 - **The decision.** A scene belongs to the world, not to a robot or a machine, so its
   description is versioned in the repository: `scenes/<id>/scene.json`, the existing shape (`id`,
-  `name`, `kind`, `frame`, `bounds`, `boxes`, `hazards`) plus `rooms`. The runner's judge, guard and
-  scores read it for the scene they run; it is copied into the data folder for the Observatory, as
-  today. The robot's `sim/` keeps only what one simulator needs (the MuJoCo layout, the objects, the
-  goals).
+  `name`, `kind`, `frame`, `bounds`, `boxes`, `hazards`) plus `rooms`. The runner's evaluator, guard
+  and scores read it for the scene they run; it is copied into the data folder for the Observatory,
+  as today. The robot's `sim/` keeps only what one simulator needs (the MuJoCo layout, the objects,
+  the goals).
 - **Not chosen.** The data folder alone: not versioned, one machine's copy, and a run could not
-  say which scene description judged it. The robot's `sim/` folder: a second robot in the same
+  say which scene description evaluated it. The robot's `sim/` folder: a second robot in the same
   apartment would copy it, and a real robot has no `sim/`.
-- **What it adds.** A run records the scene's checksum beside `judge_profile`, so the referee's map
-  is as traceable as its limits.
+- **What it adds.** A run records the scene's checksum beside `evaluator_profile`, so the
+  evaluator's map is as traceable as its limits.
 
 ## Working rules for the next session
 

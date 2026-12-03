@@ -1,4 +1,4 @@
-"""A run's contact (ADR-0029), judged from the source its host kind has (simhost.contacts, RFC-0028 step 3). The kind says which source
+"""A run's contact (ADR-0029), evaluated from the source its host kind has (simhost.contacts, RFC-0028 step 3). The kind says which source
 the host has, its name and time resolution (`by`, `step_s`, both recorded in the result's `contact`), and how the checker is run; what
 a source's reading does to a verdict is here:
 
@@ -6,10 +6,10 @@ a source's reading does to a verdict is here:
    penetration of a duck geom into an obstacle, polled with each truth sample (simhost.contactsource.Source.poll);
 2. "mujoco": MuJoCo's collision on the recorded pose (the robot's checker, its simulator folder's contacts.py, run with the host's
    MuJoCo python on the run's truth.jsonl and scene.xml), which misses a touch between two 20 Hz samples;
-3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (labrunner.judge, contact_by "circle"): the
+3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (labrunner.evaluator, contact_by "circle"): the
    NXT's body is that circle.
 
-A host with no source (the duck's with neither 1 nor 2) gives no verdict, as does a check that failed: the same run is never judged
+A host with no source (the duck's with neither 1 nor 2) gives no verdict, as does a check that failed: the same run is never evaluated
 one way here and another way on another host. With 1, the checker still runs for the gaps and the (trunk, body) pairs a proximity
 alert is placed from, and its contacts are recorded beside the simulator's (`repose`), deciding nothing."""
 
@@ -76,8 +76,8 @@ def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: in
     return {**failed(verdict, why), "contact": contact}
 
 
-def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s: float | None = None, listed: list | None = None) -> dict:
-    """The checker's reading put in. decide: a contact fails the run ("contact at T s", as the judge's invariants read) and a
+def evaluated(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s: float | None = None, listed: list | None = None) -> dict:
+    """The checker's reading put in. decide: a contact fails the run ("contact at T s", as the evaluator's invariants read) and a
     failed check leaves it without a verdict; else (the simulator's touches decided) it is recorded as `contact.repose`. step_s: the
     source's, recorded when the checker decides. `listed`: as in from_touches, filled with its contacts when it decides."""
     try:
@@ -111,15 +111,15 @@ def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s:
 
 
 def by_source(verdict: dict, source, run_out: Path, obstacles: set, listed: list | None = None) -> dict:
-    """The run's verdict with its contact judged from the host kind's source (simhost.contacts; None: the host has none). The source
+    """The run's verdict with its contact evaluated from the host kind's source (simhost.contacts; None: the host has none). The source
     says what it is (`by`) and its resolution (`step_s`), and the result's `contact` records both. `listed`: the touches that decided it, for `replay`."""
     if source is None:
         return unchecked(verdict, "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)", by="none")
     if source.by == "simulator":
         verdict = from_touches(verdict, source.touches, obstacles, source.floor_samples, source.step_s, listed)
-        return judged(verdict, source.command, run_out, decide=False) if source.command else verdict
+        return evaluated(verdict, source.command, run_out, decide=False) if source.command else verdict
     if source.by == "mujoco":
-        return judged(verdict, source.command, run_out, step_s=source.step_s, listed=listed)
+        return evaluated(verdict, source.command, run_out, step_s=source.step_s, listed=listed)
     if source.by == "circle":
         return {**verdict, "contact": {"by": "circle", "step_s": source.step_s}}
     raise ValueError(f"a contact source named {source.by!r}: simulator, mujoco or circle")
@@ -185,7 +185,7 @@ class Episodes:
 
 
 def replay(verdict: dict, listed: list, to_run=None, gap_s: float = ONSET_GAP_S, limit: int = LISTED_MAX) -> dict:
-    """What the replay reads of the run's contact, as fields of the `judged` event's raw (the result.json is not changed by it). Checked
+    """What the replay reads of the run's contact, as fields of the `evaluated` event's raw (the result.json is not changed by it). Checked
     (contact.checked): `contacts`, the first touch of each touching episode of a part against an obstacle (`limit` of them, the rest
     counted in `contacts_omitted`) and the run's deepest touch (`deepest`: true) when it is not one of them, each {t, truth_t, part,
     obstacle, depth_m, by, pos?, ...}: `truth_t` is the sampler's clock, as contact.first_t is; `t` is `to_run` of it, the replay's; `pos`
@@ -194,7 +194,7 @@ def replay(verdict: dict, listed: list, to_run=None, gap_s: float = ONSET_GAP_S,
     c = verdict.get("contact") or {}
     if not c.get("checked"):
         return {"contacts_checked": False, "contacts_by": c.get("by"),
-                "contacts_why": c.get("why") or "judged by the footprint circle, which has no body to list a touch of"}
+                "contacts_why": c.get("why") or "evaluated by the footprint circle, which has no body to list a touch of"}
     last, onsets = {}, []
     for x in sorted(listed, key=lambda x: x["t"]):
         k = (x["part"], x["obstacle"])

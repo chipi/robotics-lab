@@ -15,7 +15,7 @@ Each milestone runs the same loop for a new robot or a new place:
 
 1. **The navigator decides** (its planner, its rules controller), and records each decision with
    its reason.
-2. **The runner and its judge** run a course and judge the run against the truth (the simulator's,
+2. **The runner and its evaluator** run a course and evaluate the run against the truth (the simulator's,
    or a reference on a real robot).
 3. **The run store** records it all in one run file (MCAP, format 2).
 4. **The Observatory** replays the run and measures the error terms.
@@ -46,7 +46,7 @@ in the replay. A term the Observatory measures but nothing keeps goes stale in a
 | --- | --- | --- | --- | --- |
 | Navigator and its rules controller (`robots/duck`, `duck_lab.nav`) | rules on the measured error budget; gating scenes above the floor (ADR-0030) | a differential-drive plugin; the lidar into the mapper; Nav2 as a comparison (RFC-0015) | real sensors; drops and stairs; the real variant's terms | the Burger's localization from SLAM; Nav2 as its own navigator |
 | Mission Control (`apps/mission-control`) | keeps a course procedure's term (RFC-0034 question 3); from a run to its replay | the Burger's adapter through a ROS 2 connector (RFC-0025 §3.8) | the lease, STOP and deadman with the operator in the room; every real run recorded into the data folder | maps for SLAM missions (keep, load, name the rooms); goals on a SLAM map; missions (RFC-0030) |
-| Runner and judge (`libs/runner`) | course procedures (`traversability`); proximity and contacts into the run file | the `gazebo-turtlebot3` host kind (RFC-0028) | no simulator truth: a reference (RFC-0034 question 1); contacts from the IMU or the operator | a map judged against a reference map |
+| Runner and evaluator (`libs/runner`) | course procedures (`traversability`); proximity and contacts into the run file | the `gazebo-turtlebot3` host kind (RFC-0028) | no simulator truth: a reference (RFC-0034 question 1); contacts from the IMU or the operator | a map evaluated against a reference map |
 | Simulator host and scenes (`libs/simhost`, `scenes/`, `runfile.scenefile`) | boxes; chapters 29 to 31 from the floor | a scene writer to Gazebo's SDF (RFC-0028) | the apartment as a measured floor plan with heights; its simulated twin | the reference map of the apartment and the building |
 | Profile (`profile.json`, `runfile.profile`) | `error_budget.terms` (RFC-0034) | the Burger's profile; its sensors declared | `variants.real` filled from the physical round | the Burger's `variants.real` |
 | Run store and format (`libs/runfile`) | proximity and contact events | ROS 2 bags in; the scan as a stream | height, pitch and roll, once ADR-0031's gate for the pose opens; long runs and retention | map snapshots; loop closures as events |

@@ -18,7 +18,7 @@ from common import (DEFAULT_DATA, DEFAULT_RAW, Result, SceneXmlError, discover, 
 DIST_TOL_M = 0.0015      # distances in result.json and the record are rounded to 0.1 to 1 mm
 REPOSE_MIN_M = 0.001     # a re-posed penetration smaller than this is inside the pose's own error (0.1 mm rounding, backlash hinges at 0)
 T_TOL_S = 0.0025         # truth t is rounded to 1 ms
-GAP_S = 0.5              # the judge's own debounce, read in judge.py/contact.py (ONSET_GAP_S): out this long ends an alert
+GAP_S = 0.5              # the evaluator's own debounce, read in evaluator.py/contact.py (ONSET_GAP_S): out this long ends an alert
 LAG_TOL_S = 0.15         # an event on the record's clock may trail the true crossing by this much (one and a half navigator ticks)
 
 
@@ -72,10 +72,10 @@ def rec_time(run, sample) -> float:
 
 
 def check_b3(runs, prof, sid="B3", window=False) -> Result:
-    """window=True restricts the true minimum to the first result.json truth_samples samples (the part of the log the judge was given);
+    """window=True restricts the true minimum to the first result.json truth_samples samples (the part of the log the evaluator was given);
     the saved truth.jsonl is often 12 to 40 samples longer."""
     res = Result(sid, "result.json min_clearance_m (and `nearest`) is the true closest trunk-centre distance to an obstacle outline over "
-                      + ("the first `truth_samples` samples of truth.jsonl (the window the judge had)" if window else "all of truth.jsonl"))
+                      + ("the first `truth_samples` samples of truth.jsonl (the window the evaluator had)" if window else "all of truth.jsonl"))
     worst = 0.0
     tail_closer = 0
     for r in runs:
@@ -120,7 +120,7 @@ def check_b2_result(runs, prof) -> Result:
             res.skip("no scene.xml or no proximity figure")
             continue
         if r.result.get("alert_m") is None:
-            res.skip("run has no alert_m: it predates the alert distance (the judge then used the footprint radius, with its own timing)")
+            res.skip("run has no alert_m: it predates the alert distance (the evaluator then used the footprint radius, with its own timing)")
             continue
         try:
             alert, src = alert_of(r, prof)
@@ -289,7 +289,7 @@ def check_b1(runs, prof, repose=None) -> Result:
             res.skip("no imported record")
             continue
         st = sim_touches(r)
-        j = r.judged()
+        j = r.evaluated()
         raw = (j[1].get("raw") if j else None) or {}
         text = (j[1].get("text") if j else "") or ""
         contact_events = [p for _, p in r.record_events("contact")]

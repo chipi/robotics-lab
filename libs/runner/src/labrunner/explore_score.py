@@ -61,7 +61,7 @@ ROOM_EDGE_M = 0.3                       # room naming is not scored this close t
 def semantic_score(run: Path, rows: list, scene: scenefile.Scene) -> dict:
     """The semantic map against the truth (RFC-0016): objects confirmed, matched to a real object of their kind (world
     frame, through the start's map-to-world), their position error; rooms named, the share of the time the name was
-    the room the duck was in; a "found" goal judged by where the duck stood and faced."""
+    the room the duck was in; a "found" goal evaluated by where the duck stood and faced."""
     from worldmodel.objects import distance
     from worldmodel.semantic_map import centre
     from labrunner.sim_camera import SimCamera

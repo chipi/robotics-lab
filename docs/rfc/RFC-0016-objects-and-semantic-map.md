@@ -66,9 +66,9 @@ drift (not in the first build). The mission: rooms named, goals by object.
 5. Rooms: a `room` event when the room the duck believes it is in changes; the scoreboard compares
    it with the truth's room.
 6. **Goals by object:** `duck-explore --find fridge` explores until a fridge is confirmed, then goes
-   to stand in front of it; judged by the truth (the duck within 0.35 m of the fridge's outline,
+   to stand in front of it; evaluated by the truth (the duck within 0.35 m of the fridge's outline,
    facing it within 45°).
-7. The judge and the scoreboard count the six `lm_*` landmarks as obstacles: the depth sensor sees
+7. The evaluator and the scoreboard count the six `lm_*` landmarks as obstacles: the depth sensor sees
    them, so in this world they are things the duck would hit.
 8. **The inventory, "find all objects"** (`duck-explore --inventory`): explore, then say what is
    where (`inventory.json`: the confirmed objects by room, with sightings, confidence, recognisers
@@ -175,7 +175,7 @@ confidence (not built yet).
     anything. Scored per tick away from doorways (0.3 m), the unnamed time apart.
   - **Where to stand** must leave room to turn there (`PIVOT_OBSTACLE_M`); a turn then faces the
     object.
-  - **The judge** counts the `lm_*` landmarks; phase 1's goal set is drawn without them, as before.
+  - **The evaluator** counts the `lm_*` landmarks; phase 1's goal set is drawn without them, as before.
     Batches b1-b7 re-scored with it: contacts b1 0→4, b5 2→5, b6 0→3, b7 0→3 (grazes of 7.5-8 cm in
     tight pivots beside `lm_office`, its points remembered on its outline).
   - Not taken yet: an object missed in view losing confidence (the simulated camera has no false

@@ -159,7 +159,7 @@ Two things to know first:
 | navigator contract | The JSON-RPC surface a navigator answers, versioned (1.2) | `libs/runner/CONTRACT.md:1-3` |
 | payload | A navigator run as one process per course | RFC-0021 §3; `libs/runner/CONTRACT.md:29` |
 | navigator API | Mission Control's navigator, one per goal | `libs/runner/CONTRACT.md:32` |
-| runner, judge | The referee that runs courses; its rules judge by the truth | RFC-0021 §3; architecture.md "The pieces" |
+| runner, evaluator | The evaluator that runs courses; its rules evaluate by the truth | RFC-0021 §3; architecture.md "The pieces" |
 | challenge, course | A goal list the runner runs; `lab-challenge` | RFC-0008; RFC-0022 §4 |
 | scene, scene writer | `scenes/<id>/scene.json`; what turns it into a simulator's own files | RFC-0021 §3.1 |
 | site, area | A place Mission Control knows, and the operator's regions in it | RFC-0014 §3.5 |
@@ -269,7 +269,7 @@ In this RFC "step N" means a step of section 6. A step of another document is al
 | Robot adapters | `apps/mission-control/src/mission_control/{robots,duck,nxt,fake}.py` | One adapter per robot type: `fake`, `duck-sim`, `nxt-web` (`robots.py:400-412`) | By type |
 | The gate | `libs/gate/src/robotgate/__init__.py` | Lease, STOP, takeover, log, in front of a robot | Rules yes; method names no |
 | Navigator contract | `libs/runner/CONTRACT.md`, `runfile/navcontract.py` | Goal in, status out, version 1.2 (`navcontract.py:4`) | Mostly |
-| Runner and judge | `libs/runner` (`labrunner`) | Runs courses, judges by truth, copies the official run | Partly |
+| Runner and evaluator | `libs/runner` (`labrunner`) | Runs courses, evaluates by truth, copies the official run | Partly |
 | Navigator | `robots/duck/src/duck_lab` | The duck's planner, explorer, world model, plugins | No (the duck's) |
 | Robot description | `robots/duck/{registration.json,profile.json,robot.urdf}` | Who the robot is: files and numbers | Schema is duck-shaped |
 | Simulator host | `libs/simhost` | Host file, reset, truth reader | One kind only |
@@ -310,7 +310,7 @@ written form is the duck's behaviour.
     |                                                      | run.mcap (format 2)
     v                                                      |
  GATE (lease, STOP)  <-- robot.* methods, robotd's shape   |
-    |                                                runner + judge (libs/runner)
+    |                                                runner + evaluator (libs/runner)
     |  robotd socket (duck)    HTTP (NXT)                  |   copies truth into the run
     v                                                      |
  duck-sim: robotd + tofd + mapd  <-- host file ------- simhost (kind pollen-duck-sim)
@@ -325,7 +325,7 @@ Neutral enough to keep:
 
 - The run store. `libs/runfile/src/runfile/truthcopy.py:16`: "Nothing here knows a robot or a
   simulator: a truth is a pose by wall-clock time."
-- The judge reads the profile, not constants (`labrunner/evaluate.py:73`: footprint, fall height
+- The evaluator reads the profile, not constants (`labrunner/evaluate.py:73`: footprint, fall height
   and reach tolerance come from `prof`).
 - The navigator contract is a small JSON-RPC surface (`navcontract.py:15-18`). A navigator needs
   five goal methods; the payload adds `localise` and `stop`, the API adds `map`, `state`,
@@ -402,7 +402,7 @@ The next sections use these pieces. A piece is a job, not a process: one process
 | Navigator, the robot's own (Burger, later) | Nav2 with SLAM Toolbox as its mapper, behind a wrapper | Goal (as a Nav2 action); `/scan`, `/odom`, tf | Gated `cmd_vel`; goal outcome; map grid | Navigator contract, a version after 1.7, with `yaw` (new: RFC-0029; 1.3 shipped as calibration) |
 | Host kind | A kind in `simhost`; for the Burger `gazebo-turtlebot3` | Reset, a scene, the robot's commands | The robot's topics; truth; the real-time factor | Host file 1 (existing); host kind contract (new: RFC-0028) |
 | Scene | `scenes/<id>/scene.json`; a scene writer per host kind | Bounds, rooms, drops, boxes | MJCF, SDF | Scene file (existing); the scene as the source (new: RFC-0028) |
-| Runner and judge | `libs/runner` | Course, navigator, truth | Verdict; the official run with truth copied in | Navigator contract; run file format 2 (existing) |
+| Runner and evaluator | `libs/runner` | Course, navigator, truth | Verdict; the official run with truth copied in | Navigator contract; run file format 2 (existing) |
 | Run store | `libs/runfile` | Ticks, events, maps; companion streams | `run.mcap` plus `streams/` | Run file format 2 (existing); companion streams (new: RFC-0028 or an ADR-0007 note) |
 | View: Mission Control | `apps/mission-control` | Adapter state; the gate | Goals, lease, STOP, the robot page | Adapter surface (existing, unwritten; RFC-0026 writes it) |
 | View: the Observatory | `apps/observatory` | Run files, live follow | Replay, analysis | Run file format 2 (existing) |
@@ -418,7 +418,7 @@ the interface join first (our navigator) and the contract join second.
     |  adapter by type: fake | duck-sim | nxt-web | ros-burger        ^
     v                                                                 | run.mcap + streams/
  GATE (lease, STOP)  <-- robot interface 1.0 (new)                    |
-    |                                                         runner + judge
+    |                                                         runner + evaluator
     v                                                                 |  truth copied in
  CONNECTOR (one per robot)  <-- host file --- host kind --------------'
     |   robotd (duck)   HTTP (NXT)   ROS 2 node (Burger)      kind: pollen-duck-sim | gazebo-turtlebot3
@@ -639,9 +639,9 @@ connections, a truth reader, a scene writer.
 The host module is still one library (RFC-0021 §3.1: "a module per kind comes with the second
 kind"). The host file schema needs a per-kind part: `pollen` is required today (`host.py:94-96`).
 
-Truth for a wheeled robot is simpler, but the judge's vocabulary is legged. The judge asks for a
-"trunk height" and a fall threshold (`profile.json:188`, `profile.py` `judge` block). A wheeled
-robot's fall is a tilt. This is a profile change (section 7).
+Truth for a wheeled robot is simpler, but the evaluator's vocabulary is legged. The evaluator asks
+for a "trunk height" and a fall threshold (`profile.json:188`, `profile.py` `evaluator` block). A
+wheeled robot's fall is a tilt. This is a profile change (section 7).
 
 What `simhost` needs for the Gazebo kind (spike §20, table; lines as read on 2026-11-23, not
 edited): in `simulator.py:25-79` (`duck_sim`, `reset`, `down`), a Gazebo host kind whose reset is
@@ -767,7 +767,7 @@ the nearest occupied map cell sat one 5 cm cell inside the true surface (mean 0.
 - The walls were not checked against the world file; the run covered the west part only
   (spike §18).
 
-The judge's idea, belief against truth, works unchanged on SLAM Toolbox's pose (spike §13).
+The evaluator's idea, belief against truth, works unchanged on SLAM Toolbox's pose (spike §13).
 
 **Exploration matters.** `explore_lite` (built from source on Nav2 1.3.14, unchanged, needing the
 `Twist` relay of section 3.3) mapped 21.35 m2 (19.57 m2 free), the whole hexagon with nine whole
@@ -1401,7 +1401,7 @@ A real camera's JPEG would be many times larger (spike §19), so this is a floor
 planning, to be replaced by a measured number on the real robot.
 
 **Depth is never lossy.** A lossy codec smears edges and invents values at depth discontinuities,
-and the mapper, the judge and a model job would read those invented values as measurements. Depth
+and the mapper, the evaluator and a model job would read those invented values as measurements. Depth
 is a measurement, so it is off, lossless or uncompressed. The 16-bit PNG in millimetres rounds
 the spike's metres (`32FC1`) to 1 mm. Invalid depth is 0, meaning no data (the
 `depth_image_proc` convention): NaN and infinity map to 0, which includes the infinite pixels
@@ -1517,7 +1517,7 @@ The operator, 2026-11-30, after the learning arc's step 2 pilot: the platform's 
 of layers that every autonomous robot has; each robot fills each layer with its own plugins, by its
 profile, and brings its own strengths; Mission Control sets goals at the top and shows how each
 robot's layers are doing; and what transfers between robots is the method of building a plugin (for
-a learned local controller: train, test in the training scenes, judge in the lab), not the plugin.
+a learned local controller: train, test in the training scenes, evaluator in the lab), not the plugin.
 This section names the layers of the navigation stack and says what changes so that the duck, the
 Burger and the NXT each fill them their own way. It builds on section 3.7, the local-controller seam
 (R3) and the mapper as a declared binding (S4), and replaces nothing in them. An advisor review
@@ -1594,7 +1594,7 @@ Burger planner plugin.
 
 **Safety is cross-cutting, declared with a position and a provider for each entry.** Its entries
 sit at different places. The lab's truth guardrails (`contact`, `fall`, `drop_clearance`: the
-runner's, `labrunner/guard.py`, simulation only) are the judge's alone and are not declared by the
+runner's, `labrunner/guard.py`, simulation only) are the evaluator's alone and are not declared by the
 robot. The robot side today is spread over the profile's `robot_guards`, `capabilities.guardrails`,
 `error_budget.cliff_stop_m`, `sensors.tof8x8.reflex_ahead_m` and `emergency_mm`,
 `locomotion.stuck`, `health`, `joints.limits` and the anomalies' stale-stream limits, and in code
@@ -1644,7 +1644,7 @@ another robot or layer is refused.
 
 **What transfers between robots is the method.** For a learned local controller: train in
 simulation on the robot's own body and sensor (microduck-nav for the duck), test it in its training
-scenes with the recipe-bar harness, judge it in the lab against the rules with the evaluation
+scenes with the recipe-bar harness, evaluator it in the lab against the rules with the evaluation
 harness, then plug it into the layer. A model does not move between robots; the pipeline does. In
 MVP 2 only the duck has a learned plugin of ours. The Burger's wheels follow commands closely and
 classic local control fits it (Nav2's controllers, or ours).
@@ -1670,7 +1670,7 @@ wrapper's signals for the decider. Step 8: the Observatory's hand-over shares. N
 2. Planning and behaviour is one layer: goals, exploration and recovery.
 3. Under the contract join the wrapper reads the stack's own signals for the decider, where
    possible; the fallback is `robot` for a category it cannot derive.
-4. The lab's truth guardrails are the judge's alone.
+4. The lab's truth guardrails are the evaluator's alone.
 5. A model without a robot-and-layer declaration loads when its sidecar supplies one; a mismatch
    is refused.
 6. The words are layer, plugin and provider. The profile's `plugins` block is renamed `layers`,
@@ -1907,7 +1907,7 @@ as it can; no need for our code.
   goal kind below;
 - where it runs (it may need a GPU; not verified), and whether a capture set can be large
   (uncompressed, 1,661 MB a minute of colour at the spike's size, spike §19);
-- how a result is placed into our frames and whether it is ever used by a mapper or a judge
+- how a result is placed into our frames and whether it is ever used by a mapper or an evaluator
   (the vision note says a pleasing model is not collision-safe; section 4, Nerfstudio).
 
 **The gap list: from a model back to the planner** (the tool's proposal of 2026-11-24, its
@@ -1945,7 +1945,7 @@ Burger is the end of MVP 2 (question 8).
 | 0 | Accept this RFC and ADR-0020 together (question 10); name the follow-up RFCs | All code | The operator's decision | S | this RFC, ADR-0020 |
 | 0b | The spike, done (section 6.1), zero platform code: the TurtleBot3 Gazebo simulation in a container, driving by hand, SLAM Toolbox, a saved map; the real-time factor; the bridge's stamps; whether the base holds the last velocity; three extensions (SLAM against truth, cameras, a throwaway connector) | All code | Measured answers to many of section 10's "not verified" items; notes in `docs/wip/MVP2-SPIKE.md` | S | the operator (question 14) |
 | 1 | The robot interface written as a contract with a number; the duck's connector and the NXT's brought to it; the gate takes method names from it (the gate's calls themselves needed no change in the spike, spike §20); the adapter surface written down, with `robot.state` gaining the clock and epoch keys (section 3.6); a connector reachable by a network address, for the placement setting (section 3.8) | Duck behaviour, protocol 1 accepted by the new gate | One contract test run against the fake, duck-gate and NXT adapters (as `test_contract.py` does for navigators); `make sim-duck` | M | RFC-0026, "the robot interface" |
-| 2 | Profile v2: required blocks shrink to identity, factsheet, control, capabilities, layers; locomotion, footprint, sensors become per-kind; a plugin set may be empty; the judge's fall rule by kinematics; sensors declared per robot and variant, with a source per sensor (sections 3.9, 3.10); registration names its connector; the placement setting has a home; the mapper's declaration (topics, map message type and kind, reset; section 3.9) and the local controller's entry (section 3.7); the layers (section 3.12): the `plugins` block renamed `layers`, a provider and plugins per layer, each plugin's settings under it, the robot-side safety list (the truth guardrails stay the runner's), the code's interfaces named per plugin kind and grouped per layer, Mission Control's Modules tab renamed Layers, the RFC-0020, RFC-0023 and RFC-0032 amendments, every stored profile migrated in this step (the files and Mission Control's saved versions), a run's embedded profile upgraded on read and `calibration` writing `layers`. The rename touches `profile.py` (`INTERFACES`, `NEEDS`, `upgrade`, the block's schema), both robots' `profile.json`, Mission Control's `settings.js`, `index.html`, `app.js`, `style.css` and `CONTRACT.md` (which says "four plugins" today), their page tests and screenshots, `libs/runfile` and `libs/runner` tests, `run.py` and `replay.py`, `docs/guides/mission-control.md` and its screenshot, the training guides and `docs/wip` notes that say "slot" or "four plugins" (robotics-evals checked: it records no profile) | The duck's profile migrated by `upgrade` (`profile.py:503`), checksums rule | Every stored profile loads; the duck's numbers unchanged; a plugin-less stub profile validates; no file or document says `plugins` for the profile block after the step, except recorded runs (read through `upgrade`) and RFCs written before it (each with its amendment note) | L | RFC-0027, "profiles for any robot" |
+| 2 | Profile v2: required blocks shrink to identity, factsheet, control, capabilities, layers; locomotion, footprint, sensors become per-kind; a plugin set may be empty; the evaluator's fall rule by kinematics; sensors declared per robot and variant, with a source per sensor (sections 3.9, 3.10); registration names its connector; the placement setting has a home; the mapper's declaration (topics, map message type and kind, reset; section 3.9) and the local controller's entry (section 3.7); the layers (section 3.12): the `plugins` block renamed `layers`, a provider and plugins per layer, each plugin's settings under it, the robot-side safety list (the truth guardrails stay the runner's), the code's interfaces named per plugin kind and grouped per layer, Mission Control's Modules tab renamed Layers, the RFC-0020, RFC-0023 and RFC-0032 amendments, every stored profile migrated in this step (the files and Mission Control's saved versions), a run's embedded profile upgraded on read and `calibration` writing `layers`. The rename touches `profile.py` (`INTERFACES`, `NEEDS`, `upgrade`, the block's schema), both robots' `profile.json`, Mission Control's `settings.js`, `index.html`, `app.js`, `style.css` and `CONTRACT.md` (which says "four plugins" today), their page tests and screenshots, `libs/runfile` and `libs/runner` tests, `run.py` and `replay.py`, `docs/guides/mission-control.md` and its screenshot, the training guides and `docs/wip` notes that say "slot" or "four plugins" (robotics-evals checked: it records no profile) | The duck's profile migrated by `upgrade` (`profile.py:503`), checksums rule | Every stored profile loads; the duck's numbers unchanged; a plugin-less stub profile validates; no file or document says `plugins` for the profile block after the step, except recorded runs (read through `upgrade`) and RFCs written before it (each with its amendment note) | L | RFC-0027, "profiles for any robot" |
 | 3 | Our navigator for any robot (section 3.7): `duck_lab.nav` split into a part that knows no robot and the duck's plugins; the plugin interfaces widened (a scan, a single range, a mapper that is not mapd); the local-controller seam left in the split, a fifth interface with `rules@1` as its only implementation (section 3.7); the Burger's plugins (differential drive, 2D scan, localisation) and the NXT's (tracked, ultrasonic, dead reckoning), proved against stubs; the decider per tick derived from the existing decision records and the local controller's `decision` (section 3.12); the planning-and-behaviour layer named in the core, provider `ours`; the layer-and-robot check on a learned plugin's declaration; `hello` reports the layers with their providers and versions (contract 1.x, additive) | The duck's verdicts; navigator contract 1.2 readers | The duck's challenge verdicts match; one contract test against all three plugin sets | L | a new RFC, "a navigator for any robot" (number to be given) |
 | 4 | The host kind written as a contract; `simhost` gets a module per kind, starting from what the NXT's kind needed in MVP 1 (below); a stub Gazebo host, and the gate's fake adapter proves lease, STOP and state in Mission Control; a run with a stub scan, to settle the run format and the clock epoch (decided here, not in step 8, because step 5a's reset proof needs it); a reset that returns only when settled (section 3.4) | MuJoCo kind unchanged; `scene.json` and the layout readers untouched | The robot page shows the stub; a run opens in the Observatory; the duck's verdicts match | M | RFC-0028, "host kinds" (the scene part moves to step 9) |
 | 5a | The Burger in Gazebo, joined at the interface, without our navigator: the ROS connector (split placement first), the bridge, `/scan`, `/odom`, `/imu`, truth from the model's odometry plugin (section 3.4); the host kind and its settled-reset contract; driving by hand from Mission Control; a run with truth; simulator time beside wall time and the real-time factor checked each run (question 7); the clock rule and the clock epoch of section 3.6; the last-hop watchdog (the connector in the simulator) and the `Twist` relay (section 3.3); the reset sequence of section 3.6. A stock TurtleBot3 world until step 9 (question 20, decided) | Nothing of the duck | Drive the Burger from Mission Control; a recorded run with truth; the reset sequence of 3.6 proved: a reset in the middle of a run with belief and truth still moving afterwards; `map`-to-`world` from the spawn pose checked against truth. Needs steps 1 and 4 only; runs in parallel with step 3 | L | ADR on time and frames, now that the clock rule is settled (question 13, closed) |
@@ -2079,7 +2079,7 @@ critical path.
    (`libs/runfile/src/runfile/truthcopy.py:26`). The operator decided: record the simulator's
    time beside wall time and check the factor each run (question 7). Decided (the operator
    confirmed, 2026-11-23): a factor
-   below 1 is the anomaly `rtf_low`, and the judge gives no verdict below a threshold (0.95 is a
+   below 1 is the anomaly `rtf_low`, and the evaluator gives no verdict below a threshold (0.95 is a
    guess). The clock epoch and the tf problem across a reset are item 19.
 5. **Who drives, on an open graph.** A design rule, not a blocker in the simulator. ADR-0020
    says the connector is the sole publisher, but on DDS any node can publish `/cmd_vel`. The rule
@@ -2090,7 +2090,7 @@ critical path.
 6. **DDS discovery across Wi-Fi and host-network containers.** The connector, Nav2 and the
    Burger's bringup will sit on different computers, with `--network host` containers (as
    RFC-0015's spike ran). Multicast discovery often fails on Wi-Fi. Likely the first thing to
-   break on a real Burger (the advisor's judgement; not verified here). Decided (the operator
+   break on a real Burger (the advisor's evaluation; not verified here). Decided (the operator
    confirmed, 2026-11-23): step 10 sets `ROS_AUTOMATIC_DISCOVERY_RANGE`
    and `ROS_STATIC_PEERS` instead of relying on multicast.
 7. **Placement as a per-robot setting costs more than one placement.** The operator asked for
@@ -2106,8 +2106,8 @@ critical path.
    from Pollen's XML (RFC-0021 §3.1). The operator decided goals first, courses later
    (question 2), so the SDF writer moves to step 9, off the critical path. Until then the Burger
    runs in a stock world, and the Observatory's name conventions see no `stair*` or `lm_*`.
-9. **The judge and the truth for a wheeled body.** "Trunk height" and a fall threshold
-   (`profile.json:188`, `truth.py:29-31`) mean nothing for a Burger. The judge needs a
+9. **The evaluator and the truth for a wheeled body.** "Trunk height" and a fall threshold
+   (`profile.json:188`, `truth.py:29-31`) mean nothing for a Burger. The evaluator needs a
    kinematics-aware fall rule and a truth reader per host kind. For Gazebo the bridge cannot be
    the truth reader: it drops entity names, so the spike read the pose with `gz topic
    --json-output` (spike §20), at a visible CPU cost and with a crash after a reset (item 19);

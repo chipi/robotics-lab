@@ -54,19 +54,19 @@ term made it fail?
 ### What the replay does not show yet (inventory, 2026-12-03)
 
 The operator: "I need complete observatory solution ... we need to close all the gaps". Items 3 to 5
-above, opened up: what a run records, judges or detects that a person replaying it cannot see, or
+above, opened up: what a run records, evaluates or detects that a person replaying it cannot see, or
 cannot see at its time and place. Read from the code on main, then read again on a6d81a8 (item 5 on
 main: d1931fc records the alerts and contacts and adds `GET .../clearance`, 35ca071 and a6d81a8 are
 its reviews' fixes); the page's code did not change, so every gap below is still open.
 
-- **Contacts.** `contact.replay` puts them in the `judged` event's raw (each with its run time
+- **Contacts.** `contact.replay` puts them in the `evaluated` event's raw (each with its run time
   `t`, `truth_t`, part, obstacle, depth; the first 40 onsets and the deepest, the rest counted; no
   position), but the run store keeps an event's raw only for `anomaly` events
   (`libs/runfile/src/runfile/store.py`, `apply`), so the page never receives them.
-- **The judge's verdict, `no_verdict` and its guards.** The `judged` event reaches the page as its
-  text only; the run record's `judge_truth` is not copied by `apply` (`judge_profile` is, since
-  35ca071, and the clearance route reads it). An `invariant` event's `rule` and `why` are in its raw,
-  so they reach the page only inside its text.
+- **The evaluator's verdict, `no_verdict` and its guards.** The `evaluated` event reaches the page
+  as its text only; the run record's `evaluator_truth` is not copied by `apply` (`evaluator_profile`
+  is, since 35ca071, and the clearance route reads it). An `invariant` event's `rule` and `why` are
+  in its raw, so they reach the page only inside its text.
 - **Proximity alerts.** Recorded as anomaly events (an exit since 35ca071 confirmed after 0.5 s
   outside, so its file time can be up to about 0.55 s after its truth time); the map draws their
   pins for the whole run, with no ring of the alert's radius and no span from enter to exit.
@@ -74,9 +74,9 @@ its reviews' fixes); the page's code did not change, so every gap below is still
 - **Detector findings and the tightest point.** `observatory anomalies` and `observatory clearance`
   on the command line only.
 - **The timeline lanes.** `lanes.js` keeps error, alert and warn, so an alert's exit (info) and
-  every kind `status.js` does not map as an event kind (`invariant`, `judged`, `stalled`,
+  every kind `status.js` does not map as an event kind (`invariant`, `evaluated`, `stalled`,
   `recovery`) are left out.
-- **Recorded nowhere with a time or place.** Every broken invariant after the first (`Judge.check`
+- **Recorded nowhere with a time or place.** Every broken invariant after the first (`Evaluator.check`
   returns the run's first only; that one is now placed at its sample's time), the drop margin
   (`min_drop_m`, `lowest_trunk_m`), the truth copy's integrity (`unpaired`, `max_gap_ms`).
 
@@ -84,7 +84,7 @@ Stages, by what each shows of where a run went wrong; each ends with a page test
 
 | Stage | What the replay gains | Work | Size |
 | --- | --- | --- | --- |
-| 1 | The judge's verdict, failed list and `no_verdict` reason, the contacts listed (part, obstacle, depth), the truth guards' state | store and page | S |
+| 1 | The evaluator's verdict, failed list and `no_verdict` reason, the contacts listed (part, obstacle, depth), the truth guards' state | store and page | S |
 | 2 | Contacts and alerts on the map at their time: a marker at the truth pose, the alert's ring from enter to exit, pins that follow the playhead, a problems lane | page | M |
 | 3 | The clearance lane with the alert and radius lines, the minimum marked, the nearest obstacle named | page | M |
 | 4 | Detector findings from a route computed on request and cached (the operator's yes, 2026-12-03), drawn apart from what the runner recorded | server and page | M/L |
@@ -93,29 +93,29 @@ Stages, by what each shows of where a run went wrong; each ends with a page test
 | 7 | The navigator's own events in the lanes, from a read of what `robots/duck` emits | page | S |
 
 Choices made unless the operator says otherwise: a contact's marker at the truth pose of its tick
-until stage 6 records its own; the judge's verdict beside the navigator's, labelled apart; the ring
+until stage 6 records its own; the evaluator's verdict beside the navigator's, labelled apart; the ring
 from the alert distance the run recorded, not the profile as it is now. The deck.gl page is removed
 (the operator, 2026-12-03; [ADR-0032](../adr/ADR-0032-the-observatory-draws-with-three-js-only.md)),
 so each map stage is built once.
 
-**Stage 1, built 2026-12-03:** the runner's `judged` event carries `pass`, `failed` and
-`no_verdict` beside its text; the store keeps the `judged` and `invariant` events' records and the
-run's `judge_truth`; the Decided tab shows the judge's verdict (each failed rule apart) labelled
-apart from the navigator's, the contacts it was judged by (a click seeks to one) or why they were
-not checked, and the truth the judge had (`test_judged_pages`), live as well as reopened. A run
-recorded before it has no verdict fields (no run on disk was opened to count them): its `judged`
-row is its text, and its contacts and `judge_truth` show only if the run recorded them (item 5's
+**Stage 1, built 2026-12-03:** the runner's `evaluated` event carries `pass`, `failed` and
+`no_verdict` beside its text; the store keeps the `evaluated` and `invariant` events' records and the
+run's `evaluator_truth`; the Decided tab shows the evaluator's verdict (each failed rule apart) labelled
+apart from the navigator's, the contacts it was evaluated by (a click seeks to one) or why they were
+not checked, and the truth the evaluator had (`test_evaluated_pages`), live as well as reopened. A run
+recorded before it has no verdict fields (no run on disk was opened to count them): its `evaluated`
+row is its text, and its contacts and `evaluator_truth` show only if the run recorded them (item 5's
 runs record the contacts). A no-verdict run still lists the rules it broke, headed as not a FAIL.
-Not done here: the judge's events in the timeline lanes (stage 7), a contact on the map (stage 2).
+Not done here: the evaluator's events in the timeline lanes (stage 7), a contact on the map (stage 2).
 
 **Stage 6, built 2026-12-03** ([ADR-0033](../adr/ADR-0033-what-a-run-records-of-where-it-went-wrong.md)):
 a run on the simulator's touches writes each touching episode as a `contact` event, at its enter and
 its exit, with the trunk's truth position and, from a body server with the v2 patch, the contact
-point of its first and deepest touch. The judge writes every rule's breach at its onset (`first`
+point of its first and deepest touch. The evaluator writes every rule's breach at its onset (`first`
 marks the run's first), and a fall or bounds breach breaks the goal even after another rule broke.
-The `judged` event adds `min_drop` and `lowest_trunk` with the sample that set each, the run's `end`
-the truth copy's integrity (`truth_copy`), and the judged contacts carry their point. Tests:
-`test_run_records`, `test_store_judged`, `test_judged_pages` (live and reopened alike),
+The `evaluated` event adds `min_drop` and `lowest_trunk` with the sample that set each, the run's `end`
+the truth copy's integrity (`truth_copy`), and the evaluated contacts carry their point. Tests:
+`test_run_records`, `test_store_evaluated`, `test_evaluated_pages` (live and reopened alike),
 `test_touches`, `test_contacts` and `test_host_setup_touches`, each with must-fail cases and
 mutants. Not done here: the operator's Pollen checkout still has the v1 patch until
 `scripts/host-setup` runs with the operator's go, so until then runs record no contact point; the
@@ -135,8 +135,8 @@ reopened.
 
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
-the store's `apply`, the runner's challenge loop, `Judge.check`, `contact.replay` and the page's lanes
-and status maps; it did not open the page.
+the store's `apply`, the runner's challenge loop, `Evaluator.check`, `contact.replay` and the page's
+lanes and status maps; it did not open the page.
 
 ### The order (operator, 2026-12-03)
 

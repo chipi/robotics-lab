@@ -70,7 +70,7 @@ def main() -> None:
     host = simhost.load(args.host)
     x0, x1, y0, y1 = scenefile.load(args.scene).bounds    # outside the scene's bounds is a fall
     prof = geometry.profile()
-    footprint, fallen_z, reached = prof.footprint.radius_m, prof.judge.fall_z_m, prof.judge.reached_m
+    footprint, fallen_z, reached = prof.footprint.radius_m, prof.evaluator.fall_z_m, prof.evaluator.reached_m
     args.goals_file = args.goals_file or geometry.goals_path()
     layout = json.loads(geometry.layout_path().read_text())
     obs = obstacles(layout)

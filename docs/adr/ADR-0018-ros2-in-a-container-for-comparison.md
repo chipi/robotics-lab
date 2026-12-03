@@ -32,7 +32,7 @@ learning tool; nothing of ours depends on it; decision 4's triggers still govern
 
 Positive:
 
-- The comparison is measured, not argued: the same judge, scoreboard and run records for both.
+- The comparison is measured, not argued: the same evaluator, scoreboard and run records for both.
 - The bridge is the thin ROS join ADR-0001 promised, built early, and a candidate ROS 2 driver for
   Mission Control (RFC-0014).
 

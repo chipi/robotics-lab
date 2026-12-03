@@ -34,7 +34,7 @@ from duck_lab.plugins.tof8x8 import Tof8x8, rotate
 
 OBS_DIM, ACTION_DIM = 1343, 3
 HISTORY, ZONES = 10, 64
-MIN_RANGE_M, MAX_RANGE_M = 0.12, 4.0       # a return outside it is invalid, judged on the optical-axis depth (microduck-nav observations.py)
+MIN_RANGE_M, MAX_RANGE_M = 0.12, 4.0       # a return outside it is invalid, evaluated on the optical-axis depth (microduck-nav observations.py)
 EMPTY_AGE_S = 1.0                          # a tick with no frame: empty, aged 1 s, as at a training reset
 MODEL_STEP_S = 0.02                        # the 50 Hz model's control step (decimation 4 of 5 ms) and policy step: the history's spacing
 RATES = {50: (0.02, 0.12), 10: (0.1, 0.0)}   # --model-rate: Hz -> (policy step s, lateral limit m/s): M2a Mjlab-Nav-MicroDuck, M2b Mjlab-Nav-Deploy-MicroDuck
@@ -130,7 +130,7 @@ def declaration(path: Path, metadata: dict, sha256: str) -> dict:
 
 def check_model(profile, sha256: str, declared: dict, path: Path) -> None:
     """The model is this robot's and this layer's, and the one the profile names when it names one (ADR-0028 decisions 2 and 3). A profile
-    that names `rules@1` takes a candidate: the simulator runs it to be judged, and its sha256 goes in the run's record."""
+    that names `rules@1` takes a candidate: the simulator runs it to be evaluated, and its sha256 goes in the run's record."""
     robot = profile.data.get("id")
     if declared["robot"] != robot or declared["layer"] != LAYER:
         raise ValueError(f"{path}: the model declares robot {declared['robot']!r} and layer {declared['layer']!r} ({declared['source']}); "
@@ -225,7 +225,7 @@ def _tick(frame: dict, valid: set, axial: np.ndarray, floor=None) -> np.ndarray:
     status = np.asarray(frame["status"]).reshape(-1)
     if status.shape != (ZONES,):
         raise ValueError(f"frame status: {ZONES} numbers expected, got {status.shape[0]}")
-    metres = (mm / 1000.0 * axial).astype(np.float32).astype(float)       # training judges its bounds in float32: 4.0 m must stay 4.0 m
+    metres = (mm / 1000.0 * axial).astype(np.float32).astype(float)       # training evaluates its bounds in float32: 4.0 m must stay 4.0 m
     ok = np.isin(status, list(valid)) & (metres >= MIN_RANGE_M) & (metres <= MAX_RANGE_M)
     if floor is not None:
         ok &= ~far_floor(metres, floor(frame))

@@ -1,11 +1,11 @@
-"""Judged by the simulator's truth (ADR-0015): invariants on every truth sample, then whether the outcome was the right one.
+"""Evaluated by the simulator's truth (ADR-0015): invariants on every truth sample, then whether the outcome was the right one.
 
 The footprint geometry and thresholds are the phase 1 evaluation's (labrunner.geometry), so a challenge and the
 apartment are scored the same way.
 
 Contact and proximity (ADR-0029): the trunk's centre within the profile's footprint.alert_m (else footprint.radius_m) of an
-obstacle's outline is a proximity alert, recorded and failing nothing, when the run's contact is judged by MuJoCo's collision on the
-recorded pose (`contact_by` "mujoco", labrunner.contact); where nothing can judge it so (`contact_by` "circle": the NXT, a real robot,
+obstacle's outline is a proximity alert, recorded and failing nothing, when the run's contact is evaluated by MuJoCo's collision on the
+recorded pose (`contact_by` "mujoco", labrunner.contact); where nothing can evaluate it so (`contact_by` "circle": the NXT, a real robot,
 the phase 1 evaluation) the circle of footprint.radius_m is the contact, as before: the alert's distance is never the contact's.
 
 Each entry into and exit from the alert ring is also handed to `on_alert` as an anomaly record (source `harness`, detector
@@ -24,19 +24,19 @@ from labrunner.geometry import footprint_distance, obstacles
 BROKEN_MAX = 50          # the rule onsets a run records as events (ADR-0033); the rest are counted
 
 
-class Judge:
+class Evaluator:
     def __init__(self, scene: Scene, profile=None, contact_by: str = "circle"):
-        """`profile`: the robot's profile it judges by (its footprint, fall height, margins, reach), else labrunner.geometry's.
-        `contact_by`: "circle", the footprint circle is a contact; "mujoco", it is a proximity alert and the contact is judged
+        """`profile`: the robot's profile it evaluates by (its footprint, fall height, margins, reach), else labrunner.geometry's.
+        `contact_by`: "circle", the footprint circle is a contact; "mujoco", it is a proximity alert and the contact is evaluated
         after the run (labrunner.contact)."""
         if contact_by not in ("circle", "mujoco"):
             raise ValueError(f"contact_by {contact_by!r}: circle or mujoco")
         self.contact_by = contact_by
         p = profile if profile is not None else geometry.profile()
-        self.footprint, self.fallen_z, self.reached = p.footprint.radius_m, p.judge.fall_z_m, p.judge.reached_m
+        self.footprint, self.fallen_z, self.reached = p.footprint.radius_m, p.evaluator.fall_z_m, p.evaluator.reached_m
         self.alert_m = p.get("footprint.alert_m", self.footprint)      # the standing circle is the contact's; the alert may reach farther (the walking reach)
-        self.drop_margin = p.judge.drop_margin_m      # the trunk centre's nearest distance to a drop's outline (ADR-0015, the operator's)
-        self.bounds_margin = p.judge.bounds_margin_m
+        self.drop_margin = p.evaluator.drop_margin_m      # the trunk centre's nearest distance to a drop's outline (ADR-0015, the operator's)
+        self.bounds_margin = p.evaluator.bounds_margin_m
         self.scene = scene
         lay = layout(scene)
         self.obs = obstacles(lay, overhead_clear_m=p.footprint.overhead_clear_m)
@@ -162,7 +162,7 @@ class Judge:
 
     def verdict(self, out: dict, truth_end: tuple) -> dict:
         """PASS when no invariant broke and the outcome is the right one: `reach` — the navigator said reached and truth is
-        within the profile's `judge.reached_m` of the goal; `refuse` — it refused, with its reason (a stall or a timeout is not a refusal)."""
+        within the profile's `evaluator.reached_m` of the goal; `refuse` — it refused, with its reason (a stall or a timeout is not a refusal)."""
         err = math.dist(truth_end[:2], self.scene.goal)
         if self.scene.right == "reach":
             right = out.get("status") == "reached" and err <= self.reached

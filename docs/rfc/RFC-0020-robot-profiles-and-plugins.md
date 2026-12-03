@@ -10,7 +10,7 @@ inspect all of these", and the goal: "robot platform where we can load any robot
 and validator are `libs/runfile/src/runfile/profile.py` (Mission Control's `robotfile.py`
 re-exports them), the duck's profile is `robots/duck/profile.json` (variants `sim` and `real`),
 and `robots/duck/tests/test_profile.py` compares every one of its numbers with the constant it
-replaces. Step 2 built: the navigator, the judge and the world model read the footprint,
+replaces. Step 2 built: the navigator, the evaluator and the world model read the footprint,
 locomotion, error budget, localisation gate and look numbers from the profile
 (`Navigator.configure`). Step 3 built: the four interfaces
 (`robots/duck/src/duck_lab/plugins/interfaces.py`) and the duck's plugins behind them
@@ -55,12 +55,12 @@ walk does not start turning below about 1.1 rad/s; pivot rules built around an 8
 rings, stop distances, the stuck rule and the jump gate tuned on its errors; "stop to map" and a
 survey in four 90° turns because mapd maps only at stops and the sensor sees 45°.
 
-A tracked LEGO robot would be kicked into spinning at 1.2 rad/s, refused pivots it can do, judged
+A tracked LEGO robot would be kicked into spinning at 1.2 rad/s, refused pivots it can do, evaluated
 "fallen" by a trunk height it does not have, and could not start the navigator at all.
 
 Mission Control and the Observatory are mostly generic already (robot files and adapters; robot
 descriptions, the run format). The work is in the navigator, the world model's few robot facts,
-the judge, and the views.
+the evaluator, and the views.
 
 ## 2. The principle
 
@@ -94,7 +94,7 @@ guardrails, rates: RFC-0014, VDA 5050 names in `factsheet`), and `duck/calibrati
 | `looking` | with a head (its joints, its walking pose) or by turning the body | `HEAD_WALK_CMD`, `run.py` |
 | `localisation` | the source (`mapd`, odometry and own map), maps only at stops or not, its known error (odometry scale by speed), the jump gate's thresholds | `sim.json`, `frames.py`, `run.py` |
 | `error_budget` | following error, belief p95, pivot drift, corner cutting: the margins and rings are derived from it (RFC-0008 §4) | `grid.py`, `run.py` |
-| `judge` | what a fall is for this body (trunk height, tilt), what a contact is (the footprint), reach tolerance | `evaluate.py`, `guardrails.py` |
+| `evaluator` | what a fall is for this body (trunk height, tilt), what a contact is (the footprint), reach tolerance | `evaluate.py`, `guardrails.py` |
 | `anomalies` | the thresholds of the robot-tagged anomalies that are the robot's (RFC-0019): the head's walking pose and how far off it counts, how long its streams may be silent, the sensor's clear distance, the map's explaining distance | measured on the recordings (PHASE3-PREP B1 results) |
 | `capabilities`, `guardrails`, `rates`, `control`, `adapter` | as today | the robot file |
 
@@ -132,7 +132,7 @@ run adapter and Mission Control's robot adapter are the same kind of named plugi
 - **Mission Control:** a robot's card opens its profile and capabilities; a goal refused because a
   capability is missing says which; a profile that does not validate is shown with the field and why.
 - **The challenge course** draws heights and widths from the robot's profile (RFC-0008 §3: "under
-  the robot's measured step height"), and the judge uses its `judge` block.
+  the robot's measured step height"), and the evaluator uses its `evaluator` block.
 
 ## 6. Build, in steps
 
@@ -142,7 +142,7 @@ commands, tick for tick, where the run is deterministic).
 
 1. The profile format and its validator; the duck's profile from today's three pieces; loaded beside
    the old files, which stay.
-2. Numbers out of code: footprint, locomotion, error budget, the judge's, the world model's (walk-over
+2. Numbers out of code: footprint, locomotion, error budget, the evaluator's, the world model's (walk-over
    height, overhead clearance, approach distance), read from the profile. Behaviour unchanged.
 3. The four interfaces, with the duck's plugins as today's code behind them.
 4. The views (§5).

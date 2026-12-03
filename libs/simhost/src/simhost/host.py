@@ -8,7 +8,7 @@ default in the navigator. One JSON file per machine, written once (`simhost init
 `state` is duck-sim's own folder: the robot's sockets are `<robot>.sock`, `<robot>-tof.sock`, `<robot>-map.sock`,
 the gate's `<robot>-gate.sock` and the camera's `<robot>-camera.sock` there, unless `sockets` names one (keys robot, depth,
 map, gate, camera; the camera is served by the runner, RFC-0021 step 6). `truth_port` is the
-body server's (the judge's only); null on a host with no truth (the real duck behind its forwarded sockets).
+body server's (the evaluator's only); null on a host with no truth (the real duck behind its forwarded sockets).
 
 The host file above is the duck's (`pollen-duck-sim`). Its `kind` picks the reader (kinds.KINDS); the other kind,
 `nxt-kinematic-sim` (nxt-web --sim, no Pollen keys), is read into an NxtHost (docs/wip/NXT-D0.md):

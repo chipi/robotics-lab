@@ -26,11 +26,11 @@ def check(name, cond, detail=""):
 
 tmp = Path(tempfile.mkdtemp(prefix="navapi-notruth-"))
 atexit.register(shutil.rmtree, tmp, True)
-profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-           "judge": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
+           "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3},
            "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
@@ -183,8 +183,8 @@ try:
     if g is not None:
         g._sample(types.SimpleNamespace(wall_ns=1, pose=(0, 0, 0), z=0.3, quat=(1, 0, 0, 0), sim_time=None))
     check("with truth: nothing is not enforced, the truth guard has the goal's guardrails", g is not None and getattr(g, "not_enforced", None) == [], g and getattr(g, "not_enforced", None))
-    check("must fail: with truth the official run records judge_truth available, nothing unenforced",
-          g is not None and made["copy"][-1].run.get("judge_truth") == {"available": True, "reason": None, "unenforced": []},
+    check("must fail: with truth the official run records evaluator_truth available, nothing unenforced",
+          g is not None and made["copy"][-1].run.get("evaluator_truth") == {"available": True, "reason": None, "unenforced": []},
           made["copy"][-1].run)
     check("a goal run's official record carries the build identity, and its summary (runner.json) too",
           g is not None and made["copy"][-1].run.get("build", {}).get("id", "").startswith("brain@") and g.summary()["build"] == g.build, made["copy"][-1].run)
@@ -224,8 +224,8 @@ try:
         check("without truth a goal finishes and its runner.json has no truth checked or sampled",
               s["truth_checked"] == [] and s["truth_samples"] == 0, s)
         check("must fail: without truth runner.json says truth is not available, and why",
-              (s.get("judge_truth") or {}).get("available") is False and "reads no truth" in ((s.get("judge_truth") or {}).get("reason") or ""),
-              s.get("judge_truth"))
+              (s.get("evaluator_truth") or {}).get("available") is False and "reads no truth" in ((s.get("evaluator_truth") or {}).get("reason") or ""),
+              s.get("evaluator_truth"))
         check("without truth the copy is told nothing of a truth ending: every tick stays unpaired", g.copy.ended == [], g.copy.ended)
         check("must fail: the goal's record lists the truth guardrails it asked for and no one enforced, and only those",
               s.get("not_enforced") == ["contact"], s.get("not_enforced"))
@@ -236,8 +236,8 @@ try:
     sent = [p for m, p in made["api"] if m == "goal.start"][-1]
     check("must fail: without truth goal.start tells the navigator which truth guardrails no one checks (contract 1.2)",
           sent.get("not_enforced") == ["fall", "no_go_area", "drop_clearance", "contact"], sent)
-    check("must fail: without truth the official run records judge_truth: not available, the unenforced listed",
-          made["copy"][-1].run.get("judge_truth") == {"available": False, "reason": f"the host reads no truth ({tmp / 'host.json'})",
+    check("must fail: without truth the official run records evaluator_truth: not available, the unenforced listed",
+          made["copy"][-1].run.get("evaluator_truth") == {"available": False, "reason": f"the host reads no truth ({tmp / 'host.json'})",
                                                       "unenforced": ["fall", "no_go_area", "drop_clearance", "contact"]},
           made["copy"][-1].run)
     goal(r, [{"name": "stuck"}])
@@ -262,7 +262,7 @@ try:
             r.close()
         what = ("with" if truth else "without") + " truth, " + (f"the installation names {installed}" if installed else "none named")
         check(f"must fail: {what}: the navigator is given --variant {want}", handed == want, handed or err)
-        check(f"must fail: {what}: the referee reads variant {want}", variants == [want], variants)
+        check(f"must fail: {what}: the evaluator reads variant {want}", variants == [want], variants)
 finally:
     robots.read_profile = real_read
     robots.get, navapi.subprocess.Popen, navapi.NavRunner.api, navapi.NavRunner._connect = real_get, real_popen, real_api, real_connect

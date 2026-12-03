@@ -27,7 +27,7 @@ to the operator's own observability stack instead of piling up in ours.
 ## 2. The journeys
 
 Each journey is the operator's, in their words where they gave them; each names what they must be
-able to do and what good looks like. The surfaces and decisions below are judged against these.
+able to do and what good looks like. The surfaces and decisions below are evaluated against these.
 
 **J1. Get a robot ready** ("I'm in the robot configuring, things are working"). Open the robot;
 see that every part is up (its subsystems: for the simulated duck robotd, tofd, configd, mapd and
@@ -267,7 +267,7 @@ review"). The build, adjusted:
 (phase 5 step 1, parts 1 to 10), and the second review was answered with the operator's
 decisions, each built: robots registered by a file the installation names (Mission Control and
 the runner have no robot's package installed); the checksum over the profile as stored; the
-referee judging by the version the navigator runs; whole-number state streams, refused by the
+evaluator evaluating by the version the navigator runs; whole-number state streams, refused by the
 gate otherwise; the navigator never reading the installation; one source for the gate's socket;
 the forget rule counting only sight lines mapd has mapped (K45). What each is and how it was
 proven is in [the design](../wip/PHASE5-STEP1-DESIGN.md); what is still open is in

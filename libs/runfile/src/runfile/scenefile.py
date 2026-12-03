@@ -1,7 +1,7 @@
 """A scene's description (phase 5 item 2, the operator's decision of 2026-11-22): what the world is, not a robot's or a machine's,
 so it is versioned in the repository at scenes/<id>/scene.json. The Observatory's scene shape (`id`, `name`, `kind`, `frame`,
-`bounds`, `boxes`, `hazards`) plus `rooms`. The runner's judge, guard and scores read it for the scene they run; the Observatory's
-data folder holds a copy (`observatory scene <id>`). A run records `describe()` beside `judge_profile`, so the referee's map is as
+`bounds`, `boxes`, `hazards`) plus `rooms`. The runner's evaluator, guard and scores read it for the scene they run; the Observatory's
+data folder holds a copy (`observatory scene <id>`). A run records `describe()` beside `evaluator_profile`, so the evaluator's map is as
 traceable as its limits, and `changed_since` says when the file has changed after the run.
 
     sc = scenefile.load("apartment")       # SceneError when there is none, or it is not a scene
@@ -68,7 +68,7 @@ class Scene:
         return area
 
     def drop_geoms(self) -> list:
-        """The drops as box geoms (the simulator layout's shape, no height): what the guard and the judge measure distance to."""
+        """The drops as box geoms (the simulator layout's shape, no height): what the guard and the evaluator measure distance to."""
         return [{"name": d["name"], "type": "box", "pos": [(d["x0"] + d["x1"]) / 2, (d["y0"] + d["y1"]) / 2, 0.0],
                  "size": [(d["x1"] - d["x0"]) / 2, (d["y1"] - d["y0"]) / 2, 0.0], "yaw": d.get("yaw", 0.0)} for d in self.drops]
 
@@ -151,7 +151,7 @@ def load(scene_id: str, root: Path = REPOSITORY) -> Scene:
 
 
 def describe(path: Path) -> dict:
-    """Which scene file a run was judged by: {id, path, checksum}. Any scene file, a challenge's too (it has no rooms: not checked)."""
+    """Which scene file a run was evaluated by: {id, path, checksum}. Any scene file, a challenge's too (it has no rooms: not checked)."""
     raw = json.loads(Path(path).read_text())
     return {"id": raw.get("id"), "path": str(path), "checksum": checksum(raw)}
 

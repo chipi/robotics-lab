@@ -89,7 +89,7 @@ What changes, and why:
    (the design's "else the repository's file" would run version 1 while the run claimed otherwise).
    With no entry at all, the robot's own file (its registration's `profile`), which the runner now
    hands its navigator as `--profile` too, so the run records `source: given` and the navigator and
-   the referee read one file (phase 5, "Before step 6", part 4).
+   the evaluator read one file (phase 5, "Before step 6", part 4).
 3. **The run carries the whole merged profile** (about 12 KB), with `version`, `checksum` and
    `source`: the replay and the Observatory's "the robot as it was" read the run, not today's file.
 4. **The checksum is the identity across machines; the version number is a local label.** Import
@@ -189,7 +189,7 @@ Not built or not covered yet:
 
 ## The second review (the advisor, 2026-11-22) and the operator's decisions
 
-The second review (read-only) found the cause of K45 (above), the referee judging with the
+The second review (read-only) found the cause of K45 (above), the evaluator evaluating with the
 repository's profile while the navigator runs the store's version, the checksum taken after
 migration, and smaller debts. It also listed decisions not written down. The operator decided,
 2026-11-22:
@@ -213,18 +213,18 @@ migration, and smaller debts. It also listed decisions not written down. The ope
   beside it, and a diff whose only changes are notes says so. *Built:* `runfile.profile.canonical`
   validates and then hashes the profile as stored (a mutant hashing the migrated form is killed
   in `test_profile_schema`); `profile_version` is beside the checksum in an export, in a run's
-  `judge_profile` and in the navigator's profile meta; the diff answers `notes_changed` and
+  `evaluator_profile` and in the navigator's profile meta; the diff answers `notes_changed` and
   `only_notes` (`test_profile_api`).
 - **(d) "Mission Control is the store's one writer" stays a convention for now** (no lock).
-- **(e) Kept simple: the referee reads the same profile version the navigator runs**, the one the
-  run records. One source. A saved version can therefore move the judge's numbers; the run says
+- **(e) Kept simple: the evaluator reads the same profile version the navigator runs**, the one the
+  run records. One source. A saved version can therefore move the evaluator's numbers; the run says
   which version that was. *Built:* a course's runner (`labrunner.remote`) resolves the version once
-  (`labrunner.robots.profile_file`), judges by it (`labrunner.geometry`) and hands the navigator
+  (`labrunner.robots.profile_file`), evaluates by it (`labrunner.geometry`) and hands the navigator
   that file, not the store's folder. `lab-nav-server` reads it again at each `goal.start`
-  (`registry.profile_file`) and its truth guard judges by that goal's footprint and fall height.
-  The official run records `judge_profile` {path, checksum, version}; `runner.json` records it
+  (`registry.profile_file`) and its truth guard evaluates by that goal's footprint and fall height.
+  The official run records `evaluator_profile` {path, checksum, version}; `runner.json` records it
   beside the navigator's own answer. If the navigator answers another checksum (a version chosen
-  between the two reads), the goal is cancelled and the caller is told; it is never judged by
+  between the two reads), the goal is cancelled and the caller is told; it is never evaluated by
   other numbers than it ran (`test_profile_source`, four mutants killed).
 - **(h) The state stream's rate:** `rates.state_hz` stays the rate a client reads the robot at.
   The stream a client subscribes to is the integer `ceil(state_hz)`, at most `max_state_hz`. The

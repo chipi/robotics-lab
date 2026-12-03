@@ -5,7 +5,7 @@
     GET /api/v1/scenes/{id}                           a scene
     GET /api/v1/runs?robot=&scene=&status=            the runs, newest first (from the index)
     GET /api/v1/runs/{robot}/{scene}/{run}            the run (run.json's shape, with status and seq, and scene_changed: the
-                                                      scene file differs from the one the run was judged in; null: not known)
+                                                      scene file differs from the one the run was evaluated in; null: not known)
         .../frames?from=&to=                          drawing data for a time window, with only the plans and maps its
                                                       ticks refer to, keyed by index
         .../signals?from=&to=                         a robot's named values over a time window, columnar (ADR-0013)
@@ -189,9 +189,9 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
     tick with a truth (observatory.clearance.series), the ring the run alerted at (`alert_m`) and the robot's radius (`radius_m`), and
     where each was read (`source`). The truth is the one `observatory clearance` reads: OBSERVATORY_LAYOUT, else the run's own challenge
     scene file when it is the run's (anomalies.scene_layout). The ring is the one its proximity_alert events name (the runner records the
-    one it judged by), else the profile the run was judged by (`judge_profile`: its file, read only if its checksum is still the
+    one it evaluated by), else the profile the run was evaluated by (`evaluator_profile`: its file, read only if its checksum is still the
     recorded one; a stored version never changes), else the robot's profile file as it is now, which may be newer than the run's; the
-    radius is the run record's (`robot.radius`, what the detectors use), else the judged-by profile's, else the file's as it is now. Without a layout, or a tick with a truth: {"available": false, "why"}."""
+    radius is the run record's (`robot.radius`, what the detectors use), else the evaluated-by profile's, else the file's as it is now. Without a layout, or a tick with a truth: {"available": false, "why"}."""
     from observatory import anomalies, clearance
 
     paths = [p for p in (env.get("LAYOUT") or "").split(os.pathsep) if p]
@@ -211,7 +211,7 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
     name = keys.split_key(run["key"])[0]
 
     def footprint(path, variant=None):
-        """(the file's raw profile, its footprint in `variant`, as the runner judged a challenge run: robots.profile("sim")); a path
+        """(the file's raw profile, its footprint in `variant`, as the runner evaluated a challenge run: robots.profile("sim")); a path
         that is not a plain file under 1 MB (a run record names it; a FIFO or a device would hold the request) is (None, {})."""
         try:
             p = Path(path)
@@ -223,14 +223,14 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
             return None, {}
         return raw, fp if isinstance(fp, dict) else {}
 
-    judged = run.get("judge_profile") if isinstance(run.get("judge_profile"), dict) else {}
-    raw, jfp = footprint(judged["path"], "sim") if judged.get("path") else (None, {})
+    evaluated = run.get("evaluator_profile") if isinstance(run.get("evaluator_profile"), dict) else {}
+    raw, jfp = footprint(evaluated["path"], "sim") if evaluated.get("path") else (None, {})
     try:
-        same = raw is not None and bool(judged.get("checksum")) and profile_checksum(raw) == judged["checksum"]
+        same = raw is not None and bool(evaluated.get("checksum")) and profile_checksum(raw) == evaluated["checksum"]
     except (ValueError, KeyError, TypeError):   # not a valid profile (runfile.profile.FormatError): never a 500 for a file's content
         same = False
     jfp = jfp if same else {}
-    jname = f"the run's judge_profile ({judged.get('path')}, version {judged.get('version')})"
+    jname = f"the run's evaluator_profile ({evaluated.get('path')}, version {evaluated.get('version')})"
     fp = footprint(robots.ROOT / name / "profile.json")[1]
     named = next(((e["anomaly"].get("values") or {}).get("alert_m") for e in run["events"]
                   if (e.get("anomaly") or {}).get("anomaly") == "proximity_alert"), None)
@@ -589,7 +589,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         cat, f = self.catalog, ld.data.frames
         run, n, seq = self._snapshot(ld)
         if what == "":
-            changed = scenefile.changed_since(run.get("judge_scene"), cat.data / "scenes" / run["scene"] / "scene.json")
+            changed = scenefile.changed_since(run.get("evaluator_scene"), cat.data / "scenes" / run["scene"] / "scene.json")
             return self._json(dict(run, status=cat.status(ld), seq=seq, scene_changed=changed))
         if what == "frames":
             t_from, t_to = number(q, "from"), number(q, "to")

@@ -81,7 +81,7 @@ try:
     check("the run is of the apartment, in the scene's folder, and finished", run["scene"] == "apartment" and run_dir.parts[-3:-1] == ("nxt", "apartment")
           and sorted(p.name for p in run_dir.iterdir()) == ["run.mcap"], run["scene"])
     raw = APARTMENT.read_bytes()
-    js = run.get("judge_scene") or {}
+    js = run.get("evaluator_scene") or {}
     check("it records which scene file it was in: the id, the file's sha256 (D2's), and runfile's checksum and path",
           js.get("id") == "apartment" and js.get("sha256") == hashlib.sha256(raw).hexdigest() and js.get("checksum") == scenefile.describe(APARTMENT)["checksum"]
           and js.get("path") == str(APARTMENT.resolve()), js)

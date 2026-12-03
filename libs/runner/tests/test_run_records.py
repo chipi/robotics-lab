@@ -1,6 +1,6 @@
 """What a run records of where it went wrong (ADR-0033): each rule's breach at its onset, a stop rule breaking the goal once, the drop
 margin and the lowest trunk with the sample that set each, each touching episode as a `contact` event (enter and exit), and the
-`judged` event's new fields. The challenge loop is not run: its parts are, with a fake navigator and a fake truth copy."""
+`evaluated` event's new fields. The challenge loop is not run: its parts are, with a fake navigator and a fake truth copy."""
 
 import json
 import sys
@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from labrunner import challenge, contact
-from labrunner.judge import BROKEN_MAX, Judge
+from labrunner.evaluator import BROKEN_MAX, Evaluator
 from labrunner.remote import Remote
 from labrunner.scene import Scene, slab, wall
 from runfile.profile import load_profile
@@ -23,11 +23,11 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="records-"))
-rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",       # test_contact.py's
+rover = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",       # test_contact.py's
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                        "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-         "judge": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
+         "evaluator": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
          "locomotion": {"cruise_mps": 0.3}, "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 (tmp / "rover.json").write_text(json.dumps(rover))
 prof = load_profile(tmp / "rover.json", "sim")
@@ -36,15 +36,15 @@ room = Scene("r", "r", [wall("w", -1.5, -1.0, -1.5, 1.0)],
              [slab("floor", -2.0, 1.0, -2.0, 2.0), slab("floor_pit", 1.0, 2.0, -2.0, 2.0, top=-0.3)], (0.0, 0.0), "reach", 30.0)
 
 
-def judge():
-    j = Judge(room, profile=prof, contact_by="mujoco")
+def evaluator():
+    j = Evaluator(room, profile=prof, contact_by="mujoco")
     said = []
     j.on_broken = said.append
     return j, said
 
 
 # --- every rule on its own, the first is the run's
-j, said = judge()
+j, said = evaluator()
 first = j.check(1.0, (0.95, 0.0, 0.0), 0.1)        # 0.05 m from the pit's edge and below the fall height: two rules on one sample
 check("two rules on one sample are two onsets", [b["rule"] for b in said] == ["fall", "drop_margin"], said)
 check("... the chain's first is the run's first (`first`, `broken`, what check returns)",
@@ -63,7 +63,7 @@ check("after ONSET_GAP_S clear it is a new onset, not the run's first", [b["rule
       and said[-1]["t"] == 2.6 and len(said) == 3, said)
 check("check still returns only the run's first breach", j.check(3.0, (0.95, 0.0, 0.0), 0.1) is None and j.broken["t"] == 1.0, j.broken)
 
-j, said = judge()
+j, said = evaluator()
 j.check(1.0, (0.95, 0.0, 0.0), 0.4)
 j.check(2.0, (0.0, 0.0, 0.0), 0.1)
 check("a fall after a drop margin breach is said, the breach first", [(b["rule"], b["first"]) for b in said] == [("drop_margin", True), ("fall", False)],
@@ -72,7 +72,7 @@ check("... and the verdict's failed is the breach only", len(j.broken_failures()
       j.broken_failures())
 
 # --- the cap
-j, said = judge()
+j, said = evaluator()
 for i in range(BROKEN_MAX + 3):
     t = i * 2.0
     j.check(t, (0.95, 0.0, 0.0), 0.4)
@@ -81,13 +81,13 @@ for i in range(BROKEN_MAX + 3):
 check(f"every onset is handed on, the first {BROKEN_MAX} kept, the rest counted", len(said) == BROKEN_MAX + 3
       and sum(b["kept"] for b in said) == BROKEN_MAX and not any(b["kept"] for b in said[BROKEN_MAX:]) and j.broken_omitted == 3
       and j.stats()["invariant_events_omitted"] == 3, (len(said), j.broken_omitted))
-j = Judge(room, profile=prof, contact_by="mujoco")
+j = Evaluator(room, profile=prof, contact_by="mujoco")
 for i in range(BROKEN_MAX + 3):
     j.check(i * 2.0, (0.95, 0.0, 0.0), 0.4)
-check("a judge with no on_broken records nothing, so counts nothing left out", j.stats()["invariant_events_omitted"] == 0, j.stats())
+check("an evaluator with no on_broken records nothing, so counts nothing left out", j.stats()["invariant_events_omitted"] == 0, j.stats())
 
 # --- the drop margin and the lowest trunk with their sample
-j, _ = judge()
+j, _ = evaluator()
 j.check(1.0, (0.0, 0.0, 0.0), 0.40)
 j.check(2.0, (0.7, 0.5, 0.0), 0.35)
 j.check(3.0, (0.2, -0.5, 0.0), 0.38)
@@ -180,7 +180,7 @@ check("past the cap, an episode is counted, not written (enter or exit)", sum(r[
 check("the cap is 200 a run", contact.EPISODES_MAX == 200)
 
 
-# --- the judged list's contacts carry their point (ADR-0033): the simulator's first and deepest, the checker's own
+# --- the evaluated list's contacts carry their point (ADR-0033): the simulator's first and deepest, the checker's own
 verdict = {"pass": True, "failed": [], "contact": {"checked": True, "by": "simulator"}}
 listed = []
 contact.from_touches(verdict, [dict(touch(1.0, depth=0.002, first_pos=[1.0, 0.1, 0.05], deep_pos=[1.0, 0.11, 0.04]), sample_t=1.0),
@@ -194,7 +194,7 @@ listed = []
 out = {"run": "x", "samples": 2, "posed": 2, "joints": "recorded", "gaps": {},      # what robots/duck/sim/contacts.py --json prints
        "contacts": [{"t": 2.0, "part": "foot", "obstacle": "w", "depth_m": 0.003, "pos": [1.0, 0.3, 0.02]}]}
 (tmp / "checker.py").write_text(f"print({json.dumps(json.dumps([out]))})")
-contact.judged(verdict, [sys.executable, str(tmp / "checker.py")], tmp, listed=listed)
+contact.evaluated(verdict, [sys.executable, str(tmp / "checker.py")], tmp, listed=listed)
 said = contact.replay({"contact": {"checked": True, "by": "mujoco"}}, listed)["contacts"]
 check("must fail: the checker's contact has its own point", [c.get("pos") for c in said] == [[1.0, 0.3, 0.02]], said)
 
@@ -221,17 +221,17 @@ t, kind, p = r.copy.added[0]
 check("a contact is an event at its run time, its record the raw with `t`", (round(t, 6), kind, p["kind"]) == (1.08, "event", "contact")
       and p["raw"]["t"] == 1.08 and p["raw"]["truth_t"] == 0.98 and p["text"].startswith("contact enter: foot touched w"), r.copy.added)
 
-# --- the judged event's new fields
+# --- the evaluated event's new fields
 verdict = {"pass": False, "failed": ["drop_margin at 1.0 s: near"], "contact": {"checked": True, "by": "simulator"},
            "min_drop": {"m": 0.05, "truth_t": 1.0, "x": 0.95, "y": 0.0}, "lowest_trunk": {"m": 0.1, "truth_t": 2.0, "x": 0.0, "y": 0.0},
            "invariant_events_omitted": 2}
 ep = contact.Episodes({"w"}, "simulator", lambda t, r: None, limit=0)
 ep.see(1.0, [touch(0.9)], (0.0, 0.0, 0.0))
-j = challenge.judged(verdict, [], lambda t: t + 0.1, ep)
-check("judged carries the drop margin and the lowest trunk with their run time",
+j = challenge.evaluated(verdict, [], lambda t: t + 0.1, ep)
+check("evaluated carries the drop margin and the lowest trunk with their run time",
       j["min_drop"] == {"m": 0.05, "truth_t": 1.0, "x": 0.95, "y": 0.0, "t": 1.1} and j["lowest_trunk"]["t"] == 2.1, j)
 check("... and what the run's events left out", j["invariant_events_omitted"] == 2 and j["contact_events_omitted"] == 1, j)
-j0 = challenge.judged({"pass": True, "failed": [], "contact": {"checked": True, "by": "simulator"}}, [], None)
+j0 = challenge.evaluated({"pass": True, "failed": [], "contact": {"checked": True, "by": "simulator"}}, [], None)
 check("must fail: a verdict without them adds none", not {"min_drop", "lowest_trunk", "invariant_events_omitted", "contact_events_omitted"} & set(j0), j0)
 
 print("FAILED: " + "; ".join(failures) if failures else "ALL PASS")

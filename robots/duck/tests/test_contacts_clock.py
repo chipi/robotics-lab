@@ -1,4 +1,4 @@
-"""The checker's time (robots/duck/sim/contacts.py) is the run's clock, the sampler's: the `t` of a truth row, which is what the judge's
+"""The checker's time (robots/duck/sim/contacts.py) is the run's clock, the sampler's: the `t` of a truth row, which is what the evaluator's
 `proximity.t` and the simulator's `contact.first_t` are on. A log from before rows carried `t` has none, and its origin is its first row,
 which the runner logged ~0.25 s after the sampler's start (before 2026-12-02). Rows here are three of baseline-A's ch3-s2 (the first
 row, and the two before and at the sample that took the first touch into the box), `t` put in as the runner now writes it: the touch row's

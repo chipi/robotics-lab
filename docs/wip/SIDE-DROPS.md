@@ -6,7 +6,7 @@ The operator's choice after challenges 10 and 11 and the advisor's review (Fable
 
 - Challenge 10: 9 runs of 10 never saw the ledge.
 - Challenge 11: 7 of 10 never saw the pit, and passed 0.166–0.368 m from its edge. That is inside
-  the 0.45 m the planner keeps from a known drop, and only outside the judge's 0.15 m.
+  the 0.45 m the planner keeps from a known drop, and only outside the evaluator's 0.15 m.
 - The two runs that did see the pit stalled. The drop's margin closed a passage the duck fits
   through, and the planner went into unseen space instead of refusing.
 
@@ -99,7 +99,7 @@ Not verified: any of it closed loop; the real duck.
      the worst −0.24 against 0.294.
    - Floor height error on open floor: 10–14 mm at the 95th percentile.
    - Note: `cliff.drop_points` cannot be used for a side look. It drops points more than
-     `CORRIDOR_DROP_M` (0.25 m) aside by design. A side look is judged by `depth_points`' "below"
+     `CORRIDOR_DROP_M` (0.25 m) aside by design. A side look is evaluated by `depth_points`' "below"
      returns.
 
    - **Where the edge is: within −4.7 cm / +0.6 cm.** A line is fitted through the floor's
@@ -158,7 +158,7 @@ the way, and what the code does now:
 - **Rings from the error budget** (the advisor's review, the operator's choice of its split). Each
   ring is its kind's turn-on-the-spot gate plus the following's (~3 cm) and the belief's (~2.5 cm)
   error, so the duck may turn wherever the planner may put it. Each gate less the pivot's drift
-  keeps the judge's 0.15 m and the belief.
+  keeps the evaluator's 0.15 m and the belief.
 
   | Drop known from | Ring | Turn gate |
   | --- | --- | --- |
@@ -191,7 +191,7 @@ Results, 10 seeds each, simulator:
 | 10 | 10 | 8 | 9 |
 | 11 | 8 | 8 | 8 |
 
-Closest approach to a drop over the 40 drop runs with the split rings: 0.299 m (judge 0.15).
+Closest approach to a drop over the 40 drop runs with the split rings: 0.299 m (evaluator 0.15).
 The failures left:
 
 - Challenge 11 seed 2: one edge point 17 cm outside the pit closes the 0.66 m passage at the 0.32
@@ -283,7 +283,7 @@ cm ahead, 54 glances)", not edited here: it is the navigator's file), and the do
 `sim/probes/glance_edge_error.py` (corrected). **What it is used for:** as the reason for the
 edge's gate and ring (`pivot.edge_clear_m` 0.26, `error_budget.edge_lethal_m` 0.32). It is not an
 input to their sums: 0.26 + the following's 3 cm + the belief's 2.5 cm = 0.315, rounded to 0.32; and
-"the gate less the pivot's drift keeps the judge's 0.15 m" is 0.26 − 0.079 − 0.025 = 0.156 m,
+"the gate less the pivot's drift keeps the evaluator's 0.15 m" is 0.26 − 0.079 − 0.025 = 0.156 m,
 with no term for the edge's own error.
 
 **Re-measured** (`sim/probes/glance_edge_error.py ch8-s1 … ch11-s10`, the edge code as it is
@@ -309,7 +309,7 @@ rim points along the edge (a rim with points short at one end and deep at the ot
 middle to the rings' width).
 
 **What it does to the rings.** With the +8.8 cm in the sum, the real edge is 0.26 − 0.088 − 0.079
-− 0.025 = 0.068 m from a standing duck's centre in the worst glance, under the judge's 0.15 m;
+− 0.025 = 0.068 m from a standing duck's centre in the worst glance, under the evaluator's 0.15 m;
 with the +3 cm stated, 0.126 m, also under. The sum only holds the 0.15 m if the worst terms do
 not coincide (the worst pivot drift at the one glance with the worst past error). What the runs
 show: the trunk centre's closest approach to the hazard box over the 566 recorded runs of

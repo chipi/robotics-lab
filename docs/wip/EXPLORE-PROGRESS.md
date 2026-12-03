@@ -56,9 +56,9 @@ In the bar's order — safety first, then reach, then quality:
 | b10b (+ the objects' parts fill the cost map) | `22c5917` | 3 | **5 / 6** | 2/6 | **1 (5)** / 0 | refused: no room to turn |
 | b11 (+ relocalisation, the fix gate, forgetting; 20 min, from scratch) | `e93a59a` | 5 | 2 / 5 | 1/6 | **0 / 0** | refused: no room to turn (4 runs trapped < 4 min) |
 
-Contacts in brackets: re-scored on 2026-11-18 by the judge that counts the six `lm_*` landmarks
+Contacts in brackets: re-scored on 2026-11-18 by the evaluator that counts the six `lm_*` landmarks
 (RFC-0016: the depth sensor sees them, so here they are things the duck would hit): b1 0 → 4, b5 2 →
-5, b6 0 → 3, b7 0 → 3; b2-b4 unchanged. From b8 on the judge counts them.
+5, b6 0 → 3, b7 0 → 3; b2-b4 unchanged. From b8 on the evaluator counts them.
 
 ## b1, the baseline (2026-11-17)
 
@@ -348,7 +348,7 @@ target in the corridor (r2's last pick: 5; `reachable()` not replayed).
 Worse, and not for the change's reason: all three runs ended **trapped in the office at 2.2-3.8
 min** by "no room to turn" (18 refusals), at the same spot as b6 r3 and b1 — beside `lm_office`, the
 office's landmark, a standing capsule (about 4-66 cm high) the depth sensor sees and the duck can
-walk through (`collides: false`; the judge did not count it then — it does since RFC-0016). At the
+walk through (`collides: false`; the evaluator did not count it then — it does since RFC-0016). At the
 refusals the map gave 0.05-0.10 m of room, 10-18 remembered points within 0.2 m, the sensor's
 nearest return 2-10 cm; the truth's clearance to anything that collides was 0.24-0.28 m, and the
 duck 3 cm from the capsule's surface. What decides it: the duck got 3 cm from a thing it sees — with
@@ -366,7 +366,7 @@ target takes out only the frontier within 0.15 m. Objects in b8: 14-18 of the sc
 false, error 0.05-0.14 m; rooms named right 71-95 % of the time away from doorways.
 
 **b9: every room, for the first time.** Rooms median 4, best 6; up to 2 of 6 areas within 25 %; no
-contact, no fall (the judge counting the landmarks).
+contact, no fall (the evaluator counting the landmarks).
 
 | Run | Rooms | Objects found (all real) | Rooms named right | End |
 | --- | --- | --- | --- | --- |

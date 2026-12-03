@@ -435,7 +435,7 @@ through `robots/duck/sim/patches/`, or a shim on the consumer side), not a train
 - Our consumer-side code paths beyond `tof8x8.py` (`nav/run.py`, `anomaly.py`, `side_drops.py`)
   were checked only at the cited lines; whether an added status code would trip other readers
   was not traced.
-- Cost and effort of each "cheap" rating are judgements from code size, not estimates from
+- Cost and effort of each "cheap" rating are evaluations from code size, not estimates from
   trying.
 - Edge-zone angle numbers (19.9 vs 19.69 degrees) were computed by hand from the pattern
   definitions, not measured.

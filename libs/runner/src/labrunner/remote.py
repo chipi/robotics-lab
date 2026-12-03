@@ -1,7 +1,7 @@
 """The runner's side of the payload (RFC-0021 §3, step 2): the navigator started as its own process with only the robot's
 connections (the robot's registered PAYLOAD: duck_lab.payload for the duck), driven over its contract, and its run copied
 into the official one with the truth put in (runfile.truthcopy) while it runs. The runner keeps what the payload never
-gets: the host file, the truth, the judge.
+gets: the host file, the truth, the evaluator.
 
     with Remote(host, run_out, scene_id, name, data, key, truth_log) as nav:     # nav.go_to, nav.loc.pose(), nav.record
         ...
@@ -196,15 +196,15 @@ def truth_connections(pid: int, address: tuple) -> int | None:
                and line.rsplit("->", 1)[1].rsplit(":", 1)[-1] == str(port))
 
 
-def judge_scene(scene: str, path: Path | None = None) -> dict | None:
-    """The scene file a run is judged in, as the run records it (runfile.scenefile.describe): `path`, else the repository's
+def evaluator_scene(scene: str, path: Path | None = None) -> dict | None:
+    """The scene file a run is evaluated in, as the run records it (runfile.scenefile.describe): `path`, else the repository's
     scenes/<scene>/scene.json; None when there is neither."""
     path = Path(path) if path is not None else scenefile.REPOSITORY / scene / "scene.json"
     return scenefile.describe(path) if path.exists() else None
 
 
-def judge_truth(host, unenforced=()) -> dict:
-    """What a run records about the truth it was judged by, beside judge_profile and judge_scene: whether the host had any
+def evaluator_truth(host, unenforced=()) -> dict:
+    """What a run records about the truth it was evaluated by, beside evaluator_profile and evaluator_scene: whether the host had any
     (simhost.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
     no one checked."""
     has = simhost.has_truth(host)
@@ -232,8 +232,8 @@ class Remote:
         on into (TruthCopy.next_source), else a new one; `run`: its run record's fields that are the runner's (`kind`);
         `camera`: the camera's socket the runner serves (labrunner.camera), handed to the payload as one of the robot's;
         `extra`: more of the payload's own options (a navigator's test switches); `robot`: another robot socket than the
-        host's (a gate's), spoken to as `client`; `scene_file`: the scene description the run is judged in (a challenge's, written
-        for it), else the repository's for `scene` when there is one (runfile.scenefile), recorded as judge_scene;
+        host's (a gate's), spoken to as `client`; `scene_file`: the scene description the run is evaluated in (a challenge's, written
+        for it), else the repository's for `scene` when there is one (runfile.scenefile), recorded as evaluator_scene;
         `depth_impairment`: the simulated depth sensor's impairments on, with this seed (the payload's --depth-impairment), refused for
         a variant that is not the simulator's; `local_controller`: {"name": "learned", "model": path}, handed on as --local-controller and
         --model, the same refusal; `recover_refusals`: a goal leg refused at its pose recovers and tries again (the payload's
@@ -244,15 +244,15 @@ class Remote:
             raise ValueError(f"--depth-impairment is the simulator's: the {variant!r} robot's depth frames are not impaired")
         refuse_controller_unless_sim(local_controller, variant)
         # the profile version this machine runs the robot on, resolved once before anything starts (a named one that does not exist
-        # refuses the run here): the file the referee judges by (labrunner.geometry) is the file handed to the navigator, so both
-        # read one version, and the official run records it as judge_profile; only the robot's own navigator takes --profile
+        # refuses the run here): the file the evaluator evaluates by (labrunner.geometry) is the file handed to the navigator, so both
+        # read one version, and the official run records it as evaluator_profile; only the robot's own navigator takes --profile
         profile = robots.given_profile() if payload is None else None
         self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
                                 "".join(f"-fix-{f}" for f in sorted(nav_fixes)) + ("" if clearance_m is None else f"-clearance-{clearance_m:g}"),
                                 sim_checkout=simhost.checkout(host) if variant == "sim" else None)
         self.clearance_m = clearance_m
-        run = {**(run or {}), "judge_profile": describe(robots.profile_file()), "judge_scene": judge_scene(scene, scene_file),
-               "judge_truth": judge_truth(host), "build": self.build}
+        run = {**(run or {}), "evaluator_profile": describe(robots.profile_file()), "evaluator_scene": evaluator_scene(scene, scene_file),
+               "evaluator_truth": evaluator_truth(host), "build": self.build}
         self.host, self.run_out = host, Path(run_out)
         self.dir = Path(tempfile.mkdtemp(prefix="pl-"))           # short: a unix socket path is limited to ~100 bytes
         self.sock = self.dir / "payload.sock"

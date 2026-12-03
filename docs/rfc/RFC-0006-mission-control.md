@@ -77,7 +77,7 @@ The line across the four:
 | --- | --- |
 | **Command and keep safe**: missions in words, planning, navigation, driving, deadman, STOP | Mission control (this RFC) |
 | **Show and store**: recordings, timelines, maps, camera, history search, visual run comparison | Foxglove |
-| **Judge**: is a version really better; does the simulator predict reality | eval-harness |
+| **Evaluator**: is a version really better; does the simulator predict reality | eval-harness |
 | **Govern**: what may act without asking; approvals; autonomy on evidence | flotilla |
 
 So mission control's page keeps the essentials (robots, status, drive, STOP, mission entry and
@@ -124,5 +124,5 @@ uploaded to Foxglove's cloud by default, because a home robot films inside a hom
   robot-specific in mission control, growing from the NXT web UI toward an open-source product.
 - 2026-11-14 — Operator: "it seems we are doing, in a mix of my projects, what foxglove.dev is all
   about?" Partly: Foxglove is the show-and-store slice. §3.3 draws the line (command / show /
-  judge /
+  evaluator /
   govern) and takes history, inline maps and plots out of mission control's growth path.

@@ -148,7 +148,7 @@ scale linearly, so the smoke's 0.64 s per iteration says little about the big ru
 
 ## Sim-to-real
 
-A policy trained in simulation is judged in the real world. The difference between the two is the
+A policy trained in simulation is evaluated in the real world. The difference between the two is the
 **sim-to-real gap**. Everything the simulator simplifies, the policy can exploit: a perfectly
 clean depth sensor, exactly known friction, no delay. A policy that learned in such a world fails
 on a real duck whose sensor reports garbage 3 % of the time.

@@ -1,4 +1,4 @@
-"""Poses in the plane for the judge and the course: the navigator's own `compose` and `inverse` (duck_lab.nav.frames), the
+"""Poses in the plane for the evaluator and the course: the navigator's own `compose` and `inverse` (duck_lab.nav.frames), the
 yaw wrapped, kept here so the runner imports no robot's package and a move changes no number (RFC-0022; runfile.se2
 does not wrap the yaw)."""
 

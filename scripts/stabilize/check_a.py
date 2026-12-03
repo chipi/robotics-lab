@@ -110,7 +110,7 @@ def check_a2(runs, prof) -> Result:
 
 
 def check_a3(runs, prof) -> Result:
-    res = Result("A3", "a fall (true trunk height under judge.fall_z_m) makes pass false")
+    res = Result("A3", "a fall (true trunk height under evaluator.fall_z_m) makes pass false")
     zs = []
     for r in runs:
         if not r.truth:

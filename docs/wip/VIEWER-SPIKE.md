@@ -56,7 +56,7 @@ side, how much setup each needs, and how each works on a phone.
 ## What our own viewer would take
 
 The parts a robotics viewer is made of, what exists to build each from, and how hard each is. The
-effort column is a judgement from what these parts involve, not a measurement.
+effort column is an evaluation from what these parts involve, not a measurement.
 
 | Part | What it does | Build from | Effort |
 | --- | --- | --- | --- |

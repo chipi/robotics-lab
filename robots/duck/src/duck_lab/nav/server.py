@@ -257,21 +257,21 @@ class GoalRun:
             self.nav.record(event="guardrails_robot_side", names=self.robot_side,
                             decision=decision("guardrail", "the runner has no truth: the robot's own sensors check " + ", ".join(self.robot_side),
                                               guardrails=self.robot_side))
-        left = [n for n in ROBOT_SIDE if n not in set(self.spec.get("not_enforced") or [])]      # the runner's truth judges these (E2)
+        left = [n for n in ROBOT_SIDE if n not in set(self.spec.get("not_enforced") or [])]      # the runner's truth evaluates these (E2)
         shadow = RobotSide(self.guardrails, left, cfg) if cfg else None
         shadow = shadow if shadow and shadow.names else None
         if shadow:
             self.nav.record(event="guardrails_robot_record", names=list(shadow.names),
-                            decision=decision("guardrail", "the runner's truth judges " + ", ".join(shadow.names) + "; the robot's own sensors only record what they would have done",
+                            decision=decision("guardrail", "the runner's truth evaluates " + ", ".join(shadow.names) + "; the robot's own sensors only record what they would have done",
                                               guardrails=list(shadow.names)))
         self.guard = Guard(self.nav, self.guardrails, self._break, self.t0, robot, shadow, self._would_break)
         self.guard.arm()
 
     def _would_break(self, name: str, detail: str) -> None:
-        """The robot's own check of a guardrail its runner judges by the truth (E2) says it would have stopped the goal: a minor
-        `robot_guard`, nothing else changes. Minor, not critical: the truth is the referee, and where it agrees its `guardrail_broken`
+        """The robot's own check of a guardrail its runner evaluates by the truth (E2) says it would have stopped the goal: a minor
+        `robot_guard`, nothing else changes. Minor, not critical: the truth is the evaluator, and where it agrees its `guardrail_broken`
         is the critical one; this record is for the run's reader to see where the robot's sensors and the truth part."""
-        self.nav.anomaly("robot_guard", f"the robot's own sensors would have stopped the goal ({name}); the runner's truth judges it: {detail}",
+        self.nav.anomaly("robot_guard", f"the robot's own sensors would have stopped the goal ({name}); the runner's truth evaluates it: {detail}",
                          "minor", values={"guardrail": name, "detail": detail, "enforced": False})
 
     def _break(self, name: str, detail: str, by_runner: bool = False) -> None:

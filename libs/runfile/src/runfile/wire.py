@@ -88,7 +88,9 @@ def _unxy(points) -> list:
 
 # kinds a recording from before the adapter listed them as notable wrote as not notable, but that are decisions a page shows (RFC-0013)
 ALWAYS_NOTABLE = ("glance", "room", "area", "site")
-RAW_KINDS = ("anomaly", "judged", "invariant", "contact")      # events whose raw is their record (the judge's verdict, contacts and broken rule): kept without keep_raw
+RAW_KINDS = ("anomaly", "evaluated", "invariant", "contact")      # events whose raw is their record (the evaluator's verdict, contacts and broken rule): kept without keep_raw
+# what a file written before the rename to evaluator (2026-12-03) calls the evaluator's event and the run record's fields
+BEFORE_EVALUATOR = {"judged": "evaluated", "judge_scene": "evaluator_scene", "judge_profile": "evaluator_profile", "judge_truth": "evaluator_truth"}
 SENSOR_FRAME = "tof"          # the depth sensor's own frame_id: the raw frame is an image of it, not a place in the map
 
 
@@ -321,6 +323,7 @@ class Assembler:
         else:
             o = _unpb(topic, data) if topic in PROTO else json.loads(data)
         if topic == "/miniview/run":
+            o = {BEFORE_EVALUATOR.get(k, k): v for k, v in o.items()}
             self.base_ns, self.run = ns, o
             try:
                 self.sigs = signal_set(o)
@@ -428,6 +431,7 @@ class Assembler:
                 d.update(t_src=o.get("t_src"), raw=o.get("raw", {}))
             return [(t, "plan", d)]
         if topic == "/miniview/event":
+            o["kind"] = BEFORE_EVALUATOR.get(o["kind"], o["kind"])
             if not o.get("notable", True) and o["kind"] not in ALWAYS_NOTABLE and not self.keep_raw:
                 return []
             d = {"kind": o["kind"], "text": o["text"]}

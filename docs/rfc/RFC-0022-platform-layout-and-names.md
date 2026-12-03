@@ -19,7 +19,7 @@ The platform's pieces were built on the duck first, in the duck's package (`robo
 `duck_lab`), and its commands are all named `duck-*`. Since RFC-0020 and RFC-0021 a robot is a
 profile and plugins, a simulator is a kind, and the navigator is a payload behind a runner. A second
 robot (the EV3 in phase 6, the TurtleBot3 after the plan) would today have to import its runner,
-its judge and its gate proxy from the duck's package, and its operator would type `duck-challenge`
+its evaluator and its gate proxy from the duck's package, and its operator would type `duck-challenge`
 to test a robot that is not a duck.
 
 ## 2. Goals and non-goals
@@ -45,7 +45,7 @@ The profile (`robots/duck/profile.json`), its plugins (`duck_walk`, `duck_head`,
 | Today | What it is | Proposed home |
 | --- | --- | --- |
 | `challenge/runner.py` (`Remote`), `nav_runner.py` (`duck-nav-server`), the runner half of `nav/explore_run.py`, `nav/evaluate.py` and `nav/run.py` (their `main`s) | the runner: starts a payload, drives it, reads the truth, copies the run | `libs/runner` |
-| `challenge/judge.py`, `challenges.py`, `sequence.py`, `floor.py`, `explore.py`, `nav/explore_score.py`, `nav/rooms.py`, `nav/guardrails.TruthGuard` | the judge, the course and the scores (their thresholds are the profile's `judge` section) | `libs/runner` |
+| `challenge/evaluator.py`, `challenges.py`, `sequence.py`, `floor.py`, `explore.py`, `nav/explore_score.py`, `nav/rooms.py`, `nav/guardrails.TruthGuard` | the evaluator, the course and the scores (their thresholds are the profile's `evaluator` section) | `libs/runner` |
 | `challenge/scene.py` (the MuJoCo scene writer) | a simulator kind's scene writer (RFC-0021 §3.1, 4) | `libs/simhost`, under the kind |
 | `camera_server.py` | the simulated camera a host serves | `libs/runner` (it needs the world model and the scene's layout, which `simhost`, standard library only, does not take) |
 | `payload.py`'s contract (the methods and their shapes) | the payload contract any navigator keeps | written down in `libs/runner` (the duck's server of it stays the duck's); not done in §9's build: phase 5 writes it, as one contract with the navigator API's |
@@ -93,7 +93,7 @@ name, as the `miniview` names did for the Observatory (K30).
 
 ## 6. Steps (option A)
 
-1. `libs/runner` with the runner, judge, course, scores, camera server and the payload contract;
+1. `libs/runner` with the runner, evaluator, course, scores, camera server and the payload contract;
    `duck_lab` imports nothing back from it but the contract's names.
 2. The scene writer under `simhost`'s kind; the gate proxy into `libs/gate`; the run tools and the
    site tool to their homes.
@@ -139,7 +139,7 @@ Reading the imports before moving anything changed four things in §3–§6:
 | --- | --- |
 | `challenge/runner.py` | `labrunner/remote.py` |
 | `challenge/run.py` (`duck-challenge`) | `labrunner/challenge.py` (`lab-challenge`) |
-| `challenge/judge.py`, `challenges.py`, `scene.py`, `sequence.py`, `explore.py`, `floor.py` | `labrunner/`; the scene writer's MuJoCo part (`mjcf`) stays in `labrunner/scene.py` for now: it takes the runner's `Scene`, and `simhost` (the standard library only) cannot import the runner. It moves to the kind when a second kind brings its own writer (done: `simhost/duckworld.py`, RFC-0028 step 2, which reads the scene by shape) |
+| `challenge/evaluator.py`, `challenges.py`, `scene.py`, `sequence.py`, `explore.py`, `floor.py` | `labrunner/`; the scene writer's MuJoCo part (`mjcf`) stays in `labrunner/scene.py` for now: it takes the runner's `Scene`, and `simhost` (the standard library only) cannot import the runner. It moves to the kind when a second kind brings its own writer (done: `simhost/duckworld.py`, RFC-0028 step 2, which reads the scene by shape) |
 | `nav_runner.py` (`duck-nav-server`) | `labrunner/navapi.py` (`lab-nav-server`) |
 | `camera_server.py`, `nav/sim_camera.py` | `labrunner/camera.py`, `labrunner/sim_camera.py` |
 | `nav/evaluate.py` (`duck-eval`) | `labrunner/geometry.py` (the footprint and the layout) and `labrunner/evaluate.py` (`lab-eval`) |
@@ -156,14 +156,14 @@ and says its new name. The proof is §5's: before and after, the same tests and 
 
 `libs/runner` (`labrunner`) holds the moved modules of §8's table plus what the move needed:
 `robots.py` (a robot by name, the entry-point group `robotics_lab.robots`), `geometry.py` (the
-judge's footprint, thresholds and layout, from the evaluation), `guard.py` (the truth guard and the
-staircase guard), `explore_run.py` and `go.py` (the runners of `lab-explore` and `lab-go`), `cli.py`,
-`frames.py` and `rpc.py` (the runner's own copies, so it imports no robot), and `aliases.py` (the
-`duck-*` names for one release). The duck registers itself (`duck_lab/robot.py`: its profile, its
-payload's and navigator API's commands, its simulator files, its sites folder). Taken out of the
-navigator: `explore_run`'s and `run`'s `main`s, the staircase guard, `TruthGuard`; dead code
-removed: the challenges' in-process exploration (`explore.run`, no caller). The run keys name the
-robot (`robots.get().NAME`), and `lab-nav-server` takes the lease as `lab-nav-server`.
+evaluator's footprint, thresholds and layout, from the evaluation), `guard.py` (the truth guard and
+the staircase guard), `explore_run.py` and `go.py` (the runners of `lab-explore` and `lab-go`),
+`cli.py`, `frames.py` and `rpc.py` (the runner's own copies, so it imports no robot), and
+`aliases.py` (the `duck-*` names for one release). The duck registers itself (`duck_lab/robot.py`:
+its profile, its payload's and navigator API's commands, its simulator files, its sites folder).
+Taken out of the navigator: `explore_run`'s and `run`'s `main`s, the staircase guard, `TruthGuard`;
+dead code removed: the challenges' in-process exploration (`explore.run`, no caller). The run keys
+name the robot (`robots.get().NAME`), and `lab-nav-server` takes the lease as `lab-nav-server`.
 
 The boundary check (`scripts/check_boundaries.py`) has two new units: `labrunner` (may import the
 libraries, never a robot's package) and `duck_nav` (the navigator: `duck_lab.nav`, the payload,

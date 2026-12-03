@@ -12,5 +12,5 @@ surface ([How we decide and document](../process.md), [the surface map](../surfa
   robot](PRD-003-observatory.md) (Proposed, 2026-11-30; the whole Observatory, PRD-001 its base)
 - [PRD-004 — Robot integration: bringing a robot onto the
   platform](PRD-004-robot-integration.md) (Proposed, 2026-11-30)
-- [PRD-005 — Training and evaluation: making a plugin, judging it, adopting
+- [PRD-005 — Training and evaluation: making a plugin, evaluating it, adopting
   it](PRD-005-training-and-evaluation.md) (Proposed, 2026-11-30)

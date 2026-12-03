@@ -2,7 +2,7 @@
 
 The operator asked the advisor (Fable) to review everything built so far and the architecture as
 written down (the architecture page and its diagrams, the README, RFC-0014/0017-0023, the plan),
-before phase 5 builds on it, and to judge whether phase 5's step 1 is the right next step. The
+before phase 5 builds on it, and to evaluate whether phase 5's step 1 is the right next step. The
 lead checked each finding below against the code before taking it (file and line given). The
 operator, after reading it: "love the feedback, let's adjust approach and follow your
 recommendation as next step, and then do another round of review".
@@ -11,7 +11,7 @@ recommendation as next step, and then do another round of review".
 
 The shape is right, and for the one robot that exists it is enforced, not only described: the
 navigator never sees the truth (a process boundary with a live check, `labrunner/remote.py`), the
-runner is the one referee and the one writer of the official run, the run format is the one record,
+runner is the one evaluator and the one writer of the official run, the run format is the one record,
 and the import table is checked on every `make lint`. What is not yet true is the platform's claim
 about itself:
 

@@ -9,7 +9,7 @@ folder with the Observatory's index), the test installation file, the host file,
 
 The processes: nxt-web --sim (a subprocess simhost starts and stops, so it is the robot's gate), Mission Control (this process, its HTTP API
 on a free port), the Observatory (a subprocess, its own environment, for the replay). The driver is a client of Mission Control's API alone:
-the lock, the drive, STOP, takeover. Judged by the simulator's truth (`/api/sim/truth`, through simhost's reader), as the duck's test is;
+the lock, the drive, STOP, takeover. Evaluated by the simulator's truth (`/api/sim/truth`, through simhost's reader), as the duck's test is;
 nxt-web's own status says what the brick would have done, the truth says where the robot is.
 
 The takeover list is the host file's `takeover_names`, which simhost passes to nxt-web, so the takeover scenario runs on the same nxt-web as
@@ -261,7 +261,7 @@ try:
         gap = face - (stopped[1] + 0.10)         # the wall's face to the sensor, which sits 10 cm ahead of the centre
         check("full speed at the north wall: Mission Control shows the obstacle stop, and the range on its facts line is 15 cm or under",
               bool(hit) and status()["sensors"]["ultrasonic"]["range_m"] <= 0.15, (status().get("flags"), status().get("sensors")))
-        check(f"judged by the truth against the scene file's wall (face at y={face:.2f}): the sensor stopped 10 to 15 cm from it, the robot did not touch it, and it came from about {r0:.2f} m away",
+        check(f"evaluated by the truth against the scene file's wall (face at y={face:.2f}): the sensor stopped 10 to 15 cm from it, the robot did not touch it, and it came from about {r0:.2f} m away",
               0.10 <= gap <= 0.155 and stopped[1] < face - 0.1 and 0.7 < r0 < 1.0, (stopped, gap, r0))
         check("it raised one minor obstacle_stop alarm, which the robot's view carries", wait_for(lambda: len(alarms("obstacle_stop")) == 1, 5)
               and alarms("obstacle_stop")[0]["anomaly"]["severity"] == "minor" and robot()["alarms"]["worst"]["anomaly"]["anomaly"] == "obstacle_stop",

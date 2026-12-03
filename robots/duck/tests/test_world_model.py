@@ -1,4 +1,4 @@
-"""The world model (RFC-0016): objects, the semantic map, the simulated camera, and the judge's view of landmarks."""
+"""The world model (RFC-0016): objects, the semantic map, the simulated camera, and the evaluator's view of landmarks."""
 
 import json
 import math
@@ -156,9 +156,9 @@ check("a semantic map with confirmed objects, costs off (the default): still non
 nav.object_costs = True
 check("costs on: the confirmed objects' outlines", len(nav.semantic_points()) == len(m.blocking_points()) > 0)
 
-# ---- the judge: the landmarks the depth sensor sees are obstacles ---------------------------------------------------
+# ---- the evaluator: the landmarks the depth sensor sees are obstacles ---------------------------------------------------
 names = {g["name"] for g in obstacles(json.loads(LAYOUT.read_text()))}
-check("the judge counts the six lm_* landmarks as obstacles", {f"lm_{r}" for r in
+check("the evaluator counts the six lm_* landmarks as obstacles", {f"lm_{r}" for r in
       ("kitchen", "living", "corridor", "bedroom", "office", "bath")} <= names, sorted(n for n in names if n.startswith("lm")))
 
 # ---- forgetting what is expected in view and not seen (RFC-0016 §4) ------------------------------------------------
@@ -345,7 +345,7 @@ check("residuals that disagree with each other: refused", v and v["status"] == "
 w, v = probe_fridge(rel, (0.05, 0.0, 0.0), n=3)
 check("fewer than min_n residuals: no verdict yet", v is None and len(w) == 3, v)
 w, v = probe_fridge(rel, (1.5, 0.0, 0.0))
-check("a pose 1.5 m off is no match to any anchor: nothing to judge by", v is None and w == [], (w, v))
+check("a pose 1.5 m off is no match to any anchor: nothing to evaluate by", v is None and w == [], (w, v))
 w, v = probe_fridge(rel, (0.05, 0.0, 0.0), n=4, t0=10.0)
 w2, v2 = probe_fridge(rel, (0.05, 0.0, 0.0), n=1, t0=30.0, window=w)
 check("residuals older than window_s drop out", len(w2) == 1 and v2 is None, w2)
@@ -355,7 +355,7 @@ for k in range(CONFIRM_N):
     sm.integrate([det("fridge", 1.0, 0.5, 0.3, 1.8)], ORIGIN, float(k))
 rel = Relocaliser(sm)
 w, v = probe_fridge(rel, (0.0, 0.0, 0.0), n=8)
-check("a run without anchors: a probe makes none, and has nothing to judge by", sm.anchors == {} and rel.pending == {} and v is None, (sm.anchors, v))
+check("a run without anchors: a probe makes none, and has nothing to evaluate by", sm.anchors == {} and rel.pending == {} and v is None, (sm.anchors, v))
 
 print("WORLD-MODEL", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

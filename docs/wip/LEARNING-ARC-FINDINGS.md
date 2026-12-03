@@ -94,7 +94,7 @@ Proposed, cheapest first (each its own change, the operator's go):
 Not covered: v2 only, one seed per scene; M2e and M2f not read; "the better side" is chosen by the
 truth, the duck would choose by its map; the sidestep is a straight displacement of the trunk
 centre, not the walker's (S1: forward creep of about 7 cm per 3 s while sidestepping from standing);
-room is centre to the scene's collision geometry, the judge's, not the navigator's cost map.
+room is centre to the scene's collision geometry, the evaluator's, not the navigator's cost map.
 
 ## The open items and where they close
 
@@ -407,7 +407,7 @@ not what fails them: the navigator against the geometry is. With impairment off 
 
 The same 23 scenes, impairment off, today's margins (`footprint.lethal_m` 0.12,
 `locomotion.pivot.tight_m` 0.15) against smaller ones (0.10, 0.13; a scratch profile copy through a
-scratch installation; `footprint.radius_m`, the referee's 0.083, unchanged), interleaved, two
+scratch installation; `footprint.radius_m`, the evaluator's 0.083, unchanged), interleaved, two
 repeats (`/work/microduck-nav-runs/r6/minilab-margin`, `scratchpad/margin_tally.py`). Every run
 has a verdict (rtf 1.0); every run's ticks carry its arm's `lethal_m`.
 
@@ -461,7 +461,7 @@ FormatError. The table counts the rerun only.
 
 Until today "contact" was the footprint circle: the trunk centre within `radius_m` 0.083 of an
 obstacle's outline. That is a disc, not the duck, and the circle's "contact" was never a touch the
-physics saw. The referee now separates the two
+physics saw. The evaluator now separates the two
 ([ADR-0029](../adr/ADR-0029-contact-and-proximity.md), c150944):
 
 - **Contact**: MuJoCo's collision, a duck collision geom into an obstacle, at the recorded pose of a
@@ -497,7 +497,7 @@ are approximations; a run recorded from today on is posed as it was. "Not shown 
 `all_runs_STAND.txt`): every run MuJoCo found in contact was circle-flagged (3 of 3, all in the
 smaller-margins arm), so the circle missed none there; of the 18 circle contacts across the r6 labs,
 9 touched at both keyframes. Recall 100 % on 3 positives, precision 50 % on 18: a proximity alert,
-not a referee. The body reaches 117.5 mm from the trunk walking (the advisor's measure; 75 mm
+not an evaluator. The body reaches 117.5 mm from the trunk walking (the advisor's measure; 75 mm
 standing), so a circle of 83 mm cannot see a leg's reach either way.
 
 **The simulator's touches (2026-12-02, the operator's go for the advisor's item 1).** Both limits
@@ -525,12 +525,12 @@ a stall, a refusal and a pass at 133 mm, so a live obstacle touch in a challenge
 **Not covered**: where the patch is not applied, the truth is sampled at 20 Hz, so a touch under 50
 ms can fall between samples, and the backlash hinges (about 1 degree) are posed at 0; the re-pose
 depth saturates near 4.6 mm when a pose is pushed 10 to 20 mm in (unexplained, so a depth over about
-5 mm is a lower bound); `evaluate.py` and the explore runs still judge with the circle; the
+5 mm is a lower bound); `evaluate.py` and the explore runs still evaluate with the circle; the
 proximity alert's distance is the circle's `radius_m`, not yet placed where it helps planning (the
 operator's aim: as small a margin as avoids contacts, the alert where it can be planned and
 validated against).
 
-### Baseline A (2026-12-02): 171 of 210, three contacts, every run judged
+### Baseline A (2026-12-02): 171 of 210, three contacts, every run evaluated
 
 Milestone A's baseline (the plan's "done when", order step 2): the rules navigator in duck-sim, the
 default profile, the depth impairment on as R5, `avoidance_v2` (ch24 to ch28, seeds 1 to 8) and
@@ -597,11 +597,11 @@ placement); what loaded the machine at ch2-s2's 43 Hz control loop (no CPU trace
 ### The proximity alert sits inside the walking body (2026-12-02, read from baseline A's records)
 
 Asked by the operator after baseline A: why the alert's time is after the touch in two of the three
-contact runs. Read from the recorded files with the runner's own `Judge`, nothing re-run; the
+contact runs. Read from the recorded files with the runner's own `Evaluator`, nothing re-run; the
 recomputed alert counts and minimum clearances equal the recorded ones in all 210 runs.
 
 **The alert is a point check with the standing reach.** It fires when the trunk's centre is within
-`footprint.radius_m` (0.083 m, `profile.json:53`) of an obstacle's outline (`judge.py:48-60`), at
+`footprint.radius_m` (0.083 m, `profile.json:53`) of an obstacle's outline (`evaluator.py:48-60`), at
 the first such 50 ms sample. 0.083 m is the standing duck's reach (`geometry.py:8-10`); walking,
 the body reaches 0.1175 m from the trunk (`robots/duck/sim/contacts.py:34`, the advisor's measure,
 not reproduced here). The re-pose pairs give at least 0.089 to 0.097 m toward the obstacle in the
@@ -614,8 +614,8 @@ the obstacle. The duck's speed is not the cause: it closed at 6 to 7 cm/s, at mo
 | ch24-s3 | 41.881 s (`jaw_soft`) | 0.078 m | 41.900 s | +0.019 s, one sample, within the clock's error |
 | ch24-s4 | 46.321 s (`upper_leg_right`) | 0.068 m | 45.900 s | -0.421 s, alert first |
 
-**Four faults in the referee's records** (none changes a verdict): the truth log starts 0.251 s
-after the judge's clock (the watcher is attached after `Sampler.start()`, `challenge.py:81` and
+**Four faults in the evaluator's records** (none changes a verdict): the truth log starts 0.251 s
+after the evaluator's clock (the watcher is attached after `Sampler.start()`, `challenge.py:81` and
 `:104`); the re-pose check counts from the first logged row (`contacts.py:112`), a different origin;
 `contact.part` and `deepest_m` name the deepest touch, not the first (ch3-s2's first was the jaw,
 the recorded part the left ankle); 31 to 40 truth rows are logged after the verdict, while the
@@ -652,7 +652,7 @@ model); the 0.1175 m reach not reproduced; low obstacles (3D against 2D clearanc
 plan was stale; the cell size inferred (about 4.5 cm), not read.
 
 **The merge's review** (Fable 5.1, `seams` d263948..3e7d51d): no verdict path changed. Every
-post-merge run records a different `judge_profile.checksum` (gap 5 added `open_methods` to the
+post-merge run records a different `evaluator_profile.checksum` (gap 5 added `open_methods` to the
 profile), so runs after the merge are not grouped with baseline A by profile identity; each mini
 lab carries its own control arm.
 
@@ -682,8 +682,8 @@ or 1 run and never while walking. **Dropped as the first fix.**
 2. **What the duck sees while it stands is never remembered.** `_remember_frame` runs only in
    `go_to`'s loop (`run.py` 1226, 1365); a glance or step-look blocks that loop (`glance_at`,
    `run.py:862-865`), and `_on_frame` keeps only floor. In ch3-s2 the duck stood twice with the
-   touched end of `box` in view (judge 30.9 to 32.7 s and 36.1 to 38.1 s, the trunk 0.11 to 0.18 m
-   from it, 407 obstacle-band returns on it in the second); none reached memory, whose nearest
+   touched end of `box` in view (evaluator 30.9 to 32.7 s and 36.1 to 38.1 s, the trunk 0.11 to 0.18
+   m from it, 407 obstacle-band returns on it in the second); none reached memory, whose nearest
    `box` point was 24 cm from the touch. Remembering those frames (an upper bound: every frame)
    puts a point 1.2 cm from the touch, and the swept check then flags 0.7 s before it.
 
@@ -716,8 +716,8 @@ frames and ticks only.
 ### The contact mini lab stopped; main against the baseline commit; what refuses at the doors (2026-12-02/03)
 
 **The contact mini lab (control, stand, both; 3 contact scenes and 5 guard scenes) was stopped after
-15 of 72 runs were judged (rep 1, 5 scenes x 3 arms; a 16th was cut mid-run).** The fix arms had 0
-contacts in the 4 runs on ch3-s2 and ch24-s3, the sweep guard fired in none of the 15, and the
+15 of 72 runs were evaluated (rep 1, 5 scenes x 3 arms; a 16th was cut mid-run).** The fix arms had
+0 contacts in the 4 runs on ch3-s2 and ch24-s3, the sweep guard fired in none of the 15, and the
 control arm passed 1 of 5. It was stopped because its control arm passed less than baseline A had,
 and not resumed: contacts were 1 of 21 failures in the A/B below, so 9 runs per arm on the 3 contact
 scenes could not show the fixes work, and their recorded-data tests already cover the contacts they
@@ -824,7 +824,7 @@ overstated), the **cross-track error** (the belief from the plan in force) and t
 (the plan's clearance less the truth's: following and localization together, measured per tick, not
 added). 95th percentiles pooled over every near tick.
 
-**The check against the old figure.** The old figure was read with the runner's own judge from
+**The check against the old figure.** The old figure was read with the runner's own evaluator from
 baseline A's 210 run folders (`truth.jsonl`, `ticks.jsonl`); this one from 211 run files (MCAP) and
 the scene files, the 211th being ch2-s2's rerun (52 near ticks). Over them the command finds 26,699
 near ticks in 192 runs (19 have none) and a distance p95 of 0.1162 m, against 26,621 ticks, 191 runs
@@ -903,7 +903,7 @@ code), seeds 1 to 12 at door gaps 0.40, 0.46, 0.52 and 0.58 m set with `lab-chal
 - Every run reached; contact by the simulator's touches, checked in all 48.
 - By the ADR's protocol, 12 of 12 at 0.40 m is the branch "a term is overstated". The operator kept
   0.46 m, the terms' value (2026-12-03); which term is overstated is not found.
-- `truth_copy.unpaired` is 1 in every run (the open item above). `judge_truth` is not in these
+- `truth_copy.unpaired` is 1 in every run (the open item above). `evaluator_truth` is not in these
   results: `lab-challenge` does not write it (navapi does).
 
 **Not covered**: no gap under 0.40 m, so where challenge 24 starts to fail is not placed; 12 seeds a
@@ -922,7 +922,7 @@ to 12 at door gaps 0.58 and 0.70 m (median clearance 0.204 and 0.229 m, as ch24'
   1.0. The floor holds for this layout too: ADR-0030's question is answered yes for ch24 and ch28.
 - **The margin was spent in three runs.** The ground truth came within 0.072 m (ch28-s4-gap700),
   0.077 m (s7-gap580) and 0.113 m (s7-gap700) of the hidden box, under the circumscribed radius
-  (0.1175 m), the first two under the referee's 0.083 m circle; the simulator found no touch. Five
+  (0.1175 m), the first two under the evaluator's 0.083 m circle; the simulator found no touch. Five
   runs raised the proximity alert (0.13 m), all at the hidden box.
 - **The hidden box, not the door, is where the room goes.** The tightest point was the hidden box in
   11 of 24 runs (8 of 12 at 0.70 m). Its localization error is large: in s4-gap700 the normal error
@@ -944,7 +944,7 @@ pivot near it, or the map; not read); 12 seeds a gap, no interval on the pass ra
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
 the lock, the logger, the save interval). G1 catches what shows only later or never: an ONNX export
 that breaks at the end of a 2.5 h run, a term that logs nothing, a run that will not fit its
-window, and a change that does not do what its step says. It does not judge learning: 20 iterations
+window, and a change that does not do what its step says. It does not evaluate learning: 20 iterations
 say nothing about a policy (G3 reads the curves at about 100).
 
 **One DGX job, entry `smoke`** (a new script in microduck-nav, no new dependency), about 15 min

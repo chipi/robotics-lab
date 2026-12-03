@@ -173,8 +173,8 @@ What the operator would do, as a list for the day at the robot. I have not run a
   A second kind needs per-kind dispatch in `parse()`, a reset, a truth reader and, for some kinds,
   a scene writer. RFC-0021 section 3.1 says "a module per kind comes with the second kind".
 - Truth is robot-neutral: `truthcopy.py:16` "a truth is a pose by wall-clock time"; any source
-  giving `(wall_ns, pose, z, quat)` fits (survey). The judge reads the profile for footprint and
-  fall height (survey: `labrunner/judge.py`).
+  giving `(wall_ns, pose, z, quat)` fits (survey). The evaluator reads the profile for footprint and
+  fall height (survey: `labrunner/evaluator.py`).
 - `nxt-web --fake` (survey: `robot.py:292-427`): integrates tachos at 9 degrees per unit of power,
   battery fixed at 7800 mV, ultrasonic a sine wave `60 + 40 sin(t/4)` cm unrelated to any world
   (`_fake_distance()`, `robot.py:396`), colour cycling, touch random. `FakeDeadman`

@@ -78,7 +78,7 @@ def wedged(seed: int, rng: random.Random) -> Scene:
     """The start facing into a room's corner, a wall close ahead and one close beside, the goal behind in the open: boxed-in
     recovery (trial 4). The clearances keep the footprint (0.083 m) off both walls, the start's jitter included."""
     ahead, aside, side = rng.uniform(0.2, 0.25), rng.uniform(0.2, 0.25), rng.choice((-1, 1))
-    x1, y_wall = TRUNK_START[0] + ahead, side * aside             # from the trunk, where contacts are judged
+    x1, y_wall = TRUNK_START[0] + ahead, side * aside             # from the trunk, where contacts are evaluated
     y0, y1 = (y_wall - 2.6, y_wall) if side > 0 else (y_wall, y_wall + 2.6)
     boxes = _walled("room", x1 - 3.2, x1, y0, y1)
     goal = (-rng.uniform(1.5, 2.0), -side * rng.uniform(0.3, 0.8))
@@ -343,7 +343,7 @@ def ten_goals(seed: int, rng: random.Random) -> Scene:
     and 0.3 m from every other goal. What failed before (explore b10a: a 0.9 m jump of the belief while pivoting in place
     beside an obstacle; the side drops) is what the goals ask for: four goals 0.25-0.4 m from a box (a pivot beside it,
     leaving and arriving), two 0.55-0.7 m from the hole (the planner's zone and its glances), four in the open. All goals
-    0.45 m from the walls and 0.55 m from the hole. Judged by truth at each goal; the belief's error, in position and in
+    0.45 m from the walls and 0.55 m from the hole. Evaluated by truth at each goal; the belief's error, in position and in
     heading, at each is the drift."""
     w, h = rng.uniform(2.9, 3.3), rng.uniform(2.9, 3.3)
     x0, y0 = -w * rng.uniform(0.35, 0.65), -h * rng.uniform(0.35, 0.65)

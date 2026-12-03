@@ -1,12 +1,12 @@
 """Challenge 21, ten goals in a row on one reset (RFC-0008): the navigator goes to each goal in turn, nothing reset between
-them, so the belief's drift builds up. Judged by truth at each goal (reached within the phase 1 tolerance), by the judge's
+them, so the belief's drift builds up. Evaluated by truth at each goal (reached within the phase 1 tolerance), by the evaluator's
 invariants over the whole run, and the belief's error against the truth is recorded at each goal, in position and in
 heading (a heading belief off by tens of degrees puts every remembered obstacle in the wrong place).
 """
 
 import math
 
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.scene import Scene
 from labrunner.frames import compose, inverse
 
@@ -43,14 +43,14 @@ def _stat(values: list) -> dict:
             "last": values[-1] if values else None}
 
 
-def verdict(judge: Judge, scene: Scene, rows: list) -> dict:
-    """PASS when every goal was reached by truth and no invariant broke. The belief's error is reported, not judged."""
-    failed = judge.broken_failures()
+def verdict(evaluator: Evaluator, scene: Scene, rows: list) -> dict:
+    """PASS when every goal was reached by truth and no invariant broke. The belief's error is reported, not evaluated."""
+    failed = evaluator.broken_failures()
     n = len(scene.goals)
     reached = sum(r["reached"] for r in rows)
     if reached < n:
         last = rows[-1] if rows else {"n": 1, "status": "none", "why": None, "error_m": None}
-        failed.append(f"goal {last['n']} of {n}: " + (f"said reached {last['error_m']:.2f} m from it (over {judge.reached} m)"
+        failed.append(f"goal {last['n']} of {n}: " + (f"said reached {last['error_m']:.2f} m from it (over {evaluator.reached} m)"
                       if last["status"] == "reached" else f"{last['status']}" + (f": {last['why']}" if last["why"] else "")))
     return {"pass": not failed, "failed": failed, "status": "reached" if reached == n else (rows[-1]["status"] if rows else "none"),
             "why": None if reached == n or not rows else rows[-1]["why"],
@@ -58,4 +58,4 @@ def verdict(judge: Judge, scene: Scene, rows: list) -> dict:
             "reached": reached, "goals": rows,
             "belief_error_m": _stat([r["belief_error_m"] for r in rows]),
             "heading_error_deg": _stat([r["heading_error_deg"] for r in rows]),
-            **judge.stats()}
+            **evaluator.stats()}

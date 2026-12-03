@@ -90,7 +90,7 @@ alike:
 - `where` names its frames: the belief, mapd's own (`mapd`, when it differs) and the truth.
 - A third source, `harness`: the simulator's live truth guard (the exploring runner stops a run on a
   contact by truth), neither the robot nor the analysis.
-- Contact and fall are judge outcomes, not anomalies; an anomaly links to them through `related`.
+- Contact and fall are evaluator outcomes, not anomalies; an anomaly links to them through `related`.
 - A robot-tagged anomaly is an event in the run log (ADR-0014's shape, `event: "anomaly"`): the
   run log here is the format-2 run (the MCAP the Observatory reads; `ticks.jsonl` is the navigator's
   own copy and carries the same events). A found one goes into the Observatory's derived index

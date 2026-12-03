@@ -22,7 +22,7 @@ in [when the real duck arrives](REAL-DUCK.md).
 All seven were taken into item 4b's scope (the operator, 2026-11-23).
 
 1. **No robot-side replacement for the truth guardrails** (fall, contact, drop clearance).
-   - In the simulator they are judged only by the truth (`robots/duck/src/duck_lab/nav/guardrails.py`).
+   - In the simulator they are evaluated only by the truth (`robots/duck/src/duck_lab/nav/guardrails.py`).
    - The profile still lists them as capabilities.
    - The navigator reads the IMU but only records its tilt.
    - mapd's `bumped` and `carried` reasons are recorded, not acted on.

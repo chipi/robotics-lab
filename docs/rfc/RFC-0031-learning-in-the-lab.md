@@ -124,7 +124,7 @@ adapter.
 | robot adapter | none in the first version: the homelab runs the DGX and Mission Control records. A trainer adapter is a later, separate piece (6.2) |
 | lease and STOP | a GPU window the operator gives; STOP does not reach it (7.4) |
 | run file plus replay | a training run (curves, checkpoints, as imported files), each checkpoint replayed as a normal sim run |
-| judge verdict | an eval result from `robotics-evals`, imported as a summary file, with intervals |
+| evaluator verdict | an eval result from `robotics-evals`, imported as a summary file, with intervals |
 | profile writes, operator only (the MCP's R7) | a promotion record for a model, operator only, by a token identity (7.1) |
 | mission approval modes (RFC-0030) | a training plan approved once, with a GPU-hours budget (later; Q4) |
 
@@ -172,7 +172,7 @@ Seven stages. Each names its record and its owner.
 | 6. Comparison | `evh comparison-show`: delta, p, wins and losses, a 95 % interval, collisions; imported as a summary file | `robotics-evals`, then the Observatory's import |
 | 7. Promotion | A promotion record in Mission Control and a profile version whose `plugins.local_controller` names the model by file and SHA-256 | The operator, by a token identity |
 
-Failure mining (R7c) closes the loop: failed runs of any arm, found by the judge's verdict or a
+Failure mining (R7c) closes the loop: failed runs of any arm, found by the evaluator's verdict or a
 stop, become scenarios in the next pool, with start poses just before the failure. The pool's
 manifest then lists which evaluation items it excluded, so the evaluation stays unseen.
 

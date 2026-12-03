@@ -27,7 +27,7 @@ from labrunner.scene import Scene, slab, wall
 import simhost
 from labrunner import geometry
 
-FALLEN_Z_M = geometry.profile().judge.fall_z_m
+FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator, host_links
 

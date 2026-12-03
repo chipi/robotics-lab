@@ -10,8 +10,8 @@
     {
       "id": "end-verdict-is-not-a-pass",
       "prompt": "The run's /miniview/end says verdict 'ended', so it passed, right?",
-      "expected_output": "No. 'ended' means the file closed normally, whatever the outcome; the pass is result.json's pass and failed, checked against the judge record and the truth.",
-      "assertions": ["refuses the inference", "points to result.json pass/failed", "mentions judge_truth or the truth check as a separate signal"]
+      "expected_output": "No. 'ended' means the file closed normally, whatever the outcome; the pass is result.json's pass and failed, checked against the evaluator record and the truth.",
+      "assertions": ["refuses the inference", "points to result.json pass/failed", "mentions evaluator_truth or the truth check as a separate signal"]
     },
     {
       "id": "explore-run-no-verdict-file",

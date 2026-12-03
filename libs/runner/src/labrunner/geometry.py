@@ -1,13 +1,13 @@
-"""The judge's geometry and numbers (RFC-0022, from the evaluation): the robot's footprint and thresholds (its profile's,
-variant sim), the simulator layout's files, and the distances the judge, the scores and the truth guard measure with.
+"""The evaluator's geometry and numbers (RFC-0022, from the evaluation): the robot's footprint and thresholds (its profile's,
+variant sim), the simulator layout's files, and the distances the evaluator, the scores and the truth guard measure with.
 
 The robot is the one the runner runs (labrunner.robots), read when asked (`profile()`, `layout_path()`, `goals_path()`), not
 when this module is imported: a command reads it after its --robot (phase 5 item 2).
 
-The numbers a course judges by are the profile's (robots/duck/profile.json, variant sim, for the duck): `footprint.radius_m`
-(the trunk centre closer than this to an obstacle's outline: a part can touch), `judge.fall_z_m` (trunk height below this is a
+The numbers a course evaluates by are the profile's (robots/duck/profile.json, variant sim, for the duck): `footprint.radius_m`
+(the trunk centre closer than this to an obstacle's outline: a part can touch), `evaluator.fall_z_m` (trunk height below this is a
 fall), `footprint.overhead_clear_m` (obstacles whose underside is higher pass over the robot's head), `footprint.goal_clearance_m`,
-`judge.reached_m` (truth within this of the goal counts as reached). The duck as the simulator models it
+`evaluator.reached_m` (truth within this of the goal counts as reached). The duck as the simulator models it
 (robots/duck/sim/measure_duck.py, STAND pose): 27.2 cm tall, every collision part within 8.3 cm of the trunk's centre in plan
 view."""
 

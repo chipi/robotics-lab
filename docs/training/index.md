@@ -95,7 +95,7 @@ job is to steer around and slow before the stop is needed.
 
 ### What "done" looks like, as a product
 
-A learned controller that steers around obstacles, judged against the rules on frozen scenarios,
+A learned controller that steers around obstacles, evaluated against the rules on frozen scenarios,
 by evidence, not by a demo. In the research plan's terms (R5,
 [RESEARCH-LEARNED-AVOIDANCE.md](../wip/RESEARCH-LEARNED-AVOIDANCE.md), section 4):
 

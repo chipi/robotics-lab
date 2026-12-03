@@ -495,7 +495,7 @@ with the world, but not with `set_pose`. SLAM Toolbox does not need a restart fo
   30 Hz cost about 1.7 cores on software rendering and 3.9 GB a minute raw: the run's companion
   streams (section 3.6) need compression, and a lower rate or size for a default.
 - **SLAM against truth is good in the simulator** (5.4 cm at most over 30 m) because Gazebo's
-  odometry is nearly ideal; that says nothing about a real Burger's slip. The judge's idea
+  odometry is nearly ideal; that says nothing about a real Burger's slip. The evaluator's idea
   (belief against truth) works unchanged on SLAM Toolbox's pose.
 - **A frontier explorer exists for ROS.** `explore_lite` (from source, with Nav2) mapped the room
   in 51 s; it needs Nav2 and a `Twist` to `TwistStamped` relay in Jazzy.

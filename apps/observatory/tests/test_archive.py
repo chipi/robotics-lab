@@ -49,7 +49,7 @@ def age(data, key, days):
 
 def official(data, key):
     rec = mcapio.new_run(key, {"name": key.split("/")[0], "radius": 0.08, "height": 0.27}, key.split("/")[1], "exploration", 1_700_000_000 * 10**9)
-    rec["judge_truth"] = {"truth": True}
+    rec["judge_truth"] = {"truth": True}      # official as a run written before the marker `official: true` is: those also predate the rename to evaluator
     mcapio.write(keys.run_dir(data, key), rec, HEAD)
 
 

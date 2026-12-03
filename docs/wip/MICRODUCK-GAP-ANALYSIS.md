@@ -332,7 +332,7 @@ No. Plainly, for the duck, besides autonomous navigation and the learned residua
 - **Gate:** lease, latching STOP, takeover list, log (`RFC-0017`, `libs/gate`).
 - **Record and explain:** the Observatory: every run as MCAP, live and replay, body in 3D, belief
   against truth, anomaly detection, video rendering (`README.md:22-26`, `apps/observatory/src`).
-- **Test:** a 28-challenge course with truth judging and frozen scenario sets (`README.md:27-29`).
+- **Test:** a 28-challenge course with truth evaluating and frozen scenario sets (`README.md:27-29`).
 - **Simulator integration:** host files, resets, an agent-safe `duck-sim` runner
   (`libs/simhost`, `DUCK-SIM-FOR-AGENTS.md`).
 - **Body model:** a URDF and meshes generated from Pollen's MJCF with an FK fixture

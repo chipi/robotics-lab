@@ -31,7 +31,7 @@ trying to make our software work and not beat those margins."
 
 | Term | Value | Kind | Source |
 | --- | --- | --- | --- |
-| Footprint radius (the referee's circle) | 0.083 m | fixed | `profile.json` `footprint.radius_m` |
+| Footprint radius (the evaluator's circle) | 0.083 m | fixed | `profile.json` `footprint.radius_m` |
 | Circumscribed radius (walking), past the trunk centre | 0.1175 m | fixed | `footprint.reach_m` |
 | Planner's lethal (inscribed) cost radius | 0.12 m | rule | `footprint.lethal_m` |
 | Tight pivot needs, on the map | 0.15 m | rule | `locomotion.pivot.tight_m` |
@@ -117,7 +117,7 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
    comparable with every run so far.
 5. **The gating versions are new challenge ids** (29, 30 and 31 for the situations of 24, 25 and 28),
    drawn with the same layouts and the floor checked with `challenges.reachable`.
-6. **No navigator tuning aimed at the stretch set.** A change is judged on the gating scenes; the
+6. **No navigator tuning aimed at the stretch set.** A change is evaluated on the gating scenes; the
    stretch set shows whether it moved the edge, not whether it is accepted.
 7. **The floor moves only with the terms.** When one shrinks and is measured (the localization error,
    or the map's discretization error), the floor is recomputed, and stretch scenes that clear it move

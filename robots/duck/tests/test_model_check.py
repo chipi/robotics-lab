@@ -114,7 +114,7 @@ named = sim_profile(naming(G))
 check("the profile's model loads", Learned(named, good, model_rate=10).sha256 == G)
 check("must fail: a model other than the profile's is refused (decision 2)",
       *refused(lambda: Learned(named, other, model_rate=10), O[:8], G[:8], "refuses another model"))
-check("a profile that names rules@1 still takes a candidate in the simulator (it is judged there, its sha256 recorded)",
+check("a profile that names rules@1 still takes a candidate in the simulator (it is evaluated there, its sha256 recorded)",
       Learned(SIM, other, model_rate=10).sha256 == O)
 check("must fail: a profile that names a learned model and a run that gives none is refused, naming --model",
       *refused(lambda: plugins.local_controller(named), f"learned@{G[:8]}", "--model"))

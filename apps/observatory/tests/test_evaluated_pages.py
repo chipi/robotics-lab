@@ -1,8 +1,8 @@
-"""The judge's verdict in the page (the replay's stage 1), in headless Chromium: the Decided tab shows the runner's `judged` event as the
-judge's verdict (PASS, FAIL or NO VERDICT, with each failed rule), labelled apart from the navigator's; under it the contacts the run was
-judged by (each a click to its time, the deepest marked, the ones not listed counted) or why they were not checked, and the truth the judge
-had (the run's judge_truth); an invariant shows its rule. A run recorded before these fields shows its text as before.
-Run: cd apps/observatory && uv run python tests/test_judged_pages.py"""
+"""The evaluator's verdict in the page (the replay's stage 1), in headless Chromium: the Decided tab shows the runner's `evaluated` event as the
+evaluator's verdict (PASS, FAIL or NO VERDICT, with each failed rule), labelled apart from the navigator's; under it the contacts the run was
+evaluated by (each a click to its time, the deepest marked, the ones not listed counted) or why they were not checked, and the truth the evaluator
+had (the run's evaluator_truth); an invariant shows its rule. A run recorded before these fields shows its text as before.
+Run: cd apps/observatory && uv run python tests/test_evaluated_pages.py"""
 
 import tempfile
 from pathlib import Path
@@ -13,7 +13,7 @@ from helpers import Checks, boot, catalog, get, run_record, serve, tick
 from observatory.shots import launch
 from runfile import keys, mcapio
 
-check = Checks("JUDGED PAGES")
+check = Checks("EVALUATED PAGES")
 SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 CONTACTS = [{"t": 1.42, "truth_t": 101.42, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.0042, "by": "mujoco"},
             {"t": 2.31, "truth_t": 102.31, "part": "head", "obstacle": "door_left", "depth_m": 0.0187, "by": "mujoco", "deepest": True},
@@ -21,8 +21,8 @@ CONTACTS = [{"t": 1.42, "truth_t": 101.42, "part": "foot_l", "obstacle": "sofa",
 FAILED = ["never reached the goal", "touched sofa"]
 
 
-def judged(t, raw, text):
-    return (t, "event", {"kind": "judged", "text": f"judged {text}", "notable": True, "t_src": None, "raw": {"why": text, **raw}})
+def evaluated(t, raw, text):
+    return (t, "event", {"kind": "evaluated", "text": f"evaluated {text}", "notable": True, "t_src": None, "raw": {"why": text, **raw}})
 
 
 def records(*events, end=None):
@@ -32,12 +32,12 @@ def records(*events, end=None):
 
 FAIL_RUN = records((2.0, "event", {"kind": "invariant", "text": "invariant the trunk fell to 0.08 m", "notable": True, "t_src": None,
                                    "raw": {"rule": "fallen", "why": "the trunk fell to 0.08 m"}}),
-                   judged(3.9, {"pass": False, "failed": FAILED, "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
+                   evaluated(3.9, {"pass": False, "failed": FAILED, "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
                                 "contacts": CONTACTS, "contacts_omitted": 7}, "; ".join(FAILED)))
-LOW_RUN = records(judged(3.9, {"pass": None, "failed": FAILED, "no_verdict": "rtf_low: 0.8 under 0.95", "contacts_checked": False,
+LOW_RUN = records(evaluated(3.9, {"pass": None, "failed": FAILED, "no_verdict": "rtf_low: 0.8 under 0.95", "contacts_checked": False,
                                "contacts_by": "none", "contacts_why": "the host has no contact source"}, "NO VERDICT, rtf_low: 0.8 under 0.95"))
-OLD_RUN = records(judged(3.9, {}, "never reached the goal"))
-ITEM5_RUN = records(judged(3.9, {"contacts_checked": True, "contacts_by": "mujoco",       # item 5's runs: the contacts, no verdict fields
+OLD_RUN = records(evaluated(3.9, {}, "never reached the goal"))
+ITEM5_RUN = records(evaluated(3.9, {"contacts_checked": True, "contacts_by": "mujoco",       # item 5's runs: the contacts, no verdict fields
                                  "contacts": [{"t": "nan", "truth_t": 99.0, "part": "foot_r", "obstacle": "wall_n", "depth_m": None, "by": "mujoco"}]},
                             "never reached the goal"))
 TRUTH = {"available": True, "reason": None, "unenforced": ["max_tilt", "min_clearance"]}
@@ -45,21 +45,21 @@ EV = lambda t, kind, **d: (t, "event", {"kind": kind, "text": f"{kind} at {t}", 
 KINDS_RUN = records(EV(1.2, "area", area={"name": "hall", "polygon": [[0, 0], [1, 0], [1, 1]]}), EV(1.3, "site", site={"areas": ["hall"]}),
                     EV(1.4, "room", room="kitchen", votes={"kitchen": 3}), EV(1.5, "turn", decision={"rule": "turn_left", "reason": "left is open", "values": {"gap_m": 0.5}}),
                     EV(1.6, "anomaly", raw={}), EV(1.7, "anomaly", raw={"anomaly": "slip", "severity": "warn", "other": 1}),
-                    EV(1.8, "judged", raw={}), EV(1.9, "invariant", raw={"rule": "fallen", "why": "down"}), EV(2.0, "area"),
-                    # ADR-0033: a contact's enter and exit, an invariant that is not the run's first, the judged event's minima
+                    EV(1.8, "evaluated", raw={}), EV(1.9, "invariant", raw={"rule": "fallen", "why": "down"}), EV(2.0, "area"),
+                    # ADR-0033: a contact's enter and exit, an invariant that is not the run's first, the evaluated event's minima
                     EV(2.1, "contact", raw={"phase": "enter", "t": 2.1, "truth_t": 99.1, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002,
                                             "by": "simulator", "truth": [0.5, 0.1], "pos": [0.6, 0.12, 0.03]}),
                     EV(2.3, "contact", raw={"phase": "exit", "t": 2.3, "truth_t": 99.3, "part": "foot_l", "obstacle": "sofa", "by": "simulator",
                                             "deepest_m": 0.004, "deepest_t": 99.2, "deep_pos": [0.61, 0.12, 0.02], "steps": 40, "duration_s": 0.2}),
                     EV(2.4, "invariant", raw={"rule": "bounds", "why": "out", "first": False}),
-                    EV(2.5, "judged", raw={"why": "x", "min_drop": {"m": 0.05, "truth_t": 99.0, "x": 0.9, "y": 0.0, "t": 2.0},
+                    EV(2.5, "evaluated", raw={"why": "x", "min_drop": {"m": 0.05, "truth_t": 99.0, "x": 0.9, "y": 0.0, "t": 2.0},
                                            "lowest_trunk": {"m": 0.1, "truth_t": 99.5, "x": 0.0, "y": 0.0, "t": 2.5},
                                            "contact_events_omitted": 3, "invariant_events_omitted": 1}),
                     end={"verdict": "timeout", "truth_copy": {"ticks": 30, "paired": 29, "unpaired": 1, "max_gap_ms": 40.0, "max_gap_t": 2.2}})
 
 
 def make_run(data, key, records, started_at_ns, **fields):
-    """helpers.make_run with the runner's own run-record fields (judge_truth), which new_run does not take."""
+    """helpers.make_run with the runner's own run-record fields (evaluator_truth), which new_run does not take."""
     rec = mcapio.Recorder(keys.run_dir(data, key), dict(run_record(key, started_at_ns=started_at_ns), **fields))
     for r in records:
         rec.add(*r)
@@ -69,11 +69,11 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/fail1", FAIL_RUN, started_at_ns=1_800_000_000 * 10**9, judge_truth=TRUTH)
-    make_run(data, "duck/room/low1", LOW_RUN, started_at_ns=1_700_000_000 * 10**9, judge_truth={"available": False, "reason": "the host reads no truth (h.json)", "unenforced": []})
+    make_run(data, "duck/room/fail1", FAIL_RUN, started_at_ns=1_800_000_000 * 10**9, evaluator_truth=TRUTH)
+    make_run(data, "duck/room/low1", LOW_RUN, started_at_ns=1_700_000_000 * 10**9, evaluator_truth={"available": False, "reason": "the host reads no truth (h.json)", "unenforced": []})
     make_run(data, "duck/room/old1", OLD_RUN, started_at_ns=1_600_000_000 * 10**9)
     make_run(data, "duck/room/item5", ITEM5_RUN, started_at_ns=1_500_000_000 * 10**9)
-    make_run(data, "duck/room/truth1", records(), started_at_ns=1_400_000_000 * 10**9, judge_truth=TRUTH)      # truth, no judged event
+    make_run(data, "duck/room/truth1", records(), started_at_ns=1_400_000_000 * 10**9, evaluator_truth=TRUTH)      # truth, no evaluated event
     make_run(data, "duck/room/kinds1", KINDS_RUN, started_at_ns=1_300_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
@@ -92,18 +92,18 @@ with tempfile.TemporaryDirectory() as tmp:
         return page
 
     ROWS = "[...document.querySelectorAll('#inspBody .dec')].map((r) => [r.querySelector('.dr').textContent, r.querySelector('.dw')?.textContent ?? ''])"
-    TEXT = "document.querySelector('#inspBody .djudge')?.textContent ?? ''"
+    TEXT = "document.querySelector('#inspBody .devaluator')?.textContent ?? ''"
 
     with sync_playwright() as p:
         b = launch(p)
         page = open_page(b, "fail1")
         rows = page.evaluate(ROWS)
-        check("must fail: the judge's verdict is its own row, FAIL, labelled apart from the navigator's",
-              [r[0] for r in rows] == ["invariant", "judge's verdict", "navigator's verdict"] and "FAIL" in rows[1][1] and rows[2][1] == "timeout", rows)
-        fails = page.evaluate("[...document.querySelectorAll('#inspBody .dec.judged .dfail li')].map((l) => l.textContent)")
+        check("must fail: the evaluator's verdict is its own row, FAIL, labelled apart from the navigator's",
+              [r[0] for r in rows] == ["invariant", "evaluator's verdict", "navigator's verdict"] and "FAIL" in rows[1][1] and rows[2][1] == "timeout", rows)
+        fails = page.evaluate("[...document.querySelectorAll('#inspBody .dec.evaluated .dfail li')].map((l) => l.textContent)")
         check("must fail: each failed rule is listed apart", fails == FAILED, fails)
         check("the verdict's badge says its status with a glyph and a word", page.evaluate(
-            "(() => { const b = document.querySelector('#inspBody .dec.judged .ui-badge'); return [b.dataset.status, b.querySelector('.ui-word').textContent]; })()")
+            "(() => { const b = document.querySelector('#inspBody .dec.evaluated .ui-badge'); return [b.dataset.status, b.querySelector('.ui-word').textContent]; })()")
               == ["error", "FAIL"])
         check("the invariant shows its why and its rule", "the trunk fell to 0.08 m" in rows[0][1]
               and "rule fallen" in page.evaluate("document.querySelector('#inspBody .dec').textContent"), rows[0])
@@ -113,8 +113,8 @@ with tempfile.TemporaryDirectory() as tmp:
               and "deepest" in cs[1][1] and "deepest" in cs[1][2] and "18.7 mm" in cs[1][2] and "—" in cs[2][2], cs)
         txt = page.evaluate(TEXT)
         check("how many were listed and how many were not, and by what", "Contacts, by mujoco: 3 listed, 7 more not listed" in txt, txt)
-        check("must fail: the truth the judge had, and what was asked for and not enforced",
-              "Judged with the simulator's truth" in txt and "Asked for, not enforced: max_tilt, min_clearance" in txt, txt)
+        check("must fail: the truth the evaluator had, and what was asked for and not enforced",
+              "Evaluated with the simulator's truth" in txt and "Asked for, not enforced: max_tilt, min_clearance" in txt, txt)
         page.click("#inspBody .dcontacts tr[data-ct='2.31']")
         try:                                   # whether the click seeks is the check's to say
             page.wait_for_function("Math.abs(window.miniview.state().t - 2.31) < 1e-6", timeout=5000)
@@ -129,34 +129,34 @@ with tempfile.TemporaryDirectory() as tmp:
 
         low = open_page(b, "low1")
         rows = low.evaluate(ROWS)
-        fails = low.evaluate("[...document.querySelectorAll('#inspBody .dec.judged .dfail li')].map((l) => l.textContent)")
+        fails = low.evaluate("[...document.querySelectorAll('#inspBody .dec.evaluated .dfail li')].map((l) => l.textContent)")
         check("no verdict: NO VERDICT and its reason; the rules it broke still listed, under their own heading, not as a FAIL",
               "NO VERDICT" in rows[0][1] and "rtf_low: 0.8 under 0.95" in rows[0][1] and "FAIL" not in rows[0][1] and fails == FAILED
-              and "no verdict, so not a FAIL" in low.evaluate("document.querySelector('#inspBody .dec.judged').textContent"), (rows, fails))
+              and "no verdict, so not a FAIL" in low.evaluate("document.querySelector('#inspBody .dec.evaluated').textContent"), (rows, fails))
         txt = low.evaluate(TEXT)
         check("contacts not checked say why; a host with no truth says so",
               "Contacts not checked (none): the host has no contact source" in txt and "No truth: the host reads no truth (h.json)" in txt, txt)
 
         old = open_page(b, "old1")
         rows = old.evaluate(ROWS)
-        check("a run recorded before the verdict's fields: its judged row shows its text, the end row is `verdict`",
-              rows == [["judged", "never reached the goal"], ["verdict", "timeout"]] and not old.evaluate(TEXT), rows)
+        check("a run recorded before the verdict's fields: its evaluated row shows its text, the end row is `verdict`",
+              rows == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and not old.evaluate(TEXT), rows)
         i5 = open_page(b, "item5")
         rows, txt = i5.evaluate(ROWS), i5.evaluate(TEXT)
         cs = i5.evaluate("[...document.querySelectorAll('#inspBody .dcontacts tbody tr')].map((r) => [r.dataset.ct ?? null, r.textContent])")
         check("must fail: item 5's run (contacts, no verdict fields): its text row, `verdict`, and the contacts under it",
-              rows == [["judged", "never reached the goal"], ["verdict", "timeout"]] and "Contacts, by mujoco: 1 listed" in txt, (rows, txt))
+              rows == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and "Contacts, by mujoco: 1 listed" in txt, (rows, txt))
         check("a contact whose time is not a number (\"nan\") or whose depth is missing is drawn with a dash, not a link, and breaks nothing",
               cs == [[None, "—foot_rwall_n—"]] and not i5.logs, (cs, i5.logs))
         check("no console error on the other runs", not low.logs and not old.logs, low.logs + old.logs)
 
         tr = open_page(b, "truth1")
-        check("must fail: a run with the judge's truth and no event says so, and shows its verdict and the truth after it",
-              tr.evaluate(ROWS) == [["verdict", "timeout"]] and "Judged with the simulator's truth" in tr.evaluate(TEXT)
+        check("must fail: a run with the evaluator's truth and no event says so, and shows its verdict and the truth after it",
+              tr.evaluate(ROWS) == [["verdict", "timeout"]] and "Evaluated with the simulator's truth" in tr.evaluate(TEXT)
               and "Nothing decided yet." in tr.evaluate("document.querySelector('#inspBody .decided').textContent")
-              and tr.evaluate("document.querySelector('#inspBody .djudge').previousElementSibling.matches('.dec')"),
+              and tr.evaluate("document.querySelector('#inspBody .devaluator').previousElementSibling.matches('.dec')"),
               (tr.evaluate(ROWS), tr.evaluate(TEXT)))
-        check("a FAIL lists its rules with no heading (the heading is a no-verdict's)", not page.evaluate("document.querySelector('#inspBody .dec.judged .dsub')"))
+        check("a FAIL lists its rules with no heading (the heading is a no-verdict's)", not page.evaluate("document.querySelector('#inspBody .dec.evaluated .dsub')"))
 
         # the live path: an event pushed after the page opened (runstore.eventOf) is the event the run's summary has (store.apply), every kind
         for run in ("fail1", "kinds1"):
@@ -164,11 +164,11 @@ with tempfile.TemporaryDirectory() as tmp:
             summary = get(base, f"/api/v1/runs/duck/room/{run}")[1]["events"]
             live = page.evaluate("(recs) => import('/web/shell/runstore.js').then((m) => recs.map(m.eventOf))", recs)
             check(f"must fail: every event of {run} pushed live is the summary's event (area, site, room, a decision, an anomaly with and without "
-                  "its record, the judge's)", live == summary and len(live) == len(recs) and len(live) >= 2, [(a, b) for a, b in zip(live, summary) if a != b] or live)
-        kinds = [e for e in get(base, "/api/v1/runs/duck/room/kinds1")[1]["events"] if e["kind"] in ("contact", "invariant", "judged")]
-        check("must fail: a contact, an invariant's `first` and the judged minima reach the page (ADR-0033)",
-              [e["kind"] for e in kinds][-4:] == ["contact", "contact", "invariant", "judged"] and kinds[-4]["contact"]["pos"] == [0.6, 0.12, 0.03]
-              and kinds[-2]["invariant"]["first"] is False and kinds[-1]["judged"]["min_drop"]["t"] == 2.0, kinds[-4:])
+                  "its record, the evaluator's)", live == summary and len(live) == len(recs) and len(live) >= 2, [(a, b) for a, b in zip(live, summary) if a != b] or live)
+        kinds = [e for e in get(base, "/api/v1/runs/duck/room/kinds1")[1]["events"] if e["kind"] in ("contact", "invariant", "evaluated")]
+        check("must fail: a contact, an invariant's `first` and the evaluated minima reach the page (ADR-0033)",
+              [e["kind"] for e in kinds][-4:] == ["contact", "contact", "invariant", "evaluated"] and kinds[-4]["contact"]["pos"] == [0.6, 0.12, 0.03]
+              and kinds[-2]["invariant"]["first"] is False and kinds[-1]["evaluated"]["min_drop"]["t"] == 2.0, kinds[-4:])
         end = [d for _, kind, d in mcapio.read(keys.run_dir(data, "duck/room/kinds1")) if kind == "end"][-1]
         live_copy = page.evaluate("""(end) => import('/web/shell/runstore.js').then((m) => {
             const s = new m.RunStore({ json: () => null, onRecord: () => {} });

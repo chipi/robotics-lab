@@ -217,7 +217,7 @@ Two consequences:
 
 One more point about honest measurement. The reward is a proxy. The reward punishes any contact over
 0.1 N and uses the true geometry, which the policy cannot fully see (behind it, outside the
-sensor's field of view). The product is judged differently: success, collisions, minimum clearance,
+sensor's field of view). The product is evaluated differently: success, collisions, minimum clearance,
 time, stops, falls, on frozen scenarios (R5). A policy can score a high reward and still fail the
 product's test. R5, not the reward curve, is the verdict.
 

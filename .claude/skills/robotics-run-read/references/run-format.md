@@ -24,7 +24,7 @@ Ticks written since ebe0b8a carry `requested` and `applied` (`{vx, vyaw}`); `app
 ## A data run (`<data>/runs/<robot>/<scene>/<run>/`)
 
 `run.mcap` (zstd, indexed), `source/` (an import's original log). The first message `/miniview/run` is the run record:
-`key, kind, scene, official, build, judge_profile, judge_scene, judge_truth, goal_run`. The last, `/miniview/end`, is `{verdict}`;
+`key, kind, scene, official, build, evaluator_profile, evaluator_scene, evaluator_truth, goal_run`. The last, `/miniview/end`, is `{verdict}`;
 `ended` for a run that closed normally, `stopped` when `observatory repair` closed a dead writer's run.
 
 `build` = `{id, brain, ctrl, walker, sim, tof, seed, dirty}`, `id` =

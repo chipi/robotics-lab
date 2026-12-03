@@ -7,7 +7,7 @@ output blocks come from earlier runs on disk and say so.
 ## What this is for
 
 The three web apps (Mission Control, the Observatory, nxt-web) are how you drive a robot and look
-at a run. Everything that *produces* a run in bulk, judges a navigator, builds a scenario set or
+at a run. Everything that *produces* a run in bulk, evaluates a navigator, builds a scenario set or
 checks the repository is a command. This page is for the person who wants to experiment from a
 terminal:
 
@@ -111,7 +111,7 @@ and with no terminal that locks sudo out (the story is in `docs/wip/DUCK-SIM-FOR
 
 **Purpose.** The navigator is the robot's own program; the *runner* (`labrunner`) starts it as a
 payload, gives it the robot's sockets, watches the simulator's ground truth, and writes the official
-run with that truth in it. The navigator never sees the truth; the runner judges by it.
+run with that truth in it. The navigator never sees the truth; the runner evaluates by it.
 
 **When you use it.** To see one thing happen: a goal reached, a room explored, one challenge on one
 seed. Take the sim lock first, set your scratch installation, and run in the foreground.
@@ -120,7 +120,7 @@ seed. Take the sim lock first, set your scratch installation, and run in the for
 | --- | --- |
 | `lab-go X Y` | one goal, in the navigator's map, `X Y` metres |
 | `lab-explore --minutes N` | the apartment's exploration; `--find KIND` explores until an object (say `fridge`) is found, then goes to it; `--inventory` lists what is where |
-| `lab-challenge N --runs 1 --seed S` | challenge `N` on seed `S`, judged |
+| `lab-challenge N --runs 1 --seed S` | challenge `N` on seed `S`, evaluated |
 
 Common to all three: `--miniview-data DIR` (the data folder the run is written to while it runs;
 default `$OBSERVATORY_DATA`), `--out DIR` (the navigator's own files), `--run NAME`, `--robot NAME`,
@@ -216,8 +216,8 @@ passage width (the profile's `error_budget.terms.min_passage_width_m.value`;
 [ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md)): a scene without one is drawn again, and
 a robot whose profile has no width cannot draw them. Other passages in the scene may be narrower.
 
-**Scoring.** Each run is judged against the simulator's truth, not the navigator's belief. The
-judge fails a run for a `fall`, a `drop_margin` (too near a drop's edge), `bounds` (outside the
+**Scoring.** Each run is evaluated against the simulator's truth, not the navigator's belief. The
+evaluator fails a run for a `fall`, a `drop_margin` (too near a drop's edge), `bounds` (outside the
 scene) or a `collision`; otherwise the status says why it did not pass (`stalled`, `refused`,
 `trapped`, `time`, `missed_goal`). A run whose simulator ran slower than real time (`rtf` under
 0.95) has `pass: null` and is not a result.
@@ -322,8 +322,8 @@ GUARDS   none fired (stopped_by_guardrail, robot_guard absent)
 BELIEF   {"samples": 449, "mean_m": 0.017, "max_m": 0.061, ...}
 ```
 
-(Earlier run, read from disk. `JUDGE` and `EVENTS` lines are omitted.) Read it as: it passed, it was
-never told to stop, and its belief of where it was stayed within 6 cm of the truth.
+(Earlier run, read from disk. `EVALUATOR` and `EVENTS` lines are omitted.) Read it as: it passed, it
+was never told to stop, and its belief of where it was stayed within 6 cm of the truth.
 
 ## 7. The checks
 

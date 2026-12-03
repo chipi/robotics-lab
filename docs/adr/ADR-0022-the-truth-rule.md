@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-11-19 and 2026-11-21) by the operator, with
 [RFC-0021](../rfc/RFC-0021-sim-host-and-payload.md); written as an ADR on 2026-11-30.
 **Date:** 2026-11-30
-**Scope:** architecture: every simulated run, every judged run, every robot.
+**Scope:** architecture: every simulated run, every evaluated run, every robot.
 
 ## Context
 
@@ -15,21 +15,21 @@ host from payload?"
 
 ## Decision
 
-1. **Three parts and a referee.** A *host* runs the simulator and provides the robot's sockets, a
+1. **Three parts and an evaluator.** A *host* runs the simulator and provides the robot's sockets, a
    reset and the truth's port. A *payload* (the navigator, ours or anyone's) receives the robot's
-   sockets and a goal, and nothing else: no truth, no host paths. The *runner* is the referee.
-2. **The truth is the runner's alone**, for three uses: judging, the guardrails a real robot would
+   sockets and a goal, and nothing else: no truth, no host paths. The *runner* is the evaluator.
+2. **The truth is the runner's alone**, for three uses: evaluating, the guardrails a real robot would
    report itself (contact, fall, drop clearance), and the recording.
 3. **The runner is the run's one writer.** The payload writes its own run, without truth, into a
    folder the runner owns; the runner copies every record into the official run and puts the
-   nearest truth sample into each tick, plus its own judged events.
+   nearest truth sample into each tick, plus its own evaluated events.
 4. **It is checked, not trusted.** The navigator's process is checked while it runs for any
    connection to the truth's port, and the import boundaries forbid the navigator the runner and
    the host library.
 
 ## Consequences
 
-- Any navigator can be judged the same way, including one that is not ours (a second payload,
+- Any navigator can be evaluated the same way, including one that is not ours (a second payload,
   `robots/duck/payloads/straight.py`, exists to prove it).
 - A real robot has no truth: its runs have no truth guardrails and no truth-based verdict, and the
   guardrails that need the truth become the robot's own to report

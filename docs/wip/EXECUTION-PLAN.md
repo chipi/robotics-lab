@@ -37,7 +37,7 @@ between runs. Nothing learned on one robot is hard-coded for all (RFC-0020).
 
 **Built:** one frame (`09922a6`), the glance's rim (`af7a6fb`), the recovery (`8f96429`), floor
 coverage for the apartment (`b2c06a5`); challenges 21–23, a challenge mode for exploring and a
-reusable floor-coverage judge (`14e58af`, `d2eafdb`); mapd's own status on every fix (`28c5cc9`).
+reusable floor-coverage evaluator (`14e58af`, `d2eafdb`); mapd's own status on every fix (`28c5cc9`).
 Merged into mission-control as `05f4468`; `make test-duck`, `test-viewer`, `test-control`, `lint`
 and `docs-lint` all PASS on the merged tree.
 
@@ -257,7 +257,7 @@ exploring runs still end trapped or boxed in early (K22, the planner); the pace 
 gain (it stays on; its cost is about 15 % time); the edge gate (K27) is the operator's decision.
 
 **For the operator:** the edge gate (K27): the worst measured glance leaves 0.068 m to a real edge,
-under the judge's 0.15 m (over 566 runs the closest real approach was 0.108 m, once). Raise the
+under the evaluator's 0.15 m (over 566 runs the closest real approach was 0.108 m, once). Raise the
 gate from 0.26 m (measured first), or keep it.
 
 **Recommendation:** decide the edge gate, push phase 4 to main, then phase 4b.
@@ -272,7 +272,7 @@ from the start), one course run through the split on this workstation (the first
 later, the operator's, with the arena), a second minimal navigator through the same contract.
 The runner keeps RFC-0021 §3.1's rule (the operator, 2026-11-20): everything that knows a simulator
 lives behind the host file's `kind`, so a second simulator is a new kind, not a change to the
-runner, the judge, the recording, the Observatory or Mission Control.
+runner, the evaluator, the recording, the Observatory or Mission Control.
 
 ### Phase 4b checkpoint (2026-11-21)
 
@@ -281,7 +281,7 @@ runner, the judge, the recording, the Observatory or Mission Control.
 1. **The host file and the reset out of the navigator** (`libs/simhost`, `simhost init/show`); the
    navigator takes its sockets as arguments and knows no machine's paths.
 2. **The truth out of the navigator** for the challenge course: the navigator is a payload process
-   (`duck-payload`) given only the robot's sockets; the runner samples the truth, judges, and
+   (`duck-payload`) given only the robot's sockets; the runner samples the truth, evaluates, and
    writes the official run with the truth put in (`runfile.truthcopy`). Challenges 1–5, seeds 1–3,
    twice: 30 of 30 through the payload against 30 of 30 the old way; 12142 of 12142 ticks with
    truth; 0 connections from the payload to the truth's port in 583 checks.
@@ -289,7 +289,7 @@ runner, the judge, the recording, the Observatory or Mission Control.
    (`HOST-SETUP PASS`) and on the operator's MacBook Pro M4 Pro (`HOST-SETUP PASS`, also with
    macOS's python3 3.9; challenge 1 through the split passed there twice at real-time factor 1.0).
 4. **Phase 1's 20 goals through the split** on this workstation: bar MET, 20 of 20, 0 contacts.
-5. **A second, minimal navigator** (`payloads/straight.py`) through the same contract and judge.
+5. **A second, minimal navigator** (`payloads/straight.py`) through the same contract and evaluator.
 
 Found and fixed on the way: Pollen's configd does not build on macOS (our patch, macOS only; a note
 for Pollen drafted); simhost left mapd running on macOS; the setup scripts broke on python 3.9; the
@@ -369,7 +369,7 @@ project README, and we should update architecture docs and any others before pha
 
 **Then, the platform's layout and names**
 ([RFC-0022](../rfc/RFC-0022-platform-layout-and-names.md); the operator, 2026-11-21: "1A, 2 choose
-best name, 3 before phase 5"): the runner, the judge, the course, the scores, the simulated camera
+best name, 3 before phase 5"): the runner, the evaluator, the course, the scores, the simulated camera
 and the gate proxy moved out of the duck's package into `libs/runner` (`labrunner`), with `lab-*`
 commands that take `--robot` and the `duck-*` names for one release; a robot is found by name
 (an entry point); the navigator may import neither the runner nor the host library (the boundary
@@ -464,7 +464,7 @@ K42 and the rest); phase 6 waits for the EV3 and is decided after the planner.
   vision"; a real one maybe bought later). The second simulator kind (RFC-0021 §3.1,
   `gazebo-turtlebot3`): wheeled, a 2D LiDAR, ROS 2 topics, Gazebo's truth, SDF scenes; its profile
   and ROS plugins (RFC-0020), its host setup and check, then a phase-1-style course and challenges
-  1–5 judged by the same runner. Needs ROS 2 and Gazebo installed on a host: the operator approves
+  1–5 evaluated by the same runner. Needs ROS 2 and Gazebo installed on a host: the operator approves
   that install first.
 - **A robot arm, starting with the SO-ARM101** (the operator, 2026-11-20: "that's completely
   different kind of robot. Just put it on the list … something to think about"). To think through,
@@ -473,7 +473,7 @@ K42 and the rest); phase 6 waits for the EV3 and is decided after the planner.
   the run format and the Observatory (joint states and a 3D view of the arm, as the duck's body
   explorer is), Mission Control's robot page and goals of another kind (reach, pick, place), and a
   simulator kind (RFC-0021 §3.1; which simulator models of the SO-ARM101 exist is not checked yet).
-  Questions for then: what a goal is for an arm, what the judge measures, and whether the
+  Questions for then: what a goal is for an arm, what the evaluator measures, and whether the
   navigator's interfaces (RFC-0020) have an arm's counterpart or the arm is a second kind of payload.
 
 ## Parked

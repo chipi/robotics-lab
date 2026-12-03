@@ -200,7 +200,7 @@ simulator through simhost (kind `nxt-kinematic-sim`) on a free loopback port and
 server on another, and drives only through Mission Control's HTTP API: the lock, drive, STOP,
 takeover.
 
-- `drive` moves it and turns it on the spot, judged by the truth.
+- `drive` moves it and turns it on the spot, evaluated by the truth.
 - `wall` runs at full speed into the north wall and checks the 15 cm stop against the scene file's
   wall, the alarm, and backing away.
 - `stop` is STOP from a client that holds nothing; `deadman` goes quiet while holding the lock.

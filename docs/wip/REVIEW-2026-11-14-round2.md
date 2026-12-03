@@ -27,7 +27,7 @@ collided with the web UI's program interlock.
 | MIN-1 | Exact `mapd` command for phase 0 | RFC-0002 §3.5 |
 | MIN-2 | Zero twist counts as "not commanded" (deadband 0.02 m/s, 0.05 rad/s, `maploc/src/input.rs`) | RFC-0002 §3.8, open question closed |
 | MIN-3 | `autod` surveys only with mapping on | RFC-0002 §3.1 |
-| MIN-4 | The coat rack is a 4 cm pole the map will not hold | RFC-0002 §3.4: judged by camera and odometry; simulator ground truth |
+| MIN-4 | The coat rack is a 4 cm pole the map will not hold | RFC-0002 §3.4: evaluated by camera and odometry; simulator ground truth |
 | MIN-5 | RFC-0001 omissions | RFC-0001 §3.3, §7; **code:** a bad `since=` is a 400 |
 | MIN-6 | RFC-0001 test coverage needs a "not covered" list | RFC-0001 §4 |
 | MIN-7 | Message-box throughput | RFC-0003 §2.3: 200 ms, 0.5 s deadman, a no-reply write |

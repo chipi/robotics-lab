@@ -24,7 +24,7 @@ navigator, toward milestone A.
 
 | Milestone | What it is | Proof | State |
 | --- | --- | --- | --- |
-| **A** | The navigator gets through the hard scenes without contact | "Milestone A: done when" (below) | **now**: baseline A read (171 of 210, 3 contacts); the referee's records and the alert distance fixed, then the fixes on the failed scenes |
+| **A** | The navigator gets through the hard scenes without contact | "Milestone A: done when" (below) | **now**: baseline A read (171 of 210, 3 contacts); the evaluator's records and the alert distance fixed, then the fixes on the failed scenes |
 | B | Back on the learning arc | 2d on M2a; the smoke gate before any DGX training | after A |
 | C | Adoption | step 5: the learned controller beats the rules on A's navigator | after B |
 | D | R7 and the real duck | — | after C |
@@ -59,7 +59,7 @@ Sealed: ch24, ch25 and ch28 at seeds 301 to 308 (24 scenes, three repeats), seed
 Why 90 % and not 100 %: the simulator is not deterministic (K13), and runs near a threshold flip;
 0 contacts stays absolute.
 
-**The order.** (1) The referee exact: the body server's touches (`robots/duck/sim/patches/
+**The order.** (1) The evaluator exact: the body server's touches (`robots/duck/sim/patches/
 body-server-touches.patch`) and the advisor's two checker fixes (obstacles by the scene's names; a
 simulator host without the check gives no verdict). (2) The baseline: today's main on v2 and v1,
 three repeats (210 runs, about 4.2 h at the margin lab's 72 s a run), then the targets reviewed.

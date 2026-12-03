@@ -19,7 +19,7 @@ something it may do (trials 7, 8 and 12 ended with nothing allowed). Trial 10 ne
 
 - **One small scene per challenge**, generated like the apartment (`duck/sim/apartment_backlash.py`):
   only what the challenge needs — walls, the obstacle or the drop, a start, a goal or a mission.
-- **Judged by the simulator's truth**: reached (or refused for a stated reason, where refusing is
+- **Evaluated by the simulator's truth**: reached (or refused for a stated reason, where refusing is
   right), no contact, no fall, within a time limit.
 - **Repeated with variation** — start pose, object positions and sizes jittered, about 10 runs per
   challenge — and reported as pass rates, not one result.
@@ -61,7 +61,7 @@ As many as it takes (the operator); this is the first list, from the trials so f
 
 1–20 are getting around safely; 21–23 build to exploring and close the course (the operator,
 2026-11-19: §8 has the revision, and why there is no 24). 21–23 are not one goal to reach, so each
-has its own rule, all judged by truth like the others (`duck-challenge --help`):
+has its own rule, all evaluated by truth like the others (`duck-challenge --help`):
 
 - **21** visits ten goals in turn on one simulator reset, in a room of about 3 × 3 m with two or
   three boxes and a stairwell-like hole against a wall. A room with ten plain goals would pass
@@ -70,7 +70,7 @@ has its own rule, all judged by truth like the others (`duck-challenge --help`):
   jump came while pivoting in place), two 0.55–0.7 m from the hole (the planner's zone and its
   glances at suspected drops), four in the open. Pass: every goal within 0.25 m by truth, and no
   contact, fall or drop margin broken. The belief's error is recorded at each goal, in position and
-  in heading (yaw, belief against truth), with the goal's kind; it is reported, not judged. The
+  in heading (yaw, belief against truth), with the goal's kind; it is reported, not evaluated. The
   sequence stops at the first goal not reached.
 - **22** runs the explorer (not `go_to`) for 5 minutes in a room of about 3 × 3.5 m with up to three
   boxes and a stairwell-like hole 0.5–0.8 m from the start. Pass: safe, the run did not end
@@ -187,7 +187,7 @@ From the second-opinion review ([REVIEW-2026-11-15-navigator.md](../wip/REVIEW-2
   dock; 23 is two rooms through a door, the old 23 (a T-junction with two rooms) and 24 (two rooms
   joined by a door) merged. **24 is removed**: it tested room segmentation and area, and the robot
   no longer segments rooms — the operator defines the areas (RFC-0014) — so there is nothing left
-  for it to judge. 22 and 23 are judged on the explorer's own run (a challenge mode of
+  for it to evaluate. 22 and 23 are evaluated on the explorer's own run (a challenge mode of
   `duck-challenge` that reuses the apartment's explorer and its scoring), against the scene's own
   floors. After an advisor review (same day), 21 was redrawn: ten goals in a plain 3 × 3 m room would
   pass trivially, so the room has a hole and the goals sit beside the boxes and the hole, and the

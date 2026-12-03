@@ -25,8 +25,8 @@ OVERHEAD_M = json.loads(PROFILE.read_text())["footprint"]["overhead_clear_m"]
 
 def profile() -> dict:
     p = json.loads(PROFILE.read_text())
-    return {"radius_m": p["footprint"]["radius_m"], "alert_m": p["footprint"]["alert_m"], "reached_m": p["judge"]["reached_m"],
-            "fall_z_m": p["judge"]["fall_z_m"], "stuck": p["locomotion"]["stuck"], "joint_names": p["joints"]["names"],
+    return {"radius_m": p["footprint"]["radius_m"], "alert_m": p["footprint"]["alert_m"], "reached_m": p["evaluator"]["reached_m"],
+            "fall_z_m": p["evaluator"]["fall_z_m"], "stuck": p["locomotion"]["stuck"], "joint_names": p["joints"]["names"],
             "overhead_clear_m": p["footprint"]["overhead_clear_m"]}
 
 
@@ -208,13 +208,13 @@ class Run:
                 out.append((t, raw.get("values") or {}))
         return out
 
-    def judged(self):
-        ev = self.record_events("judged")
+    def evaluated(self):
+        ev = self.record_events("evaluated")
         return ev[0] if ev else None
 
     def current_format(self) -> bool:
-        """The record was written by the importer that puts the judge's contact list and the alerts in (2026-12-03)."""
-        j = self.judged()
+        """The record was written by the importer that puts the evaluator's contact list and the alerts in (2026-12-03)."""
+        j = self.evaluated()
         return bool(j and "contacts_by" in ((j[1].get("raw")) or {}))
 
 

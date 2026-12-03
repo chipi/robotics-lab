@@ -504,12 +504,12 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .dec .dw { color: var(--text-2); font-size: var(--fs-2); }
 .dec .dv { color: var(--text-3); font: var(--fs-1) var(--font-mono); margin-top: 2px; word-break: break-word; }
 .dec.hot .dr { color: var(--status-warn); }
-.dec.judge .dr { color: var(--status-error); }
+.dec.evaluator .dr { color: var(--status-error); }
 .dec.now { background: var(--surface-selected); border-left-color: var(--accent); }
-.dec.judged .dr { color: var(--text-1); }
+.dec.evaluated .dr { color: var(--text-1); }
 .dec .dfail { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); color: var(--text-2); font-size: var(--fs-2); }
-.djudge { padding: 0 var(--sp-3) var(--sp-2) calc(46px + var(--sp-2) + var(--sp-3) + 3px); }
-.djudge .dsub, .dec .dsub { color: var(--text-2); font-size: var(--fs-2); margin-top: var(--sp-1); }
+.devaluator { padding: 0 var(--sp-3) var(--sp-2) calc(46px + var(--sp-2) + var(--sp-3) + 3px); }
+.devaluator .dsub, .dec .dsub { color: var(--text-2); font-size: var(--fs-2); margin-top: var(--sp-1); }
 .dcontacts { width: 100%; border-collapse: collapse; margin-top: var(--sp-1); font-size: var(--fs-1); }
 .dcontacts th { text-align: left; font-weight: 600; color: var(--text-3); padding: 2px var(--sp-1) 2px 0; }
 .dcontacts td { padding: 2px var(--sp-1) 2px 0; border-top: 1px solid var(--hairline-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; }

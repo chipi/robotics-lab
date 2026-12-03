@@ -185,7 +185,7 @@ In this order, if you are picking this up again:
    compared.
 4. Decide about the walker ([opportunities](opportunities.md)) before spending on M2 and M3.
 5. Build R5's comparison in `robotics-evals` (`avoidance_v1`, three arms) so that the first learned
-   model has somewhere to be judged.
+   model has somewhere to be evaluated.
 
 ### Sources, by topic
 

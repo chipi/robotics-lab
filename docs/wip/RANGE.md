@@ -119,7 +119,7 @@ not sent.
 **Not covered by the bench:** two short sessions in one room (4 and 13 keyframes, the mapper
 matched 2 of them), so the scores are of the first scans, not of a map with loop closures; one
 pose of the head (it was walking); the walls and furniture of the apartment only; the real duck's
-sensor; the effect on a navigator's route (the grid is judged against the layout, not the
+sensor; the effect on a navigator's route (the grid is evaluated against the layout, not the
 planner). `--tof-pitch-deg` was tried at 2.5 and 2.7 only with the mapd latency 60 ms.
 
 ## So

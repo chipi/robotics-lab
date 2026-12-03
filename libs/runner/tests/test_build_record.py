@@ -1,5 +1,5 @@
 """A run's build identity and the depth impairment, from the runner (runfile/build.py, labrunner.remote.Remote): the official run's
-record carries the identity and its parts beside the referee's fields, the runner's `--depth-impairment SEED` reaches the payload as
+record carries the identity and its parts beside the evaluator's fields, the runner's `--depth-impairment SEED` reaches the payload as
 its own option and is the `tof@` part of the identity, and a real robot refuses it before any process starts. No robot's package: a
 stand-in registration, no simulator. Run: cd libs/runner && uv run python tests/test_build_record.py"""
 
@@ -93,7 +93,7 @@ check("sim is the simulator checkout's HEAD, 8 characters; walker 8 of the polic
       b.get("sim") == sim_head[:8] and b.get("walker") == build.sha8(policy) != "unknown", b)
 check("off by default: tof@off-s0, and the payload is not handed the option",
       b.get("id", "").endswith("+tof@off-s0") and "--depth-impairment" not in seen.get("cmd", []), (b.get("id"), seen.get("cmd")))
-check("the runner's own fields stay beside it", (seen.get("run") or {}).get("kind") == "challenge" and "judge_truth" in seen["run"], seen.get("run"))
+check("the runner's own fields stay beside it", (seen.get("run") or {}).get("kind") == "challenge" and "evaluator_truth" in seen["run"], seen.get("run"))
 
 # ---- the impairment, from the runner ------------------------------------------------------------------------------------------------
 seen = start(depth_impairment=7)

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gapCells } from '../shell/gaps.js';
 import { LANDMARK_MIN } from '../shell/semantic.js';
-import { problemSpans, withJudgedContacts } from '../shell/problems.js';
+import { problemSpans, withEvaluatedContacts } from '../shell/problems.js';
 import { readStageTokens, parseColor } from '/lib/stage/stage.js';
 
 // The scene's colours, read from the tokens (--data-*, --axis-*, --scene-*, --hud-*, --status-*) by readPalette: CSS text (THREE.Color takes
@@ -446,11 +446,11 @@ export function buildRun(run, fr, world) {
     for (; k >= 0; k--) if (isXY(fr.truth?.[k])) return fr.truth[k];
     return null;
   };
-  for (const e of withJudgedContacts(run.events || [])) {
+  for (const e of withEvaluatedContacts(run.events || [])) {
     const a = e.anomaly, c = e.contact;       // a record's moment is its own `t` when the runner wrote it later (problems.js), else the record's time
     if (c && world && c.phase === 'enter') {
       const ct = Number.isFinite(c.t) ? c.t : e.t;
-      const tr = isXY(c.truth) ? c.truth : c.from_judged ? truthAt(e.t) : null;
+      const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : null;
       const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
       if (!from) continue;
       const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };

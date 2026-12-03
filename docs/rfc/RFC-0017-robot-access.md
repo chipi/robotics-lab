@@ -167,7 +167,7 @@ and `nxt-web` both go through the Controller's lock.
 - **Acquire.** `gate.acquire` on a free robot gives the lease. On a held robot it is refused with
   who holds it and since when ("driven by mission-control since 14:02").
 - **Expire.** The lease lasts 10 to 30 seconds without a motion command or a keepalive from the
-  holder. The gate judges by its own clock, not the client's. When it ends, the gate stops the
+  holder. The gate evaluates by its own clock, not the client's. When it ends, the gate stops the
   robot (§3.4's stop) and the robot is free.
 - **Release on disconnect.** If the connection closes, the lease is released at once and the robot
   is stopped. A crash of the holder frees the robot in the time it takes the socket to close, not

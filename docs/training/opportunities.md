@@ -39,15 +39,15 @@
 **What.** A controller trained on our world instead of NVIDIA's. On 2026-11-26 the operator split R7
 into five parts and decided that all five run before MVP 2
 (`RESEARCH-LEARNED-AVOIDANCE.md`, section 4). Our edge, the plan says, is owning the whole loop:
-navigator, guards, challenge course, judges and the evaluation, not compute. Each part is
-judged against "M2b" (the plan's name for NVIDIA's recipe, deploy-matched; not defined elsewhere in
-the docs I read) on `avoidance_v1`, which training never sees.
+navigator, guards, challenge course, evaluators and the evaluation, not compute. Each part is
+evaluated against "M2b" (the plan's name for NVIDIA's recipe, deploy-matched; not defined elsewhere
+in the docs I read) on `avoidance_v1`, which training never sees.
 
 | Part | What | In training terms |
 | --- | --- | --- |
 | R7a | Our challenge families as the training distribution. `lab-scenarios` writes a training pool (seeds disjoint from evaluation), microduck-nav loads it by file, one family is held out to test generalisation | New layouts: replaces or joins `layouts.py`'s ten families ([page 3](the-task.md)) |
 | R7b | Our guards in the loop. The reflex and the cliff stop run inside training, and each intervention costs reward, so the controller steers before a guard must fire | A new reward term, and the guards' logic in the environment: the controller learns to be careful because the safety layer above it is part of its world |
-| R7c | Failure mining. Failed runs (judge verdicts, stops, anomalies) become training scenarios, plus start poses just before the failure; evaluation items are excluded by manifest | The training distribution is aimed at what the rules and earlier models got wrong |
+| R7c | Failure mining. Failed runs (evaluator verdicts, stops, anomalies) become training scenarios, plus start poses just before the failure; evaluation items are excluded by manifest | The training distribution is aimed at what the rules and earlier models got wrong |
 | R7d | Train in an apartment: Pollen's simulated 6-room apartment as a static training scene, start and goal pairs through its doorways | The survey (done): about 1 to 2 weeks |
 | R7e | Teacher and student: a teacher with the true obstacle map, a student with the 64 zones only, trained to imitate | Not PPO on the student: the student is trained by imitation (supervised), a different method from this guide's |
 
@@ -169,7 +169,7 @@ are
 installed in our simulator or what the navigator would need to hand over control. A new skill, if
 needed, would be a new environment and reward in `microduck_rl` (`:62-64`).
 
-**Needs.** Fall detection and a hand-over in the navigator (today the judge's fall rule ends a
+**Needs.** Fall detection and a hand-over in the navigator (today the evaluator's fall rule ends a
 run); the skill policy; scenes with thresholds and steps for the simulator; perception of a step's
 height, which an 8x8 depth grid is poor at ([the step-height note to
 Pollen](../wip/UPSTREAM-STEP-HEIGHT-DRAFT.md)).
@@ -204,7 +204,7 @@ with well-understood methods.
   [RFC-0004](../rfc/RFC-0004-perception-and-planning.md)).
 - **Exploration choice.** Today exploring is rule-based (`nav/explore.py`, not read for this guide).
   A learned
-  chooser would be trained from recorded runs and judged in `robotics-evals`, like everything else.
+  chooser would be trained from recorded runs and evaluated in `robotics-evals`, like everything else.
 
 **Needs.** Camera data from our robot, labels, recorded runs (the ledger holds 85 so far), and an
 evaluation design. I have not read a design for any of it; this section records the direction and

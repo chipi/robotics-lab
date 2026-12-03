@@ -2,7 +2,7 @@
 navigator's world grid at the leg's start (the last "world" event before it, already scaled), the belief pose then, and
 the targets that failed before it; explore.frontiers + explore.pick choose a target, compared with the one the run took.
 Then the chosen target's distance, in the world, to the nearest wall or object of the layout (the truth), so a change to
-the choice can be judged on recordings: how many targets land in or next to something real.
+the choice can be evaluated on recordings: how many targets land in or next to something real.
 
     .venv/bin/python sim/probes/frontier_replay.py runs/explore-b1-r1 runs/explore-b1-r2 runs/explore-b1-r3
 

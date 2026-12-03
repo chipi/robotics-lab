@@ -216,7 +216,7 @@ state"). RFC-0025 §3.12 and [ADR-0023](../adr/ADR-0023-the-layer-model.md) chan
 - **FR3.6 [Approved]** Safety is shown as the ordered list of the robot's declared entries (what it
   reads, what it does, where it sits, who provides it): local control, the navigator's guards, the
   speed cap, the gate. The gate's lease and STOP are shown as always ours, above everything; the
-  lab's truth guardrails are not shown as the robot's, because they are the judge's alone.
+  lab's truth guardrails are not shown as the robot's, because they are the evaluator's alone.
   [ADR-0024](../adr/ADR-0024-who-can-stop-or-act.md) decisions 4 and 6, RFC-0025 §3.12, step 2.
 - **FR3.7 [Approved]** The hand-over shares of the current or a chosen run: how often each layer
   (path follower, local control, looking, a named guard, recovery) had the last word. RFC-0025
@@ -290,7 +290,7 @@ state"). RFC-0025 §3.12 and [ADR-0023](../adr/ADR-0023-the-layer-model.md) chan
   operator, whose names win (`web/app.js`; `POST/PUT/DELETE /sites/{s}/areas`).
   RFC-0014 §3.5.2-3.5.3.
 - **FR5.4 [Built]** A no-go area keeps the robot out: the navigator plans around it and, in the
-  simulator, the judge's truth guardrail catches the robot inside it
+  simulator, the evaluator's truth guardrail catches the robot inside it
   (`robots/duck/src/duck_lab/nav/guardrails.py`, `libs/runner/src/labrunner/guard.py`).
   [ADR-0022](../adr/ADR-0022-the-truth-rule.md),
   [ADR-0024](../adr/ADR-0024-who-can-stop-or-act.md) decision 5.

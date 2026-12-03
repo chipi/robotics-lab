@@ -6,10 +6,10 @@
 Every key but `item_id` is a metric; a key starting with `_` is metadata; finite numbers only, no booleans. Accepted by `evh import-run`
 0.8.1 (tested in a scratch copy of robotics-evals, subset import: `imported ...: 1/30 items (subset), 6 metric(s), success=1.0`).
 
-- `success`: result.json `pass`. A run judged by truth: no invariant broken (fall, drop margin, contact, bounds) and the right outcome within `judge.reached_m`.
+- `success`: result.json `pass`. A run evaluated by truth: no invariant broken (fall, drop margin, contact, bounds) and the right outcome within `evaluator.reached_m`.
 - `collisions`: only the FIRST broken invariant is recorded in `failed`; a run that fell first and touched later reads `falls 1, collisions 0`. Read `min_clearance` beside it.
 - `time_s`: `clock.sim_s` where recorded, else the last tick's `t`.
-- `stops`: `reflex_stop` and `cliff_stop` events (the robot's own stops, not the judge's).
+- `stops`: `reflex_stop` and `cliff_stop` events (the robot's own stops, not the evaluator's).
 
 ## The build identity
 

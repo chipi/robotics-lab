@@ -98,7 +98,7 @@ revision does that.
 | C8 | RFC-0016 §4 lists "objects in Mission Control (goals by object there, naming objects by hand)" as not in its first build | This RFC is where they are: object and room goals (§3.4.1), the site's map and naming (§3.5) |
 
 What does not change: RFC-0006 §2 and §3.3's line (mission control commands and keeps safe, the
-viewer shows and stores, eval-harness judges, flotilla governs), as amended by RFC-0007 §2; the
+viewer shows and stores, eval-harness evaluates, flotilla governs), as amended by RFC-0007 §2; the
 ROS-aligned terms ([ADR-0001](../adr/ADR-0001-ros-aligned-foxglove.md)); RFC-0006 §3.2 and §4
 (what it is not; the open-source product, whose name was chosen: Mission Control).
 
@@ -347,7 +347,7 @@ requires of mission specs.
 | Kind | Parameters | done_when | Needs |
 | --- | --- | --- | --- |
 | `point` | `{x, y, frame}` | within 0.25 m (ADR-0015's `REACHED_M`) within 60 s | navigator |
-| `go_to_object` | `{kind \| id \| label, area?}` | the robot stands within 0.35 m of the object's outline and faces it within 45 degrees (the judge of RFC-0016), within the budget | navigator; recogniser or a shared site map (§3.3.2) |
+| `go_to_object` | `{kind \| id \| label, area?}` | the robot stands within 0.35 m of the object's outline and faces it within 45 degrees (the evaluator of RFC-0016), within the budget | navigator; recogniser or a shared site map (§3.3.2) |
 | `go_to_area` | `{area}` | the robot is inside the area | navigator, an operator-drawn area (§3.5.3) |
 | `explore` | `{area \| site}`, budget in minutes | no reachable frontier left in the area, or the budget is spent: both end `done` | navigator, map |
 | `inventory` | `{areas?}`, budget | the inventory is returned: the confirmed objects by area | navigator, recogniser |
@@ -506,8 +506,8 @@ A goal is **what to do plus its guardrails**.
 A goal can add guardrails and can never remove a site's or a robot's. The goal run records the
 merged list it ran with, so it is readable alone.
 
-**The first list** is what the robots can report today, as the challenge judge does (ADR-0015): no
-contact, no fall, not within a set distance of a drop, not stuck, within the time limit. Then: a
+**The first list** is what the robots can report today, as the challenge evaluator does (ADR-0015):
+no contact, no fall, not within a set distance of a drop, not stuck, within the time limit. Then: a
 **no-go area** (a polygon the operator draws on the site's map, §3.5.3), a maximum speed, and
 quiet or away hours later. Which of them each robot kind can report is the one part left open
 (§5, question 6): a robot lists the guardrails it can enforce in its
@@ -911,7 +911,7 @@ kept to record where each answer went.
 5. **The goal store:** answered, SQLite (§3.4.6), with export and import as files (question 23).
 6. **The first list of `must_not` conditions.** Answered, and made first-class (the operator,
    2026-11-18: "really good idea ... guardrails of some sort for the robots ... we have to support
-   that"): what the robots report today, as the challenge judge does: no contact, no fall, not too
+   that"): what the robots report today, as the challenge evaluator does: no contact, no fall, not too
    close to a drop, not stuck, within its time limit; at three levels, robot, site and goal
    (§3.4.8). **Open:** the exact list per robot kind.
 7. **The event stream's rate and the state's contents.** Answered, and configurable (the operator:

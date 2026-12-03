@@ -70,7 +70,7 @@ A page for watching, not analysing:
 - `/watch/<robot>/<scene>/latest` opens the newest, and follows it live while it is written;
 - the Eye as the main view and Above as an inset (or the other way round, or both side by side);
 - the decision log: each event with its rule and reason;
-- a timeline with the notable events and the judge's verdict marked.
+- a timeline with the notable events and the evaluator's verdict marked.
 
 It uses the live stream and frames the API already has (RFC-0010: `/live`, `/frames`). The full explorer
 stays the place for analysis, and both link to each other at the same moment.

@@ -99,7 +99,7 @@ status: Proposed
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | The product line: everything robot-specific is in mission control; whether an agent may act is flotilla's | [ADR-0025](ADR-0025-three-surfaces.md) | - | Yes | yes |
-| 2 | Four jobs with four owners: command (mission control), show and store (viewer), judge (eval-harness), govern (flotilla) | - | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0002](ADR-0002-viewers-rerun-and-lichtblick.md) | Yes | yes |
+| 2 | Four jobs with four owners: command (mission control), show and store (viewer), evaluator (eval-harness), govern (flotilla) | - | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0002](ADR-0002-viewers-rerun-and-lichtblick.md) | Yes | yes |
 | 3 | Recordings stay local; nothing goes to a cloud by default | - | [ADR-0002](ADR-0002-viewers-rerun-and-lichtblick.md) | Unknown | yes |
 | 4 | Three interfaces from the start (page, MCP, Slack); a drivers-per-robot product shape | - | - | Partial | yes |
 
@@ -122,7 +122,7 @@ status: Proposed
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The navigator is judged on one small generated scene per challenge, by the simulator's truth, as pass rates over jittered runs | - | [ADR-0015](ADR-0015-scenario-runner.md) | Yes | - |
+| 1 | The navigator is evaluated on one small generated scene per challenge, by the simulator's truth, as pass rates over jittered runs | - | [ADR-0015](ADR-0015-scenario-runner.md) | Yes | - |
 | 2 | The bar: 100 % on the safety invariants and at least 8 of 10 reach-or-refuse per challenge; challenges 1 to 11 are the commit gate; invariants are checked throughout each run | - | [ADR-0015](ADR-0015-scenario-runner.md) | Partial | yes |
 | 3 | Challenges follow the robot's body: walk over what it can step over, never round; a "too high" bar is a stop, not a fall | - | - | Yes | yes |
 | 4 | One clearance model and an error budget per robot; drops are edges (suspected or confirmed); invalid depth is unknown, not a drop | - | [ADR-0014](ADR-0014-replay-logging.md) | Yes | yes |
@@ -235,7 +235,7 @@ status: Parked
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | ROS 2 may run in a container as a comparison and learning tool; nothing of ours depends on it | - | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0018](ADR-0018-ros2-in-a-container-for-comparison.md) | Yes | yes |
-| 2 | Both brains face the same tests, the same judge and scoreboard, and write the same format-2 run record through a `Brain` interface | - | [ADR-0018](ADR-0018-ros2-in-a-container-for-comparison.md) | No | - |
+| 2 | Both brains face the same tests, the same evaluator and scoreboard, and write the same format-2 run record through a `Brain` interface | - | [ADR-0018](ADR-0018-ros2-in-a-container-for-comparison.md) | No | - |
 | 3 | Nav2's configuration is a closed list of adapted parameters, frozen by a functional gate, not tuned to win or lose | - | - | Partial | yes |
 | 4 | A locomotion adapter, shared by both brains, applies the duck's calibration facts in a fixed order | - | - | Partial | - |
 | 5 | Two depth sources: marking from obstacle returns, clearing from floor returns; drops are their own never-cleared layer | - | - | Partial | yes |
@@ -298,7 +298,7 @@ status: Accepted
 | 1 | One anomaly record serves two sources (robot-tagged live, found by analysis after the run) and a third, the harness | - | [ADR-0014](ADR-0014-replay-logging.md) | Yes | yes |
 | 2 | A found anomaly never writes back into the robot's run log; it lives beside the run in the Observatory's derived index and is rebuilt when a detector's version changes | - | [ADR-0004](ADR-0004-runs-in-mcap-with-derived-index.md), [ADR-0009](ADR-0009-index-and-lifecycle.md) | Partial | - |
 | 3 | A detector earns its place on the default track by staying quiet on clean runs; each carries a version and thresholds read from recordings | - | - | Yes | yes |
-| 4 | Contact and fall are judge outcomes, not anomalies; an anomaly links to them through `related`; `where` carries both belief and truth, and truth is absent on a real robot | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | Yes | yes |
+| 4 | Contact and fall are evaluator outcomes, not anomalies; an anomaly links to them through `related`; `where` carries both belief and truth, and truth is absent on a real robot | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | Yes | yes |
 | 5 | The NXT and EV3 tag the gate's anomalies and their adapter's own from the first build; map- or pose-needing detectors "say so" instead of reporting nothing | - | - | Unknown | - |
 
 ## RFC-0020
@@ -398,10 +398,10 @@ status: Accepted
 | 13 | A learned model is named by its files and checksums, refused on mismatch, and is part of the run's identity | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | Yes | yes |
 | 14 | A run records the requested, adjusted and applied command per tick | [ADR-0023](ADR-0023-the-layer-model.md) | [ADR-0007](ADR-0007-run-file-format-2.md) | Partial | yes |
 | 15 | The mapper is a declared binding in the profile, not SLAM Toolbox hard-coded in the connector | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
-| 16 | The drop-and-fall judging rules become per robot kind (kinematics-aware fall rule, a truth reader per host kind) | - | - | No | - |
+| 16 | The drop-and-fall evaluating rules become per robot kind (kinematics-aware fall rule, a truth reader per host kind) | - | - | No | - |
 | 17 | A simulator is a host kind, separate from the connector; the connector does not know it is in a simulator | [ADR-0027](ADR-0027-simulator-first.md) | - | Partial | - |
 | 18 | The platform stays on wall time; inside the ROS graph `use_sim_time` is true and the connector is where the two clocks meet | [ADR-0027](ADR-0027-simulator-first.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | yes |
-| 19 | A real-time factor below a threshold is the anomaly `rtf_low`, and the judge gives no verdict | [ADR-0027](ADR-0027-simulator-first.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Yes | - |
+| 19 | A real-time factor below a threshold is the anomaly `rtf_low`, and the evaluator gives no verdict | [ADR-0027](ADR-0027-simulator-first.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Yes | - |
 | 20 | The clock epoch is first-class in the run: the pair (epoch, t_src), with a `clock_epoch` event and a `map_to_world` record per reset | [ADR-0027](ADR-0027-simulator-first.md) | [ADR-0007](ADR-0007-run-file-format-2.md), [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
 | 21 | The reset is an ordered sequence the connector must prove, including the mapper's declared reset and a stale-epoch filter | [ADR-0027](ADR-0027-simulator-first.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
 | 22 | The 2D scan is its own additive channel in the run, with points until step 8 and the range limits in the profile | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
@@ -419,7 +419,7 @@ status: Accepted
 | 34 | The words: connector, interface join, contract join, mapper, companion streams, model job, wrapper; and "driver" keeps its lease meaning | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | Partial | yes |
 | 35 | The navigation stack has six layers, the same for every robot; each robot fills them with plugins from a provider; the profile's `plugins` block becomes `layers` | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
 | 36 | Planning and behaviour is one layer with no per-robot plugin; looking belongs to sensing; recognising objects is a capability, not a layer | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
-| 37 | Safety is cross-cutting, declared entry by entry with a position and a provider; the lab's truth guardrails are the judge's alone | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
+| 37 | Safety is cross-cutting, declared entry by entry with a position and a provider; the lab's truth guardrails are the evaluator's alone | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
 | 38 | Every tick's decider is derived from the existing records, and under the contract join from the robot stack's own signals where possible | [ADR-0023](ADR-0023-the-layer-model.md) | - | No | - |
 | 39 | A system is a robot and its layers' plugins; what transfers between robots is the method of building a plugin, not the plugin | [ADR-0023](ADR-0023-the-layer-model.md) | - | Partial | - |
 | 40 | A learned plugin declares its layer and its robot, and a mismatch is refused; a model without a declaration loads when its sidecar supplies one | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | No | - |

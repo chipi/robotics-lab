@@ -20,7 +20,7 @@ clocks, reset differently, and can run slower than real time.
 
 1. **A simulator is a host kind.** Everything that knows a simulator (reset, the robot's
    connections, a truth reader, a scene writer) lives behind its kind; nothing outside it names
-   Pollen, MuJoCo, Gazebo or ROS. The runner, the judge, the recording, the Observatory and Mission
+   Pollen, MuJoCo, Gazebo or ROS. The runner, the evaluator, the recording, the Observatory and Mission
    Control are the same for every kind.
 2. **The host kind is separate from the robot's connector.** A robot is one id with variants `sim`
    and `real`; the connector does not know it is in a simulator.

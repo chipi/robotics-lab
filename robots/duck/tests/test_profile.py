@@ -85,7 +85,7 @@ check("a dotted path reads too, and a missing one is the default", SIM.get("loco
 # ---- every number against the constant it replaces ---------------------------------------------------------------------------
 tof = SIM.sensors.tof8x8
 OLD = {
-    "profile_version": 2,
+    "profile_version": 3,
     "factsheet": WAS_ROBOT_FILE["factsheet"],
     "control": WAS_ROBOT_FILE["control"],
     # each value is what the constant was, and where (deleted in step 2)
@@ -94,7 +94,7 @@ OLD = {
                   "overhead_clear_m": 0.30,     # evaluate.OVERHEAD_CLEAR_M, worldmodel.objects.OVERHEAD_M
                   "lethal_m": 0.12,             # grid.LETHAL_M
                   "narrow_lethal_m": 0.10,      # new (2026-12-02): run.py --nav-fix narrow's fallback ring
-                  "alert_m": 0.13,              # new (2026-12-02): the referee's proximity alert: the walking reach 0.1175 + 0.012, a sample's travel
+                  "alert_m": 0.13,              # new (2026-12-02): the evaluator's proximity alert: the walking reach 0.1175 + 0.012, a sample's travel
                   "reach_m": 0.1175,            # new (2026-12-02): the walking reach, robots/duck/sim/contacts.py (the advisor's measure): --nav-fix sweep-guard's disc
                   "inflate_m": 0.28,            # grid.INFLATE_M
                   "standoff_m": 0.25,           # semantic_map.STAND_M
@@ -173,10 +173,10 @@ OLD = {
                      # with their counts (RFC-0034 step 2): runs for the plan loss, near ticks for the pooled two
                      "terms": {"min_passage_width_m": {"value": 0.46}, "plan_loss_m": {"value": 0.113, "n": 192},
                                "normal_error_m": {"value": 0.089, "n": 26699}, "cross_track_m": {"value": 0.060, "n": 26699}}},
-    "judge": {"fall_z_m": 0.06,                       # evaluate.FALLEN_Z_M
-              "drop_margin_m": 0.15,                  # challenge.judge.DROP_MARGIN_M
+    "evaluator": {"fall_z_m": 0.06,                       # evaluator.FALLEN_Z_M
+              "drop_margin_m": 0.15,                  # challenge.evaluator.DROP_MARGIN_M
               "reached_m": 0.25,                      # evaluate.REACHED_M
-              "bounds_margin_m": 0.05},               # challenge.judge.BOUNDS_MARGIN_M
+              "bounds_margin_m": 0.05},               # challenge.evaluator.BOUNDS_MARGIN_M
     # new in RFC-0019 step 1 (no constant before it): the robot-tagged anomalies' numbers, each measured on the recordings, see the
     # block's own `measured` (the apartment's 66 runs): the walking head pose, how far off it counts and for how long, how long the
     # state and depth streams may be silent, the depth rule for room_disagrees (K36), the map's explaining distance
@@ -255,8 +255,8 @@ check("the minimum passage width and its terms are the simulator's alone (ADR-00
       SIM.error_budget.terms.min_passage_width_m.value == 0.46 and REAL.get("error_budget.terms") is None
       and all(t.get("measured") and t.get("why") for t in SIM.error_budget.terms.data.values()))
 terms = SIM.error_budget.terms
-check("the committed profile is version 2, its terms records: the two not measured are null with a reason, the floor derived",
-      RAW["profile_version"] == 2 and terms.map_discretization_m.value is None and terms.rotation_drift_m.value is None
+check("the committed profile is version 3, its terms records: the two not measured are null with a reason, the floor derived",
+      RAW["profile_version"] == 3 and terms.map_discretization_m.value is None and terms.rotation_drift_m.value is None
       and terms.rotation_drift_m.procedure == "rotation_drift" and terms.min_passage_width_m.stat.startswith("derived:")
       and terms.min_passage_width_m.n is None and terms.plan_loss_m.procedure == "clearance", terms.data)
 check("the committed floor is its formula, twice the walking reach plus the plan loss, to the nearest 0.01 m",
@@ -279,12 +279,12 @@ check("an unknown field two levels down is an error with its path", says(mutated
                                                                         "profile.locomotion.arc", "reachh_m"))
 for need in ("profile_version", "id", "label", "kind", "factsheet", "footprint", "locomotion", "plugins", "control"):
     check(f"{need} is required", says(mutated(need, to=KeyError), need, "required"))
-check("a profile version this reader does not know is refused", says(mutated("profile_version", to=3), "profile_version", "version 2"))
+check("a profile version this reader does not know is refused", says(mutated("profile_version", to=4), "profile_version", "version 3"))
 check("a number must be a number, with the path and the value", says(mutated("footprint", "radius_m", to="big"),
                                                                     "profile.footprint.radius_m", "a number above 0", "'big'"))
 check("a number above 0 is not 0", says(mutated("locomotion", "cruise_mps", to=0), "profile.locomotion.cruise_mps"))
 check("a whole number is not a fraction", says(mutated("sensors", "tof8x8", "rows", to=8.5), "profile.sensors.tof8x8.rows", "whole number"))
-check("true is not a number", says(mutated("judge", "fall_z_m", to=True), "profile.judge.fall_z_m"))
+check("true is not a number", says(mutated("evaluator", "fall_z_m", to=True), "profile.evaluator.fall_z_m"))
 check("measured must be text", says(mutated("locomotion", "pivot", "measured", to=3), "profile.locomotion.pivot.measured"))
 
 plugins = lambda **kw: mutated("plugins", to={**RAW["plugins"], **kw})      # noqa: E731

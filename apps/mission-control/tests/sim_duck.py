@@ -7,8 +7,8 @@ needs nobody else using it. Everything it writes goes to a folder of its own in 
 (a data folder with a copy of the apartment scene), the navigator's output, Mission Control's state.
 
 The processes: the gate (in this process, a thread, as the scenario test), lab-nav-server (the runner, a subprocess of its own, which
-starts the navigator API as its own: RFC-0021 step 6), Mission Control (this process). Judged by the simulator's truth (the body
-server), as the challenge judge is; the navigator API has no route to it (the last section)."""
+starts the navigator API as its own: RFC-0021 step 6), Mission Control (this process). Evaluated by the simulator's truth (the body
+server), as the challenge evaluator is; the navigator API has no route to it (the last section)."""
 
 import argparse
 import json
@@ -44,7 +44,7 @@ ap.add_argument("--keep", action="store_true", help="keep the working folder (th
 ap.add_argument("--profile", type=Path, help="seed the version store with this profile instead of the duck's own: a test profile whose body "
                 "limits fire on a walk proves the alarm feed live (the point scenario then checks it)")
 ap.add_argument("--no-truth", action="store_true", help="the runner is given this host's file with truth_port null, as a real robot's: "
-                "only the notruth scenario runs (phase 5 item 4); this test still reads the simulator's truth itself, to judge")
+                "only the notruth scenario runs (phase 5 item 4); this test still reads the simulator's truth itself, to evaluate")
 ap.add_argument("--rtf-low", type=float, help="the runner is given this real-time factor as its `rtf_low` threshold (above 1, so the real simulator, which runs at 1.0, "
                 "reads as too slow): only the rtflow scenario runs (phase 5 item 4b unit B8)")
 ARGS = ap.parse_args()
@@ -111,7 +111,7 @@ def fresh_sim():
 # the test's own installation (phase 5 step 1): the duck registered by its file, so the runner starts the duck's navigator with the
 # duck's own Python, and nothing of the duck is installed beside Mission Control; this machine's installation is not read
 # The duck runs on this machine's version store (seeded with its own profile as version 1), so the profile scenario saves a version
-# through Mission Control and the next goal's navigator and referee both run it
+# through Mission Control and the next goal's navigator and evaluator both run it
 from runfile.profilestore import Store  # noqa: E402
 from runfile.profile import open_methods  # noqa: E402
 
@@ -210,7 +210,7 @@ try:
               and rec["goal_run"]["name"] == "ad-hoc point", rec)
 
     def runner_json(run):
-        """lab-nav-server's record of a goal: the profile it judged by, and the one the navigator said it runs."""
+        """lab-nav-server's record of a goal: the profile it evaluated by, and the one the navigator said it runs."""
         p = tmp / "nav" / run["run_key"].rsplit("/", 1)[-1] / "runner.json"
         wait_for(p.exists, 20)
         return json.loads(p.read_text()) if p.exists() else {}
@@ -230,10 +230,10 @@ try:
             run = start({"kind": "point", "params": {"x": 0.6, "y": 0.0}})
             end = finished(run["id"], 120)
             rj = runner_json(run)
-            judge, theirs = rj.get("judge_profile") or {}, rj.get("navigator_profile") or {}
-            check(f"must fail: the goal after version {want_v} is chosen: the navigator runs it and the referee judges by it, one checksum",
-                  end is not None and judge.get("version") == want_v and theirs.get("version") == want_v
-                  and judge.get("checksum") == theirs.get("checksum"), (end and (end["state"], end["reason"]), judge, theirs))
+            evaluator, theirs = rj.get("evaluator_profile") or {}, rj.get("navigator_profile") or {}
+            check(f"must fail: the goal after version {want_v} is chosen: the navigator runs it and the evaluator evaluates by it, one checksum",
+                  end is not None and evaluator.get("version") == want_v and theirs.get("version") == want_v
+                  and evaluator.get("checksum") == theirs.get("checksum"), (end and (end["state"], end["reason"]), evaluator, theirs))
         clean[0] = False
 
     def stands_still():
@@ -489,7 +489,7 @@ try:
     def face_corridor():
         """A point goal up the corridor, to (0, 1.0): the duck ends standing there facing north, 1.9 m from the wall. From the dock a blind walk
         runs into the office cabinet 0.7 m ahead (the first run of this proof did, 2026-11-23: 0.54 m of 2.4 asked), so the robot is placed first,
-        by the navigator and judged by the truth. Nothing the calibration walks is checked: it is blind.
+        by the navigator and evaluated by the truth. Nothing the calibration walks is checked: it is blind.
         A point goal does not choose the heading it ends with: the walk up from the dock twice ended facing 126 degrees (2026-11-23).
         So a second, short goal straight north makes the last leg northward."""
         for y_goal in (0.7, 1.1):
@@ -505,7 +505,7 @@ try:
     def calibrate_proof(tape):
         """odometry_scale on the real navigator in the simulator (phase 5 item 4a unit A3, contract 1.3): the walk, the reference (the runner's
         truth, or, with `tape`, this test's own reading of the truth entered as the operator's tape), the value against the profile's 0.91,
-        and keeping it: a version the next goal's navigator and referee both run."""
+        and keeping it: a version the next goal's navigator and evaluator both run."""
         need_clean()
         face_corridor()
         before = body.pose()
@@ -548,9 +548,9 @@ try:
         g = start({"kind": "point", "params": {"x": 0.0, "y": 2.0}})
         call("POST", f"/goal-runs/{g['id']}/cancel")
         rj = runner_json(g)
-        judge, theirs = rj.get("judge_profile") or {}, rj.get("navigator_profile") or {}
-        check("the next goal runs the kept version: the navigator and the referee read it, one checksum (the profile the calibration wrote is valid to both)",
-              judge.get("version") == v.get("version") and theirs.get("version") == v.get("version") and judge.get("checksum") == theirs.get("checksum"), (judge, theirs))
+        evaluator, theirs = rj.get("evaluator_profile") or {}, rj.get("navigator_profile") or {}
+        check("the next goal runs the kept version: the navigator and the evaluator read it, one checksum (the profile the calibration wrote is valid to both)",
+              evaluator.get("version") == v.get("version") and theirs.get("version") == v.get("version") and evaluator.get("checksum") == theirs.get("checksum"), (evaluator, theirs))
         clean[0] = False
 
     if wanted("calibrate"):
@@ -573,7 +573,7 @@ try:
     def placed_proof():
         """A start pose without a truth (phase 5 item 4b unit B7, contract 1.5): the operator says the duck stands at (0.5, 0) on the map,
         though it is at the dock, which the navigator takes to be the map's origin. A point goal at (1.5, 0.5) of that map is then 1.0 m east
-        and 0.5 m north of where the duck is, not 1.5 m east: judged by the truth, which the navigator never reads (the run's runner has it
+        and 0.5 m north of where the duck is, not 1.5 m east: evaluated by the truth, which the navigator never reads (the run's runner has it
         or not; this test reads it either way)."""
         need_clean()
         wait_for(lambda: robot()["online"], 60)
@@ -646,17 +646,17 @@ try:
               unenf == [] and any("own sensors check" in d["text"] and "fall" in d["text"] for d in (end or {}).get("decisions", [])),
               (unenf, [d["text"] for d in (end or {}).get("decisions", [])][:3]))
         rj = runner_json(run)
-        check("must fail: lab-nav-server's record: not enforced, in the order asked, no truth sampled, judge_truth not available",
+        check("must fail: lab-nav-server's record: not enforced, in the order asked, no truth sampled, evaluator_truth not available",
               rj.get("not_enforced") == ["drop_clearance", "contact", "fall"] and rj.get("truth_samples") == 0
-              and (rj.get("judge_truth") or {}).get("available") is False, {k: rj.get(k) for k in ("not_enforced", "truth_samples", "judge_truth")})
+              and (rj.get("evaluator_truth") or {}).get("available") is False, {k: rj.get(k) for k in ("not_enforced", "truth_samples", "evaluator_truth")})
         from runfile import mcapio
         rec = next((p for _, kind, p in mcapio.read(data / "runs" / run["run_key"]) if kind == "run"), None) if end else None
-        check("the Observatory run's record says the truth it was judged by: none, and what was not enforced",
-              rec is not None and (rec.get("judge_truth") or {}).get("unenforced") == ["drop_clearance", "contact", "fall"],
-              rec and rec.get("judge_truth"))
+        check("the Observatory run's record says the truth it was evaluated by: none, and what was not enforced",
+              rec is not None and (rec.get("evaluator_truth") or {}).get("unenforced") == ["drop_clearance", "contact", "fall"],
+              rec and rec.get("evaluator_truth"))
         check("the runner served no camera", "camera none" in (tmp / "nav-server.log").read_text())
         # the robot's own drop guardrail (B3), no truth: an exploration glances at the stairwell from the dock, so a clearance of 1.0 m is
-        # broken by the rim it has seen (0.2 to 0.5 m off); judged here by the truth: the trunk stays out of the stairwell (y over -0.7)
+        # broken by the rim it has seen (0.2 to 0.5 m off); evaluated here by the truth: the trunk stays out of the stairwell (y over -0.7)
         clean[0] = False
         need_clean()
         wait_for(lambda: robot()["online"], 60)

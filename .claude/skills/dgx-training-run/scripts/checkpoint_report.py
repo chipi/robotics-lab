@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read a finished (or stopped) training run's log folder, read only: the checkpoints, the ONNX shape of each, and the TensorBoard curves
-the milestone judges by. Needs `onnx` and `tensorboard`, so run it with the project's interpreter:
+the milestone evaluates by. Needs `onnx` and `tensorboard`, so run it with the project's interpreter:
 
     /work/microduck-nav/.venv/bin/python checkpoint_report.py logs/rsl_rl/microduck_nav_one_wall/<timestamp>
     ... checkpoint_report.py DIR --expect-shape 1,1343:1,3 --up Episode_Reward/progress --down Episode_Termination/obstacle_collision

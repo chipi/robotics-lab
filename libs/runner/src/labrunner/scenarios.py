@@ -18,7 +18,7 @@ simulator.
 `mine` (failure mining, the data flywheel): each failed run under the folders given becomes the scenario it failed in, an item of
 export's format with a `source` (run, failure_kind, time, ticks_sha256, variant) and the id `mined-<runkey>-<k>`. k 0 is the seed's
 scenario, drawn again exactly (a run's result.json names its challenge and seed); k 1.. are `--variants` starts, the same scene, taken
-from the run's truth pose 2.0 to 1.0 s before the first stop. A run fails by its judge's verdict (`collision` is the judge's contact;
+from the run's truth pose 2.0 to 1.0 s before the first stop. A run fails by its evaluator's verdict (`collision` is the evaluator's contact;
 `fall`, `drop_margin`, `bounds`; else its status: `stalled`, `refused`, `trapped`, `time`, `missed_goal`), or, with no verdict, by a
 stop: `cliff_stop`, `trapped`, `stalled`, `reflex_stop_trapped` and `reflex_stop_stuck` (a trapped or a stuck within REFLEX_WINDOW_S
 of a reflex_stop); an evaluation's row with a contact is a `collision`. A passed run gives nothing. A failed run that cannot be a
@@ -59,7 +59,7 @@ STOPS = ("reflex_stop", "cliff_stop", "stuck", "stalled", "trapped")   # events 
 REFLEX_WINDOW_S = 10.0       # a trapped or stuck this soon after a reflex_stop is the reflex's consequence (a guess, not read from runs)
 LEAD_S = (2.0, 1.0)          # the variants' starts: the truth pose this long before the first stop, from the earlier to the later
 RULE_KINDS = {"contact": "collision", "fall": "fall", "drop_margin": "drop_margin", "bounds": "bounds"}
-BROKEN = re.compile(r"^(contact|fall|drop_margin|bounds) at ([0-9.]+) s")   # judge.broken_failures
+BROKEN = re.compile(r"^(contact|fall|drop_margin|bounds) at ([0-9.]+) s")   # evaluator.broken_failures
 NO_SCENE = "no challenge and seed recorded, and no scene layout in the run folder (an exploration run stores neither)"
 REPO = Path(__file__).resolve().parent       # the checkout whose commit the manifest names (git finds its root from here)
 WALL = re.compile(r"_[snew]\d?$")            # how challenges.py names the walls: room_s, door_n, wa_e1
@@ -164,8 +164,8 @@ def read_rows(path: Path) -> list:
 
 
 def failure(folder: Path, rows: list, res) -> tuple:
-    """(state, kind, t) of one run: `passed` (its judge says so: nothing else is asked), `no_failure` (no verdict and no listed stop)
-    or `failed` with the kind and the time of the first stop, or of the judge's broken rule if that came first."""
+    """(state, kind, t) of one run: `passed` (its evaluator says so: nothing else is asked), `no_failure` (no verdict and no listed stop)
+    or `failed` with the kind and the time of the first stop, or of the evaluator's broken rule if that came first."""
     events = sorted((r for r in rows if "event" in r and isinstance(r.get("t"), (int, float))), key=lambda r: r["t"])
     if isinstance(res, dict) and isinstance(res.get("pass"), bool):
         if res["pass"]:

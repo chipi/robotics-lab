@@ -2,7 +2,7 @@
 server simulated) posed at every truth sample (trunk position and orientation, the 15 joint positions) and MuJoCo's collision
 run on it: a contact is a duck collision geom penetrating an obstacle (--obstacles, the scene's names; without it a world box
 whose top is above z 0); the gap is the distance from the duck's collision geoms to the nearest obstacle, and `pairs` gives
-the trunk's distance beside the body's gap at each posed sample (what a proximity alert is placed from). The referee's own
+the trunk's distance beside the body's gap at each posed sample (what a proximity alert is placed from). The evaluator's own
 number (a circle of footprint.radius_m round the trunk) is a proximity alert, not a contact (ADR-0029).
 
     /work/pollen/microduck_rl/.venv/bin/python robots/duck/sim/contacts.py <run dir> [...] [--json] [--key STAND] [--scene F]
@@ -92,7 +92,7 @@ def duck_verts(d, hull: list) -> np.ndarray:
 
 
 def run_t(row: dict, t0: int) -> float:
-    """A row's time on the run's clock, the sampler's (the judge's `proximity.t` and the simulator's `contact.first_t` are on it): the row's
+    """A row's time on the run's clock, the sampler's (the evaluator's `proximity.t` and the simulator's `contact.first_t` are on it): the row's
     own `t`. A log from before rows carried it (until 2026-12-02) has none: seconds since its first row, `t0` its wall_ns, which the
     runner logged ~0.25 s after the sampler's start, so those times are that much early."""
     return row["t"] if "t" in row else (row["wall_ns"] - t0) / 1e9

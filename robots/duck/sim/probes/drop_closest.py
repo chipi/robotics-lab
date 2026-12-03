@@ -9,11 +9,11 @@ import math
 import sys
 
 from labrunner.challenges import build
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.geometry import footprint_distance
 
 ch, seed, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-judge = Judge(build(ch, seed))
+evaluator = Evaluator(build(ch, seed))
 best, world, events = None, None, []
 for line in open(path):
     r = json.loads(line)
@@ -23,7 +23,7 @@ for line in open(path):
         events.append((r.get("t"), r["event"], r.get("status") or r.get("why")))
     if "truth" in r and r.get("event") is None:
         p = r["truth"][:2]
-        d = min(footprint_distance(p, g) for g in judge.drops)
+        d = min(footprint_distance(p, g) for g in evaluator.drops)
         if best is None or d < best[0]:
             best = (d, r, world)
 d, r, w = best

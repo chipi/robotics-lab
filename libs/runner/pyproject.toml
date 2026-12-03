@@ -1,7 +1,7 @@
 [project]
 name = "labrunner"
 version = "0.1.0"
-description = "The runner (RFC-0021, RFC-0022): starts a robot's navigator as a payload, judges it by the simulator's truth, writes the official run; the course, the judge, the scores, the simulated camera, the gate proxy"
+description = "The runner (RFC-0021, RFC-0022): starts a robot's navigator as a payload, evaluates it by the simulator's truth, writes the official run; the course, the evaluator, the scores, the simulated camera, the gate proxy"
 requires-python = ">=3.10"
 dependencies = [
     "robotgate",

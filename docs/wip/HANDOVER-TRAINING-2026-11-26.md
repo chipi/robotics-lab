@@ -186,7 +186,7 @@ Prod must be back by 23:20Z; the nightly 23:45Z to 03:00Z stays clear.
   `dgx-training-run`).
 - Zone grid `mixed` by default. A failing learned model **brakes** (RFC-0025 3.7).
 - M2 as two runs, M2a (NVIDIA-faithful, the blog baseline) and M2b (deploy-matched, for R5).
-- R5 judged on a harder set: `avoidance_v2` primary (success), `avoidance_v1` a safety regression
+- R5 evaluated on a harder set: `avoidance_v2` primary (success), `avoidance_v1` a safety regression
   (30/30, 0 collisions), checkpoint chosen on `avoidance_val`; written in robotics-evals
   `docs/R5-PREREGISTRATION.md` **before** any learned arm runs.
 - R7a-e before MVP 2; R7d is Pollen's simulated apartment; **the operator's home is not in the
@@ -217,7 +217,7 @@ Prod must be back by 23:20Z; the nightly 23:45Z to 03:00Z stays clear.
   test is **R5b**: fix both, pre-register, redo selection on `avoidance_val`, then v2 and v1.
   R7 trains under the same impairment, so the deployment fix applies to it too.
 - Stand-stills also in the selected checkpoints: applied vx 0 for a whole run in 10 of 70 M2a and
-  7 of 70 M2b test runs. Two "reached" calls 0.25-0.27 m from the goal were judged failures.
+  7 of 70 M2b test runs. Two "reached" calls 0.25-0.27 m from the goal were evaluated failures.
 - The comparison is fair on v2: rules and learned ran on navigator code with no change between
   e97edbe and 26097d2. On v1 the rules ran at 54defc1; the changes since touch only the learned
   path and new challenges.
@@ -418,7 +418,7 @@ actions, artefacts and slots, approvals, the robot record), specialised per robo
 
 - **Phase 1 is on main** (21cf068, fe72cf3; CI green): the gate reads robotd's fields as Pollen
   sends them and says hello with `api_version: 61` and its name, so the someone-else-drives watch
-  judges `autonomous`, `move.applied` and (once someone moves) `move.source`; Mission Control has
+  evaluates `autonomous`, `move.applied` and (once someone moves) `move.source`; Mission Control has
   facts, a read-only action catalogue and "Driven by", and a goal run records the facts. `make
   sim-duck` passed on 21cf068 with no false someone-else-drives; after fe72cf3 a `--only point`
   run showed `autonomous` watched.

@@ -126,7 +126,7 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
 
 ### FR1: The robot's profile
 
-- **FR1.1 [Built]** A robot has a profile with identity, factsheet, control, capabilities, judge,
+- **FR1.1 [Built]** A robot has a profile with identity, factsheet, control, capabilities, evaluator,
   sensors, subsystems, variants `sim` and `real`, and each number carries a `measured` note saying
   what measured it or that it is not measured (`robots/duck/profile.json`,
   `libs/runfile/src/runfile/profile.py`).
@@ -139,7 +139,7 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
   (`web/settings.js`; RFC-0023 D3, D10).
 - **FR1.4 [Approved]** Profile v2: required blocks shrink to identity, factsheet, control,
   capabilities and layers; a robot with no plugin of ours validates; locomotion, footprint and
-  sensors become per-kind; the judge's fall rule comes from kinematics, so a wheeled robot's fall
+  sensors become per-kind; the evaluator's fall rule comes from kinematics, so a wheeled robot's fall
   is a tilt (RFC-0025 step 2, section 3.4 end).
 - **FR1.5 [Approved]** Sensors are declared per robot and variant, each with an id, a kind, a
   mount, a rate, a range, noise per variant, and a source (a socket, a ROS topic, or an HTTP
@@ -161,7 +161,7 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
 - **FR2.2 [Approved]** The profile's `plugins` block becomes `layers`: per layer a provider (`ours`
   or `robot`) and plugins, each with its settings under it; safety is one ordered list of
   robot-side entries, each with what it reads, what it does, its position and its provider; the
-  truth guardrails stay the judge's (RFC-0025 section 3.12; step 2).
+  truth guardrails stay the evaluator's (RFC-0025 section 3.12; step 2).
 - **FR2.3 [Approved]** The Modules tab becomes **Layers**: see PRD-002 FR3, which owns the view
   (RFC-0025 step 2).
 - **FR2.4 [Approved]** The navigator reports the layers with providers and versions, so the Layers

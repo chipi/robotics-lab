@@ -15,5 +15,5 @@ The OMR files are unchanged; their author and licence lines are in their headers
 library itself (CCAL 2.0) is not in the repo.
 
 Which parts move with which joint is set in each robot's `kinematics.json`; several assignments are
-judgements from geometry, not from the instructions (the selector format is in `from_ldraw.py`'s
+evaluations from geometry, not from the instructions (the selector format is in `from_ldraw.py`'s
 docstring).

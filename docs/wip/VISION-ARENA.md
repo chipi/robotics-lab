@@ -8,7 +8,7 @@ behind it (which competitions exist, what was confirmed) are in
 
 ## 1. The gap
 
-Robot navigation is judged today in two kinds of places:
+Robot navigation is evaluated today in two kinds of places:
 
 - **Benchmarks in simulation** (Habitat, RoboTHOR and the like): homes scanned in detail, but agents
   that move perfectly and know where they are. They measure planning, not a robot.
@@ -19,7 +19,7 @@ What neither does, as far as we have found:
 
 - let **your own robot, with its own body and its own limits**, compete on the same rules as
   everyone else's;
-- judge a run on **safety first** (no contact, no fall, a drop never approached) and on what was
+- evaluator a run on **safety first** (no contact, no fall, a drop never approached) and on what was
   **really** reached, by the simulator's truth and later by an observer in the room;
 - start every run **from scratch** (no map, nothing remembered), the way a robot meets a new home;
 - make every run **watchable and explainable**: what the robot saw, what it decided and why, where
@@ -33,7 +33,7 @@ or learn from the runs that went wrong.
 
 **An arena where any robot can be loaded, given a course, and shown to the world: safely, from
 scratch, and with every decision visible.** The same platform we are building for our own robots
-(robot profiles and plugins, the challenge course and its judge, the Observatory, Mission Control,
+(robot profiles and plugins, the challenge course and its evaluator, the Observatory, Mission Control,
 the anomaly timeline) is most of that arena already.
 
 What a run in the arena looks like:
@@ -43,8 +43,8 @@ What a run in the arena looks like:
    duck and a tracked LEGO machine each meet a fair test of what their bodies can do.
 2. It runs a **seeded course** it has never seen (doorways, drops, clutter, steps, a whole home),
    with hidden seeds so nobody tunes to them.
-3. The **judge** scores it by truth: safety first, then what it reached and how much of the home it
-   came to know.
+3. The **evaluator** scores it by truth: safety first, then what it reached and how much of the home
+   it came to know.
 4. The **Observatory** replays it for everyone: the robot's eye, its map growing over the real one,
    its decisions, its anomalies. A run that fails teaches as much as one that wins.
 
@@ -62,8 +62,8 @@ affordable enough to run in a living room.
 - **A Microduck navigation league.** A course in the simulator first (our challenges and the
   apartment), then real homes for those who want it. Bring your navigator as a plugin, or drive
   through Mission Control's API; get a score, a replay and an anomaly report.
-- **The tools, open (MIT):** the challenge course and judge, the Observatory to watch and replay any
-  duck run, Mission Control to give goals, the recording format.
+- **The tools, open (MIT):** the challenge course and evaluator, the Observatory to watch and replay
+  any duck run, Mission Control to give goals, the recording format.
 - **Shared knowledge, back to Pollen and the community:** what we measured about the walking (it
   crosses about 1 cm; turning while crossing hurts), about mapd's position jumps, about odometry:
   written as notes and issues for Pollen's repositories, with the recordings that show them. Some
@@ -108,7 +108,7 @@ achieve, not on who has the biggest motors.
 ### Fleets
 
 Later, the same arena for several robots at once: a home explored by a duck and a LEGO machine
-together, goals shared between them, judged as a team. That is where the platform's fleet capability
+together, goals shared between them, evaluated as a team. That is where the platform's fleet capability
 (RFC-0014's goals with several robots) becomes something to watch.
 
 ### Existing competitions
@@ -124,7 +124,7 @@ What exists or is planned, and what an arena adds:
 | Piece | Today | For an arena |
 | --- | --- | --- |
 | Robot profiles and plugins | RFC-0020, phase 3 | a published profile format; a plugin a team can submit |
-| The challenge course and judge | 1–23 built, judged by truth | hidden seeds, a fixed judge version, courses drawn from the profile |
+| The challenge course and evaluator | 1–23 built, evaluated by truth | hidden seeds, a fixed evaluator version, courses drawn from the profile |
 | The Observatory | built, renamed, replays any run | public replay pages per run, shareable |
 | Anomalies | RFC-0019, phases 3 and 5 | a per-run report for the team |
 | Mission Control | built, API and MCP | a submission path through its API |

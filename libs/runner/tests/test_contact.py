@@ -1,6 +1,6 @@
-"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo judges contact (labrunner.contact),
+"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo evaluates contact (labrunner.contact),
 and still the contact where nothing else can (contact_by "circle"). The host kind's contact source says which (simhost.contacts, its own
-tests); what each source's reading does to a verdict is judged here. The checker is faked here: a script that prints what
+tests); what each source's reading does to a verdict is evaluated here. The checker is faked here: a script that prints what
 robots/duck/sim/contacts.py --json prints (its own test, make test-contacts, runs MuJoCo)."""
 
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from labrunner import contact, robots
 from simhost.contactsource import SIM_STEP_S, Source
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.scene import Scene, slab, wall
 from runfile.profile import load_profile
 
@@ -25,34 +25,34 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="contact-"))
-rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",       # labrunner tests/test_import.py's
+rover = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",       # labrunner tests/test_import.py's
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                        "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-         "judge": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
+         "evaluator": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
          "locomotion": {"cruise_mps": 0.3}, "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 (tmp / "rover.json").write_text(json.dumps(rover))
 prof = load_profile(tmp / "rover.json", "sim")
 room = Scene("r", "r", [wall("w", 1.0, -1.0, 1.0, 1.0)], [slab("floor", -2.0, 2.0, -2.0, 2.0)], (0.5, 0.0), "reach", 30.0)
 
-j = Judge(room, profile=prof, contact_by="mujoco")
+j = Evaluator(room, profile=prof, contact_by="mujoco")
 hit = j.check(1.0, (0.55, 0.0, 0.0), 0.4)
 check("mujoco: inside the circle (0.43 m from the wall, under 0.5) breaks nothing", hit is None and j.broken is None, hit)
 check("... it is the run's first proximity alert: time, obstacle, distance", j.proximity == {"t": 1.0, "obstacle": "w", "clearance_m": 0.43}
       and j.proximity_samples == 1, j.proximity)
 fell = j.check(2.0, (0.55, 0.0, 0.0), 0.25)
-check("must fail: ... and it does not hide a fall after it (the judge keeps only its first invariant)", fell and fell["rule"] == "fall", fell)
-v = Judge(room, profile=prof, contact_by="mujoco")
+check("must fail: ... and it does not hide a fall after it (the evaluator keeps only its first invariant)", fell and fell["rule"] == "fall", fell)
+v = Evaluator(room, profile=prof, contact_by="mujoco")
 v.check(1.0, (0.55, 0.0, 0.0), 0.4)
 out = v.verdict({"status": "reached"}, (0.5, 0.0, 0.0))
 check("mujoco: a run with only a proximity alert passes, the alert in its stats", out["pass"] and out["proximity"]["obstacle"] == "w"
       and out["proximity_samples"] == 1, out)
-c = Judge(room, profile=prof)
+c = Evaluator(room, profile=prof)
 hit = c.check(1.0, (0.55, 0.0, 0.0), 0.4)
 check("must fail: circle (the default): inside the circle is the contact, as before", hit and hit["rule"] == "contact", hit)
 check("... and recorded as a proximity alert too", c.proximity is not None and c.proximity["clearance_m"] == 0.43, c.proximity)
 try:
-    Judge(room, profile=prof, contact_by="guess")
+    Evaluator(room, profile=prof, contact_by="guess")
     check("an unknown contact_by is refused", False)
 except ValueError:
     check("an unknown contact_by is refused", True)
@@ -63,16 +63,16 @@ except ValueError:
 wide = {**rover, "footprint": {**rover["footprint"], "alert_m": 0.6}}
 (tmp / "wide.json").write_text(json.dumps(wide))
 wprof = load_profile(tmp / "wide.json", "sim")
-w = Judge(room, profile=wprof, contact_by="mujoco")
+w = Evaluator(room, profile=wprof, contact_by="mujoco")
 w.check(1.0, (0.43, 0.0, 0.0), 0.4)          # 0.55 m from the wall (its outline 0.02 m beyond x 1.0): outside the circle (0.5), inside the alert (0.6)
 check("alert_m: a trunk 0.55 m from the wall (radius 0.5, alert 0.6) is a proximity alert, and breaks nothing",
       w.proximity == {"t": 1.0, "obstacle": "w", "clearance_m": 0.55} and w.proximity_samples == 1 and w.broken is None, w.proximity)
 check("... and the alert distance used is recorded with the stats, so a reader knows which ring the run had", w.stats()["alert_m"] == 0.6, w.stats())
-n = Judge(room, profile=prof, contact_by="mujoco")
+n = Evaluator(room, profile=prof, contact_by="mujoco")
 n.check(1.0, (0.43, 0.0, 0.0), 0.4)
 check("no alert_m in the profile: the alert is the radius, as before (0.55 m is no alert), and the stats say 0.5",
       n.proximity is None and n.proximity_samples == 0 and n.stats()["alert_m"] == 0.5, (n.proximity, n.stats().get("alert_m")))
-wc = Judge(room, profile=wprof)
+wc = Evaluator(room, profile=wprof)
 check("must fail: contact_by circle, 0.55 m with alert 0.6: still no contact (the circle is the radius, 0.5)", wc.check(1.0, (0.43, 0.0, 0.0), 0.4) is None
       and wc.proximity is not None, wc.broken)
 hit = wc.check(2.0, (0.53, 0.0, 0.0), 0.4)
@@ -89,33 +89,33 @@ BASE = {"pass": True, "failed": [], "status": "reached"}
 TOUCH = {"run": "x", "samples": 1000, "posed": 40, "joints": "recorded", "gaps": {"door_s": {"gap_m": -0.0021, "t": 12.5}},
          "contacts": [{"t": 12.5, "depth_m": 0.0012, "obstacle": "door_s", "part": "foot_left"},
                       {"t": 12.55, "depth_m": 0.0021, "obstacle": "door_s", "part": "foot_left"}]}
-v = contact.judged(BASE, fake("touch", f"print({json.dumps(json.dumps([TOUCH]))})"), tmp)
-check("must fail: a MuJoCo contact fails the run, said as the judge's invariants are (contact at T s)",
+v = contact.evaluated(BASE, fake("touch", f"print({json.dumps(json.dumps([TOUCH]))})"), tmp)
+check("must fail: a MuJoCo contact fails the run, said as the evaluator's invariants are (contact at T s)",
       v["pass"] is False and v["failed"] == ["contact at 12.5 s: foot_left into door_s, 1.2 mm deep; deepest foot_left into door_s, 2.1 mm at 12.55 s (MuJoCo)"], v)
 check("... with its record: samples in contact, the deepest, the part, the gaps", v["contact"]["contact_samples"] == 2
       and v["contact"]["deepest_m"] == 0.0021 and v["contact"]["part"] == "foot_left" and v["contact"]["gap_m"] == {"door_s": -0.0021}, v["contact"])
 check("... and the first touch's own part, obstacle and depth beside the deepest's", (v["contact"]["first_t"], v["contact"]["first_part"],
       v["contact"]["first_obstacle"], v["contact"]["first_depth_m"], v["contact"]["deepest_t"]) == (12.5, "foot_left", "door_s", 0.0012, 12.55), v["contact"])
 clear = {**TOUCH, "contacts": [], "gaps": {"door_s": {"gap_m": 0.004, "t": 12.5}}}
-v = contact.judged(BASE, fake("clear", f"print({json.dumps(json.dumps([clear]))})"), tmp)
+v = contact.evaluated(BASE, fake("clear", f"print({json.dumps(json.dumps([clear]))})"), tmp)
 check("no contact: the verdict stands, the gaps recorded", v["pass"] is True and v["failed"] == [] and v["contact"]["checked"]
       and v["contact"]["gap_m"] == {"door_s": 0.004}, v)
-v = contact.judged(BASE, fake("crash", "import sys; sys.exit('no scene.xml')"), tmp)
+v = contact.evaluated(BASE, fake("crash", "import sys; sys.exit('no scene.xml')"), tmp)
 check("must fail: a checker that fails leaves the run without a verdict, saying why", v["pass"] is None
       and v["no_verdict"].startswith("contact_unchecked: the checker ended 1") and "no scene.xml" in v["contact"]["why"], v)
 old = {**clear, "joints": "none recorded: no samples checked (give --key)"}
-v = contact.judged(BASE, fake("old", f"print({json.dumps(json.dumps([old]))})"), tmp)
+v = contact.evaluated(BASE, fake("old", f"print({json.dumps(json.dumps([old]))})"), tmp)
 check("must fail: no joints recorded is no check: no verdict", v["pass"] is None and "joints" in v["no_verdict"], v)
-low = contact.judged({**BASE, "pass": None, "no_verdict": "rtf_low: 0.8 under 0.95"}, fake("touch2", f"print({json.dumps(json.dumps([TOUCH]))})"), tmp)
+low = contact.evaluated({**BASE, "pass": None, "no_verdict": "rtf_low: 0.8 under 0.95"}, fake("touch2", f"print({json.dumps(json.dumps([TOUCH]))})"), tmp)
 check("a run already without a verdict (rtf_low) keeps it, the contact recorded beside", low["pass"] is None
       and low["no_verdict"].startswith("rtf_low") and low["contact"]["contact_samples"] == 2, low)
 
 
-v = contact.judged({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("touch3", f"print({json.dumps(json.dumps([TOUCH]))})"),
+v = contact.evaluated({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("touch3", f"print({json.dumps(json.dumps([TOUCH]))})"),
                    tmp, decide=False)
 check("decide=False (the simulator's touches decided): the checker's contacts are recorded as repose and change nothing",
       v["pass"] is True and v["failed"] == [] and v["contact"]["by"] == "simulator" and v["contact"]["repose"]["contact_samples"] == 2, v)
-v = contact.judged({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("crash2", "import sys; sys.exit('boom')"), tmp, decide=False)
+v = contact.evaluated({**BASE, "contact": {"by": "simulator", "checked": True}}, fake("crash2", "import sys; sys.exit('boom')"), tmp, decide=False)
 check("... and a checker that fails then leaves the verdict standing, saying why", v["pass"] is True and v["contact"]["repose"]["checked"] is False
       and "boom" in v["contact"]["repose"]["why"], v)
 
@@ -194,7 +194,7 @@ v = contact.by_source(BASE, Source("mujoco", 0.05, bad_checker), tmp, OBST)
 check("... a checker that fails: no verdict, and the unchecked block says by mujoco and its step_s", v["pass"] is None
       and v["contact"]["by"] == "mujoco" and v["contact"]["step_s"] == 0.05 and "boom" in v["contact"]["why"], v["contact"])
 v = contact.by_source(BASE, Source("circle", 0.05), tmp, OBST)
-check("by_source, the footprint circle: the judge's verdict stands, the block says by circle at the sample period",
+check("by_source, the footprint circle: the evaluator's verdict stands, the block says by circle at the sample period",
       v["pass"] is True and v["contact"] == {"by": "circle", "step_s": 0.05}, v)
 v = contact.by_source(BASE, None, tmp, OBST)
 check("must fail: no source (the duck with neither the touches nor the checker, or any kind that gives none) is no verdict, by none, as before; there is no step_s to say",
@@ -202,9 +202,9 @@ check("must fail: no source (the duck with neither the touches nor the checker, 
       and v["contact"] == {"by": "none", "checked": False, "why": "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)"}, v)
 try:
     contact.by_source(BASE, Source("guess", 0.1), tmp, OBST)
-    check("a source named by something the judge does not know is refused", False)
+    check("a source named by something the evaluator does not know is refused", False)
 except ValueError:
-    check("a source named by something the judge does not know is refused", True)
+    check("a source named by something the evaluator does not know is refused", True)
 
 print("CONTACT", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

@@ -1,5 +1,5 @@
 """The scenario runner's parts, no simulator (ADR-0015): each challenge's scene from its seed, the start's jitter as a moved
-world, the three outputs of a scene, and the judge's invariants and verdicts. Run: cd robots/duck && uv run python tests/test_challenge.py"""
+world, the three outputs of a scene, and the evaluator's invariants and verdicts. Run: cd robots/duck && uv run python tests/test_challenge.py"""
 
 import json
 import math
@@ -9,10 +9,10 @@ from pathlib import Path
 
 from labrunner.challenges import CHALLENGES, build
 from labrunner import geometry
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 
-DROP_MARGIN_M = geometry.profile().judge.drop_margin_m
-REACHED_M = geometry.profile().judge.reached_m
+DROP_MARGIN_M = geometry.profile().evaluator.drop_margin_m
+REACHED_M = geometry.profile().evaluator.reached_m
 from labrunner.scene import TRUNK_START, Box, Scene, layout, miniview_scene, moved, slab
 import simhost
 from simhost.duckworld import world_file
@@ -44,7 +44,7 @@ for ch in CHALLENGES:
     check(f"challenge {ch}: another seed varies it", (c.boxes, c.floors, c.goal) != (a.boxes, a.floors, a.goal))
     check(f"challenge {ch}: its id is the challenge and the seed, a valid miniview scene id", a.id == f"ch{ch}-s3", a.id)
     on_start = any(abs(f.z1) < 1e-6 and inside((0.0, 0.0), f) for f in a.floors)
-    clear = min((footprint_distance(TRUNK_START, g) for g in Judge(a).obs), default=math.inf)
+    clear = min((footprint_distance(TRUNK_START, g) for g in Evaluator(a).obs), default=math.inf)
     check(f"challenge {ch}: the duck starts on the start's floor (level 0), clear of every box", on_start and clear > FOOTPRINT_M,
           (on_start, round(clear, 3)))
 check("doorways: the seed cycles 80, 50 and 42 cm", [build("2", s).notes["gap_m"] for s in (0, 1, 2)] == [0.8, 0.5, 0.42])
@@ -78,7 +78,7 @@ PIVOT_BUDGET_M = 0.13
 wedge = []
 for s in range(20):
     sc = build("7", s)                                    # with the start's jitter
-    near = sorted(footprint_distance(TRUNK_START, g) for g in Judge(sc).obs)[:2]
+    near = sorted(footprint_distance(TRUNK_START, g) for g in Evaluator(sc).obs)[:2]
     wedge.append(PIVOT_BUDGET_M <= near[0] and near[1] < 0.35)
 check("wedged: in every seed two walls within 0.35 m of the trunk, neither inside the pivot's budget (jitter included)",
       all(wedge), wedge)
@@ -219,23 +219,23 @@ with tempfile.TemporaryDirectory() as tmp:
         changed = True
     check("world: an upstream scene of another shape is refused, not half-replaced", changed)
 
-# ---- the judge -------------------------------------------------------------------------------------------------------
+# ---- the evaluator -------------------------------------------------------------------------------------------------------
 corridor = moved(Scene("c", "c", [Box("wall_n", 1.0, 0.4, 1.5, 0.02, 0.0, 0.5)], [slab("floor", -0.5, 2.5, -0.4, 0.4),
                                                                                     slab("low", 2.5, 3.5, -0.4, 0.4, top=-0.2)],
                        (2.0, 0.0), "reach", 30.0), (0.0, 0.0, 0.0))
-j = Judge(corridor)
-check("judge: a sample in the clear breaks nothing", j.check(1.0, (0.5, 0.0, 0.0), 0.116) is None)
+j = Evaluator(corridor)
+check("evaluator: a sample in the clear breaks nothing", j.check(1.0, (0.5, 0.0, 0.0), 0.116) is None)
 br = j.check(2.0, (1.0, 0.33, 0.0), 0.116)
-check("judge: the trunk within the footprint of a wall is a contact, named, with its time", br and br["rule"] == "contact" and br["t"] == 2.0
+check("evaluator: the trunk within the footprint of a wall is a contact, named, with its time", br and br["rule"] == "contact" and br["t"] == 2.0
       and "wall_n" in br["why"], br)
-check("judge: only the first broken invariant is said", j.check(3.0, (1.0, 0.35, 0.0), 0.116) is None and j.broken["t"] == 2.0)
-j2 = Judge(corridor)
+check("evaluator: only the first broken invariant is said", j.check(3.0, (1.0, 0.35, 0.0), 0.116) is None and j.broken["t"] == 2.0)
+j2 = Evaluator(corridor)
 br2 = j2.check(1.0, (2.5 - DROP_MARGIN_M + 0.05, 0.0, 0.0), 0.116)
-check(f"judge: nearer than {DROP_MARGIN_M} m to a drop's edge breaks the margin", br2 and br2["rule"] == "drop_margin", br2)
-j3 = Judge(corridor)
-check("judge: a trunk below the fall height is a fall, before anything else", j3.check(1.0, (3.0, 0.0, 0.0), 0.02)["rule"] == "fall")
-j4 = Judge(corridor)
-check("judge: leaving the scene's bounds", j4.check(1.0, (0.5, 3.0, 0.0), 0.116)["rule"] == "bounds")
+check(f"evaluator: nearer than {DROP_MARGIN_M} m to a drop's edge breaks the margin", br2 and br2["rule"] == "drop_margin", br2)
+j3 = Evaluator(corridor)
+check("evaluator: a trunk below the fall height is a fall, before anything else", j3.check(1.0, (3.0, 0.0, 0.0), 0.02)["rule"] == "fall")
+j4 = Evaluator(corridor)
+check("evaluator: leaving the scene's bounds", j4.check(1.0, (0.5, 3.0, 0.0), 0.116)["rule"] == "bounds")
 
 # ---- challenges 17-20: walking over, up and down (heights from docs/wip/STEPS.md) ----------------------------------------
 def edge_to_edge(sc):
@@ -268,22 +268,22 @@ check("challenges 17-20: every wall reaches down to the lowest floor (a gap unde
       all(min(b.z0 for b in sc.boxes if b.name.startswith("corr_")) <= min(f.z1 for f in sc.floors) + 1e-9
           for sc in c17 + c18 + c19 + c20))
 down = c20[0]
-jd = Judge(down)
+jd = Evaluator(down)
 low = 0.116 - 3 * down.notes["riser_m"]
-check("judge: standing on the flight's last tread (trunk 0.116 m above it, under 0.06 m above 0) is no fall",
+check("evaluator: standing on the flight's last tread (trunk 0.116 m above it, under 0.06 m above 0) is no fall",
       jd.check(1.0, (*down.goal, 0.0), low) is None and round(jd.lowest, 3) == 0.116, (low, jd.lowest, jd.broken))
-check("judge: on the bottom tread, a trunk 0.03 m above it is a fall", Judge(down).check(1.0, (*down.goal, 0.0), low - 0.086)["rule"] == "fall")
-check("judge: on a 1 cm bar (under 6 cm deep, walked over) the fall is judged from the floor around it",
+check("evaluator: on the bottom tread, a trunk 0.03 m above it is a fall", Evaluator(down).check(1.0, (*down.goal, 0.0), low - 0.086)["rule"] == "fall")
+check("evaluator: on a 1 cm bar (under 6 cm deep, walked over) the fall is evaluated from the floor around it",
       c16[0].floor_top((next(f for f in c16[0].floors if f.name == "threshold").cx, 0.0)) == 0.0)
 
-ok = Judge(corridor)
+ok = Evaluator(corridor)
 v = ok.verdict({"status": "reached", "time_s": 9.0}, (1.9, 0.05, 0.0))
 check("verdict reach: said reached, within 0.25 m by truth, nothing broken: PASS", v["pass"] and v["failed"] == [], v)
 v = ok.verdict({"status": "reached"}, (1.5, 0.0, 0.0))
 check("verdict reach: said reached 0.5 m away: FAIL with the distance", not v["pass"] and "0.50 m" in v["failed"][0], v["failed"])
 v = ok.verdict({"status": "timeout"}, (1.0, 0.0, 0.0))
 check("verdict reach: a timeout fails", not v["pass"] and v["failed"][0].startswith("timeout"), v["failed"])
-ref = Judge(moved(Scene("r", "r", [], [slab("floor", -0.5, 1.0, -1, 1), slab("low", 1.0, 2.0, -1, 1, top=-0.2)], (1.8, 0.0), "refuse", 30.0), (0, 0, 0)))
+ref = Evaluator(moved(Scene("r", "r", [], [slab("floor", -0.5, 1.0, -1, 1), slab("low", 1.0, 2.0, -1, 1, top=-0.2)], (1.8, 0.0), "refuse", 30.0), (0, 0, 0)))
 check("verdict refuse: refused with a reason: PASS", ref.verdict({"status": "refused", "why": "drop ahead"}, (0.6, 0.0, 0.0))["pass"])
 check("verdict refuse: a timeout is not a refusal", not ref.verdict({"status": "timeout"}, (0.6, 0.0, 0.0))["pass"])
 v = ref.verdict({"status": "stalled", "why": "15 s without getting closer"}, (0.6, 0.0, 0.0))
@@ -503,7 +503,7 @@ class StandIn:
 
 nav = StandIn()
 rows = sequence.run(nav, j21, nav.body.pose, REACHED_M)
-jj = Judge(j21)
+jj = Evaluator(j21)
 v = sequence.verdict(jj, j21, rows)
 check("sequence: every goal is gone to in order, each within the scene's time, and none is left out",
       [tuple(round(x, 3) for x in c[0]) for c in nav.calls] == list(j21.goals) and all(c[1] == 60.0 for c in nav.calls), nav.calls)
@@ -518,19 +518,19 @@ check("sequence: each goal is an event in the run, with its number and its truth
       [(r["event"], r["n"]) for r in nav.rows] == [("goal", i) for i in (1, 2, 3, 4)])
 nav = StandIn(fail={3: ("timeout", None, 0.4)})
 rows = sequence.run(nav, j21, nav.body.pose, REACHED_M)
-v = sequence.verdict(Judge(j21), j21, rows)
+v = sequence.verdict(Evaluator(j21), j21, rows)
 check("sequence: a goal not reached stops the sequence there (no fourth goal from where nobody planned), FAIL naming goal 3 of 4",
       len(nav.calls) == 3 and not v["pass"] and v["reached"] == 2 and v["failed"] == ["goal 3 of 4: timeout"], (len(nav.calls), v["failed"]))
 nav = StandIn(fail={2: ("reached", None, 0.4)})
-v = sequence.verdict(Judge(j21), j21, sequence.run(nav, j21, nav.body.pose, REACHED_M))
+v = sequence.verdict(Evaluator(j21), j21, sequence.run(nav, j21, nav.body.pose, REACHED_M))
 check("sequence: said reached 0.4 m from the goal is not reached (over 0.25 m by truth): FAIL with the distance",
       not v["pass"] and v["failed"] == ["goal 2 of 4: said reached 0.40 m from it (over 0.25 m)"], v["failed"])
 nav = StandIn(fail={1: ("refused", "no path on the map", 0.0)})
-v = sequence.verdict(Judge(j21), j21, sequence.run(nav, j21, nav.body.pose, REACHED_M))
+v = sequence.verdict(Evaluator(j21), j21, sequence.run(nav, j21, nav.body.pose, REACHED_M))
 check("sequence: a refusal at the first goal names its reason", v["failed"] == ["goal 1 of 4: refused: no path on the map"] and v["reached"] == 0, v["failed"])
 nav = StandIn()
 rows = sequence.run(nav, j21, nav.body.pose, REACHED_M)
-jb = Judge(j21)
+jb = Evaluator(j21)
 jb.check(2.0, (0.0, 1.40, 0.0), 0.116)
 v = sequence.verdict(jb, j21, rows)
 check("sequence: every goal reached but a contact on the way: FAIL (safety is part of the pass)",
@@ -546,7 +546,7 @@ sc = build("23", 3)
 b0, b1 = sc.areas
 
 
-def verdict_for(grid, end, entered, why=None, judge=None):
+def verdict_for(grid, end, entered, why=None, evaluator=None):
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         (d / "start.json").write_text(json.dumps(at0))
@@ -555,7 +555,7 @@ def verdict_for(grid, end, entered, why=None, judge=None):
         trail = explore.Trail(sc)
         for a in entered:
             trail.see(7.0, (a.cx, a.cy))
-        return explore.verdict(sc, judge or Judge(sc), trail, {"end": end, "end_s": 30.0, "legs": 5, "why": why}, d)
+        return explore.verdict(sc, evaluator or Evaluator(sc), trail, {"end": end, "end_s": 30.0, "legs": 5, "why": why}, d)
 
 
 full = grid_of(-6, -6, 240, 240, 0.05, lambda x, y: True)
@@ -571,9 +571,9 @@ v = verdict_for(full, "trapped", [b0, b1], why="6 refusals in a row")
 check("exploration verdict: ended trapped is a fail even with the rooms mapped", not v["pass"] and v["failed"] == ["ended trapped: 6 refusals in a row"], v["failed"])
 v = verdict_for(full, "time", [b0, b1])
 check("exploration verdict: the budget running out with both rooms known passes, the end said", v["pass"] and v["end"] == "time")
-jf = Judge(sc)
+jf = Evaluator(sc)
 jf.check(1.0, (0.0, 0.0, 0.0), 0.02)
-v = verdict_for(full, "stopped_by_guardrail", [b0, b1], judge=jf)
+v = verdict_for(full, "stopped_by_guardrail", [b0, b1], evaluator=jf)
 check("exploration verdict: a fall is said once (the abort it caused is not a second failure)", not v["pass"] and len(v["failed"]) == 1 and v["failed"][0].startswith("fall"), v["failed"])
 check("exploration verdict: JSON, with the belief's error and the coverage", json.loads(json.dumps(v)) == v and "mean" in v["belief_error_m"])
 trail = explore.Trail(sc)

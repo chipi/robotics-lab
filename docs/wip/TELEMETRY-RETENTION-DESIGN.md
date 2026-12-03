@@ -148,16 +148,16 @@ target exists, or when the two are on different filesystems.
 - anything it cannot read.
 
 **Official runs (decided by the operator, 2026-11-24: an explicit marker plus the rule):** from
-now on the runner's truth copy writes `official: true` into the run record of every run it judges
+now on the runner's truth copy writes `official: true` into the run record of every run it evaluates
 (part of the run record format; a boolean, checked by `validate`; the format number stays 2, since
 a reader ignores a field it does not know). Retention treats a run as official when:
 
 1. its record has an `official` boolean: that value decides, so an explicit `official: false` is
-   not official even when the record has judge fields; else
-2. (the rule, for runs written before the marker) the record has `judge_truth` or `judge_profile`;
+   not official even when the record has evaluator fields; else
+2. (the rule, for runs written before the marker) the record has `evaluator_truth` or `evaluator_profile`;
    else
-3. (also before the marker; operator, 2026-11-24, since no run on disk has the judge fields) its
-   `kind` is `challenge`, `go-to evaluation` or `goal-run`, the kinds the runner judges.
+3. (also before the marker; operator, 2026-11-24, since no run on disk has the evaluator fields) its
+   `kind` is `challenge`, `go-to evaluation` or `goal-run`, the kinds the runner evaluates.
 
 The table says which applied: `official run (marker)`, `official run (rule)` or
 `official run (kind <k>)`. Explore runs (`exploration`) and NXT recordings (`recording`) are not

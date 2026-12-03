@@ -128,7 +128,7 @@ def main() -> int:
         server = host.microduck_rl / "src" / "mjlab_microduck" / "sim" / "body_server.py"
         text = server.read_text() if server.exists() else ""
         ok = "robotics-lab's patch, the touches op, v2" in text
-        line("PASS" if ok else "FAIL", "the body server has the touches op, v2 (the referee's contact, ADR-0029; where, ADR-0033)",
+        line("PASS" if ok else "FAIL", "the body server has the touches op, v2 (the evaluator's contact, ADR-0029; where, ADR-0033)",
              "" if ok else "an older version: scripts/host-setup replaces it" if "robotics-lab's patch, the touches op" in text
              else "git -C {} apply {}".format(host.microduck_rl, ROOT / "robots/duck/sim/patches/body-server-touches.patch"))
         if platform.system() == "Darwin":

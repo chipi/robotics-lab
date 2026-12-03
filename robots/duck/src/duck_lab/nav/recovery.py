@@ -11,7 +11,7 @@ choose(): which motion an attempt makes. away_target(): a first leg that leaves 
 
 import math
 
-CREEP_FLOOR_MM = 150      # the sensor's reading at the end of a creep: the footprint 83 mm + the following's error and the judge's margin 70 mm
+CREEP_FLOOR_MM = 150      # the sensor's reading at the end of a creep: the footprint 83 mm + the following's error and the evaluator's margin 70 mm
 CREEP_M = 0.10            # a creep of 0.1-0.2 m; the advisor's derivation (2026-11-19): short, to where a pivot is allowed, not a nudge
 CREEP_CLEAR_MM = CREEP_FLOOR_MM + round(CREEP_M * 1000)    # what the sensor must show to begin one: 250 mm
 ARC_CLEAR_MM = 300        # an arc needs more: it reaches 0.2 m ahead plus the footprint (run.ARC_CLEAR_MM, the same number)

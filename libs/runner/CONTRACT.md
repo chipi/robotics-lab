@@ -76,7 +76,7 @@ One goal at a time: a `goal.start` while one runs answers `{error: {code: "busy"
 
 | End | Meaning |
 | --- | --- |
-| `reached` | a goal with a place (`point`, `go_to_area`, `go_to_object`) ended there, by the navigator's belief (its runner judges it by the truth) |
+| `reached` | a goal with a place (`point`, `go_to_area`, `go_to_object`) ended there, by the navigator's belief (its runner evaluates it by the truth) |
 | `done` | a goal without a place (`explore`, `inventory`) ended as it should: nothing left to explore, or its budget spent |
 | `refused` | the navigator would not start or go on, and says why: no path on the map, no room to turn, no pose, no such area |
 | `not_found` | what the goal looks for was not found |
@@ -131,11 +131,11 @@ The **navigator API** records a `robot_guard` anomaly (source `robot`, in `goal.
 enforced}`:
 
 - **`enforced` true, severity `critical`:** the runner has no truth for that name (`not_enforced`,
-  1.4), so the robot's sensors are the only judge: the goal ends `stopped_by_guardrail` and Mission
+  1.4), so the robot's sensors are the only evaluator: the goal ends `stopped_by_guardrail` and Mission
   Control's alarm feed shows the stop as critical.
 - **`enforced` false, severity `minor`:** the runner has the truth for that name. The robot's check
   runs beside it and only records what it would have done (once per name per goal); the goal is not
-  stopped by it, the runner's referee judges, and where the truth agrees its `guardrail_broken`
+  stopped by it, the runner's evaluator evaluates, and where the truth agrees its `guardrail_broken`
   is the critical alarm. Minor, so a run where the robot's sensors and the truth part is visible
   without raising a second critical alarm for one event.
 

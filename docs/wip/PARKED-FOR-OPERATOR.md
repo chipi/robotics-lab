@@ -51,7 +51,7 @@ Cleared items are struck from the list when settled.
 
 | Item | What | Done meanwhile |
 | --- | --- | --- |
-| Retention: official | A run record has no "official" marker. Proposal: official = the record has `judge_truth` or `judge_profile` (the runner's truth copy writes them). Explore runs, NXT recordings and imported runs are not verified under it ([the design](TELEMETRY-RETENTION-DESIGN.md)) | `observatory archive` built on the proposal, a dry run by default; not run on the real data folder |
+| Retention: official | A run record has no "official" marker. Proposal: official = the record has `evaluator_truth` or `evaluator_profile` (the runner's truth copy writes them). Explore runs, NXT recordings and imported runs are not verified under it ([the design](TELEMETRY-RETENTION-DESIGN.md)) | `observatory archive` built on the proposal, a dry run by default; not run on the real data folder |
 | Prod on the X3 | Decided: its own `dockerd` and containerd, a root socket behind a sudoers deploy script ([PROD-ON-X3.md](PROD-ON-X3.md)). The homelab wrote ADR-0013 and its recipe (branch `feat/x3-prod-engine`, in review); then your one sudo step, and `deploy.py --context prod` on our side | `4e13c2e` deployed 2026-11-24 from `~/deploy/robotics-lab` on the shared engine, after a green test stack (`PASS sim_deployed`); fully cached build, no fs-verity errors |
 | Tokens on | The deployed stack runs with no tokens. To require them for actions: `docker compose -p robotics-lab exec mission-control mission-control token create --client page --state /state` (it prints the token: keep it), then `cd ~/deploy/robotics-lab && python3 scripts/deploy.py up --commit 4e13c2e`; the page asks for it on the first action. STOP never needs one | left off (a secret, and the page would change before your session at the brick) |
 | `tailscale serve` | Reach the Observatory from the tailnet: your step (X3 rule) | listens on 127.0.0.1 only |
@@ -69,7 +69,7 @@ that needed a decision. The work each answer creates is the "follow-ups" unit se
 | --- | --- |
 | B8 sim-first | On by default for goals on a real robot, opt out per goal |
 | B8 numbers | 24 h and 0.95, as built |
-| B3 second opinion | The robot-side guardrails also run when a truth exists, recording only (the referee still judges) |
+| B3 second opinion | The robot-side guardrails also run when a truth exists, recording only (the evaluator still evaluates) |
 | B3 alarm | A robot-side stop raises a critical `robot_guard` alarm |
 | B7 frame | A placement lasts one goal, as built |
 | B7 dock | Kept, and the site page says the dock was set from the first placed start |

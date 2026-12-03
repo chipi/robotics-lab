@@ -88,7 +88,7 @@ def world(host: NxtHost, scene, out=None) -> Path:
 
 
 def contacts(host: NxtHost, sampler, obstacles=(), floors=(), checker=None) -> Source:
-    """The NXT's body is the footprint circle, which the judge reads at every truth sample: its source has no physics step of its own, only
+    """The NXT's body is the footprint circle, which the evaluator reads at every truth sample: its source has no physics step of its own, only
     the sample's, and no checker (the host has no Pollen checkout to run one from)."""
     return Source("circle", sampler.period, None, frozenset(floors))
 

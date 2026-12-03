@@ -23,7 +23,7 @@ lab has — an open, local-first alternative.
 | **Command and keep safe** — missions in words, planning, navigation, driving, deadman, STOP | **Mission control** + the robot brain + robot adapters ([RFC-0006](RFC-0006-mission-control.md), [RFC-0002](RFC-0002-robot-brain.md), [RFC-0003](RFC-0003-robot-interface.md)) | **New** (ours; grows from `nxt-web`) |
 | **Record and store** — every run as a recording; index by robot, time and topic; events and annotations; search; retention | **MCAP** (the open log format) + a **logbook** service | MCAP reused; logbook **new** |
 | **See** — live and recorded: maps, paths, poses, camera, plots, timelines; compare runs visually | **Rerun** or **Lichtblick** (chosen by a spike, §4) + our own panels | Reused, extended |
-| **Judge** — is a version really better; does the simulator predict reality | **eval-harness** (0.9 asks: E1–E14) | Ours, extended |
+| **Evaluator** — is a version really better; does the simulator predict reality | **eval-harness** (0.9 asks: E1–E14) | Ours, extended |
 | **Govern** — what may act without asking; approvals; autonomy earned on evidence; audit | **flotilla** (F1–F16) | Ours, extended |
 
 Cross-cutting pieces that already exist and are reused:
@@ -43,7 +43,7 @@ Cross-cutting pieces that already exist and are reused:
              └───────────────┬───────────────────▲────────────────┘
                      decide  │                   │ evidence
 ┌──────────────────────────────▼──────┐   ┌────────┴──────────────────┐
-│ mission control (command, safety)   │   │ eval-harness (judge)      │
+│ mission control (command, safety)   │   │ eval-harness (evaluator)      │
 │ brain · navigator · robot adapters  │   │ sim vs real, versions,    │
 │ page · MCP · Slack                  │   │ rehearsal trust           │
 └──────────┬───────────────▲──────────┘   └────────▲──────────────────┘

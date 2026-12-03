@@ -50,7 +50,7 @@ The preflight is evidence, not a verdict: READY says the lock is free and the fi
 
 1. The job's own exit status, ending `EXIT=0` in your log.
 2. `result.json` `clock.rtf` at least 0.95 (`RTF_LOW`); under it the run has `pass: null` and `no_verdict: rtf_low` and is not a result.
-3. `truth_copy.unpaired` 0 and `judge_truth.available` true (`robotics-run-read`).
+3. `truth_copy.unpaired` 0 and `evaluator_truth.available` true (`robotics-run-read`).
 4. No sudo prompt or `pam_unix(sudo:auth)` failure appeared in the journal during the job.
 5. The lock is free again afterwards (`preflight.py`: `lock ... is free`).
 

@@ -105,7 +105,7 @@ def pick(clusters: list, pose: tuple, avoid: list, ok=None) -> tuple | None:
 
 # Challenge 22 (docs/wip/CH22-RIM.md): mapd draws a hole as free and the navigator knows only the rim it was shown, so a frontier
 # at an unseen stretch of the rim is a target on the edge, approached from the side where the cliff check does not look.
-RIM_M = 0.35           # the ring round a target looked at: the judge's 0.15 m, the belief's error, the frontier's pull-back
+RIM_M = 0.35           # the ring round a target looked at: the evaluator's 0.15 m, the belief's error, the frontier's pull-back
 RIM_UNSEEN = 0.10      # the share at which a target counts as on a rim (a straight rim 0.2 m off); recorded in `pick`, not enforced
 
 

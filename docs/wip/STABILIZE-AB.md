@@ -6,14 +6,14 @@ Written 2026-12-03. Scripts: `scripts/stabilize/`. Data: the 705 runs under
 
 ## How the checks stay independent
 
-The checks do not import `labrunner` (judge, challenges, geometry, contact, truthcopy, remote), the
-observatory or `duck_lab`. They read:
+The checks do not import `labrunner` (evaluator, challenges, geometry, contact, truthcopy, remote),
+the observatory or `duck_lab`. They read:
 
 - `result.json`, `truth.jsonl`, `ticks.jsonl`, `scene.xml`, `scene.json` and the `.mcap` records
   (opened with `runfile.mcapio.read`, nothing else of the project's code);
 - numbers from `robots/duck/profile.json` (`footprint.radius_m` 0.083, `footprint.alert_m` 0.13,
-  `footprint.overhead_clear_m` 0.30, `judge.reached_m` 0.25, `judge.fall_z_m` 0.06, the stuck rule,
-  the joint names);
+  `footprint.overhead_clear_m` 0.30, `evaluator.reached_m` 0.25, `evaluator.fall_z_m` 0.06, the
+  stuck rule, the joint names);
 - the time allowed per challenge, read by eye from the `time_s` arguments in
   `libs/runner/src/labrunner/challenges.py` and typed into `common.py` as `TIME_ALLOWED`
   (60/75/90/120 s by challenge number). `result.json` has no such field; only a timeout's `why`
@@ -49,7 +49,7 @@ statement. Counts are over all 705 runs; "tested" is how many the check applied 
 | Statement | Result | Counts | Evidence |
 | --- | --- | --- | --- |
 | A1 pass:true = true trunk ended within reached_m, no touch, no fall, within time allowed | HOLDS | 443 pass:true runs tested, 0 violations. 142 of them are 2026-12-01 runs with no simulator touch list: for those the touch part cannot be checked | Last truth sample within 0.25 m of the goal in all 443; lowest trunk z over all runs 0.1074 m (fall line 0.06 m); longest pass within the table limit. Time allowed: `time_s` in `challenges.py` (see above) |
-| A1b result.json error_m is the true distance at the stop | HOLDS (705 of 705; the 3 below resolved 2026-12-03) | 702 hold | `baseline-a/rep1/v2/ch25-s5/run-20261202-154608`: error_m 1.209, the last 2 s of samples span 1.2010 to 1.2021. `baseline-a/rep2/v2/ch24-s4/run-20261202-165150`: error_m 0.173, samples span 0.1479 to 0.1676. `e2e-contact/ch24-s2/run-20261202-130559`: 0.179 against 0.1565 to 0.1568. Largest gap 22 mm. The duck drifts after the navigator stops, so error_m is the figure at the stop, not at the last sample; I read this as the expected lag, but the number is not a truth sample. Not one of your A statements; reported because it is the same quantity A1 rests on. No pass flips on it Resolved: in each, error_m is the true distance at the judge's last sample (row `truth_samples`: 1.2086, 0.1728, 0.1794); the 2 s I read run past the verdict, in logs written before 207dbe9 (see B3). |
+| A1b result.json error_m is the true distance at the stop | HOLDS (705 of 705; the 3 below resolved 2026-12-03) | 702 hold | `baseline-a/rep1/v2/ch25-s5/run-20261202-154608`: error_m 1.209, the last 2 s of samples span 1.2010 to 1.2021. `baseline-a/rep2/v2/ch24-s4/run-20261202-165150`: error_m 0.173, samples span 0.1479 to 0.1676. `e2e-contact/ch24-s2/run-20261202-130559`: 0.179 against 0.1565 to 0.1568. Largest gap 22 mm. The duck drifts after the navigator stops, so error_m is the figure at the stop, not at the last sample; I read this as the expected lag, but the number is not a truth sample. Not one of your A statements; reported because it is the same quantity A1 rests on. No pass flips on it Resolved: in each, error_m is the true distance at the evaluator's last sample (row `truth_samples`: 1.2086, 0.1728, 0.1794); the 2 s I read run past the verdict, in logs written before 207dbe9 (see B3). |
 | A2 any touch makes pass false | HOLDS | 8 runs have a touch in the simulator's list, 8 of 8 are pass:false | e.g. `ab-regress-6/rep2/cur/ch24-s4` (3 parts into door_n, 7 samples): pass false, `failed` names the contact. Only 8 runs can exercise this (see not covered) |
 | A3 a fall makes pass false | CAN'T TELL | 0 falls in 705 runs | Lowest trunk z 0.1074 m, never near 0.06 m. Check proven by plant only |
 | A4 failure reason is what happened | BROKEN (3 of 116) | 116 verdicts checked (stalled by path, stuck, timeout, "said reached"); 68 stalled runs without `scene.xml` only got a straight-line check; 126 `refused` and 1 `stopped_by_guardrail` not checked | The 3 are stalls: `ab-regress-6/rep3/base/ch24-s5/run-20261202-230914` ("15 s without getting closer" but my shortest way to the goal got 0.255 m shorter in the 15 s window, limit 0.1 m; navigator's own path_left 3.0 m, best_left 2.89 m), `ab-regress-6/rep3/cur/ch24-s7/run-20261202-231226` (0.201 m shorter; straight-line gain 0.132 m), `baseline-a/rep3/v2/ch25-s8/run-20261202-182219` (0.196 m; straight-line 0.209 m). Stuck: 5 of 5 true displacement 0.035 to 0.043 m in 3 s (limit 0.05). Timeouts: 4 of 4 truth spans 90 to 122 s, consistent with their limits. "Said reached X": no violation (X matches the true final distance). The stall measure is mine (2 cm grid, 5 cm tolerance); the navigator measures its own belief of the path, so a gap can be a map difference rather than a bad verdict: the runs are real candidates, not proven bugs |
@@ -63,7 +63,7 @@ statement. Counts are over all 705 runs; "tested" is how many the check applied 
 
 B2-literal and B4-literal, the per-sample readings with no debounce, are BROKEN (15 and 6
 violations, all in the 3 runs with several stretches): the record merges stretches closer than 0.5 s
-into one episode (one enter, one exit, `min_clearance` of the merged episode). That is the judge's
+into one episode (one enter, one exit, `min_clearance` of the merged episode). That is the evaluator's
 debounce, not an error, and is reported as such; a reader who expects one event per entry and exit
 gets fewer than the duck made (ch31-s304: 3 true stretches, 1 enter, 1 exit).
 
@@ -75,18 +75,18 @@ gets fewer than the duck made (ch31-s304: 3 true stretches, 1 enter, 1 exit).
   `diag-refuse/rep2/diag/ch24-s7`, `minilab-contact/rep1/control/ch24-s3`. Clean:
   `ab-regress-ch28s7/.../ch28-s7`, `minilab-contact/.../ch24-s3`.
 - **Per-touch events are not in any record.** 0 of 705 records have a `contact` event; the only
-  trace of a touch is the judged text, which names the first and the deepest touch. A third touching
+  trace of a touch is the evaluated text, which names the first and the deepest touch. A third touching
   part is not recorded: `ab-regress-6/rep2/cur/ch24-s4` (upper_leg_left into door_n, not named),
   `diag-refuse/rep2/diag/ch24-s7` (ankle_left, not named), `baseline-a/rep1/v2/ch24-s3`
   (ankle_left), `baseline-a/rep1/v1/ch3-s2` (jaw_soft), `ab-regress-6/rep2/base/ch25-s2`
   (ankle_left). Whether naming two is the intent I did not decide; as stated ("every touch
   recorded") it is BROKEN.
-- **The judge's window is shorter than the saved log.** `result.json truth_samples` is smaller than
+- **The evaluator's window is shorter than the saved log.** `result.json truth_samples` is smaller than
   the rows of `truth.jsonl` in 245 of 705 runs (6 by one sample, the rest by 12 to 111). In
   `baseline-a/rep1/v1/ch3-s2` the record says 74 samples with a touch; the log has 105, 31 of them
   after the window. `baseline-a/rep1/v2/ch24-s3`: 81 against 112. A touch in the last 0.6 to 5 s of
-  a log is not judged (the window ends 12 to 111 samples early in those runs). No pass:true run has
-  a touch in its tail (A2 reads the whole log), but the judge would not see one. Resolved: those
+  a log is not evaluated (the window ends 12 to 111 samples early in those runs). No pass:true run has
+  a touch in its tail (A2 reads the whole log), but the evaluator would not see one. Resolved: those
   rows are after the verdict, logged by code before 207dbe9 (see B3).
 - **First touch differs in 3 runs, unresolved:** `ab-regress-6/rep2/base/ch25-s2`: record 41.726 s
   yaw2roll 1.0 mm; the simulator's list has yaw2roll at 41.475 s (0.27 mm) first.
@@ -94,13 +94,13 @@ gets fewer than the duck made (ch31-s304: 3 true stretches, 1 enter, 1 exit).
   `baseline-a/rep2/v2/ch24-s4`: record 46.321 s 1.4 mm; list 46.070 s 0.15 mm. Each time the record
   starts 0.25 s (5 samples) after the first sub-millimetre touch, as if a shallow first touch were
   skipped; in `ch25-s2` the record's sample count (4) still includes it. All three are `base` or
-  `v1/v2` runs of 2026-12-02; I did not find the cause and did not read the judge for it beyond its
-  docstrings. **Resolution (2026-12-03): the checker's clock, and two runner bugs fixed on
+  `v1/v2` runs of 2026-12-02; I did not find the cause and did not read the evaluator for it beyond
+  its docstrings. **Resolution (2026-12-03): the checker's clock, and two runner bugs fixed on
   2026-12-02 (29549f8, 3f53bd4).** All three gaps are 0.251 s exactly, a constant, not a skipped
   touch. The three runs' truth rows have no `t`, so `common.py` counts their clock from the first
   logged row; before 29549f8 that row came about 0.25 s after the sampler's t=0 (the watcher was
-  attached after the source, the judge and the navigator were built), so the list's times here are
-  0.25 s early against the judge's. The part named (`ankle_left` against `jaw_soft` in ch3-s2) is
+  attached after the source, the evaluator and the navigator were built), so the list's times here are
+  0.25 s early against the evaluator's. The part named (`ankle_left` against `jaw_soft` in ch3-s2) is
   3f53bd4's bug: the text named the deepest touch's part and depth beside the first touch's time.
   Runs with `t` (from 2026-12-02 20:27) have neither; B1's times on runs without `t` are not
   comparable to 0.25 s.
@@ -146,27 +146,27 @@ still draw late.
 ### B3: why 10 runs miss
 
 The 10 runs all have their closest approach in the last 13 to 43 samples of `truth.jsonl`, after the
-judge's `truth_samples` window. `min_clearance_m` equals my minimum over exactly that window
+evaluator's `truth_samples` window. `min_clearance_m` equals my minimum over exactly that window
 (largest difference 0.54 mm over 389 runs). Example:
 `ab-regress-6/rep1/base/ch25-s2/run-20261202-224600`: result 0.097, true minimum over the whole log
 0.0895 at index 789 of 817, `truth_samples` 788. `baseline-a/rep3/v2/ch26-s2`: 0.178 against 0.1636,
-index 919 of 936, window 917. The figures are therefore consistent with what the judge was given,
+index 919 of 936, window 917. The figures are therefore consistent with what the evaluator was given,
 and 4 to 14 mm optimistic about what the duck did (largest gaps 14.4 mm and 10.5 mm). In 6 of the 10
 the run ends in "no room to turn", so the missing samples are the final approach to the obstacle
 that stopped it.
 
-**Resolution (2026-12-03, checked after this audit): not a judge bug.** The judge counts every
+**Resolution (2026-12-03, checked after this audit): not an evaluator bug.** The evaluator counts every
 sample the truth log gets up to the verdict (`challenge.py`: one callback writes the row and calls
-`Judge.check`). The extra rows were logged after the verdict, while the contact checker ran (about 1
-s), by runner code before commit 207dbe9 (2026-12-02 19:59), which stops the sampler before the
-checker. Evidence: the runs with extra rows are all 211 of `baseline-a`, all 22 A/B `base` runs, and
-11 runs dated before 207dbe9; every `cur` run and every run dated 2026-12-03 (101) matches
+`Evaluator.check`). The extra rows were logged after the verdict, while the contact checker ran
+(about 1 s), by runner code before commit 207dbe9 (2026-12-02 19:59), which stops the sampler before
+the checker. Evidence: the runs with extra rows are all 211 of `baseline-a`, all 22 A/B `base` runs,
+and 11 runs dated before 207dbe9; every `cur` run and every run dated 2026-12-03 (101) matches
 (`truth_samples` = rows). The `base` arm ran the older code: its rows lack the `t` field added by
 f1653da in the same push. What the extra rows show is the duck after the verdict: over 245 runs it
 moved a median 19 mm, at most 33 mm, in the 0.05 to 5.6 s logged, and in 30 runs it was still moving
 (over 2 mm in the last 0.3 s) when the log ended. Today's runs log nothing after the verdict, so
-such a drift is not judged. Whether the judge should watch the duck settle is an open question for
-the operator, not a fix.
+such a drift is not evaluated. Whether the evaluator should watch the duck settle is an open
+question for the operator, not a fix.
 
 ## Planted errors: each check can fail
 
@@ -184,7 +184,7 @@ final full run: 34 of 34 planted errors caught, MISSED 0, EXIT=0.
 | A4 | stall claimed at a moment the duck was closing (1.0 m gain); timeout run cut to 30 s; "said reached" 0.35 m against 0.27 m; "stuck" claimed 20 s earlier while the duck moved 0.405 m | all 4 |
 | A5 | sim clock 0.8 with pass still true; result rtf 0.8 against a truth clock of 1.0 | both |
 | A6 | scene.json box moved 5 cm; scene.xml box moved 5 cm; scene.xml box turned 0.5 deg; a scene.json box deleted | all 4 |
-| B1 | touch text replaced by "judged FAIL"; obstacle door_n to door_s; touch time +1 s; invented touch in a no-touch run; simulator list emptied; simulator list and text emptied (only MuJoCo sees it) | all 6 |
+| B1 | touch text replaced by "evaluated FAIL"; obstacle door_n to door_s; touch time +1 s; invented touch in a no-touch run; simulator list emptied; simulator list and text emptied (only MuJoCo sees it) | all 6 |
 | B2r | proximity.t +1 s; proximity_samples +5 | both |
 | B2 | enter truth_t +1 s; enter obstacle swapped; the box `hidden` moved 5 cm | all 3 |
 | B2-clock | exit event 1 s late; enter event 1 s early (the control already has the real +0.33 s finding, so the check counts the new violation) | both |
@@ -213,7 +213,7 @@ What the checks do not cover is as large as what they do.
   contact events are not checked; CAN'T TELL.
 - **A3 and A5 have no real cases.** No fall (lowest trunk 0.1074 m) and no run with a clock under
   0.95 (lowest whole-run 0.999, lowest 5 s window 0.968). The checks work (planted) but the data
-  cannot say whether the judge handles a real fall or a real slow clock.
+  cannot say whether the evaluator handles a real fall or a real slow clock.
 - **Refused runs** (126, plus 1 stopped by guardrail): the reason "no room to turn" and others are
   not checked against any geometry. A4 covers stalled, stuck, timeout and "said reached" only.
 - **A4 stalls use my path measure, not the navigator's belief.** 3 stalls disagree with it; the
@@ -231,7 +231,7 @@ What the checks do not cover is as large as what they do.
 - **Dynamics between the 20 Hz samples.** A touch or a crossing shorter than 50 ms can fall between
   samples; the simulator's list reports touches since the previous sample, my crossings do not.
 - **B2 and B4 coverage is thin: 3 runs have alert events**, of 29 current-format runs. The 26 older
-  records with true stretches and no events are reported, not judged; 239 runs with no `alert_m`
+  records with true stretches and no events are reported, not evaluated; 239 runs with no `alert_m`
   skipped from B2r (they used the footprint radius with different timing; an earlier pass of the
   check against 0.083 m flagged 15 of them, e.g. `ab-regress-6/rep2/base/ch25-s2`: 220 samples
   against 263 inside 0.083 m, proximity.t 38.001 against 37.75; I did not establish their rule).
@@ -241,13 +241,13 @@ What the checks do not cover is as large as what they do.
   scene.xml, and B1 to B4 take scene.xml as the room. If the file saved differs from the one loaded,
   nothing here notices.
 - **B1 first-touch mismatch in 3 runs** (and the exit event's 0.33 s lag) are found and not
-  explained. The 3 first-touch runs are older judge versions; I did not read the judge to find the
-  cause.
+  explained. The 3 first-touch runs are older evaluator versions; I did not read the evaluator to
+  find the cause.
 - **Some baseline repetitions are incomplete** (rep2 was still being written when I started); the
   counts are over the 705 run folders that existed.
 - **Time axes.** The record t, truth t and sim_time relations were measured on `ch31-s304` and the
   29 current-format runs (offset 0.093 s, constant); older runs (no `t` in `truth.jsonl`) derive
   truth t from the wall clock, so their times are on my derived axis.
-- **I did not read the judge's code** except `contact.py`'s docstrings and
+- **I did not read the evaluator's code** except `contact.py`'s docstrings and
   `touch_said`/`from_touches` once, when a B1 number needed explaining; no answer in the table came
   from it.

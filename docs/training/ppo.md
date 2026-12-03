@@ -41,7 +41,7 @@ noisy teacher.
 Our episode has 1000 steps. The return after step 300 includes the effect of 700 further random
 actions, the sensor's random faults, random pushes and a random obstacle layout. Whether one
 particular action at step 300 was good is a tiny signal inside that noise. If the duck had a good
-episode anyway, every action in it, including bad ones, gets pushed up. It is like judging one
+episode anyway, every action in it, including bad ones, gets pushed up. It is like evaluating one
 line of code by the revenue of the whole company that month.
 
 Two things follow:
@@ -68,7 +68,7 @@ better or worse actions stand out.
 plain regression (squared error). So training has two coupled networks:
 
 - the **actor** (the policy): chooses actions;
-- the **critic** (the value function): judges states, so that the actor's updates are less noisy.
+- the **critic** (the value function): evaluates states, so that the actor's updates are less noisy.
 
 The critic is used only during training. The file that goes on the robot is the actor alone.
 

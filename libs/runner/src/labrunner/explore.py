@@ -1,7 +1,7 @@
 """Challenges 22 and 23: the explorer in a challenge's scene, scored against the scene's own floors (RFC-0008).
 
 The robot's explorer runs as it is, as a payload's explore goal without objects, for the scene's time budget.
-Judged by truth: the judge's invariants over the run, how the run ended (explore_score's ENDS: `no_frontier_left` is the right
+Evaluated by truth: the evaluator's invariants over the run, how the run ended (explore_score's ENDS: `no_frontier_left` is the right
 end, `trapped` and a stop (`stopped_by_guardrail`, `cancelled`) fail, `time` is the budget running out), and the share of each room's reachable floor
 (floor.py) that mapd's grid knows, against COVERAGE_BAR; where there are two rooms, the duck's truth must have entered both.
 """
@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from labrunner import floor
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.scene import Scene
 from labrunner.explore_score import belief_score
 from runfile.navcontract import STOPS
@@ -35,15 +35,15 @@ class Trail:
                 self.entered[a.name] = round(t, 1)
 
 
-def verdict(scene: Scene, judge: Judge, trail: Trail, out: dict, out_dir: Path, rows: list | None = None) -> dict:
+def verdict(scene: Scene, evaluator: Evaluator, trail: Trail, out: dict, out_dir: Path, rows: list | None = None) -> dict:
     """`rows`: the navigator's rows with the truth in them; default its ticks.jsonl (a navigator that recorded the truth
     itself). A payload's rows have none: the runner puts its own in first (run.with_truth)."""
     grid = json.loads((out_dir / "map_grid.json").read_text())
     start = json.loads((out_dir / "start.json").read_text())
     cov = floor.coverage(scene, grid, start)
-    failed = judge.broken_failures()
-    # a stop the judge's own broken invariant caused is said once, by the invariant
-    if out["end"] == "trapped" or (out["end"] in STOPS and not judge.broken):
+    failed = evaluator.broken_failures()
+    # a stop the evaluator's own broken invariant caused is said once, by the invariant
+    if out["end"] == "trapped" or (out["end"] in STOPS and not evaluator.broken):
         failed.append(f"ended {out['end']}" + (f": {out['why']}" if out.get("why") else ""))
     for name, share in cov["areas"].items():
         if share < COVERAGE_BAR:
@@ -58,4 +58,4 @@ def verdict(scene: Scene, judge: Judge, trail: Trail, out: dict, out_dir: Path, 
     return {"pass": not failed, "failed": failed, "status": out["end"], "why": out.get("why"), "error_m": None,
             "end": out["end"], "end_s": out["end_s"], "legs": out["legs"], "coverage": cov, "bar": COVERAGE_BAR,
             "entered": trail.entered, "belief_error_m": {"mean": belief["mean_m"], "max": belief["max_m"], "last": belief["final_m"]},
-            **judge.stats()}
+            **evaluator.stats()}

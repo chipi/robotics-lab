@@ -275,7 +275,7 @@ Prototype for review, on the three.js page only.
   **Real hazards over the model** (an overlay, off by default) draws the scene's hazards again as a
   dashed outline over everything, so what is there and not in the model reads.
 - **Decided**, a fourth tab of the right panel: the run's events with their rule, reason and values,
-  the one at or before the playhead marked, a click seeks; stops and the judge's invariant and verdict
+  the one at or before the playhead marked, a click seeks; stops and the evaluator's invariant and verdict
   are emphasised.
 - **Watch** (`/watch/<robot>/<scene>/<run|latest>`): one run for watching: the eye with the top view
   inset, the decisions beside it, a timeline with the events marked; it follows a live run. A link on

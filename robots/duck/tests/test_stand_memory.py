@@ -33,7 +33,7 @@ def check(name, cond, detail=""):
 
 
 def outline_m(p):
-    """The distance from p to the box's outline (2-D), as the referee measures it."""
+    """The distance from p to the box's outline (2-D), as the evaluator measures it."""
     dx, dy = p[0] - BOX["pos"][0], p[1] - BOX["pos"][1]
     c, s = math.cos(-BOX["yaw"]), math.sin(-BOX["yaw"])
     lx, ly = c * dx - s * dy, s * dx + c * dy

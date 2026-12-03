@@ -6,12 +6,12 @@ local-control layer and model identity on 2026-11-26 ([RFC-0025 §3.7](../rfc/RF
 revision R3), the declaration and the method on 2026-11-30 (RFC-0025 §3.12, revision L1, advisor's
 second review pending). Written as an ADR on 2026-11-30.
 **Date:** 2026-11-30
-**Scope:** architecture: how a learned plugin is made, judged, identified and adopted.
+**Scope:** architecture: how a learned plugin is made, evaluated, identified and adopted.
 
 ## Context
 
 The duck's first learned local controllers were trained on a GPU box in the public
-[microduck-nav](https://github.com/chipi/microduck-nav), judged in the lab against the rules, and
+[microduck-nav](https://github.com/chipi/microduck-nav), evaluated in the lab against the rules, and
 checkpoints that looked good in training did worse in the lab. A model is trained on one body and
 one sensor. The DGX is the homelab's, shared with production.
 
@@ -19,7 +19,7 @@ one sensor. The DGX is the homelab's, shared with production.
 
 1. **What moves between robots is the method, not the model.** For a learned local controller:
    train in simulation on the robot's own body and sensor, test it in its training scenes with the
-   recipe-bar harness, judge it in the lab against the rules with the evaluation harness, then plug
+   recipe-bar harness, evaluator it in the lab against the rules with the evaluation harness, then plug
    it into the layer ([ADR-0023](ADR-0023-the-layer-model.md)).
 2. **A model is its files and checksums.** It is named by the SHA-256 of its exported files,
    never "the newest run" and never a raw checkpoint; loading refuses a mismatch; the first eight

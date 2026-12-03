@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise one run directory of the duck, read only: the verdict and judge, the build identity, the ticks with requested/applied,
+"""Summarise one run directory of the duck, read only: the verdict and evaluator, the build identity, the ticks with requested/applied,
 the stops and guards that fired, and the belief against the truth where the run recorded one.
 
     run_summary.py robots/duck/runs/c22-ten/ch22-s6/run-20261119-113229
@@ -9,7 +9,7 @@ the stops and guards that fired, and the belief against the truth where the run 
 
 A directory is a runner's folder (ticks.jsonl, with result.json / results.json / start.json beside it), or a data-folder run
 (run.mcap, with source/ticks.jsonl for an import). A folder that holds several runs is listed, not summarised.
-The run record in run.mcap (build, judge_profile, judge_truth, end verdict) is read when the `mcap` package is importable; the script
+The run record in run.mcap (build, evaluator_profile, evaluator_truth, end verdict) is read when the `mcap` package is importable; the script
 re-runs itself under apps/observatory/.venv when it is not. Standard library otherwise. Writes nothing.
 Exit 0 summarised, 2 nothing to summarise."""
 
@@ -26,6 +26,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 OBS_PYTHON = REPO / "apps" / "observatory" / ".venv" / "bin" / "python"
+# a run record written before the rename to evaluator (2026-12-03) names its fields judge_*
+BEFORE_EVALUATOR = {"judge_profile": "evaluator_profile", "judge_scene": "evaluator_scene", "judge_truth": "evaluator_truth"}
 STOPS = ("reflex_stop", "cliff_stop", "stuck", "stalled", "trapped", "stopped_by_guardrail", "robot_guard", "held_off", "refused",
          "no_frontier_left", "recovery", "relocalise")
 GUARDS = ("stopped_by_guardrail", "robot_guard")
@@ -158,10 +160,10 @@ def read_mcap_record(path: Path) -> dict | None:
     try:
         with path.open("rb") as fh:
             for _, ch, msg in make_reader(fh).iter_messages(topics=["/miniview/run", "/miniview/end"]):
-                d = json.loads(msg.data)
+                d = {BEFORE_EVALUATOR.get(k, k): v for k, v in json.loads(msg.data).items()}
                 if ch.topic == "/miniview/run":
-                    out["run"] = {k: d.get(k) for k in ("key", "kind", "scene", "official", "started_at_source", "build", "judge_profile",
-                                                        "judge_scene", "judge_truth", "goal_run")}
+                    out["run"] = {k: d.get(k) for k in ("key", "kind", "scene", "official", "started_at_source", "build", "evaluator_profile",
+                                                        "evaluator_scene", "evaluator_truth", "goal_run")}
                 else:
                     out["end"] = d
     except Exception as exc:        # a live or broken file: say so, do not guess
@@ -188,21 +190,21 @@ def summarise(d: Path, data: Path | None) -> dict:
         mcap = read_mcap_record(mcap_path)
         s["run_mcap"] = str(mcap_path)
 
-    # verdict and judge
+    # verdict and evaluator
     v: dict = {}
     if result:
         v = {k: result.get(k) for k in ("challenge", "scene", "seed", "right", "pass", "failed", "status", "why", "error_m", "end",
                                          "end_s", "coverage", "min_clearance_m", "nearest", "min_drop_m", "lowest_trunk_m", "bar")
              if k in result}
-        v["source"] = "result.json (the runner's judge: scores against the simulator's truth)"
+        v["source"] = "result.json (the runner's evaluator: scores against the simulator's truth)"
     elif results is not None and isinstance(results, list):
         v = dict(goals=len(results), reached=sum(1 for g in results if g.get("status") == "reached"),
                  reached_by_truth=sum(1 for g in results if g.get("reached_truth")), fell=sum(1 for g in results if g.get("fell")),
                  contact=sum(1 for g in results if g.get("contact")), reflex_stops=sum(g.get("reflex_stops", 0) for g in results),
                  not_reached=[(g.get("goal"), g.get("status")) for g in results if g.get("status") != "reached"],
                  source="results.json (one row per goal)")
-    elif t and "judged" in t["event_counts"]:
-        v = {"source": "judged events in ticks.jsonl"}
+    elif t and ("evaluated" in t["event_counts"] or "judged" in t["event_counts"]):
+        v = {"source": "evaluated events in ticks.jsonl"}
     else:
         v = {"verdict": NOT_RECORDED, "source": "no result.json or results.json here: an explore run prints its result and scores it with "
              "labrunner.explore_score; this folder holds only the log. The end is the last of trapped / no_frontier_left / "
@@ -212,13 +214,13 @@ def summarise(d: Path, data: Path | None) -> dict:
     s["verdict"] = v
 
     rec = (mcap or {}).get("run") or {}
-    judge = {k: rec.get(k) for k in ("judge_profile", "judge_scene", "judge_truth") if rec.get(k)}
-    if judge:
-        s["judge"] = judge
+    evaluator = {k: rec.get(k) for k in ("evaluator_profile", "evaluator_scene", "evaluator_truth") if rec.get(k)}
+    if evaluator:
+        s["evaluator"] = evaluator
     elif rec:
-        s["judge"] = {"recorded": False, "note": "the run record has no judge_profile/judge_scene/judge_truth: written before they were recorded"}
+        s["evaluator"] = {"recorded": False, "note": "the run record has no evaluator_profile/evaluator_scene/evaluator_truth: written before they were recorded"}
     else:
-        s["judge"] = {"recorded": False, "note": "judge_profile/judge_truth live in the run.mcap record; none was read "
+        s["evaluator"] = {"recorded": False, "note": "evaluator_profile/evaluator_truth live in the run.mcap record; none was read "
                       "(no run.mcap found for this folder, or the mcap package is missing)"}
     if mcap and mcap.get("unread"):
         s["run_mcap_unread"] = mcap["unread"]
@@ -252,7 +254,7 @@ def text(s: dict) -> str:
     out = [f"RUN {s['dir']}"]
     v = s["verdict"]
     out.append("VERDICT  " + json.dumps(v, ensure_ascii=False))
-    out.append("JUDGE    " + json.dumps(s["judge"], ensure_ascii=False))
+    out.append("EVALUATOR    " + json.dumps(s["evaluator"], ensure_ascii=False))
     out.append("BUILD    " + (s["build"]["id"] + ("  (dirty tree)" if s["build"].get("dirty") else "") if "id" in s["build"] else json.dumps(s["build"])))
     tk = s["ticks"]
     out.append("TICKS    " + json.dumps(tk))

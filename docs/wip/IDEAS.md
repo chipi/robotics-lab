@@ -164,7 +164,7 @@ so that question matters more here, not less.
    room is this?". Hosted vision models vs local open models vs a small classic detector vs a
    no-model baseline, on quality, cost and latency.
 4. **LLM as planner.** A command ("go check the hallway") becomes a plan in the robot's few
-   actions; score plans against a reference or a judge before running the best ones.
+   actions; score plans against a reference or an evaluator before running the best ones.
 5. **Simulation vs reality** as two arms: the same controller in a simple simulator and on the robot.
 
 First step suggested: idea 1 on the line follower.
@@ -259,7 +259,7 @@ own computer. Three places it could fit, nearest first:
 1. **The mission planner** (RFC-0004's missions in words): "visit every room, then wait by the front
    door" becomes the navigator's steps. A small model fine-tuned on mission-to-plan pairs, served
    like the rest, scored before it runs (the eval-harness section, idea 4).
-2. **Recovery and judgement**: when the duck is stuck, a drop is suspected or a plan fails, a model
+2. **Recovery and evaluation**: when the duck is stuck, a drop is suspected or a plan fails, a model
    reads the recent ticks and the map and picks the next action from a short list (back off, glance,
    replan, ask the operator).
 3. **A small vision-language-action policy, trained by imitation**: the demonstrations are the lab's

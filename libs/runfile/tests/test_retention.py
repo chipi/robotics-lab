@@ -82,7 +82,7 @@ check("old and not official: archive; official, young, live, unreadable: keep", 
       {k: (i.action, i.reason) for k, i in items.items() if want.get(k) != i.action})
 check("official by judge_truth, and by judge_profile", items["duck/room/old-truth"].official is True and items["duck/room/old-profile"].official is True
       and items["duck/room/old"].official is False and "official" in items["duck/room/old-truth"].reason)
-check("official by the marker alone; an explicit official: false wins over judge fields",
+check("official by the marker alone; an explicit official: false wins over evaluator fields",
       items["duck/room/old-marked"].official is True and "marker" in items["duck/room/old-marked"].reason
       and items["duck/room/old-unmarked"].official is False and "rule" in items["duck/room/old-truth"].reason, items["duck/room/old-unmarked"])
 check("runs before the marker are official by kind: challenge, go-to evaluation, goal-run; an exploration run is not",

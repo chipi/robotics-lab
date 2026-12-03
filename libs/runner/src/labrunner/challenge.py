@@ -1,4 +1,4 @@
-"""Run a challenge N times on its generated scenes, judged by truth, and report its pass rate (RFC-0008 step 1, ADR-0015).
+"""Run a challenge N times on its generated scenes, evaluated by truth, and report its pass rate (RFC-0008 step 1, ADR-0015).
 
     uv run lab-challenge 1 --runs 10                       # into $OBSERVATORY_DATA (the lab data folder)
     uv run lab-challenge 8 --runs 3 --seed 5 --miniview-data /work/robotics-lab/data
@@ -6,7 +6,7 @@
 
 Each run: the seed's scene written (the simulator's file under the host's scenarios folder, Observatory's scene in the data
 folder), the simulator restarted on it (~40 s), a navigator given the goal, every truth sample checked against the
-invariants (the first one broken is an `invariant` event in the run), and the outcome judged. Every run is an Observatory run,
+invariants (the first one broken is an `invariant` event in the run), and the outcome evaluated. Every run is an Observatory run,
 `<robot>/<scene id>/<run>` (`duck/...` for the duck), with its room. The simulator is stopped at the end (--keep-up leaves it).
 
 Three challenges are not one goal to reach (RFC-0008 §3):
@@ -30,7 +30,7 @@ from pathlib import Path
 
 from labrunner import contact, explore, robots, sequence
 from labrunner.challenges import CHALLENGES, build
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.remote import (Remote, add_clearance_arg, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg,
                               controller_setting, impairment_seed)
 from labrunner.scene import miniview_scene
@@ -59,7 +59,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         local_controller: dict | None = None, recover_refusals: bool = False, nav_fixes: tuple = (),
         clearance_m: float | None = None, gap_m: float | None = None) -> dict:
     """One challenge run, the navigator as a payload process (RFC-0021 §3): it gets the robot's sockets and nothing else;
-    the runner reads the truth (its own sampler), judges, and writes the official run with the truth put in (runner.Remote,
+    the runner reads the truth (its own sampler), evaluates, and writes the official run with the truth put in (runner.Remote,
     runfile.truthcopy). `start` and `goal`: a probe of one moment of a seed's run (challenges.build)."""
     scene = build(challenge, seed, start=start, goal=goal, gap_m=gap_m)
     path = simhost.world(host, scene)
@@ -80,11 +80,11 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     try:
         sampler = Sampler(host).probe()      # the sampler knows if the touches op is live, and has taken no sample: the first one is the watcher's
         source = simhost.contacts(host, sampler, obstacles, floors, contact.checker_script())
-        judge = Judge(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
+        evaluator = Evaluator(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
-        judge.on_alert = lambda a: nav.anomaly(a["values"]["truth_t"], a)
-        judge.on_broken = breaker(nav)
+        evaluator.on_alert = lambda a: nav.anomaly(a["values"]["truth_t"], a)
+        evaluator.on_broken = breaker(nav)
         episodes = contact.Episodes(obstacles, source.by, nav.contact) if source is not None and source.by == "simulator" else None
 
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
@@ -101,27 +101,27 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)
             trail.see(s.t, s.pose)
-            judge.check(s.t, s.pose, s.z)
+            evaluator.check(s.t, s.pose, s.z)
         sampler.on_sample = watch
         sampler.start()
         truth = lambda: sampler.latest.pose  # noqa: E731 - at most a sample period old: the duck stands at each use
         pose = nav.localise()
         if pose is None:
-            decide = lambda: judge.verdict({"status": "refused", "why": "no pose on the map after the survey"}, truth())  # noqa: E731
+            decide = lambda: evaluator.verdict({"status": "refused", "why": "no pose on the map after the survey"}, truth())  # noqa: E731
         elif scene.mode == "sequence":
-            done = sequence.run(nav, scene, truth, judge.reached)
-            decide = lambda: sequence.verdict(judge, scene, done)  # noqa: E731
+            done = sequence.run(nav, scene, truth, evaluator.reached)
+            decide = lambda: sequence.verdict(evaluator, scene, done)  # noqa: E731
         elif scene.mode == "explore":
             (run_out / "start.json").write_text(json.dumps({"map": list(pose), "truth": truth(), "scale": nav.scale}))
             result = nav.explore(scene.time_s / 60)
-            decide = lambda: explore.verdict(scene, judge, trail, result, run_out,   # noqa: E731
+            decide = lambda: explore.verdict(scene, evaluator, trail, result, run_out,   # noqa: E731
                                              with_truth([json.loads(line) for line in open(run_out / "ticks.jsonl")], truth_log))
         else:
             map_from_world = compose(pose, inverse(truth()))
             out_ = nav.go_to(compose(map_from_world, (scene.goal[0], scene.goal[1], 0.0))[:2], scene.time_s)
-            decide = lambda: judge.verdict(out_, truth())  # noqa: E731
-        sampler.stop()        # the truth log and the judge end where the course did: the checker below (about 1 s) reads a log no longer written
-        judge.end()
+            decide = lambda: evaluator.verdict(out_, truth())  # noqa: E731
+        sampler.stop()        # the truth log and the evaluator end where the course did: the checker below (about 1 s) reads a log no longer written
+        evaluator.end()
         if episodes is not None:
             episodes.end()
         stopped = time.monotonic()
@@ -131,7 +131,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         verdict = clocked(verdict, sampler.rtf_low())
         touches = []
         verdict = contact.by_source(verdict, source, run_out, obstacles, touches)
-        nav.record(event="judged", **judged(verdict, touches, nav.copy.run_time, episodes))
+        nav.record(event="evaluated", **evaluated(verdict, touches, nav.copy.run_time, episodes))
     finally:
         if sampler is not None:
             sampler.stop()
@@ -151,7 +151,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
 
 
 def breaker(nav):
-    """The judge's `on_broken` for a run (ADR-0033): each rule's onset is an `invariant` event (the judge's first BROKEN_MAX, `kept`); the
+    """The evaluator's `on_broken` for a run (ADR-0033): each rule's onset is an `invariant` event (the evaluator's first BROKEN_MAX, `kept`); the
     first onset of a rule in STOPS breaks the goal, whatever broke before it and however many onsets came before, and a goal is
     broken once."""
     stopped = []
@@ -165,9 +165,9 @@ def breaker(nav):
     return broke
 
 
-def judged(verdict: dict, touches: list, to_run=None, episodes=None) -> dict:
-    """The `judged` event's fields: its text (`why`), the verdict with each failed rule apart (`pass`, `failed`, `no_verdict`), the contact
-    it was judged by (contact.replay), the drop margin and the lowest trunk with the sample that set each (`t` the run's time of its
+def evaluated(verdict: dict, touches: list, to_run=None, episodes=None) -> dict:
+    """The `evaluated` event's fields: its text (`why`), the verdict with each failed rule apart (`pass`, `failed`, `no_verdict`), the contact
+    it was evaluated by (contact.replay), the drop margin and the lowest trunk with the sample that set each (`t` the run's time of its
     `truth_t`), and what the run's events left out (ADR-0033)."""
     why = f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"])
     timed = lambda m: m and {**m, "t": None if to_run is None or to_run(m["truth_t"]) is None else round(to_run(m["truth_t"]), 3)}  # noqa: E731

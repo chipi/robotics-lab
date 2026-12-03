@@ -54,7 +54,7 @@ second, the lateral ratio 0.35, the zero on a zero request, a missing frame or a
    and `learned.py` fed it as it came: a zone at the edge of the 45 degree view read up to 13 % too
    far, and the 0.12 and 4 m bounds were applied to the wrong number. Fixed: `axial_factors`
    multiplies each zone by its beam's forward component when the sensor is radial, and leaves the
-   real duck's axial ranges alone; the bounds are judged on the axial depth, as training does.
+   real duck's axial ranges alone; the bounds are evaluated on the axial depth, as training does.
 2. **The history's spacing (slots 53-1342).** `learned.py` spaced the ten entries by the navigator's
    tick (0.1 s), so the model saw one second of the sensor where it trained on 0.2 s (ten steps of
    0.02 s), and the ages ran in the wrong steps. Fixed: the entries are spaced by `MODEL_STEP_S`
@@ -126,8 +126,8 @@ steps per action, lateral 0). `learned.py` runs either:
   is the file's.
 - **A float32 fix the 10 Hz fixture found.** A radial zone whose axial depth is exactly 4.0
 m came back as 4.0000000000000004 after the
-  millimetre round trip and was judged out of range (slot 610 of the long-history state,
-  0 against 4.0). The bounds are now judged on the float32 depth, as training does.
+  millimetre round trip and was evaluated out of range (slot 610 of the long-history state,
+  0 against 4.0). The bounds are now evaluated on the float32 depth, as training does.
 
 The 10 Hz mismatch listed above ("The control rate") is therefore gone for an M2b model:
 the navigator's 0.1 s tick is its policy step.  For M2a it is unchanged. Not covered: no

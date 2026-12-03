@@ -87,8 +87,8 @@ class RunData:
         r, f = self.run, self.frames
         if kind == "run":
             r.update({k: p[k] for k in ("key", "uuid", "scene", "kind", "robot", "started_at_ns", "started_at_source",
-                                        "writer", "source", "signals", "odometry", "no_pose", "goal_run", "judge_scene", "judge_profile",
-                                        "judge_truth") if k in p})
+                                        "writer", "source", "signals", "odometry", "no_pose", "goal_run", "evaluator_scene", "evaluator_profile",
+                                        "evaluator_truth") if k in p})
             r["id"] = p["key"].rsplit("/", 1)[-1]
             for d in p.get("signals") or ():
                 self.sig_kinds[d["name"]] = d["kind"]
@@ -131,7 +131,7 @@ class RunData:
                                 **({"area": p.get("area") or {}} if p["kind"] == "area" else {}),
                                 **({"site": p.get("site") or {}} if p["kind"] == "site" else {}),
                                 **({"anomaly": a} if p["kind"] == "anomaly" and (a := anomaly_of(p.get("raw"))) else {}),
-                                **({p["kind"]: j} if p["kind"] in JUDGE_FIELDS and (j := picked(p.get("raw"), JUDGE_FIELDS[p["kind"]])) else {})})
+                                **({p["kind"]: j} if p["kind"] in EVALUATOR_FIELDS and (j := picked(p.get("raw"), EVALUATOR_FIELDS[p["kind"]])) else {})})
         elif kind == "objects":
             self.sem["objects"].append({"t": t, "objects": p["objects"], "changes": p["changes"]})
             self.counts["objects"] += 1
@@ -200,7 +200,7 @@ ANOMALY_FIELDS = ("anomaly", "source", "module", "severity", "detector", "versio
                   "related", "duration_s", "truth")
 
 
-JUDGE_FIELDS = {"judged": ("pass", "failed", "no_verdict", "contacts_checked", "contacts_by", "contacts", "contacts_omitted", "contacts_why",
+EVALUATOR_FIELDS = {"evaluated": ("pass", "failed", "no_verdict", "contacts_checked", "contacts_by", "contacts", "contacts_omitted", "contacts_why",
                            "min_drop", "lowest_trunk", "contact_events_omitted", "invariant_events_omitted"),
                 "invariant": ("rule", "why", "first"),
                 "contact": ("phase", "t", "truth_t", "part", "obstacle", "by", "depth_m", "truth", "pos", "deepest_m", "deepest_t",

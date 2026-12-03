@@ -11,21 +11,21 @@ stage 6), RFC-0019 (an event's raw is its record)
 
 ## Context
 
-The roadmap's inventory lists what a run judges but does not record with a time or a place, so a
+The roadmap's inventory lists what a run evaluates but does not record with a time or a place, so a
 person replaying it cannot see where it went wrong (read on main, 2026-12-03):
 
-- **Contacts.** `contact.replay` lists them in the `judged` event's raw, written once the run is
+- **Contacts.** `contact.replay` lists them in the `evaluated` event's raw, written once the run is
   over: the first 40 touching episodes and the deepest, the rest counted, each with its time, part,
   obstacle and depth. None has a position. The simulator's touches op
   (`robots/duck/sim/patches/body-server-touches.patch`) reports `{part, other, first_t, last_t,
   depth_m, steps}` per pair; MuJoCo's contact has a point (`mjContact.pos`), which the patch does
   not pass on. The checker (`robots/duck/sim/contacts.py`) does not record it either.
-- **Every broken invariant after the first.** `Judge.check` keeps the run's first (`self.broken`)
+- **Every broken invariant after the first.** `Evaluator.check` keeps the run's first (`self.broken`)
   and returns nothing for the rest; its rules are one `if`/`elif` chain, so a sample that breaks two
   reports the first in the chain. `watch()` stops the navigator (`break_goal`) only on what `check`
   returns, so a `fall` or `bounds` after another rule's breach does not stop it today.
 - **The drop margin and the lowest trunk.** `min_drop_m` and `lowest_trunk_m` are in the verdict's
-  stats (`result.json`), with no time and no place. The `judged` event (`challenge.judged`) carries
+  stats (`result.json`), with no time and no place. The `evaluated` event (`challenge.evaluated`) carries
   none of the stats.
 - **The truth copy's integrity.** `unpaired` and `max_gap_ms` (`runfile.truthcopy.stats`) go to
   `result.json` only, because the run record is written at the run's start. The run file and the
@@ -39,8 +39,8 @@ that way, as the proximity alerts are. The checker's contacts exist only after t
 the copy has passed every one of them.
 
 A record's fields reach the page only through three lists: `wire.RAW_KINDS` (the reader keeps the
-event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runstore.js`'s
-`JUDGE_FIELDS` (the live page does). Every new field below is named in all three.
+event's raw), `store.EVALUATOR_FIELDS` (the store keeps the named fields) and `runstore.js`'s
+`EVALUATOR_FIELDS` (the live page does). Every new field below is named in all three.
 
 ## Decision
 
@@ -49,8 +49,8 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
    - **The episode** is as `contact.replay` groups them: a pair's touch more than
      `contact.ONSET_GAP_S` (0.5 s) after its previous touch (by the touches' own times) starts a new
      one. `watch()` keeps the open episodes. On each truth sample it ends any whose last touch is
-     0.5 s old, as `Judge._track_ring` ends an alert, and a run's open episodes end after the
-     sampler stops, before the `judged` event.
+     0.5 s old, as `Evaluator._track_ring` ends an alert, and a run's open episodes end after the
+     sampler stops, before the `evaluated` event.
    - **Only obstacles count.** Touches are filtered as `contact.from_touches` filters them (the
      scene's obstacle names); `Source.poll` keeps everything that is not a floor.
    - **Enter** carries `{phase: "enter", t, truth_t, part, obstacle, depth_m, by, truth, pos}`.
@@ -61,16 +61,16 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
      case: the copy runs up to 0.2 s behind). Otherwise it is written at the copy's last time,
      behind any record already held. The event's own `t` is its time; the file's time only orders
      it.
-   - **The cap.** A run keeps at most 200 episodes as events. The rest are counted in the `judged`
+   - **The cap.** A run keeps at most 200 episodes as events. The rest are counted in the `evaluated`
      event's raw (`contact_events_omitted`).
    - **A reading, not a verdict.** `contact.from_touches` still decides the verdict, at the end,
      from the whole run's touches. A run can have `contact` events and no verdict (the real-time
      factor too low, or no floor touch reported), and the page does not read a FAIL from a
-     `contact` event; only `judged` is a verdict.
-   - **The lists.** `contact` joins `wire.RAW_KINDS`, `store.JUDGE_FIELDS` and `runstore.js`'s
-     `JUDGE_FIELDS`, with the fields above.
+     `contact` event; only `evaluated` is a verdict.
+   - **The lists.** `contact` joins `wire.RAW_KINDS`, `store.EVALUATOR_FIELDS` and `runstore.js`'s
+     `EVALUATOR_FIELDS`, with the fields above.
 2. **The checker's contacts stay where they are.** On a host whose source is the checker
-   (`mujoco`), contacts are known only after the run. They stay in the `judged` event's list, which
+   (`mujoco`), contacts are known only after the run. They stay in the `evaluated` event's list, which
    stage 1 shows, and are not written as events at a time the copy has passed. With the simulator's
    source, the checker's contacts stay beside the simulator's, deciding nothing (ADR-0029).
 3. **A contact has a position.** The body-server patch passes MuJoCo's contact point (world frame,
@@ -85,14 +85,14 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
      applies it with the operator's go: it reverts `body_server.py` to the pinned checkout's file,
      then applies the new patch, and its marker (and `scripts/host-check`'s) names the patch's
      version, so an old patch reads as not applied.
-4. **Every broken invariant is recorded, and a stop rule stops whenever it breaks.** `Judge.check`
+4. **Every broken invariant is recorded, and a stop rule stops whenever it breaks.** `Evaluator.check`
    evaluates each rule on its own (`fall`, `drop_margin`, `contact` by the circle, `bounds`) and
    tracks an episode per rule that ends after 0.5 s clear. Each onset writes an `invariant` event
    `{rule, why, first}`. `first` is true on the run's first; when two rules break on the same
    sample, the first in today's chain order is.
    - The episode's end is not written: it only keeps one onset from being written for every sample.
      An invariant is a point in time; a contact or an alert is a span.
-   - A run keeps at most 50 such events; the rest are counted in the `judged` event's raw
+   - A run keeps at most 50 such events; the rest are counted in the `evaluated` event's raw
      (`invariant_events_omitted`).
    - **The run's course changes** (the operator, 2026-12-03, "Stop on it"). A rule in `STOPS`
      (`fall`, `bounds`) stops the navigator at its first onset even after another rule broke. Today
@@ -100,16 +100,16 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
    - **The verdict does not change.** The run's first broken rule alone is in `failed`
      (`self.broken` stays the first; `explore.verdict` reads it), so a run that broke two rules
      still fails on the first.
-   - **The lists.** `first` joins `store.JUDGE_FIELDS["invariant"]` and `runstore.js`'s.
-5. **The drop margin and the lowest trunk have a time and a place, in the run file.** The judge
+   - **The lists.** `first` joins `store.EVALUATOR_FIELDS["invariant"]` and `runstore.js`'s.
+5. **The drop margin and the lowest trunk have a time and a place, in the run file.** The evaluator
    keeps `min_drop: {m, truth_t, x, y}` and `lowest_trunk: {m, truth_t, x, y}`: the time (the
-   sampler's clock; the judge has no run time) and truth position of the sample that set each. Both
-   are in the verdict's stats (`result.json`, in every mode) and, through `challenge.judged`, in the
-   `judged` event's raw, where each adds `t`, the run time. (Corrected while building stage 6: the
-   accepted text named `t` in the stats, which the judge cannot know.) Both join the `judged` entry
-   of `store.JUDGE_FIELDS` and of `runstore.js`'s, with `contact_events_omitted` and
-   `invariant_events_omitted`. `min_drop_m` and `lowest_trunk_m` stay, so readers of `result.json`
-   do not change.
+   sampler's clock; the evaluator has no run time) and truth position of the sample that set each. Both
+   are in the verdict's stats (`result.json`, in every mode) and, through `challenge.evaluated`, in
+   the `evaluated` event's raw, where each adds `t`, the run time. (Corrected while building stage
+   6: the accepted text named `t` in the stats, which the evaluator cannot know.) Both join the
+   `evaluated` entry of `store.EVALUATOR_FIELDS` and of `runstore.js`'s, with
+   `contact_events_omitted` and `invariant_events_omitted`. `min_drop_m` and `lowest_trunk_m` stay,
+   so readers of `result.json` do not change.
 6. **The run file carries its truth copy's integrity.** `TruthCopy.finish` writes `truth_copy`
    (`ticks`, `paired`, `unpaired`, `max_gap_ms`, `max_gap_t`) into the `end` record. The validator
    already accepts the extra field. `store.apply`'s `end` branch and `runstore.js`'s keep it on the
@@ -150,13 +150,13 @@ receive.
   - A recorded run with touches gives one `contact` enter per episode as `contact.replay` counts
     them, at its onset, with a point and the truth position.
   - Touches into a non-obstacle give none.
-  - An episode open at the end gets its exit before `judged`.
+  - An episode open at the end gets its exit before `evaluated`.
   - The 201st episode is counted, not written.
   - Two rules on one sample give two events, the chain's first with `first: true`.
   - A `fall` after a `drop_margin` breach calls `break_goal` once, and the verdict's `failed` is the
     breach only.
   - The drop margin's time and place match the sample that set it, in `result.json` and in the
-    `judged` event.
+    `evaluated` event.
   - `end` carries `truth_copy`, and the store and the live page keep it.
   - The live page receives the `contact` and `invariant` fields (`runstore.eventOf` parity with
     `store.apply`).
@@ -180,8 +180,8 @@ receive.
   place them wrongly.
 - **Record every rule, but stop only on the run's first** (today's course). The operator chose the
   stop: a run after a fall or out of the scene means nothing more, whatever broke first.
-- **Every broken rule in the verdict's `failed`.** That changes what a run is judged by, not what
-  it records. It is out of scope; a change to judging gets its own decision.
+- **Every broken rule in the verdict's `failed`.** That changes what a run is evaluated by, not what
+  it records. It is out of scope; a change to evaluating gets its own decision.
 
 ## Not covered
 

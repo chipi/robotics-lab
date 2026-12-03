@@ -41,9 +41,9 @@ class TruthGuard:
 
     def __init__(self, guardrails: list, layout: tuple | None = None, profile=None, scene: Scene | None = None):
         """`layout`: (obstacles, drops), else the simulator's layout's and `scene`'s drops (load_layout); `profile`: the robot's
-        profile this goal is judged by (its footprint and fall height); None: labrunner.geometry's."""
+        profile this goal is evaluated by (its footprint and fall height); None: labrunner.geometry's."""
         p = profile if profile is not None else geometry.profile()
-        self.fallen_z, self.footprint = p.judge.fall_z_m, p.footprint.radius_m
+        self.fallen_z, self.footprint = p.evaluator.fall_z_m, p.footprint.radius_m
         self.by_name: dict = {}
         for g in guardrails:
             if g["name"] in TRUTH:

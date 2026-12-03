@@ -89,7 +89,7 @@ Read in full: `isaac-sim-ros2-bridge`, `isaac-sim-robot-navigation` (and its
 `occupancy-map` (top), `isaac-sim-sensor` (top), all five Mission Control skills'
 manifests and `submit-and-monitor-mission` fully, both Isaac ROS CLI skills.
 Read as frontmatter plus a count of scripts, references and headings: the other Isaac Sim
-skills. Their "verification" cell below is therefore a count, not a judgement. NOT VERIFIED:
+skills. Their "verification" cell below is therefore a count, not an evaluation. NOT VERIFIED:
 that any script runs; none was executed.
 
 Structure shared by Isaac Sim skills (VERIFIED from `isaac-sim-sensor`, `-robot-navigation`,
@@ -182,7 +182,7 @@ Observatory, training (R6, R7).
 | --- | --- | --- | --- |
 | isaac-sim-robot-navigation, `references/policy-deployment.md` | training, R4 (their ONNX in our simulator), navigator local slot | **adapt** | Its artifact rules are the ones our section 3 item 4 wants: keep `policy.onnx`, the exported `env.yaml` and `IO_descriptors.yaml` from the same run; never take "the newest run" or a raw checkpoint; record the model's SHA-256; reuse `env.yaml` rather than rebuilding gains and timing. VERIFIED, `policy-deployment.md`, "Select the robot, task, and artifacts" |
 | isaac-sim-ros2-bridge | MVP 2 step 5a | **adapt** | Its Nav2 contract is ours: publish `/odom`, `/tf`, `/scan`, `/joint_states`, `/clock`, subscribe `/cmd_vel`, `use_sim_time: true` (`SKILL.md` "Nav2 Integration"). Its rule "fix the parent shell, then relaunch; never hot-patch `LD_LIBRARY_PATH`" is a failure-handling pattern. The OmniGraph code is useless to Gazebo and `ros_gz` |
-| submit-and-monitor-mission (NVIDIA Mission Control) | navigator challenge batch, Mission Control goals | **adapt** | Closest thing to our runner/judge discipline: a goal is done only when independent sources agree, "robot IDLE is not proof", no overlapping retry while a mission is non-terminal, report the sampled poses. Our judge already scores by truth (RFC-0025 §2); the pattern to take is the wording and the stalled-mission tree |
+| submit-and-monitor-mission (NVIDIA Mission Control) | navigator challenge batch, Mission Control goals | **adapt** | Closest thing to our runner/evaluator discipline: a goal is done only when independent sources agree, "robot IDLE is not proof", no overlapping retry while a mission is non-terminal, report the sampled poses. Our evaluator already scores by truth (RFC-0025 §2); the pattern to take is the wording and the stalled-mission tree |
 | change-fleet-composition | robot registration, profiles | **adapt** (small) | `sim: false` for real hardware, "real robots need no pose" is the same split as our `variants.sim`/`real`; no code to take |
 | migrate-node-to-rosidl-buffer, `references/verification.md` | a future Isaac ROS node, and the shape of our own verification | **adapt** (later) | Only if we ever write an Isaac ROS node. The ladder "report build, transport, profiler and application proof separately" is worth copying into our own skills now |
 | isaac-sim-sensor, isaac-camera | sensors, R2 impairments | **ignore** (idea only) | RTX LiDAR, camera, IMU and a domain-randomisation helper list; nothing on a ToF grid. R2's gap table must come from `microduck_obstacle`, not from here |
@@ -230,7 +230,7 @@ Patterns worth adopting (a list, not a decision):
 1. A read-only `scripts/preflight` per robotics skill that names what is missing.
 2. A success definition of several independent signals, with "this alone is not proof" examples.
 3. A stalled-run decision tree: observed state, then the next thing to inspect.
-4. A verification ladder reported rung by rung (contract, run, truth, judge, replay).
+4. A verification ladder reported rung by rung (contract, run, truth, evaluator, replay).
 5. Evals whose prompts invite the shortcut, with assertions that it is refused.
 6. A "Do not use for X; use Y" clause in the description.
 7. A `permissions` block (read, write, execute) so a robot skill's reach is declared.
@@ -248,7 +248,7 @@ RFC-0025 (2,229 lines): the connector (§3.2, §3.3), sensors (§3.5, §3.9), pl
 the reset (§3.4), frames (§3.6) and the tool table. File:
 `/work/robotics-lab/mission-control/docs/rfc/RFC-0025-mvp1-to-mvp2.md`. No ROS connector code
 exists yet: `grep` for `rclpy`/`slam_toolbox` finds only `nav2/bridge.py` and
-`nav2/costmap_probe.py` (the parked RFC-0015 comparison). So this is a judgement on a design
+`nav2/costmap_probe.py` (the parked RFC-0015 comparison). So this is an evaluation on a design
 text, VERIFIED to that extent only.
 
 Isaac ROS facts come from NVIDIA's docs source
@@ -328,7 +328,7 @@ the skill would work.
 
 | Rank | Candidate | Recurring task it serves | Evidence the task recurs |
 | --- | --- | --- | --- |
-| 1 | **robotics-run-read** | Read a run file (`run.mcap`) and its `source/`, `streams/` and log; say what happened, what the judge found, where the belief and truth diverged; check it opens in the Observatory (`import-run`) | 43 commit subjects mention observatory, run file or import; `robots/duck/runs/` holds 45 entries (`c21-a` ... `explore-b13`, `gate12`, `gate13`); the plan names "run 16's door frame" and "phase 1 run 18"; `make test-run-compat`, `perf-observatory` |
+| 1 | **robotics-run-read** | Read a run file (`run.mcap`) and its `source/`, `streams/` and log; say what happened, what the evaluator found, where the belief and truth diverged; check it opens in the Observatory (`import-run`) | 43 commit subjects mention observatory, run file or import; `robots/duck/runs/` holds 45 entries (`c21-a` ... `explore-b13`, `gate12`, `gate13`); the plan names "run 16's door frame" and "phase 1 run 18"; `make test-run-compat`, `perf-observatory` |
 | 2 | **sim-run** | Run a simulator job: take `scripts/sim-lock`, use only `duck-sim` `up`/`down`/`drive`/`status`/`ctl`/`stand`, never the sudo commands, the real-time factor check, one job at a time | 21 subjects on simulator or duck-sim; the sudo lockout of 2026-11-16 is the incident (`docs/wip/DUCK-SIM-FOR-AGENTS.md`, "The rule"); `make sim-duck`, `sim-nxt`, `sim-gate-scenarios` are all "NOT in CI"; `scripts/test_sim_lock.py` |
 | 3 | **challenge-batch** | Run a navigator challenge or explore batch (at least 10 per arm), freeze the scenario set, score success, collisions, clearance, stops, falls, compare arms with intervals | 33 subjects on challenge, course or batch; `c21`, `c22`, `c22-ten`, `c23-ten`, `explore-b11`...; R5 of the plan needs it; `EVAL-HARNESS-ASKS.md` |
 | 4 | **robot-motion-safety** | Before any command that can move a robot: simulator or real, who holds the lease, the speed cap, STOP first, a person present on a real robot, the watchdog | 29 subjects mention safety, STOP, e-stop or deadman; `REAL-DUCK-SAFETY-REVIEW.md`, `PHASE5-REAL-DUCK-READINESS.md`; RFC-0025 step 10; plan R8 "after a safety review". The real duck is "one to two months" away (plan section 6) |

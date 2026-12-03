@@ -9,7 +9,7 @@ against the navigator as it will be after phase 0 (branch `nav-frames`). Decisio
 ### A1. The duck's profile (draft, `robots/duck/profile.json`)
 
 One file: `body`, `factsheet` (VDA names), `footprint`, `locomotion`, `sensors`, `looking`,
-`localisation`, `error_budget`, `judge`, `capabilities`, `guardrails`, `rates`, `control`,
+`localisation`, `error_budget`, `evaluator`, `capabilities`, `guardrails`, `rates`, `control`,
 `adapter`, `plugins` (`duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`), and `variants.sim` /
 `variants.real` for what differs (pivot creep −0.06 m/s in the simulator, 0 on the real duck; the
 depth sensor's calibration 2.5° radial in the simulator, 3° axial real; the odometry scale 0.91 by
@@ -24,7 +24,7 @@ speed in the simulator, unknown real). Measured numbers keep their `measured` an
 | looking | head joints, the walking command, settle frames, tolerances, timings, confirm and look-along distances, the survey's four 90° steps (`run.py:98-99,141-154`, `explore_run.py:27-28,91-93`) |
 | localisation | mapd, maps only at stops, 0.05 m grid; the fix gate 0.3 m / 0.35 rad and its hold rules (`run.py:91`, `frames.py:15-19,74`); the landmark relocaliser (`relocalise.py:21-31`) |
 | error_budget | the edge and drop rings, stop distance 0.60, corridor 0.25, association distances (`run.py:86,124-149`, `grid.py:60-61`, `cliff.py:47`, `semantic_map.py:17-18`) |
-| judge | fall 0.06, contact 0.083, drop margin 0.15, reach 0.25, bounds 0.05, the phase-1 bar (`evaluate.py`, `challenge/judge.py`) |
+| evaluator | fall 0.06, contact 0.083, drop margin 0.15, reach 0.25, bounds 0.05, the phase-1 bar (`evaluate.py`, `challenge/evaluator.py`) |
 
 Shared policy stays out of the profile: the tick and replan periods, the grid's costs, the
 explorer's gains, the refusal limit. Test-world facts (the apartment's stairs) are scene data.
@@ -364,7 +364,7 @@ Written as the steps land; each lists what was proved and what was not.
   association gates) and the relocaliser its `localisation.landmarks`; the navigator passes the
   profile's. The library keeps the duck's as the default (`DUCK_LIMITS`, `DUCK_LANDMARKS`),
   tested equal to the profile: K32.
-- The harness (`evaluate.py`, `challenge/judge.py`, `challenge/floor.py`) reads the judge's
+- The harness (`evaluate.py`, `challenge/evaluator.py`, `challenge/floor.py`) reads the evaluator's
   and the footprint's numbers from the profile in variant `sim`. The simulated camera's
   fidelity comes from the profile too.
 - `duck-replay` reads the profile the run's `calibration` event names (the event now carries

@@ -1,6 +1,6 @@
 """A robot's profile (RFC-0020 §3, docs/wip/ROBOT-FILE-FORMAT-PROPOSAL.md): one JSON file per robot, `robots/<robot>/profile.json`, with
-the robot file's `factsheet` and `control` (VDA 5050 3.0.0's names, ours beside them) and the blocks the navigator, the judge and the
-views read: `footprint`, `locomotion`, `sensors`, `looking`, `localisation`, `error_budget`, `judge`, `anomalies`. A `variants` block holds what
+the robot file's `factsheet` and `control` (VDA 5050 3.0.0's names, ours beside them) and the blocks the navigator, the evaluator and the
+views read: `footprint`, `locomotion`, `sensors`, `looking`, `localisation`, `error_budget`, `evaluator`, `anomalies`. A `variants` block holds what
 differs between environments (`sim`, `real`): a variant is merged on the base and the result is validated again.
 
     profile = load_profile("robots/duck/profile.json", "sim")      # a Profile: profile.footprint.radius_m
@@ -181,7 +181,7 @@ def check_rates(rates) -> dict:
 
 # ---- the profile -------------------------------------------------------------------------------------------------------------
 
-PROFILE_VERSION = 2
+PROFILE_VERSION = 3
 ENVIRONMENTS = ("sim", "real")
 INTERFACES = ("locomotion", "range_sensing", "localisation", "looking", "local_controller")
 # the blocks that need an interface's plugin: a profile with the block names the plugin
@@ -315,7 +315,7 @@ SCHEMA = {
                      # the operational design domain's floor and the measured terms it is compared with (ADR-0030 decision 2,
                      # RFC-0034 section 3.1): per environment, each term with its own record
                      "terms": Terms({name: TERM for name in TERM_NAMES})},
-    "judge": {"fall_z_m": "pos", "drop_margin_m": "pos", "reached_m": "pos", "bounds_margin_m": "pos"},
+    "evaluator": {"fall_z_m": "pos", "drop_margin_m": "pos", "reached_m": "pos", "bounds_margin_m": "pos"},
     "anomalies": {"head_walk_pose": "num_map", "head_off_walk_rad": "pos", "head_off_walk_s": "pos", "state_stale_s": "pos",
                   "depth_stale_s": "pos", "room_disagrees_window_s": "pos", "room_disagrees_look_deg": "pos",
                   "room_disagrees_near_m": "pos", "room_disagrees_see_m": "pos", "room_disagrees_agree_m": "pos",
@@ -520,7 +520,7 @@ def _check_numbers(p: dict, where: str) -> None:
         raise FormatError(f"{where}.footprint.narrow_lethal_m {fp['narrow_lethal_m']:g} is not above footprint.radius_m and at most "
                           f"footprint.lethal_m")
     if "alert_m" in fp and fp["alert_m"] < fp.get("radius_m", 0):
-        raise FormatError(f"{where}.footprint.alert_m {fp['alert_m']:g} is below footprint.radius_m {fp['radius_m']:g}: the referee's proximity "
+        raise FormatError(f"{where}.footprint.alert_m {fp['alert_m']:g} is below footprint.radius_m {fp['radius_m']:g}: the evaluator's proximity "
                           f"alert (ADR-0029) is the ring beyond the circle that is the contact's and the navigator's")
     if "reach_m" in fp and not fp["reach_m"] > fp.get("radius_m", 0):
         raise FormatError(f"{where}.footprint.reach_m {fp['reach_m']:g} is not above footprint.radius_m {fp.get('radius_m', 0):g}: the walking "

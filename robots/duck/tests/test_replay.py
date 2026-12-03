@@ -423,7 +423,7 @@ check("a cliff stop's point at that distance does not either (its gate is PIVOT_
       not nv.locomotion.pivot_clear_of_drops((0.0, 0.0), nv.drops, nv.edges))
 check("the planner's closest place to an edge (its ring less following 3 cm and belief 2.5 cm) is past the edge gate",
       EDGE_LETHAL_M - 0.055 >= PIVOT_EDGE_M - 1e-9, (EDGE_LETHAL_M, PIVOT_EDGE_M))
-check("... and the edge gate less the pivot drift (7.9 cm max, today's runs) keeps the judge's 0.15 m and belief",
+check("... and the edge gate less the pivot drift (7.9 cm max, today's runs) keeps the evaluator's 0.15 m and belief",
       PIVOT_EDGE_M - 0.079 >= 0.15 + 0.025 - 1e-9, PIVOT_EDGE_M)
 check("the cliff stop's gate is unchanged", PIVOT_DROP_M == 0.30)
 

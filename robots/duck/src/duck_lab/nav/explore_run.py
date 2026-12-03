@@ -101,7 +101,7 @@ class Explorer:
 
     def go_to_object(self, obj, pose: tuple, costs) -> dict:
         """Go and stand in front of a found object: the approach point (semantic_map.approach, on cells the cost map
-        does not block), then turn to face it. A "found" event with the outcome (its truth is the judge's)."""
+        does not block), then turn to face it. A "found" event with the outcome (its truth is the evaluator's)."""
         def free(p):     # not lethal, and room to turn there (the hold-off lesson: a stand with no room is a trap)
             c = costs.cell(*p)
             return (not costs.inside(*c) or costs.at(*c) < LETHAL_COST) and \

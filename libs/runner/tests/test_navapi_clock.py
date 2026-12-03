@@ -29,11 +29,11 @@ def check(name, cond, detail=""):
 
 tmp = Path(tempfile.mkdtemp(prefix="navapi-clock-"))
 atexit.register(shutil.rmtree, tmp, True)
-profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-           "judge": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
+           "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3},
            "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
@@ -154,7 +154,7 @@ try:
 
     NOW["clock"] = {"sim_s": 4.0, "wall_s": 4.0, "rtf": 0.5}
     g.check_clock()
-    check("must fail: a factor of 0.5 in the first 4 s is not judged (the first samples are noise)", told() == [] and g.rtf_low is None, told())
+    check("must fail: a factor of 0.5 in the first 4 s is not evaluated (the first samples are noise)", told() == [] and g.rtf_low is None, told())
 
     NOW["clock"] = {"sim_s": 7.2, "wall_s": 10.0, "rtf": 0.72}
     r.call("goal.status", {})

@@ -2,7 +2,7 @@
 
 A second-opinion review by the advisor (Fable 5.1, read-only) of miniview at commit `bc8bbf4`,
 before RFC-0008 step 1. Findings 1–9 were reproduced by the advisor's probe scripts against
-temporary data folders or measured; 10–11 are judgement on named evidence. The operator decided
+temporary data folders or measured; 10–11 are evaluation on named evidence. The operator decided
 (2026-11-15): fix all of them, and use them to strengthen how runs are stored, loaded and brought
 into the UI — [RFC-0010](../rfc/RFC-0010-run-store-v2.md) and ADR-0006 to ADR-0012.
 
@@ -19,12 +19,12 @@ into the UI — [RFC-0010](../rfc/RFC-0010-run-store-v2.md) and ADR-0006 to ADR-
 | 7 | The agent's interface substitutes another run; scripted time is overridden while following | `load()` falls back to the first run; follow resets `t` every second; `state()` has no run, status or seq; tests read `internals` | RFC-0010 |
 | 8 | HTTP and page robustness | `live?since=abc` drops the connection with a traceback (confirmed by the lead: HTTP 000, `ValueError` in the container log); `from=nan` misbehaves; event kinds go unescaped into a RegExp; fonts from Google on every load | RFC-0010 |
 | 9 | Docker mounts the data read-write only for the index; host CLI and container share one SQLite file without WAL; `miniview index` empties it under a running service | `compose.yml`, `catalog.py` | RFC-0010 |
-| 10 | The decisions: JSON-only unchunked MCAP will hurt with Foxglove/Rerun and size; SSE right; stdlib server acceptable with gzip, timeouts and JSON errors; two renderers duplicate about 1,100 lines | judgement | RFC-0010 (ADR-0007, ADR-0010); the renderer question is the operator's, discussed separately |
+| 10 | The decisions: JSON-only unchunked MCAP will hurt with Foxglove/Rerun and size; SSE right; stdlib server acceptable with gzip, timeouts and JSON errors; two renderers duplicate about 1,100 lines | evaluation | RFC-0010 (ADR-0007, ADR-0010); the renderer question is the operator's, discussed separately |
 | 11 | Tests prove the shapes on synthetic data only; no bad-input, collision, replace, stopped, DB-consistency or memory tests; three timing-sensitive checks | `test_server.py` latency with a missed-notify window; fixed sleeps in `test_live_page.py`; RAF-dependent play checks | RFC-0010 |
 | 12 | Docs contradict the code | ADR-0005 `live?from=` and event names; "the ticks table answers the Moment"; PRD-001 non-goals; RFC-0009 `prepare`; ADR-0004 "loses at most one record" | RFC-0010 §4 step 7 |
 | 13 | Small things | `RunData.since` linear; `HEAD /live` streams forever; bad `from` becomes "no bound"; hard-coded data path; vendor JS served `no-store` | RFC-0010 |
 
-The CI workflow was judged runnable on ubuntu-latest by reading (uv 0.12.10 exists, Playwright's
+The CI workflow was evaluated runnable on ubuntu-latest by reading (uv 0.12.10 exists, Playwright's
 Chromium under `CI=true`, Docker available); not verified by a run. The nbc toolchain pins a
 Debian package revision (low risk).
 

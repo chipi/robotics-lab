@@ -5,16 +5,16 @@
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 export const isAlert = (a) => !!a && (a.detector === 'proximity_alert' || a.anomaly === 'proximity_alert');
 
-// A run judged by the MuJoCo checker (ADR-0033 decision 2) writes no contact events: its contacts are the list in the `judged` event. Each listed contact is
+// A run evaluated by the MuJoCo checker (ADR-0033 decision 2) writes no contact events: its contacts are the list in the `evaluated` event. Each listed contact is
 // then a contact of no length at its time, so the map and the lane show it as they show a recorded one. Recorded contact events, when there are any, win.
-export function withJudgedContacts(events) {
+export function withEvaluatedContacts(events) {
   if (events.some((e) => e.contact)) return events;
-  const j = events.find((e) => e.kind === 'judged' && Array.isArray(e.judged?.contacts) && e.judged.contacts.length);
+  const j = events.find((e) => e.kind === 'evaluated' && Array.isArray(e.evaluated?.contacts) && e.evaluated.contacts.length);
   if (!j) return events;
   const made = [];
-  for (const c of j.judged.contacts) {
+  for (const c of j.evaluated.contacts) {
     if (!finite(c.t)) continue;
-    const rec = { part: c.part ?? null, obstacle: c.obstacle ?? null, ...(Array.isArray(c.pos) ? { pos: c.pos } : {}), from_judged: true };
+    const rec = { part: c.part ?? null, obstacle: c.obstacle ?? null, ...(Array.isArray(c.pos) ? { pos: c.pos } : {}), from_evaluated: true };
     made.push({ t: c.t, kind: 'contact', contact: { ...rec, phase: 'enter' } }, { t: c.t, kind: 'contact', contact: { ...rec, phase: 'exit' } });
   }
   return [...events, ...made].sort((a, b) => a.t - b.t);
@@ -27,7 +27,7 @@ export function withJudgedContacts(events) {
 // sample it names, when the run file has passed it, so its record's time is late by that much.
 export function problemSpans(events) {
   const open = new Map(), out = [];
-  withJudgedContacts(events).forEach((e, ev) => {
+  withEvaluatedContacts(events).forEach((e, ev) => {
     const kind = e.contact ? 'contact' : isAlert(e.anomaly) ? 'alert' : null;
     if (!kind || !finite(e.t)) return;
     const rec = kind === 'contact' ? e.contact : e.anomaly.values || {}, phase = rec.phase, at = finite(rec.t) ? rec.t : e.t;

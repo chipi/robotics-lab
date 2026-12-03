@@ -5,7 +5,7 @@
 Each `recovery` event holds what the choice was given: the attempt, the sensor's nearest_mm, a drop ahead, the hazard, and the memory's
 room now and 0.1 m ahead. The choice at REV (default HEAD~1: the commit before the change, read with `git show`, not re-written)
 must give the action the run took on every event (the faithfulness check), then the present one is asked of the same inputs. An
-event whose action changes is shown with the truth's clearance (trunk centre to the nearest obstacle outline, the contact judge's
+event whose action changes is shown with the truth's clearance (trunk centre to the nearest obstacle outline, the contact evaluator's
 number) before it and after the move it made: what the old choice cost and the new one would not have spent.
 """
 import argparse

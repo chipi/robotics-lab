@@ -26,7 +26,7 @@ GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
 CAMERA_CONTRACT = 1       # the camera socket's methods: hello, camera.info, camera.detect
 TICKS_VERSION = 1         # ticks.jsonl: its first line, the calibration event, carries it
 GUARDRAILS = ("contact", "fall", "stuck", "time_limit", "max_speed", "drop_clearance", "no_go_area")
-# the ones judged by the truth, the runner's referee (no_go_area: the robot inside it)
+# the ones evaluated by the truth, the runner's evaluator (no_go_area: the robot inside it)
 TRUTH_GUARDRAILS = ("contact", "fall", "drop_clearance", "no_go_area")
 
 GOAL_METHODS = ("hello", "goal.start", "goal.status", "goal.cancel", "goal.break")

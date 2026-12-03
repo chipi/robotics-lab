@@ -8,8 +8,8 @@ Unit B1 of [PHASE5-NEXT-PLAN.md](PHASE5-NEXT-PLAN.md). Evidence: the 10-a-side b
 ## The scene
 
 The hole is at (0.314, 1.003) in the run's world, 0.98 x 0.84 m, yaw -0.097 rad: x -0.18..0.80, y
-0.58..1.42. The duck starts 0.57 m south-west of it. The judge fails a trunk centre under 0.15 m
-from the outline (`judge.py:48`).
+0.58..1.42. The duck starts 0.57 m south-west of it. The evaluator fails a trunk centre under 0.15 m
+from the outline (`evaluator.py:48`).
 
 ## What the map held
 
@@ -47,7 +47,7 @@ by the forward cliff check (min_drop 0.19-0.47 m): the old navigator approached 
 `explore.rim_unseen` (`explore.py:108-125`): the share of mapd's free cells within `RIM_M` = 0.35 m
 of a target in which the depth sensor never saw floor (`Navigator.floor_seen_near`, 5 cm cells). A
 target at or above `RIM_UNSEEN` = 0.10 is not offered (`explore_run.py`, `reachable`). For a
-straight rim this is a target within about 0.21 m of unseen ground; the judge's 0.15 m plus the
+straight rim this is a target within about 0.21 m of unseen ground; the evaluator's 0.15 m plus the
 belief's error. The explorer already refused a target with no seen floor within 0.10 m (upstream
 issue 599, "mapd draws a stairwell as free"); this extends the same fact from the target's own cell
 to its surroundings.

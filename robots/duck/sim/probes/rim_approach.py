@@ -1,6 +1,6 @@
 """A run's picks and approach against the true hole (challenge 22's rim, docs/wip/CH22-RIM.md): each pick's target in the
 world (the belief frame moved by the run's epoch), its distance to the hole's outline, whether the pick's grid had a drop
-point within AVOID_M of it, and the truth path's last stretch before the judge's nearest approach (position, heading
+point within AVOID_M of it, and the truth path's last stretch before the evaluator's nearest approach (position, heading
 against the direction to the hole's nearest point).
 
     .venv/bin/python sim/probes/rim_approach.py CHALLENGE SEED RUN_DIR [RUN_DIR ...]

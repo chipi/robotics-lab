@@ -336,9 +336,9 @@ page's readiness card counts a major or critical one. Two kinds matter for what 
 - **`robot_guard`** (navigator contract 1.7; source `robot`; `values {guardrail, detail,
   enforced}`): the robot's own sensors broke a guardrail (`fall`, `contact`, `drop_clearance`).
   `enforced: true` is **critical**: the runner has no truth for that name (a robot with no truth,
-  such as the real duck, lists it in `not_enforced`), so the robot's sensors are the only judge,
+  such as the real duck, lists it in `not_enforced`), so the robot's sensors are the only evaluate,
   and the run ends `stopped_by_guardrail` with `broken {name, detail}`. The critical alarm makes
-  the robot not ready for 60 s. `enforced: false` is **minor**: a truth is present and judges;
+  the robot not ready for 60 s. `enforced: false` is **minor**: a truth is present and evaluates;
   the robot's check only records what it would have done (once per guardrail per goal), the run
   is not stopped by it, and the readiness card does not count it. Where the truth agrees, its
   `guardrail_broken` is the critical alarm.
@@ -562,12 +562,12 @@ between Mission Control and the simulator, both the runner's (`libs/runner`, RFC
   truth: no sampler, no camera server and no `--camera`, no truth guardrails, the official run
   copied
   with no tick paired; a goal that asks for a truth guardrail still runs, and the run records it
-  as `not_enforced` (runner.json) and in `judge_truth {available, reason, unenforced}` beside
-  `judge_profile` and `judge_scene`, and `build` (the run's build identity,
+  as `not_enforced` (runner.json) and in `evaluator_truth {available, reason, unenforced}` beside
+  `evaluator_profile` and `evaluator_scene`, and `build` (the run's build identity,
   apps/observatory/CONTRACT.md); the official run's record also says `official: true` (the
   marker retention keeps by). The navigator is always handed `--profile` (the installation's
   `robots.<name>.profile`, else the registration's) and `--variant` (the installation's
-  `robots.<name>.variant`, else `sim` with a truth and `real` without); the referee reads the same.
+  `robots.<name>.variant`, else `sim` with a truth and `real` without); the evaluator reads the same.
 
 A `duck-sim` robot file is a pointer to the robot's profile (`robot`, `variant`; see Robot files).
 Adapter options, each optional: `gate_socket`, `navigator` (host:port), `observatory` (the base of
@@ -597,7 +597,7 @@ The navigator API, as the server speaks it: navigator contract **1.9**
 [`libs/runner/CONTRACT.md`](../../libs/runner/CONTRACT.md)). What each minor version added, for what
 Mission Control does with it: 1.1 `anomalies` in `goal.status`; 1.2 `not_enforced` in `goal.start`;
 1.3 the `calibration.*` methods (a navigator below it drives no calibration); 1.4 the robot checks
-`contact`, `fall` and `drop_clearance` for a name the runner cannot judge; 1.5 `start_pose` (a
+`contact`, `fall` and `drop_clearance` for a name the runner cannot evaluate; 1.5 `start_pose` (a
 navigator below it refuses a run that has one); 1.6 `goal.anomaly` and the `rtf_low` no-verdict run;
 1.7 the `robot_guard` anomaly; 1.8 `site_pose` and `map` with `units: "site"` (the one owner of the
 frame and the scale); 1.9 `conditions.clearance_m` on a point goal, its own lethal ring in place of
@@ -666,7 +666,7 @@ What differs is that the robot is far away and can go away:
   mapd's through the navigator API, and a calibration's reference is the operator's tape
   (`POST .../calibration/reference`).
 
-With no truth, a goal that names `contact`, `fall` or `drop_clearance` is judged by the robot's
+With no truth, a goal that names `contact`, `fall` or `drop_clearance` is evaluated by the robot's
 own sensors: a break ends the run `stopped_by_guardrail` with a critical `robot_guard` (see
 Anomalies from a run). The runner records the three as `not_enforced` in its own check.
 

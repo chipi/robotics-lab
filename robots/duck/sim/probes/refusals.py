@@ -17,7 +17,7 @@ from pathlib import Path
 
 from labrunner import robots
 from labrunner.challenges import build
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 
 robots.select("duck")
 TIGHT_M = 0.15
@@ -61,7 +61,7 @@ for root in sys.argv[1:]:
         ref = [t for t in ticks if t.get("event") == "refused"][-1]
         tight = [t for t in ticks if t.get("event") == "tight_pivot"]
         scene = build(r["challenge"], r["seed"])
-        obs = Judge(scene).obs
+        obs = Evaluator(scene).obs
         x, y, yaw, dt_ms = truth_at(res.parent / "truth.jsonl", ref["wall_ns"])
         d0, name = room((x, y), obs)
         _, q = closest((x, y), [g for g in obs if g["name"] == name][0])

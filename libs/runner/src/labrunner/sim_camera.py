@@ -93,5 +93,5 @@ class SimCamera:
         return out
 
     def truth_objects(self, kind: str) -> list:
-        """The scene's objects of a kind, for the judge (not the brain): [(id, parts in the world)]."""
+        """The scene's objects of a kind, for the evaluator (not the brain): [(id, parts in the world)]."""
         return [(oid, parts) for oid, k, parts in self.objects if k == kind]

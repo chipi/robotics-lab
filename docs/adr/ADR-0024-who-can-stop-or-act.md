@@ -35,7 +35,7 @@ the lab's truth guardrails.
    lease and STOP, always ours.
 5. **Guardrails merge in three levels** (the robot's, the site's, the goal's); a goal can add and
    never remove; a goal needing a guardrail the robot cannot enforce is refused.
-6. **The lab's truth guardrails (contact, fall, drop clearance) are the judge's alone**
+6. **The lab's truth guardrails (contact, fall, drop clearance) are the evaluator's alone**
    ([ADR-0022](ADR-0022-the-truth-rule.md)); a robot does not declare them.
 7. **Everything that makes a robot do something passes the gate**, as a goal or as an action.
    An irreversible action is "always proposed, never automatic" (RFC-0014 §3.8) and "never run by

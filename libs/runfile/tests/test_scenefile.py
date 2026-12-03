@@ -1,5 +1,5 @@
 """A scene's description (phase 5 item 2, runfile/scenefile.py): read and checked from scenes/<id>/scene.json, its rooms and drops
-as the runner's judge, guard and scores read them (a scene with no drop has none: nothing is added), its checksum the same across
+as the runner's evaluator, guard and scores read them (a scene with no drop has none: nothing is added), its checksum the same across
 key order and spacing and changed by any value, a run's recorded scene compared with the file as it is now, the boxes taken from a
 simulator's layout, and the repository's apartment read. No robot's package.
 Run: cd libs/runfile && uv run python tests/test_scenefile.py"""
@@ -64,7 +64,7 @@ moved["hazards"][0]["depth"] = 0.3
 check("any value changes the checksum", scenefile.checksum(moved) != scenefile.checksum(PIT))
 d = scenefile.describe(pit.path)
 check("describe: what a run records", d == {"id": "pit", "path": str(tmp / "pit" / "scene.json"), "checksum": scenefile.checksum(PIT)}, d)
-check("a run judged by the file as it is: not changed", scenefile.changed_since(d, tmp / "pit" / "scene.json") is False)
+check("a run evaluated by the file as it is: not changed", scenefile.changed_since(d, tmp / "pit" / "scene.json") is False)
 write(moved)
 check("must fail: the file changed after the run: said", scenefile.changed_since(d, tmp / "pit" / "scene.json") is True)
 check("a run with no scene recorded, or no file now: not known", scenefile.changed_since(None, tmp / "pit" / "scene.json") is None

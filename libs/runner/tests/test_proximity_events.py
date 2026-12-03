@@ -1,6 +1,6 @@
-"""The proximity alerts and the contacts of a run, said for its replay (ADR-0029, RFC-0019): the judge puts an anomaly of the harness in the run
+"""The proximity alerts and the contacts of a run, said for its replay (ADR-0029, RFC-0019): the evaluator puts an anomaly of the harness in the run
 as the trunk enters the alert ring round an obstacle and as it leaves it, the runner writes it at the run's time of the truth sample (not before
-a tick still to be copied), and the end-of-run `judged` event lists the contacts' onsets and the deepest, or says the contact was not checked.
+a tick still to be copied), and the end-of-run `evaluated` event lists the contacts' onsets and the deepest, or says the contact was not checked.
 None of it changes what the result holds. No simulator, no robot: a rover's profile, a made-up wall, a payload run written by hand.
 Run: cd libs/runner && uv run python tests/test_proximity_events.py"""
 
@@ -13,7 +13,7 @@ import types
 from pathlib import Path
 
 from labrunner import challenge, contact, remote
-from labrunner.judge import Judge
+from labrunner.evaluator import Evaluator
 from labrunner.scene import Scene, slab, wall
 from runfile import keys, mcapio
 from runfile.profile import load_profile
@@ -30,10 +30,10 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="proximity-events-"))
-rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
+rover = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"}, "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "alert_m": 0.6, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-         "judge": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
+         "evaluator": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},
          "locomotion": {"cruise_mps": 0.3}, "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 (tmp / "rover.json").write_text(json.dumps(rover))
 prof = load_profile(tmp / "rover.json", "sim")
@@ -42,8 +42,8 @@ empty = Scene("e", "e", [], [slab("floor", -2.0, 2.0, -2.0, 2.0)], (0.5, 0.0), "
 
 
 def walk(scene: Scene, xs: list, on_alert=True):
-    """A judge fed one truth sample per x (the wall's outline is at x 0.98, so the clearance is 0.98 - x), 0.05 s apart; (judge, alerts)."""
-    j = Judge(scene, profile=prof, contact_by="mujoco")
+    """An evaluator fed one truth sample per x (the wall's outline is at x 0.98, so the clearance is 0.98 - x), 0.05 s apart; (evaluator, alerts)."""
+    j = Evaluator(scene, profile=prof, contact_by="mujoco")
     alerts = []
     if on_alert:
         j.on_alert = alerts.append
@@ -53,7 +53,7 @@ def walk(scene: Scene, xs: list, on_alert=True):
     return j, alerts
 
 
-# ---- the judge: one record in, one out, each time the trunk crosses the alert ring (0.6 m) -------------------------------------------------
+# ---- the evaluator: one record in, one out, each time the trunk crosses the alert ring (0.6 m) -------------------------------------------------
 
 PATH = [0.0, 0.2, 0.3, 0.40, 0.43, 0.45, 0.35, 0.2] + [0.1] * 9 + [0.4, 0.46, 0.5, 0.3]   # clearances 0.98, 0.78, 0.68, 0.58, 0.55, 0.53, 0.63 ...
 j, a = walk(room, PATH)
@@ -69,7 +69,7 @@ check("the first exit: out of the ring at 0.35 m (0.63 m clear), the episode's t
       a[1]["values"]["truth_t"] == 0.3 and a[1]["values"]["clearance_m"] == 0.63 and a[1]["values"]["min_clearance_m"] == 0.53
       and a[1]["severity"] == "info" and a[1]["margin"] == 0.07 and "tightest was 0.530 m from w" in a[1]["summary"], a[1])
 check("the second episode has its own tightest (0.48 m at x 0.5)", a[3]["values"]["min_clearance_m"] == 0.48 and a[2]["values"]["truth_t"] == 0.85, a[2:])
-check("... its exit, out at 1.0 s and the course over before 0.5 s passed, is said by the judge's end", a[3]["values"]["truth_t"] == 1.0, a[3])
+check("... its exit, out at 1.0 s and the course over before 0.5 s passed, is said by the evaluator's end", a[3]["values"]["truth_t"] == 1.0, a[3])
 _, edge = walk(room, [0.0, 0.40, 0.35, 0.41, 0.36, 0.42, 0.35, 0.40, 0.2, 0.1])
 check("a path along the ring's edge, out and back within 0.5 s, is one episode: one enter and one exit, the tightest of it all",
       [x["values"]["phase"] for x in edge] == ["enter", "exit"] and edge[1]["values"]["min_clearance_m"] == 0.56, edge)
@@ -85,10 +85,10 @@ end_in, a = walk(room, [0.0, 0.2, 0.45, 0.5])
 check("must fail: a run that ends inside the ring has its enter and no exit (the run's end is not the trunk leaving)",
       [x["values"]["phase"] for x in a] == ["enter"], a)
 one, _ = walk(room, PATH, on_alert=False)
-check("no callback: the judge counts and records the alert as it always did, and the stats are the same as with one",
+check("no callback: the evaluator counts and records the alert as it always did, and the stats are the same as with one",
       one.stats() == j.stats() and one.proximity == j.proximity and one.proximity_samples == j.proximity_samples == 6, (one.stats(), j.stats()))
 check("the first proximity alert of the result is the first enter's", j.proximity == {"t": 0.15, "obstacle": "w", "clearance_m": 0.58}, j.proximity)
-t0 = Judge(room, profile=prof)
+t0 = Evaluator(room, profile=prof)
 hit = [t0.check(i * 0.05, (x, 0.0, 0.0), 0.4) for i, x in enumerate([0.0, 0.3, 0.55])]
 check("the circle (the default contact_by) still breaks its run on the radius, and the ring still tracks (an alert is not a contact)",
       hit[-1] and hit[-1]["rule"] == "contact" and t0._ring is not None, hit)
@@ -124,7 +124,7 @@ for t in (0.2, 0.3, 0.4):
 cp.pump()
 anomaly(0.35)                                                  # run time 0.45: ahead of the last tick copied (0.4)
 check("a record at a time the copy has not reached is held, not written back in time", len(cp._ahead) == 1 and abs(cp._ahead[0][0] - 0.45) < 1e-6, cp._ahead)
-remote.Remote.record(stub, event="invariant", rule="fall", why="fell", at=0.35)   # the judge's invariant from the same sample as that alert
+remote.Remote.record(stub, event="invariant", rule="fall", why="fell", at=0.35)   # the evaluator's invariant from the same sample as that alert
 tick(0.5)
 tick(0.6)
 cp.pump()
@@ -203,16 +203,16 @@ r = contact.replay(circle, [])
 check("must fail: the footprint circle has no body to list a touch of: checked false, said", "contacts" not in r and r["contacts_checked"] is False
       and r["contacts_by"] == "circle" and "circle" in r["contacts_why"], r)
 
-# ---- the judged event: the verdict with each failed rule apart, beside its text (the replay's stage 1) ------------------------------------
+# ---- the evaluated event: the verdict with each failed rule apart, beside its text (the replay's stage 1) ------------------------------------
 failed = {**clean, "pass": False, "failed": ["never reached the goal", "touched sofa"]}
-j = challenge.judged(failed, [], lambda t: t)
-check("must fail: judged keeps the verdict and each failed rule apart, with the text it always had",
+j = challenge.evaluated(failed, [], lambda t: t)
+check("must fail: evaluated keeps the verdict and each failed rule apart, with the text it always had",
       (j["why"], j["pass"], j["failed"], j["no_verdict"]) == ("never reached the goal; touched sofa", False, ["never reached the goal", "touched sofa"], None), j)
-check("and the contact it was judged by", (j["contacts_checked"], j["contacts"]) == (True, []), j)
-low = challenge.judged({**failed, "pass": None, "no_verdict": "rtf_low: 0.8 under 0.95"}, [])
+check("and the contact it was evaluated by", (j["contacts_checked"], j["contacts"]) == (True, []), j)
+low = challenge.evaluated({**failed, "pass": None, "no_verdict": "rtf_low: 0.8 under 0.95"}, [])
 check("no verdict: pass is none and the reason is its own field", (j2 := low)["pass"] is None and j2["no_verdict"] == "rtf_low: 0.8 under 0.95"
       and j2["why"] == "NO VERDICT, rtf_low: 0.8 under 0.95", low)
-ok = challenge.judged({**clean, "pass": True, "failed": []}, [])
+ok = challenge.evaluated({**clean, "pass": True, "failed": []}, [])
 check("a pass: PASS, an empty failed list", (ok["why"], ok["pass"], ok["failed"]) == ("PASS", True, []), ok)
 
 
@@ -258,7 +258,7 @@ check("must fail: the keys of the result's `contact` have none of the replay's (
       not any(k.startswith("contacts") for name, make in sources.items() for k in contact.by_source(copy.deepcopy(BASE), make(), tmp, OBST, [])["contact"]))
 with_cb, _ = walk(room, PATH)
 without_cb, _ = walk(room, PATH, on_alert=False)
-check("result.json, the judge: the verdict and its stats are the same with the alert callback as without it",
+check("result.json, the evaluator: the verdict and its stats are the same with the alert callback as without it",
       json.dumps(with_cb.verdict({"status": "reached"}, (0.5, 0.0, 0.0)), sort_keys=True) == json.dumps(without_cb.verdict({"status": "reached"}, (0.5, 0.0, 0.0)), sort_keys=True))
 
 print("PROXIMITY_EVENTS", "FAIL " + ", ".join(failures) if failures else "PASS")

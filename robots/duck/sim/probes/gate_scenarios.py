@@ -1,4 +1,4 @@
-"""RFC-0017 §5 step 3: the gate in front of the simulator's robotd, three scenarios, judged by the simulator's truth.
+"""RFC-0017 §5 step 3: the gate in front of the simulator's robotd, three scenarios, evaluated by the simulator's truth.
 
     cd robots/duck && .venv/bin/python sim/probes/gate_scenarios.py        # resets the simulator before each scenario (~45 s each)
 

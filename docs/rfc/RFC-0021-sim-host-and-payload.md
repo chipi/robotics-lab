@@ -8,7 +8,7 @@ transferable there if basic infra is set up well? … can we separate sim as hos
 "[the] DGX is just an example; I could run it on some dedicated VPS host, more realistic", then:
 "let's not be specific about [a] VPS as host; it can be any Pollen-sim-compatible host". **Builds
 on:** [RFC-0020](RFC-0020-robot-profiles-and-plugins.md) (a robot's profile and plugins),
-[RFC-0008](RFC-0008-challenge-course.md) (the course and its judge),
+[RFC-0008](RFC-0008-challenge-course.md) (the course and its evaluator),
 [RFC-0010](RFC-0010-run-store-v2.md) (the recording), [RFC-0017](RFC-0017-robot-access.md) (the gate
 and its lease). Serves the arena idea ([VISION-ARENA.md](../wip/VISION-ARENA.md): hosted, simulator
 first, "what a submission is" open).
@@ -24,7 +24,7 @@ this machine's ties (2026-11-19):
 | --- | --- | --- |
 | Pollen's repository paths (`/work/pollen/microduck`, `…/microduck_rl`), overridable by `DUCK_SIM_REPO`, `DUCK_SIM_RL` | `nav/simreset.py`, `challenge/scene.py` | the host |
 | The robot's sockets under `~/.cache/duck-sim/` (robotd, the depth sensor, mapd, the gate) | `nav/client.py`, `gate_proxy.py`, `nav/server.py`, `record.py`, the profile's `control` block | the host |
-| The simulator's truth (the body server, port 7801) | `nav/run.py` (logged as `truth` on every tick), `record.py` | the judge only |
+| The simulator's truth (the body server, port 7801) | `nav/run.py` (logged as `truth` on every tick), `record.py` | the evaluator only |
 | Restarting the simulator for each goal, starting mapd (`simreset.reset`) | the navigator package | the host |
 | Writing challenge scenes from Pollen's `scene_backlash.xml` into `~/.cache/duck-sim/scenarios` | `challenge/scene.py` | the task (built by the runner, run by the host) |
 | The data folder (`/work/robotics-lab/data`) as a default | six modules | the installation |
@@ -36,7 +36,7 @@ this machine's ties (2026-11-19):
 - One machine prepared once (any host that runs Pollen's simulator: a workstation, a server, a VPS)
   runs a course for any payload with one command, and writes recordings the Observatory opens
   unchanged.
-- The same course, judge and recording format for every payload, so two runs on two machines
+- The same course, evaluator and recording format for every payload, so two runs on two machines
   compare.
 - A payload never sees the simulator's truth.
 - Several hosts can run batches in parallel (our own validation, and later the arena).
@@ -65,8 +65,8 @@ challenges with seeds), the robot's profile (RFC-0020: only the robot, no paths)
 Challenge scenes are built from it by the runner and handed to the host's reset.
 
 **The runner** (ours, the same everywhere) joins them: it reads the host file and the task, resets
-the host per goal, starts the payload with the sockets, gives it the goal, reads the truth, judges
-(the judge stays ours: RFC-0008's rules, the phase 1 bar), and writes the recording with the truth
+the host per goal, starts the payload with the sockets, gives it the goal, reads the truth, evaluates
+(the evaluator stays ours: RFC-0008's rules, the phase 1 bar), and writes the recording with the truth
 added by the runner, not by the payload.
 
 ### 3.1 Simulator kinds
@@ -89,10 +89,10 @@ things:
 4. **A scene writer**: a challenge scene (ADR-0015's boxes and floor slabs) in the simulator's own
    format (MuJoCo XML for Pollen's; an SDF world for Gazebo).
 
-The runner, the judge, the recording (format 2), the Observatory and Mission Control are the same for
-every kind. A robot is a profile and plugins (RFC-0020); a simulator is a kind; a host file pairs
-them. The Observatory already reads only the run format, and Mission Control picks an adapter by type
-in the robot file, so both need no change for a new kind beyond its adapter.
+The runner, the evaluator, the recording (format 2), the Observatory and Mission Control are the
+same for every kind. A robot is a profile and plugins (RFC-0020); a simulator is a kind; a host file
+pairs them. The Observatory already reads only the run format, and Mission Control picks an adapter
+by type in the robot file, so both need no change for a new kind beyond its adapter.
 
 **Kinds:** `pollen-duck-sim` (built: `libs/simhost`). **Planned second: `gazebo-turtlebot3`**,
 ROBOTIS's TurtleBot3 (Burger or Waffle Pi) in Gazebo under ROS 2, the ROS standard's reference
@@ -160,8 +160,8 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
    `kick_turn`, `move`, `still`, `where`, `record_session`, `repeat_sim`) and Mission Control's
    robot-file defaults (`duck.py`), for phase 5's control panel.
 2. **Truth out of the payload:** the runner reads the body server and merges truth into the
-   recording; the navigator stops reading port 7801. The judge, the evaluation and the challenges
-   move to the runner. Proof: phase 1's evaluation and challenges 1–5 judged the same as before
+   recording; the navigator stops reading port 7801. The evaluator, the evaluation and the challenges
+   move to the runner. Proof: phase 1's evaluation and challenges 1–5 evaluated the same as before
    (pass counts over repeats, the simulator is not deterministic: K13); the recordings open in the
    Observatory with truth where they had it.
    *Design (2026-11-20, with the advisor's review):* a format 2 tick holds its truth inside it and a
@@ -171,10 +171,10 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
    Observatory's data folder); the runner follows it live (`Follower`) and copies every record into
    the official run, putting into each tick the truth sample nearest it in wall-clock time (every
    row gains `wall_ns`; ticks with no sample within 100 ms keep no truth, counted), and writing the
-   map ← world epochs, its own judged events and the run's end. Live viewing keeps its truth, about
+   map ← world epochs, its own evaluated events and the run's end. Live viewing keeps its truth, about
    a poll period late. Sub-steps, each green on its own: (a) `wall_ns` on every row; (b) the copier
    in `libs/runfile`, tested record by record against today's path, live, multi-goal and offline;
-   (c) the truth sampler (`Body` moves to `simhost`) and the judge on its samples, still in one
+   (c) the truth sampler (`Body` moves to `simhost`) and the evaluator on its samples, still in one
    process; (d) the payload as its own process under the runner (the nav server given only its
    sockets, a goal sequence kind for challenge 21, cancel with a reason, the runner stopping the
    robot itself if the payload dies); (e) truth removed from the navigator, and the test that the
@@ -188,7 +188,7 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
    *Built for the challenge course (2026-11-20):* `duck-challenge` runs the navigator as a payload
    process (`duck_lab.payload`, `duck-payload`) with no truth; the runner side is
    `duck_lab.challenge.runner.Remote` (the copier live, the runner's own events, stop then signals
-   then its own zero move), the judge on the runner's sampler (`simhost.truth`). The payload's
+   then its own zero move), the evaluator on the runner's sampler (`simhost.truth`). The payload's
    contract (open question 2, answered: a smaller one than Mission Control's, which another navigator
    can implement): newline JSON-RPC on a socket the runner names; `hello` (name, version, kinds),
    `localise` (its pose in its map), `start` (`point {goal, time_s}` in its map, `explore
@@ -250,8 +250,8 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
 5. **A second payload:** a minimal navigator (straight to the goal, stop on the depth sensor)
    through the same contract, to prove the contract is not ours alone.
    *Done 2026-11-21:* `robots/duck/payloads/straight.py` (the standard library and `runfile`, none
-   of `duck_lab`), run by `duck-challenge --payload`: challenges 1–5 seed 1, judged the same way, 0
-   of 5 passed, each failure the judge's (1 and 2 said reached 0.37 m short by truth; 3 and 4
+   of `duck_lab`), run by `duck-challenge --payload`: challenges 1–5 seed 1, evaluated the same way,
+   0 of 5 passed, each failure the evaluator's (1 and 2 said reached 0.37 m short by truth; 3 and 4
    refused at something under 300 mm; 5 timed out), no contact, no fall; every tick with truth; 0
    connections to the truth's port.
 6. **Every path through the split** (the operator's go, 2026-11-21): the apartment's exploration
@@ -326,7 +326,7 @@ Apple Silicon without an NVIDIA GPU is unknown and is the first thing step 3 fin
      rows with the truth in the navigator's own file. And the navigator can no longer be given the
      truth at all: no `body` argument, no truth reader in its module, `host_links` gives sockets
      only (`test_payload.py` checks all three, and that every call of the navigator names only its
-     real arguments). The probes and the test tools that judge by the truth read it with
+     real arguments). The probes and the test tools that evaluate by the truth read it with
      `simhost.truth.Body`, their own.
 
    Not proven: a fall stopping a run through the runner live (the same path as the contact; the

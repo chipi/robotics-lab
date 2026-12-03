@@ -1,4 +1,4 @@
-# PRD-005: training and evaluation, making a plugin, judging it, adopting it
+# PRD-005: training and evaluation, making a plugin, evaluating it, adopting it
 
 **Status:** Proposed (drafted 2026-11-30; its open questions decided by the operator the same day).
 
@@ -34,7 +34,7 @@ homelab's, a learned controller never has the last word, and a model is its chec
 
 - **The method moves, the model does not.** ADR-0028 decision 1: for a learned local controller,
   "train in simulation on the robot's own body and sensor, test it in its training scenes with the
-  recipe-bar harness, judge it in the lab against the rules with the evaluation harness, then plug
+  recipe-bar harness, evaluator it in the lab against the rules with the evaluation harness, then plug
   it
   into the layer". A model is trained on one body and one sensor and is bound to that robot and
   layer (ADR-0028 decision 3). In MVP 2 only the duck has a learned plugin of ours
@@ -62,7 +62,7 @@ homelab's, a learned controller never has the last word, and a model is its chec
 
 1. **One place per fact.** For any model, the operator can see what trained it, how it scored, and
    which robot runs it, without joining three records by hand.
-2. **Judgement by pre-registered evidence.** A model reaches a robot only through the rule fixed
+2. **Evaluation by pre-registered evidence.** A model reaches a robot only through the rule fixed
    before its result was read, on frozen scenarios the training never saw; the training reward and
    the harness are not the verdict.
 3. **The boundary holds.** Nothing in the platform logs in to the DGX, stops the trainer, or lets an
@@ -199,7 +199,7 @@ Surfaces: CLI (the command line), MC (Mission Control), OBS (the Observatory).
 - **FR4.1** [Built] CLI. Freeze a set of challenge scenarios as one JSON each plus a manifest; turn
   failed runs into training scenarios; write a training pool excluding evaluation sets by manifest:
   `lab-scenarios export`, `mine`, `pool` in `libs/runner/src/labrunner/scenarios.py`.
-- **FR4.2** [Built] CLI. Run a challenge N times on its generated scenes, judged by truth, each run
+- **FR4.2** [Built] CLI. Run a challenge N times on its generated scenes, evaluated by truth, each run
   an Observatory run with its build identity; a real-robot host refuses a learned controller:
   `lab-challenge` in `libs/runner/src/labrunner/challenge.py`.
 - **FR4.3** [Built] CLI. Frozen sets and the rule's goals exist in the evaluation project:

@@ -35,11 +35,11 @@ def inst(robots_):
     return installation.load(p)
 
 
-profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
-           "judge": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
+           "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3},
            "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
@@ -119,7 +119,7 @@ finally:
 check("must fail: a course's runner with a missing named profile refuses, and starts no navigator", "does not exist" in said
       and started == [] and not (tmp / "run").exists(), (said, started))
 
-# --- the referee reads the version the navigator runs (the operator's decision e) ----------------------------------------
+# --- the evaluator reads the version the navigator runs (the operator's decision e) ----------------------------------------
 from runfile.profile import checksum  # noqa: E402
 
 (folder / "current").write_text("2\n")
@@ -132,16 +132,16 @@ from labrunner.guard import TruthGuard  # noqa: E402
 robots._resolved.clear()
 sum1, sum2 = checksum(json.loads((folder / "1.json").read_text())), checksum(json.loads((folder / "2.json").read_text()))
 try:
-    judged = robots.profile("sim")
-    check("the referee's profile is the installation's current version, not the robot's own file",
-          robots.profile_file() == folder / "2.json" and judged.locomotion.cruise_mps == 0.25, robots.profile_file())
+    evaluated = robots.profile("sim")
+    check("the evaluator's profile is the installation's current version, not the robot's own file",
+          robots.profile_file() == folder / "2.json" and evaluated.locomotion.cruise_mps == 0.25, robots.profile_file())
     check("it says which: path, checksum, version, and the schema version the checksum was taken in",
-          judged.meta == {"path": str(folder / "2.json"), "checksum": sum2, "version": 2, "profile_version": 2}, judged.meta)
+          evaluated.meta == {"path": str(folder / "2.json"), "checksum": sum2, "version": 2, "profile_version": 3}, evaluated.meta)
     store.use("rover", 1)
-    check("resolved once in a course's process: a version chosen after it started does not part the referee from its navigator",
+    check("resolved once in a course's process: a version chosen after it started does not part the evaluator from its navigator",
           robots.profile_file() == folder / "2.json" and robots.given_profile() == folder / "2.json")
 
-    # a course's runner hands its navigator the referee's file, never the folder (which the navigator would read again)
+    # a course's runner hands its navigator the evaluator's file, never the folder (which the navigator would read again)
     seen = {}
 
     class Started(Exception):
@@ -171,24 +171,24 @@ try:
         tempfile.tempdir = None
     cmd = seen.get("cmd") or []
     handed = cmd[cmd.index("--profile") + 1] if "--profile" in cmd else None
-    check("must fail: the navigator is handed the file the referee judges by, not the store's folder (version 2, though 1 is "
+    check("must fail: the navigator is handed the file the evaluator evaluates by, not the store's folder (version 2, though 1 is "
           "current now)", handed == str(folder / "2.json"), handed)
     env = seen.get("env") or {}
     check("must fail: the navigator's process does not inherit the installation file (the operator's decision i) nor the host "
           "file, while the runner has the installation's", installation.ENV in os.environ and installation.ENV not in env
           and "ROBOTICS_LAB_HOST" not in env and "PATH" in env, sorted(k for k in env if k.startswith("ROBOTICS")))
     apartment = scenefile.describe(scenefile.REPOSITORY / "apartment" / "scene.json")
-    check("the official run records the referee's profile and the scene file it judges in beside the runner's own fields",
-          {k: v for k, v in (seen.get("run") or {}).items() if k != "build"} == {"kind": "go-to", "judge_profile": judged.meta, "judge_scene": apartment,
-                                       "judge_truth": {"available": True, "reason": None, "unenforced": []}}
+    check("the official run records the evaluator's profile and the scene file it evaluates in beside the runner's own fields",
+          {k: v for k, v in (seen.get("run") or {}).items() if k != "build"} == {"kind": "go-to", "evaluator_profile": evaluated.meta, "evaluator_scene": apartment,
+                                       "evaluator_truth": {"available": True, "reason": None, "unenforced": []}}
           and seen["run"]["build"]["id"].startswith("brain@"), seen.get("run"))
 
     # lab-nav-server runs many goals: it reads the profile again at each goal.start
     goals, calls = [], []
 
     class Watch:
-        def __init__(self, runner, key, guardrails, judge, theirs):
-            goals.append((key, judge.meta, theirs))
+        def __init__(self, runner, key, guardrails, evaluator, theirs):
+            goals.append((key, evaluator.meta, theirs))
 
         def start(self):
             return self
@@ -210,13 +210,13 @@ try:
     runner._merge = lambda route: None
     try:
         runner.call("goal.start", {"kind": "point", "goal": [0, 0]})
-        check("a goal is judged by the version current at its goal.start (version 1, chosen after the server started)",
+        check("a goal is evaluated by the version current at its goal.start (version 1, chosen after the server started)",
               goals[-1][1]["version"] == 1 and goals[-1][1]["checksum"] == sum1 and goals[-1][2] == answer, goals[-1])
         store.use("rover", 2)
         runner.goal = None
         answer.update(checksum=sum2, version=2)
         runner.call("goal.start", {"kind": "point", "goal": [0, 0]})
-        check("the next goal after a version is chosen: the referee reads it again (version 2)", goals[-1][1]["version"] == 2,
+        check("the next goal after a version is chosen: the evaluator reads it again (version 2)", goals[-1][1]["version"] == 2,
               goals[-1])
         runner.goal = None
         answer.update(checksum=sum1, version=1)          # the navigator read another version than the runner did
@@ -226,7 +226,7 @@ try:
             said = "no error"
         except RuntimeError as e:
             said = str(e)
-        check("must fail: a navigator on another version than the referee read is cancelled and said, never judged by other numbers",
+        check("must fail: a navigator on another version than the evaluator read is cancelled and said, never evaluated by other numbers",
               "the profile changed while the goal started" in said and calls == ["goal.start", "goal.cancel"], (said, calls))
     finally:
         navapi.GoalWatch = real_watch
@@ -235,12 +235,12 @@ finally:
     robots._resolved.clear()
     os.environ.pop(installation.ENV, None)
 
-check("judge_truth of a host with no truth says so, naming the host file, with the unenforced listed",
-      remote.judge_truth(types.SimpleNamespace(kind="pollen-duck-sim", truth_port=None, source=Path("host.json")), ["fall"])
+check("evaluator_truth of a host with no truth says so, naming the host file, with the unenforced listed",
+      remote.evaluator_truth(types.SimpleNamespace(kind="pollen-duck-sim", truth_port=None, source=Path("host.json")), ["fall"])
       == {"available": False, "reason": "the host reads no truth (host.json)", "unenforced": ["fall"]}
-      and remote.judge_truth(host) == {"available": True, "reason": None, "unenforced": []})
+      and remote.evaluator_truth(host) == {"available": True, "reason": None, "unenforced": []})
 
-# a registration with a profile and an installation without one: the navigator is handed the registration's profile, the referee reads it
+# a registration with a profile and an installation without one: the navigator is handed the registration's profile, the evaluator reads it
 reg_inst = tmp / "installation-registered.json"
 reg_inst.write_text(json.dumps({"installation": 1, "robots": {"rover": {"registration": str(reg)}}}))
 os.environ[installation.ENV] = str(reg_inst)
@@ -291,11 +291,11 @@ finally:
     robots.get = real_get
     os.environ.pop(installation.ENV, None)
 
-# the truth guard judges with the goal's profile: its footprint and fall height
-big = types.SimpleNamespace(footprint=types.SimpleNamespace(radius_m=0.5), judge=types.SimpleNamespace(fall_z_m=0.3))
+# the truth guard evaluates with the goal's profile: its footprint and fall height
+big = types.SimpleNamespace(footprint=types.SimpleNamespace(radius_m=0.5), evaluator=types.SimpleNamespace(fall_z_m=0.3))
 wall = [{"name": "wall", "type": "box", "pos": [1.0, 0.0, 0.0], "size": [0.1, 1.0, 0.5], "yaw": 0.0}]
 rails = [{"name": "contact"}, {"name": "fall"}]
-check("the truth guard's contact is the judged profile's footprint (0.5 m: 0.4 m from a wall is contact)",
+check("the truth guard's contact is the evaluated profile's footprint (0.5 m: 0.4 m from a wall is contact)",
       (TruthGuard(rails, (wall, []), profile=big).check((0.5, 0.0, 0.0), 1.0) or ("",))[0] == "contact")
 check("and its fall height (0.3 m: a trunk at 0.2 m fell)", (TruthGuard(rails, ([], []), profile=big).check((0, 0, 0), 0.2) or ("",))[0] == "fall")
 

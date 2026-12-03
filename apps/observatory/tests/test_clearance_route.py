@@ -72,28 +72,28 @@ with tempfile.TemporaryDirectory() as tmp:
             rec.add(*r)
         return rec.close()
 
-    judged = {"judge_scene": scenefile.describe(path)}
+    evaluated = {"evaluator_scene": scenefile.describe(path)}
     alert = (1.4, "event", {"kind": "anomaly", "text": "anomaly proximity_alert (minor): 0.130 m from wall", "notable": True, "t_src": 1.4, "raw": ALERT})
-    made("duck/ch-syn/alerted", HEAD + WALK + [alert, (1.5, "end", {"verdict": "reached"})], **judged)
-    made("duck/ch-syn/clear", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged)
-    made("duck/ch-syn/untruthed", HEAD + [tick(1.0, 0.0, truth=None), (1.5, "end", {"verdict": "reached"})], **judged)
+    made("duck/ch-syn/alerted", HEAD + WALK + [alert, (1.5, "end", {"verdict": "reached"})], **evaluated)
+    made("duck/ch-syn/clear", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated)
+    made("duck/ch-syn/untruthed", HEAD + [tick(1.0, 0.0, truth=None), (1.5, "end", {"verdict": "reached"})], **evaluated)
     made("duck/ch-syn/unrecorded", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})])
-    made("duck/room/noscene", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], judge_scene={"id": "room", "path": "x", "checksum": "sha256:0"})
-    made("duck/ch-syn/ticks-later", HEAD + [(1.5, "end", {"verdict": "reached"})], **judged)
-    by = Path(tmp) / "judged-by.json"
+    made("duck/room/noscene", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], evaluator_scene={"id": "room", "path": "x", "checksum": "sha256:0"})
+    made("duck/ch-syn/ticks-later", HEAD + [(1.5, "end", {"verdict": "reached"})], **evaluated)
+    by = Path(tmp) / "evaluated-by.json"
     own = json.loads((Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json").read_text())
     by.write_text(json.dumps({**own, "footprint": {**own["footprint"], "alert_m": 0.21}}))
-    made("duck/ch-syn/judged-by", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged, judge_profile=profilestore.describe(by))
-    made("duck/ch-syn/judged-stale", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
-         judge_profile={**profilestore.describe(by), "checksum": "sha256:0"})
+    made("duck/ch-syn/evaluated-by", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated, evaluator_profile=profilestore.describe(by))
+    made("duck/ch-syn/evaluated-stale", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated,
+         evaluator_profile={**profilestore.describe(by), "checksum": "sha256:0"})
     broken = Path(tmp) / "broken.json"
     broken.write_text(json.dumps({**own, "guardrails": ["max_speed"]}))   # an object, but not a valid profile
-    made("duck/ch-syn/judged-broken", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
-         judge_profile={**profilestore.describe(by), "path": str(broken)})
-    made("duck/ch-syn/judged-gone", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
-         judge_profile={**profilestore.describe(by), "path": str(Path(tmp) / "gone.json")})
-    made("duck/ch-syn/judged-dir", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **judged,
-         judge_profile={**profilestore.describe(by), "path": tmp})
+    made("duck/ch-syn/evaluated-broken", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated,
+         evaluator_profile={**profilestore.describe(by), "path": str(broken)})
+    made("duck/ch-syn/evaluated-gone", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated,
+         evaluator_profile={**profilestore.describe(by), "path": str(Path(tmp) / "gone.json")})
+    made("duck/ch-syn/evaluated-dir", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated,
+         evaluator_profile={**profilestore.describe(by), "path": tmp})
     cat = catalog(data)
     httpd, base = serve(cat, follow=False)
     api = lambda p, **kw: get(base, "/api/v1" + p, **kw)  # noqa: E731
@@ -107,15 +107,15 @@ with tempfile.TemporaryDirectory() as tmp:
     code, r2, _ = api("/runs/duck/ch-syn/clear/clearance")
     check("a run with no alert event reads the robot's profile file for the ring (0.13 today) and says it is the file as it is now",
           code == 200 and r2["alert_m"] == 0.13 and "profile.json, as it is now" in r2["source"]["alert_m"], r2)
-    code, rj, _ = api("/runs/duck/ch-syn/judged-by/clearance")
-    check("a run with no alert event but a judge_profile whose file still has its checksum reads the ring from that profile, said so",
-          code == 200 and rj["alert_m"] == 0.21 and "judge_profile" in rj["source"]["alert_m"] and str(by) in rj["source"]["alert_m"], rj)
-    code, rs, _ = api("/runs/duck/ch-syn/judged-stale/clearance")
-    check("must fail: a judge_profile whose file changed since the run is not read: the file as it is now, said so",
+    code, rj, _ = api("/runs/duck/ch-syn/evaluated-by/clearance")
+    check("a run with no alert event but an evaluator_profile whose file still has its checksum reads the ring from that profile, said so",
+          code == 200 and rj["alert_m"] == 0.21 and "evaluator_profile" in rj["source"]["alert_m"] and str(by) in rj["source"]["alert_m"], rj)
+    code, rs, _ = api("/runs/duck/ch-syn/evaluated-stale/clearance")
+    check("must fail: an evaluator_profile whose file changed since the run is not read: the file as it is now, said so",
           code == 200 and rs["alert_m"] == 0.13 and "as it is now" in rs["source"]["alert_m"], rs)
-    for name in ("judged-broken", "judged-gone", "judged-dir"):
+    for name in ("evaluated-broken", "evaluated-gone", "evaluated-dir"):
         code, rb, _ = api(f"/runs/duck/ch-syn/{name}/clearance")
-        check(f"must fail: a judge_profile path that is not a valid profile file ({name}) is not read: 200, the file as it is now",
+        check(f"must fail: an evaluator_profile path that is not a valid profile file ({name}) is not read: 200, the file as it is now",
               code == 200 and rb["alert_m"] == 0.13 and "as it is now" in rb["source"]["alert_m"], (code, rb))
     code, r3, _ = api("/runs/duck/ch-syn/untruthed/clearance")
     check("must fail: a run with no truth is not available, and says so", code == 200 and r3 == {"available": False, "why": "no truth"}, r3)

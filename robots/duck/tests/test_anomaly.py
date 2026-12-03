@@ -242,7 +242,7 @@ check("... and the `fix` event's decision says it is held until the landmarks ag
 fix_at(nav, 4, 1.0, 3.4)
 check("a fix after it, the credit spent: held with the closure still pending; the duck's fixes go on", nav.loc.last_fix["status"] == "held"
       and nav.loc.closure_pending() and len(anomalies(nav, "fix_jump_held")) == 2, nav.loc.last_fix)
-check("no sighting yet: nothing to judge by, still held", look_at_fridge(nav, 1) == [False] and nav.loc.closure_pending())
+check("no sighting yet: nothing to evaluate by, still held", look_at_fridge(nav, 1) == [False] and nav.loc.closure_pending())
 taken = look_at_fridge(nav, 4, t0=20.0)
 checks = [x for x in rows(nav) if x.get("event") == "closure_check"]
 check("a fridge sighted where the closure puts it (4 looks, min_n): the closure is taken, the belief moves with it",
@@ -264,7 +264,7 @@ fix_at(nav, 6, 1.0, 2.55)
 check("... and mapd back at the belief's frame ends it, with nothing taken", not nav.loc.closure_pending() and nav.loc.last_fix["status"] == "taken")
 nav = closed_navigator((2.0, 3.4))
 nav.frames_on = False
-check("without the frames (--no-frames) there is no closure to judge", look_at_fridge(nav, 4) == [False] * 4)
+check("without the frames (--no-frames) there is no closure to evaluate", look_at_fridge(nav, 4) == [False] * 4)
 
 # ---- frames_parted: the existing event's moments ------------------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 # robotics-lab
 
 A simulator-first lab for robot autonomy. Any robot sits behind one interface; **Mission Control**
-runs its missions, the **Observatory** records and replays every run, a challenge course judges its
+runs its missions, the **Observatory** records and replays every run, a challenge course evaluates its
 navigation on frozen scenarios against the simulator's truth, and learned controllers are trained
 and evaluated against the rules they would replace. The real robot comes last, after the simulator.
 
@@ -21,7 +21,7 @@ Docs site: **<https://chipi.github.io/robotics-lab/>**
   [RFC-0008](docs/rfc/RFC-0008-challenge-course.md)) scores a navigator by the simulator's truth,
   one difficulty at a time, and frozen scenario sets compare one navigator with another.
 - **Learn:** learned local controllers, trained on a GPU box in the public
-  [chipi/microduck-nav](https://github.com/chipi/microduck-nav) and judged against the rules on
+  [chipi/microduck-nav](https://github.com/chipi/microduck-nav) and evaluated against the rules on
   those sets ([the guide](docs/training/index.md)).
 - **Robots:** each fills the same six layers (sensing, localisation and mapping, planning and
   behaviour, local control, safety, locomotion) with its own plugins, named in its profile
@@ -73,7 +73,7 @@ are not part of CI.
 ## How it fits together
 
 **The rule:** the navigator sees only what a real robot would give it (its sensors, its motors, its
-map). The simulator's truth (where the robot really is) is the runner's alone: for judging, for the
+map). The simulator's truth (where the robot really is) is the runner's alone: for evaluating, for the
 safety guardrails, for the recording. Every path keeps it so: a challenge, an exploration, a goal
 from Mission Control (RFC-0021 step 6, checked while each run goes).
 
@@ -81,7 +81,7 @@ from Mission Control (RFC-0021 step 6, checked while each run goes).
 flowchart LR
   OP(("Operator")) --> MC["Mission Control<br/>robots, sites, goals, STOP"]
   OP --> OBS["Observatory<br/>every run, live and replay"]
-  MC -- "goals" --> RUN["Runner<br/>judge, truth guardrails,<br/>official run"]
+  MC -- "goals" --> RUN["Runner<br/>evaluator, truth guardrails,<br/>official run"]
   RUN -- "goals, cancel" --> NAV["Navigator<br/>(payload process)"]
   PROFILE["Robot profile<br/>layers and plugins"] --> NAV
   NAV -- "move" --> GATE["Gate<br/>one driver"] --> SIM
@@ -118,7 +118,7 @@ Three kinds of folder (RFC-0018). Every project is its own uv project with its o
 | [apps/mission-control/](apps/mission-control/) | Mission Control (RFC-0014): robots, goals, sites and areas behind one API; adapters for a fake robot, the simulated duck (behind `lab-gate` and `lab-nav-server`) and the NXT (`make test-control`, `make control-run`, `make sim-duck`; [CONTRACT.md](apps/mission-control/CONTRACT.md)) |
 | [apps/nxt-web/](apps/nxt-web/) | LEGO Mindstorms NXT 2.0 driven from our own Python code: web UI, NXC programs |
 | [libs/simhost/](libs/simhost/) | The simulator host (RFC-0021): the host file (`simhost init`, `show`, `reset`, `down`), the reset, the truth sampler; standard library only. A machine is set up for it by `scripts/host-setup` and checked by `scripts/host-check` |
-| [libs/runner/](libs/runner/) | The runner (RFC-0021, RFC-0022), `labrunner`: starts a robot's navigator as a payload, judges it by the truth, writes the official run; the course and its judge, the scores, the simulated camera, the gate proxy; `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server`, `lab-gate`, `lab-scenarios` (scenario sets for the eval repository: `export`, and `mine`, which turns failed runs into scenarios) (`--robot duck`; the old `duck-*` names work for one release) |
+| [libs/runner/](libs/runner/) | The runner (RFC-0021, RFC-0022), `labrunner`: starts a robot's navigator as a payload, evaluates it by the truth, writes the official run; the course and its evaluator, the scores, the simulated camera, the gate proxy; `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server`, `lab-gate`, `lab-scenarios` (scenario sets for the eval repository: `export`, and `mine`, which turns failed runs into scenarios) (`--robot duck`; the old `duck-*` names work for one release) |
 | [libs/runfile/](libs/runfile/) | The run format: schemas, writer and reader, keys, the truth copy, the importers of a robot's log, the catalog |
 | [libs/gate/](libs/gate/) | The robot gate (RFC-0017), `robotgate`: one driver per robot |
 | [libs/missions/](libs/missions/) | Mission planning (RFC-0030), `missions`: the goal schemas, the guardrail vocabulary and its merge, the planner; data in, data out, no robot; standard library only |

@@ -139,18 +139,18 @@ with tempfile.TemporaryDirectory() as tmp:
     args = argparse.Namespace(data=str(data), layout=None)
     rec = {"id": "ch-syn", "path": str(path), "checksum": scenefile.checksum(scene)}
 
-    paths, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": rec}))
+    paths, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "evaluator_scene": rec}))
     check("a challenge run reads its own scene file as the truth, when the checksum is the run's", paths == [str(path)] and why is None
           and A.Truth.from_layouts(layouts).clearance(0.0, 0.0)[1] == "wall", (paths, why))
-    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": {**rec, "checksum": "sha256:0"}}))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "evaluator_scene": {**rec, "checksum": "sha256:0"}}))
     check("must fail: a scene file changed since the run is not used, and said", not layouts and "changed" in why, why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn"}))
     check("must fail: a run that recorded no checksum is not matched to the file", not layouts and "not known" in why, why)
     path.write_text(json.dumps({**scene, "kind": "room"}))
-    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "judge_scene": rec}))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "evaluator_scene": rec}))
     check("must fail: a scene that is not one the runner built is never the truth (name the simulator's layout)",
           not layouts and "not one the runner built" in why, why)
-    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "../ch-syn", "judge_scene": rec}))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "../ch-syn", "evaluator_scene": rec}))
     check("must fail: a scene id that leaves the scenes folder", not layouts and why, why)
     lay = data / "layout.json"
     lay.write_text(json.dumps(WALL))

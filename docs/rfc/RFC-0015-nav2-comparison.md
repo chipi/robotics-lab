@@ -26,7 +26,7 @@ Goals:
 - Nav2 (and, for one run each, `slam_toolbox`), with frontier exploring (`explore_lite`), driving
   the simulated duck through a bridge.
 - The same tests for both brains: challenges 1-11 (ten seeds each) and exploring batches from the
-  dock, scored by the same judge and scoreboard.
+  dock, scored by the same evaluator and scoreboard.
 - What each does better and why, kept in PRIOR-ART.md.
 
 **Success:** per PRIOR-ART row, an adopt-or-keep decision with a number behind it — ray-trace
@@ -106,7 +106,7 @@ second; (b) a pivot creeps forward: vx −0.06 replaces vx while pivoting.
 
 Adapted, and only these: the footprint (`robot_radius` 0.12, our lethal radius: it already holds
 the error budget; 0.083 would plan 4 cm closer and the contacts would compare radii, not stacks; the
-judge's contact radius stays 0.083, the duck's true size, for both brains, so 0.12 is each brain's
+evaluator's contact radius stays 0.083, the duck's true size, for both brains, so 0.12 is each brain's
 same planning allowance for localization and following error, RFC-0008 §4);
 speed limits (0.3 m/s, 1.0 rad/s); lookahead (`lookahead_time` 1.5 s, 0.15-0.45 m) and
 `regulated_linear_scaling_min_radius` 0.3; `rotate_to_heading_angular_vel` 1.0 and
@@ -155,7 +155,7 @@ A stairwell keep-out mask comes from the scene, so it is a truth control, not a 
 challenges 8, 9 and 12 it also makes "refused" trivial (the goal is in the mask). Without the
 `drop_layer`, Nav2 walks into the stairwell: measured once, reported.
 
-**Scoring.** The judge and the scoreboard unchanged. Nav2's outcomes mapped: SUCCEEDED → reached;
+**Scoring.** The evaluator and the scoreboard unchanged. Nav2's outcomes mapped: SUCCEEDED → reached;
 planner failures (no valid path, goal or start occupied) → refused, the code as the reason;
 controller failure after the recoveries → stalled; the challenge's time limit → timeout. Exploring:
 explore_lite's "exploration stopped, no frontiers" → `no_frontier_left`; the truth guard →
@@ -235,7 +235,7 @@ challenge set of 11 × 10 is about 3.5-4 h per row.
   origin, `clearable_layers` so recoveries never clear drops, the collision monitor's height band in
   `base_link`, the floor-band cloud as a clearing source to try against the scan, the scan's level
   frame, row B surveying between goals only and running on exploring only, the reason for 0.12
-  against the judge's 0.083, the ceiling controls' code, exploring outcomes for Nav2, the kick
+  against the evaluator's 0.083, the ceiling controls' code, exploring outcomes for Nav2, the kick
   outside the trained band, 50 Hz state. Its unsure points (the clearing height filter,
   `clearable_layers`, the monitor's band, slam_toolbox with 8 beams, explore_lite's units) are read
   in the Jazzy sources during the spike.

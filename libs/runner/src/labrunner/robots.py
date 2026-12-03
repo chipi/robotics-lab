@@ -78,7 +78,7 @@ def gate_socket(host, name: str | None = None) -> Path:
 
 
 def variant(host, name: str | None = None) -> str:
-    """The profile variant this machine runs the robot in, for its navigator and its referee alike: the installation's
+    """The profile variant this machine runs the robot in, for its navigator and its evaluator alike: the installation's
     `robots.<name>.variant`, else `sim` on a host with a truth and `real`, the base profile, on one with none."""
     return registry.variant(get(name).NAME, "sim" if simhost.has_truth(host) else "real")
 
@@ -92,20 +92,20 @@ def _resolve(name: str | None) -> tuple:
 
 
 def profile_file(name: str | None = None) -> Path:
-    """The one profile file this process judges the robot by and hands its navigator (phase 5 step 1, the operator's decision e):
+    """The one profile file this process evaluates the robot by and hands its navigator (phase 5 step 1, the operator's decision e):
     the installation's (a store folder's current version) else the robot's own, resolved at the first call and the same after,
-    so a course's referee and its navigator read one version. lab-nav-server, which runs many goals, reads it again per goal."""
+    so a course's evaluator and its navigator read one version. lab-nav-server, which runs many goals, reads it again per goal."""
     return _resolve(name)[1]
 
 
 def given_profile(name: str | None = None) -> Path:
     """The file to hand the robot's navigator as --profile: profile_file, the installation's or the registration's, so the navigator
-    never reads a default of its own that may part from the referee's."""
+    never reads a default of its own that may part from the evaluator's."""
     return _resolve(name)[1]
 
 
 def read_profile(path, variant: str | None = "sim"):
-    """A profile file in one environment, with `meta` {path, checksum, version}: what a run records the referee judged by."""
+    """A profile file in one environment, with `meta` {path, checksum, version}: what a run records the evaluator evaluated by."""
     p = load_profile(path, variant or "real")
     p.meta = describe(path)
     return p

@@ -24,7 +24,7 @@ HZ = 20.0
 # Below this real-time factor a run's timing, timeouts and the 0.1 s truth pairing are not what they say: the run is the anomaly
 # `rtf_low` and has no verdict (RFC-0025 question 7). 0.95 is a guess; every run so far read 0.999 to 1.001.
 RTF_LOW = 0.95
-RTF_MIN_WALL_S = 5.0     # the factor is a ratio over the run so far: not judged before this much wall time (the first samples are noise)
+RTF_MIN_WALL_S = 5.0     # the factor is a ratio over the run so far: not evaluated before this much wall time (the first samples are noise)
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ class Body:
         return json.loads(line)
 
     def pose(self) -> tuple:
-        """(x, y, yaw) now; `height` and `quat` kept beside it (what a judge, a probe or a test reads)."""
+        """(x, y, yaw) now; `height` and `quat` kept beside it (what an evaluator, a probe or a test reads)."""
         pose, self.height, self.quat, _ = self.read()
         return pose
 
@@ -106,7 +106,7 @@ class Sampler:
         self._body = None
 
     def probe(self) -> "Sampler":
-        """Connect and ask whether the body server has the touches op (`touching`), which the run's contact source and judge depend on, without
+        """Connect and ask whether the body server has the touches op (`touching`), which the run's contact source and evaluator depend on, without
         sampling: a run builds them between probe and start, so `on_sample` is set before the first sample and none is missed."""
         from simhost.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
         if self._body is None:
@@ -142,7 +142,7 @@ class Sampler:
             nxt += self.period
             try:
                 self.sample()
-            except Exception as e:      # noqa: BLE001 - said once, and the sampler stops: a judge with no truth must know
+            except Exception as e:      # noqa: BLE001 - said once, and the sampler stops: an evaluator with no truth must know
                 self.error = f"{type(e).__name__}: {e}"
                 return
             self._stop.wait(max(0.0, nxt - time.monotonic()))

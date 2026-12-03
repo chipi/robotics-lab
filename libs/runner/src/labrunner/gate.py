@@ -437,7 +437,7 @@ def main() -> None:
     ap.add_argument("--lease-s", type=float, default=LEASE_SECONDS, help="the lease: 10 to 30 s (RFC-0017 §3.3)")
     ap.add_argument("--own-source", action="append", default=[], help="the name robotd shows as move.source for this gate's own connection "
                     "(repeat for several); added to the gate's own name (--client-name). With a robotd below protocol 60 that refuses the name and none given, "
-                    "move.source is not judged and the watch says so once")
+                    "move.source is not evaluated and the watch says so once")
     ap.add_argument("--client-name", default=CLIENT_NAME, help="the name the gate gives robotd in its hello (protocol v60): robotd shows it as "
                     "move.source, and the gate trusts it as its own (default: %(default)s)")
     from labrunner import robots

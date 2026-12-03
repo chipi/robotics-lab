@@ -12,7 +12,7 @@ check("Mission Control's goal kinds are the contract's", goals.KINDS == navcontr
       (goals.KINDS, navcontract.GOAL_KINDS))
 check("Mission Control's guardrail names are the contract's", guardrails.NAMES == navcontract.GUARDRAILS,
       (guardrails.NAMES, navcontract.GUARDRAILS))
-check("every guardrail judged by the truth is a contract guardrail", set(navcontract.TRUTH_GUARDRAILS) <= set(navcontract.GUARDRAILS),
+check("every guardrail evaluated by the truth is a contract guardrail", set(navcontract.TRUTH_GUARDRAILS) <= set(navcontract.GUARDRAILS),
       navcontract.TRUTH_GUARDRAILS)
 check("every alias names a contract guardrail", set(guardrails.ALIASES.values()) <= set(navcontract.GUARDRAILS), guardrails.ALIASES)
 finish("VOCABULARY")

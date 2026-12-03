@@ -301,9 +301,9 @@ with tempfile.TemporaryDirectory() as tmp:
         rows = page.evaluate("[...document.querySelectorAll('#inspBody .dec')].map((r) => ({t: +r.dataset.t, rule: r.querySelector('.dr').textContent, cls: r.className, txt: r.textContent}))")
         check("the Decided tab lists the events with their rule, then the verdict, with their times",
               [(r["rule"], round(r["t"], 2)) for r in rows] == [("tight_pivot", 1.55), ("refused", 2.35), ("invariant", 2.65), ("verdict", 3.9)], rows)
-        check("a decision shows its reason and the values it compared; the judge's rows are marked",
+        check("a decision shows its reason and the values it compared; the evaluator's rows are marked",
               "no clear floor for an arc" in rows[0]["txt"] and "room_m 0.156" in rows[0]["txt"] and "min_room_m 0.11" in rows[0]["txt"]
-              and "judge" in rows[2]["cls"] and "judge" in rows[3]["cls"], rows[0])
+              and "evaluator" in rows[2]["cls"] and "evaluator" in rows[3]["cls"], rows[0])
         now = lambda: page.evaluate("[...document.querySelectorAll('#inspBody .dec')].filter((r) => r.classList.contains('now')).map((r) => +r.dataset.t)")  # noqa: E731
         check("the one at or before the playhead is marked", now() == [1.55] and page.evaluate("window.miniview.state().decided") == {"n": 3, "now": 1.55}, now())
         page.click("#inspBody .dec:nth-child(3)")

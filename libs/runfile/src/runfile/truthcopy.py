@@ -43,7 +43,7 @@ class TruthLog:
             raise ValueError(f"truth sample at {wall_ns} before the last one at {self.ns[-1]}")
         s = {"wall_ns": int(wall_ns), "pose": [round(v, 4) for v in pose[:3]],
              "z": None if z is None else round(z, 4), "quat": None if quat is None else [round(v, 6) for v in quat]}
-        if t is not None:               # seconds since the runner's sampler started: the clock the judge and the contact source time by
+        if t is not None:               # seconds since the runner's sampler started: the clock the evaluator and the contact source time by
             s["t"] = round(t, 3)
         if sim_time is not None:        # the simulator's own time beside the wall clock's (ADR-0020 decision 3)
             s["sim_time"] = round(sim_time, 4)
@@ -202,7 +202,7 @@ class TruthCopy:
         self.rec.add(max(t, self.rec.last_t), kind, payload)
 
     def run_time(self, sampler_t: float) -> float | None:
-        """The run's time of a moment on the sampler's clock (a truth sample's `t`, which the judge and the contact source time by): the
+        """The run's time of a moment on the sampler's clock (a truth sample's `t`, which the evaluator and the contact source time by): the
         two clocks start apart, by about 0.1 s in the records, and run at one rate. None before a tick has been paired with a timed sample."""
         return None if self.sampler_to_run is None else sampler_t + self.sampler_to_run
 

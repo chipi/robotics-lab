@@ -188,12 +188,12 @@ FLOOR_CELL_M = 0.05
 # Drop rings by what is known of the drop (docs/wip/SIDE-DROPS.md; the advisor's split, the operator's choice 2026-11-17).
 # Each is the turn gate of its kind plus the following's (~3 cm) and the belief's (~2.5 cm) error, so the duck can turn
 # on the spot wherever the planner may put it; each gate less the pivot's drift (max 7.9 cm over 87 pivots on 2026-11-17,
-# sim/probes/turn_drift.py) keeps the judge's 0.15 m and the belief. A cliff stop's rough points: error_budget.drop_lethal_m (0.35)
+# sim/probes/turn_drift.py) keeps the evaluator's 0.15 m and the belief. A cliff stop's rough points: error_budget.drop_lethal_m (0.35)
 # and pivot.drop_clear_m (0.30). A drop edge a glance measured: pivot.edge_clear_m 0.26 and edge_lethal_m 0.32 round it. The glance's
 # error over the 355 glances of challenges 8-11 (2026-11-19, sim/probes/glance_edge_error.py; KNOWN-ISSUES K27): on the short side
 # the worst rim point is -36.5 cm, 54 of 355 over 18 cm; on the past side, a glance's least-past rim point (the one that bounds the
 # real edge) is +8.8 cm at worst, 11 of 355 glances with every rim point past the edge, 1 over 3 cm. The worst glance leaves
-# 0.26 - 0.088 (the glance) - 0.079 (a pivot's drift) - 0.025 (the belief) = 0.068 m to the real edge, under the judge's 0.15 m; the
+# 0.26 - 0.088 (the glance) - 0.079 (a pivot's drift) - 0.025 (the belief) = 0.068 m to the real edge, under the evaluator's 0.15 m; the
 # older statement (-18/+3 cm, 54 glances) was a measurement not in the repo and is not in the gate's sums (0.26 + 0.03 + 0.025 = 0.315).
 # The gate stays 0.26 (the operator, 2026-11-20, on KNOWN-ISSUES K27's measurement: 0.35 with ring 0.41 refused a turn challenge
 # 10 seed 2 passed, and moved no closest approach, which came walking past unmeasured floor: K42). The 0.26 and 0.32 also keep a path held at the edge out of the cliff
@@ -203,7 +203,7 @@ FLOOR_CELL_M = 0.05
 # 1); one within error_budget.confirm_m (0.9) triggers that glance, and a false one that closes the way is looked at, not refused for.
 # The suspect rings are the edge's (edge_lethal_m, edge_inflate_m).
 # a goal inside a drop's ring is held off at the nearest place out of it this near (error_budget.hold_off_m 0.20); farther, it is
-# across the drop (challenges 8 and 9: refused). Under the judge's reached_m 0.25 with room for the following.
+# across the drop (challenges 8 and 9: refused). Under the evaluator's reached_m 0.25 with room for the following.
 # hold_detour 1.25: and only on this side of the drop: the way there no longer than this times the straight line, + 0.3 m
 # glanced_m 0.4: a suspicion this near one already looked at is not looked at again
 # A suspicion this near a measured edge (absorb_m 0.15) is that drop going on, confirmed without a look (challenge 10 seed 1
@@ -1102,7 +1102,7 @@ class Navigator:
                    if math.hypot(dx, dy) * FLOOR_CELL_M <= radius_m)
 
     def _arc_clear(self, costs: CostGrid, pose: tuple, turn: float) -> bool:
-        """Clear floor for a slow turn while walking (the locomotion plugin judges it against the sensor and the hazard memory)."""
+        """Clear floor for a slow turn while walking (the locomotion plugin evaluates it against the sensor and the hazard memory)."""
         return self.locomotion.arc_clear(costs, pose, turn, self.range.nearest_mm(), self.drops, self.edges, self.suspects.points())
 
     def _record_world(self) -> None:

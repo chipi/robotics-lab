@@ -230,7 +230,7 @@ payload = write(data / "payload", "p", without_truth(rows), False)
 key = keys.make_key("duck", "room", "official")
 copy = TruthCopy(payload, keys.run_dir(data / "official", key), key, truth_log(rows).nearest)
 copy.pump()
-copy.add(0.0, "event", {"kind": "judged", "text": "PASS", "notable": True})
+copy.add(0.0, "event", {"kind": "evaluated", "text": "PASS", "notable": True})
 copy.finish("passed")
 recs = comparable(keys.run_dir(data / "official", key))
 check("the runner's event is written at the run's last time, not back in time",

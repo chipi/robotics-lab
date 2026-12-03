@@ -66,7 +66,7 @@ A contact source has `by` (its name: `simulator`, `mujoco`, `circle`), `step_s` 
 resolution: 0.005 for the touches op, the sample period for a check of recorded poses), `poll`
 (per truth sample) and `finish` (per run, with the run's folder). **Amended when built (step 3,
 2026-12-02):** there is no `finish`. Its only work would be running MuJoCo's checker and reading
-its answer, which is judging, so the runner does it (`labrunner.contact.by_source`) with the
+its answer, which is evaluating, so the runner does it (`labrunner.contact.by_source`) with the
 command the source carries. The source is `simhost.contactsource.Source`; `step_s` 0.005 is the
 body server's `TIMESTEP` (`body_server.py:66` in Pollen's checkout).
 
@@ -82,7 +82,7 @@ Rules:
    `getattr` with a variable name, `vars(host)`, `attrgetter`, `asdict`, an `as_json` kept as a
    bound method, or reading the host file's JSON directly, and it does not scan `scripts/`.
 2. **A contact source says what it is.** `result.json`'s `contact` records `by` (it does today)
-   and adds `step_s`. A run judged by a coarser source says so (ADR-0029). A kind with no source
+   and adds `step_s`. A run evaluated by a coarser source says so (ADR-0029). A kind with no source
    gives no verdict, as a duck host with neither source does today.
 3. **The camera reads the pose from `truth(host)`,** not from the duck's body server.
 4. **A test-only third kind** exercises the contract in the runner's tests. It is neither the
@@ -129,7 +129,7 @@ Each step comes with its tests first, on branch `seams`.
    change the Observatory's scene format; it waits until a kind must build a world from a stored
    scene (Gazebo on the apartment).
 2. Must a kind give a physics-step contact source before its runs count toward a milestone?
-   Recommended: yes. Runs judged by a coarser source are recorded and reported apart.
+   Recommended: yes. Runs evaluated by a coarser source are recorded and reported apart.
 3. Who places the robot at the scene's start: the world file or a call after the reset?
    **Traced 2026-12-02:** the duck's body server always starts the duck at the origin facing +x
    and takes no position (`simulator.py:4`), so the lab moves the world instead: every challenge
@@ -139,7 +139,7 @@ Each step comes with its tests first, on branch `seams`.
    body server) is given a scene re-framed so the start is its origin, as the challenges are; a
    kind that can (nxt-web's `--start`) takes the start. **Corrected 2026-12-02:** this answer first
    said the NXT's `start` leaves its host file. Step 2 showed it cannot: the apartment is one
-   frame shared by its judge, Mission Control and the Observatory, so re-drawing it around the
+   frame shared by its evaluator, Mission Control and the Observatory, so re-drawing it around the
    NXT's start moves every room and hazard, and a `start` in `scene.json` is a format change. The
    NXT's `start` stays in its host file until a scene carries one.
 4. Gazebo's reset and clock. Its `reset all` sets simulation time to zero, and the sampler's
@@ -148,7 +148,7 @@ Each step comes with its tests first, on branch `seams`.
 
 ## 7. Consequences
 
-- The runner, the camera and the judge stop naming MuJoCo; a third kind adds a `KINDS` entry
+- The runner, the camera and the evaluator stop naming MuJoCo; a third kind adds a `KINDS` entry
   and no runner edit.
 - `result.json`'s `contact` gains `step_s`; the run format stays 2 (an added field).
 - 22 call sites change in step 1, across three projects. The baseline's code does not change

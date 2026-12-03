@@ -35,10 +35,14 @@ version. Every other format has only ever had one.
 5. **A database converts itself when it opens** (Mission Control's `store.py`, `PRAGMA
    user_version`). That is the same rule: after opening, one version exists.
 
-For the profile, today: version 2 is the only version read. The one version-1 file in the
+For the profile, today: version 2 was the only version read. The one version-1 file in the
 repository (`robots/nxt-shooterbot/profile.json`) and the test fixtures were converted (none had an
 error budget, so the number alone changed); the profile store on this machine was empty.
 `upgrade`, `MIGRATIONS` and the version-1 tests are removed.
+
+Version 3 (2026-12-03) renamed the `judge` block to `evaluator`, by the same rule: the two
+profiles in the repository and the test fixtures were converted in that change, and the profile
+store on this machine was empty again.
 
 ## Consequences
 

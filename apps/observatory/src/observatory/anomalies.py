@@ -27,7 +27,7 @@ SEVERITIES = ("info", "minor", "major", "critical")
 # the rules' numbers, each from the runs it was read from (PHASE3-PREP B2); `cfg` overrides them per call
 DEFAULTS = {
     "near_miss_m": 0.090,          # truth clearance under this without contact (quiet on b9 r2, b10b r1/r3, b11 r1)
-    "robot_radius_m": 0.083,       # clearance under this is a contact (the judge's FOOTPRINT_M), a run's robot record wins
+    "robot_radius_m": 0.083,       # clearance under this is a contact (the evaluator's FOOTPRINT_M), a run's robot record wins
     "overhead_m": 0.30,            # an obstacle whose underside is higher than this passes over the duck's head
     "mapd_ceiling_m": 0.40,        # mapd's own ceiling: a return higher than this is overhead
     "dither_window_s": 3.0, "dither_net_m": 0.12, "walking_vx": 0.1,
@@ -91,7 +91,7 @@ class Truth:
 
     def __init__(self, layouts: list, overhead_m: float = DEFAULTS["overhead_m"], ceiling_m: float = DEFAULTS["mapd_ceiling_m"]):
         self.geoms = [g for lay in layouts for g in lay["geoms"]]
-        # what the duck can walk into (the judge's rule): not the floors, not the stairs' treads, markers included
+        # what the duck can walk into (the evaluator's rule): not the floors, not the stairs' treads, markers included
         self.obstacles = [g for g in self.geoms if self._solid(g) and underside(g) <= overhead_m]
         # what a depth return can really come from, for a map to be compared with: also the stairs' risers, up to mapd's ceiling
         self.outline = [g for g in self.geoms if self._solid(g, stairs=True) and underside(g) <= ceiling_m]
@@ -262,7 +262,7 @@ class Run:
 
 def scene_layout(data, run: dict) -> tuple:
     """(paths, layouts, why) of the truth a run reads from its own scene: for a scene the runner built (kind `challenge`) whose file in the
-    data folder is the one the run recorded (`judge_scene`), its boxes as a layout, what the simulator ran. `why` says why a scene file
+    data folder is the one the run recorded (`evaluator_scene`), its boxes as a layout, what the simulator ran. `why` says why a scene file
     was not used. `run` is the run's record."""
     sid = str(run.get("scene") or "")
     if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
@@ -274,7 +274,7 @@ def scene_layout(data, run: dict) -> tuple:
         return [], [], f"no scene file {path}"
     if raw.get("kind") != "challenge":
         return [], [], f"{path} is a {raw.get('kind')!r} scene, not one the runner built: name the simulator's layout"
-    changed = scenefile.changed_since(run.get("judge_scene"), path)
+    changed = scenefile.changed_since(run.get("evaluator_scene"), path)
     if changed is not False:
         return [], [], f"{path} " + ("has changed since the run" if changed else "is not known to be the run's (it recorded no checksum)")
     return [str(path)], [scenefile.layout_from_boxes(raw)], None
@@ -309,7 +309,7 @@ def _episodes(flags: list, times: list, gap_s: float) -> list:
 
 def near_miss(det, run: Run, truth, cfg: dict) -> list:
     """Truth clearance (the trunk centre's distance to the nearest obstacle's footprint) under near_miss_m. The duck's radius
-    is the contact line: an episode that goes under it has a contact, which is the judge's outcome and is linked, not
+    is the contact line: an episode that goes under it has a contact, which is the evaluator's outcome and is linked, not
     reported again."""
     thr, radius = cfg["near_miss_m"], run.radius
     clear = []
@@ -658,7 +658,7 @@ DETECTORS = {d.id: d for d in (
 # The kinds the navigator tags (the format's vocabulary, RFC-0019 section 3.1; no robot code is imported): `--detector` takes them too.
 # guardrail_broken is recorded by the navigator for the harness (the runner's truth guard, `goal.break`): source "harness"; so is
 # guardrail_unenforced (a guardrail the runner had no truth to check, `goal.start`'s `not_enforced`), and rtf_low (the simulator ran under real time, `goal.anomaly`).
-# proximity_alert is the runner's own, written by the judge into the run as the trunk enters and leaves the alert ring (labrunner.judge, ADR-0029): source "harness".
+# proximity_alert is the runner's own, written by the evaluator into the run as the trunk enters and leaves the alert ring (labrunner.evaluator, ADR-0029): source "harness".
 TAGGED_SOURCES = ("robot", "harness")
 ROBOT_KINDS = ("fix_jump_held", "mapd_lost", "reloc_refused", "stuck", "frames_parted", "refusal_burst", "room_disagrees", "head_off_walk",
                "refused_unexplained", "camera_failed", "thread_failed", "stop_latched", "lease_lost", "joint_overload", "joint_tracking",

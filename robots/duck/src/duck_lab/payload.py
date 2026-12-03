@@ -1,6 +1,6 @@
 """The duck's navigator as a payload (RFC-0021 §3): its own process, given only the robot's connections, a socket to answer
 the runner on, and a folder for its own run. It names no host path, no port and never reads the simulator's truth; the
-runner, which has the truth, judges it and writes the official run (runfile.truthcopy).
+runner, which has the truth, evaluates it and writes the official run (runfile.truthcopy).
 
     duck-payload --robot R.sock --depth T.sock --map M.sock [--camera C.sock] --listen P.sock --out DIR --data DATA --scene S --name N
 

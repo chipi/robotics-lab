@@ -462,21 +462,21 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
 
   // ---- what it decided (RFC-0013 2.3): the run's events with the rule and reason behind them, the one at the playhead marked ----
   const decidedList = () => (M.run?.events || []).filter((e) => M.kinds[e.kind] !== false);
-  const isJudge = (e) => e.kind === 'invariant' || e.kind === 'judged';
-  // the judge's verdict (the runner's `judged` event; a run recorded before its fields has only its text): PASS, FAIL or NO VERDICT, each failed rule
-  const judgedWord = (j) => (j.no_verdict ? ['NO VERDICT', 'warn'] : j.pass ? ['PASS', 'ok'] : ['FAIL', 'error']);
-  function judgedRow(e) {
-    const j = e.judged || {};
+  const isEvaluator = (e) => e.kind === 'invariant' || e.kind === 'evaluated';
+  // the evaluator's verdict (the runner's `evaluated` event; a run recorded before its fields has only its text): PASS, FAIL or NO VERDICT, each failed rule
+  const evaluatedWord = (j) => (j.no_verdict ? ['NO VERDICT', 'warn'] : j.pass ? ['PASS', 'ok'] : ['FAIL', 'error']);
+  function evaluatedRow(e) {
+    const j = e.evaluated || {};
     if (!('pass' in j)) return null;
-    const [word, st] = judgedWord(j);
+    const [word, st] = evaluatedWord(j);
     // a run with no verdict can still carry the rules it broke (a touch, a timeout): listed, under their own heading, not as a FAIL
     const fails = j.failed?.length && j.pass !== true ? `${j.no_verdict ? '<div class="dsub">its failed rules (no verdict, so not a FAIL):</div>' : ''}<ul class="dfail">${j.failed.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '';
-    return `<div class="dec judge judged" data-t="${e.t}" role="button" tabindex="0" title="Go to ${e.t.toFixed(2)} s"><span class="dt">${e.t.toFixed(1)}</span><div>`
-      + `<div class="dr">judge's verdict</div><div class="dw">${badge('judged', word, st)}${j.no_verdict ? ` ${esc(j.no_verdict)}` : ''}</div>${fails}</div></div>`;
+    return `<div class="dec evaluator evaluated" data-t="${e.t}" role="button" tabindex="0" title="Go to ${e.t.toFixed(2)} s"><span class="dt">${e.t.toFixed(1)}</span><div>`
+      + `<div class="dr">evaluator's verdict</div><div class="dw">${badge('evaluated', word, st)}${j.no_verdict ? ` ${esc(j.no_verdict)}` : ''}</div>${fails}</div></div>`;
   }
-  // what the judge read beside its verdict: the contacts it was judged by (each seeks to its time) and the truth it had (the run's judge_truth)
-  function judgedMore(e) {
-    const j = e?.judged || {}, jt = M.run.judge_truth, parts = [];
+  // what the evaluator read beside its verdict: the contacts it was evaluated by (each seeks to its time) and the truth it had (the run's evaluator_truth)
+  function evaluatedMore(e) {
+    const j = e?.evaluated || {}, jt = M.run.evaluator_truth, parts = [];
     if (j.contacts_checked === true) {
       const cs = j.contacts || [], more = j.contacts_omitted ? `, ${j.contacts_omitted} more not listed` : '';
       parts.push(`<div class="dsub">Contacts, by ${esc(j.contacts_by)}: ${cs.length ? `${cs.length} listed${more}` : 'none'}</div>`);
@@ -494,28 +494,28 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       parts.push(`<div class="dsub">Contacts not checked${j.contacts_by ? ` (${esc(j.contacts_by)})` : ''}: ${esc(j.contacts_why || 'no reason recorded')}</div>`);
     }
     if (jt) {
-      parts.push(`<div class="dsub">${jt.available ? 'Judged with the simulator\'s truth' : `No truth: ${esc(jt.reason || 'no reason recorded')}`}</div>`);
+      parts.push(`<div class="dsub">${jt.available ? 'Evaluated with the simulator\'s truth' : `No truth: ${esc(jt.reason || 'no reason recorded')}`}</div>`);
       if (jt.unenforced?.length) parts.push(`<div class="dsub">Asked for, not enforced: ${jt.unenforced.map(esc).join(', ')}</div>`);
     }
-    return parts.length ? `<div class="djudge">${parts.join('')}</div>` : '';
+    return parts.length ? `<div class="devaluator">${parts.join('')}</div>` : '';
   }
   function decidedHtml() {
     const evs = decidedList();
-    const judged = evs.find((e) => e.kind === 'judged' && e.judged && 'pass' in e.judged);
+    const evaluated = evs.find((e) => e.kind === 'evaluated' && e.evaluated && 'pass' in e.evaluated);
     const rows = evs.map((e) => {
-      if (e.kind === 'judged') {
-        const row = judgedRow(e);
-        if (row) return row + judgedMore(e);
+      if (e.kind === 'evaluated') {
+        const row = evaluatedRow(e);
+        if (row) return row + evaluatedMore(e);
       }
       const d = e.decision, why = d?.reason ?? e.invariant?.why ?? (e.text.startsWith(e.kind) ? e.text.slice(e.kind.length) : e.text).trim();
-      return `<div class="dec ${isJudge(e) ? 'judge' : isStop(e.kind) ? 'hot' : ''}" data-t="${e.t}" role="button" tabindex="0" title="Go to ${e.t.toFixed(2)} s">`
+      return `<div class="dec ${isEvaluator(e) ? 'evaluator' : isStop(e.kind) ? 'hot' : ''}" data-t="${e.t}" role="button" tabindex="0" title="Go to ${e.t.toFixed(2)} s">`
         + `<span class="dt">${e.t.toFixed(1)}</span><div><div class="dr">${esc(d?.rule ?? e.kind)}</div>${why ? `<div class="dw">${esc(why)}</div>` : ''}`
         + (d ? `<div class="dv">${Object.entries(d.values).map(([k, v]) => `${esc(k)} ${valText(v)}`).join(' · ')}</div>` : '')
         + (e.invariant?.rule ? `<div class="dv">rule ${esc(e.invariant.rule)}</div>` : '') + '</div></div>'
-        + (e.kind === 'judged' ? judgedMore(e) : '');
-    }).join('') || '<div class="dnone">Nothing decided yet.</div>';      // a run with no events still has its verdict and the judge's truth
-    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec judge" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${judged ? "navigator's verdict" : 'verdict'}</div><div class="dw">${esc(r.verdict)}</div></div></div>` : '';
-    const truth = !evs.some((e) => e.kind === 'judged') && r.judge_truth ? judgedMore(null) : '';
+        + (e.kind === 'evaluated' ? evaluatedMore(e) : '');
+    }).join('') || '<div class="dnone">Nothing decided yet.</div>';      // a run with no events still has its verdict and the evaluator's truth
+    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec evaluator" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${evaluated ? "navigator's verdict" : 'verdict'}</div><div class="dw">${esc(r.verdict)}</div></div></div>` : '';
+    const truth = !evs.some((e) => e.kind === 'evaluated') && r.evaluator_truth ? evaluatedMore(null) : '';
     return `<div class="decided"><div class="dh">What it decided</div>${rows}${end}${truth}</div>`;
   }
   // the row of the last event at or before the playhead is marked (and kept in view on the watch page)
@@ -554,7 +554,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         adapter.setRun(M.run, M.fr);
       }
       if (kind === 'event' && !(d.kind in M.kinds)) M.kinds[d.kind] = d.kind !== 'leg';
-      if (kind === 'event' && (d.kind === 'anomaly' || d.kind === 'contact' || d.kind === 'judged') && built && hasTicks()) adapter.setRun(M.run, M.fr);      // the pins and crosses are built from the run's events
+      if (kind === 'event' && (d.kind === 'anomaly' || d.kind === 'contact' || d.kind === 'evaluated') && built && hasTicks()) adapter.setRun(M.run, M.fr);      // the pins and crosses are built from the run's events
       grew();
     },
     onStatus: () => { renderChrome(); grew(); },

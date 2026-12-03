@@ -3,7 +3,7 @@ moving them out whole. A run folder data/runs/<robot>/<scene>/<run> is renamed (
 <data>-archive/runs/<robot>/<scene>/<run>; nothing is deleted, one line per move is appended to <archive>/archive-log.jsonl, and
 restoring is a `mv` back. `plan` only looks; `apply` moves. The index is never opened: the Observatory drops a key whose folder is gone.
 
-It keeps: an official run (its record says `official: true`, the marker the runner's truth copy writes; an older record without the field: it has judge_truth or judge_profile; else its kind is challenge, go-to evaluation or goal-run; `official: false` wins), a run younger than
+It keeps: an official run (its record says `official: true`, the marker the runner's truth copy writes; an older record without the field: it has judge_truth or judge_profile, the names before the rename to evaluator; else its kind is challenge, go-to evaluation or goal-run; `official: false` wins), a run younger than
 the age (by the mtime of run.mcap), a run still being written (run.live.mcap, writer.lock), anything it cannot read. It refuses when the
 archive is the data folder or inside it (or holds it), when a run's target exists, and when the two are on different filesystems.
 Standard library at import; reading a run's record imports the run format's MCAP reader."""
@@ -20,8 +20,8 @@ from runfile import keys
 
 RUN_TOPIC = "/miniview/run"
 LOG = "archive-log.jsonl"
-OFFICIAL_FIELDS = ("judge_truth", "judge_profile")      # the rule for runs written before the marker `official: true`
-OFFICIAL_KINDS = ("challenge", "go-to evaluation", "goal-run")      # the run record's kinds the runner judges; same rule, by kind
+OFFICIAL_FIELDS = ("judge_truth", "judge_profile")      # the rule for runs written before the marker `official: true`, which were also written before the rename to evaluator
+OFFICIAL_KINDS = ("challenge", "go-to evaluation", "goal-run")      # the run record's kinds the runner evaluates; same rule, by kind
 FINAL, LIVE, LOCK = "run.mcap", "run.live.mcap", "writer.lock"      # mcapio's names; not imported, so this stays light
 DAY_S = 86400.0
 

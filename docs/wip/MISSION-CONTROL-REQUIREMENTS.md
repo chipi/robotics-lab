@@ -90,7 +90,7 @@ Decided (D) or proposed only (P). Line numbers for RFC-0006 are given by section
 - It works alone (one home, a few robots, a simple "confirm the mission"); with flotilla, flotilla's
   policy and approvals replace that confirm and flotilla's freeze stops the robots. P, RFC-0006 §2;
   [FLOTILLA-ASKS.md](FLOTILLA-ASKS.md) F1–F16.
-- The line: command and keep safe (mission control), show and store (viewer and logbook), judge
+- The line: command and keep safe (mission control), show and store (viewer and logbook), evaluator
   (eval-harness), govern (flotilla). D, RFC-0006 §3.3 amended by
   [RFC-0007](../rfc/RFC-0007-platform.md) §2.
 - Open-source product: one Python service with a web page, MCP and Slack, a Docker image, a driver

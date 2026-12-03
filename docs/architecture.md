@@ -2,7 +2,7 @@
 
 The goal (the operator, 2026-11-19): **a robot platform where we can load any robot.** A robot
 brings what it is; a simulator brings what it provides; the navigator is the part under test; the
-runner judges it; every run is recorded one way and viewed one way; the operator drives it all from
+runner evaluates it; every run is recorded one way and viewed one way; the operator drives it all from
 one place. This page is the map: the pieces, what each knows, how a goal flows through them, and
 where each one lives today. The decisions behind it are in the RFCs and ADRs it links; the
 platform-wide ones are the [architecture ADRs](adr/README.md#architecture), and every RFC decision
@@ -10,7 +10,7 @@ is a row of [the decision inventory](adr/INVENTORY.md).
 
 ## The map
 
-![The lab map: the operator and Mission Control decide; the runner judges; the navigator drives
+![The lab map: the operator and Mission Control decide; the runner evaluates; the navigator drives
 through the gate to a robot; each robot runs in a simulator (a host kind) that gives the truth; runs
 are recorded and watched; the learning arc trains a local controller](assets/lab-map.svg)
 
@@ -41,7 +41,7 @@ rules navigator through the hard scenes without contact, comes before the learne
 **The navigator sees only what a real robot would give it.** In a simulator the truth (where the
 robot really is) is known, and it is tempting to use it; but a navigator that reads it is not being
 tested, a real robot has none, and in an arena it would be cheating. So the truth is the runner's
-alone: for judging, for the safety guardrails a real robot would report itself, and for the
+alone: for evaluating, for the safety guardrails a real robot would report itself, and for the
 recording. The navigator gets the robot's connections (its sensors, its motors, its map) and a goal.
 
 Since RFC-0021 step 6 (2026-11-21) every path keeps this rule: a course, an exploration, and
@@ -79,7 +79,7 @@ stack, reached through its connector).
   (`brain@+ctrl@+walker@+...`). Two systems that differ in one layer are the comparison the
   platform is built for: the duck with `rules@1` against the duck with a learned local controller.
 - **What moves between robots is the method, not the plugin**: a learned local controller is
-  trained on the robot's own body and sensor, tested in its training scenes, judged in the lab
+  trained on the robot's own body and sensor, tested in its training scenes, evaluated in the lab
   against the rules; a model declares its robot and layer and is refused on another.
 
 **Today, before RFC-0025 step 2:** the profile's block is still called `plugins` and names five
@@ -97,7 +97,7 @@ layer view, the Burger's `robot` providers and the Observatory's shares (RFC-002
 | **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/` (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
 | **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth (the pose, the joints and, with our patch to Pollen's body server, the touches of every physics step), the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
-| **Runner** | The referee: starts the navigator, gives it goals, reads the truth, judges (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
+| **Runner** | The evaluator: starts the navigator, gives it goals, reads the truth, evaluates (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
 | **Gate** | The one lock in front of a robot: one driver at a time, a STOP that always works, takeover by name | Who holds the robot | What they do with it | `libs/gate` (`robotgate`, the rules), `libs/runner` (`lab-gate`, the proxy) | [RFC-0017](rfc/RFC-0017-robot-access.md) |
 | **Run format and the Observatory** | Every run recorded one way (format 2, MCAP); the viewer and its API, live and replay | Runs | Robots, hosts | `libs/runfile`, `apps/observatory` | [ADR-0007](adr/ADR-0007-run-file-format-2.md), [the Observatory's contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) |
 | **World model** | Objects, the semantic map, sites and their areas, for any robot | Places and things | Robots | `libs/worldmodel` | [RFC-0016](rfc/RFC-0016-objects-and-semantic-map.md) |
@@ -123,8 +123,8 @@ flowchart LR
     TRUTH[("Truth<br/>body server: pose,<br/>joints, touches")]
     CAM["Camera service<br/>(served by the runner)"]
   end
-  subgraph RUN["Runner (the referee)"]
-    JUDGE["Judge and truth guardrails"]
+  subgraph RUN["Runner (the evaluator)"]
+    EVALUATOR["Evaluator and truth guardrails"]
     COPY["Official run<br/>navigator's run + truth"]
   end
   NAV["Navigator<br/>(payload process)"]
@@ -142,7 +142,7 @@ flowchart LR
   NAV -- "depth, map" --> SIM
   NAV -- "what is seen" --> CAM
   CAM -.-> TRUTH
-  JUDGE -.-> TRUTH
+  EVALUATOR -.-> TRUTH
   PROFILE --> NAV
   NAV -- "its own run" --> COPY
   COPY --> OBS
@@ -174,7 +174,7 @@ sequenceDiagram
   loop while it runs
     N->>H: move, read the depth and the map, ask the camera
     R->>H: read the truth (20 Hz): pose, joints, the touches since the last read
-    R->>R: judge: invariants, guard (a fall, the staircase), the proximity alert
+    R->>R: evaluator: invariants, guard (a fall, the staircase), the proximity alert
     R->>O: copy the navigator's run, the truth put in
   end
   R->>N: stop
@@ -182,7 +182,7 @@ sequenceDiagram
   R->>O: the verdict, the run finished
 ```
 
-### The referee: contact and the proximity alert
+### The evaluator: contact and the proximity alert
 
 [ADR-0029](adr/ADR-0029-contact-and-proximity.md) (Accepted 2026-12-02, revised as findings come
 in) separates two things the footprint circle used to be at once:
@@ -204,7 +204,7 @@ in) separates two things the footprint circle used to be at once:
   the feet never on the floor (a dead op), gets `pass: null` rather than the circle's guess. A host
   whose body is the circle (the NXT's) keeps the circle as contact.
 
-**Not yet everywhere:** `lab-challenge` judges this way; `lab-eval`, `lab-explore`, a sequence and
+**Not yet everywhere:** `lab-challenge` evaluates this way; `lab-eval`, `lab-explore`, a sequence and
 Mission Control's live `contact` guardrail (`labrunner.guard`) still use the circle.
 
 ### Mission Control
@@ -277,7 +277,7 @@ runner without the truth and the installation file).
   [RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)) runs it.
 - **Two simulator kinds exist** (`pollen-duck-sim`, and `nxt-kinematic-sim` for the NXT,
   [NXT-D0](wip/NXT-D0.md)); the rule of §3.1 is tested again when Gazebo is the third.
-- **The runner reads its robot's numbers once, when it starts** (the judge's footprint and
+- **The runner reads its robot's numbers once, when it starts** (the evaluator's footprint and
   thresholds): with one robot registered that is it; a second robot needs its `--robot` read before
   the course's modules load ([RFC-0022](rfc/RFC-0022-platform-layout-and-names.md)).
 - **The duck's operator tools and the apartment stay the duck's** (`duck-record`, `duck-replay`,

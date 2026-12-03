@@ -255,7 +255,7 @@ col = fake_run(tmp / "runs", "contact", "4", 5, ["contact at 6.0 s: 0.050 m from
 y = tmp / "y"
 mine(y, "--runs", str(col), "--variants", "2")
 yd = doc(y, "mined-ch4-s5-run-contact-0")
-check("the judge's contact is a collision, at the time it names; the variants are 1-2 s before it",
+check("the evaluator's contact is a collision, at the time it names; the variants are 1-2 s before it",
       yd["source"]["failure_kind"] == "collision" and yd["source"]["time"] == 6.0
       and [doc(y, f"mined-ch4-s5-run-contact-{k}")["source"]["start_t"] for k in (1, 2)] == [4.0, 5.0],
       [doc(y, i)["source"] for i in ids(y)][1:])

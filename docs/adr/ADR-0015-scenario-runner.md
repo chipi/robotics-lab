@@ -8,9 +8,9 @@ step 1, [ADR-0014](ADR-0014-replay-logging.md) (every run is written for replay)
 
 ## Context
 
-The navigator has been judged on 20-minute apartment runs: one result per run, every failure mixed
+The navigator has been evaluated on 20-minute apartment runs: one result per run, every failure mixed
 with every other, and a fix proven by the next apartment run. RFC-0008 asks for one small scene per
-difficulty, repeated with variation, judged by the simulator's truth and reported as a pass rate.
+difficulty, repeated with variation, evaluated by the simulator's truth and reported as a pass rate.
 
 What the simulator gives, checked on 2026-11-16:
 
@@ -58,7 +58,7 @@ The scene id is the challenge and the seed: `ch2-s3`.
 gives it the goal, and writes the run as a miniview run (`duck/<scene id>/<run>`, kind `challenge`,
 ADR-0014), so every run can be looked at and replayed.
 
-### Judged by truth, every tick, not only at the end
+### Evaluated by truth, every tick, not only at the end
 
 Invariants are checked on every truth sample; the first one broken names the time and the rule, and
 is written into the run as an event, so the viewer shows the moment:

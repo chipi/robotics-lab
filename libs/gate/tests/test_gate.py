@@ -418,7 +418,7 @@ check("fields robotd does not fill raise nothing and are reported once as not wa
 g, robot, clock, log, got, cid = watched()
 g.handle(cid, "gate.acquire")
 feed(g, drive_state(source="anyone"))
-check("without a named own source, move.source is not judged and is reported as not watched",
+check("without a named own source, move.source is not evaluated and is reported as not watched",
       g.who()["holder"] == "mission-control" and any(e["event"] == "not_watched" and "move.source" in e["fields"] for e in log), log)
 
 # --- Pollen's wire shapes (duck-ipc-proto at 094d4bb4): `move.applied` is [vx, vy, vyaw]; `autonomous` is left out when false; the

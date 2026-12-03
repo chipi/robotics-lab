@@ -1,6 +1,6 @@
 """Where false suspected drops come from. The run's forward-sensor frames replayed through side_drops.SuspectMemory (as
 the navigator keeps it, without the glances' clearing); every suspected cell put in the world through the newest epoch
-and judged against the scene: inside a drop (true) or not (false). For the false ones: the distance to the nearest wall
+and evaluated against the scene: inside a drop (true) or not (false). For the false ones: the distance to the nearest wall
 or box, the height of the below-floor returns that made them, how far they were from the sensor, and the belief's error
 at the time (the truth is in each frame's paired tick).
 

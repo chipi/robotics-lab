@@ -115,8 +115,8 @@ def alert_idx(recs, phase):
             and ((p.get("raw") or {}).get("anomaly") == "proximity_alert") and (p["raw"].get("values") or {}).get("phase") == phase]
 
 
-def set_judged_text(recs, text):
-    for i in ev(recs, "judged"):
+def set_evaluated_text(recs, text):
+    for i in ev(recs, "evaluated"):
         t, k, p = recs[i]
         p = copy.deepcopy(p)
         p["text"] = text
@@ -244,12 +244,12 @@ def m_scene_json_drop_box(c):
 
 
 def m_record_no_touch(c):
-    c.edit_record(T2, lambda recs: set_judged_text(recs, "judged FAIL"))
+    c.edit_record(T2, lambda recs: set_evaluated_text(recs, "evaluated FAIL"))
 
 
 def m_record_obstacle(c):
     def f(recs):
-        for i in ev(recs, "judged"):
+        for i in ev(recs, "evaluated"):
             t, k, p = recs[i]
             p = copy.deepcopy(p)
             p["text"] = p["text"].replace("door_n", "door_s")
@@ -259,7 +259,7 @@ def m_record_obstacle(c):
 
 def m_record_time(c):
     def f(recs):
-        for i in ev(recs, "judged"):
+        for i in ev(recs, "evaluated"):
             t, k, p = recs[i]
             p = copy.deepcopy(p)
             p["text"] = p["text"].replace("contact at 42.43 s", "contact at 43.43 s")
@@ -268,7 +268,7 @@ def m_record_time(c):
 
 
 def m_record_invented(c):
-    c.edit_record(G, lambda recs: set_judged_text(recs, "judged contact at 12.0 s: ankle_left into door_s, 1.0 mm deep (the simulator, in 3 samples of 50 ms)"))
+    c.edit_record(G, lambda recs: set_evaluated_text(recs, "evaluated contact at 12.0 s: ankle_left into door_s, 1.0 mm deep (the simulator, in 3 samples of 50 ms)"))
 
 
 def m_truth_loses_touches(c):
@@ -280,7 +280,7 @@ def m_truth_loses_touches(c):
 
 def m_mujoco_only(c):
     m_truth_loses_touches(c)
-    c.edit_record(T2, lambda recs: set_judged_text(recs, "judged FAIL"))
+    c.edit_record(T2, lambda recs: set_evaluated_text(recs, "evaluated FAIL"))
 
 
 def m_result_prox_t(c):
@@ -361,7 +361,7 @@ PLANTS = [
     ("A6-scene.xml-box-5cm", "one simulated box moved 5 cm", [G], ["A6"], m_xml_shift, False),
     ("A6-scene.xml-yaw-0.5deg", "one simulated box turned 0.5 degree", [G], ["A6"], m_xml_yaw, False),
     ("A6-scene.json-box-missing", "one recorded box deleted", [G], ["A6"], m_scene_json_drop_box, False),
-    ("B1-touch-deleted-from-record", "the record says judged FAIL, no touch", [T2], ["B1"], m_record_no_touch, True),
+    ("B1-touch-deleted-from-record", "the record says evaluated FAIL, no touch", [T2], ["B1"], m_record_no_touch, True),
     ("B1-record-obstacle-wrong", "the record names door_s for a touch into door_n", [T2], ["B1"], m_record_obstacle, True),
     ("B1-record-touch-1s-late", "the record's touch time +1 s", [T2], ["B1"], m_record_time, True),
     ("B1-touch-invented-in-record", "the record names a touch in a run with none", [G], ["B1"], m_record_invented, True),

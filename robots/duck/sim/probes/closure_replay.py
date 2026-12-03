@@ -10,7 +10,7 @@ that moved the belief less than record_m were not recorded: a replay of the sequ
 
 For each recorded loop closure, the landmarks' side: the run's sightings go through the relocaliser as they were up to the closure
 (anchors are made as in the run); after it each sighting is placed as the closure's frame places the duck (the recorded pose, less
-the landmarks' own corrections the run then made, which the held belief would not have had) and judged by Relocaliser.probe and
+the landmarks' own corrections the run then made, which the held belief would not have had) and evaluated by Relocaliser.probe and
 agreement with profile localisation.closure.agree_m. The belief after the closure, held, is the closure undone on the recorded
 ticks (only while mapd's frame stays where the closure put it: the odometry is not recorded, so no longer than the first
 --window seconds).

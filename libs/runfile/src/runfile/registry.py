@@ -127,7 +127,7 @@ def profile_source(name: str, inst=False) -> Path:
     """The profile this machine runs the robot on: the installation's `robots.<name>.profile` (a version's file, or the version
     store's folder for the robot: its current version, read again at the start of every run), or when the installation names none
     the robot's own (its registration's `profile`). Always a path, so a runner always hands its navigator `--profile`: the navigator
-    reads the file its referee reads, never a default of its own that may part from it. LookupError when the robot is not registered.
+    reads the file its evaluator reads, never a default of its own that may part from it. LookupError when the robot is not registered.
 
     A named profile that does not exist, or a store that cannot say its current version, raises ProfileSourceError: no silent
     fallback to the robot's own file, which would run other numbers than the operator chose while the run says nothing wrong.

@@ -164,7 +164,7 @@ check("the clock is said before the robot's checks", g.check(now=131.0)[0] == "t
 noted = []
 shadow = RobotSide(ALL, ["fall", "contact", "drop_clearance"], CFG)
 g = Guard(RobotNav(drops=[(0.3, 0.0)], mapd={"lost": None}, tilt=[60.0, 0.0]), ALL, lambda *_: None, t0=100.0, shadow=shadow, on_record=lambda n, d: noted.append(n))
-check("must fail: a shadow guard returns no break (the referee judges) and says what it would have done, once per name",
+check("must fail: a shadow guard returns no break (the evaluator evaluates) and says what it would have done, once per name",
       g.check(now=101.0) is None and g.check(now=101.7) is None and g.check(now=102.0) is None and sorted(noted) == ["drop_clearance", "fall"], noted)
 quiet_said = []
 Guard(RobotNav(mapd={"lost": None}, tilt=[3.0, 0.0]), ALL, lambda *_: None, t0=0.0, shadow=RobotSide(ALL, ASKED, CFG),
