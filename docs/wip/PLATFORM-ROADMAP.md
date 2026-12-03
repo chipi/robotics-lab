@@ -79,4 +79,4 @@ that is driven differently, and RFC-0025 already plans the robot interface for i
 - I read RFC-0025's piece tables, RFC-0033's register and the headings of RFC-0028, RFC-0030 and
   RFC-0032; not their full text, and not Mission Control's code.
 - The old [roadmap](ROADMAP.md) of 2026-11-14 is not updated by this note.
-- Rule 1 is my proposal, not a decision.
+- Rule 1 is my proposal, not a decision. The one ledger is decided (ADR-0031, decision 4).

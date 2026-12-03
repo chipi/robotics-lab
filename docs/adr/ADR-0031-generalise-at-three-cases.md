@@ -7,7 +7,7 @@ abstraction", and "I want to set the gate on when we generalise: I can fly my dr
 ducks soon".
 **Date:** 2026-12-03
 **Revisions:** 2026-12-03 accepted with a ledger per component; 2026-12-03 one ledger for the
-platform, since the abstractions cross the parts (decision 4; to be confirmed by the operator).
+platform, since the abstractions cross the parts (decision 4; confirmed by the operator: "yes on one").
 **Context documents:** [`docs/wip/OBSERVATORY-ROADMAP.md`](../wip/OBSERVATORY-ROADMAP.md) (the
 Observatory's MVP v1 to v4), [`docs/wip/PLATFORM-ROADMAP.md`](../wip/PLATFORM-ROADMAP.md) (the
 platform's ledger),
