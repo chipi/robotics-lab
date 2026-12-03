@@ -811,6 +811,79 @@ stalls is not that pattern (the A/B's rep 1: no plan in its last 9 s); whether t
 217 mm were the door's face or a spurious return; the door-gap reading of ch24 is not valid (it
 assumed a door in a wall along y).
 
+### The error terms near obstacles, measured per tick (2026-12-03, `observatory clearance`)
+
+Asked for ADR-0030's term table: what of the 11.6 cm is localization error, what is cross-track
+error, and what the two cost together. Measured with `observatory clearance` (7c1da7e, ad6d377)
+over two sets of existing recordings in the scratch data folder; no new runs.
+
+**The measure.** At each tick whose ground-truth clearance is under 0.30 m, against the one obstacle
+nearest the truth: the localization error in the truth's heading frame (lateral, longitudinal, the
+distance), the **normal error** (the belief's clearance less the truth's: the room the belief
+overstated), the **cross-track error** (the belief from the plan in force) and the **plan loss**
+(the plan's clearance less the truth's: following and localization together, measured per tick, not
+added). 95th percentiles pooled over every near tick.
+
+**The check against the old figure.** The old figure was read with the runner's own judge from
+baseline A's 210 run folders (`truth.jsonl`, `ticks.jsonl`); this one from 211 run files (MCAP) and
+the scene files, the 211th being ch2-s2's rerun (52 near ticks). Over them the command finds 26,699
+near ticks in 192 runs (19 have none) and a distance p95 of 0.1162 m, against 26,621 ticks, 191 runs
+and 11.6 cm. Of the 78 more ticks, 52 are the rerun's; 26 are not accounted for (the pairing of the
+belief to the truth is the likely place, not checked). Baseline A ran on 16 commits from 2b79322 to
+183530e whose navigator and runner code differ only in comments; 9 runs were on a tree with
+uncommitted changes, which are not known. The sweep ran on 1c8b548 with the uncommitted challenge 28
+gap change (committed as e0330d0).
+
+| Set | Runs (with near ticks) | Near ticks | Lateral | Longitudinal | Distance | Normal | Cross-track | Plan loss |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline A, all chapters | 211 (192) | 26,699 | 0.097 | 0.094 | 0.116 | 0.089 | 0.060 | 0.096 |
+| ADR-0030's sweep, ch24 at 0.40 to 0.58 m | 48 (48) | 3,617 | 0.047 | 0.074 | 0.076 | 0.056 | 0.054 | 0.067 |
+
+Baseline A by chapter (p95, m; "tight" is the median over runs of the tightest point's clearance):
+
+| Chapter | Runs (with near ticks) | Near ticks | Lateral | Distance | Normal | Cross-track | Plan loss | Tight |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ch1 | 15 (13) | 485 | 0.025 | 0.036 | 0.017 | 0.051 | 0.055 | 0.286 |
+| ch2 | 16 (14) | 608 | 0.048 | 0.078 | 0.073 | 0.042 | 0.061 | 0.217 |
+| ch3 | 15 (15) | 2,013 | 0.082 | 0.100 | 0.086 | 0.054 | 0.095 | 0.147 |
+| ch4 | 15 (15) | 1,562 | 0.053 | 0.061 | 0.052 | 0.061 | 0.063 | 0.224 |
+| ch14 | 15 (15) | 927 | 0.051 | 0.065 | 0.051 | 0.064 | 0.065 | 0.208 |
+| ch15 | 15 (14) | 1,228 | 0.065 | 0.079 | 0.063 | 0.059 | 0.070 | 0.196 |
+| ch24 | 24 (17) | 1,574 | 0.076 | 0.097 | 0.082 | 0.065 | 0.079 | 0.137 |
+| ch25 | 24 (24) | 9,512 | 0.109 | 0.131 | 0.105 | 0.056 | 0.114 | 0.127 |
+| ch26 | 24 (21) | 2,777 | 0.081 | 0.098 | 0.078 | 0.065 | 0.087 | 0.222 |
+| ch27 | 24 (24) | 2,781 | 0.040 | 0.077 | 0.042 | 0.068 | 0.065 | 0.206 |
+| ch28 | 24 (20) | 3,232 | 0.099 | 0.109 | 0.106 | 0.050 | 0.092 | 0.138 |
+
+What this says:
+
+- **The 11.6 cm is mostly localization error, and its size depends on the scene.** The cross-track
+  error is 4 to 7 cm in every chapter and in the sweep; the normal error runs from 1.7 cm (ch1) to
+  10.6 cm (ch28). ch25 (the lattice) holds 36 % of the near ticks (9,512 of 26,699), so it weighs
+  most in the pooled figure.
+- **The distance overstates the room lost.** The normal error, the part that costs room toward the
+  nearest obstacle, is 0.089 against the distance's 0.116 over baseline A.
+- **The two errors do not add.** Following and localization together cost 0.096 at p95 over baseline
+  A (0.067 in the sweep); added as percentiles they would be 0.149 (0.110).
+- **ch24 in baseline A against ch24 in the sweep: 0.082 against 0.056 normal.** The sweep's doors
+  are wider (tightest 0.169 m median at 0.40 m, against 0.137 m), it ran on another commit, and
+  it drew 12 seeds against baseline A's 8 (3 repetitions each). Which of these lowers the error is
+  not separated.
+- **The planner can put the plan off the passage's middle.** In ch24-s10-gap400 the plan's
+  clearance at the tightest point was 0.132 m where the middle of the 0.40 m door has 0.200 m
+  (from the run's scene file); that offset is not one
+  of the terms above and is not measured as a population.
+
+**Not covered**: the near population is the ticks under 0.30 m of truth clearance, so a run that
+lingers near walls (ch25) weighs more than one that passes; per-run weighting is not computed. The
+normal error is to the obstacle nearest the truth, not to the one nearest the belief. The map
+frame is anchored to the truth at the first paired tick, so the localization error is drift since
+the start plus the localizer's error, not split. No real-robot data. The planner's offset and the
+in-place rotation drift are not measured here. The cross-track and plan-loss columns leave out the
+near ticks with no plan in force, and their counts are not reported. The plan loss is a signed
+series (its upper tail), the distance columns are sizes. A p95 from 15 to 24 runs per chapter has no
+interval here. The JSON outputs are not committed; `observatory clearance` over the same runs remakes them.
+
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
 **What it is for.** The checks in force catch a broken setup at the start of a run (the preflight:
