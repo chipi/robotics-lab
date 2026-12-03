@@ -23,20 +23,22 @@ export function withJudgedContacts(events) {
 // [{ kind: 'contact' | 'alert', from, to | null, ev: the enter's index in events, part, obstacle, r }], by start time. Several contacts are open at once (the
 // recorder keeps one episode per part and obstacle, ADR-0033): an exit closes the open episode of its own part and obstacle, never another's. An exit written
 // before its enter's time (the recorder writes ahead of the file) closes it where it began rather than leaving it open. One alert ring is open at a time.
+// A span's times are the moments the records are about (their `t`, the runner's, beside `truth_t`), else the records' own: an exit is said 0.5 s after the
+// sample it names, when the run file has passed it, so its record's time is late by that much.
 export function problemSpans(events) {
   const open = new Map(), out = [];
   withJudgedContacts(events).forEach((e, ev) => {
     const kind = e.contact ? 'contact' : isAlert(e.anomaly) ? 'alert' : null;
     if (!kind || !finite(e.t)) return;
-    const rec = kind === 'contact' ? e.contact : e.anomaly.values || {}, phase = rec.phase;
+    const rec = kind === 'contact' ? e.contact : e.anomaly.values || {}, phase = rec.phase, at = finite(rec.t) ? rec.t : e.t;
     const key = kind === 'contact' ? `contact|${e.contact.part ?? ''}|${rec.obstacle ?? ''}` : 'alert';
     if (phase === 'enter') {
-      const s = { kind, from: e.t, to: null, ev, part: e.contact?.part ?? null, obstacle: rec.obstacle ?? null, r: kind === 'alert' && finite(rec.alert_m) ? rec.alert_m : null };
+      const s = { kind, from: at, to: null, ev, part: e.contact?.part ?? null, obstacle: rec.obstacle ?? null, r: kind === 'alert' && finite(rec.alert_m) ? rec.alert_m : null };
       (open.get(key) || open.set(key, []).get(key)).push(s);
       out.push(s);
     } else if (phase === 'exit') {
       const s = open.get(key)?.shift();
-      if (s) s.to = Math.max(e.t, s.from);
+      if (s) s.to = Math.max(at, s.from);
     }
   });
   return out.sort((a, b) => a.from - b.from);

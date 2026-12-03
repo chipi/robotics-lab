@@ -145,6 +145,8 @@ check("the one at sampler 0.35 s is at 0.45 s of the run, and is a `harness` ano
       and ev[1][1]["text"] == "anomaly proximity_alert (minor): 0.580 m from w", ev[1])
 check("must fail: one for a moment the copy has passed is written at the copy's time, not back in time (a time that goes back is dropped by the reader)",
       ev[3][0] == 0.6 and sum(k == "tick" for _, k, _ in recs) == 6, ev[3])
+check("must fail: ... and it says the run time it is about beside its truth_t (an exit is said 0.5 s after it, when the copy has passed it)",
+      ev[3][1]["raw"]["values"].get("t") == 0.15 and ev[1][1]["raw"]["values"].get("t") == 0.45, (ev[1][1]["raw"]["values"], ev[3][1]["raw"]["values"]))
 check("must fail: an invariant from the same sample as an alert is at that sample's run time, after the alert, not before it at the copy's",
       ev[2][0] == 0.45 and ev[2][1]["kind"] == "invariant" and ev[2][1]["text"] == "invariant fell", ev[:3])
 fresh = TruthCopy(keys.run_dir(payload_dir, key), keys.run_dir(official, keys.make_key("rover", "r", "other")), "rover/r/other", log.nearest)

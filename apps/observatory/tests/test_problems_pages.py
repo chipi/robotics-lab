@@ -19,13 +19,15 @@ EPOCH = [0.5, -0.2, 0.3]
 ALERT_A, ALERT_B = 0.37, 0.52              # what the run recorded; the duck's profile says 0.13 now, so a ring drawn from the profile is not either
 
 
-def contact(t, phase, part, obstacle, **kw):
-    raw = {"phase": phase, "t": t, "truth_t": round(100 + t, 3), "part": part, "obstacle": obstacle, "by": "simulator", **kw}
+def contact(t, phase, part, obstacle, about=None, **kw):
+    raw = {"phase": phase, "t": t if about is None else about, "truth_t": round(100 + t, 3), "part": part, "obstacle": obstacle, "by": "simulator", **kw}
     return (t, "event", {"kind": "contact", "text": f"contact {phase} {part} {obstacle}", "notable": True, "t_src": None, "raw": raw})
 
 
-def alert(t, phase, alert_m, truth, obstacle="sofa"):
+def alert(t, phase, alert_m, truth, obstacle="sofa", about=None):
     values = {"phase": phase, "obstacle": obstacle, "clearance_m": 0.3, "alert_m": alert_m, "truth_t": round(100 + t, 3)}
+    if about is not None:               # the run time the record is about, when it was written later (the runner's exit, said 0.5 s after it)
+        values["t"] = about
     if phase == "exit":
         values["min_clearance_m"] = 0.21
     raw = {"event": "anomaly", "anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor" if phase == "enter" else "info",
@@ -75,6 +77,10 @@ with tempfile.TemporaryDirectory() as tmp:
               "contacts": [{"t": 2.0, "part": "head", "obstacle": "door", "depth_m": 0.01, "pos": [1.0, 0.3, 0.1]}, {"t": 2.5, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002}]}
     make_run(data, "duck/room/mjc1", records((3.9, "event", {"kind": "judged", "text": "judged contact", "notable": True, "t_src": None, "raw": JUDGED})),
              started_at_ns=1_500_000_000 * 10**9)
+    # exits written late, as the runner writes them (0.5 s after the sample they name): each record says the moment it is about
+    make_run(data, "duck/room/late1", records(alert(1.2, "enter", ALERT_A, [0.2, 0.0], about=1.2), alert(2.1, "exit", ALERT_A, [1.1, 0.0], about=1.6),
+                                              contact(2.5, "enter", "foot_l", "box", truth=[1.5, 0.0], about=2.4), contact(3.2, "exit", "foot_l", "box", about=2.8)),
+             started_at_ns=1_400_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -288,6 +294,18 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: a checker-judged run shows each listed contact: a bar each, and a cross at its point, else at the truth at its time",
               len(lm) == 2 and all("contact" in x for x in lm) and len(cm) == 2
               and close(cm[0]["at"], [1.0, 0.3]) and close(cm[1]["at"], [1.5, 0.0]) and not mj.logs, (lm, cm, mj.logs))
+
+        # ---- exits written late: the bar and the ring end at the moment the record is about, not at the record's own time ------------------
+        late = open_page(b, "late1")
+        at(late, 1.8)
+        ll = lanes(late)
+        check("must fail: an exit written late ends its bar at the moment it is about (alert 1.60 s, contact 2.40 s to 2.80 s), not at its record's time",
+              any("from 1.20 s to 1.60 s" in x for x in ll) and any("foot_l on box, from 2.40 s to 2.80 s" in x for x in ll) and len(ll) == 2, ll)
+        check("must fail: ... and the ring is gone at 1.8 s, after the exit's moment and before its record's time", ring(late).get("visible") is False
+              and not late.logs, (ring(late), late.logs))
+        pins = [round(x["t"], 3) for x in ((late.evaluate(f"{HOOK}.anomalies()") or {}).get("pins") or [])]
+        check("must fail: ... and the map's marks are at those moments: the alert's pins at 1.2 and 1.6 s, the contact's cross at 2.4 s",
+              sorted(pins) == [1.2, 1.6] and [round(c["t"], 3) for c in cts(late)] == [2.4], (pins, cts(late)))
 
         # ---- a run with none --------------------------------------------------------------------------------------------------------------
         clean = open_page(b, "clean1")

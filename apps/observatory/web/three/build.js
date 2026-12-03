@@ -447,19 +447,21 @@ export function buildRun(run, fr, world) {
     return null;
   };
   for (const e of withJudgedContacts(run.events || [])) {
-    const a = e.anomaly, c = e.contact;
+    const a = e.anomaly, c = e.contact;       // a record's moment is its own `t` when the runner wrote it later (problems.js), else the record's time
     if (c && world && c.phase === 'enter') {
+      const ct = Number.isFinite(c.t) ? c.t : e.t;
       const tr = isXY(c.truth) ? c.truth : c.from_judged ? truthAt(e.t) : null;
       const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
       if (!from) continue;
-      const at = from === 'pos' ? c.pos : tr, entry = { t: e.t, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
-      L.contacts.push(entry); pinAt('cross', C.error, at, e.t, entry);
+      const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.error, past: false };
+      L.contacts.push(entry); pinAt('cross', C.error, at, ct, entry);
     }
     if (!a) continue;
-    const hex = sevHex(a.severity), b = a.where?.belief ? tf(e.t)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
-    const entry = { t: e.t, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
-    if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, e.t, entry);
-    if (w) pinAt('ring', hex, w, e.t, entry);
+    const at = Number.isFinite(a.values?.t) ? a.values.t : e.t;
+    const hex = sevHex(a.severity), b = a.where?.belief ? tf(at)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
+    const entry = { t: at, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
+    if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, at, entry);
+    if (w) pinAt('ring', hex, w, at, entry);
     if (b && w) { const j = joins.get(hex) || joins.set(hex, []).get(hex); j.push(b[0], b[1], 0.05, w[0], w[1], 0.05); }
     L.anomalies.push(entry);
   }

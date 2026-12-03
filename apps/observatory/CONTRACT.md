@@ -131,7 +131,7 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     the file stays in time order). The record is RFC-0019's, so the alarms lane and the jump read it
     as any anomaly: `severity` `minor` entering and `info` leaving, `summary`, `margin` (the ring
     less the clearance, or less the episode's tightest when leaving), `truth` `[x, y]` (the world
-    frame), and `values` `{phase: "enter" | "exit", obstacle, clearance_m, alert_m, truth_t}`; at
+    frame), and `values` `{phase: "enter" | "exit", obstacle, clearance_m, alert_m, truth_t, t}`; at
     `exit` also `min_clearance_m` and the `obstacle` it was tightest to. It has no `where.belief`
     (the runner does not ask the payload where it thinks it is while it samples), so the map draws
     its ring at `truth` in the world frame and no diamond. `truth_t` is the sampler's clock, the one
@@ -142,8 +142,10 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     outside, exact, but its time in the file can be later by up to 0.5 s and one sample period
     (about 0.55 s at the sampler's 20 Hz): the copy has passed that sample's time, and a record
     already held for a later time (an invariant) goes first. A run's end says a waiting `exit` at
-    once. `observatory anomalies` reads them
-    with the robot's own (`--detector proximity_alert`).
+    once. So `values.t` is the run's time of `truth_t`, the moment the record is about (absent in a
+    run written before 2026-12-03); the page's problems lane, the alert's ring and its pins use it,
+    as they use a `contact`'s `t`, and the record's own time only when it is absent.
+    `observatory anomalies` reads them with the robot's own (`--detector proximity_alert`).
   - `invariant`, each rule's breach at its onset (ADR-0033), at the run's time of the truth sample
     it broke on, held as an alert is, so an alert and an invariant from one sample keep their order.
     `raw`: `{rule, why, first}`, `first` true for the run's first breach, the one its verdict
