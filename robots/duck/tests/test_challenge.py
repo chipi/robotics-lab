@@ -655,6 +655,26 @@ hid =[next(b for b in sc.boxes if b.name == "hidden") for sc in c28]
 check("challenge 28: one box at least 0.2 m behind the doorway wall, 7 bodies, the gap in DOOR_BEHIND_GAP_M",
       all(len(sc.boxes) == 7 and h.cx - h.hx >= sc.notes["door_x_m"] + 0.2 - 1e-3 and
           chmod.DOOR_BEHIND_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.DOOR_BEHIND_GAP_M[1] + 1e-3 for sc, h in zip(c28, hid)))
+gap28 = {g: [chmod.draw("28", s, gap_m=g)[0] for s in range(1, 13)] for g in (0.40, 0.46)}
+check("challenge 28 with its gap set: the doorway wall leaves that gap, notes and id say so",
+      all(abs(_door(sc) - g) < 1e-3 and sc.notes["gap_m"] == g and sc.notes["gap_set"] is True and sc.id == f"ch28-s{s}-gap{round(g * 1000)}"
+          for g, scs in gap28.items() for s, sc in enumerate(scs, 1)), [(sc.id, _door(sc)) for sc in gap28[0.40][:2]])
+check("challenge 28 with its gap set: the door walls' facing edges are exactly the gap",
+      all(abs(((n.cy - n.hx) - (s_.cy + s_.hx)) - g) < 1e-9 for g, scs in gap28.items() for sc in scs
+          for s_, n in [tuple(next(b for b in sc.boxes if b.name == k) for k in ("door_s", "door_n"))]))
+check("challenge 28 with its gap set: the box, the goal, the floor, the door's place are the seed's own (the gap alone varies)",
+      all(sc.goal == un.goal and sc.floors == un.floors and sc.notes["door_x_m"] == un.notes["door_x_m"] and sc.notes["door_y_m"] == un.notes["door_y_m"]
+          and [b for b in sc.boxes if not b.name.startswith("door_")] == [b for b in un.boxes if not b.name.startswith("door_")]
+          for scs in gap28.values() for sc, un in zip(scs, c28)))
+check("challenge 28 with its gap set: a path at the footprint in every seed",
+      all(chmod.reachable(sc.boxes, sc.goal) for scs in gap28.values() for sc in scs))
+check("challenge 28 without a gap set: the scene and its id are the seed's own", build("28", 3, gap_m=None) == build("28", 3))
+for bad in (("28", 0.0), ("28", 1.2)):
+    try:
+        build(bad[0], 1, gap_m=bad[1])
+        check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", False)
+    except ValueError:
+        check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", True)
 
 print("test_challenge", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

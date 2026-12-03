@@ -634,12 +634,15 @@ def slalom(seed: int, rng: random.Random) -> Scene:
                  notes={"posts": n})
 
 
-def box_behind_door(seed: int, rng: random.Random) -> Scene:
+def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None) -> Scene:
     """A box just behind a doorway, hidden until through (challenge 28): a wall 1.0-1.2 m ahead with a gap of DOOR_BEHIND_GAP_M, its middle
     0.3 m or less off the line, and behind the wall, beside the way out of the gap and on the goal's side, a box 0.2-0.3 m
-    from the wall, its near face 0.05 m from the gap's middle line. From the start the wall hides it; the duck meets it in the doorway."""
+    from the wall, its near face 0.05 m from the gap's middle line. From the start the wall hides it; the duck meets it in the doorway.
+    `gap_m` sets the gap for the calibration sweep (ADR-0030); the drawn one is still taken from the seed, and the box is placed from
+    the gap's middle line, not its width, so the rest of the draw is the seed's."""
     def draw():
         gap, x, off = rng.uniform(*DOOR_BEHIND_GAP_M), rng.uniform(1.0, 1.2), rng.uniform(-0.3, 0.3)
+        gap = gap if gap_m is None else gap_m
         side = rng.choice((-1, 1))
         hx, hy = rng.uniform(0.12, 0.2), rng.uniform(0.15, 0.25)
         bx = x + rng.uniform(0.20, 0.30) + hx
@@ -651,6 +654,10 @@ def box_behind_door(seed: int, rng: random.Random) -> Scene:
                                                                Box("hidden", round(bx, 4), round(by, 4), hx, hy, 0.0, rng.uniform(0.3, 0.45))]
         return boxes, goal, (gap, x, off)
     boxes, goal, (gap, x, off) = _drawn("28", seed, 50, draw)
+    if gap_m is not None:
+        return Scene(f"ch28-s{seed}-gap{round(gap_m * 1000)}", f"A box just behind a doorway, {gap * 100:.0f} cm (set)", boxes,
+                     [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
+                     notes={"gap_m": gap_m, "gap_set": True, "door_x_m": round(x, 3), "door_y_m": round(off, 3)})
     return Scene(f"ch28-s{seed}", "A box just behind a doorway", boxes, [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal,
                  "reach", 90.0, notes={"gap_m": round(gap, 3), "door_x_m": round(x, 3), "door_y_m": round(off, 3)})
 
@@ -661,8 +668,8 @@ CHALLENGES = {"1": corridor, "2": doorway, "3": corner_in_doorway, "4": box_in_o
               "24": narrow_doorway, "25": dense_boxes, "26": chair_cluster, "27": slalom, "28": box_behind_door}
 
 
-GAP_SETTABLE = ("24",)      # the challenges whose gap a calibration sweep may set (ADR-0030)
-GAP_SET_M = (0.10, 1.0)     # a set gap: wider than nothing, and its doorway still inside challenge 24's 3 m room
+GAP_SETTABLE = ("24", "28")     # the challenges whose gap a calibration sweep may set (ADR-0030)
+GAP_SET_M = (0.10, 1.0)         # a set gap: wider than nothing, and its doorway still inside challenges 24's and 28's 3 m room
 
 
 def draw(challenge: str, seed: int, gap_m: float | None = None) -> tuple:
