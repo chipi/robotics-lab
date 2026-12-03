@@ -882,7 +882,8 @@ the start plus the localizer's error, not split. No real-robot data. The planner
 in-place rotation drift are not measured here. The cross-track and plan-loss columns leave out the
 near ticks with no plan in force, and their counts are not reported. The plan loss is a signed
 series (its upper tail), the distance columns are sizes. A p95 from 15 to 24 runs per chapter has no
-interval here. The JSON outputs are not committed; `observatory clearance` over the same runs remakes them.
+interval here. The JSON outputs are not committed; `observatory clearance` over the same runs
+remakes them.
 
 ## G1, the smoke gate: design (draft 2026-12-01, for the advisor and the operator)
 
