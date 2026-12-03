@@ -1,0 +1,253 @@
+# STABILIZE groups A and B: independent checks of verdicts, touches and proximity alerts
+
+Written 2026-12-03. Scripts: `scripts/stabilize/`. Data: the 705 runs under
+`/work/microduck-nav-runs/r6` (389 with a `scene.xml`, 316 older ones without; 29 baseline runs of
+2026-12-03 in the current record format).
+
+## How the checks stay independent
+
+The checks do not import `labrunner` (judge, challenges, geometry, contact, truthcopy, remote), the
+observatory or `duck_lab`. They read:
+
+- `result.json`, `truth.jsonl`, `ticks.jsonl`, `scene.xml`, `scene.json` and the `.mcap` records
+  (opened with `runfile.mcapio.read`, nothing else of the project's code);
+- numbers from `robots/duck/profile.json` (`footprint.radius_m` 0.083, `footprint.alert_m` 0.13,
+  `footprint.overhead_clear_m` 0.30, `judge.reached_m` 0.25, `judge.fall_z_m` 0.06, the stuck rule,
+  the joint names);
+- the time allowed per challenge, read by eye from the `time_s` arguments in
+  `libs/runner/src/labrunner/challenges.py` and typed into `common.py` as `TIME_ALLOWED`
+  (60/75/90/120 s by challenge number). `result.json` has no such field; only a timeout's `why`
+  echoes the number. One run (`probe5/ch25-s6`) echoes 41.537 s where the table says 120 s; that
+  run's truth span is consistent with its own number, so the table is a default, not a law.
+
+Distances are computed here: 2-D point to rotated box outline (negative inside), from the box geoms
+of the run's own `scene.xml`. The floor is the box whose top is at or under 0.5 mm; a box whose
+underside is at or over `overhead_clear_m` (a seat) is not an obstacle.
+
+Venvs: the checks and the planting harness run with
+`/work/robotics-lab/main/apps/observatory/.venv/bin/python` (plain Python plus `runfile`).
+`b1_repose.py` runs with `/work/microduck-nav/.venv/bin/python` (it has mujoco 3.10.0; the
+observatory venv has none; nothing was installed).
+
+```bash
+nice apps/observatory/.venv/bin/python scripts/stabilize/check_a.py   [--only PREFIX] [--json F]
+nice /work/microduck-nav/.venv/bin/python scripts/stabilize/b1_repose.py --out DIR      # once; 389 runs
+nice apps/observatory/.venv/bin/python scripts/stabilize/check_b.py --repose-dir DIR [--only PREFIX] [--json F]
+nice apps/observatory/.venv/bin/python scripts/stabilize/plant.py --repose-dir DIR
+nice apps/observatory/.venv/bin/python scripts/stabilize/axes.py baseline-floor-loaded/rep1/ch31-s304 41.161
+```
+
+`check_a.py` and `check_b.py` exit 1 when something is BROKEN. The re-pose files I used are in the
+session scratchpad (`.../scratchpad/repose-all`), not in the repo; regenerate with the second
+command.
+
+## Results
+
+HOLDS = no violation among the runs the check could apply to. CAN'T TELL = no run exercised the
+statement. Counts are over all 705 runs; "tested" is how many the check applied to.
+
+| Statement | Result | Counts | Evidence |
+| --- | --- | --- | --- |
+| A1 pass:true = true trunk ended within reached_m, no touch, no fall, within time allowed | HOLDS | 443 pass:true runs tested, 0 violations. 142 of them are 2026-12-01 runs with no simulator touch list: for those the touch part cannot be checked | Last truth sample within 0.25 m of the goal in all 443; lowest trunk z over all runs 0.1074 m (fall line 0.06 m); longest pass within the table limit. Time allowed: `time_s` in `challenges.py` (see above) |
+| A1b result.json error_m is the true distance at the stop | HOLDS (705 of 705; the 3 below resolved 2026-12-03) | 702 hold | `baseline-a/rep1/v2/ch25-s5/run-20261202-154608`: error_m 1.209, the last 2 s of samples span 1.2010 to 1.2021. `baseline-a/rep2/v2/ch24-s4/run-20261202-165150`: error_m 0.173, samples span 0.1479 to 0.1676. `e2e-contact/ch24-s2/run-20261202-130559`: 0.179 against 0.1565 to 0.1568. Largest gap 22 mm. The duck drifts after the navigator stops, so error_m is the figure at the stop, not at the last sample; I read this as the expected lag, but the number is not a truth sample. Not one of your A statements; reported because it is the same quantity A1 rests on. No pass flips on it Resolved: in each, error_m is the true distance at the judge's last sample (row `truth_samples`: 1.2086, 0.1728, 0.1794); the 2 s I read run past the verdict, in logs written before 207dbe9 (see B3). |
+| A2 any touch makes pass false | HOLDS | 8 runs have a touch in the simulator's list, 8 of 8 are pass:false | e.g. `ab-regress-6/rep2/cur/ch24-s4` (3 parts into door_n, 7 samples): pass false, `failed` names the contact. Only 8 runs can exercise this (see not covered) |
+| A3 a fall makes pass false | CAN'T TELL | 0 falls in 705 runs | Lowest trunk z 0.1074 m, never near 0.06 m. Check proven by plant only |
+| A4 failure reason is what happened | BROKEN (3 of 116) | 116 verdicts checked (stalled by path, stuck, timeout, "said reached"); 68 stalled runs without `scene.xml` only got a straight-line check; 126 `refused` and 1 `stopped_by_guardrail` not checked | The 3 are stalls: `ab-regress-6/rep3/base/ch24-s5/run-20261202-230914` ("15 s without getting closer" but my shortest way to the goal got 0.255 m shorter in the 15 s window, limit 0.1 m; navigator's own path_left 3.0 m, best_left 2.89 m), `ab-regress-6/rep3/cur/ch24-s7/run-20261202-231226` (0.201 m shorter; straight-line gain 0.132 m), `baseline-a/rep3/v2/ch25-s8/run-20261202-182219` (0.196 m; straight-line 0.209 m). Stuck: 5 of 5 true displacement 0.035 to 0.043 m in 3 s (limit 0.05). Timeouts: 4 of 4 truth spans 90 to 122 s, consistent with their limits. "Said reached X": no violation (X matches the true final distance). The stall measure is mine (2 cm grid, 5 cm tolerance); the navigator measures its own belief of the path, so a gap can be a map difference rather than a bad verdict: the runs are real candidates, not proven bugs |
+| A5 rtf under 0.95 means pass null | CAN'T TELL | 0 runs with a whole-run rtf under 0.95 (range 0.999 to 1.000, 388 runs with a sim clock; 317 runs have none) | Lowest 5 s window 0.968 (`baseline-floor-loaded/rep1/ch29-s302`). Proven by plant only |
+| A6 scene.json boxes = scene.xml geoms within 1 mm and 0.1 deg | HOLDS | 389 runs, 0 violations | Largest differences over all boxes: position 0.0 mm, half size 0.05 mm, z 0.098 mm, yaw 0.00007 deg. 316 older runs have no `scene.xml` |
+| B1 every touch the simulator saw is recorded at the right time, part and obstacle | BROKEN (6 of the 8 touch runs, 11 findings) | 8 runs with a simulator touch, 705 records examined; MuJoCo re-pose of 389 runs | See the B1 section |
+| B2 alert enter and exit at the true crossing of alert_m | Enter HOLDS; exit event time BROKEN | Merged-stretch reading: 3 of 3 runs with events hold on truth_t, obstacle, clearance. Record-axis time of the exit event: 3 of 3 late, +0.329, +0.403, +0.421 s | See the B2 section |
+| B2r result.json proximity {t, obstacle, clearance_m} and proximity_samples are true | HOLDS | 150 runs with `alert_m`, 0 violations; 239 older runs with no `alert_m` skipped (their semantics differ) | Same ch31-s304 run: proximity.t 41.161 is the first sample inside, 21 samples inside |
+| B3 min_clearance_m = true closest distance | HOLDS (389 of 389) up to the verdict; the 10 "misses" are rows logged after it by code fixed in 207dbe9 (see B3) | B3: 10 violations of 5 to 14 mm. B3-window: largest difference 0.54 mm | See the B3 section |
+| B4 no alert is missing | HOLDS on 29 current-format runs; open for 26 older records | B4: 29 tested, 0 violations. The 26 older records have a true stretch inside alert_m and no alert event at all | In the 26 older records (before the 2026-12-03 importer) the events do not exist, so the check cannot say "missing" from "never written"; if they are in scope for you, B4 is BROKEN for them |
+
+B2-literal and B4-literal, the per-sample readings with no debounce, are BROKEN (15 and 6
+violations, all in the 3 runs with several stretches): the record merges stretches closer than 0.5 s
+into one episode (one enter, one exit, `min_clearance` of the merged episode). That is the judge's
+debounce, not an error, and is reported as such; a reader who expects one event per entry and exit
+gets fewer than the duck made (ch31-s304: 3 true stretches, 1 enter, 1 exit).
+
+### B1 details
+
+- A touch list exists only in 8 runs: `ab-regress-6/rep2/base/ch25-s2`,
+  `ab-regress-6/rep2/cur/ch24-s4`, `ab-regress-ch28s7/rep1/cur/ch28-s7`,
+  `baseline-a/rep1/v1/ch3-s2`, `baseline-a/rep1/v2/ch24-s3`, `baseline-a/rep2/v2/ch24-s4`,
+  `diag-refuse/rep2/diag/ch24-s7`, `minilab-contact/rep1/control/ch24-s3`. Clean:
+  `ab-regress-ch28s7/.../ch28-s7`, `minilab-contact/.../ch24-s3`.
+- **Per-touch events are not in any record.** 0 of 705 records have a `contact` event; the only
+  trace of a touch is the judged text, which names the first and the deepest touch. A third touching
+  part is not recorded: `ab-regress-6/rep2/cur/ch24-s4` (upper_leg_left into door_n, not named),
+  `diag-refuse/rep2/diag/ch24-s7` (ankle_left, not named), `baseline-a/rep1/v2/ch24-s3`
+  (ankle_left), `baseline-a/rep1/v1/ch3-s2` (jaw_soft), `ab-regress-6/rep2/base/ch25-s2`
+  (ankle_left). Whether naming two is the intent I did not decide; as stated ("every touch
+  recorded") it is BROKEN.
+- **The judge's window is shorter than the saved log.** `result.json truth_samples` is smaller than
+  the rows of `truth.jsonl` in 245 of 705 runs (6 by one sample, the rest by 12 to 111). In
+  `baseline-a/rep1/v1/ch3-s2` the record says 74 samples with a touch; the log has 105, 31 of them
+  after the window. `baseline-a/rep1/v2/ch24-s3`: 81 against 112. A touch in the last 0.6 to 5 s of
+  a log is not judged (the window ends 12 to 111 samples early in those runs). No pass:true run has
+  a touch in its tail (A2 reads the whole log), but the judge would not see one. Resolved: those
+  rows are after the verdict, logged by code before 207dbe9 (see B3).
+- **First touch differs in 3 runs, unresolved:** `ab-regress-6/rep2/base/ch25-s2`: record 41.726 s
+  yaw2roll 1.0 mm; the simulator's list has yaw2roll at 41.475 s (0.27 mm) first.
+  `baseline-a/rep1/v1/ch3-s2`: record 42.686 s ankle_left 1.8 mm; list 42.435 s jaw_soft 0.88 mm.
+  `baseline-a/rep2/v2/ch24-s4`: record 46.321 s 1.4 mm; list 46.070 s 0.15 mm. Each time the record
+  starts 0.25 s (5 samples) after the first sub-millimetre touch, as if a shallow first touch were
+  skipped; in `ch25-s2` the record's sample count (4) still includes it. All three are `base` or
+  `v1/v2` runs of 2026-12-02; I did not find the cause and did not read the judge for it beyond its
+  docstrings. **Resolution (2026-12-03): the checker's clock, and two runner bugs fixed on
+  2026-12-02 (29549f8, 3f53bd4).** All three gaps are 0.251 s exactly, a constant, not a skipped
+  touch. The three runs' truth rows have no `t`, so `common.py` counts their clock from the first
+  logged row; before 29549f8 that row came about 0.25 s after the sampler's t=0 (the watcher was
+  attached after the source, the judge and the navigator were built), so the list's times here are
+  0.25 s early against the judge's. The part named (`ankle_left` against `jaw_soft` in ch3-s2) is
+  3f53bd4's bug: the text named the deepest touch's part and depth beside the first touch's time.
+  Runs with `t` (from 2026-12-02 20:27) have neither; B1's times on runs without `t` are not
+  comparable to 0.25 s.
+- **MuJoCo evidence** (re-posing the saved poses and joint angles into each run's `scene.xml`, which
+  has no backlash and no jaw loop): of the 30 simulator-listed touch samples of 1 mm or more, 26 are
+  also found by MuJoCo within one sample. MuJoCo finds no penetration of 1 mm or more that the
+  simulator's list lacks (in that sample or the one either side), in any of 389 runs. 194 smaller
+  ones (mostly 0.1 to 0.5 mm, within the pose's own error) are not counted.
+
+### B2: the time axes, and `ch31-s304` rep1
+
+Run `baseline-floor-loaded/rep1/ch31-s304/run-20261203-173354`. Three clocks:
+
+| Axis | Zero | Example |
+| --- | --- | --- |
+| truth t (`truth.jsonl t`, also `proximity.t` and the event's `truth_t`) | the first truth sample, +0.001 | the first sample inside 0.13 m: 41.161 |
+| record t (the `.mcap` record times) | the run's `started_at_ns`; t = (wall_ns minus that)/1e9 | the same sample: 41.254 |
+| sim_time | the simulator's clock; sim minus truth t is 7.07 to 7.09 s (settling before the log starts) | the same sample: 48.24 |
+
+The first truth sample is 0.093 s after the record started (constant to 1 ms over 1002 samples), so
+record t = truth t + 0.0932 to 0.0936. The enter event is at record t 41.249; the sample it
+describes is at record t 41.254: 5 ms apart, inside one 50 ms sample.
+
+So result.json's `proximity.t` 41.161 (truth axis) and the record's enter at 41.25 (record axis) are
+the same crossing. Neither is wrong; the 0.088 s difference is the axis offset. Both name `hidden`,
+clearance 0.128 / 0.1279. The enter is right on both axes.
+
+The exit is a different matter. The event says `truth_t` 42.411 (correct: the first sample outside
+the last stretch of the merged episode, record t 42.504) but the event itself is stamped at record t
+42.833, +0.329 s after that sample. The other two runs show +0.403 and +0.421 s. So the exit event
+is late on the record axis and correct on the truth axis; a reader who places the exit on the map by
+record time puts it 0.33 to 0.42 s (about 7 to 8 samples) late. That is BROKEN for "at the right
+times"; I did not find why.
+
+**Resolution (2026-12-03):** the runner says an exit once the trunk has been outside for 0.5 s
+(`ONSET_GAP_S`), and the run file is append-only in time order, so the record lands at the copy's
+time, after the sample it names (CONTRACT.md already said so). The page drew it at that record time.
+Now the runner writes `values.t`, the run time of `truth_t`, and the problems lane, the ring and the
+pins use it (and a contact's `t`, which it already had); `test_proximity_events` and
+`test_problems_pages` fail with either half undone. Runs written before this have no `values.t` and
+still draw late.
+
+### B3: why 10 runs miss
+
+The 10 runs all have their closest approach in the last 13 to 43 samples of `truth.jsonl`, after the
+judge's `truth_samples` window. `min_clearance_m` equals my minimum over exactly that window
+(largest difference 0.54 mm over 389 runs). Example:
+`ab-regress-6/rep1/base/ch25-s2/run-20261202-224600`: result 0.097, true minimum over the whole log
+0.0895 at index 789 of 817, `truth_samples` 788. `baseline-a/rep3/v2/ch26-s2`: 0.178 against 0.1636,
+index 919 of 936, window 917. The figures are therefore consistent with what the judge was given,
+and 4 to 14 mm optimistic about what the duck did (largest gaps 14.4 mm and 10.5 mm). In 6 of the 10
+the run ends in "no room to turn", so the missing samples are the final approach to the obstacle
+that stopped it.
+
+**Resolution (2026-12-03, checked after this audit): not a judge bug.** The judge counts every
+sample the truth log gets up to the verdict (`challenge.py`: one callback writes the row and calls
+`Judge.check`). The extra rows were logged after the verdict, while the contact checker ran (about 1
+s), by runner code before commit 207dbe9 (2026-12-02 19:59), which stops the sampler before the
+checker. Evidence: the runs with extra rows are all 211 of `baseline-a`, all 22 A/B `base` runs, and
+11 runs dated before 207dbe9; every `cur` run and every run dated 2026-12-03 (101) matches
+(`truth_samples` = rows). The `base` arm ran the older code: its rows lack the `t` field added by
+f1653da in the same push. What the extra rows show is the duck after the verdict: over 245 runs it
+moved a median 19 mm, at most 33 mm, in the 0.05 to 5.6 s logged, and in 30 runs it was still moving
+(over 2 mm in the last 0.3 s) when the log ended. Today's runs log nothing after the verdict, so
+such a drift is not judged. Whether the judge should watch the duck settle is an open question for
+the operator, not a fix.
+
+## Planted errors: each check can fail
+
+`plant.py` copies selected real runs to a temp dir, runs the checks (the control, which must not be
+BROKEN, or must not gain new findings if it already had one), plants one error, runs again, and
+requires the targeted statement to report a new BROKEN. Real data is never written. Result of the
+final full run: 34 of 34 planted errors caught, MISSED 0, EXIT=0.
+
+| Check | Planted error | Caught |
+| --- | --- | --- |
+| A1 | pass:true on a real stall (1.54 m from goal); goal moved 1 m; a touch listed in a pass; trunk z 0.03 m in a pass; run clock stretched x2 (104 s against 90 s) | all 5 |
+| A1b | error_m +0.30 | yes |
+| A2 | touch run flipped to pass; touch run's `failed` names no contact | both |
+| A3 | trunk z 0.03 m in a pass (also catches under A1) | yes |
+| A4 | stall claimed at a moment the duck was closing (1.0 m gain); timeout run cut to 30 s; "said reached" 0.35 m against 0.27 m; "stuck" claimed 20 s earlier while the duck moved 0.405 m | all 4 |
+| A5 | sim clock 0.8 with pass still true; result rtf 0.8 against a truth clock of 1.0 | both |
+| A6 | scene.json box moved 5 cm; scene.xml box moved 5 cm; scene.xml box turned 0.5 deg; a scene.json box deleted | all 4 |
+| B1 | touch text replaced by "judged FAIL"; obstacle door_n to door_s; touch time +1 s; invented touch in a no-touch run; simulator list emptied; simulator list and text emptied (only MuJoCo sees it) | all 6 |
+| B2r | proximity.t +1 s; proximity_samples +5 | both |
+| B2 | enter truth_t +1 s; enter obstacle swapped; the box `hidden` moved 5 cm | all 3 |
+| B2-clock | exit event 1 s late; enter event 1 s early (the control already has the real +0.33 s finding, so the check counts the new violation) | both |
+| B3 | min_clearance_m +0.02 | yes |
+| B4 | both alert events deleted; exit event only deleted | both |
+
+Two plants needed adjusting before they were valid mutations, not the checkers: an A4 "stuck" shift
+of 24 s landed on a moment the duck was nearly still (0.089 m in 3 s against a 0.10 m tolerance),
+and an A1b +5 cm sat inside the duck's own drift (spanning 25 cm).
+
+## Not covered
+
+What the checks do not cover is as large as what they do.
+
+- **The simulator's own contact detection.** B1 compares the record to the simulator's list and to
+  MuJoCo re-posed from the saved poses. If the simulator misses a touch and MuJoCo re-posing also
+  does (it posed the saved robot with no backlash and no jaw), nothing sees it. The re-pose cannot
+  pose the jaw (`mouth` has no joint; the jaw is a closed loop), so jaw touches are the simulator's
+  word only. 4 of the 30 simulator touches of 1 mm or more are not confirmed by MuJoCo (pose
+  approximation, not a finding).
+- **Only 8 runs have a touch at all**, 142 pass:true runs of 2026-12-01 have no simulator touch list
+  (their "contact" was a clearance proxy: trunk centre under 0.083 m of an obstacle, e.g.
+  `minilab-imp/clean/ch25-s4`: "0.082 m from dense2, under the footprint 0.083 m"; 14 pass:false
+  runs are of this kind). A2 and B1 therefore rest on 8 runs; A2 says nothing about the 142.
+- **Contact events in the current record format.** No record has one, so the current format's
+  contact events are not checked; CAN'T TELL.
+- **A3 and A5 have no real cases.** No fall (lowest trunk 0.1074 m) and no run with a clock under
+  0.95 (lowest whole-run 0.999, lowest 5 s window 0.968). The checks work (planted) but the data
+  cannot say whether the judge handles a real fall or a real slow clock.
+- **Refused runs** (126, plus 1 stopped by guardrail): the reason "no room to turn" and others are
+  not checked against any geometry. A4 covers stalled, stuck, timeout and "said reached" only.
+- **A4 stalls use my path measure, not the navigator's belief.** 3 stalls disagree with it; the
+  navigator's own 15 s / 0.1 m rule runs on its map, which I did not reproduce. 68 stalled runs
+  without `scene.xml` were checked on the straight line only (they cannot show a path gain beyond
+  it, but a straight-line gain over 0.1 m is a flag that I only listed). 2 stalls sit inside my 5 cm
+  grid tolerance (path gains 0.112 and 0.138 m: `baseline-a/rep2/v2/ch28-s1`, `ch28-s8`) and are not
+  counted.
+- **A1 time allowed rests on a hand-copied table** (and on the timeout's own `why`); I did not check
+  that the table matches the code at each run's date, and `probe5/ch25-s6` has its own limit. A1
+  uses the last truth sample for the goal distance (stricter than error_m, which is at the stop).
+- **Heights.** Obstacles are floor-plane boxes; the overhead rule drops a box whose underside is at
+  or over 0.30 m. A box between the trunk height and 0.30 m is treated as solid. Seats were the only
+  case seen. Nothing checks 3-D clearance of the head or arms.
+- **Dynamics between the 20 Hz samples.** A touch or a crossing shorter than 50 ms can fall between
+  samples; the simulator's list reports touches since the previous sample, my crossings do not.
+- **B2 and B4 coverage is thin: 3 runs have alert events**, of 29 current-format runs. The 26 older
+  records with true stretches and no events are reported, not judged; 239 runs with no `alert_m`
+  skipped from B2r (they used the footprint radius with different timing; an earlier pass of the
+  check against 0.083 m flagged 15 of them, e.g. `ab-regress-6/rep2/base/ch25-s2`: 220 samples
+  against 263 inside 0.083 m, proximity.t 38.001 against 37.75; I did not establish their rule).
+- **The 316 older runs without `scene.xml`** are skipped by A6, B1 (MuJoCo part), B2, B3, B4; A1,
+  A2, A3, A5 run on their truth where the fields exist (A5: 317 have no `sim_time`).
+- **Whether the saved `scene.xml` is the file the simulator loaded.** A6 compares scene.json to
+  scene.xml, and B1 to B4 take scene.xml as the room. If the file saved differs from the one loaded,
+  nothing here notices.
+- **B1 first-touch mismatch in 3 runs** (and the exit event's 0.33 s lag) are found and not
+  explained. The 3 first-touch runs are older judge versions; I did not read the judge to find the
+  cause.
+- **Some baseline repetitions are incomplete** (rep2 was still being written when I started); the
+  counts are over the 705 run folders that existed.
+- **Time axes.** The record t, truth t and sim_time relations were measured on `ch31-s304` and the
+  29 current-format runs (offset 0.093 s, constant); older runs (no `t` in `truth.jsonl`) derive
+  truth t from the wall clock, so their times are on my derived axis.
+- **I did not read the judge's code** except `contact.py`'s docstrings and
+  `touch_said`/`from_touches` once, when a B1 number needed explaining; no answer in the table came
+  from it.
