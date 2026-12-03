@@ -6,7 +6,9 @@ cross-track error is the belief's signed distance from the plan in force (left o
 
 At the tightest point the room is split three ways, each a clearance to the one obstacle nearest the truth there: the plan's (the
 point of the plan in force nearest the belief), the belief's and the truth's. Then truth = plan - following - localization exactly,
-where following is plan less belief and localization is belief less truth (the normal error).
+where following is plan less belief and localization is belief less truth (the normal error). Their sum per tick, the plan's
+clearance less the truth's (the plan loss), is the room the two cost together, measured rather than added: its 95th percentile is
+the combined term, smaller than the two percentiles added when the errors do not peak together.
 
 The map frame is anchored to the truth at the run's first paired tick (and at each new epoch), so the localization error is the
 drift since then plus the localizer's error, as in every earlier belief-against-truth figure of the lab.
@@ -22,7 +24,7 @@ import statistics
 from observatory.anomalies import footprint_distance
 
 NEAR_M = 0.30          # ticks within this of an obstacle (ground-truth clearance) are "near": the population of the statistics
-KINDS = ("lateral", "longitudinal", "distance", "normal", "cross_track")
+KINDS = ("lateral", "longitudinal", "distance", "normal", "cross_track", "plan_loss")
 
 
 def localization_error(belief: tuple, truth: tuple) -> tuple:
@@ -91,15 +93,17 @@ def measure(run, truth, near_m: float = NEAR_M, keep: bool = False) -> dict:
         xt = at = None
         if plan is not None:
             xt, at = cross_track(b, [run.to_world(run.t[i], x, y) for x, y, *_ in plan["path"]])
+        loss = footprint_distance(at[0], at[1], g) - c if at else None
         rows.append({"i": i, "c": c, "name": name, "g": g, "b": b, "lon": lon, "lat": lat, "normal": cb - c, "cb": cb, "xt": xt,
-                     "at": at})
+                     "at": at, "loss": loss})
     r = min(rows, key=lambda r: r["c"])
     tr, b = run.truth[r["i"]], r["b"]
     cp = footprint_distance(r["at"][0], r["at"][1], r["g"]) if r["at"] else None
     near = [x for x in rows if x["c"] < near_m]
     samples = {"lateral": [abs(x["lat"]) for x in near], "longitudinal": [abs(x["lon"]) for x in near],
                "distance": [math.hypot(x["lat"], x["lon"]) for x in near], "normal": [x["normal"] for x in near],
-               "cross_track": [abs(x["xt"]) for x in near if x["xt"] is not None]}
+               "cross_track": [abs(x["xt"]) for x in near if x["xt"] is not None],
+               "plan_loss": [x["loss"] for x in near if x["loss"] is not None]}
     r4 = lambda v: None if v is None else round(v, 4)  # noqa: E731
     out = {"tightest": {"t": round(run.t[r["i"]], 3), "clearance_m": r4(r["c"]), "obstacle": r["name"],
                         "truth": [r4(tr[0]), r4(tr[1]), r4(tr[2])], "belief": [r4(b[0]), r4(b[1]), r4(b[2])],

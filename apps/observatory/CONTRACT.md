@@ -666,7 +666,8 @@ command is `observatory`; `miniview` is the same entry point (`pyproject.toml`
 nothing; `clearance` (`observatory.clearance`, ADR-0030) gives each run's tightest point (its
 ground-truth clearance and obstacle) split into the plan's clearance, the cross-track error and the
 localization error (longitudinal and lateral, in the truth's heading frame, and the normal error:
-the room it overstated toward the obstacle nearest the truth), the 95th percentiles over the ticks
+the room it overstated toward the obstacle nearest the truth; and the plan loss, the plan's
+clearance less the truth's, which is both together), the 95th percentiles over the ticks
 within `--near` (0.30 m) of an obstacle, and the same pooled over every run named (`--json`:
 `{runs, pooled}`); it writes nothing. Both take
 the truth from `--layout`, else `OBSERVATORY_LAYOUT`, else, for a run on a scene the runner built

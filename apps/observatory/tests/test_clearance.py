@@ -67,6 +67,9 @@ check("there, the localization error (2 cm ahead, 5 cm right) and the cross-trac
 check("the split: plan 0.45, belief 0.40, truth 0.35; following 0.05 and localization 0.05",
       [round(sp[k], 4) for k in ("plan_m", "belief_m", "truth_m", "following_m", "localization_m")] == [0.45, 0.40, 0.35, 0.05, 0.05], sp)
 check("the normal error at the tightest point is the room the belief overstated toward the wall", abs(tp["normal_m"] - 0.05) < 1e-9, tp)
+loss = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH, near_m=0.40)["near"]
+check("the plan loss near the wall: the plan's clearance less the truth's, following and localization together (0.45 - 0.35)",
+      abs(loss["plan_loss_p95_m"] - 0.10) < 1e-9, loss)
 check("near: every tick within 0.30 m of the wall is none here (the wall is 0.45 m off), and the tightest is 0.35",
       res["near"]["n"] == 0 and res["near"]["lateral_p95_m"] is None, res["near"])
 res = C.measure(make(ticks, [(0.0, 0.0), (3.0, 0.0)]), TRUTH, near_m=0.40)
