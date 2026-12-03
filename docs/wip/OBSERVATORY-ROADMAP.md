@@ -122,7 +122,7 @@ then the operator's.
 1. This inventory, read again against main.
 2. Stage 1.
 3. RFC-0034 re-evaluated with the operator, the `terms` shape settled, before stage 6's ADR: both
-   decide what a run records and measures.
+   decide what a run records and measures. Done: revised and accepted (2026-12-03).
 4. Stage 6's ADR, then stage 6.
 5. The baseline on challenges 29 to 31 (ADR-0030 decision 8), sized first, with the operator's go;
    after stage 6, so its runs record each contact.

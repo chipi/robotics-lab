@@ -119,7 +119,7 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
 7. **The floor moves only with the terms.** When one shrinks and is measured (the localization error,
    or the map's discretization error), the floor is recomputed, and stretch scenes that clear it move
    to gating. Shrinking an error term is in scope; tuning to pass inside it is not. *Note (2026-12-03,
-   with RFC-0034's revision and pending the operator's acceptance of it): while the floor is
+   with RFC-0034's revision, which the operator accepted): while the floor is
    derived, it moves with the terms in its formula, twice the reach plus the plan loss; the plan
    loss contains the localization's and the map's error, so a shrink in either moves it once the
    plan loss is measured again (RFC-0034 section 3.5).*

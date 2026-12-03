@@ -1,6 +1,7 @@
 # RFC-0034: Onboarding a robot (commissioning), calibration procedures that write its error budget into the profile
 
-**Status:** Proposed
+**Status:** Accepted by the operator on 2026-12-03, as revised ("accepted revisited 034"); steps 1
+and 2 wait for the assessment on the challenges 29 to 31 baseline (`docs/wip/OBSERVATORY-ROADMAP.md`)
 **Date:** 2026-12-03
 **Revised:** 2026-12-03, after ADR-0030 and its floor were built; the operator's three decisions
 (the terms' shape, their names, the floor's basis) and what else changed are in section 9.
