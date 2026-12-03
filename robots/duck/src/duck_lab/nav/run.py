@@ -70,6 +70,13 @@ NAV_FIXES = ("detour", "narrow", "stand-memory", "stuck-gap", "sweep-guard")
 # travel, about one body reach, and it is not tuned to anything else
 SWEEP_HORIZON_S = 0.5
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
+# A leg ends when the duck has stopped, not when it is told to (operator, 2026-12-03): after the last zero command the walk took
+# 0.4 to 0.7 s and 7 to 30 mm to stop by the simulator's truth, and the duck's own odometry stopped within 0.1 s of it (57 stops in
+# 20 ab-regress-6 runs, scratch odom_stop.py). Still: odometry moved under REST_STILL_M and REST_STILL_RAD over REST_WINDOW_S.
+REST_WINDOW_S = 0.2
+REST_STILL_M = 0.002
+REST_STILL_RAD = math.radians(1.0)
+REST_MAX_S = 2.0         # a duck still swaying after this ends the leg all the same, with still: false
 
 
 def goal_ring(fp, clearance_m=None) -> float:
@@ -851,6 +858,35 @@ class Navigator:
         self.move(Twist())
         return why
 
+    def come_to_rest(self) -> dict:
+        """The end of a leg: explicit zeros every tick until the duck's own odometry says it is still (REST_*), at most REST_MAX_S. Without
+        it a leg ended at its zero command and the run's end, the truth's last pose and the evaluator's verdict came while the walk was
+        still stopping. The `rest` event says how long it held, whether it got still and how far the raw odometry moved meanwhile."""
+        st = getattr(getattr(self, "state", None), "latest", None)
+        if not (st and st.get("odom")):
+            return {"still": None}
+        t0, seen, still = time.monotonic(), [], False
+        try:
+            while time.monotonic() - t0 < REST_MAX_S:
+                self.move(Twist())
+                st = self.state.latest
+                if st and st.get("odom") and (not seen or st.get("t_ns") != seen[-1][0]):
+                    seen.append((st.get("t_ns"), time.monotonic(), odom_pose(st)))
+                now = time.monotonic()
+                window = [o for _, t, o in seen if now - t <= REST_WINDOW_S + 1e-3]
+                if now - t0 >= REST_WINDOW_S and len(window) >= 2 and all(
+                        math.dist(o[:2], window[-1][:2]) < REST_STILL_M and abs(wrap(o[2] - window[-1][2])) < REST_STILL_RAD
+                        for o in window):
+                    still = True
+                    break
+                time.sleep(TICK_S)
+        except LeaseLost:
+            pass
+        out = {"held_s": round(time.monotonic() - t0, 3), "still": still,
+               "odom_moved_m": round(math.dist(seen[0][2][:2], seen[-1][2][:2]), 4) if seen else None}
+        self.record(event="rest", **out)
+        return out
+
     def survey(self) -> bool:
         """Stand still with explicit zeros until the source is mapping this stop, then a little longer (a source that maps only at
         stops: mapd); then a fix. A source that maps on the move has nothing to wait for."""
@@ -1217,6 +1253,7 @@ class Navigator:
                 self.recover(attempt)
                 attempt += 1
                 out = self._go_to(goal, timeout_s - (time.monotonic() - start))
+            self.come_to_rest()
             return out
         finally:
             self.sense = {}
