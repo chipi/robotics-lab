@@ -206,8 +206,15 @@ Challenges are in `libs/runner/src/labrunner/challenges.py`. "Right" is what the
 | 26 | A cluster of chairs, their legs | reach |
 | 27 | A slalom of posts | reach |
 | 28 | A box just behind a doorway | reach |
+| 29 | Challenge 24's doorway, at the floor | reach |
+| 30 | Challenge 25's field of boxes, at the floor | reach |
+| 31 | Challenge 28's box behind a doorway, at the floor | reach |
 
-Challenges 24 to 28 are the harder families added for `avoidance_v2` (section 4).
+Challenges 24 to 28 are the harder families added for `avoidance_v2` (section 4). Challenges 29 to
+31 are their layouts with a way through whose clearance is at least half the robot's minimum
+passage width (the profile's `error_budget.terms.min_passage_width_m`;
+[ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md)): a scene without one is drawn again, and
+a robot whose profile has no width cannot draw them. Other passages in the scene may be narrower.
 
 **Scoring.** Each run is judged against the simulator's truth, not the navigator's belief. The
 judge fails a run for a `fall`, a `drop_margin` (too near a drop's edge), `bounds` (outside the

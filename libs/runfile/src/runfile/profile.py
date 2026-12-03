@@ -270,7 +270,10 @@ SCHEMA = {
     },
     "error_budget": {"cliff_stop_m": "pos", "corridor_m": "pos", "drop_lethal_m": "pos", "drop_inflate_m": "pos", "edge_lethal_m": "pos",
                      "edge_inflate_m": "pos", "confirm_m": "pos", "glanced_m": "pos", "absorb_m": "pos", "hold_off_m": "pos",
-                     "hold_detour": "pos", "beyond_m": "nums", "assoc_m": "pos", "unique_m": "pos"},
+                     "hold_detour": "pos", "beyond_m": "nums", "assoc_m": "pos", "unique_m": "pos",
+                     # the operational design domain's floor and the measured terms it is compared with (ADR-0030 decision 2): per
+                     # environment, so a variant's, with its `measured` and `why`
+                     "terms": {"min_passage_width_m": "pos", "plan_loss_m": "pos", "normal_error_m": "pos", "cross_track_m": "pos"}},
     "judge": {"fall_z_m": "pos", "drop_margin_m": "pos", "reached_m": "pos", "bounds_margin_m": "pos"},
     "anomalies": {"head_walk_pose": "num_map", "head_off_walk_rad": "pos", "head_off_walk_s": "pos", "state_stale_s": "pos",
                   "depth_stale_s": "pos", "room_disagrees_window_s": "pos", "room_disagrees_look_deg": "pos",

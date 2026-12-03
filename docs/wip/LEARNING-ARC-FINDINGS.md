@@ -885,6 +885,29 @@ series (its upper tail), the distance columns are sizes. A p95 from 15 to 24 run
 interval here. The JSON outputs are not committed; `observatory clearance` over the same runs
 remakes them.
 
+### Challenge 24's calibration sweep: 48 of 48 (2026-12-03)
+
+ADR-0030's sweep, its outcome (the error terms it gave are in the table above). `sweep_gap.sh`, main
+1c8b548 (the script's check: no uncommitted code; the build reads `-dirty` for files outside the
+code), seeds 1 to 12 at door gaps 0.40, 0.46, 0.52 and 0.58 m set with `lab-challenge 24 --gap-m`,
+48 runs from 08:09 to 09:00 UTC. Run folders: `/work/microduck-nav-runs/r6/sweep-gap` (not committed).
+
+| gap (m) | runs | passed | contact | rtf under 0.95 | proximity alert | min clearance, lowest / median (m) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.40 | 12 | 12 | 0 | 0 | 1 | 0.127 / 0.174 |
+| 0.46 | 12 | 12 | 0 | 0 | 0 | 0.136 / 0.194 |
+| 0.52 | 12 | 12 | 0 | 0 | 0 | 0.152 / 0.228 |
+| 0.58 | 12 | 12 | 0 | 0 | 0 | 0.145 / 0.258 |
+
+- Every run reached; contact by the simulator's touches, checked in all 48.
+- By the ADR's protocol, 12 of 12 at 0.40 m is the branch "a term is overstated". The operator kept
+  0.46 m, the terms' value (2026-12-03); which term is overstated is not found.
+- `truth_copy.unpaired` is 1 in every run (the open item above). `judge_truth` is not in these
+  results: `lab-challenge` does not write it (navapi does).
+
+**Not covered**: no gap under 0.40 m, so where challenge 24 starts to fail is not placed; 12 seeds a
+gap, no interval on the pass rate.
+
 ### Challenge 28 at the clearances where challenge 24 passed: 24 of 24 (2026-12-03)
 
 Asked (the operator's go, 2026-12-03): does challenge 28's layout pass at the clearance at which

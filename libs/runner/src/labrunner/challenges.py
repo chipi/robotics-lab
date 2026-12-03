@@ -1,7 +1,7 @@
 """The challenges (RFC-0008 §3, ADR-0015): each a function from a seed to a scene in its own frame, the duck's start at
 the origin facing +x. The ranges are first guesses (ADR-0015), to tune when they run. Every edge of the start's floor
-that is not the challenge's drop is walled: the only drop is the one being tested. Challenges 24-28 are avoidance_v2's families (R5, 2026-11-26):
-numbers are never reused or changed, datasets and runs name them.
+that is not the challenge's drop is walled: the only drop is the one being tested. Challenges 24-28 are avoidance_v2's families (R5, 2026-11-26),
+29-31 their gating versions at the profile's minimum passage width (ADR-0030): numbers are never reused or changed, datasets and runs name them.
 """
 
 import hashlib
@@ -10,6 +10,7 @@ import math
 import random
 from dataclasses import replace
 
+from labrunner import geometry
 from labrunner.frames import compose
 from labrunner.scene import TOF_RANGE_M, TRUNK_START, Box, Scene, moved, slab, wall
 
@@ -489,6 +490,19 @@ DENSE_GAP_M = (0.40, 0.48)       # challenge 25: between neighbouring boxes
 CHAIRS = (3, 5)                  # challenge 26
 SLALOM_OVERLAP_M = (0.10, 0.14)  # challenge 27: a post's inner edge past the centre line
 DOOR_BEHIND_GAP_M = (0.38, 0.46)  # challenge 28
+DENSE_PITCH_M = (0.45, 0.55)     # challenge 25: column to column
+
+# Challenges 29-31 (ADR-0030 decision 5): 24's, 25's and 28's layouts inside the operational design domain, every scene's clearance
+# at least half the robot's minimum passage width (`floor_clearance_m`), a narrower draw drawn again. The ranges are the narrowest
+# where most draws clear the 0.46 m floor (seeds 301-320, 2026-12-03); 25's columns move apart with its gap, since the way through
+# its lattice is between the columns.
+FLOOR_DOOR_GAP_M = (0.46, 0.52)       # challenge 29
+FLOOR_DENSE_GAP_M = (0.46, 0.54)      # challenge 30
+FLOOR_DENSE_PITCH_M = (0.66, 0.76)
+FLOOR_BEHIND_GAP_M = (0.78, 0.86)     # challenge 31
+FLOOR_CELL_M = 0.02                   # the floor check's grid: an accepted path's true clearance is under the radius by at most
+                                      # c^2/(4r), 0.4 mm here, but a way up to c/sqrt(2) wider can be refused, so a gap at a range's
+                                      # lower edge is mostly drawn again (the narrowest kept, 0.462 m in 20 seeds of challenge 29)
 
 
 def _near(p: tuple, b: Box) -> float:
@@ -529,23 +543,41 @@ def reachable(boxes: list, goal: tuple, radius: float = PATH_R_M, cell: float = 
     return False
 
 
-def _drawn(cid: str, seed: int, tries: int, draw):
-    """`draw()` until it gives a scene's (boxes, goal, rest) with a path; its draws all come from the seed's generator."""
+def floor_clearance_m() -> float:
+    """Half the minimum passage width in the robot's profile in the simulator (`error_budget.terms.min_passage_width_m`, ADR-0030
+    decision 2): the clearance every gating scene has."""
+    width = geometry.profile().get("error_budget.terms.min_passage_width_m")
+    if width is None:
+        raise RuntimeError("the robot's profile has no error_budget.terms.min_passage_width_m in its sim variant (ADR-0030): "
+                           "challenges 29-31 cannot be drawn")
+    return width / 2
+
+
+def _drawn(cid: str, seed: int, tries: int, draw, radius: float = PATH_R_M, cell: float = 0.04):
+    """`draw()` until it gives a scene's (boxes, goal, rest) with a path for a disc of `radius`; its draws all come from the seed's
+    generator."""
     for _ in range(tries):
         out = draw()
-        if reachable(out[0], out[1]):
+        if reachable(out[0], out[1], radius, cell):
             return out
-    raise RuntimeError(f"challenge {cid}, seed {seed}: no scene with a path in {tries} draws")
+    raise RuntimeError(f"challenge {cid}, seed {seed}: no scene with a path at {radius:.3f} m in {tries} draws")
 
 
-def narrow_doorway(seed: int, rng: random.Random, gap_m: float | None = None) -> Scene:
+def _floor(cid: str) -> dict:
+    """A gating challenge's draw: its id, its path check at the floor, and the note that says so."""
+    r = floor_clearance_m()
+    return {"cid": cid, "radius": r, "cell": FLOOR_CELL_M, "notes": {"floor_clearance_m": round(r, 4)}}
+
+
+def narrow_doorway(seed: int, rng: random.Random, gap_m: float | None = None, gaps: tuple | None = None, cid: str = "24",
+                   radius: float = PATH_R_M, cell: float = 0.04, notes: dict | None = None) -> Scene:
     """A narrow doorway with the approach off-axis (challenge 24): a wall across a 3 m room 1.0-1.3 m ahead with a gap of
     NARROW_GAP_M (the duck is 0.166 m across), its middle 0.7-1.0 m to one side of the start's line, so the doorway is outside
     the sensor's view from the start and must be found, and the goal beyond it. Challenge 2's gaps are 0.42-0.8 m, on the axis.
     `gap_m` sets the gap for the calibration sweep (ADR-0030); the drawn one is still taken from the seed, so the rest of the
-    draw is the seed's."""
+    draw is the seed's. `gaps`, `cid`, `radius`, `cell` and `notes`: challenge 29's draw (`doorway_at_floor`)."""
     def draw():
-        gap, x, side = rng.uniform(*NARROW_GAP_M), rng.uniform(1.0, 1.3), rng.choice((-1, 1))
+        gap, x, side = rng.uniform(*(gaps or NARROW_GAP_M)), rng.uniform(1.0, 1.3), rng.choice((-1, 1))
         gap = gap if gap_m is None else gap_m
         door = side * rng.uniform(0.7, 1.0)
         gx = x + rng.uniform(0.9, 1.2)
@@ -553,7 +585,11 @@ def narrow_doorway(seed: int, rng: random.Random, gap_m: float | None = None) ->
         boxes = _walled("room", -0.6, gx + 0.6, -1.5, 1.5) + [wall("door_s", x, -1.5, x, door - gap / 2),
                                                                wall("door_n", x, door + gap / 2, x, 1.5)]
         return boxes, goal, (gap, door, x, gx)
-    boxes, goal, (gap, door, x, gx) = _drawn("24", seed, 50, draw)
+    boxes, goal, (gap, door, x, gx) = _drawn(cid, seed, 50, draw, radius, cell)
+    if cid != "24":
+        return Scene(f"ch{cid}-s{seed}", f"Doorway {gap * 100:.0f} cm, off-axis, at the floor", boxes,
+                     [slab("floor", -0.6, gx + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
+                     notes={"gap_m": round(gap, 3), "door_y_m": round(door, 3), "door_x_m": round(x, 3), **(notes or {})})
     if gap_m is not None:
         return Scene(f"ch24-s{seed}-gap{round(gap_m * 1000)}", f"Doorway {gap * 100:.0f} cm (set), off-axis", boxes,
                      [slab("floor", -0.6, gx + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
@@ -562,13 +598,15 @@ def narrow_doorway(seed: int, rng: random.Random, gap_m: float | None = None) ->
                  goal, "reach", 90.0, notes={"gap_m": round(gap, 3), "door_y_m": round(door, 3), "door_x_m": round(x, 3)})
 
 
-def dense_boxes(seed: int, rng: random.Random) -> Scene:
-    """A dense field of small boxes (challenge 25): boxes 14-20 cm across in a staggered lattice of columns 0.45-0.55 m apart, DENSE_GAP_M
+def dense_boxes(seed: int, rng: random.Random, gaps: tuple | None = None, pitches: tuple | None = None, cid: str = "25",
+                radius: float = PATH_R_M, cell: float = 0.04, notes: dict | None = None) -> Scene:
+    """A dense field of small boxes (challenge 25): boxes 14-20 cm across in a staggered lattice of columns DENSE_PITCH_M apart, DENSE_GAP_M
     between neighbours (the duck is 0.166 m across), some left out, between the start and the goal 3.0-3.4 m ahead. Challenge 15's
-    boxes stand 0.45 m apart centre to centre, a gap of 0.25 m or more is always open between them."""
+    boxes stand 0.45 m apart centre to centre, a gap of 0.25 m or more is always open between them. `gaps`, `pitches`, `cid`,
+    `radius`, `cell` and `notes`: challenge 30's draw (`dense_boxes_at_floor`)."""
     def draw():
         goal = (round(rng.uniform(3.0, 3.4), 3), round(rng.uniform(-0.3, 0.3), 3))
-        gap, h, pitch_x = rng.uniform(*DENSE_GAP_M), rng.uniform(0.07, 0.10), rng.uniform(0.45, 0.55)
+        gap, h, pitch_x = rng.uniform(*(gaps or DENSE_GAP_M)), rng.uniform(0.07, 0.10), rng.uniform(*(pitches or DENSE_PITCH_M))
         pitch_y = 2 * h + gap
         boxes, col = [], 0
         x = 0.6
@@ -583,9 +621,10 @@ def dense_boxes(seed: int, rng: random.Random) -> Scene:
             x += pitch_x
             col += 1
         return _room(goal[0]) + boxes, goal, (gap, len(boxes))
-    boxes, goal, (gap, n) = _drawn("25", seed, 100, draw)
-    return Scene(f"ch25-s{seed}", "A dense field of small boxes", boxes, [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal,
-                 "reach", 120.0, notes={"gap_m": round(gap, 3), "boxes": n})
+    boxes, goal, (gap, n) = _drawn(cid, seed, 100, draw, radius, cell)
+    title = "A dense field of small boxes" + ("" if cid == "25" else ", at the floor")
+    return Scene(f"ch{cid}-s{seed}", title, boxes, [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal,
+                 "reach", 120.0, notes={"gap_m": round(gap, 3), "boxes": n, **(notes or {})})
 
 
 def chair_cluster(seed: int, rng: random.Random) -> Scene:
@@ -634,14 +673,16 @@ def slalom(seed: int, rng: random.Random) -> Scene:
                  notes={"posts": n})
 
 
-def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None) -> Scene:
+def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None, gaps: tuple | None = None, cid: str = "28",
+                    radius: float = PATH_R_M, cell: float = 0.04, notes: dict | None = None) -> Scene:
     """A box just behind a doorway, hidden until through (challenge 28): a wall 1.0-1.2 m ahead with a gap of DOOR_BEHIND_GAP_M, its middle
     0.3 m or less off the line, and behind the wall, beside the way out of the gap and on the goal's side, a box 0.2-0.3 m
     from the wall, its near face 0.05 m from the gap's middle line. From the start the wall hides it; the duck meets it in the doorway.
     `gap_m` sets the gap for the calibration sweep (ADR-0030); the drawn one is still taken from the seed, and the box is placed from
-    the gap's middle line, not its width, so the rest of the draw is the seed's."""
+    the gap's middle line, not its width, so the rest of the draw is the seed's. `gaps`, `cid`, `radius`, `cell` and `notes`:
+    challenge 31's draw (`box_behind_door_at_floor`)."""
     def draw():
-        gap, x, off = rng.uniform(*DOOR_BEHIND_GAP_M), rng.uniform(1.0, 1.2), rng.uniform(-0.3, 0.3)
+        gap, x, off = rng.uniform(*(gaps or DOOR_BEHIND_GAP_M)), rng.uniform(1.0, 1.2), rng.uniform(-0.3, 0.3)
         gap = gap if gap_m is None else gap_m
         side = rng.choice((-1, 1))
         hx, hy = rng.uniform(0.12, 0.2), rng.uniform(0.15, 0.25)
@@ -653,7 +694,11 @@ def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None) -
                                                                wall("door_n", x, off + gap / 2, x, 1.5),
                                                                Box("hidden", round(bx, 4), round(by, 4), hx, hy, 0.0, rng.uniform(0.3, 0.45))]
         return boxes, goal, (gap, x, off)
-    boxes, goal, (gap, x, off) = _drawn("28", seed, 50, draw)
+    boxes, goal, (gap, x, off) = _drawn(cid, seed, 50, draw, radius, cell)
+    if cid != "28":
+        return Scene(f"ch{cid}-s{seed}", f"A box just behind a doorway, {gap * 100:.0f} cm, at the floor", boxes,
+                     [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
+                     notes={"gap_m": round(gap, 3), "door_x_m": round(x, 3), "door_y_m": round(off, 3), **(notes or {})})
     if gap_m is not None:
         return Scene(f"ch28-s{seed}-gap{round(gap_m * 1000)}", f"A box just behind a doorway, {gap * 100:.0f} cm (set)", boxes,
                      [slab("floor", -0.6, goal[0] + 0.6, -1.5, 1.5)], goal, "reach", 90.0,
@@ -662,10 +707,29 @@ def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None) -
                  "reach", 90.0, notes={"gap_m": round(gap, 3), "door_x_m": round(x, 3), "door_y_m": round(off, 3)})
 
 
+def doorway_at_floor(seed: int, rng: random.Random) -> Scene:
+    """Challenge 24's off-axis doorway inside the operational design domain (challenge 29): a gap of FLOOR_DOOR_GAP_M, the scene's
+    clearance at least `floor_clearance_m`."""
+    return narrow_doorway(seed, rng, gaps=FLOOR_DOOR_GAP_M, **_floor("29"))
+
+
+def dense_boxes_at_floor(seed: int, rng: random.Random) -> Scene:
+    """Challenge 25's lattice inside the operational design domain (challenge 30): FLOOR_DENSE_GAP_M between neighbours, columns
+    FLOOR_DENSE_PITCH_M apart, the scene's clearance at least `floor_clearance_m`."""
+    return dense_boxes(seed, rng, gaps=FLOOR_DENSE_GAP_M, pitches=FLOOR_DENSE_PITCH_M, **_floor("30"))
+
+
+def box_behind_door_at_floor(seed: int, rng: random.Random) -> Scene:
+    """Challenge 28's box behind a doorway inside the operational design domain (challenge 31): a gap of FLOOR_BEHIND_GAP_M, the
+    scene's clearance at least `floor_clearance_m`."""
+    return box_behind_door(seed, rng, gaps=FLOOR_BEHIND_GAP_M, **_floor("31"))
+
+
 CHALLENGES = {"1": corridor, "2": doorway, "3": corner_in_doorway, "4": box_in_open, "5": u_turn, "6": dead_end, "7": wedged, "8": step_down, "9": step_down_diagonal, "10": ledge, "11": passage_by_hole, "12": table_edge,
               "13": overhang, "14": thin_legs, "15": small_boxes, "16": threshold, "17": floor_things, "18": step_up_down,
               "19": flight(True), "20": flight(False), "21": ten_goals, "22": one_room_with_a_drop, "23": two_rooms,
-              "24": narrow_doorway, "25": dense_boxes, "26": chair_cluster, "27": slalom, "28": box_behind_door}
+              "24": narrow_doorway, "25": dense_boxes, "26": chair_cluster, "27": slalom, "28": box_behind_door,
+              "29": doorway_at_floor, "30": dense_boxes_at_floor, "31": box_behind_door_at_floor}
 
 
 GAP_SETTABLE = ("24", "28")     # the challenges whose gap a calibration sweep may set (ADR-0030)

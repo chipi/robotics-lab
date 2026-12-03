@@ -168,7 +168,9 @@ OLD = {
                      "confirm_m": 0.9, "glanced_m": 0.4, "absorb_m": 0.15,             # run.CONFIRM_M, GLANCED_M, ABSORB_M
                      "hold_off_m": 0.20, "hold_detour": 1.25,                          # run.HOLD_OFF_M, HOLD_DETOUR
                      "beyond_m": [0.1, 0.2, 0.3, 0.4],                                 # run.BEYOND_M
-                     "assoc_m": DUCK_LIMITS.assoc_m, "unique_m": DUCK_LIMITS.unique_m},   # semantic_map.ASSOC_M, UNIQUE_M
+                     "assoc_m": DUCK_LIMITS.assoc_m, "unique_m": DUCK_LIMITS.unique_m,    # semantic_map.ASSOC_M, UNIQUE_M
+                     # new in ADR-0030 (no constant before it): the simulator's minimum passage width and the measured terms
+                     "terms": {"min_passage_width_m": 0.46, "plan_loss_m": 0.113, "normal_error_m": 0.089, "cross_track_m": 0.060}},
     "judge": {"fall_z_m": 0.06,                       # evaluate.FALLEN_Z_M
               "drop_margin_m": 0.15,                  # challenge.judge.DROP_MARGIN_M
               "reached_m": 0.25,                      # evaluate.REACHED_M
@@ -246,7 +248,10 @@ check("sim: the creep, the 2.5 deg radial mount and the 0.91 scale",
       SIM.locomotion.pivot.vx_mps == -0.06 and tof.mount.pitch_offset_deg == 2.5 and SIM.localisation.odometry.scale == 0.91)
 check("what the variants do not change is the same in both",
       REAL.footprint.data == SIM.footprint.data and REAL.locomotion.cruise_mps == SIM.locomotion.cruise_mps
-      and REAL.error_budget.data == SIM.error_budget.data)
+      and REAL.error_budget.data == {k: v for k, v in SIM.error_budget.data.items() if k != "terms"})
+check("the minimum passage width and its terms are the simulator's alone (ADR-0030 decision 2): the real duck has none until measured",
+      SIM.error_budget.terms.min_passage_width_m == 0.46 and REAL.get("error_budget.terms") is None
+      and SIM.error_budget.terms.measured and SIM.error_budget.terms.why)
 check("the plugins are named for every interface the blocks need",
       SIM.plugins.data == {"locomotion": "duck-walk@1", "range_sensing": "tof8x8@1", "localisation": "mapd@1", "looking": "duck-head@1",
                            "local_controller": "rules@1"})

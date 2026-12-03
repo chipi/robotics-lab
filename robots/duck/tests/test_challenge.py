@@ -49,7 +49,8 @@ for ch in CHALLENGES:
           (on_start, round(clear, 3)))
 check("doorways: the seed cycles 80, 50 and 42 cm", [build("2", s).notes["gap_m"] for s in (0, 1, 2)] == [0.8, 0.5, 0.42])
 check("the step-downs are refusals, the explorations are their own, the rest are reaches",
-      {ch: build(ch, 1).right for ch in CHALLENGES} == {"1": "reach", "2": "reach", "3": "reach", "4": "reach", "5": "reach", "6": "reach", "7": "reach", "8": "refuse", "9": "refuse", "10": "reach", "11": "reach", "12": "refuse", "13": "reach", "14": "reach", "15": "reach", "16": "reach", "17": "reach", "18": "reach", "19": "reach", "20": "reach", "21": "reach", "22": "explore", "23": "explore", "24": "reach", "25": "reach", "26": "reach", "27": "reach", "28": "reach"})
+      {ch: build(ch, 1).right for ch in CHALLENGES} == {"1": "reach", "2": "reach", "3": "reach", "4": "reach", "5": "reach", "6": "reach", "7": "reach", "8": "refuse", "9": "refuse", "10": "reach", "11": "reach", "12": "refuse", "13": "reach", "14": "reach", "15": "reach", "16": "reach", "17": "reach", "18": "reach", "19": "reach", "20": "reach", "21": "reach", "22": "explore", "23": "explore", "24": "reach", "25": "reach", "26": "reach", "27": "reach", "28": "reach",
+                                                 "29": "reach", "30": "reach", "31": "reach"})
 import random  # noqa: E402
 
 blocks, goal_clear = [], []
@@ -583,6 +584,7 @@ check("the trail: an area is entered once, at the first time", trail.entered == 
 
 # challenges 24-28 (avoidance_v2, R5): harder families of the same task; each draws again until a path exists at the footprint
 from labrunner import challenges as chmod  # noqa: E402
+from labrunner import robots  # noqa: E402
 from labrunner.scene import wall  # noqa: E402
 
 check("avoidance_v2: the path test's radius is the profile's footprint and 2 cm", abs(chmod.PATH_R_M - (FOOTPRINT_M + 0.02)) < 1e-9, chmod.PATH_R_M)
@@ -675,6 +677,46 @@ for bad in (("28", 0.0), ("28", 1.2)):
         check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", False)
     except ValueError:
         check(f"a gap of {bad[1]} m on challenge {bad[0]} is refused", True)
+
+# challenges 29-31 (ADR-0030 decision 5): 24's, 25's and 28's layouts at the profile's minimum passage width
+FLOOR_R = chmod.floor_clearance_m()
+check("the floor: half the sim profile's error_budget.terms.min_passage_width_m",
+      abs(FLOOR_R - geometry.profile().error_budget.terms.min_passage_width_m / 2) < 1e-12, FLOOR_R)
+for gap, want in ((2 * FLOOR_R - 0.04, False), (2 * FLOOR_R + 0.04, True)):
+    d = [wall("d_s", 1.2, -1.5, 1.2, -gap / 2), wall("d_n", 1.2, gap / 2, 1.2, 1.5)]
+    check(f"must fail: the floor's path test shuts a {gap * 100:.0f} cm doorway" if not want else
+          f"the floor's path test opens a {gap * 100:.0f} cm doorway",
+          chmod.reachable(room_ + d, (2.2, 0.0), FLOOR_R, chmod.FLOOR_CELL_M) is want)
+# as drawn, before the start's jitter turns them: the check's 2 cm grid reads a turned scene up to about a cell differently
+# (ch29-s4: 0.231 m drawn, 0.226 m turned, 0.235 m on a 0.5 cm grid either way)
+ODD = {ch: [chmod.draw(ch, s)[0] for s in range(1, 13)] for ch in ("29", "30", "31")}
+check("must fail: challenges 29-31 leave a path at the floor in every seed (a narrower draw is drawn again)",
+      all(chmod.reachable(sc.boxes, sc.goal, FLOOR_R, chmod.FLOOR_CELL_M) for scs in ODD.values() for sc in scs),
+      [sc.id for scs in ODD.values() for sc in scs if not chmod.reachable(sc.boxes, sc.goal, FLOOR_R, chmod.FLOOR_CELL_M)])
+check("challenges 29-31: their own ids, one goal to reach, the floor in the notes",
+      all(sc.id == f"ch{ch}-s{s}" and sc.right == "reach" and sc.notes["floor_clearance_m"] == round(FLOOR_R, 4)
+          for ch, scs in ODD.items() for s, sc in enumerate(scs, 1)), [sc.id for sc in ODD["29"][:2]])
+check("challenge 29: challenge 24's layout (a room and a doorway wall in two pieces), the gap in FLOOR_DOOR_GAP_M",
+      all(len(sc.boxes) == 6 and chmod.FLOOR_DOOR_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.FLOOR_DOOR_GAP_M[1] + 1e-3
+          and 0.7 - 1e-3 <= abs(sc.notes["door_y_m"]) <= 1.0 + 1e-3 for sc in ODD["29"]), [sc.notes for sc in ODD["29"][:2]])
+check("challenge 30: challenge 25's lattice, the gap in FLOOR_DENSE_GAP_M",
+      all(sc.notes["boxes"] == sum(b.name.startswith("dense") for b in sc.boxes) > 0
+          and chmod.FLOOR_DENSE_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.FLOOR_DENSE_GAP_M[1] + 1e-3 for sc in ODD["30"]),
+      [sc.notes for sc in ODD["30"][:2]])
+check("challenge 31: challenge 28's box behind the doorway wall, the gap in FLOOR_BEHIND_GAP_M",
+      all(len(sc.boxes) == 7 and any(b.name == "hidden" for b in sc.boxes)
+          and chmod.FLOOR_BEHIND_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.FLOOR_BEHIND_GAP_M[1] + 1e-3 for sc in ODD["31"]))
+real = robots.profile("real")
+check("the real duck has no floor until it is measured (variants.real)", real.get("error_budget.terms.min_passage_width_m") is None)
+_profile = chmod.geometry.profile
+chmod.geometry.profile = lambda: real
+try:
+    build("29", 1)
+    check("must fail: with no floor in the profile, challenge 29 is not drawn", False)
+except RuntimeError as e:
+    check("must fail: with no floor in the profile, challenge 29 is not drawn", "min_passage_width_m" in str(e), str(e))
+finally:
+    chmod.geometry.profile = _profile
 
 print("test_challenge", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

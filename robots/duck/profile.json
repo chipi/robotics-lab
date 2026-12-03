@@ -244,6 +244,16 @@
   "plugins": {"locomotion": "duck-walk@1", "range_sensing": "tof8x8@1", "localisation": "mapd@1", "looking": "duck-head@1", "local_controller": "rules@1"},
   "variants": {
     "sim": {
+      "error_budget": {
+        "terms": {
+          "min_passage_width_m": 0.46,
+          "plan_loss_m": 0.113,
+          "normal_error_m": 0.089,
+          "cross_track_m": 0.060,
+          "measured": "2026-12-03, in the simulator with the rules controller (docs/wip/LEARNING-ARC-FINDINGS.md). The terms: `observatory clearance` over baseline A's 211 runs (192 with ticks within 0.30 m of an obstacle, 26,699 such ticks; challenges 1-4, 14, 15 and 24-28; commits 2b79322 to 183530e): the plan loss (the plan's clearance less the ground truth's, per tick) as each run's p95 and the p95 of those over runs, 0.113 m; pooled over ticks 0.096 m; the normal error (the belief's clearance less the truth's) 0.089 m p95 and the cross-track error 0.060 m p95, pooled. The floor: ADR-0030's calibration sweep, challenge 24 at door gaps 0.40, 0.46, 0.52 and 0.58 m, 12 seeds each, 48 of 48 passed with no contact (1c8b548); challenge 28 at 0.58 and 0.70 m (median clearance 0.204 and 0.229 m), 24 of 24 (ad6d377). The narrowest gap tried passed, so where the duck starts to fail is not placed.",
+          "why": "The minimum passage width of the operational design domain (ADR-0030 decisions 1 and 2): milestone A gates on scenes whose clearance is at least half of it (challenges 29-31, labrunner.challenges.floor_clearance_m), and the narrower ones are the stretch set. Twice the contact term, the circumscribed radius walking (footprint.reach_m, 0.1175 m) plus the plan loss (0.113 m): 0.46 m, accepted by the operator 2026-12-03 although the sweep passed at 0.40 m too. The terms depend on the scene (the normal error from 1.7 cm in challenge 1 to 10.6 cm in challenge 28), and the planner's offset from a passage's middle is not in them. The real duck has no value until it is measured (variants.real)."
+        }
+      },
       "joints": {
         "limits": {
           "current_ma": 120,

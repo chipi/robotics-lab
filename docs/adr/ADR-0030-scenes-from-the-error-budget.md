@@ -139,6 +139,37 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
   (the arc's veto and the one-per-spot rule refuse regardless), this ADR's mechanism is wrong, and
   the work stops and goes to the operator; no extension.
 
+### Built (2026-12-03, the operator's go)
+
+- **The floor was set by the operator, not by the sweep (decisions 1 and 2 as written).** The sweep
+  passed 12 of 12 at every gap, 0.40 m included (`docs/wip/LEARNING-ARC-FINDINGS.md`, "Challenge 24's
+  calibration sweep"): the protocol's branch "a term is overstated". The operator kept 0.46 m, twice
+  the reach 0.1175 m plus the plan loss 0.113 m (2026-12-03). Which term is overstated is not found,
+  and where the duck starts to fail is not placed: the floor is the terms' value, not a measured edge.
+- **The floor in the profile.** `variants.sim.error_budget.terms` in `robots/duck/profile.json`:
+  `min_passage_width_m` 0.46, beside the plan loss 0.113, the normal error 0.089 and the cross-track
+  error 0.060 m, with their `measured` and `why`. `variants.real` has none: challenges 29 to 31
+  cannot be drawn for a robot whose profile has no width. `test_profile`'s table of every profile
+  value lists the number too, as it lists every other.
+- **Challenges 29 to 31** (`labrunner.challenges`): 24's, 25's and 28's generators with their own
+  gap ranges (0.46 to 0.52, 0.46 to 0.54 and 0.78 to 0.86 m), a draw kept only if `reachable` finds
+  a path for a disc of half the floor on a 2 cm grid (an accepted path's true clearance is at most
+  0.4 mm under it). Over seeds 1 to 12 and 301 to 308 the drawn scenes' narrowest clearance, bisected
+  on a 1 cm grid (a lower bound), is at least 0.231, 0.237 and 0.240 m.
+  Challenges 1 to 28 draw the same scenes as before (632 compared).
+- **Not the same layout in one respect: challenge 30's columns are 0.66 to 0.76 m apart**, not 0.45
+  to 0.55 m. The way through the lattice is between its columns: with a wider gap alone (up to 0.66
+  m) the narrowest draw of 8 seeds was still 0.167 to 0.220 m. Not yet confirmed by the operator.
+- **Challenge 31's box is less hidden than 28's.** The box's near face stays 0.05 m from the gap's
+  middle line, so with the opening 0.78 to 0.86 m wide 0.30 to 0.38 m of the face is in line with
+  the opening from the start, against 0.14 to 0.18 m in challenge 28 (from the geometry; not drawn
+  or traced). Not yet confirmed by the operator.
+- **Not the same rooms as their parents.** `draw` seeds each challenge by its own number, so ch29-s301
+  is a different room from ch24-s301, not the same room with a wider door. Not yet settled with the
+  operator.
+- **Not yet:** the baseline on chapters 29 to 31 that sets the targets' counts (decision 8), and the
+  datasets that name them.
+
 ## Consequences
 
 ### Positive
