@@ -2,6 +2,8 @@
 
 **Status:** Proposed
 **Date:** 2026-12-03
+**Revised:** 2026-12-03, after ADR-0030 and its floor were built; the operator's three decisions
+(the terms' shape, their names, the floor's basis) and what else changed are in section 9.
 **Builds on:** [RFC-0020](RFC-0020-robot-profiles-and-plugins.md) (one profile per robot, a variant
 per environment, every measured number with `measured` and `why`),
 [RFC-0012](RFC-0012-look-far.md) §2.3 (each robot's calibration supplies the numbers, the error
@@ -36,51 +38,76 @@ order, or against what reference.
 | Calibration motions | navigator API `calibration.*` (`nav/calibration.py` `STEPS`) | built; one motion, `odometry_scale` |
 | The reference | the runner adds the host's ground truth (`{by, distance_m, from, to}`, a distance); on a real robot the operator's tape | built for `odometry_scale` only |
 | Keeping a value | Mission Control's `keep`: the operator keeps or discards, and it saves a new profile version (`profiles.save`) | built for `odometry_scale`; it does not change the committed `profile.json`, whose `variants.sim` numbers are edited by hand |
-| The error terms ADR-0030 uses | findings prose, scratchpad scripts | not in the profile, not reproducible by a command |
+| The error terms ADR-0030 uses | `variants.sim.error_budget.terms` (built 2026-12-03): the floor and three measured terms as plain numbers, one `measured` and one `why` for all four; `observatory clearance` gives the normal and cross-track errors (pooled over ticks) and each run's plan loss, but not the plan loss's statistic, the p95 over runs of each run's p95 (computed outside the tool) | built, in a flat shape; the floor kept by the operator as the terms' value, not measured |
+| The scene generator reading the floor | `labrunner.challenges.floor_clearance_m` (the `sim` variant), challenges 29 to 31 drawn from it | built (step 5) |
 
 The shape is right: a procedure measures, a reference gives the ground truth, the operator keeps
-it, the value lands in the variant. What is missing is the measured terms in the profile, the
-characterization tests that measure a term over many runs rather than one calibration motion, the
-order, and one answer to which store a kept value goes to (open question 2).
+it, the value lands in the variant. What is missing is one shape for a term with its own source,
+the terms not measured yet, the characterization tests that measure a term over many runs rather
+than one calibration motion as committed tools, the order, and which store the physical robot's
+kept values go to (open question 2; the simulator's is answered).
 
 ## 3. Proposal
 
 ### 3.1 The measured terms, inside `error_budget`
 
-`error_budget` keeps its 14 derived margins, unchanged (ADR-0030 decision 3), and gains a sub-block
-`terms`: the measured quantities the margins are meant to come from, one shape for every term so a
-reader needs no per-term code:
+`error_budget` keeps its 14 derived margins, unchanged (ADR-0030 decision 3), and its sub-block
+`terms` holds the measured quantities the margins and the floor are compared with: one shape for
+every term, so a reader needs no per-term code, and each term with its own source, so re-measuring
+one shows which others predate a change (section 3.5). The simulator's variant, abridged:
 
 ```json
-"error_budget": {
-  "cliff_stop_m": 0.60,
-  "...": "the 14 margins as today",
-  "terms": {
-    "localization_lateral_m": {"value": null, "stat": "p95 near obstacles", "n": 0,
-                               "procedure": "localization_error", "measured": "not measured",
-                               "why": "..."},
-    "min_passage_width_m": {"value": null, "stat": "narrowest passage (a diameter), success rate at least 9 of 12",
-                            "n": 0, "procedure": "traversability", "measured": "not measured",
-                            "why": "..."}
-  }
-}
+"variants": {"sim": {"error_budget": {"terms": {
+  "plan_loss_m": {"value": 0.113, "stat": "p95 over runs of each run's p95, ticks within 0.30 m; n runs",
+                  "n": 192, "procedure": "clearance", "measured": "2026-12-03, ...", "why": "..."},
+  "min_passage_width_m": {"value": 0.46,
+                          "stat": "derived: 2 x (footprint.reach_m + plan_loss_m), to the nearest 0.01 m",
+                          "n": null, "procedure": null, "measured": "kept by the operator ...",
+                          "why": "..."},
+  "rotation_drift_m": {"value": null, "stat": null, "n": null, "procedure": "rotation_drift",
+                       "measured": "not measured", "why": "..."}
+}}}}
 ```
 
-- `value` is a number or `null` (not measured); `stat` says which statistic it is (`mean`, `p95`,
-  `max`, or a procedure's own rule); `n` how many samples or runs; `procedure` which one measures it.
-- Every term carries `measured` (how, when, at which commit) and `why`, so the validator's rule for
-  a number a variant changes holds per term.
-- The base block's terms are `null` (the real duck's state); `variants.sim` carries the simulator's.
-  Numbers already elsewhere (the circumscribed radius (walking), the odometry scale) are
-  referenced, not copied.
-- Terms: `localization_lateral_m` (the lateral localization error), `map_discretization_m` (the
-  occupancy grid's discretization error), `cross_track_m` (cross-track error, or path-tracking
-  error), `rotation_drift_m` (in-place rotation drift) and `min_passage_width_m`. Localization error
-  splits into a longitudinal (along-track) and a lateral part, and over a whole run is the absolute
-  trajectory error (ATE); a door reads the lateral part. The floor (the minimum passage width) is
-  **measured** by its own procedure and **compared** with the sum of the other terms; it is not
-  derived from them, because the rules that refuse at doors read the distance ahead and the pivots'
-  history as well as the width (ADR-0030).
+- `value` is a number or `null` (not measured); `stat` says which statistic it is (`p95`, `mean`,
+  `max`, a procedure's own rule) and what `n` counts (runs, or ticks when pooled), or, for a derived
+  term, `derived:`, its formula over other profile paths and its rounding; `n` that count (`null`
+  when derived or not measured); `procedure` which one measures it (`null` when derived).
+- A term is a schema sub-block in `runfile.profile`, not a leaf kind: the validator then walks into
+  it, so its fields are checked by kind (`value` and `n` optional numbers; `stat` and `procedure`
+  optional strings, a kind `_leaf` does not have yet) and a variant's changed `value` needs
+  `measured` and `why` in the term itself, not in the `terms` block. The validator's present rule
+  (a number a variant changes needs both) does not reach a `null` value or the base block, so step
+  1 adds a rule of its own: every term, in the base or a variant, has its own `measured` and `why`,
+  and every one of its four fields, `null` or not. A variant's term is then always whole, so merging
+  it field by field over a base term cannot leave the base's `stat` or `n` under the variant's
+  `value`.
+- The shape is `profile_version` 2. Version 1's block (a number per term, one `measured` and `why`
+  for all) turns each number leaf into a sub-block, which `runfile.profile` says needs a version
+  (removing a field does): `MIGRATIONS[1]` turns each number into a term with that `value`, the
+  block's `measured` and `why` copied into each and then removed from the block, and `stat`, `n`
+  and `procedure` `null`. A stored version-1 file keeps its identity (the checksum is of the file as
+  stored, the operator's decision b).
+- Terms are named after the statistic actually computed (the operator, 2026-12-03):
+  `plan_loss_m` (the plan's clearance less the ground truth's, per tick near an obstacle),
+  `normal_error_m` (the belief's clearance less the truth's: the localization error normal to the
+  nearest obstacle, the part a door reads), `cross_track_m` (the belief's distance from the plan in
+  force, the path-tracking error); not measured yet, `map_discretization_m` (the occupancy grid's
+  discretization error) and `rotation_drift_m` (in-place rotation drift). The plan loss contains the
+  map's and the localization's error; it is not their sum. No measured term is derived from another;
+  the floor is (below). The lateral localization error was measured too (0.097 m p95, pooled,
+  `docs/wip/LEARNING-ARC-FINDINGS.md`) but is not a term: a door reads the part normal to the
+  obstacle, `normal_error_m`.
+- The base block has no terms (the real duck has none measured); `variants.sim` carries the
+  simulator's, `variants.real` none until the physical round. Numbers already elsewhere (the
+  circumscribed radius walking, `footprint.reach_m`; the odometry scale) are named in a formula,
+  not copied.
+- **The floor**, `min_passage_width_m`, is recorded as **derived** (the operator, 2026-12-03): twice
+  the reach plus the plan loss, 0.461 m, kept as 0.46 m. The traversability sweep passed 12 of 12
+  at every gap down to 0.40 m, so it placed no edge (ADR-0030, "Built"). The floor becomes
+  measured when a sweep finds a gap under 9 of 12; it is then compared with the terms, and a
+  measured floor well above the derived one names a rule that does not read width. Until then the
+  floor is the terms' value, not the robot's measured limit.
 
 ### 3.2 Two kinds of procedure
 
@@ -91,8 +118,9 @@ reader needs no per-term code:
 - **Characterization tests** (new): a batch of challenge runs on a named calibration course, then an
   analysis over their records that writes one term. Each names its course (challenge, seeds, a set
   parameter such as `--gap-m`), its run count, its statistic, its rule for a sound batch (rtf,
-  ground truth paired), and the term it writes. ADR-0030's sweep is the first: `traversability`,
-  challenge 24 with its gap set, 12 seeds a gap, writes `min_passage_width_m`.
+  ground truth paired), and the term it writes. ADR-0030's sweep was the first run of one, by hand:
+  `traversability`, challenge 24 with its gap set, 12 seeds a gap. It wrote nothing (every gap
+  passed, section 3.1); it writes `min_passage_width_m` once it places the edge.
 
 A characterization test runs under the simulator lock (today a script around `lab-challenge`); its
 analysis is a committed tool with a test on recorded runs, not a scratchpad script. Its result goes
@@ -108,15 +136,16 @@ In order; each step's procedure assumes the ones before it:
 3. **In-place rotation drift** (`rotation_drift`, calibration motion).
 4. **Depth sensor mount**: pitch offset and range kind (today `sim/probes/floor_fit.py`; becomes a
    characterization test on flat floor).
-5. **Map discretization error** (`map_discretization`, characterization test): the map's room
-   against the ground truth's beside known walls.
-6. **Localization error near obstacles** (`localization_error`, characterization test): over runs,
-   ticks within 0.30 m of an obstacle.
-7. **Cross-track error** (`cross_track`, characterization test): the ground truth against the
-   planned path.
-8. **Traversability** (`traversability`, characterization test): the floor (minimum passage width),
-   measured, then compared with the sum of steps 1 and 5 to 7 (ADR-0030). A floor well above the sum
-   names a rule that does not read width.
+5. **Map discretization error** (`map_discretization_m`, characterization test; not measured): the
+   map's room against the ground truth's beside known walls.
+6. **The plan loss and the localization error near obstacles** (`plan_loss_m`, `normal_error_m`,
+   characterization test `clearance`): over runs, ticks within 0.30 m of an obstacle. Measured once,
+   over baseline A's runs, not on a named course: the normal error by `observatory clearance`, the
+   plan loss's statistic outside it (section 2).
+7. **Cross-track error** (`cross_track_m`, the same test): the belief against the plan in force.
+8. **Traversability** (`traversability`, characterization test): the floor (minimum passage width).
+   Derived today (section 3.1); measured once a sweep places the edge, then compared with steps 1
+   and 5 to 7 (ADR-0030).
 
 Then the robot's gating scenes (those inside its operational design domain, ODD) are drawn from its
 floor, and its milestones are run on them.
@@ -134,20 +163,40 @@ true pose, which no physical host has today. That is open question 1.
 A term is re-measured when what it depends on changes: the localiser or mapd's settings (5, 6), the
 follower (7), the locomotion plugin or the walker's policy (2, 3, 7), the body or the sensor's mount
 (1, 4). Each term's `measured` names the commit it ran at, so a review can see which terms predate a
-change. The floor is re-run after any term moves.
+change. A derived floor is recomputed when a term in its formula moves. Its formula holds the
+plan loss, which contains the map's and the localization's error, so a shrink in either (ADR-0030
+decision 7) moves the floor once the plan loss is measured again; the normal error alone does not.
+A measured floor is re-run after any term moves.
 
 ## 4. Steps, each with its test
 
-1. The schema: `error_budget.terms` in `runfile.profile` with the one term shape; tests that the base
-   and both variants validate, that a variant's term overrides the base's, and that a term without
-   `measured` or `why` is refused.
-2. `variants.sim.error_budget.terms` filled from the measurements already made, each with its
-   source; the floor `null`.
-3. The characterization-test runner and the `traversability` analysis, tested on the sweep's records.
-4. The floor written from the sweep, by the operator's keep, to the store open question 2 settles.
-5. The scene generator reads the floor: `labrunner.challenges` reads no profile today
-   (`labrunner.geometry.profile()` does, the `sim` variant), so this adds that read; a physical
-   robot's scenes are built on a floor, not generated.
+1. The schema: `profile_version` 2, the term as a schema sub-block with its own rule (section 3.1),
+   and `MIGRATIONS[1]`; `challenges.floor_clearance_m`, the one reader in code, reads the term's
+   `value`. Tests: the base and both variants validate; a variant's term is whole and replaces the
+   base's; a term without `measured`, `why` or one of its fields is refused, a `null` one included;
+   a version-1 profile with the flat block migrates and keeps its checksum; the committed floor
+   equals its formula to its rounding. Tests and docs that read the path change with it:
+   `robots/duck/tests/test_profile.py` (the version-2 refusal at its version check, the floor's
+   value, the table of every profile number, which then lists each term's `value` and `n`),
+   `robots/duck/tests/test_challenge.py` (the floor read as a number), and
+   `libs/runfile/tests/test_profile_schema.py`, whose pretend version 2 clears `MIGRATIONS` in its
+   `finally` without restoring it: with a real `MIGRATIONS[1]` that would break every later check
+   in the process, so it is rewritten. `docs/guides/command-line.md` and
+   `docs/wip/PLATFORM-ROADMAP.md` name the path. A version's diff (`profilestore.diff`) then shows
+   `n` as a changed number.
+2. `variants.sim.error_budget.terms` rewritten as terms from the measurements already made: the
+   shared `measured` split per term, each with its statistic, its count (192 runs for the plan
+   loss; ticks for the pooled normal and cross-track errors) and commits; the floor derived;
+   `map_discretization_m` and `rotation_drift_m` `null`.
+3. The characterization-test runner and the `traversability` analysis, tested on the sweep's
+   records; `observatory clearance` named as the `clearance` test for steps 6 and 7, with the plan
+   loss's statistic (the p95 over runs of each run's p95) added to it.
+4. **Done differently (2026-12-03):** the floor was written by the operator's keep to the committed
+   `profile.json` (open question 2, the simulator's answer), as the terms' value, not from the
+   sweep.
+5. **Done (2026-12-03):** the scene generator reads the floor (`challenges.floor_clearance_m`, the
+   `sim` variant); challenges 29 to 31 are drawn from it. A physical robot's scenes are built on a
+   floor, not generated.
 6. `rotation_drift` as a calibration motion: the navigator's steps, Mission Control's rule, the
    offset reference.
 7. The remaining characterization tests (steps 4 to 7 of the ladder), one at a time, each
@@ -160,6 +209,9 @@ change. The floor is re-run after any term moves.
 - **A new top-level block beside `error_budget`.** Rejected: RFC-0020 already put the terms in
   `error_budget` ("the margins and rings are derived from it"); a second block would split what
   belongs together.
+- **Keep item 6's flat block** (a number per term, one `measured` and `why` for all). Rejected by the
+  operator (2026-12-03): a term re-measured alone could not say so, and its statistic, run count and
+  commits stay in a shared paragraph.
 - **A separate calibration file per environment.** Rejected: RFC-0020 replaced
   `calibration/<robot>.json` with the profile's variants for this reason.
 - **Calibrate only on the physical robot.** Rejected: the simulator round is where the procedures
@@ -172,13 +224,15 @@ change. The floor is re-run after any term moves.
    runs; new hardware and a dependency); motion capture (costly). Not decided here; it matters when
    the physical round starts.
 2. **Which store a kept value goes to.** Mission Control saves profile versions; the repo's
-   `profile.json` is edited by hand. Recommendation: the committed `profile.json` for the simulator's
-   terms (reviewed and versioned with the code they measured), Mission Control's versions for the
-   physical robot's, until one path writes both.
+   `profile.json` is edited by hand. Answered for the simulator: the committed `profile.json`
+   (the operator kept the floor there, 2026-12-03), reviewed and versioned with the code it
+   measured. Still open for the physical robot; recommendation: Mission Control's versions, until
+   one path writes both.
 3. **Do characterization tests go through Mission Control like calibration motions?**
    Recommendation: yes, the operator keeps or discards every profile change, as for
    `odometry_scale`.
-4. **One floor, or one per scene kind** (a door, clutter)? Recommendation: one, until a sweep on a
+4. **One floor, or one per scene kind** (a door, clutter)? One: challenges 29 to 31 (a door, a
+   lattice, a box by a door) are drawn from the one floor (ADR-0030). It stands until a sweep on a
    second layout disagrees with the first by more than a bin.
 
 ## 7. What this does not change
@@ -188,10 +242,35 @@ calibration API's existing methods, and how a variant is chosen (the host's kind
 
 ## 8. Not covered
 
-- The validator's leaf kinds for a term object (`_leaf` in `runfile.profile` has no kind for it yet;
-  step 1 adds one).
+- The optional-string kind for a term's `stat` and `procedure` (`_leaf` in `runfile.profile` has
+  none yet; step 1 adds it).
+- The plan loss's 0.113 m was computed outside any committed tool; `observatory clearance` gives
+  each run's p95 and the pooled p95 (0.096 m), not the p95 over runs. Step 3 adds it; until then
+  the number is not reproducible by a command.
 - How Mission Control would show a characterization test's result; its calibration page was not
   read.
 - The real duck's circumscribed radius, pivot and sensor: none measured (`profile.json` says so per
   number).
 - The cost of steps 4 to 7 in simulator hours.
+- Whether any profile version Mission Control stored has the version-1 `terms` block; none was
+  looked for. The migration handles one either way.
+- The validator does not check a derived term's formula; step 1's test checks it on the committed
+  profile only.
+
+## 9. Revision (2026-12-03)
+
+The RFC was written before ADR-0030's floor was built. Since then:
+
+- **The terms' shape** (the operator: per-term records). Item 6 wrote the terms as plain numbers
+  with one shared `measured` and `why`; they become records under `profile_version` 2, with a
+  migration (section 3.1, step 1).
+- **The terms' names** (the operator: the measured ones). `plan_loss_m` and `normal_error_m` are
+  in the profile; the lateral localization error was measured (0.097 m p95, pooled) but is not the
+  part a door reads, so `localization_lateral_m` is not a term. The RFC takes the profile's names
+  and keeps `map_discretization_m` and `rotation_drift_m` as not measured (sections 3.1, 3.3).
+- **The floor's basis** (the operator: recorded as derived). The sweep placed no edge, and the
+  operator kept 0.46 m as twice the reach plus the plan loss; the floor's record says so, and it
+  becomes measured when a sweep finds a failing gap (section 3.1). ADR-0030 decisions 1, 2 and 7
+  carry notes to the same effect.
+- **Steps 4 and 5 are done** (section 4), and open questions 2 (for the simulator) and 4 are
+  answered (section 6).

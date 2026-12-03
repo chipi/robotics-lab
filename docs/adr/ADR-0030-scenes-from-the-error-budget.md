@@ -94,7 +94,8 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
 1. **Milestone A gates on scenes inside the operational design domain (ODD): those whose clearance
    clears the measured terms.** The floor is a minimum passage width: the widest disc that still passes,
    as a diameter (twice the clearance). It is set by the sweep below, expected near 0.46 m
-   (0.23 m of clearance). A run in the terms' tail can still fail;
+   (0.23 m of clearance). *(The sweep placed no edge; the floor is the terms' value, see decision 2's
+   note.)* A run in the terms' tail can still fail;
    failures on gating scenes are read, and the ones not explained by the tail are the software's to
    fix.
 2. **The floor and its terms live in the profile, per environment.** The floor is
@@ -102,7 +103,9 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
    `variants.real` once the physical duck is calibrated), the measured terms beside it with their
    `measured` and `why`, and the block's 14 derived margins unchanged (RFC-0034). The floor is
    measured by the sweep and compared with the terms' sum, not derived from it. The scene generator
-   reads it; no document or code carries a copy.
+   reads it; no document or code carries a copy. *Amended (the operator, 2026-12-03): the sweep
+   placed no edge, so the floor is recorded as derived from the terms until a sweep finds a gap
+   that fails ("Built" below; RFC-0034 section 3.1).*
 3. **The safety margins do not move.** The lethal (inscribed) cost radius, the warning field, the
    tight pivot's 0.15 m, the arc's 300 mm and the one-tight-pivot-per-spot rule stay as they are.
    They are there for contacts (b7 r2: four tight pivots took the room from 0.206 to 0.034 m).
@@ -115,7 +118,11 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
    stretch set shows whether it moved the edge, not whether it is accepted.
 7. **The floor moves only with the terms.** When one shrinks and is measured (the localization error,
    or the map's discretization error), the floor is recomputed, and stretch scenes that clear it move
-   to gating. Shrinking an error term is in scope; tuning to pass inside it is not.
+   to gating. Shrinking an error term is in scope; tuning to pass inside it is not. *Note (2026-12-03,
+   with RFC-0034's revision and pending the operator's acceptance of it): while the floor is
+   derived, it moves with the terms in its formula, twice the reach plus the plan loss; the plan
+   loss contains the localization's and the map's error, so a shrink in either moves it once the
+   plan loss is measured again (RFC-0034 section 3.5).*
 8. **The plan's scene sets change; this is the operator's decision.** The development set (v2's
    scenes with a clearance under 0.22 m) and the sealed set (ch24, ch25 and ch28 at seeds 301 to
    308) are all under the floor, so neither gates any more. Their gating replacements are chapters 29

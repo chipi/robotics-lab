@@ -126,8 +126,13 @@ then the operator's.
 4. Stage 6's ADR, then stage 6.
 5. The baseline on challenges 29 to 31 (ADR-0030 decision 8), sized first, with the operator's go;
    after stage 6, so its runs record each contact.
-6. RFC-0034 steps 1 and 2 (item 7), once the revised RFC is accepted.
-7. Stages 2, 3, 5, 4 and 7, one after another (2, 3 and 5 change the same map and timeline code).
+6. An assessment on the baseline's runs (the operator, 2026-12-03): open them in the Observatory
+   with what stage 6 records and stage 1 shows, read this inventory again against them, and bring
+   the operator what should change in the remaining stages (2, 3, 4, 5, 7) or in RFC-0034 before
+   either goes on.
+7. RFC-0034 steps 1 and 2 (item 7), once the revised RFC is accepted and the assessment is through.
+8. Stages 2, 3, 5, 4 and 7, one after another (2, 3 and 5 change the same map and timeline code), as
+   the assessment leaves them.
 
 ## MVP v2: the TurtleBot3 Burger in Gazebo (ROS 2, SLAM)
 
