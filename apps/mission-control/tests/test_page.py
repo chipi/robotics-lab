@@ -189,6 +189,10 @@ with sync_playwright() as p:
         loc = page.locator("#robot-fake-1 .holder")
         return loc.inner_text() if loc.count() else None
 
+    try:    # a run's end reloads the runs first and the robots after (app.js, the run event), so "reached" can show before the card
+        wait(page, "document.querySelector('#robot-fake-1 .holder')?.textContent === 'free'", 10000)
+    except Exception:
+        pass
     check("must fail: nobody holds the robot: its card says so on a line of its own (phone width)", holder_line() == "free", holder_line())
     a = send("POST", "/robots/fake-1/lock", {"client": "operator-a"})["lock"]
     wait(page, "document.querySelector('#robot-fake-1 .holder')?.textContent.includes('operator-a')")
