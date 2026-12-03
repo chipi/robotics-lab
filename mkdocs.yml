@@ -119,6 +119,7 @@ nav:
     - RFC-0031 — Learning in the lab: rfc/RFC-0031-learning-in-the-lab.md
     - RFC-0032 — Robot abilities: rfc/RFC-0032-robot-abilities.md
     - RFC-0033 — Seams and standards: rfc/RFC-0033-seams-and-standards.md
+    - RFC-0034 — Onboarding a robot: rfc/RFC-0034-onboarding-a-robot.md
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md
@@ -140,6 +141,8 @@ nav:
     - ADR-0027 — Simulator first: adr/ADR-0027-simulator-first.md
     - ADR-0028 — The learning lifecycle: adr/ADR-0028-the-learning-lifecycle.md
     - ADR-0029 — Contact and proximity: adr/ADR-0029-contact-and-proximity.md
+    - ADR-0030 — Scenes from the error budget: adr/ADR-0030-scenes-from-the-error-budget.md
+    - ADR-0031 — Generalise at three cases: adr/ADR-0031-generalise-at-three-cases.md
     - ADR-0001 — ROS-aligned, Foxglove from the start: adr/ADR-0001-ros-aligned-foxglove.md
     - ADR-0002 — Viewers, Rerun first: adr/ADR-0002-viewers-rerun-and-lichtblick.md
     - ADR-0003 — The Observatory (was miniview) draws with three.js: adr/ADR-0003-miniview-drawing-three-js.md
@@ -166,6 +169,8 @@ nav:
     - "Handover: the MVP 1 wrap-up, for the next session": wip/HANDOVER.md
     - "The learning arc: the plan and its gates": wip/LEARNING-ARC-PLAN.md
     - "The learning arc: findings": wip/LEARNING-ARC-FINDINGS.md
+    - "The Observatory: roadmap to the real robots": wip/OBSERVATORY-ROADMAP.md
+    - "The platform: the parts by milestone, and the ledger": wip/PLATFORM-ROADMAP.md
     - "Inputs for the architecture document": wip/ARCHITECTURE-INPUTS.md
     - "Handover: the learning arc, 2026-11-26": wip/HANDOVER-TRAINING-2026-11-26.md
     - "Name and branding: options, 2026-11-26": wip/NAME-AND-BRANDING-OPTIONS.md

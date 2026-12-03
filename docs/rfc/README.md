@@ -95,5 +95,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0033 — Seams and standards: one register of the contracts between the lab's
   parts](RFC-0033-seams-and-standards.md) (Accepted, 2026-12-02: every gap to build now, the
   questions as recommended; the error table and the shared names built on branch `seams`)
+- [RFC-0034 — Onboarding a robot: calibration procedures that write its error budget into the
+  profile](RFC-0034-onboarding-a-robot.md) (Proposed, 2026-12-03)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

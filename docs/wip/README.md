@@ -44,6 +44,10 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 - [MVP 2 spike](MVP2-SPIKE.md), [sensors against ROS](SENSORS-VS-ROS.md),
   [pending decisions](PHASE5-DECISIONS-PENDING.md).
 - [Roadmap](ROADMAP.md) — the order of work.
+- [The Observatory: roadmap to the real robots](OBSERVATORY-ROADMAP.md) — MVP v1 to v4, and the
+  gate for generalising it.
+- [The platform: the parts by milestone](PLATFORM-ROADMAP.md) — how Mission Control, the
+  navigator, the runner and the rest move with the Observatory; the ledger of ADR-0031.
 - [Ideas](IDEAS.md) — NXT programs, wireless NXT, bigger NXT robots and the arm robot, goal
   projects, eval-harness and flotilla ideas.
 - [Long-term direction](ECOSYSTEM.md) — the robotics ecosystem.

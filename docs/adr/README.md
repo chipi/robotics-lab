@@ -55,6 +55,10 @@ checks; its own "Not covered" says what it can miss.
 - [ADR-0029 — Contact is MuJoCo's collision (the simulator's, else on the recorded pose); the footprint
   circle is a proximity alert](ADR-0029-contact-and-proximity.md)
   (Accepted, revised as findings come in)
+- [ADR-0030 — Milestone A's scenes are built from the measured error budget; narrower ones are a
+  stretch set](ADR-0030-scenes-from-the-error-budget.md) (Proposed)
+- [ADR-0031 — An abstraction across robots is built when three different cases have recorded
+  runs](ADR-0031-generalise-at-three-cases.md) (Accepted)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;
