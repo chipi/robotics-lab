@@ -73,7 +73,7 @@ check("must fail: a variant's term that changes only its value over a whole base
       *refused(with_terms(base={"plan_loss_m": term(0.2, n=5)}, sim={"plan_loss_m": partial}), "variants.sim", "plan_loss_m", "stat"))
 
 # ---- each field by its kind --------------------------------------------------------------------------------------------------------
-for name, t, part in (("a value that is not a number", term("wide"), "value"), ("a value of 0", term(0), "value"),
+for name, t, part in (("a value that is not a number", term("wide"), "value"), ("a value that is true", term(True), "value"),
                       ("a count that is not whole", term(0.1, n=1.5), ".n"), ("a count of 0", term(0.1, n=0), ".n"),
                       ("an empty stat", term(0.1, stat=""), "stat"), ("a procedure that is a number", term(0.1, procedure=3), "procedure"),
                       ("an empty measured", term(0.1, measured=""), "measured")):
@@ -122,5 +122,23 @@ plain = small_profile()
 check("a version-1 profile with no terms is read as version 2, nothing else changed",
       {k: v for k, v in upgrade(plain).items() if k != "profile_version"} == {k: v for k, v in small_profile().items() if k != "profile_version"}
       and upgrade(plain)["profile_version"] == 2)
+
+# the fields agree with each other (RFC-0034 section 3.1): not measured has no count and no statistic; derived has no count and no procedure
+check("must fail: a term not measured (value null) with a count is refused",
+      *refused(with_terms(sim={"rotation_drift_m": term(None, stat=None, n=5, procedure="rotation_drift")}), "rotation_drift_m", "not measured"))
+check("must fail: a term not measured with a statistic is refused",
+      *refused(with_terms(sim={"rotation_drift_m": term(None, n=None, procedure="rotation_drift")}), "rotation_drift_m", "not measured"))
+check("must fail: a derived term with a count is refused",
+      *refused(with_terms(sim={"min_passage_width_m": term(0.46, stat="derived: 2 x reach", n=3, procedure=None)}), "derived"))
+check("must fail: a derived term with a procedure is refused",
+      *refused(with_terms(sim={"min_passage_width_m": term(0.46, stat="derived: 2 x reach", n=None)}), "derived"))
+check("a not-measured term may name the procedure that will measure it; a derived one with neither is valid",
+      validate_profile(with_terms(sim={"rotation_drift_m": term(None, stat=None, n=None, procedure="rotation_drift"),
+                                       "min_passage_width_m": term(0.46, stat="derived: 2 x reach", n=None, procedure=None)})) is not None)
+check("a migrated term (a value, no statistic, no count) stays valid", validate_profile(with_terms(sim={"plan_loss_m": term(0.1, stat=None, n=None,
+                                                                                                                              procedure=None)})) is not None)
+check("must fail: a measured value of 0 or below is a number (RFC-0034 3.1: a number or null), not refused",
+      validate_profile(with_terms(sim={"normal_error_m": term(-0.01), "map_discretization_m": term(0.0)})) is not None)
+check("a value that is not a number is still refused", *refused(with_terms(sim={"plan_loss_m": term("0.1")}), "plan_loss_m.value"))
 
 check.done()

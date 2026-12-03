@@ -11,6 +11,7 @@ Rules the validator holds (RFC-0020 PHASE3-PREP §A2):
   - `plugins` names every interface the blocks need (`locomotion`, `range_sensing`, `localisation`, `looking`) as `name@version`;
   - a number that differs between variants sits in a block that carries `measured` and `why` (how it was measured, and what it fixed);
   - each of the error budget's terms is whole, in the base or a variant: value, stat, n, procedure, measured, why (RFC-0034 3.1);
+    one not measured (value null) has no stat or n, a derived one (stat `derived: ...`) no n or procedure;
   - cruise <= the factsheet's maximum speed, slowest <= cruise, the turn limits <= the maximum angular speed,
     radius <= lethal <= inflate, the `max_speed` guardrail <= the maximum speed.
 
@@ -243,7 +244,7 @@ class Sensors(dict):
 # reader needs no per-term code. `value` null is not measured; `stat` the statistic and what `n` counts, or `derived:` and its formula;
 # `procedure` the one that measures it. Every term, in the base or a variant, is whole (all six fields, null or not), so a variant's
 # term replaces the base's and never leaves the base's `stat` or `n` under its own `value`.
-TERM = {"value": "opt_pos", "stat": "opt_str", "n": "opt_int", "procedure": "opt_str"}
+TERM = {"value": "opt_num", "stat": "opt_str", "n": "opt_int", "procedure": "opt_str"}
 TERM_NAMES = ("min_passage_width_m", "plan_loss_m", "normal_error_m", "cross_track_m", "map_discretization_m", "rotation_drift_m")
 
 
@@ -268,6 +269,10 @@ def _check_terms(raw, schema: Terms, where: str) -> None:
             raise FormatError(f"{where}.{k}: a term is whole, {', '.join(missing)} missing (all of {', '.join((*TERM, *META))}, "
                               f"null or not; measured and why never null)")
         _check(t, schema[k], f"{where}.{k}")
+        if t["value"] is None and (t["n"] is not None or t["stat"] is not None):
+            raise FormatError(f"{where}.{k}: not measured (value null), so no stat and no n")
+        if isinstance(t["stat"], str) and t["stat"].startswith("derived:") and (t["n"] is not None or t["procedure"] is not None):
+            raise FormatError(f"{where}.{k}: derived (stat 'derived: ...'), so no n and no procedure")
 
 
 # A field's kind: "pos" (a number above 0), "opt_pos" (a number above 0, or null: not checked, and said so), "num" (any number),
@@ -349,6 +354,8 @@ def _leaf(v, kind: str, where: str) -> None:
         ok = _is_number(v) and v > 0
     elif kind == "opt_pos":
         ok = v is None or (_is_number(v) and v > 0)
+    elif kind == "opt_num":
+        ok = v is None or _is_number(v)
     elif kind == "opt_int":
         ok = v is None or (isinstance(v, int) and not isinstance(v, bool) and v > 0)
     elif kind == "opt_str":
@@ -371,6 +378,7 @@ def _leaf(v, kind: str, where: str) -> None:
     if not ok:
         want = {"str": "a non-empty string", "bool": "true or false", "int": "a whole number above 0", "pos": "a number above 0",
                 "opt_pos": "a number above 0 or null", "opt_int": "a whole number above 0 or null",
+                "opt_num": "a number or null",
                 "opt_str": "a non-empty string or null",
                 "nonneg": "a number, 0 or more", "num": "a number", "strs": "a list of strings", "ints": "a list of whole numbers",
                 "nums": "a list of numbers above 0", "pos_map": "an object of numbers above 0",

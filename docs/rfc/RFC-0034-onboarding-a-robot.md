@@ -194,7 +194,9 @@ A measured floor is re-run after any term moves.
    compares two versions as migrated, so a version-1 file and its migration differ in nothing. The committed
    `profile.json` stays at version 1 until step 2 rewrites its terms, so it is read through the
    migration meanwhile. Correction: `test_profile_schema`'s `finally` did restore `MIGRATIONS`; it
-   pretends version 3 now. New: `libs/runfile/tests/test_profile_terms.py`.
+   pretends version 3 now. New: `libs/runfile/tests/test_profile_terms.py`. After the advisor's
+   review: a term's `value` is any number or `null` (it was refused at 0 or below), and its fields
+   must agree (not measured: no `stat` or `n`; derived: no `n` or `procedure`).
 2. `variants.sim.error_budget.terms` rewritten as terms from the measurements already made: the
    shared `measured` split per term, each with its statistic, its count (192 runs for the plan
    loss; ticks for the pooled normal and cross-track errors) and commits; the floor derived;
