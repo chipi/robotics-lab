@@ -2,7 +2,7 @@
 
 import sys
 
-from duck_lab.nav.run import NO_PROGRESS_S, PROGRESS_M, Progress
+from duck_lab.nav.run import NO_PROGRESS_S, PROGRESS_M, STALLED_WHY, Progress
 
 failures = []
 
@@ -44,6 +44,8 @@ for t in range(40):
     if stalled:
         break
 check("standing still with no reroute: stalled after NO_PROGRESS_S", stalled and t > NO_PROGRESS_S, t)
+check("must fail: the reason says the path was measured on its own map, not the true way (the stabilize audit: 3 stalls whose true way got"
+      " 0.2 m shorter)", STALLED_WHY == "15 s without getting closer, by its own map", STALLED_WHY)
 check("PROGRESS_M is the step that counts as progress", PROGRESS_M == 0.10)
 
 print("PROGRESS", "FAIL " + ", ".join(failures) if failures else "PASS")

@@ -50,6 +50,8 @@ REPLAN_S = 3.0
 # length, not straight-line distance, so a detour that first leads away is still progress.
 PROGRESS_M = 0.10
 NO_PROGRESS_S = 15.0
+# The path is the one it planned on its own map, from where it believes it is: the true way can get shorter while it stalls.
+STALLED_WHY = f"{NO_PROGRESS_S:.0f} s without getting closer, by its own map"
 
 # The navigator's fixes under test, each off unless named (--nav-fix; docs/wip/LEARNING-ARC-FINDINGS.md, the navigator's failures):
 # stuck-gap: a gap in the stuck watch's samples (a look, a glance) breaks its window (category E)
@@ -1355,10 +1357,10 @@ class Navigator:
                     self.move(Twist())
                     self.record(event="stalled", goal=goal, pose=pose, path_left_m=round(left, 2),
                                 best_left_m=round(progress.best, 2),
-                                decision=decision("stalled", f"{NO_PROGRESS_S:.0f} s without getting closer",
+                                decision=decision("stalled", STALLED_WHY,
                                                   path_left_m=round(left, 2), best_left_m=round(progress.best, 2),
                                                   progress_m=PROGRESS_M, no_progress_s=NO_PROGRESS_S))
-                    return {"status": "stalled", "why": f"{NO_PROGRESS_S:.0f} s without getting closer",
+                    return {"status": "stalled", "why": STALLED_WHY,
                             "time_s": round(now - start, 1), "reflex_stops": reflex_stops}
                 st.target_index = 0
             if self.edges and self.suspects.suspected:

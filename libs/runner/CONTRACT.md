@@ -81,7 +81,7 @@ One goal at a time: a `goal.start` while one runs answers `{error: {code: "busy"
 | `refused` | the navigator would not start or go on, and says why: no path on the map, no room to turn, no pose, no such area |
 | `not_found` | what the goal looks for was not found |
 | `timeout` | the goal's time limit was spent before it was reached |
-| `stalled` | the robot stopped getting closer, or walked without moving |
+| `stalled` | the robot stopped getting closer by its own map (the path it plans from its belief), or walked without moving |
 | `stopped_by_guardrail` | a guardrail broke: the navigator's own, or its runner's (`goal.break`); `broken` is `{name, detail}` |
 | `cancelled` | `goal.cancel`, or a STOP |
 | `interrupted` | the robot was taken from the navigator: a takeover, the lease ended, the robot stopped answering |

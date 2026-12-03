@@ -204,7 +204,7 @@ States: `queued`, `running`, then one of the navigator contract's ends
 - `refused`: the run could not start (a capability the robot lacks, the robot is held, no path, an
   area that is not there). It is an ended run.
 - `timeout`: the time limit of `done_when` was spent before the goal was reached. `stalled`: the
-  robot stopped getting closer.
+  robot stopped getting closer by its own map (its belief, not the truth).
 - `failed`: anything else the navigator could not do: an error, the robot trapped, an object found
   but not got to, a navigator answering a state its contract does not have.
 - `stopped_by_guardrail`: a guardrail broke; `broken` is `{name, detail}`. Not the same as `failed`.
