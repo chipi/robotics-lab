@@ -265,12 +265,14 @@ with tempfile.TemporaryDirectory() as tmp:
         check("... and no console error", not ph.logs, ph.logs)
 
         # ---- Space on a bar seeks too (a button's keys) ------------------------------------------------------------------------------------
+        page.bring_to_front()               # a tab behind the phone page gets no animation frames: a play there would not move the playhead
         at(page, 1.0)
         page.focus("#plane .pb.contact >> nth=1")
         page.keyboard.press(" ")
         page.wait_for_timeout(700)          # Space is also the page's play key: a playhead that runs past 2.4 is a play, not a seek
-        check("must fail: Space on a problems bar seeks to its start, as Enter does (and does not start playing)", abs(page.evaluate("window.miniview.state().t") - 2.4) < 0.06,
-              page.evaluate("window.miniview.state().t"))
+        sp = page.evaluate("[window.miniview.state().t, document.getElementById('playBtn').title]")
+        check("must fail: Space on a problems bar seeks to its start, as Enter does (and does not start playing)",
+              abs(sp[0] - 2.4) < 0.06 and sp[1].startswith("Play"), sp)
 
         # ---- two contacts open at once -----------------------------------------------------------------------------------------------------
         lanes = lambda pg: pg.evaluate("[...document.querySelectorAll('#plane .pb')].map((m) => m.getAttribute('aria-label'))")        # noqa: E731

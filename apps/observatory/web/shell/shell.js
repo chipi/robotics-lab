@@ -1730,7 +1730,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey) return;
     if (e.target.matches?.('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
-    if (e.key === ' ' && e.target.matches?.('.lane-s, .lane-l, .lane-m, .dl-name, .tm-badge, .pop button')) return;       // Space on a focused lane, a popover's item, or on the Live / Replay badge, folds, selects or toggles it, as on any button
+    if (e.key === ' ' && e.target.matches?.('.lane-s, .lane-l, .lane-m, .dl-name, .tm-badge, .pop button, .pb')) return;       // Space on a focused lane, a popover's item, a problem's bar, or on the Live / Replay badge, folds, selects, seeks or toggles it, as on any button
     const k = e.key, lk = k.toLowerCase();
     if (k === '/') { e.preventDefault(); $('q').focus(); }
     else if (k === '?') help();
