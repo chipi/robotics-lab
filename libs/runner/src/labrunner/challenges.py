@@ -499,7 +499,8 @@ DENSE_PITCH_M = (0.45, 0.55)     # challenge 25: column to column
 FLOOR_DOOR_GAP_M = (0.46, 0.52)       # challenge 29
 FLOOR_DENSE_GAP_M = (0.46, 0.54)      # challenge 30
 FLOOR_DENSE_PITCH_M = (0.66, 0.76)
-FLOOR_BEHIND_GAP_M = (0.78, 0.86)     # challenge 31
+FLOOR_BEHIND_GAP_M = (0.54, 0.62)     # challenge 31: its box placed from the gap's edge (box_behind_door_at_floor)
+FLOOR_PARENT = {"29": "24", "30": "25", "31": "28"}   # each draws from its parent's seed: the parent's room, the gap from its own range
 FLOOR_CELL_M = 0.02                   # the floor check's grid: an accepted path's true clearance is under the radius by at most
                                       # c^2/(4r), 0.4 mm here, but a way up to c/sqrt(2) wider can be refused, so a gap at a range's
                                       # lower edge is mostly drawn again (the narrowest kept, 0.462 m in 20 seeds of challenge 29)
@@ -674,20 +675,20 @@ def slalom(seed: int, rng: random.Random) -> Scene:
 
 
 def box_behind_door(seed: int, rng: random.Random, gap_m: float | None = None, gaps: tuple | None = None, cid: str = "28",
-                    radius: float = PATH_R_M, cell: float = 0.04, notes: dict | None = None) -> Scene:
+                    radius: float = PATH_R_M, cell: float = 0.04, notes: dict | None = None, face_m: float = 0.05) -> Scene:
     """A box just behind a doorway, hidden until through (challenge 28): a wall 1.0-1.2 m ahead with a gap of DOOR_BEHIND_GAP_M, its middle
     0.3 m or less off the line, and behind the wall, beside the way out of the gap and on the goal's side, a box 0.2-0.3 m
     from the wall, its near face 0.05 m from the gap's middle line. From the start the wall hides it; the duck meets it in the doorway.
     `gap_m` sets the gap for the calibration sweep (ADR-0030); the drawn one is still taken from the seed, and the box is placed from
     the gap's middle line, not its width, so the rest of the draw is the seed's. `gaps`, `cid`, `radius`, `cell` and `notes`:
-    challenge 31's draw (`box_behind_door_at_floor`)."""
+    challenge 31's draw (`box_behind_door_at_floor`), with `face_m` the box's near face from the gap's middle line."""
     def draw():
         gap, x, off = rng.uniform(*(gaps or DOOR_BEHIND_GAP_M)), rng.uniform(1.0, 1.2), rng.uniform(-0.3, 0.3)
         gap = gap if gap_m is None else gap_m
         side = rng.choice((-1, 1))
         hx, hy = rng.uniform(0.12, 0.2), rng.uniform(0.15, 0.25)
         bx = x + rng.uniform(0.20, 0.30) + hx
-        by = off + side * (0.05 + hy)
+        by = off + side * (face_m + hy)
         gx = bx + hx + rng.uniform(0.5, 0.8)
         goal = (round(gx, 3), round(max(-1.0, min(1.0, off + side * rng.uniform(0.5, 0.9))), 3))
         boxes = _walled("room", -0.6, gx + 0.6, -1.5, 1.5) + [wall("door_s", x, -1.5, x, off - gap / 2),
@@ -721,8 +722,12 @@ def dense_boxes_at_floor(seed: int, rng: random.Random) -> Scene:
 
 def box_behind_door_at_floor(seed: int, rng: random.Random) -> Scene:
     """Challenge 28's box behind a doorway inside the operational design domain (challenge 31): a gap of FLOOR_BEHIND_GAP_M, the
-    scene's clearance at least `floor_clearance_m`."""
-    return box_behind_door(seed, rng, gaps=FLOOR_BEHIND_GAP_M, **_floor("31"))
+    scene's clearance at least `floor_clearance_m`. The box moves out with the gap's edge (its near face 0.13 m from the middle line,
+    not 28's 0.05 m), so as much of it is in line with the opening as in 28 on the same seed: met once through, as in 28."""
+    face = 0.05 + (FLOOR_BEHIND_GAP_M[0] - DOOR_BEHIND_GAP_M[0]) / 2
+    fl = _floor("31")
+    fl["notes"]["box_face_m"] = round(face, 3)
+    return box_behind_door(seed, rng, gaps=FLOOR_BEHIND_GAP_M, face_m=face, **fl)
 
 
 CHALLENGES = {"1": corridor, "2": doorway, "3": corner_in_doorway, "4": box_in_open, "5": u_turn, "6": dead_end, "7": wedged, "8": step_down, "9": step_down_diagonal, "10": ledge, "11": passage_by_hole, "12": table_edge,
@@ -737,8 +742,9 @@ GAP_SET_M = (0.10, 1.0)         # a set gap: wider than nothing, and its doorway
 
 
 def draw(challenge: str, seed: int, gap_m: float | None = None) -> tuple:
-    """The challenge's scene for this seed in the seed's world (not yet moved), and the start's jitter (x, y, yaw) in it."""
-    rng = random.Random(f"{challenge}-{seed}")
+    """The challenge's scene for this seed in the seed's world (not yet moved), and the start's jitter (x, y, yaw) in it. Challenges
+    29-31 take their parent's seed (FLOOR_PARENT): the parent's room and start, unless the parent's first draw has no way at the floor."""
+    rng = random.Random(f"{FLOOR_PARENT.get(challenge, challenge)}-{seed}")
     if gap_m is None:
         scene = CHALLENGES[challenge](seed, rng)
     elif challenge not in GAP_SETTABLE:

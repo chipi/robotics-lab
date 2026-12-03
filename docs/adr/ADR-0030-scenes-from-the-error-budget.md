@@ -1,6 +1,7 @@
 # ADR-0030 — Milestone A's scenes are built from the measured error budget; narrower ones are a stretch set
 
-**Status:** Proposed
+**Status:** Accepted by the operator on 2026-12-03, with the advisor's recommendations on challenges
+29 to 31
 **Date:** 2026-12-03
 **Context documents:** [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (the
 error terms, the refusals at the doors), [`docs/wip/LEARNING-ARC-PLAN.md`](../wip/LEARNING-ARC-PLAN.md)
@@ -152,23 +153,29 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
   cannot be drawn for a robot whose profile has no width. `test_profile`'s table of every profile
   value lists the number too, as it lists every other.
 - **Challenges 29 to 31** (`labrunner.challenges`): 24's, 25's and 28's generators with their own
-  gap ranges (0.46 to 0.52, 0.46 to 0.54 and 0.78 to 0.86 m), a draw kept only if `reachable` finds
+  gap ranges (0.46 to 0.52, 0.46 to 0.54 and 0.54 to 0.62 m), a draw kept only if `reachable` finds
   a path for a disc of half the floor on a 2 cm grid (an accepted path's true clearance is at most
   0.4 mm under it). Over seeds 1 to 12 and 301 to 308 the drawn scenes' narrowest clearance, bisected
-  on a 1 cm grid (a lower bound), is at least 0.231, 0.237 and 0.240 m.
+  on a 1 cm grid (a lower bound), is at least 0.230, 0.240 and 0.232 m.
   Challenges 1 to 28 draw the same scenes as before (632 compared).
-- **Not the same layout in one respect: challenge 30's columns are 0.66 to 0.76 m apart**, not 0.45
-  to 0.55 m. The way through the lattice is between its columns: with a wider gap alone (up to 0.66
-  m) the narrowest draw of 8 seeds was still 0.167 to 0.220 m. Not yet confirmed by the operator.
-- **Challenge 31's box is less hidden than 28's.** The box's near face stays 0.05 m from the gap's
-  middle line, so with the opening 0.78 to 0.86 m wide 0.30 to 0.38 m of the face is in line with
-  the opening from the start, against 0.14 to 0.18 m in challenge 28 (from the geometry; not drawn
-  or traced). Not yet confirmed by the operator.
-- **Not the same rooms as their parents.** `draw` seeds each challenge by its own number, so ch29-s301
-  is a different room from ch24-s301, not the same room with a wider door. Not yet settled with the
-  operator.
+- **Each draws from its parent's seed** (the operator, 2026-12-03): ch29-sN is ch24-sN's room and
+  start with the door widened, so the stretch and gating results compare seed by seed (decision 6).
+  A parent's draw with no way at the floor is drawn again: 29 keeps 24's room in 19 of 20 seeds, 31
+  keeps 28's in 17 of 20. Challenge 30 keeps 25's goal in 19 of 20 but not its lattice (below).
+- **Challenge 30's columns are 0.66 to 0.76 m apart**, not 0.45 to 0.55 m (the operator, 2026-12-03).
+  The way through the lattice is between its columns: with a wider gap alone (up to 0.66 m) the
+  narrowest draw of 8 seeds was still 0.167 to 0.220 m. The wider spacing places a different number
+  of boxes, so the rest of the draw is not 25's.
+- **Challenge 31's box moves out with the gap** (the operator, 2026-12-03): its near face is 0.13 m
+  from the gap's middle line, not 28's 0.05 m, so on each seed that keeps 28's room as much of the
+  box (0.14 to 0.18 m) is in line with the opening as in 28. With the box moved out the door is the
+  narrowest way again, so the gap is 0.54 to 0.62 m, not 0.78 to 0.86: at 0.78 to 0.86 the narrowest
+  clearance was 0.332 m, far above the floor's 0.23 m. Not yet confirmed by the operator (the
+  operator accepted the box's placement; the narrower gap follows from it and is my choice).
 - **Not yet:** the baseline on chapters 29 to 31 that sets the targets' counts (decision 8), and the
   datasets that name them.
+- **Not covered:** the box's face in line with the opening is a plan-view measure, not what the
+  depth sensor sees from the start (not traced).
 
 ## Consequences
 

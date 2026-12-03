@@ -56,7 +56,7 @@ checks; its own "Not covered" says what it can miss.
   circle is a proximity alert](ADR-0029-contact-and-proximity.md)
   (Accepted, revised as findings come in)
 - [ADR-0030 — Milestone A's scenes are built from the measured error budget; narrower ones are a
-  stretch set](ADR-0030-scenes-from-the-error-budget.md) (Proposed)
+  stretch set](ADR-0030-scenes-from-the-error-budget.md) (Accepted)
 - [ADR-0031 — An abstraction across robots is built when three different cases have recorded
   runs](ADR-0031-generalise-at-three-cases.md) (Accepted)
 

@@ -706,6 +706,33 @@ check("challenge 30: challenge 25's lattice, the gap in FLOOR_DENSE_GAP_M",
 check("challenge 31: challenge 28's box behind the doorway wall, the gap in FLOOR_BEHIND_GAP_M",
       all(len(sc.boxes) == 7 and any(b.name == "hidden" for b in sc.boxes)
           and chmod.FLOOR_BEHIND_GAP_M[0] - 1e-3 <= sc.notes["gap_m"] <= chmod.FLOOR_BEHIND_GAP_M[1] + 1e-3 for sc in ODD["31"]))
+
+
+def _parent(ch, s):
+    """Whether challenge `ch` (29-31) drew its parent's room on seed `s`: the parent's start jitter and goal."""
+    sc, jit = chmod.draw(ch, s)
+    ps, pj = chmod.draw(chmod.FLOOR_PARENT[ch], s)
+    return jit == pj and sc.goal == ps.goal, sc, ps
+
+
+kept = {ch: [_parent(ch, s) for s in range(1, 13)] for ch in ("29", "31")}
+check("challenges 29 and 31 draw from their parent's seed: the parent's room and start in most seeds (a parent's first draw with no "
+      "way at the floor is drawn again)", all(sum(k for k, _, _ in kept[ch]) >= 9 for ch in kept),
+      {ch: sum(k for k, _, _ in v) for ch, v in kept.items()})
+
+
+def _in_line(sc):
+    """How much of the hidden box's near face is in line with the opening (the walls are turned a quarter: their length is hx)."""
+    s_, n_, box = (next(b for b in sc.boxes if b.name == k) for k in ("door_s", "door_n", "hidden"))
+    return max(0.0, min(n_.cy - n_.hx, box.cy + box.hy) - max(s_.cy + s_.hx, box.cy - box.hy))
+
+
+same = [(round(_in_line(sc), 4), round(_in_line(ps), 4)) for k, sc, ps in kept["31"] if k]
+check("challenge 31's box moves out with the wider gap: as much of it in line with the opening as in 28 on the same seed",
+      same and all(a_ == b_ for a_, b_ in same) and all(0.1 < a_ < 0.2 for a_, _ in same), same)
+wide = {ch: [sc.id for sc in scs if chmod.reachable(sc.boxes, sc.goal, FLOOR_R + 0.03, chmod.FLOOR_CELL_M)] for ch, scs in ODD.items()}
+check("challenges 29-31 are at the floor, not over it: in each, a disc 3 cm wider than the floor's finds no way in some seed",
+      all(len(ids) < len(ODD[ch]) for ch, ids in wide.items()), {ch: len(ids) for ch, ids in wide.items()})
 real = robots.profile("real")
 check("the real duck has no floor until it is measured (variants.real)", real.get("error_budget.terms.min_passage_width_m") is None)
 _profile = chmod.geometry.profile
