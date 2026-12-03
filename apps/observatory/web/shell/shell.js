@@ -27,7 +27,7 @@ import { seqScale, inkOn, jointLimits, catVar } from './sigviz.js';
 import { chainsOf } from '/lib/body/robot.js';
 import { sensorFromFrame, sensorFromTrunk, trunkQuat, axes as sensorAxes, FOV_DEG, attentionAt } from './eye.js';
 import { statusOf, glyph, label } from '/lib/status.js';
-import { problemSpans } from './problems.js';
+import { aboutT, problemSpans } from './problems.js';
 import { mountTopBar } from '/lib/brand.js';
 import { lazyOpen } from '/lib/lazy.js';
 import { createTimeMode } from './timemode.js';
@@ -1369,8 +1369,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     $('kindsN').textContent = n;
     const al = anomalyEvents();
     $('alane').hidden = $('alabel').hidden = !al.length;
-    // an alarm carries its status glyph (never colour alone) and says its severity and its status to a screen reader
-    $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(e.t)}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${e.t.toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
+    // an alarm carries its status glyph (never colour alone) and says its severity and its status to a screen reader; it is placed, said and sought at the
+    // moment it is about (aboutT), as the problems lane and the map draw it
+    $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(aboutT(e))}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${aboutT(e).toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
     $('alarmsN').textContent = al.length;
     renderProblems();
   }
@@ -1674,12 +1675,12 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
   });
   $('mlane').addEventListener('mouseleave', () => { tip.hidden = true; });
-  $('alane').addEventListener('click', (e) => { const m = e.target.closest('.mk'); if (m) setTime(M.run.events[m.dataset.ev].t); });
+  $('alane').addEventListener('click', (e) => { const m = e.target.closest('.mk'); if (m) setTime(aboutT(M.run.events[m.dataset.ev])); });
   $('alane').addEventListener('mousemove', (e) => {
     const m = e.target.closest('.mk');
     if (!m) { tip.hidden = true; return; }
     const ev = M.run.events[m.dataset.ev], a = ev.anomaly;
-    tip.innerHTML = `<b>${ev.t.toFixed(2)} s</b> · ${esc(a.anomaly ?? ev.kind)} · ${a.severity ? badge('severity', a.severity) : ''}<br><span class="dim">${esc(a.summary ?? ev.text)}</span>`;
+    tip.innerHTML = `<b>${aboutT(ev).toFixed(2)} s</b> · ${esc(a.anomaly ?? ev.kind)} · ${a.severity ? badge('severity', a.severity) : ''}<br><span class="dim">${esc(a.summary ?? ev.text)}</span>`;
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
   });
   $('alane').addEventListener('mouseleave', () => { tip.hidden = true; });

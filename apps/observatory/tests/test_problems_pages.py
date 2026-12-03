@@ -306,6 +306,16 @@ with tempfile.TemporaryDirectory() as tmp:
         pins = [round(x["t"], 3) for x in ((late.evaluate(f"{HOOK}.anomalies()") or {}).get("pins") or [])]
         check("must fail: ... and the map's marks are at those moments: the alert's pins at 1.2 and 1.6 s, the contact's cross at 2.4 s",
               sorted(pins) == [1.2, 1.6] and [round(c["t"], 3) for c in cts(late)] == [2.4], (pins, cts(late)))
+        al = late.evaluate("[...document.querySelectorAll('#alane .mk.al')].map((m) => m.getAttribute('aria-label'))")
+        check("must fail: ... and the alarms lane's marks too: the alert's enter at 1.20 s and its exit at 1.60 s, not at 2.10 s",
+              len(al) == 2 and any("at 1.20 s" in x for x in al) and any("at 1.60 s" in x for x in al) and not any("at 2.10 s" in x for x in al), al)
+        xs = late.evaluate("(() => { const b = document.querySelector('#plane .pb.alert'), m = document.querySelector(\"#alane .mk.al[aria-label*='at 1.60 s']\");"
+                           " return b && m ? [parseFloat(b.style.left) + parseFloat(b.style.width), parseFloat(m.style.left)] : null; })()")
+        check("must fail: ... drawn where the alert's bar ends (1.60 s), not at its record's time", bool(xs) and abs(xs[0] - xs[1]) < 0.01, xs)
+        late.click("#alane .mk.al[aria-label*='at 1.60 s']")
+        until(late, "Math.abs(window.miniview.state().t - 1.6) < 0.06")
+        check("must fail: ... and a click on the exit's mark seeks to 1.60 s", abs(late.evaluate("window.miniview.state().t") - 1.6) < 0.06,
+              late.evaluate("window.miniview.state().t"))
 
         # ---- a run with none --------------------------------------------------------------------------------------------------------------
         clean = open_page(b, "clean1")

@@ -4,6 +4,9 @@
 // whose `values.alert_m` is the distance the run recorded: the ring is drawn from it, never from the profile as it is now.
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 export const isAlert = (a) => !!a && (a.detector === 'proximity_alert' || a.anomaly === 'proximity_alert');
+// The moment an event is about: a contact's `t`, or an anomaly's `values.t` (the runner's, beside `truth_t`), else the record's own time. An exit is said
+// 0.5 s after the sample it names, when the run file has passed it, so its record's time is late by that much.
+export const aboutT = (e) => { const r = e.contact || e.anomaly?.values || {}; return finite(r.t) ? r.t : e.t; };
 
 // A run evaluated by the MuJoCo checker (ADR-0033 decision 2) writes no contact events: its contacts are the list in the `evaluated` event. Each listed contact is
 // then a contact of no length at its time, so the map and the lane show it as they show a recorded one. Recorded contact events, when there are any, win.
@@ -23,14 +26,13 @@ export function withEvaluatedContacts(events) {
 // [{ kind: 'contact' | 'alert', from, to | null, ev: the enter's index in events, part, obstacle, r }], by start time. Several contacts are open at once (the
 // recorder keeps one episode per part and obstacle, ADR-0033): an exit closes the open episode of its own part and obstacle, never another's. An exit written
 // before its enter's time (the recorder writes ahead of the file) closes it where it began rather than leaving it open. One alert ring is open at a time.
-// A span's times are the moments the records are about (their `t`, the runner's, beside `truth_t`), else the records' own: an exit is said 0.5 s after the
-// sample it names, when the run file has passed it, so its record's time is late by that much.
+// A span's times are the moments the records are about (aboutT).
 export function problemSpans(events) {
   const open = new Map(), out = [];
   withEvaluatedContacts(events).forEach((e, ev) => {
     const kind = e.contact ? 'contact' : isAlert(e.anomaly) ? 'alert' : null;
     if (!kind || !finite(e.t)) return;
-    const rec = kind === 'contact' ? e.contact : e.anomaly.values || {}, phase = rec.phase, at = finite(rec.t) ? rec.t : e.t;
+    const rec = kind === 'contact' ? e.contact : e.anomaly.values || {}, phase = rec.phase, at = aboutT(e);
     const key = kind === 'contact' ? `contact|${e.contact.part ?? ''}|${rec.obstacle ?? ''}` : 'alert';
     if (phase === 'enter') {
       const s = { kind, from: at, to: null, ev, part: e.contact?.part ?? null, obstacle: rec.obstacle ?? null, r: kind === 'alert' && finite(rec.alert_m) ? rec.alert_m : null };
