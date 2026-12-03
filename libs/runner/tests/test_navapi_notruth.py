@@ -95,7 +95,8 @@ class Guard:
 
 
 def copy(src, dst, key, truth, run=None):
-    c = types.SimpleNamespace(truth=truth, run=run, finish=lambda: None, pump=lambda: None, stats=lambda: {})
+    c = types.SimpleNamespace(truth=truth, run=run, finish=lambda: None, pump=lambda: None, stats=lambda: {}, ended=[])
+    c.truth_ended = c.ended.append
     made["copy"].append(c)
     return c
 
@@ -192,6 +193,7 @@ try:
     check("with truth: the navigator's connections to the truth are looked at", made["connections"] == [(4242, ("127.0.0.1", 7000))], made["connections"])
     if r:
         r.close()
+    check("with truth: the copy is told where the truth ended, its last sample", g is not None and g.copy.ended == [1], g and g.copy.ended)
 
     # --- a truth and no camera socket (a kind that simulates none): no camera, as without a truth -----------------------------------
     r, err = runner(True, "nocamera", camera=False)
@@ -224,6 +226,7 @@ try:
         check("must fail: without truth runner.json says truth is not available, and why",
               (s.get("judge_truth") or {}).get("available") is False and "reads no truth" in ((s.get("judge_truth") or {}).get("reason") or ""),
               s.get("judge_truth"))
+        check("without truth the copy is told nothing of a truth ending: every tick stays unpaired", g.copy.ended == [], g.copy.ended)
         check("must fail: the goal's record lists the truth guardrails it asked for and no one enforced, and only those",
               s.get("not_enforced") == ["contact"], s.get("not_enforced"))
     g = goal(r, [{"name": "fall"}, {"name": "no_go_area", "area": "a", "outline": []}, {"name": "fall"}, {"name": "drop_clearance", "m": 0.3},

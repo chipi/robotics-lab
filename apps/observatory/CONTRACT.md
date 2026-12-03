@@ -58,9 +58,12 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
   a run that exists.
   Every record is flushed when it is written; a crash loses at most the tick being written. At the
   end: `end`
-  (`{verdict}`; a runner's run adds `truth_copy`, `{ticks, paired, unpaired, max_gap_ms, max_gap_t}`,
-  how well its truth was paired with its ticks, `max_gap_t` the run's time of the widest gap, null
-  when none was wider than 0, ADR-0033), then `run.mcap`, then the live file and the lock are
+  (`{verdict}`; a runner's run adds `truth_copy`,
+  `{ticks, paired, unpaired, after_truth, max_gap_ms, max_gap_t}`, how well its truth was paired
+  with its ticks: `unpaired` the ticks the truth missed while it ran, `after_truth` those after its
+  last sample (the navigator's last tick, as it is closed after the verdict), `max_gap_t` the run's
+  time of the widest gap, null when none was wider than 0, ADR-0033), then `run.mcap`, then the
+  live file and the lock are
   removed. `observatory repair <key>` closes a dead
   writer's run with the verdict `stopped`.
 - **Messages**: the Foxglove channels (`/belief/pose`, `/truth/pose`, `/depth`, `/depth/raw`,

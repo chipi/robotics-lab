@@ -174,6 +174,8 @@ class GoalWatch:
         if self.sampler:
             self.sampler.stop()
         with self._lock:
+            if self.truth_log:
+                self.copy.truth_ended(self.truth_log.last_ns)
             try:
                 self.copy.finish()
             except (FileNotFoundError, ValueError) as e:

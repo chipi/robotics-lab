@@ -336,6 +336,12 @@ class Remote:
                 t = self.copy.run_time(at)
                 self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event(ev, f"{ev} {text}".strip(), **row))
 
+    def truth_ended(self, last_ns: int | None) -> None:
+        """The runner's sampler stopped, its last sample at `last_ns`: the ticks the navigator writes after it (its last, as it is
+        closed) are counted after the truth, not unpaired (runfile.truthcopy)."""
+        with self._lock:
+            self.copy.truth_ended(last_ns)
+
     def contact(self, sampler_t: float, record: dict) -> None:
         """A touching episode's onset or end (labrunner.contact.Episodes, ADR-0033) in the official run, timed as an anomaly is; the
         record is the event's raw, with `t`, the run's time of `sampler_t`, beside its `truth_t`. A reading, not a verdict."""

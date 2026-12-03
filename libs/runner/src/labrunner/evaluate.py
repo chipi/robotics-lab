@@ -150,6 +150,7 @@ def main() -> None:
         if sampler is not None:
             sampler.stop()
         if nav is not None:
+            nav.truth_ended(truth_log.last_ns)
             nav.close()             # the last goal's run copied, then the official run ends
         truth_log.close()
         (args.out / "results.json").write_text(json.dumps(results, indent=1))

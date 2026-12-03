@@ -100,8 +100,12 @@ class Guard:
         return None
 
 
+copied = []         # what the copy was told, in order: where the truth ended, then finish
+
+
 def copy(src, dst, key, truth_, run=None):
-    return types.SimpleNamespace(truth=truth_, run=run, finish=lambda: None, pump=lambda: None, stats=lambda: {})
+    return types.SimpleNamespace(truth=truth_, run=run, finish=lambda: copied.append("finish"), pump=lambda: None, stats=lambda: {},
+                                 truth_ended=lambda ns: copied.append(("ended", ns)))
 
 
 def api(self, method, params=None):
@@ -162,6 +166,8 @@ try:
     check("... the status poll tells it (a client that reads the run's end reads its rtf_low); it is held, so a second look tells nothing more",
           g.rtf_low is not None and len([m for m, _ in sent if m == "goal.anomaly"]) == 1, sent)
     g.finish()
+    check("the copy is told where the truth ended (the sampler stopped), then finished: a tick after it is not unpaired",
+          g.truth_log is not None and copied[-2:] == [("ended", g.truth_log.last_ns), "finish"], copied[-2:])
     s = json.loads((g.dir / "runner.json").read_text())
     check("runner.json records the clock and says why the run has no verdict", s["clock"] == NOW["clock"]
           and s["no_verdict"] == "rtf_low: 0.72 under 0.95", {k: s.get(k) for k in ("clock", "no_verdict")})

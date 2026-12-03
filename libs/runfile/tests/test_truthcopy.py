@@ -123,7 +123,7 @@ for evaluation, goals in ((False, 1), (True, 2)):
     check(f"{name}: the copied run is today's run, record by record (ticks with truth and 3D, epochs, segments, events, end)",
           not diff(a, b), diff(a, b))
     check(f"{name}: every tick paired, the gap 0 ms (so no tick to place it at)", copy.stats() == {
-        "ticks": 6 * goals, "paired": 6 * goals, "unpaired": 0, "max_gap_ms": 0.0, "max_gap_t": None}, copy.stats())
+        "ticks": 6 * goals, "paired": 6 * goals, "unpaired": 0, "after_truth": 0, "max_gap_ms": 0.0, "max_gap_t": None}, copy.stats())
     end = [p for _, k, p in mcapio.read(keys.run_dir(data / "official", key)) if k == "end"]
     check(f"{name}: the end record carries the truth copy's figures (ADR-0033)", end and end[-1].get("truth_copy") == copy.stats(), end)
     epochs = [p["map_to_world"] for _, k, p in b if k == "epoch"]
@@ -160,6 +160,54 @@ ticks = [p for _, k, p in comparable(keys.run_dir(data / "official", key)) if k 
 check("a tick with no sample within the gap keeps no truth; the others have theirs",
       [bool(p.get("truth")) for p in ticks] == [True, True, False, True, True, True], [p.get("truth") for p in ticks])
 check("... and it is counted", copy.stats()["unpaired"] == 1 and copy.stats()["paired"] == 5, copy.stats())
+
+# The runner's sampler stops at the verdict, and the navigator writes its last tick as it is closed, about 1.3 s on (the contact
+# checker runs between): that tick is after the truth, not a gap in it. Counted apart once the runner says where the truth ended.
+rows = rows_of(1)
+shut = {k: v for k, v in rows[-2].items() if k not in ("truth", "truth_z", "truth_quat")}
+shut.update(t=round(rows[-1]["t"] + 1.3, 3), wall_ns=rows[-1]["wall_ns"] + 1_300_000_000, vx=0.0)
+rows.append(shut)
+
+
+def after(rows, name, ended=True, drop=(), live=True):
+    """Copied live: every row but the last pumped, the truth said ended (as the runner does at the verdict), then the last row.
+    Not live: the truth said ended before any row is pumped (a copy that lags the payload's file)."""
+    log = truth_log([r for r in rows if r.get("wall_ns") not in drop])
+    data = tmp / name
+    w = Writer(data / "payload", "p", False)
+    key = keys.make_key("duck", "room", "official")
+    copy = TruthCopy(w.dir, keys.run_dir(data / "official", key), key, log.nearest, max_gap_ns=40_000_000)
+    for r in without_truth(rows[:-1]):
+        w.row(r)
+        if live:
+            copy.pump()
+    if ended:
+        copy.truth_ended(log.last_ns)
+    w.row(without_truth(rows[-1:])[0])
+    w.close()
+    copy.finish()
+    return copy, [p for _, k, p in comparable(keys.run_dir(data / "official", key)) if k == "tick"]
+
+
+copy, ticks = after(rows, "after-truth")
+check("a tick after the truth ended keeps no truth, and is counted after it, not unpaired",
+      copy.stats()["after_truth"] == 1 and copy.stats()["unpaired"] == 0 and copy.stats()["paired"] == 6 and copy.stats()["ticks"] == 7
+      and not ticks[-1].get("truth") and all(p.get("truth") for p in ticks[:-1]), copy.stats())
+copy, _ = after(rows, "after-truth-unsaid", ended=False)
+check("must fail: the runner did not say the truth ended: the same tick is unpaired",
+      copy.stats()["unpaired"] == 1 and copy.stats()["after_truth"] == 0, copy.stats())
+copy, _ = after(rows, "after-truth-gap", drop={rows[3]["wall_ns"]})
+check("must fail: a tick the truth missed while it ran is unpaired, with the truth ended after it",
+      copy.stats()["unpaired"] == 1 and copy.stats()["after_truth"] == 1 and copy.stats()["paired"] == 5, copy.stats())
+copy, _ = after(rows, "after-truth-gap-late", drop={rows[3]["wall_ns"]}, live=False)
+check("must fail: ... and so it is when the copy reaches that tick only after the truth ended (it is not past the last sample)",
+      copy.stats()["unpaired"] == 1 and copy.stats()["after_truth"] == 1 and copy.stats()["paired"] == 5, copy.stats())
+copy, _ = after(rows[:-1], "after-truth-none")
+check("a run whose ticks all have their truth counts none after it", copy.stats()["after_truth"] == 0 and copy.stats()["unpaired"] == 0,
+      copy.stats())
+copy, _ = after(rows, "after-truth-empty", drop={r["wall_ns"] for r in rows})
+check("must fail: a truth that took no sample at all leaves every tick unpaired, none after it",
+      copy.stats()["unpaired"] == 7 and copy.stats()["after_truth"] == 0, copy.stats())
 
 # The largest gap is placed at the tick it was paired with (ADR-0033): one sample 20 ms off its tick's wall clock.
 rows = rows_of(1)

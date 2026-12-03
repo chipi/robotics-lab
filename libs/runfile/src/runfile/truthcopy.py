@@ -10,10 +10,12 @@ epoch the payload's writer could not (adapters/duck.py writes it from the first 
     while running: copy.pump()           # live: the Observatory follows the official run, truth about a poll late
     copy.add(copy.last_t, "event", {...})  # the runner's own records (the verdict)
     copy.add_ahead(copy.run_time(sample_t), "event", {...})   # one at the time of a truth sample, which the copy may not have reached
+    copy.truth_ended(log.last_ns)        # the sampler stopped (at the verdict): a tick past it is after the truth, not a gap in it
     copy.finish("passed")
 
 A tick with no sample within `max_gap_ns` keeps no truth and is counted (`unpaired`): the Observatory draws a tick with no
-truth as it does on a real robot. The payload's own `end` is not copied (its writer cannot know the course's verdict);
+truth as it does on a real robot. Once the runner says the truth ended, a tick past its last sample by more than the gap is
+counted apart (`after_truth`): the navigator's last tick, written as it is closed after the verdict, is not a gap in the truth. The payload's own `end` is not copied (its writer cannot know the course's verdict);
 `finish` writes the runner's. Nothing here knows a robot or a simulator: a truth is a pose by wall-clock time."""
 
 import bisect
@@ -55,6 +57,10 @@ class TruthLog:
             self._fh.write(json.dumps(s) + "\n")
             self._fh.flush()
 
+    @property
+    def last_ns(self) -> int | None:
+        return self.ns[-1] if self.ns else None
+
     @classmethod
     def load(cls, path: Path) -> "TruthLog":
         log = cls()
@@ -89,7 +95,8 @@ class TruthCopy:
         self.rec = None
         self.fresh = True            # the next tick with a truth opens a map <- world epoch
         self.src_end = None          # the payload's own end record, not copied
-        self.ticks = self.paired = self.unpaired = 0
+        self.ticks = self.paired = self.unpaired = self.after_truth = 0
+        self.truth_end_ns = None     # the truth's last sample once the runner said it ended (truth_ended)
         self.max_gap_seen_ns = 0
         self.max_gap_t = None          # the run time of the tick paired with the farthest sample
         self.offset = 0.0            # added to the current source's times (0 for the first source)
@@ -116,6 +123,11 @@ class TruthCopy:
         self.src, self.follower = Path(src_dir), Follower(Path(src_dir), keep_raw=True)
         self.offset, self.fresh = self.rec.last_t + 1.0, True
         self.sources += 1
+
+    def truth_ended(self, last_ns: int | None) -> None:
+        """The truth's source stopped: `last_ns` is its last sample's wall clock. None (it took none) changes nothing: a run with no
+        truth at all has every tick unpaired."""
+        self.truth_end_ns = last_ns
 
     def _segment(self, t: float, p: dict) -> None:
         self.rec.add(t, "segment", dict(p, index=self._seg_next))
@@ -167,7 +179,10 @@ class TruthCopy:
         wall = (p.get("raw") or {}).get("wall_ns")
         s = self.truth(wall, self.max_gap_ns) if isinstance(wall, int) else None
         if s is None:
-            self.unpaired += 1
+            if self.truth_end_ns is not None and isinstance(wall, int) and wall > self.truth_end_ns + self.max_gap_ns:
+                self.after_truth += 1
+            else:
+                self.unpaired += 1
             return
         self.paired += 1
         if abs(s["wall_ns"] - wall) > self.max_gap_seen_ns:
@@ -221,5 +236,5 @@ class TruthCopy:
         return self.rec.close()
 
     def stats(self) -> dict:
-        return {"ticks": self.ticks, "paired": self.paired, "unpaired": self.unpaired,
+        return {"ticks": self.ticks, "paired": self.paired, "unpaired": self.unpaired, "after_truth": self.after_truth,
                 "max_gap_ms": round(self.max_gap_seen_ns / 1e6, 1), "max_gap_t": self.max_gap_t}

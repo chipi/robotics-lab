@@ -114,7 +114,10 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
    (`ticks`, `paired`, `unpaired`, `max_gap_ms`, `max_gap_t`) into the `end` record. The validator
    already accepts the extra field. `store.apply`'s `end` branch and `runstore.js`'s keep it on the
    run, and `result.json` keeps its copy. A tick with no truth is already in the file as a tick
-   without truth.
+   without truth. *(Added while running the baseline after stage 6: `after_truth`, the ticks past
+   the truth's last sample once the runner says its sampler stopped. Since the sampler stops at the
+   verdict, the navigator's last tick, written as it is closed, had no truth and was counted
+   `unpaired` in every run; `unpaired` is again the ticks the truth missed while it ran.)*
 7. **An older run is read as it is.** No migration: a run recorded before this has none of the new
    events or fields, and the page shows what a run has, as stage 1 does for the verdict.
 

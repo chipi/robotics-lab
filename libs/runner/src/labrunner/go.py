@@ -71,6 +71,7 @@ def main() -> None:
         if sampler is not None:
             sampler.stop()
         if nav is not None:
+            nav.truth_ended(truth_log.last_ns)
             nav.close()
             print(f"the official run's truth copy: {nav.copy.stats()}", file=sys.stderr)
         truth_log.close()

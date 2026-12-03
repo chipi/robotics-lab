@@ -136,6 +136,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         if sampler is not None:
             sampler.stop()
         if nav is not None:
+            nav.truth_ended(truth_log.last_ns)
             nav.close()
         truth_log.close()
     copy = nav.copy.stats() if nav is not None else None

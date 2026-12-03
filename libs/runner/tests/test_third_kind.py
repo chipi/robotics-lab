@@ -87,9 +87,13 @@ robots._resolved.clear()
 class Copy:
     """The official run's copy (runfile.truthcopy) is its own test's: here the run it would copy is not written."""
     rec, follower = None, types.SimpleNamespace(dir=tmp / "no-run")
+    ended = []                          # where the runner said the truth ended, and when (before or after the payload was closed)
 
     def __init__(self, *a, **kw):
         pass
+
+    def truth_ended(self, last_ns):
+        Copy.ended.append((last_ns, calls["payload_closed"]))
 
     def pump(self):
         pass
@@ -104,6 +108,15 @@ class Copy:
 from labrunner import remote  # noqa: E402
 
 remote.TruthCopy = Copy
+_close = remote.Remote.close
+
+
+def counted_close(self, *a, **kw):
+    calls["payload_closed"] += 1
+    return _close(self, *a, **kw)
+
+
+remote.Remote.close = counted_close
 
 
 # ---- the kind: every field a fake ------------------------------------------------------------------------------------------------
@@ -147,7 +160,7 @@ class RecordingJudge(challenge.Judge):
 challenge.Sampler, challenge.Judge = RecordingSampler, RecordingJudge
 slow = {"contacts_s": 0.0}             # how long the kind takes to name its source (the real one builds nothing slow; a runner's setup can)
 
-calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": []}
+calls = {"world": [], "reset": [], "down": [], "truth_reads": 0, "truth_closed": 0, "contacts": [], "payload_closed": 0}
 where = {"pose": (0.0, 0.0, 0.0), "truth": True, "touches": None, "checker": False}       # what the fake simulator's truth says now, and whether it has one
 source_by = {"by": "circle"}            # the one name `by_source` knows that a physics-less source takes
 
@@ -274,6 +287,7 @@ try:
     where["touches"], where["checker"] = {"floor": scene.floors[0].name, "hit": None}, True
     RecordingSampler.seen.clear()
     RecordingJudge.checked.clear()
+    calls["payload_closed"] = 0
     time.sleep(1.1)                     # a run's folder is named by the second: this run is not the last one's, whose log it would append to
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
     run_out = max((out / scene.id).iterdir())
@@ -284,6 +298,8 @@ try:
           len(log) == row["truth_samples"] and len(RecordingJudge.checked) == row["truth_samples"], (len(log), row["truth_samples"], len(RecordingJudge.checked)))
     check("... and the checker read the whole log, not a log still being written", row["contact"]["repose"]["samples"] == row["truth_samples"],
           (row["contact"]["repose"]["samples"], row["truth_samples"]))
+    check("the copy is told the truth ended at the log's last sample, before the navigator is closed (its last tick is after the truth)",
+          Copy.ended and Copy.ended[-1] == (log[-1]["wall_ns"], 0), (Copy.ended[-1:], log[-1]["wall_ns"]))
     where["checker"] = False
     where["touches"] = {"floor": "no-such-floor", "hit": None}
     row = challenge.one(host, "1", seed, data, out, payload=fake_robot.PAYLOAD)
@@ -303,6 +319,7 @@ try:
     saved = remote.Remote, simhost.truth.Sampler, sys.argv
     remote.Remote, simhost.truth.Sampler = SlowRemote, RecordingSampler
     RecordingSampler.seen.clear()
+    calls["payload_closed"] = 0
     explore_out = tmp / "explore-out"
     sys.argv = ["lab-explore", "--host", str(host_file), "--minutes", "0.1", "--out", str(explore_out), "--miniview-data", str(tmp / "explore-data"), "--no-objects",
                 "--payload", f"{sys.executable} {STAND_IN}"]
@@ -315,6 +332,8 @@ try:
           elog and elog[0]["wall_ns"] == RecordingSampler.seen[0].wall_ns, (elog[0]["wall_ns"] - RecordingSampler.seen[0].wall_ns) / 1e9 if elog else None)
     check("lab-explore: ... and every sample the sampler took is in the log, in order, and the log ends with the run (no verdict, no checker after it)",
           [r["wall_ns"] for r in elog] == [x.wall_ns for x in RecordingSampler.seen], (len(elog), len(RecordingSampler.seen)))
+    check("lab-explore: the copy is told the truth ended at the log's last sample, before the navigator is closed",
+          Copy.ended and Copy.ended[-1] == (elog[-1]["wall_ns"], 0), (Copy.ended[-1:], elog[-1]["wall_ns"]))
 
     # ---- a host of the kind with no truth (a real robot's host file, said by the kind): nothing reads one
     where["truth"] = False
