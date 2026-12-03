@@ -111,14 +111,14 @@ const LANE_NAME = {
 function styleOf(id) {
   const c = (v, i) => ({ c: `var(--${v})`, i });
   if (id === 'scene.boxes') return c('data-box', 'box');
-  if (id === 'scene.hazards') return c('data-drop', 'hazard');
+  if (id === 'scene.hazards') return c('data-hazard', 'hazard');
   if (id.startsWith('belief.')) return c('data-belief', id.endsWith('track') ? 'track' : 'pose');
   if (id.startsWith('truth.')) return c('data-truth', id.endsWith('track') ? 'track' : 'pose');
   if (id === 'sensors.depth') return c('data-floor', 'points');
   if (id.endsWith('.floor')) return c('data-floor', 'points');
   if (id.endsWith('.obstacle')) return c('data-depth-obstacle', 'points');
   if (id.endsWith('.overhead')) return c('data-depth-overhead', 'points');
-  if (id.endsWith('.below')) return c('data-drop', 'points');
+  if (id.endsWith('.below')) return c('data-depth-below', 'points');
   if (id === 'sensors.tilt') return c('text-2', 'tilt');
   if (id === 'sensors.raw') return c('data-floor', 'grid');
   if (id === 'world.grid') return c('data-occupied', 'grid');
@@ -268,7 +268,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   const frameName = () => (M.frame === 'map' ? 'Map' : 'World');
   const palette = () => {
     const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue('--' + n).trim();
-    return Object.fromEntries(['surface-1', 'data-belief', 'data-truth', 'data-plan', 'data-obstacle', 'data-drop', 'data-floor', 'data-depth-obstacle', 'data-depth-overhead', 'data-box', 'data-occupied', 'data-free',
+    return Object.fromEntries(['surface-1', 'data-belief', 'data-truth', 'data-plan', 'data-obstacle', 'data-drop', 'data-hazard', 'data-depth-below', 'data-floor', 'data-depth-obstacle', 'data-depth-overhead', 'data-box', 'data-occupied', 'data-free',
       'axis-x', 'axis-y', 'axis-z', 'scene-grid', 'scene-label', 'scene-rel', 'scene-select', 'scene-box-fill', 'text-1', 'status-error', 'status-warn', 'text-2'].map((n) => [n, v(n)]).concat([['dark', M.theme === 'dark']]));
   };
 
@@ -1305,8 +1305,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     if (!M.run) return '';
     const w = M.frame === 'world', sh = (id) => shown(id), sem = (id) => !!adapter.semantic && sh(id), sp = problemSpans(M.run.events || []);
     const L = [['Belief', 'data-belief', sh('belief.pose') || sh('belief.track')], ['Truth', 'data-truth', w && (sh('truth.pose') || sh('truth.track'))], ['Plan', 'data-plan', sh('plan.path'), 1],
-      ['Floor', 'data-floor', sh('sensors.depth.floor')], ['Obstacle', 'data-depth-obstacle', sh('sensors.depth.obstacle')], ['Overhead', 'data-depth-overhead', sh('sensors.depth.overhead')], ['Below floor', 'data-drop', sh('sensors.depth.below')],
-      ['Memory', 'data-obstacle', sh('world.obstacles')], ['Drop', 'data-drop', sh('world.drops')], ['Gap near the plan', 'data-gap', sh('world.gaps')], ['Occupied', 'data-occupied', sh('world.grid')], ['Hazard', 'data-drop', w && sh('scene.hazards')],
+      ['Floor', 'data-floor', sh('sensors.depth.floor')], ['Obstacle', 'data-depth-obstacle', sh('sensors.depth.obstacle')], ['Overhead', 'data-depth-overhead', sh('sensors.depth.overhead')], ['Below floor', 'data-depth-below', sh('sensors.depth.below')],
+      ['Memory', 'data-obstacle', sh('world.obstacles')], ['Drop', 'data-drop', sh('world.drops')], ['Gap near the plan', 'data-gap', sh('world.gaps')], ['Occupied', 'data-occupied', sh('world.grid')], ['Hazard', 'data-hazard', w && sh('scene.hazards')],
       // the semantic map (ADR-0019): its colours are tokens that do not change with the theme; a faint key is an object not yet confirmed
       ['Object', 'data-object', sem('semantic.objects')], ['Object, not yet', 'data-object', sem('semantic.objects'), 0, 1], ['Landmark', 'data-landmark', sem('semantic.objects')],
       ['Field of view', 'data-wedge', sem('semantic.sighting')], ['Detection', 'data-seen', sem('semantic.sighting')],

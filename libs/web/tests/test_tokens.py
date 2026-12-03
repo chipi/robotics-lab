@@ -71,7 +71,7 @@ THEMED = (
     + ["text-1", "text-2", "text-3", "text-on-solid", "text-on-light"]
     + ["accent", "accent-soft", "accent-ring", "accent-text", "accent-on", "accent-hover", "danger-solid"]
     + [f"status-{s}{x}" for s in STATUSES for x in ("", "-soft", "-on")]
-    + ["data-" + n for n in ("belief", "truth", "plan", "obstacle", "drop", "floor", "depth-obstacle", "depth-overhead", "box", "occupied", "free", "gap", "object", "landmark", "seen", "wedge", "area", "contact", "ring")]
+    + ["data-" + n for n in ("belief", "truth", "plan", "obstacle", "drop", "floor", "depth-obstacle", "depth-overhead", "box", "occupied", "free", "gap", "object", "landmark", "seen", "wedge", "area", "contact", "ring", "hazard", "depth-below")]
     + ["axis-x", "axis-y", "axis-z"] + ["hud-" + n for n in ("bg", "line", "text", "key", "value", "warn")]
     + ["scene-" + n for n in ("bg", "floor", "grid", "grid-major", "label", "rel", "select", "box-fill", "gap-hatch", "sky", "ground", "sun", "shadow", "sky-k", "sun-k")]
     + [f"ramp-seq-{i}" for i in range(1, 10)] + [f"ramp-div-{i}" for i in range(1, 10)] + [f"ramp-cat-{i}" for i in range(1, 9)]
@@ -213,24 +213,44 @@ check("the major grid line is stronger than the grid in both themes", all(contra
 check("the status and the data are not the same token (data colours are never a status)", not any(first[f"--data-{d}"] == first[f"--status-{s}"] for d in ("belief", "truth", "plan", "obstacle") for s in STATUSES if s != "unknown"))
 
 # ---- the 3D view's colours: any two it draws together are told apart, under deuteranopia and protanopia too ----
-# The data tokens, the belief-to-truth error line (scene-rel), and the anomaly pins' severity colours (status-error, status-warn, text-2). The pairs below
-# PAIR_MIN that no change has fixed yet are held at what they measured on 2026-12-03 (two tokens unchanged since), so none gets worse and no new one appears.
+# The data tokens, the belief-to-truth error line (scene-rel), and the anomaly pins' severity colours (status-error, status-warn, text-2).
+# The alert's ring is a thin line drawn round the body, over obstacle memory and depth points: it keeps twice the common distance from those.
 DRAWN_3D = [n for n in THEMED if n.startswith("--data-")] + ["--scene-rel", "--status-error", "--status-warn", "--text-2"]
 PAIR_MIN = 0.045
-HELD = {("--data-plan", "--data-obstacle"): 0.023, ("--data-obstacle", "--status-warn"): 0.008, ("--data-drop", "--data-wedge"): 0.019,
-        ("--data-drop", "--data-area"): 0.028, ("--data-wedge", "--data-area"): 0.037, ("--data-belief", "--data-wedge"): 0.042,
-        ("--data-belief", "--data-area"): 0.030, ("--data-truth", "--data-obstacle"): 0.043}
+APART = {frozenset(("--data-ring", "--data-obstacle")): 0.10, frozenset(("--data-ring", "--data-depth-obstacle")): 0.10}
 for th, t in (("dark", first), ("light", light), ("light (system)", media)):
     t = {**first, **t}
     low = {}
     for a, b in itertools.combinations(DRAWN_3D, 2):
         x, y = parse(t[a])[:3], parse(t[b])[:3]
         m = min(delta_e(x, y), delta_e(simulate(x, DEUTAN), simulate(y, DEUTAN)), delta_e(simulate(x, PROTAN), simulate(y, PROTAN)))
-        held = HELD.get((a, b), HELD.get((b, a)))
-        if m < (PAIR_MIN if held is None else held - 0.001):
+        if m < APART.get(frozenset((a, b)), PAIR_MIN):
             low[f"{a}/{b}"] = round(m, 3)
-    check(f"{th}: any two of the 3D view's colours are {PAIR_MIN} apart in OKLab (normal, deutan and protan), but for the {len(HELD)} pairs held where they were",
+    check(f"{th}: any two of the 3D view's colours are {PAIR_MIN} apart in OKLab (normal, deutan and protan), the ring 0.10 from obstacle memory and depth",
           not low, low)
+
+# ---- the 3D view's colours read on its ground: the scene's background and floor ----
+# 3:1 is the floor for graphics (WCAG 1.4.11); the dark theme's own data colours keep 4.5:1, so no mark is faint beside the others. The semantic
+# colours are one value for both themes, chosen to read on both: 3:1 in each. data-free is a fill under the other marks and is left out. Original
+# colours this has not changed and that are under the bar are held where they measured on 2026-12-03, so none gets fainter.
+SHARED_DATA = {n for n in DRAWN_3D if n.startswith("--data-") and light.get(n, first[n]) == first[n]}
+HELD_LOW = {"dark": {"--data-box": 4.38, "--data-object": 4.38},
+            "light": {"--data-belief": 2.93, "--data-truth": 2.22, "--data-plan": 1.58, "--data-box": 2.8, "--data-object": 2.8}}
+for th, t in (("dark", first), ("light", light), ("light (system)", media)):
+    t = {**first, **t}
+    faint = {}
+    for n in DRAWN_3D:
+        if not n.startswith("--data-") or n == "--data-free":
+            continue
+        c = min(contrast(parse(t[n])[:3], parse(t[g])[:3]) for g in ("--scene-bg", "--scene-floor"))
+        need = 3.0 if th != "dark" or n in SHARED_DATA else 4.5
+        held = HELD_LOW["dark" if th == "dark" else "light"].get(n)
+        if held is not None:
+            need = held - 0.01
+        if c < need:
+            faint[n] = round(c, 2)
+    check(f"{th}: every data colour the 3D view draws reads on the scene's background and floor ({'4.5:1, the semantic ones 3:1' if th == 'dark' else '3:1'}, {len(HELD_LOW['dark' if th == 'dark' else 'light'])} held)",
+          not faint, faint)
 
 # ---- no app declares a token again; no hex in an app stylesheet ----
 SHEETS = [ROOT / "apps" / "mission-control" / "src" / "mission_control" / "web" / "style.css",

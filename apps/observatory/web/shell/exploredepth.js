@@ -11,7 +11,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export const RAW_VALID = [5, 9];            // the sensor's "range valid" statuses
 export const NO_TARGET = 255;               // "nothing out there" (duck_lab.nav.cliff)
 export const MAX_MM = 4000;                 // the colour scale's far end: the sensor's range
-export const KINDS = { f: ['floor', '--data-floor'], o: ['obstacle', '--data-depth-obstacle'], v: ['overhead', '--data-depth-overhead'], b: ['below the floor', '--data-drop'] };
+export const KINDS = { f: ['floor', '--data-floor'], o: ['obstacle', '--data-depth-obstacle'], v: ['overhead', '--data-depth-overhead'], b: ['below the floor', '--data-depth-below'] };
 
 // The cell each derived point belongs to, or why they cannot be told apart. Points come in the sensor's cell order: one for each valid
 // zone, and, when the cliff check put one, for a no-target zone. Equal to the valid zones: those zones in order. Equal to the valid and the

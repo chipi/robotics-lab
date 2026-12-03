@@ -793,12 +793,16 @@ otherwise the command lists the candidates. `--data` or `OBSERVATORY_DATA` names
 ## Colours (UXS-001)
 
 The values live in `libs/web/tokens.css`, one per theme; the page reads them, so this list names the
-tokens, not the hues. Belief `--data-belief`, truth `--data-truth`, plan `--data-plan`, obstacle memory
-`--data-obstacle`, hazards and drops `--data-drop`; depth floor `--data-floor`, obstacle
-`--data-depth-obstacle`, overhead `--data-depth-overhead`, below floor `--data-drop`; map cells
-`--data-occupied` and `--data-free`, gaps near the plan `--data-gap`; scene boxes `--data-box`; a
-contact's cross `--data-contact`, an alert's ring `--data-ring`; the belief-to-truth line `--scene-rel`;
-axes `--axis-x`, `--axis-y`, `--axis-z`. Data colours never carry a status (ADR-0021); the contact and
-the ring are data, so they no longer borrow the error and warn colours. `libs/web/tests/test_tokens.py`
-checks that any two colours the 3D view draws are at least 0.045 apart in OKLab, also under
-deuteranopia and protanopia, except eight pairs held at their 2026-12-03 values.
+tokens, not the hues. One meaning per colour (ADR-0021). Belief `--data-belief`, truth `--data-truth`,
+plan `--data-plan`. An obstacle and a drop are each three things: the scene's real one (boxes
+`--data-box`, hazards `--data-hazard`), the depth camera's points (obstacle `--data-depth-obstacle`,
+below the floor `--data-depth-below`), and the robot's memory (`--data-obstacle`, `--data-drop`). Depth
+floor `--data-floor`, overhead `--data-depth-overhead`; map cells `--data-occupied` and `--data-free`,
+gaps near the plan `--data-gap`; a contact's cross `--data-contact`, an alert's ring `--data-ring`;
+the belief-to-truth line `--scene-rel`; axes `--axis-x`, `--axis-y`, `--axis-z`. Data colours never
+carry a status, so the contact and the ring do not borrow the error and warn colours.
+`libs/web/tests/test_tokens.py` checks that any two colours the 3D view draws are at least 0.045 apart
+in OKLab, also under deuteranopia and protanopia (the ring 0.10 from obstacle memory and depth), and
+that each reads on the scene's background and floor: 4.5:1 in dark, 3:1 in light and for the semantic
+colours, which are one value for both themes. Five original colours under that bar (belief, truth and
+plan in light; boxes and objects) are held at their 2026-12-03 contrast.

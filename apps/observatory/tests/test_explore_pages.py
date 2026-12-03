@@ -251,7 +251,7 @@ def depth_checks(page, tag):
     page.click('#xdepth [data-color="kind"]')
     cell = page.evaluate("window.miniview.exploreView().canvas().width / 8")
     got = [rgb_at(page, int(c * cell + 3), 3) for c in range(4)]
-    want_c = [token(page, v) for v in ("--data-floor", "--data-depth-obstacle", "--data-depth-overhead", "--data-drop")]
+    want_c = [token(page, v) for v in ("--data-floor", "--data-depth-obstacle", "--data-depth-overhead", "--data-depth-below")]
     check(f"{tag}: coloured by the derived kind: floor, obstacle, overhead, below, in the colours the 3D scene uses",
           page.evaluate("window.miniview.exploreState().color") == "kind" and all(close_to(g, w) for g, w in zip(got, want_c)), (got, want_c))
     n_scale = page.evaluate("document.querySelector('#xdepth [data-x=scale]').innerText")

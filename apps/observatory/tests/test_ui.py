@@ -577,6 +577,20 @@ def run_page(b, base, rid, other):
     check("overlays popover: legend, gizmo and coordinate system switch off", ev("document.getElementById('legend').style.display") == "none" and ev("document.getElementById('gizmo').style.display") == "none" and ev("window.miniview.internals.M.ov.coords") is False)
     page.check("[data-ov='legend']")
     page.check("[data-ov='gizmo']")
+    # one meaning per colour (ADR-0021): a drop is three things, as an obstacle is, the scene's real one, the depth below the floor, the robot's memory
+    for sid in ("scene.hazards", "sensors.depth.below", "world.drops"):
+        call(f"window.miniview.setVisible('{sid}', true)")
+    keys = ev("Object.fromEntries([...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').style.getPropertyValue('--c')]))")
+    want = {"Hazard": "var(--data-hazard)", "Below floor": "var(--data-depth-below)", "Drop": "var(--data-drop)"}
+    check("legend: the real hazard, the depth below the floor and the remembered drop each have their own colour token",
+          all(keys.get(k) == v for k, v in want.items()), keys)
+    plain = [v for k, v in keys.items() if k != "Object, not yet"]
+    check("legend: no two keys share a colour token", len(plain) == len(set(plain)), keys)
+    drawn = ev("window.miniview.internals.adapter.colours()")
+    tok = lambda n: ev(f"getComputedStyle(document.documentElement).getPropertyValue('--{n}').trim()").lower()
+    want = {"scene.hazards": tok("data-hazard"), "sensors.depth.below": tok("data-depth-below"), "world.drops": tok("data-drop")}
+    check("3D: the hazard, the depth below the floor and the drops are drawn in their own tokens", all(drawn.get(k) == v for k, v in want.items()),
+          ({k: drawn.get(k) for k in want}, want))
     page.check("[data-ov='coords']")
     page.uncheck("[data-ov='rel']")
     check("overlays popover: belief <-> truth line is the relation flag", ev("window.miniview.config().rel.belief_truth") is False)

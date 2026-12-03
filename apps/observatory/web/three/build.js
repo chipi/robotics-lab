@@ -10,10 +10,10 @@ export const C = { depth: {} };
 export function readPalette(el = document.documentElement) {
   const cs = getComputedStyle(el), v = (n) => cs.getPropertyValue('--' + n).trim(), t = readStageTokens(el), fill = parseColor(THREE, t.boxFill);
   Object.assign(C, {
-    belief: v('data-belief'), truth: v('data-truth'), plan: v('data-plan'), obst: v('data-obstacle'), hazard: v('data-drop'), occ: v('data-occupied'),
+    belief: v('data-belief'), truth: v('data-truth'), plan: v('data-plan'), obst: v('data-obstacle'), drop: v('data-drop'), hazard: v('data-hazard'), occ: v('data-occupied'),
     object: v('data-object'), landmark: v('data-landmark'), seen: v('data-seen'), wedge: v('data-wedge'), area: v('data-area'),
     free: v('data-free'), contact: v('data-contact'), ring: v('data-ring'), x: v('axis-x'), y: v('axis-y'), z: v('axis-z'), box: v('data-box'), grid: t.grid, rel: t.rel, gap: v('data-gap'), fog: t.label,
-    boxFill: [fill.color, fill.alpha], depth: { f: v('data-floor'), o: v('data-depth-obstacle'), v: v('data-depth-overhead'), b: v('data-drop') },
+    boxFill: [fill.color, fill.alpha], depth: { f: v('data-floor'), o: v('data-depth-obstacle'), v: v('data-depth-overhead'), b: v('data-depth-below') },
     mask: v('text-on-solid'), error: v('status-error'), warn: v('status-warn'), dim: v('text-2'), label: t.label, pill: v('hud-bg'), pillText: v('hud-strong'),
   });
   return t;
@@ -565,7 +565,7 @@ export function buildRun(run, fr, world) {
   cells.frustumCulled = false;
   cells.userData.pick = (hit) => { const q = hit.faceIndex >> 1; return { kind: 'cell', index: quadK[q], world: quadWorld[q] }; };
   const obst = add('world.obstacles', pointsObj(oG.a, null, 5)), drops = add('world.drops', pointsObj(dG.a, null, 6));
-  obst.material.color.set(C.obst); drops.material.color.set(C.hazard);
+  obst.material.color.set(C.obst); drops.material.color.set(C.drop);
 
   // the gaps (RFC-0013 2.1): the unknown cells of the map in force within the drop margin of the plan in force, tinted and hatched; the other
   // unknown cells as a faint fog. Made when the map or the plan in force changes, not at each tick.

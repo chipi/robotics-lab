@@ -507,6 +507,12 @@ const adapter = {
       views: Object.fromEntries(['top', 'front', 'back', 'left', 'right', '3d', 'eye', 'chase'].map((v) => [v, !!((views.layerMask(v) >> STAGE_LAYER) & 1)])),
       shadow: shadow ? { visible: shadow.visible, pos: shadow.mesh.position.toArray(), opacity: shadow.mesh.material.opacity } : null };
   },
+  // the colour each stream is drawn in, from its first coloured material (for this repository's tests)
+  colours: () => Object.fromEntries([...Object.entries(RW?.obj || {}), ...Object.entries(sceneG?.parts || {})].map(([id, o]) => {
+    let c = null;
+    o.traverse((x) => { if (!c && x.material?.color && !x.material.vertexColors) c = '#' + x.material.color.getHexString(); });
+    return [id, c];
+  })),
   // the colour the canvas has at a screen point (client pixels), read straight after a draw (before the page is composited)
   pixelAt: (cx, cy) => {
     adapter.draw();
