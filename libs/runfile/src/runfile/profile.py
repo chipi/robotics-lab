@@ -10,6 +10,7 @@ Rules the validator holds (RFC-0020 PHASE3-PREP §A2):
   - unknown fields are errors, at every level;
   - `plugins` names every interface the blocks need (`locomotion`, `range_sensing`, `localisation`, `looking`) as `name@version`;
   - a number that differs between variants sits in a block that carries `measured` and `why` (how it was measured, and what it fixed);
+  - each of the error budget's terms is whole, in the base or a variant: value, stat, n, procedure, measured, why (RFC-0034 3.1);
   - cruise <= the factsheet's maximum speed, slowest <= cruise, the turn limits <= the maximum angular speed,
     radius <= lethal <= inflate, the `max_speed` guardrail <= the maximum speed.
 
@@ -179,7 +180,7 @@ def check_rates(rates) -> dict:
 
 # ---- the profile -------------------------------------------------------------------------------------------------------------
 
-PROFILE_VERSION = 1
+PROFILE_VERSION = 2
 ENVIRONMENTS = ("sim", "real")
 INTERFACES = ("locomotion", "range_sensing", "localisation", "looking", "local_controller")
 # the blocks that need an interface's plugin: a profile with the block names the plugin
@@ -238,6 +239,37 @@ class Sensors(dict):
         return SENSOR_KINDS[kind]
 
 
+# The error budget's measured terms (RFC-0034 section 3.1, profile_version 2): one record per term, the same shape for every term, so a
+# reader needs no per-term code. `value` null is not measured; `stat` the statistic and what `n` counts, or `derived:` and its formula;
+# `procedure` the one that measures it. Every term, in the base or a variant, is whole (all six fields, null or not), so a variant's
+# term replaces the base's and never leaves the base's `stat` or `n` under its own `value`.
+TERM = {"value": "opt_pos", "stat": "opt_str", "n": "opt_int", "procedure": "opt_str"}
+TERM_NAMES = ("min_passage_width_m", "plan_loss_m", "normal_error_m", "cross_track_m", "map_discretization_m", "rotation_drift_m")
+
+
+class Terms(dict):
+    """The terms block's schema: each known term a TERM record with its own `measured` and `why`; the block has none of its own."""
+
+
+def _check_terms(raw, schema: Terms, where: str) -> None:
+    if not isinstance(raw, dict):
+        raise FormatError(f"{where} must be an object")
+    own = [k for k in META if k in raw]
+    if own:
+        raise FormatError(f"{where}: the block has no {' or '.join(own)} of its own: each term carries its own")
+    extra = set(raw) - set(schema)
+    if extra:
+        raise FormatError(f"{where}: unknown fields {sorted(extra)} (the fields are {sorted(schema)})")
+    for k, t in raw.items():
+        if not isinstance(t, dict):
+            raise FormatError(f"{where}.{k} must be an object {{{', '.join((*TERM, *META))}}}, not {t!r}")
+        missing = [f for f in (*TERM, *META) if f not in t]
+        if missing:
+            raise FormatError(f"{where}.{k}: a term is whole, {', '.join(missing)} missing (all of {', '.join((*TERM, *META))}, "
+                              f"null or not; measured and why never null)")
+        _check(t, schema[k], f"{where}.{k}")
+
+
 # A field's kind: "pos" (a number above 0), "opt_pos" (a number above 0, or null: not checked, and said so), "num" (any number),
 # "nonneg", "int" (an integer above 0), "str", "bool", "strs", "ints",
 # "pos_map" (an object of numbers above 0: a leaf, as a table of values), "num_map", or a nested dict. Every dict may also carry
@@ -275,9 +307,9 @@ SCHEMA = {
     "error_budget": {"cliff_stop_m": "pos", "corridor_m": "pos", "drop_lethal_m": "pos", "drop_inflate_m": "pos", "edge_lethal_m": "pos",
                      "edge_inflate_m": "pos", "confirm_m": "pos", "glanced_m": "pos", "absorb_m": "pos", "hold_off_m": "pos",
                      "hold_detour": "pos", "beyond_m": "nums", "assoc_m": "pos", "unique_m": "pos",
-                     # the operational design domain's floor and the measured terms it is compared with (ADR-0030 decision 2): per
-                     # environment, so a variant's, with its `measured` and `why`
-                     "terms": {"min_passage_width_m": "pos", "plan_loss_m": "pos", "normal_error_m": "pos", "cross_track_m": "pos"}},
+                     # the operational design domain's floor and the measured terms it is compared with (ADR-0030 decision 2,
+                     # RFC-0034 section 3.1): per environment, each term with its own record
+                     "terms": Terms({name: TERM for name in TERM_NAMES})},
     "judge": {"fall_z_m": "pos", "drop_margin_m": "pos", "reached_m": "pos", "bounds_margin_m": "pos"},
     "anomalies": {"head_walk_pose": "num_map", "head_off_walk_rad": "pos", "head_off_walk_s": "pos", "state_stale_s": "pos",
                   "depth_stale_s": "pos", "room_disagrees_window_s": "pos", "room_disagrees_look_deg": "pos",
@@ -317,6 +349,10 @@ def _leaf(v, kind: str, where: str) -> None:
         ok = _is_number(v) and v > 0
     elif kind == "opt_pos":
         ok = v is None or (_is_number(v) and v > 0)
+    elif kind == "opt_int":
+        ok = v is None or (isinstance(v, int) and not isinstance(v, bool) and v > 0)
+    elif kind == "opt_str":
+        ok = v is None or (isinstance(v, str) and bool(v))
     elif kind == "nonneg":
         ok = _is_number(v) and v >= 0
     elif kind == "num":
@@ -334,7 +370,8 @@ def _leaf(v, kind: str, where: str) -> None:
         raise AssertionError(f"{where}: kind {kind!r}")
     if not ok:
         want = {"str": "a non-empty string", "bool": "true or false", "int": "a whole number above 0", "pos": "a number above 0",
-                "opt_pos": "a number above 0 or null",
+                "opt_pos": "a number above 0 or null", "opt_int": "a whole number above 0 or null",
+                "opt_str": "a non-empty string or null",
                 "nonneg": "a number, 0 or more", "num": "a number", "strs": "a list of strings", "ints": "a list of whole numbers",
                 "nums": "a list of numbers above 0", "pos_map": "an object of numbers above 0",
                 "num_map": "an object of numbers"}[kind]
@@ -343,6 +380,9 @@ def _leaf(v, kind: str, where: str) -> None:
 
 def _check(raw, schema, where: str) -> None:
     if schema == "any":
+        return
+    if isinstance(schema, Terms):
+        _check_terms(raw, schema, where)
         return
     if not isinstance(raw, dict):
         raise FormatError(f"{where} must be an object")
@@ -379,6 +419,8 @@ def _merge(base, over, schema, where: str, report: list) -> dict:
             sub = schema.get(k) if isinstance(schema, dict) else None
         if k in META:
             out[k] = v
+        elif isinstance(schema, Terms):
+            out[k] = copy.deepcopy(v)                  # a term is whole: the variant's replaces the base's
         elif isinstance(sub, dict):
             out[k] = _merge(out.get(k, {}), v, sub, f"{where}.{k}", report) if isinstance(v, dict) else v
         else:
@@ -492,7 +534,25 @@ def _check_numbers(p: dict, where: str) -> None:
 # Schema versions (phase 5, the architecture review of 2026-11-22): a profile saved under an older schema is read, never refused,
 # by migrating it one version at a time; a newer one than this reader is refused. MIGRATIONS[n] turns a version-n profile into
 # version n+1 (a new copy). Adding an optional block needs no new version; renaming or removing a field does.
-MIGRATIONS: dict = {}
+V1_UNSAID = "not recorded: the terms block of profile_version 1 had no `measured` or `why`"
+
+
+def _v1_to_v2(p: dict) -> dict:
+    """Version 1's flat terms block (a number per term, one `measured` and `why` for all) as version 2's records: each number a term
+    with that value, the block's `measured` and `why`, and `stat`, `n` and `procedure` null (RFC-0034 section 3.1)."""
+    for block in (p, *(p.get("variants") or {}).values()):
+        eb = block.get("error_budget") if isinstance(block, dict) else None
+        terms = eb.get("terms") if isinstance(eb, dict) else None
+        if not isinstance(terms, dict):
+            continue
+        measured, why = terms.pop("measured", V1_UNSAID), terms.pop("why", V1_UNSAID)
+        eb["terms"] = {k: {"value": v, "stat": None, "n": None, "procedure": None, "measured": measured, "why": why}
+                       for k, v in terms.items()}
+    p["profile_version"] = 2
+    return p
+
+
+MIGRATIONS: dict = {1: _v1_to_v2}
 SUBSYSTEM_CHECKS = ("socket", "none")      # socket: the named socket of this machine (the host or installation file) answers
 
 

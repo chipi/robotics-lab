@@ -14,7 +14,7 @@ from runfile.profile import FormatError, canonical, checksum, upgrade, validate_
 check = Checks("PROFILE SCHEMA")
 
 BASE = {
-    "profile_version": 1, "id": "rover", "label": "A test rover", "kind": "rover",
+    "profile_version": 2, "id": "rover", "label": "A test rover", "kind": "rover",
     "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                   "physicalParameters": {"maximumSpeed": 0.5, "maximumAngularSpeed": 2.0}},
     "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []},
@@ -68,21 +68,25 @@ for bad in (0, "1", True, None, 1.0):
     ok, why = refused(b, "whole number from 1")
     check(f"profile_version {bad!r} is refused", ok, why)
 
-# an older one is migrated, never refused: pretend this reader is at version 2 with a migration from 1
+# an older one is migrated, never refused: pretend this reader is at version 3 with a migration from 2 (the real one from 1 is
+# test_profile_terms')
 saved_version, saved_migrations = P.PROFILE_VERSION, dict(P.MIGRATIONS)
 try:
-    P.PROFILE_VERSION = 2
+    P.PROFILE_VERSION = 3
 
-    def one_to_two(p):
-        p["profile_version"] = 2
+    def two_to_three(p):
+        p["profile_version"] = 3
         p["label"] = p["label"] + " (migrated)"
         return p
-    P.MIGRATIONS[1] = one_to_two
+    P.MIGRATIONS[2] = two_to_three
     old = copy.deepcopy(BASE)
     up = validate_profile(old)
-    check("a version-1 profile read by a version-2 reader is migrated, not refused", up["profile_version"] == 2
+    check("a version-2 profile read by a version-3 reader is migrated, not refused", up["profile_version"] == 3
           and up["label"].endswith("(migrated)"), up["label"])
-    check("the migration works on a copy: the stored profile is untouched", old["profile_version"] == 1 and "migrated" not in old["label"])
+    check("the migration works on a copy: the stored profile is untouched", old["profile_version"] == 2 and "migrated" not in old["label"])
+    first = copy.deepcopy(BASE)
+    first["profile_version"] = 1
+    check("a version-1 profile is migrated one version at a time, to 3", validate_profile(first)["profile_version"] == 3)
     as_stored = "sha256:" + hashlib.sha256(json.dumps(old, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     check("must fail: the checksum is the file as stored (version 1), not as migrated: a newer reader keeps its identity "
           "(the operator's decision b)", checksum(copy.deepcopy(old)) == as_stored == a, (checksum(old), as_stored, a))
@@ -92,8 +96,8 @@ try:
 
     def wrong(p):
         return p                                  # forgot to raise the version
-    P.MIGRATIONS[1] = wrong
-    ok, why = refused(copy.deepcopy(BASE), "the migration from version 1 left")
+    P.MIGRATIONS[2] = wrong
+    ok, why = refused(copy.deepcopy(BASE), "the migration from version 2 left")
     check("a migration that does not raise the version is caught", ok, why)
 finally:
     P.PROFILE_VERSION = saved_version

@@ -85,7 +85,7 @@ check("a dotted path reads too, and a missing one is the default", SIM.get("loco
 # ---- every number against the constant it replaces ---------------------------------------------------------------------------
 tof = SIM.sensors.tof8x8
 OLD = {
-    "profile_version": 1,
+    "profile_version": 2,
     "factsheet": WAS_ROBOT_FILE["factsheet"],
     "control": WAS_ROBOT_FILE["control"],
     # each value is what the constant was, and where (deleted in step 2)
@@ -170,7 +170,8 @@ OLD = {
                      "beyond_m": [0.1, 0.2, 0.3, 0.4],                                 # run.BEYOND_M
                      "assoc_m": DUCK_LIMITS.assoc_m, "unique_m": DUCK_LIMITS.unique_m,    # semantic_map.ASSOC_M, UNIQUE_M
                      # new in ADR-0030 (no constant before it): the simulator's minimum passage width and the measured terms
-                     "terms": {"min_passage_width_m": 0.46, "plan_loss_m": 0.113, "normal_error_m": 0.089, "cross_track_m": 0.060}},
+                     "terms": {"min_passage_width_m": {"value": 0.46}, "plan_loss_m": {"value": 0.113},
+                               "normal_error_m": {"value": 0.089}, "cross_track_m": {"value": 0.060}}},
     "judge": {"fall_z_m": 0.06,                       # evaluate.FALLEN_Z_M
               "drop_margin_m": 0.15,                  # challenge.judge.DROP_MARGIN_M
               "reached_m": 0.25,                      # evaluate.REACHED_M
@@ -250,8 +251,12 @@ check("what the variants do not change is the same in both",
       REAL.footprint.data == SIM.footprint.data and REAL.locomotion.cruise_mps == SIM.locomotion.cruise_mps
       and REAL.error_budget.data == {k: v for k, v in SIM.error_budget.data.items() if k != "terms"})
 check("the minimum passage width and its terms are the simulator's alone (ADR-0030 decision 2): the real duck has none until measured",
-      SIM.error_budget.terms.min_passage_width_m == 0.46 and REAL.get("error_budget.terms") is None
-      and SIM.error_budget.terms.measured and SIM.error_budget.terms.why)
+      SIM.error_budget.terms.min_passage_width_m.value == 0.46 and REAL.get("error_budget.terms") is None
+      and all(t.get("measured") and t.get("why") for t in SIM.error_budget.terms.data.values()))
+terms = SIM.error_budget.terms
+check("the committed floor is its formula, twice the walking reach plus the plan loss, to the nearest 0.01 m",
+      terms.min_passage_width_m.value == round(2 * (SIM.footprint.reach_m + terms.plan_loss_m.value), 2),
+      (terms.min_passage_width_m.value, 2 * (SIM.footprint.reach_m + terms.plan_loss_m.value)))
 check("the plugins are named for every interface the blocks need",
       SIM.plugins.data == {"locomotion": "duck-walk@1", "range_sensing": "tof8x8@1", "localisation": "mapd@1", "looking": "duck-head@1",
                            "local_controller": "rules@1"})
@@ -269,7 +274,7 @@ check("an unknown field two levels down is an error with its path", says(mutated
                                                                         "profile.locomotion.arc", "reachh_m"))
 for need in ("profile_version", "id", "label", "kind", "factsheet", "footprint", "locomotion", "plugins", "control"):
     check(f"{need} is required", says(mutated(need, to=KeyError), need, "required"))
-check("a profile version this reader does not know is refused", says(mutated("profile_version", to=2), "profile_version", "version 1"))
+check("a profile version this reader does not know is refused", says(mutated("profile_version", to=3), "profile_version", "version 2"))
 check("a number must be a number, with the path and the value", says(mutated("footprint", "radius_m", to="big"),
                                                                     "profile.footprint.radius_m", "a number above 0", "'big'"))
 check("a number above 0 is not 0", says(mutated("locomotion", "cruise_mps", to=0), "profile.locomotion.cruise_mps"))
@@ -375,6 +380,23 @@ second = load_duck("sim", tmp / "profiles" / "duck")
 check("a store folder: each load reads its current version (2, then 1 after going back), with the version's number and source",
       (first.locomotion.cruise_mps, first.meta["version"], second.locomotion.cruise_mps, second.meta["version"], second.meta["source"])
       == (0.25, 2, RAW["locomotion"]["cruise_mps"], 1, "given"), (first.meta, second.meta))
+shutil.rmtree(tmp, True)
+
+# its identity is the file as stored, not as this reader migrated it (the operator's decision b; describe() records the same)
+from runfile.profile import checksum  # noqa: E402
+from runfile.profilestore import describe  # noqa: E402
+
+old = copy.deepcopy(RAW)
+old["profile_version"] = 1
+old["variants"]["sim"]["error_budget"]["terms"] = {"min_passage_width_m": 0.46, "plan_loss_m": 0.113, "normal_error_m": 0.089,
+                                                   "cross_track_m": 0.060, "measured": "2026-12-03, the sweep", "why": "the floor"}
+tmp = Path(tempfile.mkdtemp(prefix="duck-profile-"))
+(tmp / "v1.json").write_text(json.dumps(old))
+loaded = load_duck("sim", tmp / "v1.json")
+check("must fail: a version-1 file loads with the checksum and schema version of the file as stored, as describe() records them",
+      (loaded.meta["checksum"], loaded.meta["profile_version"]) == (checksum(old), 1) == (describe(tmp / "v1.json")["checksum"],
+                                                                                         describe(tmp / "v1.json")["profile_version"])
+      and loaded.error_budget.terms.min_passage_width_m.value == 0.46, loaded.meta)
 shutil.rmtree(tmp, True)
 
 print("PROFILE", "FAIL " + ", ".join(failures) if failures else "PASS")

@@ -212,7 +212,7 @@ Challenges are in `libs/runner/src/labrunner/challenges.py`. "Right" is what the
 
 Challenges 24 to 28 are the harder families added for `avoidance_v2` (section 4). Challenges 29 to
 31 are their layouts with a way through whose clearance is at least half the robot's minimum
-passage width (the profile's `error_budget.terms.min_passage_width_m`;
+passage width (the profile's `error_budget.terms.min_passage_width_m.value`;
 [ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md)): a scene without one is drawn again, and
 a robot whose profile has no width cannot draw them. Other passages in the scene may be narrower.
 

@@ -680,8 +680,8 @@ for bad in (("28", 0.0), ("28", 1.2)):
 
 # challenges 29-31 (ADR-0030 decision 5): 24's, 25's and 28's layouts at the profile's minimum passage width
 FLOOR_R = chmod.floor_clearance_m()
-check("the floor: half the sim profile's error_budget.terms.min_passage_width_m",
-      abs(FLOOR_R - geometry.profile().error_budget.terms.min_passage_width_m / 2) < 1e-12, FLOOR_R)
+check("the floor: half the sim profile's error_budget.terms.min_passage_width_m.value",
+      abs(FLOOR_R - geometry.profile().error_budget.terms.min_passage_width_m.value / 2) < 1e-12, FLOOR_R)
 for gap, want in ((2 * FLOOR_R - 0.04, False), (2 * FLOOR_R + 0.04, True)):
     d = [wall("d_s", 1.2, -1.5, 1.2, -gap / 2), wall("d_n", 1.2, gap / 2, 1.2, 1.5)]
     check(f"must fail: the floor's path test shuts a {gap * 100:.0f} cm doorway" if not want else
@@ -736,7 +736,7 @@ wide = {ch: [sc.id for sc in scs if chmod.reachable(sc.boxes, sc.goal, FLOOR_R +
 check("challenges 29-31 are at the floor, not over it: in each, a disc 3 cm wider than the floor's finds no way in 9 or more of 12 seeds",
       all(len(ids) <= 3 for ids in wide.values()), {ch: len(ids) for ch, ids in wide.items()})
 real = robots.profile("real")
-check("the real duck has no floor until it is measured (variants.real)", real.get("error_budget.terms.min_passage_width_m") is None)
+check("the real duck has no floor until it is measured (variants.real)", real.get("error_budget.terms.min_passage_width_m.value") is None)
 _profile = chmod.geometry.profile
 chmod.geometry.profile = lambda: real
 try:

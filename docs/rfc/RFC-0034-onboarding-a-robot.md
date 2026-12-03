@@ -185,6 +185,16 @@ A measured floor is re-run after any term moves.
    in the process, so it is rewritten. `docs/guides/command-line.md` and
    `docs/wip/PLATFORM-ROADMAP.md` name the path. A version's diff (`profilestore.diff`) then shows
    `n` as a changed number.
+   **Done (2026-12-03):** the terms are `runfile.profile.TERM` records under `Terms`, the six names
+   of section 3.1 known; the terms block has no `measured` or `why` of its own; a version-1 block
+   with none migrates with each term saying so (read, never refused). Two readers took a profile's
+   checksum after migrating it, which would have changed the identity a run records of every
+   version-1 file: `duck_lab.profile.load` and Mission Control's `read_profile` now hash the file as
+   stored, and `profile_of` checks a profile about to be saved as migrated; `profilestore.diff`
+   compares two versions as migrated, so a version-1 file and its migration differ in nothing. The committed
+   `profile.json` stays at version 1 until step 2 rewrites its terms, so it is read through the
+   migration meanwhile. Correction: `test_profile_schema`'s `finally` did restore `MIGRATIONS`; it
+   pretends version 3 now. New: `libs/runfile/tests/test_profile_terms.py`.
 2. `variants.sim.error_budget.terms` rewritten as terms from the measurements already made: the
    shared `measured` split per term, each with its statistic, its count (192 runs for the plan
    loss; ticks for the pooled normal and cross-track errors) and commits; the floor derived;

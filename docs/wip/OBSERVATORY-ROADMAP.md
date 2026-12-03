@@ -157,6 +157,11 @@ then the operator's.
 8. Stages 2, 3, 5, 4 and 7, one after another (2, 3 and 5 change the same map and timeline code), as
    the assessment leaves them.
 
+Reordered by the operator (2026-12-03, after the baseline was stopped for host load): code first,
+then the baseline, then the assessment. RFC-0034 steps 1 and 2 (item 7), then stages 2, 3, 5, 4
+and 7; the baseline's 72 runs when the operator says the host is quiet; the assessment (item 6) on
+the baseline's runs after that.
+
 ## MVP v2: the TurtleBot3 Burger in Gazebo (ROS 2, SLAM)
 
 The question it answers: does the same replay and the same measurement work for a second kind of

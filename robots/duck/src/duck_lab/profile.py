@@ -22,8 +22,9 @@ def load(variant: str | None = SIM, path=None) -> Profile:
     """The duck's profile in one environment, from the repository's file or the one given. None is the real duck: what a navigator
     built with no calibration file was. `meta` says which file, its checksum (its identity) and its stored version, if any."""
     p = resolve(Path(path)) if path else PROFILE         # a store folder: its current version, read now (each run reads it again)
-    raw = validate_profile(json.loads(p.read_text()))
+    stored = json.loads(p.read_text())
+    raw = validate_profile(stored)                       # a migrated copy when the file is of an older schema version
     profile = Profile(merge_variant(raw, variant or REAL), variant or REAL)
-    profile.meta = {"source": "given" if path else "repository", "path": str(p), "checksum": checksum(raw),
-                    "version": version_of(p) if path else None, "profile_version": raw["profile_version"]}
+    profile.meta = {"source": "given" if path else "repository", "path": str(p), "checksum": checksum(stored),
+                    "version": version_of(p) if path else None, "profile_version": stored["profile_version"]}
     return profile

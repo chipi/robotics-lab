@@ -545,9 +545,9 @@ def reachable(boxes: list, goal: tuple, radius: float = PATH_R_M, cell: float = 
 
 
 def floor_clearance_m() -> float:
-    """Half the minimum passage width in the robot's profile in the simulator (`error_budget.terms.min_passage_width_m`, ADR-0030
-    decision 2): the clearance every gating scene has."""
-    width = geometry.profile().get("error_budget.terms.min_passage_width_m")
+    """Half the minimum passage width in the robot's profile in the simulator (`error_budget.terms.min_passage_width_m.value`,
+    ADR-0030 decision 2, RFC-0034 section 3.1): the clearance every gating scene has."""
+    width = geometry.profile().get("error_budget.terms.min_passage_width_m.value")
     if width is None:
         raise RuntimeError("the robot's profile has no error_budget.terms.min_passage_width_m in its sim variant (ADR-0030): "
                            "challenges 29-31 cannot be drawn")
