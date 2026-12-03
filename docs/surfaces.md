@@ -16,7 +16,7 @@ The piece and layer of each view are an assignment, not a fact read from the cod
 | --- | --- | --- | --- | --- | --- | --- |
 | Mission Control (page) | Operate: robots, goals, sites, profiles, calibration, STOP | `apps/mission-control/src/mission_control/web/` | [PRD-002](prd/PRD-002-mission-control.md) | none | [`apps/mission-control/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) | [Mission Control](guides/mission-control.md) |
 | Mission Control (MCP) | The same API for an agent, simulator by default, no fire | `mission_control/mcp_server.py` (42 tools) | with PRD-002 | n/a | the same, "MCP" | none |
-| The Observatory (page) | Explain: every run, live or past | `apps/observatory/web/` (`shell/`, `three/`, `deck/`) | [PRD-003](prd/PRD-003-observatory.md) ([PRD-001](prd/PRD-001-miniview.md) for the miniview) | [UXS-001](uxs/UXS-001-miniview.md) | [`apps/observatory/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) | [The Observatory](guides/observatory.md) |
+| The Observatory (page) | Explain: every run, live or past | `apps/observatory/web/` (`shell/`, `three/`) | [PRD-003](prd/PRD-003-observatory.md) ([PRD-001](prd/PRD-001-miniview.md) for the miniview) | [UXS-001](uxs/UXS-001-miniview.md) | [`apps/observatory/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) | [The Observatory](guides/observatory.md) |
 | The Observatory (MCP) | Read runs, scenes and robots for an agent | `observatory/mcp_server.py` (12 tools, read only) | with PRD-003 | n/a | the same | none |
 | nxt-web | The NXT's own playground: drive, sensors, programs, setup | `apps/nxt-web/src/nxt_lab/` | none | none | none | [nxt-web](guides/nxt-web.md) |
 | The command line | Runners, the gate, measurements, run tools | `libs/runner`, `libs/simhost`, `robots/duck`, the apps' CLIs | [PRD-004](prd/PRD-004-robot-integration.md), [PRD-005](prd/PRD-005-training-and-evaluation.md) | n/a | [`libs/runner/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/libs/runner/CONTRACT.md) (navigator) | [Command line](guides/command-line.md) |
@@ -82,7 +82,7 @@ guardrails, export, label, the world model. Defined in RFC-0014 §3.2, §3.8 and
 
 ## The Observatory
 
-One workbench (`web/shell/shell.js`) with renderer adapters (`three/`, `deck/`), over a read-only
+One workbench (`web/shell/shell.js`) with one renderer adapter (`three/`, ADR-0032), over a read-only
 API (`server.py`: `/api/v1/scenes`, `/api/v1/runs` and each run's `frames`, `signals`, `sensor`,
 `state`, `events`, `semantic`, `presence`, and `live` as a stream; `/api/v1/robots`; video export,
 its only POST). It forwards Mission Control at `/control/`.
@@ -150,5 +150,5 @@ Defined in RFC-0001 and RFC-0014 §3.7; `fire` moves under Mission Control by RF
 The shared web library's modules (`libs/web`) are mapped only through the pages that import them.
 Mission Control's robot adapters (`duck`, `duck_real`, `nxt`, `fake`) and `telemetry.py` are not
 mapped to routes. The documents that cover each view were found by searching for the view's name
-and by reading the RFC headings, not every section in full. Whether the deck.gl page is linked
-from anywhere was not checked. `Makefile` targets that start the surfaces are not listed.
+and by reading the RFC headings, not every section in full. `Makefile` targets that start the
+surfaces are not listed.

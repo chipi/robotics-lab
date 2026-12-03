@@ -4,7 +4,8 @@
 > this text keeps the names of its time.
 
 **Status:** Accepted for this step (2026-11-15, by the operator); deck.gl evolves alongside for the
-next rounds, and the final pick is made mid-term
+next rounds, and the final pick is made mid-term. Final pick, 2026-12-03: three.js only, the deck.gl
+page removed ([ADR-0032](ADR-0032-the-observatory-draws-with-three-js-only.md))
 **Date:** 2026-11-15
 **Context documents:** [RFC-0009](../rfc/RFC-0009-miniview.md) §7, [UXS-001](../uxs/UXS-001-miniview.md),
 [ADR-0002](ADR-0002-viewers-rerun-and-lichtblick.md)

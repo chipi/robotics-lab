@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with sync_playwright() as p:
         b = launch(p)
         pages, frames_requests = {}, {}
-        for lib in ("three", "deck"):
+        for lib in ("three",):
             pg = b.new_page(viewport={"width": 1200, "height": 800})
             frames_requests[lib] = []
             pg.on("request", lambda r, lib=lib: frames_requests[lib].append(r.url) if "/frames" in r.url else None)
@@ -147,9 +147,6 @@ with tempfile.TemporaryDirectory() as tmp:
         pages["three"].wait_for_function("[...document.querySelectorAll('#legend span')].some((e) => e.textContent === 'Detection')", timeout=10000)
         check("the legend of the 3D page gains the semantic entries once the records arrive",
               {"Object", "Landmark", "Field of view", "Detection"} <= set(pages["three"].evaluate("[...document.querySelectorAll('#legend span')].map((e) => e.textContent)")))
-        check("the deck page, which draws no semantic map, keeps its legend free of the semantic entries (and says so: no `semantic()` in its adapter)",
-              {"Object", "Landmark", "Field of view", "Detection"}.isdisjoint(pages["deck"].evaluate("[...document.querySelectorAll('#legend span')].map((e) => e.textContent)"))
-              and pages["deck"].evaluate("window.miniview.internals.adapter.semantic === undefined"))
         check("the run's file has them: the service's /semantic lists the snapshot and the sighting",
               (lambda r: [len(r["objects"]), len(r["sightings"])])(get(base, f"/api/v1/runs/{KEY}/semantic")[1]) == [1, 1])
         check("the room event went through the live path as an event with its room and votes",
@@ -180,7 +177,7 @@ with tempfile.TemporaryDirectory() as tmp:
             t = q.evaluate("window.miniview.state().t")
             check(f"{lib}: with Follow live off the script's time is not overridden by the run growing", abs(t - 2.0) < 1e-9, t)
         # a change by hand (a click on the first-tick button) does the same, and the switch turns it on again
-        pg = pages["deck"]
+        pg = pages["three"]
         pg.click("#tm-badge")
         pg.wait_for_function("window.miniview.state().t >= 1.0 + 0.1 * 35 - 0.01", timeout=15000)
         check("turning the switch on follows the newest tick again", pg.evaluate("window.miniview.state().follow") is True)

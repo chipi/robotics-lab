@@ -4,7 +4,7 @@
 # Each job runs the same make targets as on the workstation, so a red job reproduces locally with
 # the target named in its step:
 #   unit   → make check-boundaries ci-fast   package boundaries (RFC-0018), lint, every project's unit tests
-#   pages  → make test-observatory-pages test-control-page test-nxt-page   the Observatory's two pages, Mission Control's page and nxt-web's page in headless Chromium
+#   pages  → make test-observatory-pages test-control-page test-nxt-page   the Observatory's page, Mission Control's page and nxt-web's page in headless Chromium
 #   compat → make test-run-compat    a run opens in Rerun and the Observatory (Lichtblick's checks skipped)
 #   images → make test-integration test-observatory-image nxt-programs   the Docker images, the NXC programs
 

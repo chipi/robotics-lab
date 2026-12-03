@@ -1,6 +1,6 @@
 """`make perf-viewer` (not in CI): a real run (robots/duck/runs/phase1-run18) replayed at 20 Hz through the writer while the service
-follows it and both pages watch it. Prints the follower's latency (write to applied in memory), each page's latency
-(write to applied in the page), the bytes each page receives per second, and how long the run's lock is held.
+follows it and the page watches it. Prints the follower's latency (write to applied in memory), the page's latency
+(write to applied in the page), the bytes the page receives per second, and how long the run's lock is held.
 
     cd apps/observatory && uv run --frozen python perf/perf_viewer.py [--log DIR] [--hz 20] [--ticks N]
 """
@@ -130,7 +130,7 @@ def main():
         with sync_playwright() as p:
             b = launch(p)
             pages = {}
-            for lib in ("three", "deck"):
+            for lib in ("three",):
                 pg = b.new_page(viewport={"width": 1200, "height": 800})
                 cdp = pg.context.new_cdp_session(pg)
                 cdp.send("Network.enable")

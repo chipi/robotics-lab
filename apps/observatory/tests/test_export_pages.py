@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     gate = stub_engine(tmp, "gated")
     b = launch(p)
 
-    for lib in ("three", "deck"):
+    for lib in ("three",):
         os.environ.pop("MINIVIEW_RENDER", None)
         ctx, page, logs, posts = run_page(b, base, KEY)
         disabled, title = settle_button(page)

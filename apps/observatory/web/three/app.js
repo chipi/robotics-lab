@@ -554,7 +554,7 @@ const adapter = {
   fillsDrawn: (pane) => (views.layerMask(pane) & (1 << LAYER['fill.boxes'])) !== 0,
   project: (p) => views.project(p),
   gizmo: () => views.axes3d(),
-  // the fixed iso that sees the whole scene, which the deck page keeps as its only camera (for this repository's tests: the two pages' cameras are compared there)
+  // the fixed iso that sees the whole scene (for this repository's tests: a camera that does not depend on where the robot is)
   iso: () => {
     const home = views.home3d;
     views.home3d = () => null;

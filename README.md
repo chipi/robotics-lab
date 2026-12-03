@@ -173,11 +173,11 @@ so a red job reproduces locally with the target it names:
 | `make test-deploy` | `scripts/deploy.py`'s self-test: a named commit's files, the overlay, the record and the rollback (no Docker) |
 | `make test-sim-lock` | `scripts/sim-lock`'s self-test: waits for a holder, gives up after its timeout (no simulator) |
 | `make test-control-page` | Mission Control's page in headless Chromium at phone and desktop width, light and dark |
-| `make test-observatory-pages` | the Observatory's two pages in headless Chromium (`OBSERVATORY_CHROMIUM`, else Playwright's) |
+| `make test-observatory-pages` | the Observatory's page in headless Chromium (`OBSERVATORY_CHROMIUM`, else Playwright's) |
 | `make test-integration` | the NXT web UI image (built from the repo root) answers with a simulated brick and records an Observatory run |
 | `make test-observatory-image` | the Observatory's image runs with the data mounted read only and its index on its own volume, serves a run, and cannot write the data |
 | `make test-run-compat` | a run opens fully in Rerun (`mcap check`, `mcap convert`), in the Observatory, and in Lichtblick (its image, headless) when `COMPAT_LICHTBLICK=1`; guards ADR-0007's compatibility |
-| `make perf-observatory` | not in CI: replays a real run at 20 Hz through the writer with both pages open and prints latency, bytes per page and lock hold time |
+| `make perf-observatory` | not in CI: replays a real run at 20 Hz through the writer with the page open and prints latency, bytes per page and lock hold time |
 | `make nxt-programs` | every NXC program compiles for the brick |
 | `make ci` | all of the above and the docs (`docs-lint`, `docs-build`) |
 

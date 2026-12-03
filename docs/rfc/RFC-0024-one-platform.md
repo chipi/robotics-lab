@@ -60,8 +60,8 @@ the runs: `/api/v1/scenes`, `/runs`, `/robots` (descriptions and mesh URLs), `/r
 - **Its pages** (`web/`): the shell, a workbench of about 4400 lines of JavaScript
   (`web/shell/shell.js` 1731 lines, with `explore*.js`, `robotbody.js`, `robot.js`, `runstore.js`);
   the three.js renderer (`web/three/`, with `vendor/` 2.1 MB); the deck.gl renderer (`web/deck/`,
-  with `vendor/` 2.0 MB); the watch page (`web/three/watch.html`); the fonts; a mock-up and a
-  prototype.
+  with `vendor/` 2.0 MB; removed 2026-12-03, ADR-0032); the watch page (`web/three/watch.html`);
+  the fonts; a mock-up and a prototype.
 - **It reads, never writes the record.** The data folder is mounted read only in Docker
   (`compose.yml`, ADR-0012). The runs are MCAP files (ADR-0004, format 2); the index is a derived
   SQLite file in the host's state folder (ADR-0009, ADR-0012). It follows a run live while the
@@ -337,8 +337,8 @@ The questions, as they were asked:
   headers; whether Mission Control's SSE stream carries enough joint data for the live body
   (RFC-0023 step 2 says the state stream is being widened).
 - **Not decided:** the shared navigation's design, the theme switch's single home, the
-  deck.gl renderer's place (2 MB, only the Observatory needs it), the Docker layout of B (one
-  compose file or two) and the build order against phase 5's open items.
+  deck.gl renderer's place (2 MB, only the Observatory needs it; removed, ADR-0032), the Docker
+  layout of B (one compose file or two) and the build order against phase 5's open items.
 - **Out of scope:** the telemetry to the operator's stack (RFC-0023 D6, D7); the operator's
   other tools.
 

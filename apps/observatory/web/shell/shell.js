@@ -4,7 +4,7 @@
 // comes only from the API, CONTRACT.md).
 //
 // adapter = {
-//   init(stage, shell)       create the canvas / deck inside the stage element; shell.M is the model
+//   init(stage, shell)       create the canvas inside the stage element; shell.M is the model
 //   setScene(scene)          the scene (world frame) of the run about to open
 //   setRun(run, fr)          a run's summary and the frames loaded so far (ticks 0..n-1 without a hole); again when what depends on an epoch changed
 //   append(range)            the run grew: range = {i0, i1, plans: [k..], worlds: [k..]}, the ticks i0..i1-1 and the plan and world numbers that became available; nothing is rebuilt
@@ -1241,7 +1241,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
   function legendHtml() {
     if (!M.run) return '';
-    const w = M.frame === 'world', sh = (id) => shown(id), sem = (id) => !!adapter.semantic && sh(id);      // the deck page draws no semantic map
+    const w = M.frame === 'world', sh = (id) => shown(id), sem = (id) => !!adapter.semantic && sh(id);
     const L = [['Belief', 'data-belief', sh('belief.pose') || sh('belief.track')], ['Truth', 'data-truth', w && (sh('truth.pose') || sh('truth.track'))], ['Plan', 'data-plan', sh('plan.path'), 1],
       ['Floor', 'data-floor', sh('sensors.depth.floor')], ['Obstacle', 'data-depth-obstacle', sh('sensors.depth.obstacle')], ['Overhead', 'data-depth-overhead', sh('sensors.depth.overhead')], ['Below floor', 'data-drop', sh('sensors.depth.below')],
       ['Memory', 'data-obstacle', sh('world.obstacles')], ['Drop', 'data-drop', sh('world.drops')], ['Gap near the plan', 'data-gap', sh('world.gaps')], ['Occupied', 'data-occupied', sh('world.grid')], ['Hazard', 'data-drop', w && sh('scene.hazards')],

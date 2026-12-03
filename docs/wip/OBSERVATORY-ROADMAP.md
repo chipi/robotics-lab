@@ -55,22 +55,29 @@ term made it fail?
 
 The operator: "I need complete observatory solution ... we need to close all the gaps". Items 3 to 5
 above, opened up: what a run records, judges or detects that a person replaying it cannot see, or
-cannot see at its time and place. Read from the code on main and the item 5 commit (4dcbffd, which
-records the alerts and contacts and adds `GET .../clearance`; it closes no gap on the page).
+cannot see at its time and place. Read from the code on main, then read again on a6d81a8 (item 5 on
+main: d1931fc records the alerts and contacts and adds `GET .../clearance`, 35ca071 and a6d81a8 are
+its reviews' fixes); the page's code did not change, so every gap below is still open.
 
-- **Contacts.** `contact.replay` puts them in the `judged` event's raw, but the run store keeps an
-  event's raw only for `anomaly` events (`libs/runfile/src/runfile/store.py`, `apply`), so the page
-  never receives them.
+- **Contacts.** `contact.replay` puts them in the `judged` event's raw (each with its run time
+  `t`, `truth_t`, part, obstacle, depth; the first 40 onsets and the deepest, the rest counted; no
+  position), but the run store keeps an event's raw only for `anomaly` events
+  (`libs/runfile/src/runfile/store.py`, `apply`), so the page never receives them.
 - **The judge's verdict, `no_verdict` and its guards.** The `judged` event reaches the page as its
-  text only; the run record's `judge_truth` and `judge_profile` are not copied by `apply`.
-- **Proximity alerts.** Recorded as anomaly events; the map draws their pins for the whole run, with
-  no ring of the alert's radius and no span from enter to exit.
+  text only; the run record's `judge_truth` is not copied by `apply` (`judge_profile` is, since
+  35ca071, and the clearance route reads it). An `invariant` event's `rule` and `why` are in its raw,
+  so they reach the page only inside its text.
+- **Proximity alerts.** Recorded as anomaly events (an exit since 35ca071 confirmed after 0.5 s
+  outside, so its file time can be up to about 0.55 s after its truth time); the map draws their
+  pins for the whole run, with no ring of the alert's radius and no span from enter to exit.
 - **The clearance line.** Served, not drawn; the Moment tab's nearest obstacle says "not in the data".
 - **Detector findings and the tightest point.** `observatory anomalies` and `observatory clearance`
   on the command line only.
-- **The timeline lanes.** `lanes.js` keeps error, alert and warn, so an alert's exit (info) and every
-  kind `status.js` does not map (`invariant`, `judged`, `stalled`, `recovery`) are left out.
-- **Recorded nowhere with a time or place.** Every broken invariant after the first, the drop margin
+- **The timeline lanes.** `lanes.js` keeps error, alert and warn, so an alert's exit (info) and
+  every kind `status.js` does not map as an event kind (`invariant`, `judged`, `stalled`,
+  `recovery`) are left out.
+- **Recorded nowhere with a time or place.** Every broken invariant after the first (`Judge.check`
+  returns the run's first only; that one is now placed at its sample's time), the drop margin
   (`min_drop_m`, `lowest_trunk_m`), the truth copy's integrity (`unpaired`, `max_gap_ms`).
 
 Stages, by what each shows of where a run went wrong; each ends with a page test and a must-fail case:
@@ -87,11 +94,30 @@ Stages, by what each shows of where a run went wrong; each ends with a page test
 
 Choices made unless the operator says otherwise: a contact's marker at the truth pose of its tick
 until stage 6 records its own; the judge's verdict beside the navigator's, labelled apart; the ring
-from the alert distance the run recorded, not the profile as it is now. Open: whether the deck page
-is in scope (recommended no, with the limit in the Observatory's CONTRACT).
+from the alert distance the run recorded, not the profile as it is now. The deck.gl page is removed
+(the operator, 2026-12-03; [ADR-0032](../adr/ADR-0032-the-observatory-draws-with-three-js-only.md)),
+so each map stage is built once.
 
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
-whether clicking a pin selects it is not checked; no test was run.
+whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
+the store's `apply`, the runner's challenge loop, `Judge.check`, `contact.replay` and the page's lanes
+and status maps; it did not open the page.
+
+### The order (operator, 2026-12-03)
+
+Serial, one job at a time (the machine runs other work); after each step my review, the advisor's,
+then the operator's.
+
+0. Remove the deck.gl page (ADR-0032).
+1. This inventory, read again against main.
+2. Stage 1.
+3. RFC-0034 re-evaluated with the operator, the `terms` shape settled, before stage 6's ADR: both
+   decide what a run records and measures.
+4. Stage 6's ADR, then stage 6.
+5. The baseline on challenges 29 to 31 (ADR-0030 decision 8), sized first, with the operator's go;
+   after stage 6, so its runs record each contact.
+6. RFC-0034 steps 1 and 2 (item 7), once the revised RFC is accepted.
+7. Stages 2, 3, 5, 4 and 7, one after another (2, 3 and 5 change the same map and timeline code).
 
 ## MVP v2: the TurtleBot3 Burger in Gazebo (ROS 2, SLAM)
 

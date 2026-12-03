@@ -59,7 +59,7 @@ def _call(page, js: str, timeout_ms: int = 30000) -> None:
     page.wait_for_function("window.__ready === true", timeout=timeout_ms)
 
 
-def pictures(catalog, lib: str, scene: str, run: str, shots: list, size=(1400, 900)) -> list:
+def pictures(catalog, scene: str, run: str, shots: list, size=(1400, 900)) -> list:
     """shots: dicts with t, out (Path) and optional view, frame, hidden (stream ids), modes
     ({stream: [mode, seconds]}), relations ({name: bool}), crop (a CSS selector: only that element,
     e.g. "#stage" for the view alone). Returns the paths written."""
@@ -69,7 +69,7 @@ def pictures(catalog, lib: str, scene: str, run: str, shots: list, size=(1400, 9
     with _Server(catalog) as srv, sync_playwright() as p:
         browser = launch(p)
         page = browser.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1)
-        page.goto(f"http://127.0.0.1:{srv.port}/web/{lib}/index.html")
+        page.goto(f"http://127.0.0.1:{srv.port}/web/three/index.html")
         page.wait_for_function("window.miniview !== undefined", timeout=30000)
         _call(page, f"window.miniview.load({scene!r}, {run!r})", 60000)
         for s in shots:

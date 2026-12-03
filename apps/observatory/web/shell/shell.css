@@ -222,7 +222,6 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .lbl.ax { font-weight: 700; font-size: var(--fs-2); }
 .pane-box { position: absolute; border: 1px solid var(--hairline-4); pointer-events: none; }
 #tags { position: absolute; inset: 0; pointer-events: none; }
-#deck { position: absolute; inset: 0; }
 
 /* timeline */
 .tl { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: 34px 26px auto auto 12px;

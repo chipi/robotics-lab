@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     SIGS = [d["name"] for d in run["signals"]]
     shown = [s for s in run["streams"] if s["id"].startswith("signals.") and not s["missing"]]
 
-    for lib in ("three", "deck"):
+    for lib in ("three",):
         ctx, page, logs = run_page(b, base)
         rows = page.evaluate("[...document.querySelectorAll('#scenespage tr[data-run]')].map((r) => r.dataset.run)")
         check("the scenes page lists the scene `unmapped` with the NXT runs although it has no scene.json",

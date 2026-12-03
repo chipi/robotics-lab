@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     console = []
     page.on("console", lambda m: console.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: console.append(str(e)))
-    for path in ("/web/three/", "/web/deck/"):
+    for path in ("/web/three/",):
         page.goto(base + path)
         loaded = page.evaluate("document.fonts.load('400 14px Inter').then(l => l.length)")
         check(f"{path}: the page loads Inter from the shared /lib/fonts", loaded > 0, loaded)

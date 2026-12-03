@@ -404,7 +404,7 @@ with sync_playwright() as p:
     duck = kinematics.describe(kinematics.load(REPO / "robots" / "duck" / "robot.urdf"))
     fixture = json.loads((REPO / "robots" / "duck" / "fk_fixture.json").read_text())
     try:
-        for lib in ("three", "deck"):
+        for lib in ("three",):
             ctx, page, logs = page_of(b, base)
             page.evaluate("localStorage.removeItem('miniview.left')")
             call(page, f"window.miniview.load('room', '{KEY}')")

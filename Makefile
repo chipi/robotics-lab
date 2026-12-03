@@ -164,7 +164,7 @@ test-observatory: observatory-sync ## the Observatory: adapter, queries, MCAP, t
 	$(call run_tests,$(OBSERVATORY_DIR),$(OBSERVATORY_TESTS),)
 	@echo "test-observatory PASS"
 
-test-observatory-pages: observatory-sync ## the Observatory's two pages in headless Chromium (OBSERVATORY_CHROMIUM, else Playwright's)
+test-observatory-pages: observatory-sync ## the Observatory's page in headless Chromium (OBSERVATORY_CHROMIUM, else Playwright's)
 	$(call run_tests,$(OBSERVATORY_DIR),$(OBSERVATORY_PAGE_TESTS),)
 	@echo "test-observatory-pages PASS"
 

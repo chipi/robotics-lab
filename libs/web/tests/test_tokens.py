@@ -5,8 +5,8 @@ Run: python3 libs/web/tests/test_tokens.py"""
 
 import itertools
 import math
-import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -265,14 +265,14 @@ check("no page or script uses a token name from before tokens v2 (--bg-*, --bord
 declared = set(first) | set(light)
 check("none of those names is declared in tokens.css either", not [n for n in LEGACY if "--" + n in declared], [n for n in LEGACY if "--" + n in declared])
 
-PAGES = [ROOT / "apps" / "mission-control" / "src" / "mission_control" / "web" / "index.html", *(ROOT / "apps" / "observatory" / "web" / p for p in ("three/index.html", "three/watch.html", "deck/index.html"))]
+PAGES = [ROOT / "apps" / "mission-control" / "src" / "mission_control" / "web" / "index.html", *(ROOT / "apps" / "observatory" / "web" / p for p in ("three/index.html", "three/watch.html"))]
 check("every page that uses the tokens loads them from /lib/tokens.css, before its own stylesheet",
       all(re.search(r'href="/lib/tokens\.css".*?href="[^"]*(?:style|shell)\.css"', p.read_text(), re.S) for p in PAGES), [p.name for p in PAGES if "/lib/tokens.css" not in p.read_text()])
 
-copies = []
-for dirpath, dirs, files in os.walk(ROOT):
-    dirs[:] = [d for d in dirs if d not in (".git", ".venv", "node_modules", "site", "__pycache__")]
-    copies += [str(Path(dirpath, f).relative_to(ROOT)) for f in files if f == "three.module.js"]
+# the repository's files, tracked or new, as git sees them: not a git-ignored local copy (web/proto/vendor) or another checkout inside
+# this one (an agent's worktree under .claude/worktrees), which a walk of the folder finds on a working machine and CI never has
+listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout
+copies = [f for f in listed.splitlines() if Path(f).name == "three.module.js" and (ROOT / f).exists()]
 check("there is one copy of three.js, in libs/web/vendor", copies == ["libs/web/vendor/three.module.js"], copies)
 imports = [p for p in PAGES if '"three": "/lib/vendor/three.module.js"' not in p.read_text() and "import" in p.read_text() and "importmap" in p.read_text()]
 check("every page's import map points three at /lib/vendor", not imports, [p.name for p in imports])

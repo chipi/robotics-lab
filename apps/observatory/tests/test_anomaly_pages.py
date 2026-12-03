@@ -1,4 +1,4 @@
-"""The anomalies the robot recorded, in the pages (RFC-0019 §4.1), in headless Chromium, three.js and deck.gl: an alarms lane on the timeline
+"""The anomalies the robot recorded, in the pages (RFC-0019 §4.1), in headless Chromium: an alarms lane on the timeline
 (one mark per anomaly, coloured by severity, the source told apart, a click seeks, hidden when the run has none), the inspector's record of
 the anomaly at the playhead, the `anomalies` layer (a pin where the robot believed it was, through the epoch in the world frame; a ring where it
 was, joined to it by a line; a click on a pin seeks), and a page opened at `#t=`. Needs the system Chromium and Playwright.
@@ -88,9 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def open_page(b, url, width=1600, height=1000, scheme="dark"):
         page = b.new_context(viewport={"width": width, "height": height}, color_scheme=scheme).new_page()
         page.logs = []
-        # a deck.gl pick reads pixels back; CI's software GL says so as a "GL Driver Message" performance note (2ccbaa1, job 137639994521)
-        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text
-                and "GL Driver Message" not in m.text else None)
+        page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
         boot(page, url, "window.miniview !== undefined", 30000)
         ready(page)
@@ -102,7 +100,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     with sync_playwright() as p:
         b = launch(p)
-        for lib in ("three", "deck"):
+        for lib in ("three",):
             page = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/anom1&view=top")
             check(f"[{lib}] the page opens with no errors", not page.logs, page.logs)
             streams = {s["id"]: s for s in page.evaluate("window.miniview.internals.shell().M.run.streams")}

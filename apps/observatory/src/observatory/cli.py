@@ -426,7 +426,7 @@ def cmd_frame(args) -> None:
     cat = _cat(args)
     run, _ = query.load_run(cat, args.run)
     out = Path(args.out or f"{args.run.replace('/', '_')}-{args.at:.1f}-{args.view}.png")
-    pictures(cat, args.lib, run["scene"], run["key"], [_shot(args, args.at, out)])
+    pictures(cat, run["scene"], run["key"], [_shot(args, args.at, out)])
     print(out)
 
 
@@ -440,7 +440,7 @@ def cmd_film(args) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         # The view alone in each tile (#stage: the page's view area, CONTRACT.md), so it reads at sheet size.
         shots = [dict(_shot(args, t, Path(tmp) / f"{i}.png"), crop="#stage") for i, t in enumerate(times)]
-        imgs = pictures(cat, args.lib, run["scene"], run["key"], shots)
+        imgs = pictures(cat, run["scene"], run["key"], shots)
         sheet(imgs, [f"t = {t:.2f} s" for t in times], out, cols=min(args.n, 3))
     print(out)
 
@@ -588,7 +588,6 @@ def main() -> None:
         p.add_argument("--view", default="top", choices=("top", "front", "back", "left", "right", "three", "3d"))
         p.add_argument("--frame", default="world", choices=("world", "map"))
         p.add_argument("--hide", help="comma-separated stream ids to hide")
-        p.add_argument("--lib", default="three", choices=("three", "deck"))
         p.add_argument("-o", "--out")
         if name == "film":
             p.add_argument("--span", type=float, default=2.0)

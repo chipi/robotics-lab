@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     run = api(base, f"/api/v1/runs/{KEY}")
     n_frames = sum(1 for r in records() if r[1] == "depth_frame")
 
-    for lib in ("three", "deck"):
+    for lib in ("three",):
         ctx, page, logs = run_page(b, base)
         call(page, f"window.miniview.load('apartment', '{KEY}')")
         call(page, OPEN_SECTIONS)

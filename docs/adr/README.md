@@ -59,6 +59,8 @@ checks; its own "Not covered" says what it can miss.
   stretch set](ADR-0030-scenes-from-the-error-budget.md) (Accepted)
 - [ADR-0031 — An abstraction across robots is built when three different cases have recorded
   runs](ADR-0031-generalise-at-three-cases.md) (Accepted)
+- [ADR-0032 — The Observatory draws with three.js only; the deck.gl page is
+  removed](ADR-0032-the-observatory-draws-with-three-js-only.md) (Accepted)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;
@@ -72,7 +74,7 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
 - [ADR-0002 — Viewers: Rerun first, Lichtblick kept usable, MCAP the record](ADR-0002-viewers-rerun-and-lichtblick.md)
   (Accepted, 2026-11-14)
 - [ADR-0003 — miniview draws with three.js, the same page for the operator and the
-  agent](ADR-0003-miniview-drawing-three-js.md) (Accepted for this step, 2026-11-15; reviewed mid-term)
+  agent](ADR-0003-miniview-drawing-three-js.md) (Accepted for this step, 2026-11-15; final pick in ADR-0032)
 - [ADR-0004 — Runs: MCAP the record of truth; a SQLite index and prepared frames derived from
   it](ADR-0004-runs-in-mcap-with-derived-index.md) (Accepted, 2026-11-15)
 - [ADR-0005 — miniview: one API over the run store, live from the

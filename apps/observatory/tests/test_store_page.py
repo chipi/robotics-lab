@@ -30,7 +30,7 @@ def _crashed(kind, value, tb):
 sys.excepthook = _crashed
 HEAD = [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})]
 ODD = "odd(kind[x"          # not a valid regular expression
-LIBS = os.environ.get("STORE_PAGE_LIBS", "three,deck").split(",")
+LIBS = os.environ.get("STORE_PAGE_LIBS", "three").split(",")
 COUNT_JS = """(() => { const a = window.miniview.internals.adapter, c = { setRun: 0, append: 0, ranges: [] };
   const sr = a.setRun.bind(a), ap = a.append.bind(a);
   a.setRun = (...x) => { c.setRun++; return sr(...x); };

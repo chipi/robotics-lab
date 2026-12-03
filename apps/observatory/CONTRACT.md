@@ -418,9 +418,8 @@ to a shared module is a change to both apps. The contracts of each module and th
 after they shipped are in [LOOK-AND-FEEL-PLAN](../../docs/wip/LOOK-AND-FEEL-PLAN.md) (Frozen
 contracts, Amendments).
 
-The two pages are one workbench (`web/shell/`: top bar, outliner, properties, inspector, timeline,
-themes) with a
-renderer adapter each (`web/three/app.js`, `web/deck/app.js`). The view area is the element
+The page is one workbench (`web/shell/`: top bar, outliner, properties, inspector, timeline,
+themes) with a renderer adapter (`web/three/app.js`; one renderer, ADR-0032). The view area is the element
 `#stage`; the status chip
 `#runinfo` reads "robot · kind · length · N ticks" (and "N samples" for a run with signals; the
 verdict is on the Run button beside it); the **Live / Replay badge** (`#tm-badge`, with `#tm-behind`
@@ -579,7 +578,7 @@ exploreSnapshot() -> the body as a PNG data URL
   parts; its details: what moves it (joint, type, axis, angle, limits) or what it is fixed to, what
   it hangs from and carries, where it is from the root, its meshes (no mass: the description has
   none). Isolate, hide, show all, focus; "Expand" widens the right panel. three.js is loaded when
-  Explore first opens (the deck.gl page has the same import map as the three.js page).
+  Explore first opens.
 - **The semantic map** (RFC-0016, ADR-0019). Two streams in the Mind section's group "Semantic map",
   `semantic.objects` (a timeline row at each snapshot) and `semantic.sighting` (spans), missing in a
   run
@@ -605,7 +604,7 @@ exploreSnapshot() -> the body as a PNG data URL
   votes strongest first, "not told yet") and OBJECTS (n confirmed, n not yet) under DOING and
   NUMBERS; DOING
   is the last decision and never a `room` event. A run with no semantic map shows none of it. A `room`
-  event is a row of the Decided tab. The deck page draws none of it.
+  event is a row of the Decided tab.
 - **Signals** (ADR-0013). A run with `signals` has a row and an eye per signal in the outliner
   (in its section; a run with signals only selects the first, so its section is open), the values
   at the playhead in the inspector's Moment (the sample at or before it,
@@ -679,13 +678,11 @@ the run** (a window in the middle of a long run, or the next tick of a live one)
 world numbers that
 became available. Nothing is rebuilt: three.js packs ticks into buffers indexed by tick (a track's
 segment exists once
-both its ticks do) and depth returns per stretch of loaded ticks; deck.gl prepares only what was
-added, one layer per
-stretch. An epoch that arrives behind drawn ticks makes the shell call `setRun` again: what depends
+both its ticks do) and depth returns per stretch of loaded ticks. An epoch that arrives behind
+drawn ticks makes the shell call `setRun` again: what depends
 on the epoch is drawn
 again. The shell gives the adapter `M` (the model), `shown(id, view)`, `cfg(id)`, `size(id)`, `pick(sel)`,
-`viewChanged()`, `tickAt(t)` and `palette()`. The 3D views of both pages start from the same camera;
-`apps/observatory/tests/test_ui.py` checks that six world points land on the same pixels.
+`viewChanged()`, `tickAt(t)` and `palette()`.
 
 ## Commands (the agent's face)
 
@@ -713,7 +710,7 @@ recorded (`judge_scene`); otherwise the detectors that need a layout say they di
 official, young and live runs; `video` renders a run with an engine (`--engine`, `--fps`,
 `--size`, `--from`, `--to`, `--inset`, `--intro`, `--hide`, ADR-0017) and `render-serve` is the
 service the pages' Export video uses (port 8071, `--state` or `OBSERVATORY_STATE` for the videos).
-`frame` and `film` take `--view`, `--frame`, `--hide`, `--lib` and `-o`.
+`frame` and `film` take `--view`, `--frame`, `--hide` and `-o`.
 `import <duck run folders> [--scene S] [--follow] [--idle SECONDS]` imports a duck's log (a live
 run with `--follow`); `import --robot nxt <run>.csv [--scene S] [--tz ZONE]
 [--sprocket-diameter M --track-width M] [--config PATH]` imports an nxt-web recording (ADR-0013);

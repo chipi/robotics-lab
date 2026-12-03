@@ -21,7 +21,7 @@
     GET /api/v1/robots                                the robots with a description, and what each has (RFC-0011 §3.4)
     GET /api/v1/robots/{robot}                        its description: links, visuals (mesh URLs), joints from the root out
         .../meshes/{file}.stl                         a mesh of the description
-    GET /web/...                                      the pages (three.js, deck.gl), the shell
+    GET /web/...                                      the page (three.js), the shell
     GET /lib/...                                      the shared web library (libs/web): the design tokens, three.js, the robot body
     GET /watch/{robot}/{scene}/{run|latest}           the watch page (RFC-0013): one run, the robot's eye, live while written
     GET /api/v1/render                                the render service's engines (OBSERVATORY_RENDER), or {"available": false, "why"}
@@ -83,7 +83,8 @@ CONTROL_MAX_BODY = 1_000_000        # Mission Control's own limit (MAX_BODY in i
 CONTROL_CONNECT_S = 5.0
 CONTROL_HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "date", "server"}
 # the pages load only from their own origin (the libraries are vendored in libs/web and served at /lib/, the fonts served, no CDN); inline scripts and
-# styles are the import map and the shell's own, eval is what deck.gl's shaders need
+# styles are the import map and the shell's own. 'unsafe-eval' was for deck.gl's shaders (removed, ADR-0032); the page tests' string predicates
+# (Playwright's wait_for_function) are evaluated under this policy and need it
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; "
        "frame-ancestors 'self'")

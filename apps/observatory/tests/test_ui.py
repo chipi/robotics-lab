@@ -1,4 +1,4 @@
-"""The workbench in a real browser, both pages (three.js and deck.gl), self-contained: it writes the scene from the
+"""The workbench in a real browser, self-contained: it writes the scene from the
 committed layout (robots/duck/sim/apartment_layout.json), generates a synthetic duck log that exercises every stream kind
 (and a gap without ticks), imports it, serves it and drives the pages through the UI and `window.miniview`.
 Needs Chromium and Playwright (CI: `uv run playwright install --with-deps chromium`; MINIVIEW_CHROMIUM overrides).
@@ -29,7 +29,6 @@ T0, T1, DT = 10.0, 70.0, 0.125
 fails = []
 lib = "?"
 EXTERNAL = []
-CAM, PROBE = {}, {}      # per page: where the 3D camera puts known world points, the pixel over a box top
 
 
 def check(name, cond, detail=""):
@@ -151,7 +150,7 @@ def run_page(b, base, rid, other):
         return (float(m.group(1)), float(m.group(2))) if m and "—" not in txt.split(" m")[0] else None
 
     def wait_selection(present, timeout=8000):
-        """deck.gl answers a click asynchronously, and a loaded machine slowly: wait for the outcome, not a fixed time."""
+        """A loaded machine answers a click slowly: wait for the outcome, not a fixed time."""
         try:
             page.wait_for_function(f"(window.miniview.state().selection !== null) === {'true' if present else 'false'}", timeout=timeout)
         except Exception:  # noqa: BLE001
@@ -536,22 +535,24 @@ def run_page(b, base, rid, other):
     grid_clear_of_bottom("at 960 px")
     page.set_viewport_size({"width": 1600, "height": 1000})
     settle()
-    if lib == "three":                     # the three.js page opens on its robot (U12); the deck page's fixed iso is what the two are compared at
-        ev("window.miniview.internals.adapter.iso()")
-        settle()
-    CAM[lib] = ev("[[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [3, 2, 0], [-3, -2, 0]].map((p) => window.miniview.internals.adapter.project(p))")
+    ev("window.miniview.internals.adapter.iso()")      # the page opens on its robot (U12); the fixed iso sees the whole scene
+    settle()
     scene = json.loads(urllib.request.urlopen(f"{base}/api/v1/scenes/apartment").read())
     big = max((b for b in scene["boxes"] if b["z0"] < 0.5), key=lambda b: b["hx"] * b["hy"])
     bx, by = ev(f"window.miniview.internals.adapter.project([{big['cx']}, {big['cy']}, {min(big['z1'], 0.5)}])")
     call("window.miniview.setTime(%s)" % TA)
     settle()
-    shot = page.screenshot()
-    PROBE[lib] = (pixel(shot, int(bx), int(by)), pixel(shot, 290, 500)[:3])
+    top = pixel(page.screenshot(), int(bx), int(by))[:3]
+    call("window.miniview.setVisible('scene.boxes', false)")
+    settle()
+    under = pixel(page.screenshot(), int(bx), int(by))[:3]
+    call("window.miniview.setVisible('scene.boxes', true)")
+    settle()
+    check("in 3D the largest box's top is drawn: its pixel changes when the boxes are hidden", max(abs(a - b) for a, b in zip(top, under)) > 4, (top, under))
 
     # the Three layout: top on the left, front over side on the right; captions below the viewport header
     call("window.miniview.setView('three')")
-    sel_panes = ".slot" if lib == "three" else "#tags .pane-box"
-    sel_caps = ".slot .cap" if lib == "three" else "#tags .pane-tag"
+    sel_panes, sel_caps = ".slot", ".slot .cap"
     rects = ev(f"[...document.querySelectorAll('{sel_panes}')].map(e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})")
     sb = stage_box()
     ok = len(rects) == 3 and rects[0][0] < rects[1][0] - 50 and abs(rects[1][0] - rects[2][0]) < 3 and rects[1][1] < rects[2][1] - 50 and rects[0][3] > sb[3] * 0.9 and abs(rects[0][2] - rects[1][2]) < 5
@@ -559,9 +560,6 @@ def run_page(b, base, rid, other):
     caps = ev(f"[...document.querySelectorAll('{sel_caps}')].map(e => [e.textContent, e.getBoundingClientRect().top])")
     vb = ev("document.querySelector('.vhead').getBoundingClientRect().bottom")
     check("pane captions name the views and do not sit under the viewport header", [c[0].split(" · ")[1] for c in caps] == ["top", "front", "right"] and all(c[1] >= vb for c in caps), (caps, vb))
-    if lib == "deck":
-        ids = ev("window.miniview.internals.adapter.deck().getViewports().map(v => v.id)")
-        check("deck.gl has exactly those three viewports", ids == ["top", "front", "right"], ids)
     check("scale bar in the Three layout (the top pane)", ev("document.getElementById('scale').hidden") is False)
     call("window.miniview.setView('top')")
 
@@ -638,8 +636,7 @@ def run_page(b, base, rid, other):
     call(f"window.miniview.setTime({TA})")
 
     # theme
-    # the three.js page clears to the stage's --scene-bg (U11), the deck.gl page to --surface-1
-    tkn = "--scene-bg" if lib == "three" else "--surface-1"
+    tkn = "--scene-bg"      # the renderer clears to the stage's --scene-bg (U11)
     tok_dark = ev(f"getComputedStyle(document.documentElement).getPropertyValue('{tkn}').trim()")
     px_dark = pixel(page.locator("#stage").screenshot(), 3, 500)
     page.click("#themeBtn")
@@ -677,19 +674,10 @@ with tempfile.TemporaryDirectory() as tmp:
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     with sync_playwright() as p:
         browser = launch(p)
-        for lib in ("three", "deck"):
-            run_page(browser, base, "explore12", "explore9")
+        lib = "three"
+        run_page(browser, base, "explore12", "explore9")
         browser.close()
     httpd.shutdown()
-
-lib = "both"
-if len(CAM) == 2:
-    d = max(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(CAM["three"], CAM["deck"]))
-    check("the two pages' 3D cameras put the same world points at the same pixels", d < 3, round(d, 2))
-    (pt, bg_t), (pd, bg_d) = PROBE["three"], PROBE["deck"]
-    diff = max(abs(a - b) for a, b in zip(pt[:3], pd[:3]))
-    check("the box fill over the same box top in 3D has the same colour on both pages (within 14 per channel) and is not the background",
-          diff <= 14 and max(abs(a - b) for a, b in zip(pt[:3], bg_t)) > 4 and max(abs(a - b) for a, b in zip(pd[:3], bg_d)) > 4, (pt, pd, bg_t))
 
 print("UI PASS" if not fails else "UI FAIL " + "; ".join(fails))
 sys.exit(1 if fails else 0)
