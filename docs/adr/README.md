@@ -61,6 +61,8 @@ checks; its own "Not covered" says what it can miss.
   runs](ADR-0031-generalise-at-three-cases.md) (Accepted)
 - [ADR-0032 — The Observatory draws with three.js only; the deck.gl page is
   removed](ADR-0032-the-observatory-draws-with-three-js-only.md) (Accepted)
+- [ADR-0033 — A run records each contact, every broken invariant, the drop margin and its truth
+  copy's integrity, at their time](ADR-0033-what-a-run-records-of-where-it-went-wrong.md) (Accepted)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;
