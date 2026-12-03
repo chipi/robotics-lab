@@ -63,6 +63,29 @@ check("a run with no judge_truth has none", "judge_truth" not in run2, run2.get(
 run3 = run_of("bare", [(9.0, "event", dict(JUDGED, raw={})), (9.5, "end", {"verdict": "ended"})])
 check("a judged event with an empty raw has no `judged` key", "judged" not in run3["events"][0], run3["events"][0])
 
+# ADR-0033: each touching episode as a `contact` event, every invariant with `first`, the judged event's minima and what was left out,
+# the truth copy's integrity in the end record
+ENTER = {"phase": "enter", "t": 4.2, "truth_t": 104.2, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002, "by": "simulator",
+         "truth": [1.2, 0.4], "pos": [1.31, 0.45, 0.03]}
+EXIT = {"phase": "exit", "t": 4.6, "truth_t": 104.6, "part": "foot_l", "obstacle": "sofa", "by": "simulator", "deepest_m": 0.004,
+        "deepest_t": 104.3, "deep_pos": [1.32, 0.45, 0.02], "steps": 60, "duration_s": 0.4}
+MINIMA = {"min_drop": {"m": 0.05, "truth_t": 101.0, "x": 0.95, "y": 0.0, "t": 1.0},
+          "lowest_trunk": {"m": 0.1, "truth_t": 102.0, "x": 0.0, "y": 0.0, "t": 2.0}, "contact_events_omitted": 4, "invariant_events_omitted": 1}
+COPY = {"ticks": 90, "paired": 88, "unpaired": 2, "max_gap_ms": 41.0, "max_gap_t": 6.5}
+ev = lambda kind, raw, text: {"kind": kind, "text": text, "notable": True, "t_src": None, "raw": raw}  # noqa: E731
+run4 = run_of("records", [(4.2, "event", ev("contact", ENTER, "contact enter: foot_l touched sofa")),
+                          (4.6, "event", ev("contact", EXIT, "contact exit: foot_l off sofa")),
+                          (5.0, "event", dict(INVARIANT, raw={**INVARIANT["raw"], "first": False})),
+                          (9.0, "event", dict(JUDGED, raw={**JUDGED["raw"], **MINIMA})),
+                          (9.5, "end", {"verdict": "ended", "truth_copy": COPY})])
+evs = run4["events"]
+check("must fail: a contact event keeps its record, enter and exit", [e.get("contact") for e in evs[:2]] == [ENTER, EXIT], evs[:2])
+check("must fail: an invariant keeps `first`", evs[2].get("invariant", {}).get("first") is False, evs[2])
+check("must fail: the judged event keeps the minima and what the events left out",
+      {k: evs[3].get("judged", {}).get(k) for k in MINIMA} == MINIMA, evs[3].get("judged"))
+check("must fail: the run keeps its truth copy's integrity", run4.get("truth_copy") == COPY, run4.get("truth_copy"))
+check("a run whose end has none has no truth_copy", "truth_copy" not in run, run.get("truth_copy"))
+
 print()
 print("STORE JUDGED", "FAIL " + ", ".join(failures) if failures else "PASS")
 raise SystemExit(1 if failures else 0)

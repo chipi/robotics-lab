@@ -26,7 +26,11 @@ const TICK_FIELDS = ['t', 'belief', 'truth', 'truth_3d', 'tilt', 'cmd', 'depth',
 // the navigator's anomaly record (RFC-0019) as an event keeps it: the same fields libs/runfile's store.py keeps
 const ANOMALY_FIELDS = ['anomaly', 'source', 'module', 'severity', 'detector', 'version', 'summary', 'values', 'margin', 'where', 'evidence', 'related', 'duration_s', 'truth'];
 // the judge's records as their events keep them: store.py's JUDGE_FIELDS
-const JUDGE_FIELDS = { judged: ['pass', 'failed', 'no_verdict', 'contacts_checked', 'contacts_by', 'contacts', 'contacts_omitted', 'contacts_why'], invariant: ['rule', 'why'] };
+const JUDGE_FIELDS = {
+  judged: ['pass', 'failed', 'no_verdict', 'contacts_checked', 'contacts_by', 'contacts', 'contacts_omitted', 'contacts_why', 'min_drop', 'lowest_trunk', 'contact_events_omitted', 'invariant_events_omitted'],
+  invariant: ['rule', 'why', 'first'],
+  contact: ['phase', 't', 'truth_t', 'part', 'obstacle', 'by', 'depth_m', 'truth', 'pos', 'deepest_m', 'deepest_t', 'deep_pos', 'steps', 'duration_s'],
+};
 const picked = (raw, ks) => Object.fromEntries(ks.filter((k) => k in raw).map((k) => [k, raw[k]]));
 // an event pushed live, in the shape the run's summary has it (store.py apply), so a run watched live and one reopened read the same
 export function eventOf(d) {
@@ -321,6 +325,7 @@ export class RunStore {
       r.segments.push(d);
     } else if (kind === 'end') {
       r.status = d.verdict === 'stopped' ? 'stopped' : 'ended'; r.verdict = d.verdict;
+      if (d.truth_copy && typeof d.truth_copy === 'object') r.truth_copy = d.truth_copy;
     }
     const ts = r.t1 - r.t0;
     if (kind === 'tick' && ts > 0 && r.ticks > 1) for (const s of r.streams) if (s.rate_hz != null || s.id.startsWith('belief.')) s.rate_hz = Math.round((s.count / ts) * 10) / 10;

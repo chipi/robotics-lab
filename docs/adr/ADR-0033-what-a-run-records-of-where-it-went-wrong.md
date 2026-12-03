@@ -102,10 +102,12 @@ event's raw), `store.JUDGE_FIELDS` (the store keeps the named fields) and `runst
      still fails on the first.
    - **The lists.** `first` joins `store.JUDGE_FIELDS["invariant"]` and `runstore.js`'s.
 5. **The drop margin and the lowest trunk have a time and a place, in the run file.** The judge
-   keeps `min_drop: {m, t, x, y}` and `lowest_trunk: {m, t, x, y}`: the run time and truth position
-   of the sample that set each. Both are in the verdict's stats (`result.json`, in every mode) and,
-   through `challenge.judged`, in the `judged` event's raw. Both join the `judged` entry of
-   `store.JUDGE_FIELDS` and of `runstore.js`'s, with `contact_events_omitted` and
+   keeps `min_drop: {m, truth_t, x, y}` and `lowest_trunk: {m, truth_t, x, y}`: the time (the
+   sampler's clock; the judge has no run time) and truth position of the sample that set each. Both
+   are in the verdict's stats (`result.json`, in every mode) and, through `challenge.judged`, in the
+   `judged` event's raw, where each adds `t`, the run time. (Corrected while building stage 6: the
+   accepted text named `t` in the stats, which the judge cannot know.) Both join the `judged` entry
+   of `store.JUDGE_FIELDS` and of `runstore.js`'s, with `contact_events_omitted` and
    `invariant_events_omitted`. `min_drop_m` and `lowest_trunk_m` stay, so readers of `result.json`
    do not change.
 6. **The run file carries its truth copy's integrity.** `TruthCopy.finish` writes `truth_copy`

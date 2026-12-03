@@ -61,6 +61,9 @@ near = run_with_wall(0.06, joints=True)
 check("a wall 0.06 m ahead, inside the body: a contact, named, with a depth", bool(near["contacts"]) and near["contacts"][0]["obstacle"] == "wall"
       and near["contacts"][0]["depth_m"] > 0, near["contacts"][:2])
 check("... and a negative gap", near["gaps"]["wall"]["gap_m"] < 0, near["gaps"])
+check("must fail: each contact has its point on the wall's face (x 0.06 within its depth; ADR-0033)",
+      all(abs(c["pos"][0] - 0.06) <= c["depth_m"] + 1e-3 and abs(c["pos"][1]) <= 0.5 and 0 <= c["pos"][2] <= 0.5 for c in near["contacts"]),
+      [(c["depth_m"], c.get("pos")) for c in near["contacts"][:3]])
 by_key = run_with_wall(0.10, joints=False)
 check("the recorded joints in the wire's order pose the body as the keyframe does (the same gap)",
       abs(by_key["gaps"]["wall"]["gap_m"] - gap) < 1e-3, (by_key["gaps"]["wall"]["gap_m"], gap))

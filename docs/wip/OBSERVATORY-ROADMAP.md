@@ -108,6 +108,20 @@ row is its text, and its contacts and `judge_truth` show only if the run recorde
 runs record the contacts). A no-verdict run still lists the rules it broke, headed as not a FAIL.
 Not done here: the judge's events in the timeline lanes (stage 7), a contact on the map (stage 2).
 
+**Stage 6, built 2026-12-03** ([ADR-0033](../adr/ADR-0033-what-a-run-records-of-where-it-went-wrong.md)):
+a run on the simulator's touches writes each touching episode as a `contact` event, at its enter and
+its exit, with the trunk's truth position and, from a body server with the v2 patch, the contact
+point of its first and deepest touch. The judge writes every rule's breach at its onset (`first`
+marks the run's first), and a fall or bounds breach breaks the goal even after another rule broke.
+The `judged` event adds `min_drop` and `lowest_trunk` with the sample that set each, the run's `end`
+the truth copy's integrity (`truth_copy`), and the judged contacts carry their point. Tests:
+`test_run_records`, `test_store_judged`, `test_judged_pages` (live and reopened alike),
+`test_touches`, `test_contacts` and `test_host_setup_touches`, each with must-fail cases and
+mutants. Not done here: the operator's Pollen checkout still has the v1 patch until
+`scripts/host-setup` runs with the operator's go, so until then runs record no contact point; the
+page lists `contact` events by their text but does not draw them (stage 2); no simulator run was
+made with it.
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Judge.check`, `contact.replay` and the page's lanes
@@ -124,7 +138,8 @@ then the operator's.
 3. RFC-0034 re-evaluated with the operator, the `terms` shape settled, before stage 6's ADR: both
    decide what a run records and measures. Done: revised and accepted (2026-12-03).
 4. Stage 6's ADR, then stage 6. The ADR is accepted
-   ([ADR-0033](../adr/ADR-0033-what-a-run-records-of-where-it-went-wrong.md), 2026-12-03).
+   ([ADR-0033](../adr/ADR-0033-what-a-run-records-of-where-it-went-wrong.md), 2026-12-03); stage 6
+   is built (above).
 5. The baseline on challenges 29 to 31 (ADR-0030 decision 8), sized first, with the operator's go;
    after stage 6, so its runs record each contact.
 6. An assessment on the baseline's runs (the operator, 2026-12-03): open them in the Observatory

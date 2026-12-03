@@ -144,7 +144,8 @@ def check(run: Path, key: str | None, scene: Path | None, obstacles: set | None 
             if {g1, g2} & duck_set and {g1, g2} & obst_set and c.dist < 0:
                 dg, og = (g1, g2) if g1 in duck_set else (g2, g1)
                 out["contacts"].append({"t": t, "depth_m": round(-float(c.dist), 4), "obstacle": name(m, mujoco.mjtObj.mjOBJ_GEOM, og),
-                                        "part": name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[dg])})
+                                        "part": name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[dg]),
+                                        "pos": [round(float(v), 4) for v in c.pos]})
         verts, body = None, None
         for og in obst:
             o = name(m, mujoco.mjtObj.mjOBJ_GEOM, og)

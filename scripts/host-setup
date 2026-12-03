@@ -42,7 +42,9 @@ PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "duck-sim-sudo-free-down.
 MAC_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "configd-macos-clock.patch"
 MAC_PATCHED = "robotics-lab's patch, so duck-sim builds on a Mac"
 TOUCH_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "body-server-touches.patch"
-TOUCH_PATCHED = "robotics-lab's patch, the touches op"
+TOUCH_PATCHED = "robotics-lab's patch, the touches op, v2"     # this repo's version (v2: the contact points, ADR-0033)
+TOUCH_ANY = "robotics-lab's patch, the touches op"             # any version: an older one is reverted before this one is applied
+SERVER = "src/mjlab_microduck/sim/body_server.py"
 DRY = False
 
 
@@ -62,6 +64,29 @@ def run(step: str, cmd: list, cwd: Path | None = None) -> None:
     p = subprocess.run([str(c) for c in cmd], cwd=cwd)
     if p.returncode:
         stop(step, f"{cmd[0]} exited {p.returncode}")
+
+
+def ours_only(git: str, rl: Path) -> bool:
+    """Whether microduck_rl's body_server.py is its HEAD's with one of our earlier touches patches applied and nothing else, so
+    reverting it to HEAD loses nothing but ours. Each version of the patch is read from this repository's history."""
+    import tempfile
+    if subprocess.run([git, "-C", rl, "diff", "--cached", "--quiet", "--", SERVER]).returncode:
+        return False              # a change staged in the index as well: the revert would lose it
+    now = (rl / SERVER).read_text()
+    head = subprocess.run([git, "-C", rl, "show", f"HEAD:{SERVER}"], capture_output=True, text=True).stdout
+    rel = TOUCH_PATCH.relative_to(ROOT)
+    for rev in subprocess.run([git, "-C", ROOT, "log", "--format=%H", "--", rel], capture_output=True, text=True).stdout.split():
+        patch = subprocess.run([git, "-C", ROOT, "show", f"{rev}:{rel}"], capture_output=True, text=True)
+        if patch.returncode:
+            continue
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / SERVER).parent.mkdir(parents=True)
+            (Path(d) / SERVER).write_text(head)
+            (Path(d) / "p.patch").write_text(patch.stdout)
+            if not subprocess.run([git, "apply", "--directory=", "p.patch"], cwd=d, capture_output=True).returncode \
+                    and (Path(d) / SERVER).read_text() == now:
+                return True
+    return False
 
 
 def tool(name: str, cargo_bin: Path) -> str | None:
@@ -124,10 +149,17 @@ def main() -> int:
             say("4 ours", "configd's macOS clock already patched, nothing to do")
         else:
             run("4 ours", [git, "-C", paths["microduck"], "apply", MAC_PATCH])
-    server = paths["microduck_rl"] / "src" / "mjlab_microduck" / "sim" / "body_server.py"
-    if server.exists() and TOUCH_PATCHED in server.read_text():
-        say("4 ours", "the body server already has the touches op, nothing to do")
+    server = paths["microduck_rl"] / SERVER
+    text = server.read_text() if server.exists() else ""
+    if TOUCH_PATCHED in text:
+        say("4 ours", "the body server already has this version of the touches op, nothing to do")
     else:
+        if TOUCH_ANY in text:
+            if not ours_only(git, paths["microduck_rl"]):
+                stop("4 ours", f"{server} has an older touches patch and other changes: yours to sort out "
+                               f"(git -C {paths['microduck_rl']} diff -- {SERVER})")
+            say("4 ours", "the body server has an older touches patch and nothing else: reverting it to the pinned file, then applying this one")
+            run("4 ours", [git, "-C", paths["microduck_rl"], "checkout", "HEAD", "--", SERVER])
         run("4 ours", [git, "-C", paths["microduck_rl"], "apply", TOUCH_PATCH])
     scene = paths["microduck_rl"] / "src" / "mjlab_microduck" / "robot" / "microduck" / "scene_apartment_backlash.xml"
     if scene.exists():

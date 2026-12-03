@@ -25,9 +25,9 @@ def judged(t, raw, text):
     return (t, "event", {"kind": "judged", "text": f"judged {text}", "notable": True, "t_src": None, "raw": {"why": text, **raw}})
 
 
-def records(*events):
+def records(*events, end=None):
     out = [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})] + [tick(round(1.0 + 0.1 * k, 3), 0.05 * k, depth=[]) for k in range(30)]
-    return sorted(out + list(events) + [(3.95, "end", {"verdict": "timeout"})], key=lambda r: r[0])
+    return sorted(out + list(events) + [(3.95, "end", end or {"verdict": "timeout"})], key=lambda r: r[0])
 
 
 FAIL_RUN = records((2.0, "event", {"kind": "invariant", "text": "invariant the trunk fell to 0.08 m", "notable": True, "t_src": None,
@@ -45,7 +45,17 @@ EV = lambda t, kind, **d: (t, "event", {"kind": kind, "text": f"{kind} at {t}", 
 KINDS_RUN = records(EV(1.2, "area", area={"name": "hall", "polygon": [[0, 0], [1, 0], [1, 1]]}), EV(1.3, "site", site={"areas": ["hall"]}),
                     EV(1.4, "room", room="kitchen", votes={"kitchen": 3}), EV(1.5, "turn", decision={"rule": "turn_left", "reason": "left is open", "values": {"gap_m": 0.5}}),
                     EV(1.6, "anomaly", raw={}), EV(1.7, "anomaly", raw={"anomaly": "slip", "severity": "warn", "other": 1}),
-                    EV(1.8, "judged", raw={}), EV(1.9, "invariant", raw={"rule": "fallen", "why": "down"}), EV(2.0, "area"))
+                    EV(1.8, "judged", raw={}), EV(1.9, "invariant", raw={"rule": "fallen", "why": "down"}), EV(2.0, "area"),
+                    # ADR-0033: a contact's enter and exit, an invariant that is not the run's first, the judged event's minima
+                    EV(2.1, "contact", raw={"phase": "enter", "t": 2.1, "truth_t": 99.1, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002,
+                                            "by": "simulator", "truth": [0.5, 0.1], "pos": [0.6, 0.12, 0.03]}),
+                    EV(2.3, "contact", raw={"phase": "exit", "t": 2.3, "truth_t": 99.3, "part": "foot_l", "obstacle": "sofa", "by": "simulator",
+                                            "deepest_m": 0.004, "deepest_t": 99.2, "deep_pos": [0.61, 0.12, 0.02], "steps": 40, "duration_s": 0.2}),
+                    EV(2.4, "invariant", raw={"rule": "bounds", "why": "out", "first": False}),
+                    EV(2.5, "judged", raw={"why": "x", "min_drop": {"m": 0.05, "truth_t": 99.0, "x": 0.9, "y": 0.0, "t": 2.0},
+                                           "lowest_trunk": {"m": 0.1, "truth_t": 99.5, "x": 0.0, "y": 0.0, "t": 2.5},
+                                           "contact_events_omitted": 3, "invariant_events_omitted": 1}),
+                    end={"verdict": "timeout", "truth_copy": {"ticks": 30, "paired": 29, "unpaired": 1, "max_gap_ms": 40.0, "max_gap_t": 2.2}})
 
 
 def make_run(data, key, records, started_at_ns, **fields):
@@ -155,6 +165,18 @@ with tempfile.TemporaryDirectory() as tmp:
             live = page.evaluate("(recs) => import('/web/shell/runstore.js').then((m) => recs.map(m.eventOf))", recs)
             check(f"must fail: every event of {run} pushed live is the summary's event (area, site, room, a decision, an anomaly with and without "
                   "its record, the judge's)", live == summary and len(live) == len(recs) and len(live) >= 2, [(a, b) for a, b in zip(live, summary) if a != b] or live)
+        kinds = [e for e in get(base, "/api/v1/runs/duck/room/kinds1")[1]["events"] if e["kind"] in ("contact", "invariant", "judged")]
+        check("must fail: a contact, an invariant's `first` and the judged minima reach the page (ADR-0033)",
+              [e["kind"] for e in kinds][-4:] == ["contact", "contact", "invariant", "judged"] and kinds[-4]["contact"]["pos"] == [0.6, 0.12, 0.03]
+              and kinds[-2]["invariant"]["first"] is False and kinds[-1]["judged"]["min_drop"]["t"] == 2.0, kinds[-4:])
+        end = [d for _, kind, d in mcapio.read(keys.run_dir(data, "duck/room/kinds1")) if kind == "end"][-1]
+        live_copy = page.evaluate("""(end) => import('/web/shell/runstore.js').then((m) => {
+            const s = new m.RunStore({ json: () => null, onRecord: () => {} });
+            s.run = { status: 'live', verdict: 'live', events: [], streams: [], t0: 0, t1: 0 }; s.fr = s._frames();
+            s._apply('end', end); return s.run.truth_copy ?? null; })""", end)
+        summary_copy = get(base, "/api/v1/runs/duck/room/kinds1")[1].get("truth_copy")
+        check("must fail: the end's truth copy figures are the run's, live as in the summary", live_copy == summary_copy
+              and (summary_copy or {}).get("unpaired") == 1, (live_copy, summary_copy))
 
         # a focused Decided row keeps the focus when the list is rebuilt (a live event, a time step with a selection), else Space plays
         page.evaluate("window.miniview.setTime(1.0)")

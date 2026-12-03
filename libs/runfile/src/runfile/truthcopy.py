@@ -91,6 +91,7 @@ class TruthCopy:
         self.src_end = None          # the payload's own end record, not copied
         self.ticks = self.paired = self.unpaired = 0
         self.max_gap_seen_ns = 0
+        self.max_gap_t = None          # the run time of the tick paired with the farthest sample
         self.offset = 0.0            # added to the current source's times (0 for the first source)
         self._seg_next = 0           # the official run's segments are numbered as they are written, across sources
         self._held = None            # a segment with no goal, written only if the run goes on in the same source or ends
@@ -169,7 +170,8 @@ class TruthCopy:
             self.unpaired += 1
             return
         self.paired += 1
-        self.max_gap_seen_ns = max(self.max_gap_seen_ns, abs(s["wall_ns"] - wall))
+        if abs(s["wall_ns"] - wall) > self.max_gap_seen_ns:
+            self.max_gap_seen_ns, self.max_gap_t = abs(s["wall_ns"] - wall), round(t, 3)
         if s.get("t") is not None:
             self.sampler_to_run = t - (s["t"] + (wall - s["wall_ns"]) / 1e9)
         p["truth"] = list(s["pose"])
@@ -214,9 +216,10 @@ class TruthCopy:
         end = dict(self.src_end or {"verdict": "ended"})
         if verdict is not None:
             end["verdict"] = verdict
+        end["truth_copy"] = self.stats()          # its integrity, in the run file as well as the result (ADR-0033)
         self.rec.add(self.rec.last_t, "end", end)
         return self.rec.close()
 
     def stats(self) -> dict:
         return {"ticks": self.ticks, "paired": self.paired, "unpaired": self.unpaired,
-                "max_gap_ms": round(self.max_gap_seen_ns / 1e6, 1)}
+                "max_gap_ms": round(self.max_gap_seen_ns / 1e6, 1), "max_gap_t": self.max_gap_t}

@@ -38,7 +38,8 @@ class Sample:
     joints: tuple | None = None     # the joint positions in the wire's order (the profile's joints.names): the whole body, so a
                                     # MuJoCo check of a recorded pose says whether the body touched (robots/duck/sim/contacts.py)
     touches: tuple | None = None    # the simulator's own touches since the sample before ({part, other, first_t, last_t, depth_m,
-                                    # steps}, its times sim_time's), every 5 ms physics step; None: this body server has no touches op
+                                    # steps, and from the v2 patch first_pos, deep_pos}, its times sim_time's), every 5 ms physics step;
+                                    # None: this body server has no touches op
 
 
 class Body:

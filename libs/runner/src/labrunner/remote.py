@@ -336,6 +336,18 @@ class Remote:
                 t = self.copy.run_time(at)
                 self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event(ev, f"{ev} {text}".strip(), **row))
 
+    def contact(self, sampler_t: float, record: dict) -> None:
+        """A touching episode's onset or end (labrunner.contact.Episodes, ADR-0033) in the official run, timed as an anomaly is; the
+        record is the event's raw, with `t`, the run's time of `sampler_t`, beside its `truth_t`. A reading, not a verdict."""
+        said = (f"{record['part']} touched {record['obstacle']}, {record['depth_m'] * 1000:.1f} mm deep" if record["phase"] == "enter"
+                else f"{record['part']} off {record['obstacle']} after {record['duration_s']:.2f} s, deepest {record['deepest_m'] * 1000:.1f} mm")
+        with self._lock:
+            if self.copy.rec is not None:
+                t = self.copy.run_time(sampler_t)
+                at = self.copy.last_t if t is None else t
+                self.copy.add_ahead(at, "event", event("contact", f"contact {record['phase']}: {said}", **record,
+                                                       t=None if t is None else round(t, 3)))
+
     def anomaly(self, sampler_t: float, record: dict) -> None:
         """The runner's anomaly (source `harness`, RFC-0019: the record is the event's raw) in the official run, at the run's time of the truth
         sample `sampler_t` is the clock of; at the last record's time while no tick has been paired with a sample to give the clocks' offset."""

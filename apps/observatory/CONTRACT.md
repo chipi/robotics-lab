@@ -58,8 +58,10 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
   a run that exists.
   Every record is flushed when it is written; a crash loses at most the tick being written. At the
   end: `end`
-  (`{verdict}`), then `run.mcap`, then the live file and the lock are removed. `observatory repair
-  <key>` closes a dead
+  (`{verdict}`; a runner's run adds `truth_copy`, `{ticks, paired, unpaired, max_gap_ms, max_gap_t}`,
+  how well its truth was paired with its ticks, `max_gap_t` the run's time of the widest gap, null
+  when none was wider than 0, ADR-0033), then `run.mcap`, then the live file and the lock are
+  removed. `observatory repair <key>` closes a dead
   writer's run with the verdict `stopped`.
 - **Messages**: the Foxglove channels (`/belief/pose`, `/truth/pose`, `/depth`, `/depth/raw`,
   `/depth/status`, `/tf`, `/map`) are
@@ -139,8 +141,23 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     already held for a later time (an invariant) goes first. A run's end says a waiting `exit` at
     once. `observatory anomalies` reads them
     with the robot's own (`--detector proximity_alert`).
-  - `invariant`, the judge's first broken one, at the run's time of the truth sample it broke on,
-    held as an alert is, so an alert and an invariant from one sample keep their order.
+  - `invariant`, each rule's breach at its onset (ADR-0033), at the run's time of the truth sample
+    it broke on, held as an alert is, so an alert and an invariant from one sample keep their order.
+    `raw`: `{rule, why, first}`, `first` true for the run's first breach, the one its verdict
+    names. A rule that breaks again after 0.5 s clear (`ONSET_GAP_S`) is a new onset; at most 50 a
+    run, the rest counted in the `judged` event's `invariant_events_omitted`. A run written before
+    2026-12-03 has only its first breach, with no `first`.
+  - `contact`, each touching episode of a part against an obstacle as the simulator reports it
+    (ADR-0033; the `mujoco` checker's are only in `judged`), twice: `raw.phase` `enter` at its
+    first touch, `{phase, t, truth_t, part, obstacle, depth_m, by, truth, pos?}`, and `exit` at its
+    last, `{phase, t, truth_t, part, obstacle, by, deepest_m, deepest_t, steps, duration_s,
+    deep_pos?}`, `deepest_t` the time of the deepest touch as the sampler read it (the first step of
+    the 50 ms it took the touch in). `truth` is the trunk's `[x, y]` at the sample that read it;
+    `pos` and `deep_pos` the contact point `[x, y, z]` (the world frame) of the first and the
+    deepest touch, absent from a simulator whose body server does not report it. Episodes are
+    grouped as `contacts` are (a touch within 0.5 s of the part's last); at most 200 a run, the
+    rest counted in the `judged` event's `contact_events_omitted`. A contact is a reading, not a
+    verdict: what it does to the verdict is the `judged` event's.
   - `judged`, at the end, with the judge's verdict in `raw`: `pass` (true, false, or null for no
     verdict), `failed` (each rule it failed, apart; the event's text joins them), `no_verdict` (why
     there is none, else null); a run written before 2026-12-03 has none of the three. And the
@@ -152,8 +169,11 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     (null while no tick was paired with a timed truth sample), `truth_t` the sampler's;
     `contacts_omitted` counts the onsets over 40. An empty list is a run checked with no touch. When
     not checked (a dead touches op, a failed checker, a host with no source, the footprint circle),
-    no list: `contacts_checked` false and `contacts_why`. `raw` of an event other than `anomaly`,
-    `judged` and `invariant` (`wire.RAW_KINDS`) is read with `keep_raw` only
+    no list: `contacts_checked` false and `contacts_why`. And where the run came closest (ADR-0033):
+    `min_drop` and `lowest_trunk`, each `{m, truth_t, x, y, t}`, the drop margin's least and the
+    trunk's lowest with the sample that set it (`t` the run's time); `invariant_events_omitted` and
+    `contact_events_omitted` when the run left some out. `raw` of an event other than `anomaly`,
+    `judged`, `invariant` and `contact` (`wire.RAW_KINDS`) is read with `keep_raw` only
     (`mcapio.read(..., keep_raw=True)`).
 
   `raw` holds every source field a message has no field of its own for; non-finite numbers in it are
@@ -319,8 +339,10 @@ fails when the two part).
 - `events`: the notable ones only (stops, refusals, recoveries, ends, the navigator's glances); every
   event is in the file. A recording that wrote a `glance` as not notable is read as notable all the
   same (`wire.ALWAYS_NOTABLE`). The judge's events carry their record: a `judged` event `judged`
-  (`pass`, `failed`, `no_verdict` and the `contacts*` fields, those it has), an `invariant` event
-  `invariant` (`{rule, why}`); an `anomaly` event `anomaly`.
+  (`pass`, `failed`, `no_verdict`, the `contacts*` fields, `min_drop`, `lowest_trunk` and the
+  `*_events_omitted` counts, those it has), an `invariant` event `invariant` (`{rule, why, first}`),
+  a `contact` event `contact` (its `raw`, above); an `anomaly` event `anomaly`. `truth_copy`: the
+  run's `end` has one (above).
 - `streams`: what the run holds, one entry per stream in tree order, counts kept as records arrive:
 
   ```json

@@ -146,6 +146,8 @@ class RunData:
         elif kind == "end":
             r["status"] = "stopped" if p["verdict"] == "stopped" else "ended"
             r["verdict"] = p["verdict"] if p["verdict"] != "aborted" else verdict_before(r["events"])
+            if isinstance(p.get("truth_copy"), dict):
+                r["truth_copy"] = p["truth_copy"]          # the truth copy's integrity, which the runner's copy writes (ADR-0033)
         self.seq += 1
         self.log.append((self.seq, t, kind, p))
         self.mem += _cost(kind, p)
@@ -198,8 +200,11 @@ ANOMALY_FIELDS = ("anomaly", "source", "module", "severity", "detector", "versio
                   "related", "duration_s", "truth")
 
 
-JUDGE_FIELDS = {"judged": ("pass", "failed", "no_verdict", "contacts_checked", "contacts_by", "contacts", "contacts_omitted", "contacts_why"),
-                "invariant": ("rule", "why")}
+JUDGE_FIELDS = {"judged": ("pass", "failed", "no_verdict", "contacts_checked", "contacts_by", "contacts", "contacts_omitted", "contacts_why",
+                           "min_drop", "lowest_trunk", "contact_events_omitted", "invariant_events_omitted"),
+                "invariant": ("rule", "why", "first"),
+                "contact": ("phase", "t", "truth_t", "part", "obstacle", "by", "depth_m", "truth", "pos", "deepest_m", "deepest_t",
+                            "deep_pos", "steps", "duration_s")}      # ADR-0033
 
 
 def picked(raw: dict | None, fields: tuple) -> dict:

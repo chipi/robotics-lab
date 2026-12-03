@@ -1,39 +1,44 @@
 --- a/src/mjlab_microduck/sim/body_server.py
 +++ b/src/mjlab_microduck/sim/body_server.py
-@@ -181,6 +181,32 @@
+@@ -181,6 +181,37 @@
          self.data = mujoco.MjData(self.model)
          self.lock = threading.Lock()
          self.bodies: list[Body] = []
-+        # robotics-lab's patch, the touches op: every physics step's penetrating contact between a
++        # robotics-lab's patch, the touches op, v2: every physics step's penetrating contact between a
 +        # duck's geom and a world geom, kept per pair until a client takes them. A sampler reading the
-+        # pose at 20 Hz misses a touch shorter than 50 ms; this sees each 5 ms step.
++        # pose at 20 Hz misses a touch shorter than 50 ms; this sees each 5 ms step. v2 adds where:
++        # the contact point of the pair's first step and of its deepest (ADR-0033).
 +        self.world_geom = self.model.geom_bodyid == 0
 +        self.touches: dict[tuple[int, int], list] = {}
 +
 +    def note_touches(self) -> None:
-+        """Called with the lock held, after each mj_step: {(duck geom, world geom): [first_t, last_t, depth_m, steps]}."""
++        """Called with the lock held, after each mj_step: {(duck geom, world geom): [first_t, last_t, depth_m, steps,
++        first_pos, deep_pos]}, a pos MuJoCo's contact point (world frame), the deepest of the step's points for a pair."""
 +        n = self.data.ncon
 +        if not n:
 +            return
 +        c = self.data.contact
-+        g1, g2, dist = c.geom1, c.geom2, c.dist
++        g1, g2, dist, pos = c.geom1, c.geom2, c.dist, c.pos
 +        w1, w2 = self.world_geom[g1], self.world_geom[g2]
 +        hit = np.flatnonzero((dist < 0) & (w1 != w2))
 +        t = float(self.data.time)
 +        for i in hit:
 +            duck, other = (int(g2[i]), int(g1[i])) if w1[i] else (int(g1[i]), int(g2[i]))
-+            seen = self.touches.get((duck, other))
++            seen, depth, at = self.touches.get((duck, other)), float(-dist[i]), [float(v) for v in pos[i]]
 +            if seen is None:
-+                self.touches[(duck, other)] = [t, t, float(-dist[i]), 1]
++                self.touches[(duck, other)] = [t, t, depth, 1, at, at]
 +                continue
 +            if seen[1] != t:            # a pair can touch at several points in one step: count steps, not points
 +                seen[1] = t
 +                seen[3] += 1
-+            seen[2] = max(seen[2], float(-dist[i]))
++            if depth > seen[2]:
++                seen[2], seen[5] = depth, at
++                if seen[0] == t:        # the first step's point is its deepest
++                    seen[4] = at
  
      def step(self, times: int = 1) -> None:
          """Advance the world, taking the lock once for the whole batch.
-@@ -194,6 +220,7 @@
+@@ -194,6 +225,7 @@
          with self.lock:
              for _ in range(times):
                  mujoco.mj_step(self.model, self.data)
@@ -41,7 +46,7 @@
                  # A duck nobody has enabled yet is put back where it was. Physics is shared, so
                  # it cannot simply not be stepped — and a hand steadying one robot while another
                  # walks about is an ordinary thing for a room to contain.
-@@ -241,6 +268,8 @@
+@@ -241,6 +273,8 @@
          # forty times what stepping four ducks' physics costs.
          self.camera: Camera | None = None
          self.trunk = int(model.jnt_qposadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
@@ -50,11 +55,10 @@
          self.trunk_dof = int(model.jnt_dofadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
  
          self.actuator_slice = np.array(self.actuators)
-@@ -337,6 +366,21 @@
-                 "quat": [float(v) for v in quat],
+@@ -338,6 +372,22 @@
              },
          }
-+
+ 
 +    def touches(self) -> dict:
 +        """robotics-lab's patch: this duck's touches since the last call, then forgotten. `part` is the duck's body
 +        (its collision geoms have no names), `other` the world geom's name (the floor is among them: which world geoms
@@ -67,12 +71,14 @@
 +        return {"sim_time": now, "touches": [
 +            {"part": mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, model.geom_bodyid[d]) or f"geom{d}",
 +             "other": mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, o) or f"geom{o}",
-+             "first_t": round(v[0], 4), "last_t": round(v[1], 4), "depth_m": round(v[2], 5), "steps": v[3]}
++             "first_t": round(v[0], 4), "last_t": round(v[1], 4), "depth_m": round(v[2], 5), "steps": v[3],
++             "first_pos": [round(x, 4) for x in v[4]], "deep_pos": [round(x, 4) for x in v[5]]}
 +            for (d, o), v in taken]}
- 
++
      def slow_sensors(self) -> dict:
          return {"volts": NOMINAL_VOLTS, "temps_c": [NOMINAL_TEMP_C] * len(JOINT_NAMES)}
-@@ -428,6 +472,8 @@
+ 
+@@ -428,6 +478,8 @@
              return body.slow_sensors()
          if op == "tof":
              return body.depth()

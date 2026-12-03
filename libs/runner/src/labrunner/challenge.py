@@ -84,24 +84,24 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
         judge.on_alert = lambda a: nav.anomaly(a["values"]["truth_t"], a)
+        judge.on_broken = breaker(nav)
+        episodes = contact.Episodes(obstacles, source.by, nav.contact) if source is not None and source.by == "simulator" else None
 
         route = {"checks": 0, "max": None}       # the payload's connections to the truth's port, looked at every 2 s
 
         def watch(s: Sample) -> None:
+            before = len(source.touches) if source else 0
             kept = source.poll(s) if source else []
             truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time, joints=s.joints, touches=kept, t=s.t)
+            if episodes is not None:
+                episodes.see(s.t, source.touches[before:], s.pose)
             if sampler.samples % 40 == 1:
                 n = nav.truth_connections(simhost.truth_address(host))
                 if n is not None:
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)
             trail.see(s.t, s.pose)
-            broken = judge.check(s.t, s.pose, s.z)
-            if not broken:
-                return
-            if broken["rule"] in STOPS:
-                nav.break_goal(broken["rule"], broken["why"])
-            nav.record(event="invariant", rule=broken["rule"], why=broken["why"], at=s.t)
+            judge.check(s.t, s.pose, s.z)
         sampler.on_sample = watch
         sampler.start()
         truth = lambda: sampler.latest.pose  # noqa: E731 - at most a sample period old: the duck stands at each use
@@ -122,6 +122,8 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
             decide = lambda: judge.verdict(out_, truth())  # noqa: E731
         sampler.stop()        # the truth log and the judge end where the course did: the checker below (about 1 s) reads a log no longer written
         judge.end()
+        if episodes is not None:
+            episodes.end()
         stopped = time.monotonic()
         verdict = decide()
         if sampler.error:
@@ -129,7 +131,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
         verdict = clocked(verdict, sampler.rtf_low())
         touches = []
         verdict = contact.by_source(verdict, source, run_out, obstacles, touches)
-        nav.record(event="judged", **judged(verdict, touches, nav.copy.run_time))
+        nav.record(event="judged", **judged(verdict, touches, nav.copy.run_time, episodes))
     finally:
         if sampler is not None:
             sampler.stop()
@@ -147,12 +149,32 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     return row
 
 
-def judged(verdict: dict, touches: list, to_run=None) -> dict:
-    """The `judged` event's fields: its text (`why`), the verdict with each failed rule apart (`pass`, `failed`, `no_verdict`), and the contact
-    it was judged by (contact.replay)."""
+def breaker(nav):
+    """The judge's `on_broken` for a run (ADR-0033): each rule's onset is an `invariant` event (the judge's first BROKEN_MAX, `kept`); the
+    first onset of a rule in STOPS breaks the goal, whatever broke before it and however many onsets came before, and a goal is
+    broken once."""
+    stopped = []
+
+    def broke(b: dict) -> None:
+        if b["rule"] in STOPS and not stopped:
+            stopped.append(b["rule"])
+            nav.break_goal(b["rule"], b["why"])
+        if b.get("kept", True):
+            nav.record(event="invariant", rule=b["rule"], why=b["why"], first=b["first"], at=b["t"])
+    return broke
+
+
+def judged(verdict: dict, touches: list, to_run=None, episodes=None) -> dict:
+    """The `judged` event's fields: its text (`why`), the verdict with each failed rule apart (`pass`, `failed`, `no_verdict`), the contact
+    it was judged by (contact.replay), the drop margin and the lowest trunk with the sample that set each (`t` the run's time of its
+    `truth_t`), and what the run's events left out (ADR-0033)."""
     why = f"NO VERDICT, {verdict['no_verdict']}" if verdict.get("no_verdict") else "PASS" if verdict["pass"] else "; ".join(verdict["failed"])
+    timed = lambda m: m and {**m, "t": None if to_run is None or to_run(m["truth_t"]) is None else round(to_run(m["truth_t"]), 3)}  # noqa: E731
     return {"why": why, "pass": verdict["pass"], "failed": verdict["failed"], "no_verdict": verdict.get("no_verdict"),
-            **contact.replay(verdict, touches, to_run)}
+            **contact.replay(verdict, touches, to_run),
+            **{k: timed(verdict[k]) for k in ("min_drop", "lowest_trunk") if verdict.get(k)},
+            **({"invariant_events_omitted": verdict["invariant_events_omitted"]} if verdict.get("invariant_events_omitted") else {}),
+            **({"contact_events_omitted": episodes.omitted} if episodes is not None and episodes.omitted else {})}
 
 
 def clocked(verdict: dict, low: dict | None) -> dict:

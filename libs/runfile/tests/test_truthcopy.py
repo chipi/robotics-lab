@@ -89,11 +89,14 @@ def write(data: Path, name: str, rows: list, evaluation: bool) -> Path:
 
 
 def comparable(run_dir: Path) -> list:
-    """The run's records, the run record's own identity (key, uuid, the marker) aside."""
+    """The run's records, the run record's own identity (key, uuid, the marker) and the end's truth copy figures (ADR-0033, which
+    today's run, with the truth in its rows, has no copy to have) aside."""
     out = []
     for t, kind, p in mcapio.read(run_dir, keep_raw=True):
         if kind == "run":
             p = {k: v for k, v in p.items() if k not in ("key", "uuid", "official")}
+        if kind == "end":
+            p = {k: v for k, v in p.items() if k != "truth_copy"}
         out.append((round(t, 6), kind, p))
     return out
 
@@ -119,8 +122,10 @@ for evaluation, goals in ((False, 1), (True, 2)):
     a, b = comparable(golden), comparable(keys.run_dir(data / "official", key))
     check(f"{name}: the copied run is today's run, record by record (ticks with truth and 3D, epochs, segments, events, end)",
           not diff(a, b), diff(a, b))
-    check(f"{name}: every tick paired, the gap 0 ms", copy.stats() == {"ticks": 6 * goals, "paired": 6 * goals, "unpaired": 0,
-                                                                        "max_gap_ms": 0.0}, copy.stats())
+    check(f"{name}: every tick paired, the gap 0 ms (so no tick to place it at)", copy.stats() == {
+        "ticks": 6 * goals, "paired": 6 * goals, "unpaired": 0, "max_gap_ms": 0.0, "max_gap_t": None}, copy.stats())
+    end = [p for _, k, p in mcapio.read(keys.run_dir(data / "official", key)) if k == "end"]
+    check(f"{name}: the end record carries the truth copy's figures (ADR-0033)", end and end[-1].get("truth_copy") == copy.stats(), end)
     epochs = [p["map_to_world"] for _, k, p in b if k == "epoch"]
     check(f"{name}: one map <- world epoch per goal", len(epochs) == goals, epochs)
     check(f"{name}: the payload's own run has no truth and no epoch",
@@ -155,6 +160,20 @@ ticks = [p for _, k, p in comparable(keys.run_dir(data / "official", key)) if k 
 check("a tick with no sample within the gap keeps no truth; the others have theirs",
       [bool(p.get("truth")) for p in ticks] == [True, True, False, True, True, True], [p.get("truth") for p in ticks])
 check("... and it is counted", copy.stats()["unpaired"] == 1 and copy.stats()["paired"] == 5, copy.stats())
+
+# The largest gap is placed at the tick it was paired with (ADR-0033): one sample 20 ms off its tick's wall clock.
+rows = rows_of(1)
+log = TruthLog(None)
+for i, r in enumerate(r for r in rows if "truth" in r):
+    log.add(r["wall_ns"] + (20_000_000 if i == 2 else 0), r["truth"], r["truth_z"], r["truth_quat"])
+data = tmp / "late"
+payload = write(data / "payload", "p", without_truth(rows), False)
+key = keys.make_key("duck", "room", "official")
+copy = TruthCopy(payload, keys.run_dir(data / "official", key), key, log.nearest)
+copy.finish()
+tick_t = [t for t, k, _ in comparable(keys.run_dir(data / "official", key)) if k == "tick"]
+check("the largest gap is the 20 ms sample's, at its tick's time", copy.stats()["max_gap_ms"] == 20.0 and copy.stats()["max_gap_t"] == tick_t[2],
+      (copy.stats(), tick_t))
 
 # The runner's verdict replaces the payload's end; its own records go in at the run's time.
 rows = rows_of(1)

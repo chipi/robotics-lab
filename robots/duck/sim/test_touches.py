@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 RL = Path("/work/pollen/microduck_rl")
@@ -59,10 +60,10 @@ def touches_with_wall(face_x: float, steps: int = 4) -> tuple:
     world.step(steps)
     first = body.touches()
     second = body.touches()
-    return first, second
+    return first, second, body
 
 
-near, again = touches_with_wall(0.06)
+near, again, near_body = touches_with_wall(0.06)
 walls = [t for t in near["touches"] if t["other"] == "wall"]
 check("a wall 0.06 m ahead, inside the body: the touches name it, with a part, a depth and the steps it lasted",
       bool(walls) and all(t["depth_m"] > 0 and t["steps"] >= 1 and t["part"] for t in walls), walls[:3])
@@ -72,11 +73,49 @@ check("... and taken once: the next call has none until the world steps again", 
 check("... counted in steps, not contact points (at most the 4 taken)", all(t["steps"] <= 4 for t in walls), [t["steps"] for t in walls])
 check("... the part named as contacts.py names it: the duck's body", all(not t["part"].startswith("geom") for t in walls),
       sorted({t["part"] for t in walls}))
-far, _ = touches_with_wall(0.10, steps=40)
+# v2 (ADR-0033): where. MuJoCo's contact point is midway between the two surfaces, so a point on the wall's face at x 0.06
+# is within the touch's depth of it, and on the wall (|y| under its 0.5 m half width, z inside its 0.5 m height)
+on_face = lambda p, t: abs(p[0] - 0.06) <= t["depth_m"] + 1e-3 and abs(p[1]) <= 0.5 and 0 <= p[2] <= 0.5  # noqa: E731
+check("must fail: each wall touch has the point of its first step and of its deepest, on the wall's face",
+      bool(walls) and all(on_face(t.get("first_pos") or [9, 9, 9], t) and on_face(t.get("deep_pos") or [9, 9, 9], t) for t in walls),
+      [(t["depth_m"], t.get("first_pos"), t.get("deep_pos")) for t in walls[:3]])
+check("... a one-step touch's deepest point is its first",
+      all(t["deep_pos"] == t["first_pos"] for t in walls if t["steps"] == 1), [t for t in walls if t["steps"] == 1][:2])
+far, _, _ = touches_with_wall(0.10, steps=40)
 check("a wall 0.10 m ahead: no touch with the wall", not [t for t in far["touches"] if t["other"] == "wall"],
       [t for t in far["touches"] if t["other"] == "wall"][:3])
 check("... the feet on the floor are reported as touches too (the client says which world geoms are obstacles)",
       any(t["other"] == "floor" for t in far["touches"]), sorted({t["other"] for t in far["touches"]}))
+floor = [t for t in far["touches"] if t["other"] == "floor"]
+check("must fail: a floor touch's points are on the floor's top (z 0, within the touch's depth)",
+      bool(floor) and all(abs(t[k][2]) <= t["depth_m"] + 1e-3 for t in floor for k in ("first_pos", "deep_pos")),
+      [(t["depth_m"], t["first_pos"], t["deep_pos"]) for t in floor[:3]])
+
+# which point: the physics above never makes a pair's deepest point differ from its first, so note_touches is fed steps by hand
+# (geom 0 the world's, geom 1 the duck's): two points in the first step, a shallower step, then a deeper one
+import numpy as np  # noqa: E402  (Pollen's venv has it; the patched module imports it)
+
+
+def step(fake, t, points):
+    fake.data.time = t
+    fake.data.ncon = len(points)
+    fake.data.contact = types.SimpleNamespace(geom1=np.array([0] * len(points)), geom2=np.array([1] * len(points)),
+                                              dist=np.array([-d for d, _ in points]), pos=np.array([p for _, p in points]))
+    bs.World.note_touches(fake)
+
+
+fake = types.SimpleNamespace(world_geom=np.array([True, False]), touches={}, data=types.SimpleNamespace())
+step(fake, 0.005, [(0.001, [1.0, 0.0, 0.1]), (0.003, [1.0, 0.2, 0.1])])
+step(fake, 0.010, [(0.002, [1.0, 0.4, 0.1])])
+step(fake, 0.015, [(0.004, [1.0, 0.6, 0.1])])
+seen = fake.touches.get((1, 0))
+check("must fail: the first step's point is its deepest, the deepest step's its own, the shallower step's neither",
+      seen == [0.005, 0.015, 0.004, 3, [1.0, 0.2, 0.1], [1.0, 0.6, 0.1]], seen)
+wall_geom = next(g for g in range(near_body.world.model.ngeom) if near_body.world.model.geom(g).name == "wall")
+near_body.world.touches[(min(near_body.geoms), wall_geom)] = seen
+said = near_body.touches()["touches"]
+check("... and the touches op says them as first_pos and deep_pos", [(t["first_pos"], t["deep_pos"]) for t in said] == [([1.0, 0.2, 0.1], [1.0, 0.6, 0.1])],
+      said)
 shutil.rmtree(tmp, ignore_errors=True)
 
 print("TOUCHES", "FAIL " + ", ".join(failures) if failures else "PASS")

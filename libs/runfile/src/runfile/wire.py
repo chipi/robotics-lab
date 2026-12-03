@@ -88,7 +88,7 @@ def _unxy(points) -> list:
 
 # kinds a recording from before the adapter listed them as notable wrote as not notable, but that are decisions a page shows (RFC-0013)
 ALWAYS_NOTABLE = ("glance", "room", "area", "site")
-RAW_KINDS = ("anomaly", "judged", "invariant")      # events whose raw is their record (the judge's verdict, contacts and broken rule): kept without keep_raw
+RAW_KINDS = ("anomaly", "judged", "invariant", "contact")      # events whose raw is their record (the judge's verdict, contacts and broken rule): kept without keep_raw
 SENSOR_FRAME = "tof"          # the depth sensor's own frame_id: the raw frame is an image of it, not a place in the map
 
 

@@ -80,7 +80,7 @@ duck-sync: ## Create/refresh the duck project's venv from its lock (uv, with its
 # need a robot (its simulator files, its profile) stay in the duck's.
 LIBS_TESTS := runfile:tests/test_profile_schema.py runfile:tests/test_installation.py runfile:tests/test_truthcopy.py simhost:tests/test_simhost.py \
               runfile:tests/test_profilestore.py runfile:tests/test_observatory_paths.py gate:tests/test_gate.py runner:tests/test_gate_proxy.py \
-              runner:tests/test_profile_source.py runner:tests/test_navapi_notruth.py runfile:tests/test_registration.py runner:tests/test_remote_contract.py runfile:tests/test_stops_before.py runfile:tests/test_store_anomaly.py runfile:tests/test_store_judged.py runfile:tests/test_scenefile.py runner:tests/test_import.py runner:tests/test_contact.py runner:tests/test_proximity_events.py runner:tests/test_navapi_calibration.py runner:tests/test_link.py runner:tests/test_navapi_clock.py runner:tests/test_no_navigator.py runner:tests/test_third_kind.py runner:tests/test_measure.py runfile:tests/test_linkcheck.py runfile:tests/test_retention.py runfile:tests/test_dashboard.py runfile:tests/test_build.py runner:tests/test_build_record.py runner:tests/test_scenarios.py runner:tests/test_mine.py runner:tests/test_pool.py missions:tests/test_goals.py missions:tests/test_planner.py runfile:tests/test_jsonrpc.py runfile:tests/test_jsonrpc_client.py runfile:tests/test_versions.py runner:tests/test_rpc_replies.py runfile:tests/test_navschema.py
+              runner:tests/test_profile_source.py runner:tests/test_navapi_notruth.py runfile:tests/test_registration.py runner:tests/test_remote_contract.py runfile:tests/test_stops_before.py runfile:tests/test_store_anomaly.py runfile:tests/test_store_judged.py runfile:tests/test_scenefile.py runner:tests/test_import.py runner:tests/test_contact.py runner:tests/test_proximity_events.py runner:tests/test_run_records.py runner:tests/test_navapi_calibration.py runner:tests/test_link.py runner:tests/test_navapi_clock.py runner:tests/test_no_navigator.py runner:tests/test_third_kind.py runner:tests/test_measure.py runfile:tests/test_linkcheck.py runfile:tests/test_retention.py runfile:tests/test_dashboard.py runfile:tests/test_build.py runner:tests/test_build_record.py runner:tests/test_scenarios.py runner:tests/test_mine.py runner:tests/test_pool.py missions:tests/test_goals.py missions:tests/test_planner.py runfile:tests/test_jsonrpc.py runfile:tests/test_jsonrpc_client.py runfile:tests/test_versions.py runner:tests/test_rpc_replies.py runfile:tests/test_navschema.py
 libs-sync: ## Create/refresh each library's own venv from its lock (libs/runfile, simhost, gate, missions, runner)
 	@for d in runfile simhost gate missions runner; do (cd libs/$$d && uv sync --frozen --quiet) || exit 1; done; echo "libs-sync PASS"
 
@@ -407,8 +407,9 @@ test-contacts: ## The contact check (robots/duck/sim/contacts.py) on a world bui
 	$(MUJOCO_PYTHON) robots/duck/sim/test_contacts.py
 
 .PHONY: test-touches
-test-touches: ## The body server's touches patch applied to a copy of Pollen's body_server.py, on a world built here (Pollen's venv)
+test-touches: ## The body server's touches patch applied to a copy of Pollen's body_server.py, on a world built here (Pollen's venv); host-setup's revert of an older one
 	$(MUJOCO_PYTHON) robots/duck/sim/test_touches.py
+	$(PYTHON) scripts/test_host_setup_touches.py
 
 .PHONY: robots rerun-export
 robots: ## The robots' descriptions (RFC-0011): the duck's URDF and meshes from Pollen's MuJoCo model (MUJOCO_PYTHON)

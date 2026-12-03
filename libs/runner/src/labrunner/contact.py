@@ -55,13 +55,16 @@ def from_touches(verdict: dict, touches: list, obstacles: set, floor_samples: in
     """The verdict by the simulator's touches: each {t (the truth sampler's clock, seconds), sample_t (the truth sample that took it), part, other,
     depth_m, steps}; those into an obstacle fail it. floor_samples: the samples with a foot on a floor; none at all means the
     op answered but reported nothing (the duck always stands on something), so no verdict. step_s: the source's, recorded.
-    `listed`: filled with the touches into an obstacle as {t, part, obstacle, depth_m} for the replay (`replay`); the verdict is the same."""
+    `listed`: filled with the touches into an obstacle as {t, part, obstacle, depth_m, pos?, deep_pos?} for the replay (`replay`), the
+    points from a body server with the v2 patch (ADR-0033); the verdict is the same."""
     if not floor_samples:
         return unchecked(verdict, "the simulator reported no floor touch in the whole run: its touches op is not live", by="simulator",
                          step_s=step_s)
     hits = [x for x in touches if x["other"] in obstacles]
     if listed is not None:
-        listed.extend({"t": x["t"], "part": x["part"], "obstacle": x["other"], "depth_m": x["depth_m"]} for x in hits)
+        listed.extend({"t": x["t"], "part": x["part"], "obstacle": x["other"], "depth_m": x["depth_m"],
+                       **({"pos": x["first_pos"]} if x.get("first_pos") else {}), **({"deep_pos": x["deep_pos"]} if x.get("deep_pos") else {})}
+                      for x in hits)
     contact = {"by": "simulator", "step_s": step_s, "checked": True, "contact_samples": len({x["sample_t"] for x in hits}),
                "floor_samples": floor_samples}
     if not hits:
@@ -99,7 +102,7 @@ def judged(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step_s:
     if not decide:
         return {**verdict, "contact": {**verdict["contact"], "repose": reading}}
     if listed is not None:
-        listed.extend({k: e[k] for k in ("t", "part", "obstacle", "depth_m")} for e in c)
+        listed.extend({k: e[k] for k in ("t", "part", "obstacle", "depth_m", "pos") if k in e} for e in c)
     contact = {"by": "mujoco", **({} if step_s is None else {"step_s": step_s}), **reading}
     if not c:
         return {**verdict, "contact": contact}
@@ -124,14 +127,70 @@ def by_source(verdict: dict, source, run_out: Path, obstacles: set, listed: list
 
 ONSET_GAP_S = 0.5        # a part's touch of an obstacle this long after its last one is a new touching episode
 LISTED_MAX = 40          # the onsets a run's replay lists; a part dragged along a wall for a minute has hundreds
+EPISODES_MAX = 200       # the episodes a run records as `contact` events while it goes on (ADR-0033); the rest are counted
+
+
+class Episodes:
+    """The simulator's touches into an obstacle as they come (ADR-0033): one `contact` record at each touching episode's onset and one
+    at its end, handed to `emit(truth_t, record)`. Episodes are `replay`'s: a (part, obstacle) pair's touch more than `gap_s` after its
+    last one starts a new episode. An episode ends at the first truth sample more than `gap_s` after its last touch, or at `end()`. A
+    record is a reading, not a verdict: `from_touches` decides, after the run."""
+
+    def __init__(self, obstacles: set, by: str, emit, gap_s: float = ONSET_GAP_S, limit: int = EPISODES_MAX):
+        self.obstacles, self.by, self.emit, self.gap_s, self.limit = obstacles, by, emit, gap_s, limit
+        self.open = {}           # (part, obstacle) -> the episode: {onset, last, deep, steps, kept}
+        self.count = 0
+        self.omitted = 0
+
+    def see(self, t: float, touches: list, truth: tuple) -> None:
+        """A truth sample at `t` (the sampler's clock), its touches as `Source.poll` timed them ({t, part, other, depth_m, first_t, last_t,
+        steps, first_pos?, deep_pos?}) and the trunk's truth pose."""
+        for x in sorted((x for x in touches if x["other"] in self.obstacles), key=lambda x: x["t"]):
+            k = (x["part"], x["other"])
+            ep = self.open.get(k)
+            if ep is not None and x["t"] - ep["last"] > self.gap_s:
+                self._close(k)
+                ep = None
+            if ep is None:
+                self.count += 1
+                kept = self.count <= self.limit
+                self.omitted += not kept
+                ep = self.open[k] = {"onset": x["t"], "last": x["t"], "end": x["t"], "deep": x, "steps": 0, "kept": kept}
+                if kept:
+                    self.emit(x["t"], {"phase": "enter", "truth_t": round(x["t"], 3), "part": x["part"], "obstacle": x["other"],
+                                       "depth_m": x["depth_m"], "by": self.by, "truth": [round(truth[0], 3), round(truth[1], 3)],
+                                       **({"pos": x["first_pos"]} if x.get("first_pos") else {})})
+            ep["last"] = x["t"]
+            ep["end"] = max(ep["end"], x["t"] + max(0.0, x.get("last_t", 0.0) - x.get("first_t", 0.0)))
+            ep["steps"] += x.get("steps") or 0
+            if x["depth_m"] > ep["deep"]["depth_m"]:
+                ep["deep"] = x
+        for k in [k for k, ep in self.open.items() if t - ep["last"] > self.gap_s]:
+            self._close(k)
+
+    def end(self) -> None:
+        """The run is over: every open episode ends."""
+        for k in list(self.open):
+            self._close(k)
+
+    def _close(self, k: tuple) -> None:
+        ep = self.open.pop(k)
+        if not ep["kept"]:
+            return
+        d = ep["deep"]
+        pos = d.get("deep_pos")
+        self.emit(ep["end"], {"phase": "exit", "truth_t": round(ep["end"], 3), "part": k[0], "obstacle": k[1], "by": self.by,
+                              "deepest_m": d["depth_m"], "deepest_t": round(d["t"], 3), "steps": ep["steps"],
+                              "duration_s": round(ep["end"] - ep["onset"], 3), **({"deep_pos": pos} if pos else {})})
 
 
 def replay(verdict: dict, listed: list, to_run=None, gap_s: float = ONSET_GAP_S, limit: int = LISTED_MAX) -> dict:
     """What the replay reads of the run's contact, as fields of the `judged` event's raw (the result.json is not changed by it). Checked
     (contact.checked): `contacts`, the first touch of each touching episode of a part against an obstacle (`limit` of them, the rest
     counted in `contacts_omitted`) and the run's deepest touch (`deepest`: true) when it is not one of them, each {t, truth_t, part,
-    obstacle, depth_m, by, ...}: `truth_t` is the sampler's clock, as contact.first_t is; `t` is `to_run` of it, the replay's. Not checked: no
-    list, which would read as no contact, but `contacts_checked` false and why."""
+    obstacle, depth_m, by, pos?, ...}: `truth_t` is the sampler's clock, as contact.first_t is; `t` is `to_run` of it, the replay's; `pos`
+    the contact point (world frame) when the source gave one, the deepest touch's its deepest step's (ADR-0033). Not checked: no list, which
+    would read as no contact, but `contacts_checked` false and why."""
     c = verdict.get("contact") or {}
     if not c.get("checked"):
         return {"contacts_checked": False, "contacts_by": c.get("by"),
@@ -144,7 +203,10 @@ def replay(verdict: dict, listed: list, to_run=None, gap_s: float = ONSET_GAP_S,
         last[k] = x["t"]
     deep = max(listed, key=lambda x: x["depth_m"], default=None)
     kept = onsets[:limit] + ([deep] if deep is not None and not any(deep is x for x in onsets[:limit]) else [])
+    def at(x):
+        p = (x.get("deep_pos") or x.get("pos")) if x is deep else x.get("pos")
+        return {"pos": p} if p else {}
     out = [{"t": None if to_run is None else to_run(x["t"]), "truth_t": x["t"], "part": x["part"], "obstacle": x["obstacle"],
-            "depth_m": x["depth_m"], "by": c["by"], **({"deepest": True} if x is deep else {})} for x in sorted(kept, key=lambda x: x["t"])]
+            "depth_m": x["depth_m"], "by": c["by"], **at(x), **({"deepest": True} if x is deep else {})} for x in sorted(kept, key=lambda x: x["t"])]
     return {"contacts_checked": True, "contacts_by": c["by"], "contacts": out,
             **({"contacts_omitted": len(onsets) - limit} if len(onsets) > limit else {})}
