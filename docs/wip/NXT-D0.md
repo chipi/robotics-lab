@@ -134,7 +134,7 @@ locomotion plugin"; with `plugins: {"locomotion": "nxt-tracks@1"}` the profile v
 The stand-in (D4 builds it; nothing here is written to `robots/` yet):
 
 ```json
-{"profile_version": 1, "id": "nxt-shooterbot", "label": "NXT Shooterbot", "kind": "nxt-shooterbot",
+{"profile_version": 2, "id": "nxt-shooterbot", "label": "NXT Shooterbot", "kind": "nxt-shooterbot",
  "factsheet": {"typeSpecification": {"seriesName": "LEGO NXT 2.0 (8547)", "mobileRobotKinematics": "DIFFERENTIAL"}},
  "footprint": {"shape": "circle", "radius_m": 0.10, "height_m": 0.12},
  "locomotion": {"cruise_mps": 0.3, "yaw_max_rad_s": 1.5, "measured": "assumed", "why": "K16: not measured until D1"},

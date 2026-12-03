@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-from runfile.profile import FormatError, META, checksum, upgrade, validate_profile
+from runfile.profile import FormatError, META, checksum, validate_profile
 
 EXPORT = 1
 
@@ -176,7 +176,7 @@ def diff(a: dict, b: dict, notes: bool = False) -> list:
     """What differs between two profiles, leaf by leaf: [(path, in a, in b)], None where a side has no such leaf. `measured`
     and `why` are left out unless `notes`. Both are compared as this reader reads them (migrated), so two schema versions differ
     only where their values do."""
-    la, lb = dict(leaves(upgrade(a))), dict(leaves(upgrade(b)))
+    la, lb = dict(leaves(a)), dict(leaves(b))
     out = []
     for path in sorted(set(la) | set(lb)):
         if not notes and path.rsplit(".", 1)[-1] in META:

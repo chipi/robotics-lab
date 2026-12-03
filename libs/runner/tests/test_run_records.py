@@ -23,7 +23,7 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="records-"))
-rover = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",       # test_contact.py's
+rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",       # test_contact.py's
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                        "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},

@@ -57,7 +57,7 @@ class H(socketserver.StreamRequestHandler):
 socketserver.UnixStreamServer(a.listen, H).serve_forever()
 ''')
 
-profile = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},

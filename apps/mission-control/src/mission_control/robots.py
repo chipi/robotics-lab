@@ -36,7 +36,7 @@ from typing import Any, Callable, Protocol, runtime_checkable
 
 from robotgate import Gate, GateError, JsonlLog, ProtocolError
 from runfile import registry
-from runfile.profile import FormatError, Profile, checksum, merge_variant, upgrade, validate_profile
+from runfile.profile import FormatError, Profile, checksum, merge_variant, validate_profile
 from runfile.profilestore import StoreError
 
 from . import planning, robotfile
@@ -60,7 +60,7 @@ def read_profile(robot: str, variant: str) -> Profile:
     try:
         path = registry.profile_file(robot)
         stored = json.loads(path.read_text())
-        raw = validate_profile(stored)                   # a migrated copy when the file is of an older schema version
+        raw = validate_profile(stored)
     except (LookupError, registry.ProfileSourceError, StoreError, FormatError, OSError, json.JSONDecodeError) as exc:
         raise ConfigError(f"robot {robot!r}: {exc}") from None
     if variant not in raw.get("variants", {}):
@@ -74,7 +74,7 @@ def profile_of(raw: dict, variant: str, meta: dict) -> Profile:
     """A profile not yet stored (one about to be saved), in one environment, as read_profile gives a stored one."""
     if variant not in raw.get("variants", {}):
         raise ConfigError(f"the profile has no variant {variant!r} (it has {sorted(raw.get('variants', {}))})")
-    profile = Profile(merge_variant(upgrade(raw), variant), variant)
+    profile = Profile(merge_variant(raw, variant), variant)
     profile.meta = meta
     return profile
 

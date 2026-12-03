@@ -30,7 +30,7 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="proximity-events-"))
-rover = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",
+rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"}, "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "alert_m": 0.6, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
          "judge": {"fall_z_m": 0.3, "drop_margin_m": 0.15, "reached_m": 0.6, "bounds_margin_m": 0.05},

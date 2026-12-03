@@ -42,7 +42,9 @@ the operator wants it compared with the rules on the same robot, everything else
    locomotion except where the profile says `robot`; the contract join is `robot` for localisation,
    planning, local control and the stack's own safety.
 8. **No interim state.** The rename from `plugins` to `layers` is done everywhere in one step, and
-   every stored profile is migrated, not read in two shapes.
+   every stored profile is migrated, not read in two shapes. *Note (2026-12-03): this holds for
+   every change of a file format's shape, not only this rename
+   ([ADR-0034](ADR-0034-one-version-of-each-file-format.md)).*
 
 ## Consequences
 

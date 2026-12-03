@@ -1,13 +1,13 @@
 """The error budget's measured terms (RFC-0034 section 3.1, step 1): `error_budget.terms` holds one record per term, {value, stat, n,
-procedure, measured, why}, in the base or a variant, each whole; a variant's term replaces the base's; profile_version 2, with the
-migration of version 1's flat block (a number per term, one `measured` and `why` for all). A small profile of its own.
+procedure, measured, why}, in the base or a variant, each whole; a variant's term replaces the base's; profile_version 2.
+A small profile of its own.
 Run: cd libs/runfile && uv run python tests/test_profile_terms.py"""
 
 import copy
 
 from helpers import Checks, small_profile
 from runfile import profile as P
-from runfile.profile import FormatError, Profile, checksum, merge_variant, upgrade, validate_profile
+from runfile.profile import FormatError, Profile, checksum, merge_variant, validate_profile
 
 check = Checks("PROFILE TERMS")
 
@@ -95,33 +95,6 @@ check("must fail: merging a variant replaces the base's term even unvalidated (a
 check("every term the RFC names is known: the floor, the three measured, the two not measured",
       validate_profile(with_terms(sim={k: term(0.1) for k in ("min_passage_width_m", "plan_loss_m", "normal_error_m", "cross_track_m",
                                                                "map_discretization_m", "rotation_drift_m")})) is not None)
-
-# ---- version 1's flat block, migrated -------------------------------------------------------------------------------------------
-V1 = small_profile()
-V1["variants"]["sim"] = {"error_budget": {"terms": {"min_passage_width_m": 0.46, "plan_loss_m": 0.113, "measured": "2026-12-03, the sweep",
-                                                    "why": "the floor"}}}
-stored = copy.deepcopy(V1)
-before = checksum(copy.deepcopy(V1))
-up = validate_profile(V1)
-terms = up["variants"]["sim"]["error_budget"]["terms"]
-check("a version-1 profile with the flat block is read as version 2, each number a term with the block's measured and why",
-      up["profile_version"] == 2 and terms == {
-          "min_passage_width_m": {"value": 0.46, "stat": None, "n": None, "procedure": None, "measured": "2026-12-03, the sweep", "why": "the floor"},
-          "plan_loss_m": {"value": 0.113, "stat": None, "n": None, "procedure": None, "measured": "2026-12-03, the sweep", "why": "the floor"}},
-      terms)
-check("the migration works on a copy: the stored version-1 profile is untouched", V1 == stored)
-check("must fail: the migrated profile keeps the stored file's checksum (the operator's decision b)",
-      checksum(copy.deepcopy(V1)) == before and checksum(up) != before, (before, checksum(up)))
-check("the migrated floor reads as a term", Profile(merge_variant(up, "sim"), "sim").error_budget.terms.min_passage_width_m.value == 0.46)
-bare = small_profile()
-bare["error_budget"] = {"terms": {"plan_loss_m": 0.2}}
-migrated = upgrade(bare)["error_budget"]["terms"]["plan_loss_m"]
-check("a version-1 term block with no measured or why migrates, its terms saying so (read, never refused)",
-      migrated["value"] == 0.2 and "profile_version 1" in migrated["measured"] and "profile_version 1" in migrated["why"], migrated)
-plain = small_profile()
-check("a version-1 profile with no terms is read as version 2, nothing else changed",
-      {k: v for k, v in upgrade(plain).items() if k != "profile_version"} == {k: v for k, v in small_profile().items() if k != "profile_version"}
-      and upgrade(plain)["profile_version"] == 2)
 
 # the fields agree with each other (RFC-0034 section 3.1): not measured has no count and no statistic; derived has no count and no procedure
 check("must fail: a term not measured (value null) with a count is refused",

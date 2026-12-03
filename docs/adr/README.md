@@ -63,6 +63,8 @@ checks; its own "Not covered" says what it can miss.
   removed](ADR-0032-the-observatory-draws-with-three-js-only.md) (Accepted)
 - [ADR-0033 — A run records each contact, every broken invariant, the drop margin and its truth
   copy's integrity, at their time](ADR-0033-what-a-run-records-of-where-it-went-wrong.md) (Accepted)
+- [ADR-0034 — One version of each file format is read; old files are converted
+  once](ADR-0034-one-version-of-each-file-format.md) (Accepted)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;

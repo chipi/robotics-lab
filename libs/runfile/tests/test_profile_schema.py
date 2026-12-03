@@ -9,7 +9,7 @@ import json
 
 from helpers import Checks
 from runfile import profile as P
-from runfile.profile import FormatError, canonical, checksum, upgrade, validate_profile
+from runfile.profile import FormatError, canonical, checksum, validate_profile
 
 check = Checks("PROFILE SCHEMA")
 
@@ -60,50 +60,18 @@ for name, edit in (("label", lambda p: p.__setitem__("label", "Another rover")),
 # schema versions
 newer = copy.deepcopy(BASE)
 newer["profile_version"] = P.PROFILE_VERSION + 1
-ok, why = refused(newer, "and older")
-check("a profile newer than the reader is refused, saying which it knows", ok, why)
+ok, why = refused(newer, "reads version 2 only")
+check("a profile newer than the reader is refused, saying which it reads", ok, why)
 for bad in (0, "1", True, None, 1.0):
     b = copy.deepcopy(BASE)
     b["profile_version"] = bad
-    ok, why = refused(b, "whole number from 1")
+    ok, why = refused(b, "reads version 2 only")
     check(f"profile_version {bad!r} is refused", ok, why)
 
-# an older one is migrated, never refused: pretend this reader is at version 3 with a migration from 2 (the real one from 1 is
-# test_profile_terms')
-saved_version, saved_migrations = P.PROFILE_VERSION, dict(P.MIGRATIONS)
-try:
-    P.PROFILE_VERSION = 3
-
-    def two_to_three(p):
-        p["profile_version"] = 3
-        p["label"] = p["label"] + " (migrated)"
-        return p
-    P.MIGRATIONS[2] = two_to_three
-    old = copy.deepcopy(BASE)
-    up = validate_profile(old)
-    check("a version-2 profile read by a version-3 reader is migrated, not refused", up["profile_version"] == 3
-          and up["label"].endswith("(migrated)"), up["label"])
-    check("the migration works on a copy: the stored profile is untouched", old["profile_version"] == 2 and "migrated" not in old["label"])
-    first = copy.deepcopy(BASE)
-    first["profile_version"] = 1
-    check("a version-1 profile is migrated one version at a time, to 3", validate_profile(first)["profile_version"] == 3)
-    as_stored = "sha256:" + hashlib.sha256(json.dumps(old, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    check("must fail: the checksum is the file as stored (version 1), not as migrated: a newer reader keeps its identity "
-          "(the operator's decision b)", checksum(copy.deepcopy(old)) == as_stored == a, (checksum(old), as_stored, a))
-    P.MIGRATIONS.clear()
-    ok, why = refused(copy.deepcopy(BASE), "no migration from it")
-    check("an older version with no migration registered is an error that says so", ok, why)
-
-    def wrong(p):
-        return p                                  # forgot to raise the version
-    P.MIGRATIONS[2] = wrong
-    ok, why = refused(copy.deepcopy(BASE), "the migration from version 2 left")
-    check("a migration that does not raise the version is caught", ok, why)
-finally:
-    P.PROFILE_VERSION = saved_version
-    P.MIGRATIONS.clear()
-    P.MIGRATIONS.update(saved_migrations)
-check("upgrade() of a current profile returns it as it is", upgrade(BASE) is BASE)
+older = copy.deepcopy(BASE)
+older["profile_version"] = P.PROFILE_VERSION - 1
+ok, why = refused(older, "reads version 2 only")
+check("must fail: a profile in an older version is refused, not converted (one version is read; files are converted once)", ok, why)
 
 # the new blocks
 for mutate, why, name in (

@@ -387,22 +387,5 @@ check("a store folder: each load reads its current version (2, then 1 after goin
       == (0.25, 2, RAW["locomotion"]["cruise_mps"], 1, "given"), (first.meta, second.meta))
 shutil.rmtree(tmp, True)
 
-# its identity is the file as stored, not as this reader migrated it (the operator's decision b; describe() records the same)
-from runfile.profile import checksum  # noqa: E402
-from runfile.profilestore import describe  # noqa: E402
-
-old = copy.deepcopy(RAW)
-old["profile_version"] = 1
-old["variants"]["sim"]["error_budget"]["terms"] = {"min_passage_width_m": 0.46, "plan_loss_m": 0.113, "normal_error_m": 0.089,
-                                                   "cross_track_m": 0.060, "measured": "2026-12-03, the sweep", "why": "the floor"}
-tmp = Path(tempfile.mkdtemp(prefix="duck-profile-"))
-(tmp / "v1.json").write_text(json.dumps(old))
-loaded = load_duck("sim", tmp / "v1.json")
-check("must fail: a version-1 file loads with the checksum and schema version of the file as stored, as describe() records them",
-      (loaded.meta["checksum"], loaded.meta["profile_version"]) == (checksum(old), 1) == (describe(tmp / "v1.json")["checksum"],
-                                                                                         describe(tmp / "v1.json")["profile_version"])
-      and loaded.error_budget.terms.min_passage_width_m.value == 0.46, loaded.meta)
-shutil.rmtree(tmp, True)
-
 print("PROFILE", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

@@ -44,7 +44,7 @@ from labrunner.judge import Judge  # noqa: E402
 from labrunner.scene import Scene, slab, wall  # noqa: E402
 from runfile.profile import load_profile  # noqa: E402
 
-rover = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",
+rover = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                        "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},

@@ -88,7 +88,10 @@ one shows which others predate a change (section 3.5). The simulator's variant, 
   (removing a field does): `MIGRATIONS[1]` turns each number into a term with that `value`, the
   block's `measured` and `why` copied into each and then removed from the block, and `stat`, `n`
   and `procedure` `null`. A stored version-1 file keeps its identity (the checksum is of the file as
-  stored, the operator's decision b).
+  stored, the operator's decision b). *Superseded (the operator, 2026-12-03,
+  [ADR-0034](../adr/ADR-0034-one-version-of-each-file-format.md)): only version 2 is read. The old
+  files were converted once (none had a terms block, so the number alone changed); `upgrade` and
+  `MIGRATIONS` are removed. The step 1 notes below describe what was built first.*
 - Terms are named after the statistic actually computed (the operator, 2026-12-03):
   `plan_loss_m` (the plan's clearance less the ground truth's, per tick near an obstacle),
   `normal_error_m` (the belief's clearance less the truth's: the localization error normal to the
@@ -273,8 +276,8 @@ calibration API's existing methods, and how a variant is chosen (the host's kind
 - The real duck's circumscribed radius, pivot and sensor: none measured (`profile.json` says so per
   number).
 - The cost of steps 4 to 7 in simulator hours.
-- Whether any profile version Mission Control stored has the version-1 `terms` block; none was
-  looked for. The migration handles one either way.
+- Stores on other machines: this machine's was empty on 2026-12-03 and nothing was converted there.
+  A store elsewhere with a version-1 file is refused by its reader until converted (ADR-0034).
 - The validator does not check a derived term's formula; step 1's test checks it on the committed
   profile only.
 

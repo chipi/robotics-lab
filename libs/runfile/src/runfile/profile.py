@@ -539,49 +539,19 @@ def _check_numbers(p: dict, where: str) -> None:
         raise FormatError(f"{where}: {exc}") from None
 
 
-# Schema versions (phase 5, the architecture review of 2026-11-22): a profile saved under an older schema is read, never refused,
-# by migrating it one version at a time; a newer one than this reader is refused. MIGRATIONS[n] turns a version-n profile into
-# version n+1 (a new copy). Adding an optional block needs no new version; renaming or removing a field does.
-V1_UNSAID = "not recorded: the terms block of profile_version 1 had no `measured` or `why`"
-
-
-def _v1_to_v2(p: dict) -> dict:
-    """Version 1's flat terms block (a number per term, one `measured` and `why` for all) as version 2's records: each number a term
-    with that value, the block's `measured` and `why`, and `stat`, `n` and `procedure` null (RFC-0034 section 3.1)."""
-    for block in (p, *(p.get("variants") or {}).values()):
-        eb = block.get("error_budget") if isinstance(block, dict) else None
-        terms = eb.get("terms") if isinstance(eb, dict) else None
-        if not isinstance(terms, dict):
-            continue
-        measured, why = terms.pop("measured", V1_UNSAID), terms.pop("why", V1_UNSAID)
-        eb["terms"] = {k: {"value": v, "stat": None, "n": None, "procedure": None, "measured": measured, "why": why}
-                       for k, v in terms.items()}
-    p["profile_version"] = 2
-    return p
-
-
-MIGRATIONS: dict = {1: _v1_to_v2}
+# Schema versions (the operator, 2026-12-03): one version is read, this reader's. When the shape changes, the version goes up and
+# the existing files are converted once, in the same change; a reader never converts, and refuses any other version. Adding an
+# optional block needs no new version; renaming or removing a field, or changing what a field holds, does.
 SUBSYSTEM_CHECKS = ("socket", "none")      # socket: the named socket of this machine (the host or installation file) answers
 
 
-def upgrade(raw: dict) -> dict:
-    """The profile in this reader's schema version: older versions migrated (a new dict), a newer one refused."""
+def _check_version(raw) -> None:
     if not isinstance(raw, dict) or "profile_version" not in raw:
         raise FormatError("profile: profile_version is required")
     v = raw["profile_version"]
-    if not (isinstance(v, int) and not isinstance(v, bool) and v >= 1):
-        raise FormatError(f"profile.profile_version must be a whole number from 1, not {v!r}")
-    if v > PROFILE_VERSION:
-        raise FormatError(f"profile.profile_version is {v}; this reader knows version {PROFILE_VERSION} and older")
-    out = raw
-    while out["profile_version"] < PROFILE_VERSION:
-        n = out["profile_version"]
-        if n not in MIGRATIONS:
-            raise FormatError(f"profile.profile_version is {n}; no migration from it to {n + 1}")
-        out = MIGRATIONS[n](copy.deepcopy(out))
-        if out.get("profile_version") != n + 1:
-            raise FormatError(f"the migration from version {n} left profile_version {out.get('profile_version')!r}")
-    return out
+    if not (isinstance(v, int) and not isinstance(v, bool)) or v != PROFILE_VERSION:
+        raise FormatError(f"profile.profile_version is {v!r}; this reader reads version {PROFILE_VERSION} only (a file in another "
+                          f"version is converted once, by the change that made the new one)")
 
 
 def _check_subsystems(subs, where: str) -> None:
@@ -671,11 +641,11 @@ def _check_models(plugins: dict, models, where: str) -> None:
 
 
 def validate_profile(raw) -> dict:
-    """The profile, validated: the base, then every variant merged on it and validated again. Returns it in this reader's schema
-    version (raw itself when already there; a migrated copy when older). ProfileError names the path and what is wrong."""
+    """The profile, validated: the base, then every variant merged on it and validated again. Returns it. ProfileError names the
+    path and what is wrong."""
     if not isinstance(raw, dict):
         raise FormatError("the profile must be an object")
-    raw = upgrade(raw)
+    _check_version(raw)
     variants = raw.get("variants", {})
     if not isinstance(variants, dict) or set(variants) - set(ENVIRONMENTS):
         raise FormatError(f"variants: must be an object with {list(ENVIRONMENTS)} as its keys, not {variants!r}")
@@ -737,8 +707,7 @@ def numbers(data: dict, prefix: str = ""):
 
 
 def canonical(raw: dict) -> str:
-    """The profile as one canonical JSON text (validated, then as stored: in its own schema version, not migrated; keys sorted, no
-    spaces): what the checksum hashes. The operator's decision b: a file keeps its identity when a newer reader migrates it."""
+    """The profile as one canonical JSON text (validated, then as stored; keys sorted, no spaces): what the checksum hashes."""
     validate_profile(raw)
     return json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 

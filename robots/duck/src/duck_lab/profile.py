@@ -23,7 +23,7 @@ def load(variant: str | None = SIM, path=None) -> Profile:
     built with no calibration file was. `meta` says which file, its checksum (its identity) and its stored version, if any."""
     p = resolve(Path(path)) if path else PROFILE         # a store folder: its current version, read now (each run reads it again)
     stored = json.loads(p.read_text())
-    raw = validate_profile(stored)                       # a migrated copy when the file is of an older schema version
+    raw = validate_profile(stored)
     profile = Profile(merge_variant(raw, variant or REAL), variant or REAL)
     profile.meta = {"source": "given" if path else "repository", "path": str(p), "checksum": checksum(stored),
                     "version": version_of(p) if path else None, "profile_version": stored["profile_version"]}

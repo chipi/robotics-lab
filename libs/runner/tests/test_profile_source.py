@@ -35,7 +35,7 @@ def inst(robots_):
     return installation.load(p)
 
 
-profile = {"profile_version": 1, "id": "rover", "label": "Rover", "kind": "rover",
+profile = {"profile_version": 2, "id": "rover", "label": "Rover", "kind": "rover",
            "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                          "physicalParameters": {"maximumSpeed": 0.5}},
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
@@ -136,7 +136,7 @@ try:
     check("the referee's profile is the installation's current version, not the robot's own file",
           robots.profile_file() == folder / "2.json" and judged.locomotion.cruise_mps == 0.25, robots.profile_file())
     check("it says which: path, checksum, version, and the schema version the checksum was taken in",
-          judged.meta == {"path": str(folder / "2.json"), "checksum": sum2, "version": 2, "profile_version": 1}, judged.meta)
+          judged.meta == {"path": str(folder / "2.json"), "checksum": sum2, "version": 2, "profile_version": 2}, judged.meta)
     store.use("rover", 1)
     check("resolved once in a course's process: a version chosen after it started does not part the referee from its navigator",
           robots.profile_file() == folder / "2.json" and robots.given_profile() == folder / "2.json")

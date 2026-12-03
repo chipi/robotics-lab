@@ -107,7 +107,8 @@ from 0.222 m; how many of their 16 lie under 0.23 m is not counted.
    placed no edge, so the floor is recorded as derived from the terms until a sweep finds a gap
    that fails ("Built" below; RFC-0034 section 3.1).* *Note (RFC-0034 step 1, 2026-12-03): under
    `profile_version` 2 each term is a record with its own `measured` and `why`; the floor is
-   `error_budget.terms.min_passage_width_m.value`, and a version-1 file's flat block is migrated.*
+   `error_budget.terms.min_passage_width_m.value`. Only version 2 is read; the old files were
+   converted once ([ADR-0034](ADR-0034-one-version-of-each-file-format.md)).*
 3. **The safety margins do not move.** The lethal (inscribed) cost radius, the warning field, the
    tight pivot's 0.15 m, the arc's 300 mm and the one-tight-pivot-per-spot rule stay as they are.
    They are there for contacts (b7 r2: four tight pivots took the room from 0.206 to 0.034 m).

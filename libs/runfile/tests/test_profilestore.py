@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from helpers import Checks, small_profile
-from runfile.profile import checksum, upgrade
+from runfile.profile import checksum
 from runfile.profilestore import Store, StoreError, diff
 
 check = Checks("PROFILE STORE")
@@ -96,16 +96,6 @@ d3 = diff(v2, v3)
 check("diff: a field added in a list of objects is named by its index", ("subsystems[1].what", None, "the front camera") in d3, d3)
 check("diff: measured and why are left out unless asked", all(not p.endswith(".why") for p, _, _ in d3)
       and ("footprint.why", None, "measured with a ruler") in diff(v2, v3, notes=True))
-flat = copy.deepcopy(v2)
-flat["profile_version"] = 1
-flat["variants"]["sim"] = {"error_budget": {"terms": {"plan_loss_m": 0.113, "measured": "2026-12-03, a batch", "why": "a door"}}}
-as_terms = upgrade(copy.deepcopy(flat))
-check("must fail: diff compares two versions as this reader reads them: a version-1 file and its own migration differ in nothing",
-      diff(flat, as_terms, notes=True) == [], diff(flat, as_terms, notes=True))
-as_terms["variants"]["sim"]["error_budget"]["terms"]["plan_loss_m"].update(value=0.12, n=40)
-check("diff across the versions names a term's changed value and count", diff(flat, as_terms) == [
-    ("variants.sim.error_budget.terms.plan_loss_m.n", None, 40), ("variants.sim.error_budget.terms.plan_loss_m.value", 0.113, 0.12)],
-      diff(flat, as_terms))
 
 # two robots, two chains
 store.seed("rover-b", repo)

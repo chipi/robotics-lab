@@ -20,7 +20,7 @@ class Checks:
 def small_profile() -> dict:
     """A small valid profile of no real robot (a rover): for the tests of the profile's schema, its store and its versions."""
     return {
-        "profile_version": 1, "id": "rover", "label": "A test rover", "kind": "rover",
+        "profile_version": 2, "id": "rover", "label": "A test rover", "kind": "rover",
         "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                       "physicalParameters": {"maximumSpeed": 0.5, "maximumAngularSpeed": 2.0}},
         "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []},

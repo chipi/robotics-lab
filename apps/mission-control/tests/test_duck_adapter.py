@@ -516,15 +516,6 @@ check("a pointer file's factsheet, capabilities and rates are the profile's (the
       cfg.kind == "duck" and cfg.factsheet == repo["factsheet"] and cfg.capabilities == repo["capabilities"]
       and cfg.rates == repo["rates"] and cfg.label == repo["label"] and cfg.profile.meta["checksum"] == checksum(repo),
       (cfg.kind, cfg.rates, cfg.profile.meta))
-from mission_control.robots import profile_of  # noqa: E402
-
-old = json.loads(REPO_PROFILE.read_text())
-old["profile_version"] = 1
-old["variants"]["sim"]["error_budget"]["terms"] = {"min_passage_width_m": 0.46, "measured": "2026-12-03, the sweep", "why": "the floor"}
-check("must fail: a version-1 profile about to be saved is checked as this reader reads it (migrated: the floor a term)",
-      profile_of(old, "sim", {}).get("error_budget.terms.min_passage_width_m.value") == 0.46,
-      profile_of(old, "sim", {}).get("error_budget.terms"))
-
 
 def refused(raw, why):
     try:
