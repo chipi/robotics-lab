@@ -267,6 +267,10 @@ with tempfile.TemporaryDirectory() as tmp:
               and near((((pc.get("min") or {}).get("labelRect") or {}).get("top", -99) + ((pc.get("min") or {}).get("labelRect") or {}).get("bottom", -99)) / 2, (pc.get("min") or {}).get("y"))
               and probe(ph, "document.querySelector('#clane .cmin').title") == "min 0.060 m, wall, at 2.40 s"
               and not any(overlap((pc.get("min") or {}).get("labelRect"), (pc.get("refs", {}).get(w) or {}).get("rect")) for w in ("alert", "radius")), (pc.get("min"), pc.get("refs")))
+        nm = probe(ph, "(() => { const n = document.querySelector('#clane .cl-name'), r = n.getBoundingClientRect(), L = document.getElementById('clane').getBoundingClientRect();"
+                       " return { bg: getComputedStyle(n).backgroundColor, dl: r.left - L.left, top: r.top - L.top, shown: r.width > 0 }; })()") or {}
+        check("must fail: narrow, the lane's name sits at its left, at its top, backed (the line does not run through it; 900 px, 2026-12-04)",
+              nm.get("shown") is True and 0 <= nm.get("dl", -1) <= 12 and nm.get("top", 99) <= 3 and nm.get("bg") not in (None, "rgba(0, 0, 0, 0)", "transparent"), nm)
         ph.set_viewport_size({"width": 1600, "height": 844})
         until(ph, f"{HOOK}().min && {HOOK}().min.label.includes('wall')", 3000)
         wide = (clr(ph) or {}).get("min") or {}

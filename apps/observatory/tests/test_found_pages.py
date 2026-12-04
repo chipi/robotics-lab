@@ -232,7 +232,7 @@ with tempfile.TemporaryDirectory() as tmp:
               len(pm.get("pins") or []) == 1 and close(pm["pins"][0].get("belief"), nm["where"]["belief"]) and pm["pins"][0].get("truth") is None, pm)
         warn_c = rgb(warn)
         xy = probe(page, f"window.miniview.internals.adapter.project({[*nm['where']['belief'], 0.05]})")
-        edge = [probe(page, f"window.miniview.internals.adapter.pixelAt({xy[0] + d}, {xy[1]})") for d in (-6, -5, -4, 4, 5, 6)] if isinstance(xy, list) else []
+        edge = [probe(page, f"window.miniview.internals.adapter.pixelAt({xy[0] + d}, {xy[1]})") for d in (-9, -8, -7, 7, 8, 9)]      # the 22 px square's sides: 6.2 to 9.6 px from its centre (stroke 4 to 14 of 64) if isinstance(xy, list) else []
         mid = probe(page, f"window.miniview.internals.adapter.pixelAt({xy[0]}, {xy[1]})") if isinstance(xy, list) else None
         check("must fail: drawn hollow: the warn colour on its sides, not in its middle (a recorded alarm's pin is a filled dot)",
               sum(like(e, warn_c) for e in edge) >= 2 and not like(mid, warn_c), (edge, mid, warn_c))
@@ -244,6 +244,10 @@ with tempfile.TemporaryDirectory() as tmp:
         until(page, "Math.abs(window.miniview.state().t - 2.2) < 0.06")
         check("must fail: a click on the square seeks to the finding", abs(page.evaluate("window.miniview.state().t") - 2.2) < 0.06, (xy, page.evaluate("window.miniview.state().t")))
         lg = probe(page, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])")
+        call(page, "window.miniview.setTime(2.1)")
+        prob = probe(page, "[...document.querySelectorAll('#inspBody .kv.problem')].map((r) => r.textContent)")
+        check("must fail: inside the alert (entered at 2.0 s, no exit yet) the Moment section says so: the distance, the obstacle, from when",
+              isinstance(prob, list) and len(prob) == 1 and "Alert" in prob[0] and "inside 0.130 m, wall" in prob[0] and "2.00 to the end" in prob[0], prob)
         check("must fail: the legend keys the square", ["Found by the analysis", "sq"] in (lg or []), lg)
         check("... and no console error", not page.logs, page.logs)
 
@@ -281,9 +285,9 @@ with tempfile.TemporaryDirectory() as tmp:
         toward = lambda c: isinstance(c, list) and isinstance(off, list) and sum(abs(a - w) for a, w in zip(c, warn_c)) < sum(abs(a - g) for a, g in zip(c, off))        # noqa: E731
         check("must fail: in the world frame a line in the warn colour joins the square (the belief) to the ring (the truth): at their midpoint, not beside it",
               any(toward(c) for c in line) and not like(off, warn_c) and abs(b_xy[1] - t_xy[1]) > 25, (line, off, b_xy, t_xy))
-        edge_now = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-6, -5, 5, 6)] if isinstance(b_xy, list) else []
+        edge_now = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-9, -8, 8, 9)] if isinstance(b_xy, list) else []
         call(aq, "window.miniview.setTime(1.0)")
-        edge_later = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-6, -5, 5, 6)] if isinstance(b_xy, list) else []
+        edge_later = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-9, -8, 8, 9)] if isinstance(b_xy, list) else []
         ground = px(aq, b_xy[0] + 40, b_xy[1] + 40) if isinstance(b_xy, list) else None
         faint = [e for e in edge_later if isinstance(e, list) and not like(e, warn_c) and sum(abs(a - g) for a, g in zip(e, ground or [0, 0, 0])) > 30]
         check("must fail: before the playhead reaches it the square is dimmed: its sides neither the full warn colour nor the ground, as they are once it is past",

@@ -197,7 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
                   and q.evaluate("window.miniview.state().status") == "ended", info)
         wp.wait_for_function("document.getElementById('runVerdict').textContent.includes('trapped') && document.getElementById('tm-badge').disabled", timeout=20000)
         check("the watch page shows the run end: the room event, the anomaly, the event and the verdict in the decisions, status ended",
-              wp.evaluate("window.miniview.state().status") == "ended" and wp.evaluate("[...document.querySelectorAll('#inspBody .dec .dr')].map((e) => e.textContent)") == ["room", "anomaly", "trapped", "verdict"],
+              wp.evaluate("window.miniview.state().status") == "ended" and wp.evaluate("[...document.querySelectorAll('#inspBody .dec .dr')].map((e) => e.textContent)") == ["verdict", "room", "anomaly", "trapped"],
               wp.evaluate("[...document.querySelectorAll('#inspBody .dec .dr')].map((e) => e.textContent)"))
         for lib, q in pages.items():
             q.wait_for_function("window.miniview.internals.M.pres.t1 === window.miniview.internals.M.run.t1", timeout=20000)

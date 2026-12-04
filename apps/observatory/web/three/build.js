@@ -426,6 +426,7 @@ export function buildRun(run, fr, world) {
   if (site) {
     const f = tf(site.t), pos = [];
     for (const a of site.site.areas) {
+      if (!Array.isArray(a?.polygon) || a.polygon.length < 3) continue;        // an area named with no outline is not drawn; it does not stop the run opening
       const pts = a.polygon.map(([x, y]) => f(x, y));
       pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; pos.push(p[0], p[1], 0.012, q[0], q[1], 0.012); });
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
@@ -466,7 +467,7 @@ export function buildRun(run, fr, world) {
       const pos = new Float32Array(items.length * 3), ts = items.map((x) => x.t), kind = shape === 'cross' ? 'contact' : 'anomaly';
       items.forEach((x, k) => pos.set([x.p[0], x.p[1], 0.05], k * 3));
       const draw = (opacity) => {
-        const p = pointsObj(pos, null, shape === 'ring' ? 12 : 14);
+        const p = pointsObj(pos, null, shape === 'ring' ? 20 : 22);        // px on screen: 14 and 12 were lost against the path and the body (2026-12-04)
         Object.assign(p.material, { map: pinTexture(shape), alphaTest: 0.3 * opacity, opacity, depthTest: false, color: col(hex) });
         p.renderOrder = 7; p.userData.pick = (hit) => ({ kind, t: ts[hit.index] });
         into.add(p);

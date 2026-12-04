@@ -240,6 +240,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   // the anomalies stream carries what the analysis found too (the replay's stage 4): while found pins are on the map it is not missing, whatever the run
   // recorded, so the outliner has its switch and the list says what the picture shows
   const foundPlaced = () => (M.run?.found || []).filter((a) => a.where?.belief || a.where?.truth).length;
+  const foundAll = () => (M.run?.found || []).length;
   const isMissing = (s) => !!s?.missing && !(s.id === 'anomalies' && foundPlaced());
   const cfg = (id) => M.modes[id] || { mode: 'at', n: 2 };
   const nodeId = (id) => {
@@ -332,6 +333,14 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   // reason when it has none for the run, and what is missing when it has none for this tick
   // the route's reason as the page says it: a scene file is named by its scene, not by where the data folder keeps it
   const plainWhy = (why) => String(why).replace(/\S*\/scenes\/([^/\s]+)\/scene\.json/g, '"$1"');
+  // the alert or touch in force at the playhead (problems.js's spans, as the map's ring and the problems lane), said in the Moment section
+  function problemsNow() {
+    if (!M.run) return '';
+    const end = M.run.t1, on = problemSpans(M.run.events || []).filter((q) => q.from <= M.t && M.t <= (q.to ?? end));
+    return on.map((q) => kv(q.kind === 'alert' ? 'Alert' : 'Touch', esc(q.kind === 'alert' ? `inside ${fx(q.r)} m${q.obstacle ? `, ${q.obstacle}` : ''}`
+      : `${q.part ?? 'a part'} into ${q.obstacle ?? 'an obstacle'}`) + ` <span class="pn-span">${q.from.toFixed(2)} to ${q.to == null ? 'the end' : `${q.to.toFixed(2)} s`}</span>`,
+      '', 'wrap problem')).join('');
+  }
   function nearestObstacle(m) {
     const c = M.clr;
     if (!c) return kv('Nearest obstacle', M.run?.ticks ? 'not loaded yet' : 'the run has no ticks', '', 'na');
@@ -516,6 +525,15 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     } else if (j.contacts_checked === false) {
       parts.push(`<div class="dsub">Contacts not checked${j.contacts_by ? ` (${esc(j.contacts_by)})` : ''}: ${esc(j.contacts_why || 'no reason recorded')}</div>`);
     }
+    // what the evaluator measured beside its rules (ADR-0033): the lowest trunk and the drop margin, each going to the moment it was set
+    for (const [key, name] of [['lowest_trunk', 'Lowest trunk'], ['min_drop', 'Drop margin']]) {
+      const q = j[key];
+      if (q && Number.isFinite(q.m)) parts.push(`<div class="dsub dmeas"${Number.isFinite(q.t) ? ` data-ct="${q.t}" role="button" tabindex="0" title="Go to ${q.t.toFixed(2)} s"` : ''}>`
+        + `${name}: ${fx(q.m)} m${Number.isFinite(q.t) ? ` at ${q.t.toFixed(2)} s` : ''}</div>`);
+    }
+    const tc = M.run.truth_copy;
+    if (tc && Number.isFinite(tc.ticks)) parts.push(`<div class="dsub">Truth copy: ${tc.unpaired ?? 0} of ${tc.ticks} ticks without a truth sample`
+      + `${Number.isFinite(tc.max_gap_ms) ? `, largest gap ${Math.round(tc.max_gap_ms)} ms${Number.isFinite(tc.max_gap_t) ? ` at ${tc.max_gap_t.toFixed(2)} s` : ''}` : ''}</div>`);
     if (jt) {
       parts.push(`<div class="dsub">${jt.available ? 'Evaluated with the simulator\'s truth' : `No truth: ${esc(jt.reason || 'no reason recorded')}`}</div>`);
       if (jt.unenforced?.length) parts.push(`<div class="dsub">Asked for, not enforced: ${jt.unenforced.map(esc).join(', ')}</div>`);
@@ -525,26 +543,26 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   function decidedHtml() {
     const evs = decidedList();
     const evaluated = evs.find((e) => e.kind === 'evaluated' && e.evaluated && 'pass' in e.evaluated);
-    const rows = evs.map((e) => {
-      if (e.kind === 'evaluated') {
-        const row = evaluatedRow(e);
-        if (row) return row + evaluatedMore(e);
-      }
+    // the evaluator's event, with its fields or (a run recorded before them) its text only, heads the tab with the navigator's verdict
+    const verdictEv = evaluated || evs.findLast((e) => e.kind === 'evaluated');
+    const rowOf = (e) => {
       const d = e.decision, why = d?.reason ?? e.invariant?.why ?? (e.text.startsWith(e.kind) ? e.text.slice(e.kind.length) : e.text).trim();
       return `<div class="dec ${isEvaluator(e) ? 'evaluator' : isStop(e.kind) ? 'hot' : ''}" data-t="${e.t}" role="button" tabindex="0" title="Go to ${e.t.toFixed(2)} s">`
         + `<span class="dt">${e.t.toFixed(1)}</span><div><div class="dr">${esc(d?.rule ?? e.kind)}</div>${why ? `<div class="dw">${esc(why)}</div>` : ''}`
-        + (d ? `<div class="dv">${Object.entries(d.values).map(([k, v]) => `${esc(k)} ${valText(v)}`).join(' · ')}</div>` : '')
-        + (e.invariant?.rule ? `<div class="dv">rule ${esc(e.invariant.rule)}</div>` : '') + '</div></div>'
-        + (e.kind === 'evaluated' ? evaluatedMore(e) : '');
-    }).join('') || '<div class="dnone">Nothing decided yet.</div>';      // a run with no events still has its verdict and the evaluator's truth
-    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec evaluator" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${evaluated ? "navigator's verdict" : 'verdict'}</div><div class="dw">${esc(r.verdict)}</div></div></div>` : '';
+        + (d ? `<div class="dv">${Object.entries(d.values).map(([k, v]) => `<span class="dvp"><span class="dvk">${esc(k)}</span> ${valText(v)}</span>`).join('')}</div>` : '')
+        + (e.invariant?.rule ? `<div class="dv">rule ${esc(e.invariant.rule)}</div>` : '') + '</div></div>';
+    };
+    const rows = evs.filter((e) => e !== verdictEv).map(rowOf).join('') || '<div class="dnone">Nothing decided yet.</div>';      // a run with no events still has its verdict and the evaluator's truth
+    // the navigator's own word for how it ended, in that word's tone (ended is neutral, not an error)
+    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec verdict" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${evaluated ? "navigator's verdict" : 'verdict'}</div><div class="dw">${badge('verdict', r.verdict)}</div></div></div>` : '';
     const truth = !evs.some((e) => e.kind === 'evaluated') && r.evaluator_truth ? evaluatedMore(null) : '';
-    return `<div class="decided"><div class="dh">What it decided</div>${rows}${end}${truth}</div>`;
+    const verdicts = (verdictEv ? (evaluatedRow(verdictEv) || rowOf(verdictEv)) + evaluatedMore(verdictEv) : '') + end + truth;
+    return `<div class="decided">${verdicts ? `<div class="dh">Verdict</div><div class="dverdicts">${verdicts}</div>` : ''}<div class="dh">What it decided</div><div class="dlist">${rows}</div></div>`;
   }
   // the row of the last event at or before the playhead is marked (and kept in view on the watch page)
   function paintDecidedNow() {
     if (M.tab !== 'decided' || !M.run) return;
-    const rows = [...document.querySelectorAll('#inspBody .dec')];
+    const rows = [...document.querySelectorAll('#inspBody .dlist .dec')];       // the decisions in time order; the verdicts above them are not the moment's
     let now = null;
     for (const r of rows) if (+r.dataset.t <= M.t + 1e-9) now = r;
     rows.forEach((r) => r.classList.toggle('now', r === now));
@@ -1019,7 +1037,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     return !L.length ? 'off' : k === L.length ? 'on' : k === 0 ? 'off' : 'mix';
   }
   const notDrawnHere = (id) => M.frame === 'map' && (id.startsWith('scene.') || id.startsWith('truth.'));
-  const rate = (s) => (isMissing(s) ? 'missing' : s.missing ? `${foundPlaced()} found` : !s.rate_hz && s.count ? 'static' : `${nf(s.count)} · ${s.rate_hz} Hz`);
+  const rate = (s) => (isMissing(s) ? 'missing' : s.missing ? `${foundAll()} found` : !s.rate_hz && s.count ? 'static' : `${nf(s.count)} · ${s.rate_hz} Hz`);
 
   function renderTree() {
     if (!M.run) { $('tree').innerHTML = ''; return; }
@@ -1171,7 +1189,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     let h;
     if (s) {
       h = `<div class="phead"><span style="color:${isMissing(s) ? 'var(--status-warn)' : sty.c}">${svgI(isMissing(s) ? 'hazard' : sty.i, 16)}</span><span class="nm">${esc(cap(s.name))}</span><span class="fchip">${esc(s.frame)}</span>`
-        + `<span class="id">${esc(n.id)}</span><span class="stat">${isMissing(s) ? `<span style="color:var(--status-warn)">${esc(cap(s.why || 'missing'))}</span>` : s.missing ? `${foundPlaced()} found by the analysis, none recorded` : `${nf(s.count)} records${s.rate_hz ? ` · ${s.rate_hz} Hz` : ' · static'}`}</span></div>`;
+        + `<span class="id">${esc(n.id)}</span><span class="stat">${isMissing(s) ? `<span style="color:var(--status-warn)">${esc(cap(s.why || 'missing'))}</span>` : s.missing ? `${foundAll()} found by the analysis (${foundPlaced()} on the map), none recorded` : `${nf(s.count)} records${s.rate_hz ? ` · ${s.rate_hz} Hz` : ' · static'}`}</span></div>`;
     } else {
       h = `<div class="phead"><span>${svgI(n.i, 16)}</span><span class="nm">${esc(n.name)}</span>${n.sfx ? `<span class="fchip">${esc(n.sfx)}</span>` : '<span></span>'}`
         + `<span class="id">${esc(n.id)}</span><span class="stat">${leafIds.length} streams · ${leafIds.length - live.length} missing</span></div>`;
@@ -1260,7 +1278,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
 
   // ---- rendering: the inspector (right) -----------------------------------------------------------------
-  const kv = (k, v, u = '', cls = '') => `<div class="kv ${cls}"><span class="k">${k}</span><span class="v">${v}</span><span class="u">${u}</span><button class="cp" title="Copy" data-copy="${esc(`${k}: ${v} ${u}`.replace(/<[^>]+>/g, ''))}">${svgI('copy', 11)}</button></div>`;
+  // a value too long for the row's one line (about 24 characters at the panel's width) wraps inside it, the row growing with it, not over the next
+  const kvLong = (v) => String(v).replace(/<[^>]+>/g, '').length > 24;
+  const kv = (k, v, u = '', cls = '') => `<div class="kv ${cls}${kvLong(v) && !/\bwrap\b/.test(cls) ? ' wrap' : ''}"><span class="k">${k}</span><span class="v">${v}</span><span class="u">${u}</span><button class="cp" title="Copy" data-copy="${esc(`${k}: ${v} ${u}`.replace(/<[^>]+>/g, ''))}">${svgI('copy', 11)}</button></div>`;
   const isec = (key, title, dot, body, act = '') => `<div class="sec" data-open="${M.secOpen['i' + key] !== false}" data-sec="i${key}"><button class="shead"><span class="caret">${svgI('chev', 12)}</span>${dot ? `<span class="dot" style="background:${dot}"></span>` : ''}${title}<span class="act">${act}</span></button><div class="ibody">${body}</div></div>`;
   let momentJson = null;
   const MOMENT_ACTS = '<span class="mono" data-link="1" style="cursor:pointer" title="Copy a link to this moment, framed on the robot">copy link</span><span class="mono" data-json="1" style="cursor:pointer">copy JSON</span>';
@@ -1314,8 +1334,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       const pose = (p) => kv('x', fx(p[0]), 'm') + kv('y', fx(p[1]), 'm') + kv('Yaw', fx(deg(p[2]), 1), '°');
       momentJson = { t: m.t, tick: m.tick, frame: M.frame, belief: (map ? m.bm : m.bw).map(f3), truth: m.tr && !map ? m.tr.map(f3) : null, distance: f3(m.dist), heading_error_deg: f3(m.herr), cmd: m.cmd, last_event: ev, ...(sg && { signals: sg.values }) };
       el.innerHTML =
-        isec('m', 'Moment', '', kv('Time', fx(M.t, 2), 's') + kv('Tick', `${m.tick + 1} of ${m.n}`) + kv('Map epoch from', fx(m.epoch, 2), 's'), MOMENT_ACTS)
-        + foundSection(m) + (hasSignals() ? signalsSection(sg) : '')
+        isec('m', 'Moment', '', kv('Time', fx(M.t, 2), 's') + kv('Tick', `${m.tick + 1} of ${m.n}`) + kv('Map epoch from', fx(m.epoch, 2), 's') + problemsNow(), MOMENT_ACTS)
+        + foundSection(m)
         + isec('b', 'Belief', 'var(--data-belief)', pose(map ? m.bm : m.bw), `<span class="fchip">${map ? 'map' : 'world'}</span>`)
         + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', 'none in this run', '', 'na'), '<span class="fchip">world</span>')
         + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
@@ -1323,6 +1343,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + isec('d', 'Depth frame', '', m.depthTick < 0 ? kv('Depth', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Floor returns', String(m.cnt.f)) + kv('Obstacle returns', String(m.cnt.o)) + kv('Overhead returns', String(m.cnt.v)) + kv('Below the floor', String(m.cnt.b)))
         + isec('r', 'Raw depth frame', '', rawSection())
         + isec('w', 'Plan and map', '', (m.plan ? kv('Plan', `${m.plan.k} of ${m.plan.n}`) + kv('Plan made at', fx(m.plan.t, 2), 's') : kv('Plan', 'none yet', '', 'na')) + (m.world ? kv('Map', `${m.world.k} of ${m.world.n}`) + kv('Map made at', fx(m.world.t, 2), 's') : kv('Map', 'none yet', '', 'na')))
+        + (hasSignals() ? signalsSection(sg) : '')
         + eventSections(ev);
     } else {
       const d = M.sel ? adapter.describe(M.sel) : null;
@@ -1836,8 +1857,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('tabExplore').onclick = () => openExplore(undefined, true);
   $('tabDecided').onclick = () => { M.tab = 'decided'; renderInsp(); };
   // a decision in the list: seek to it
-  $('inspBody').addEventListener('click', (e) => { const r = e.target.closest('.dec, .dc[data-ct]'); if (r) setTime(+(r.dataset.t ?? r.dataset.ct)); });
-  $('inspBody').addEventListener('keydown', (e) => { const r = e.target.closest('.dec, .dc[data-ct]'); if (r && e.key === 'Enter') setTime(+(r.dataset.t ?? r.dataset.ct)); });
+  $('inspBody').addEventListener('click', (e) => { const r = e.target.closest('.dec, .dc[data-ct], .dmeas[data-ct]'); if (r) setTime(+(r.dataset.t ?? r.dataset.ct)); });
+  $('inspBody').addEventListener('keydown', (e) => { const r = e.target.closest('.dec, .dc[data-ct], .dmeas[data-ct]'); if (r && e.key === 'Enter') setTime(+(r.dataset.t ?? r.dataset.ct)); });
   $('lanesBtn').onclick = () => { M.rows = !M.rows; renderLanes(); };
   $('loopBtn').onclick = () => { M.play.loop = !M.play.loop; renderTransport(); };
   $('speedBtn').onclick = (e) => popover(e.currentTarget, '<h6>Playback speed</h6>' + SPEEDS.map((s) => `<button class="item ${s === M.play.speed ? 'cur' : ''}" data-speed="${s}"><span>${s}×</span></button>`).join(''),

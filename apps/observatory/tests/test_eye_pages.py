@@ -299,14 +299,14 @@ with tempfile.TemporaryDirectory() as tmp:
         call(page, "window.miniview.setTime(2.0)")
         page.click("#tabDecided")
         rows = page.evaluate("[...document.querySelectorAll('#inspBody .dec')].map((r) => ({t: +r.dataset.t, rule: r.querySelector('.dr').textContent, cls: r.className, txt: r.textContent}))")
-        check("the Decided tab lists the events with their rule, then the verdict, with their times",
-              [(r["rule"], round(r["t"], 2)) for r in rows] == [("tight_pivot", 1.55), ("refused", 2.35), ("invariant", 2.65), ("verdict", 3.9)], rows)
-        check("a decision shows its reason and the values it compared; the evaluator's rows are marked",
-              "no clear floor for an arc" in rows[0]["txt"] and "room_m 0.156" in rows[0]["txt"] and "min_room_m 0.11" in rows[0]["txt"]
-              and "evaluator" in rows[2]["cls"] and "evaluator" in rows[3]["cls"], rows[0])
+        check("the Decided tab heads with the verdict, then lists the events with their rule, with their times",
+              [(r["rule"], round(r["t"], 2)) for r in rows] == [("verdict", 3.9), ("tight_pivot", 1.55), ("refused", 2.35), ("invariant", 2.65)], rows)
+        check("a decision shows its reason and the values it compared; the evaluator's rows are marked, the navigator's verdict is not an error",
+              "no clear floor for an arc" in rows[1]["txt"] and "room_m 0.156" in rows[1]["txt"] and "min_room_m 0.11" in rows[1]["txt"]
+              and "evaluator" in rows[3]["cls"] and "evaluator" not in rows[0]["cls"], rows[1])
         now = lambda: page.evaluate("[...document.querySelectorAll('#inspBody .dec')].filter((r) => r.classList.contains('now')).map((r) => +r.dataset.t)")  # noqa: E731
         check("the one at or before the playhead is marked", now() == [1.55] and page.evaluate("window.miniview.state().decided") == {"n": 3, "now": 1.55}, now())
-        page.click("#inspBody .dec:nth-child(3)")
+        page.click("#inspBody .dlist .dec:nth-child(2)")
         page.wait_for_function("Math.abs(window.miniview.state().t - 2.35) < 1e-6", timeout=10000)
         check("a click on a decision seeks to it, and the mark follows", now() == [2.35] and page.evaluate("window.miniview.state().follow") is False, now())
         call(page, "window.miniview.setTime(1.2)")
@@ -341,8 +341,8 @@ with tempfile.TemporaryDirectory() as tmp:
               att.evaluate("import('/web/shell/eye.js').then((m) => { const ev = [{kind: 'cliff_stop', t: 1.55}]; return [m.attentionAt(ev, 5.5).length, m.attentionAt(ev, 5.6).length, m.attentionAt(ev, 1.5).length]; })") == [1, 0, 0])
         att.click("#tabDecided")
         check("the Decided tab lists the glances, though the recording wrote them as not notable, with their decision's reason",
-              att.evaluate("[...document.querySelectorAll('#inspBody .dec .dr')].map((e) => e.textContent)") == ["tight_pivot", "cliff_stop", "refused", "glance", "invariant", "glance", "verdict"]
-              and "saw its edge" in att.evaluate("document.querySelector('#inspBody .dec:nth-child(5)').textContent"))
+              att.evaluate("[...document.querySelectorAll('#inspBody .dec .dr')].map((e) => e.textContent)") == ["verdict", "tight_pivot", "cliff_stop", "refused", "glance", "invariant", "glance"]
+              and "saw its edge" in att.evaluate("document.querySelector('#inspBody .dlist .dec:nth-child(4)').textContent"))
 
         # ---- the links, both ways, at the same moment --------------------------------------------------------------
         call(page, "window.miniview.setTime(2.05)")

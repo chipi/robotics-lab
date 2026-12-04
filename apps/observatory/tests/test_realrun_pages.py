@@ -69,6 +69,19 @@ with tempfile.TemporaryDirectory() as tmp:
             rows = [(q["anomaly"], q["belief"], pg.evaluate(AT_TICK, a["where"].get("t")), q["truth"]) for a, q in zip(placed, pm)]
             check(f"must fail: {name}: in the map frame each square is the belief the robot recorded at the places' tick (`where.t`), and there is no ring",
                   len(pm) == len(placed) and all(close(bq, rec, ROUNDED) and tr is None for _, bq, rec, tr in rows), rows)
+            pg.evaluate("window.miniview.setFrame('world')")
+            pg.evaluate(f"window.miniview.setTime({placed[0]['t'] + 0.5})")
+            pg.wait_for_timeout(400)
+            over = pg.evaluate("[...document.querySelectorAll('#inspBody .kv')].filter((r) => { const v = r.querySelector('.v').getBoundingClientRect(), b = r.getBoundingClientRect();"
+                               " return v.height > 0 && (v.bottom > b.bottom + 1 || v.top < b.top - 1); }).map((r) => r.textContent.slice(0, 60))")
+            check(f"must fail: {name}: no value in the Moment tab runs over its row (a long one wraps inside it)", over == [], over)
+            order = pg.evaluate("[...document.querySelectorAll('#inspBody .sec')].map((s) => s.dataset.sec)")
+            check(f"must fail: {name}: the Moment tab has the belief, the truth and the error (the nearest obstacle) before the signals",
+                  'ig' in order and all(k in order and order.index(k) < order.index('ig') for k in ('ib', 'it', 'ie')), order)
+            row = pg.evaluate("document.querySelector('#tree .row[data-id=\"anomalies\"] .meta')?.textContent")
+            n_all = len(got[key].get("found", []))
+            check(f"must fail: {name}: the outliner counts what the found lane counts ({n_all} found)", row == f"{n_all} found"
+                  and pg.evaluate("document.getElementById('flname')?.textContent.trim()") == f"Found {n_all}", row)
             check(f"... {name}: no console error", not logs, logs[:3])
             pg.context.close()
         b.close()

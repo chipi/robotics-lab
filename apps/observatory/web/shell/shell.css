@@ -361,7 +361,8 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .cl-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .cl-line { fill: none; stroke: var(--text-1); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .cl-line.over, .cl-join { fill: none; stroke: var(--text-1); stroke-width: 1; stroke-dasharray: 1 3; opacity: .6; vector-effect: non-scaling-stroke; }
-.cl-top { position: absolute; top: 0; right: var(--sp-1); color: var(--text-3); line-height: 12px; white-space: nowrap; pointer-events: none; }
+.cl-top { position: absolute; top: 0; right: var(--sp-1); color: var(--text-3); line-height: 12px; white-space: nowrap; pointer-events: none; z-index: 2; padding: 0 var(--sp-1); border-radius: var(--radius-1);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent); }        /* over the line it names, readable: backed as the other tags are */
 .cl-rl { stroke-width: 1; vector-effect: non-scaling-stroke; }
 .cl-rl.alert { stroke: var(--status-warn); stroke-dasharray: 5 3; }
 .cl-rl.radius { stroke: var(--status-error); }
@@ -427,7 +428,9 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
   .tlopts { grid-column: 1; grid-row: 2; border-right: 0; }
   .ruler { grid-column: 1; grid-row: 3; } .mlane { grid-column: 1; grid-row: 4; } .alane { grid-column: 1; grid-row: 5; } .alabel, .flabel, .plabel, .clabel { display: none; } .flane { grid-column: 1; grid-row: 6; }
   .plane { grid-column: 1; grid-row: 7; } .clane { grid-column: 1; grid-row: 8; }
-  .cl-name { display: block; position: absolute; top: 1px; left: 50%; transform: translateX(-50%); color: var(--text-3); font: 500 var(--fs-1) var(--font-ui); pointer-events: none; }
+  /* the lane's name at its left, as the lanes below name themselves, backed so the line under it does not run through it */
+  .cl-name { display: block; position: absolute; top: 1px; left: var(--sp-2); z-index: 2; padding: 1px var(--sp-1); border-radius: var(--radius-1); color: var(--text-1); font: 500 var(--fs-1) var(--font-ui); pointer-events: none;
+    background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
   .lanes { grid-column: 1; grid-row: 9; grid-template-columns: minmax(0, 1fr); max-height: 300px; } .lanes-l, .tlfill-l { display: none; }
   /* no label column on a phone: the names sit on the lanes, and are what a tap folds or selects */
   .dl { height: 34px; } .dl.sec { height: 38px; } .dl.spark { height: 48px; } .dl.miss { display: none; }
@@ -568,6 +571,11 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .dec.evaluator .dr { color: var(--status-error); }
 .dec.now { background: var(--surface-selected); border-left-color: var(--accent); }
 .dec.evaluated .dr { color: var(--text-1); }
+.dec.verdict .dr { color: var(--text-1); }
+.dec .dv { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); }
+.dec .dvp { white-space: nowrap; color: var(--text-2); } .dec .dvk { color: var(--text-3); }
+.devaluator .dmeas[data-ct] { cursor: pointer; } .devaluator .dmeas[data-ct]:hover { color: var(--text-1); text-decoration: underline; }
+.kv.problem .k { color: var(--status-warn); font-weight: 600; } .kv .pn-span { color: var(--text-3); font-size: var(--fs-1); }
 .dec .dfail { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); color: var(--text-2); font-size: var(--fs-2); }
 .devaluator { padding: 0 var(--sp-3) var(--sp-2) calc(46px + var(--sp-2) + var(--sp-3) + 3px); }
 .devaluator .dsub, .dec .dsub { color: var(--text-2); font-size: var(--fs-2); margin-top: var(--sp-1); }

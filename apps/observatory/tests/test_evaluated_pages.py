@@ -98,15 +98,15 @@ with tempfile.TemporaryDirectory() as tmp:
         b = launch(p)
         page = open_page(b, "fail1")
         rows = page.evaluate(ROWS)
-        check("must fail: the evaluator's verdict is its own row, FAIL, labelled apart from the navigator's",
-              [r[0] for r in rows] == ["invariant", "evaluator's verdict", "navigator's verdict"] and "FAIL" in rows[1][1] and rows[2][1] == "timeout", rows)
+        check("must fail: the evaluator's verdict is its own row, FAIL, labelled apart from the navigator's, both above the decisions",
+              [r[0] for r in rows] == ["evaluator's verdict", "navigator's verdict", "invariant"] and "FAIL" in rows[0][1] and rows[1][1].endswith("timeout"), rows)
         fails = page.evaluate("[...document.querySelectorAll('#inspBody .dec.evaluated .dfail li')].map((l) => l.textContent)")
         check("must fail: each failed rule is listed apart", fails == FAILED, fails)
         check("the verdict's badge says its status with a glyph and a word", page.evaluate(
             "(() => { const b = document.querySelector('#inspBody .dec.evaluated .ui-badge'); return [b.dataset.status, b.querySelector('.ui-word').textContent]; })()")
               == ["error", "FAIL"])
-        check("the invariant shows its why and its rule", "the trunk fell to 0.08 m" in rows[0][1]
-              and "rule fallen" in page.evaluate("document.querySelector('#inspBody .dec').textContent"), rows[0])
+        check("the invariant shows its why and its rule", "the trunk fell to 0.08 m" in rows[2][1]
+              and "rule fallen" in page.evaluate("document.querySelector('#inspBody .dlist .dec').textContent"), rows[2])
         cs = page.evaluate("[...document.querySelectorAll('#inspBody .dcontacts tbody tr')].map((r) => [r.dataset.ct ?? null, r.className, r.textContent])")
         check("must fail: the contacts are listed with their time, part, obstacle and depth; the deepest marked",
               [c[0] for c in cs] == ["1.42", "2.31", None] and "foot_l" in cs[0][2] and "sofa" in cs[0][2] and "4.2 mm" in cs[0][2]
@@ -140,22 +140,39 @@ with tempfile.TemporaryDirectory() as tmp:
         old = open_page(b, "old1")
         rows = old.evaluate(ROWS)
         check("a run recorded before the verdict's fields: its evaluated row shows its text, the end row is `verdict`",
-              rows == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and not old.evaluate(TEXT), rows)
+              [[r[0], r[1].replace("▲", "")] for r in rows] == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and not old.evaluate(TEXT), rows)
         i5 = open_page(b, "item5")
         rows, txt = i5.evaluate(ROWS), i5.evaluate(TEXT)
         cs = i5.evaluate("[...document.querySelectorAll('#inspBody .dcontacts tbody tr')].map((r) => [r.dataset.ct ?? null, r.textContent])")
         check("must fail: item 5's run (contacts, no verdict fields): its text row, `verdict`, and the contacts under it",
-              rows == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and "Contacts, by mujoco: 1 listed" in txt, (rows, txt))
+              [[r[0], r[1].replace("▲", "")] for r in rows] == [["evaluated", "never reached the goal"], ["verdict", "timeout"]] and "Contacts, by mujoco: 1 listed" in txt, (rows, txt))
         check("a contact whose time is not a number (\"nan\") or whose depth is missing is drawn with a dash, not a link, and breaks nothing",
               cs == [[None, "—foot_rwall_n—"]] and not i5.logs, (cs, i5.logs))
         check("no console error on the other runs", not low.logs and not old.logs, low.logs + old.logs)
 
         tr = open_page(b, "truth1")
         check("must fail: a run with the evaluator's truth and no event says so, and shows its verdict and the truth after it",
-              tr.evaluate(ROWS) == [["verdict", "timeout"]] and "Evaluated with the simulator's truth" in tr.evaluate(TEXT)
+              [[r[0], r[1].replace("▲", "")] for r in tr.evaluate(ROWS)] == [["verdict", "timeout"]] and "Evaluated with the simulator's truth" in tr.evaluate(TEXT)
               and "Nothing decided yet." in tr.evaluate("document.querySelector('#inspBody .decided').textContent")
               and tr.evaluate("document.querySelector('#inspBody .devaluator').previousElementSibling.matches('.dec')"),
               (tr.evaluate(ROWS), tr.evaluate(TEXT)))
+        nav = page.evaluate("(() => { const r = document.querySelector('#inspBody .dec.verdict'), e = document.createElement('i'); e.style.color = 'var(--status-error)';"
+                            " document.body.append(e); const err = getComputedStyle(e).color; e.remove();"
+                            " return r && { title: getComputedStyle(r.querySelector('.dr')).color, err, status: r.querySelector('.ui-badge')?.dataset.status }; })()")
+        check("must fail: the navigator's verdict is not drawn in the error colour (timeout: its badge says its own tone)",
+              bool(nav) and nav["title"] != nav["err"] and nav["status"] not in (None, "error"), nav)
+        kp = open_page(b, "kinds1")       # its site lists areas by name with no outline: it must still open
+        meas = kp.evaluate("[...document.querySelectorAll('#inspBody .devaluator .dsub')].map((d) => [d.textContent, d.dataset.ct ?? null])")
+        check("must fail: the evaluator's lowest trunk and drop margin are shown, each with its moment, and the truth copy's gaps (ADR-0033)",
+              ["Lowest trunk: 0.100 m at 2.50 s", "2.5"] in meas and ["Drop margin: 0.050 m at 2.00 s", "2"] in meas
+              and ["Truth copy: 1 of 30 ticks without a truth sample, largest gap 40 ms at 2.20 s", None] in meas, meas)
+        kp.click("#inspBody .dmeas[data-ct='2.5']")
+        try:
+            kp.wait_for_function("Math.abs(window.miniview.state().t - 2.5) < 1e-6", timeout=5000)
+        except Exception:
+            pass
+        check("must fail: a click on the lowest trunk goes to its moment", abs(kp.evaluate("window.miniview.state().t") - 2.5) < 1e-6, kp.evaluate("window.miniview.state().t"))
+        check("... and no console error", not kp.logs, kp.logs)
         check("a FAIL lists its rules with no heading (the heading is a no-verdict's)", not page.evaluate("document.querySelector('#inspBody .dec.evaluated .dsub')"))
 
         # the live path: an event pushed after the page opened (runstore.eventOf) is the event the run's summary has (store.apply), every kind
