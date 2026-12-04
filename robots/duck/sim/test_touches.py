@@ -107,6 +107,9 @@ check("must fail: both foot sites, near the floor", set(pr["feet"]) == {"left_fo
 check("must fail: the floor contacts at this step, on the floor's top, of the duck's own bodies",
       bool(pr["floor"]) and all(abs(c["pos"][2]) <= -c["dist"] + 1e-3 and c["part"] for c in pr["floor"]),
       pr["floor"][:3])
+check("must fail: v4, each servo's target (what robotd last wrote) and its signed force, by name",
+      set(pr.get("targets") or {}) == set(servos) == set(pr.get("forces") or {}) and any(v < 0 for v in pr["forces"].values()) and any(v > 0 for v in pr["forces"].values()),
+      {k: (pr.get("targets", {}).get(k), pr.get("forces", {}).get(k)) for k in servos[:3]})
 
 # which point: the physics above never makes a pair's deepest point differ from its first, so note_touches is fed steps by hand
 # (geom 0 the world's, geom 1 the duck's): two points in the first step, a shallower step, then a deeper one

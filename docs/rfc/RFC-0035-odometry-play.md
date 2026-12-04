@@ -123,3 +123,38 @@ A2, tested before robotd is touched, with A1 as the fallback, and E in any case.
 - That fixing the odometry ends the 16 refusals. It is expected from section 3 (the stretched grid
   opens them); it is shown only by step 5.
 - The other 29 refusals: their maps are not in the records (E).
+
+## 8. A2 tried, 2026-12-04: not buildable from what robotd has, in the simulator
+
+Steps 1 and 2 of section 5, on the first probe walks (`odom-play-slip`) and a second set with the
+servos' targets and signed forces (patch v4, `odom-play-side`). robotd's own odometry code replayed
+on each model of the link's angle; truth over each, the four walks (0.2, 0.2, 0.3, 0.3 m/s) of the
+second set:
+
+| The link's angle taken as | Truth / replay | Script |
+| --- | --- | --- |
+| the servo's (robotd today) | 0.854, 0.852, 0.918, 0.908 | `odom_play_slip.py` |
+| the servo's + the play, exact | 0.986, 0.988, 1.004, 0.998 | same |
+| at its limit on the true side | 0.990, 0.982, 1.011, 1.001 | `odom_play_model.py` |
+| a fixed offset per joint (the play's mean) | 0.854, 0.850, 0.919, 0.908 | `odom_play_offset.py` |
+| at the limit the servo's position error says, per joint | 0.851, 0.861, 0.928, 0.921 | `odom_play_side.py` |
+| at the limit the servo's signed force says, per joint | 0.852, 0.866, 0.930, 0.924 | same |
+| at the limit the leg's phase (stance, swing) says, per joint | 0.823, 0.830, 0.887, 0.882 | `odom_play_stance.py` |
+
+- **Step 1 passes.** With the true side, and the link between when less than half the play is used
+  (`three50` on the first set: 0.992, 0.995, 1.006, 1.008), the model reads within 1 %. So knowing
+  the side would be enough.
+- **Step 2 fails.** No signal robotd has predicts the side: the position error and the force agree
+  with the play's state in 54 % of the leg-joint samples (fitted per joint on 0.2 m/s, tested on
+  0.3 m/s); the leg's phase in 68 to 70 %. Each moves the replay by 1 % at most, or makes it worse.
+  The play sits mostly on one side of each joint, mirrored left and right, but where it sits on
+  average does not change the stride: the over-read comes from its switching sides within a step,
+  and none of these signals times the switches.
+- **Not covered.** The simulator's force is its MJCF position actuators', not the servo model the
+  walking policy was trained on (microduck `docs/design/simulation.md`), and its `read` drops the
+  current's sign; a real servo's signed current may carry the side. A model of the leg's dynamics
+  (the load from the gait, not a sign) was not tried.
+
+By section 5, step 1's rule, A2 goes no further: **A1 is next**, a per-robot odometry scale by
+speed in robotd, before mapd. Question 2 of section 6 (our patch to robotd, or only upstream) is
+open.

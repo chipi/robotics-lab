@@ -1,15 +1,16 @@
 diff --git i/src/mjlab_microduck/sim/body_server.py w/src/mjlab_microduck/sim/body_server.py
-index e587a1ad..2051459e 100644
+index e587a1ad..ef902651 100644
 --- i/src/mjlab_microduck/sim/body_server.py
 +++ w/src/mjlab_microduck/sim/body_server.py
-@@ -181,6 +181,37 @@ class World:
+@@ -181,6 +181,38 @@ class World:
          self.data = mujoco.MjData(self.model)
          self.lock = threading.Lock()
          self.bodies: list[Body] = []
-+        # robotics-lab's patch, the touches op, v3: every physics step's penetrating contact between a
++        # robotics-lab's patch, the touches op, v4: every physics step's penetrating contact between a
 +        # duck's geom and a world geom, kept per pair until a client takes them. A sampler reading the
 +        # pose at 20 Hz misses a touch shorter than 50 ms; this sees each 5 ms step. v2 adds where:
-+        # the contact point of the pair's first step and of its deepest (ADR-0033). v3 adds the probe op (Body.probe).
++        # the contact point of the pair's first step and of its deepest (ADR-0033). v3 adds the probe op (Body.probe),
++        # v4 its servo targets and forces.
 +        self.world_geom = self.model.geom_bodyid == 0
 +        self.touches: dict[tuple[int, int], list] = {}
 +
@@ -40,7 +41,7 @@ index e587a1ad..2051459e 100644
  
      def step(self, times: int = 1) -> None:
          """Advance the world, taking the lock once for the whole batch.
-@@ -194,6 +225,7 @@ class World:
+@@ -194,6 +226,7 @@ class World:
          with self.lock:
              for _ in range(times):
                  mujoco.mj_step(self.model, self.data)
@@ -48,7 +49,7 @@ index e587a1ad..2051459e 100644
                  # A duck nobody has enabled yet is put back where it was. Physics is shared, so
                  # it cannot simply not be stepped — and a hand steadying one robot while another
                  # walks about is an ordinary thing for a room to contain.
-@@ -241,6 +273,10 @@ class Body:
+@@ -241,6 +274,10 @@ class Body:
          # forty times what stepping four ducks' physics costs.
          self.camera: Camera | None = None
          self.trunk = int(model.jnt_qposadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
@@ -59,7 +60,7 @@ index e587a1ad..2051459e 100644
          self.trunk_dof = int(model.jnt_dofadr[ident(mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")])
  
          self.actuator_slice = np.array(self.actuators)
-@@ -338,6 +374,47 @@ class Body:
+@@ -338,6 +375,50 @@ class Body:
              },
          }
  
@@ -80,7 +81,8 @@ index e587a1ad..2051459e 100644
 +            for (d, o), v in taken]}
 +
 +    def probe(self) -> dict:
-+        """robotics-lab's patch, v3: what this duck's odometry can be checked against, now. Every hinge joint's angle by name,
++        """robotics-lab's patch, v3 (v4: each servo's target and signed force): what this duck's odometry can be checked against.
++        Every hinge joint's angle by name,
 +        the backlash joints among them (the play between a servo and its link: `read` gives the servo's side only), the
 +        trunk's pose, the foot sites the daemon's contact odometry anchors to, and this duck's contacts with the world's
 +        `floor` geom at this step (MuJoCo's contact points, world frame), so a sliding stance foot can be told from play."""
@@ -90,7 +92,9 @@ index e587a1ad..2051459e 100644
 +        with self.world.lock:
 +            out = {"sim_time": float(data.time),
 +                   "joints": {name(mujoco.mjtObj.mjOBJ_JOINT, j)[n:]: float(data.qpos[model.jnt_qposadr[j]]) for j in self.hinges},
-+                   "trunk": [float(v) for v in data.qpos[self.trunk : self.trunk + 7]], "feet": {}, "floor": []}
++                   "trunk": [float(v) for v in data.qpos[self.trunk : self.trunk + 7]], "feet": {}, "floor": [],
++                   "targets": {JOINT_NAMES[w]: float(data.ctrl[self.actuators[k]]) for k, w in enumerate(self.to_wire)},
++                   "forces": {JOINT_NAMES[w]: float(data.actuator_force[self.actuators[k]]) for k, w in enumerate(self.to_wire)}}
 +            for site in ("left_foot", "right_foot"):
 +                s = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, self.prefix + site)
 +                if s >= 0:
@@ -107,7 +111,7 @@ index e587a1ad..2051459e 100644
      def slow_sensors(self) -> dict:
          return {"volts": NOMINAL_VOLTS, "temps_c": [NOMINAL_TEMP_C] * len(JOINT_NAMES)}
  
-@@ -428,6 +505,10 @@ class Handler(socketserver.StreamRequestHandler):
+@@ -428,6 +509,10 @@ class Handler(socketserver.StreamRequestHandler):
              return body.slow_sensors()
          if op == "tof":
              return body.depth()
