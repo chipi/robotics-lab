@@ -247,6 +247,22 @@ less `duration_s`, placed at `deep_pos`); the run is a real-run fixture with thr
 fail without the fix. Not covered: a real contact that begins during the run (an enter and an
 exit both recorded), and a real proximity alert.
 
+**Stage 5, built (2026-12-04):** `GET .../tightest` is `observatory clearance` for one run
+(`clearance.measure`), against the truth the clearance lane reads, kept per run until its files or
+the layout's change (it reads the whole run: 0.31 s on ch3-s2, 49 s). The Moment tab's Tightest
+point section has a button to go there and the room split as the analysis splits it: the plan's
+clearance, less what the following lost, less what the localization lost, is the truth's (ch3-s2:
+0.184 - 0.036 - 0.090 = 0.058 m to `box` at 44.06 s, the lane's minimum); then the longitudinal,
+lateral and cross-track errors there, and the 95th percentiles over the ticks within 0.30 m. Where
+no plan was in force (the touch run) it says so instead of a 0. Checked on the real-run fixtures:
+the route against the command's own numbers, the lane's minimum, the cache and the scene file's
+stamp; the page's jump, its split and the no-plan case; six mutants fail them. Found on the way:
+the real-run fixtures dropped the plans, so the tightest point had no plan clearance on them; the
+cut keeps `/miniview/plan` now, and its own check compares the tightest point too (a mutant
+without the plans fails it). Not covered: the tightest point on the map (a marker of its own), a
+live run's tightest point while it moves (asked again on the found anomalies' beat, every 10 s,
+not checked), and runs with more than one epoch.
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Evaluator.check`, `contact.replay` and the page's

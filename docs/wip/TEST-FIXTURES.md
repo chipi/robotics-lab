@@ -34,8 +34,8 @@ move, gaps, event orders, the scene as the run had it.
 | Fixture | For | Status |
 | --- | --- | --- |
 | `tests/fixtures/anomalies/` | the detectors on slices of real navigator logs (RFC-0019) | in the gate |
-| `tests/fixtures/realruns/`: ch24-s2 `run-20261202-150710`, ch3-s2 `run-20261202-162935`, trimmed (344 KB) | stage 4's found pins on real runs, world and map frame (`test_realrun_pages.py`) | in the gate, 2026-12-04 |
-| `tests/fixtures/realruns/`: ch31-s304-probe-4d212a `run-20261204-172459`, trimmed (54 KB) | the first real recorded touch: its span, the Moment's line and its cross, for a contact begun before the run file (`test_realrun_pages.py`) | in the gate, 2026-12-04 |
+| `tests/fixtures/realruns/`: ch24-s2 `run-20261202-150710`, ch3-s2 `run-20261202-162935`, trimmed (346 KB, with the plans since stage 5) | stage 4's found pins on real runs, world and map frame, and stage 5's tightest point (`test_realrun_pages.py`, `test_tightest_route.py`) | in the gate, 2026-12-04 |
+| `tests/fixtures/realruns/`: ch31-s304-probe-4d212a `run-20261204-172459`, trimmed (55 KB) | the first real recorded touch: its span, the Moment's line and its cross, for a contact begun before the run file (`test_realrun_pages.py`) | in the gate, 2026-12-04 |
 
 ## Candidates
 

@@ -15,6 +15,8 @@
         .../semantic?from=&to=                        the semantic map's snapshots and the camera's sightings, in the map frame (RFC-0016)
         .../clearance                                 the truth's clearance to the nearest obstacle at every tick, with the alert ring and the radius,
                                                       or {"available": false, "why"} (ADR-0030)
+        .../tightest                                  the tightest point (`observatory clearance` for the run): where the truth came nearest an
+                                                      obstacle, the room split into plan, following and localization, the errors there; kept
         .../anomalies?on=&off=                        what the analysis found in the run (RFC-0019 section 3.2): the default track, with the
                                                       detectors named in `on` added and those in `off` left out; computed on request and kept
                                                       until the run, its layout, a detector or the choice changes
@@ -334,6 +336,50 @@ def found_anomalies(data: Path, run: dict, run_dir: Path, chosen: tuple | None =
     return out
 
 
+_tight: dict = {}               # run key -> (what it was computed from, the answer): the last FOUND_KEEP runs asked
+_tight_lock = threading.Lock()
+
+
+def tightest_point(data: Path, run: dict, run_dir: Path) -> dict:
+    """The tightest point's route (the replay's stage 5): `observatory clearance` for one run, against the truth the clearance line reads:
+    where the ground truth came nearest an obstacle, the room there split into the plan's clearance, the following and the localization
+    error, the errors there, and their 95th percentiles over the ticks near obstacles (observatory.clearance.measure). It reads the whole
+    run, so it is kept, keyed by the run's files and the layout's, as the found anomalies are. {"available": true, "tightest", "near",
+    "layouts"}, or {"available": false, "why"}."""
+    from observatory import anomalies, clearance
+    from runfile import mcapio
+    from runfile.validate import BrokenRun
+
+    try:
+        paths, layouts, why = truth_layouts(data, run)
+        files = sorted(Path(run_dir).iterdir())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return {"available": False, "why": f"the layout: {type(e).__name__}: {e}"}
+    own = Path(data) / "scenes" / str(run.get("scene") or "") / "scene.json"
+    made = (_stamp(files), _stamp([*paths, own]))
+    with _tight_lock:
+        kept = _tight.pop(run["key"], None)
+        if kept is not None:
+            _tight[run["key"]] = kept
+            if kept[0] == made:
+                return kept[1]
+    if not layouts:
+        out = {"available": False, "why": why}
+    else:
+        try:
+            res = clearance.measure(anomalies.Run(mcapio.read(run_dir, keep_raw=True)), anomalies.Truth.from_layouts(layouts))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, BrokenRun) as e:
+            return {"available": False, "why": f"the measure: {type(e).__name__}: {e}"}
+        out = ({"available": False, "why": res["why"]} if res["tightest"] is None
+               else {"available": True, "tightest": res["tightest"], "near": res["near"], "layouts": [str(x) for x in paths]})
+    with _tight_lock:
+        _tight.pop(run["key"], None)
+        _tight[run["key"]] = (made, out)
+        while len(_tight) > FOUND_KEEP:
+            _tight.pop(next(iter(_tight)))
+    return out
+
+
 def presence(run: dict, frames: dict, sig: dict | None = None, raw: list | None = None, sem: dict | None = None) -> dict:
     """Per stream: the spans where it has data (gaps longer than 3 ticks split them) or the times of
     its records, for the timeline's data rows."""
@@ -544,7 +590,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 raise HttpError(400, str(e)) from None
             what = parts[4] if len(parts) > 4 else ""
-            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "clearance", "anomalies", "presence", "live"):
+            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "clearance", "tightest", "anomalies", "presence", "live"):
                 raise HttpError(404, "not found")
             ld = cat.get(key)
             if ld is None:
@@ -709,6 +755,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with ld.data.changed:
                 sem = {k: list(v) for k, v in ld.data.sem.items()}
             return self._json(semantic_window(sem, t_from, t_to))
+        if what == "tightest":
+            if n == 0:
+                return self._json({"available": False, "why": "the run has no ticks yet"})
+            return self._json(tightest_point(cat.data, run, ld.dir))
         if what == "anomalies":
             try:
                 chosen = detector_choice(q.get("on"), q.get("off"))

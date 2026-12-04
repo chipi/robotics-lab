@@ -348,6 +348,25 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const i = clearanceAt(c, m.t, m.t);
     return i < 0 ? kv('Nearest obstacle', 'no truth at this tick', '', 'na') : kv('Nearest obstacle', esc(c.obstacles[c.obstacle[i]]), '', 'wrap') + kv('Clearance', fx(c.clearance_m[i]), 'm', 'derived');
   }
+  // the run's tightest point (the replay's stage 5, `observatory clearance`): where the truth came nearest an obstacle, a button to go there, and
+  // what put it there. The room is split as the analysis splits it, so the lines add up: the plan's clearance, less what the following lost (the plan
+  // less the belief), less what the localization lost (the belief's room less the truth's) is the truth's clearance.
+  function tightestSection() {
+    const x = M.tight, sec = (body) => isec('x', 'Tightest point', '', body);
+    if (!x) return sec(kv('Tightest point', M.run?.ticks ? 'not loaded yet' : 'the run has no ticks', '', 'na'));
+    if (!x.available) return sec(kv('Tightest point', `<span title="${esc(plainWhy(x.why))}">not available</span>`, '', 'na'));
+    const p = x.tightest, s = p.split, n = x.near;
+    const room = s.plan_m == null ? kv("Plan's clearance", 'no plan in force there', '', 'na')
+      : kv("Plan's clearance", fx(s.plan_m), 'm', 'derived') + kv('Lost to following', fx(s.following_m), 'm', 'derived');
+    return sec(kv('At', `<button class="tp-go" data-seek="${p.t}" title="Go to the tightest point">${fx(p.t, 2)} s</button>`, '')
+      + kv('Obstacle', esc(p.obstacle), '', 'wrap') + room + kv('Lost to localization', fx(s.localization_m), 'm', 'derived')
+      + kv('Truth\'s clearance', fx(s.truth_m), 'm', 'derived')
+      + kv('Longitudinal error', fx(p.longitudinal_m), 'm', 'derived') + kv('Lateral error', fx(p.lateral_m), 'm', 'derived')
+      + (p.cross_track_m == null ? kv('Cross-track error', 'no plan in force there', '', 'na') : kv('Cross-track error', fx(p.cross_track_m), 'm', 'derived'))
+      + kv('Near ticks', `${n.n} within ${fx(n.within_m, 2)}`, 'm')
+      + kv('Localization, p95', fx(n.distance_p95_m), 'm', 'derived') + kv('Cross-track, p95', fx(n.cross_track_p95_m), 'm', 'derived')
+      + kv('Room lost, p95', fx(n.plan_loss_p95_m), 'm', 'derived'));
+  }
   // the signals' values at the playhead: the sample at or before it (ADR-0013); null when there is no sample yet
   function sigMoment() {
     const n = sampleN(), i = sampleIdx(M.t);
@@ -644,7 +663,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       M.open =Object.fromEntries(T.order.filter((id) => T.nodes[id].kids).map((id) => [id, T.nodes[id].section ? !!open[id] : true]));
       for (const p of T.parents[M.selNode] || []) M.open[p] = true;                // the selected stream is in view
       M.modes = Object.fromEntries((run.streams || []).map((s) => [s.id, { mode: s.default_mode || 'at', n: 2 }]));
-      M.run = run; M.fr = store.fr; M.pres = pres; M.clr = null; clrAsked = -1; M.found = null; fdAsked = null;
+      M.run = run; M.fr = store.fr; M.pres = pres; M.clr = null; clrAsked = -1; M.found = null; fdAsked = null; M.tight = null;
       if (hasSignals() && !hasTicks()) M.hideMissing = true;                   // what the run has is the signals: the streams it lacks are a click away ("Show them")
       M.bw = M.fr.belief.map((p, k) => toWorld(epochAt(M.fr.t[k]).map_to_world, p));
       for (const e of run.events) if (!(e.kind in M.kinds)) M.kinds[e.kind] = e.kind !== 'leg';
@@ -658,7 +677,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       layout();
       askRender();
       renderAll();
-      loadClearance(); loadFound();
+      loadClearance(); loadFound(); loadTightest();
       return state();
     } finally { M.loading = false; }
   }
@@ -711,6 +730,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       if (key) json(`${API}runs/${key}/presence`).then((p) => { if (M.runId === key) { M.pres = p; renderLanes(); } }).catch(() => {});
       if (M.run && M.run.ticks !== clrAsked) loadClearance();       // the clearance line follows the ticks on the presence rows' beat: never more often than they are
       if (M.run && fdAsked && (M.run.status !== fdAsked.status || (M.run.ticks !== fdAsked.ticks && Date.now() - fdAsked.at >= FOUND_EVERY_MS))) loadFound();
+      if (M.run && tpAsked && (M.run.status !== tpAsked.status || (M.run.ticks !== tpAsked.ticks && Date.now() - tpAsked.at >= FOUND_EVERY_MS))) loadTightest();
     }, Math.max(0, 2000 - (Date.now() - presAt)));
   }
   // the clearance route (ADR-0030) is the truth against the run's layout, computed per request: asked when the run opens (a run with ticks) and again only when its ticks have
@@ -759,6 +779,17 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       renderTree();                                     // the anomalies row: present or missing with the found pins
     }
     renderLegend();
+  }
+  // the tightest point (stage 5) reads the whole run too: asked on the found anomalies' beat
+  let tpAsked = null, tpSeq = 0;
+  async function loadTightest() {
+    const run = M.run, key = M.runId;
+    if (!run || !key) return;
+    tpAsked = { ticks: run.ticks, status: run.status, at: Date.now() };
+    const mine = ++tpSeq;
+    const x = await json(`${API}runs/${key}/tightest`).catch((e) => ({ available: false, why: `the tightest point did not load: ${e.message}` }));
+    if (mine !== tpSeq || M.run !== run) return;
+    M.tight = x; scheduleInsp();
   }
   async function loadClearance() {
     const run = M.run, key = M.runId;
@@ -1339,6 +1370,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + isec('b', 'Belief', 'var(--data-belief)', pose(map ? m.bm : m.bw), `<span class="fchip">${map ? 'map' : 'world'}</span>`)
         + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', 'none in this run', '', 'na'), '<span class="fchip">world</span>')
         + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
+        + tightestSection()
         + isec('c', 'Command', '', kv('Forward', fx(m.cmd?.[0]), 'm/s') + kv('Turn', fx(m.cmd?.[1]), 'rad/s'))
         + isec('d', 'Depth frame', '', m.depthTick < 0 ? kv('Depth', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Floor returns', String(m.cnt.f)) + kv('Obstacle returns', String(m.cnt.o)) + kv('Overhead returns', String(m.cnt.v)) + kv('Below the floor', String(m.cnt.b)))
         + isec('r', 'Raw depth frame', '', rawSection())
