@@ -195,8 +195,14 @@ the map frame, no legend shape) fail them.
 Not covered: the record does not say at which tick its place was taken, so a map re-anchored
 between `t` and that tick would put the map frame's square in the wrong place; none of the 719
 runs in the scratch data has more than one epoch (40 of 45 findings have a place), so it has not
-happened, and a fix (the tick's time in `where`) changes RFC-0019's record. The join line and
-the dimmed pin's colour are not checked; `not_applied` reasons name the command's `--layout`.
+happened, and a fix (the tick's time in `where`) changes RFC-0019's record. `not_applied` reasons
+name the command's `--layout`.
+Fixed after it shipped (the follow-up commit): on a run that recorded no anomaly of its own the
+anomalies layer was hidden as a missing stream, so the pins were built and not shown; two of the
+four real runs above (ch24-s2, ch3-s2) are such runs, and their check had compared the places
+only. The layer is now shown for the found pins too, and the real-run check asks whether it is.
+Three more checks (a run with its belief 25 cm off the truth): the layer shown there, the line
+between the square and the ring, the square dimmed before the playhead; three mutants fail them.
 
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked

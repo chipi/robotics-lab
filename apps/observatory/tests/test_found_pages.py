@@ -55,6 +55,12 @@ def to_map(x, y):
     return [c * (x - ox) + s * (y - oy), -s * (x - ox) + c * (y - oy)]
 
 
+def apart_ticks(n=30, dy=-0.25):
+    """ticks() with the belief a steady 25 cm short of the truth in y (under belief_vs_truth's lines: no change, p95 under 0.35 m): the near miss's
+    two places apart, by more than the pins' size on the screen."""
+    return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, walk(k) + dy, 0.0], truth=[0.1 * k, walk(k), 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(n)]
+
+
 def turned_ticks(n=30):
     """ticks() with the belief in the map of EPOCH: the same place in the world, so still only the near miss."""
     return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[*to_map(0.1 * k, walk(k)), -EPOCH[2]], truth=[0.1 * k, walk(k), 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(n)]
@@ -70,6 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     alert = (2.0, "event", {"kind": "anomaly", "text": "anomaly proximity_alert: enter", "notable": True, "t_src": 2.0, "raw": ALERT})
     make_run(data, "duck/room/near1", records(ticks(), alert))
     make_run(data, "duck/room/turned1", records(turned_ticks(), epoch=EPOCH))
+    make_run(data, "duck/room/apart1", records(apart_ticks()))
     make_run(data, "duck/room/clean1", records([tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0], cmd=[0.3, 0.0], depth=[])
                                                 for k in range(20)]))
     # a live run, written before the server starts (so the catalog has it), its first five ticks only: the rest and its end come below
@@ -79,6 +86,7 @@ with tempfile.TemporaryDirectory() as tmp:
     api = lambda p: get(base, "/api/v1" + p)[1]        # noqa: E731
     near1 = api("/runs/duck/room/near1/anomalies")
     turned1 = api("/runs/duck/room/turned1/anomalies")
+    apart1 = api("/runs/duck/room/apart1/anomalies")
 
     def ready(page, t=60000):
         page.wait_for_function("window.__ready === true", timeout=t)
@@ -214,6 +222,35 @@ with tempfile.TemporaryDirectory() as tmp:
               and not close(tm.get("belief"), tw.get("belief"), 0.05), (tw, tm, to_map(*tn[0]["where"]["belief"])))
         check("... and no console error", not tp.logs, tp.logs)
         tp.close()
+
+        # ---- a run whose belief is 5 cm off the truth: the line between the square and the ring; dimmed before the playhead -----------------
+        ap = apart1.get("found") or [{}]
+        check("the apart run finds only the near miss, its belief 25 cm short of its truth (the control)", [(a["anomaly"], a["t"]) for a in ap] == [("near_miss", 2.2)]
+              and close(ap[0]["where"]["belief"], [ap[0]["where"]["truth"][0], ap[0]["where"]["truth"][1] - 0.25], 2e-3), ap)
+        aq = open_page(b, "apart1")
+        until(aq, f"({PINS} || {{ pins: [] }}).pins.length === 1", 10000)
+        call(aq, "window.miniview.setTime(3.8)")
+        check("must fail: on a run that recorded no anomaly of its own the found pins are still shown (the layer is theirs too)", pins(aq).get("visible") is True, pins(aq))
+        bw, tw2 = ap[0]["where"]["belief"], ap[0]["where"]["truth"]
+        px = lambda pg, x, y: probe(pg, f"window.miniview.internals.adapter.pixelAt({x}, {y})")        # noqa: E731
+        b_xy = probe(aq, f"window.miniview.internals.adapter.project({[*bw, 0.05]})")
+        t_xy = probe(aq, f"window.miniview.internals.adapter.project({[*tw2, 0.05]})")
+        mid = [(b_xy[0] + t_xy[0]) / 2, (b_xy[1] + t_xy[1]) / 2] if isinstance(b_xy, list) and isinstance(t_xy, list) else None
+        line = [px(aq, mid[0] + d, mid[1]) for d in (-1, 0, 1)] if mid else []
+        off = px(aq, mid[0] + 12, mid[1]) if mid else None
+        # a 1 px line is blended with the ground at its edges: a pixel of it is nearer the warn colour than the ground
+        toward = lambda c: isinstance(c, list) and isinstance(off, list) and sum(abs(a - w) for a, w in zip(c, warn_c)) < sum(abs(a - g) for a, g in zip(c, off))        # noqa: E731
+        check("must fail: in the world frame a line in the warn colour joins the square (the belief) to the ring (the truth): at their midpoint, not beside it",
+              any(toward(c) for c in line) and not like(off, warn_c) and abs(b_xy[1] - t_xy[1]) > 25, (line, off, b_xy, t_xy))
+        edge_now = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-6, -5, 5, 6)] if isinstance(b_xy, list) else []
+        call(aq, "window.miniview.setTime(1.0)")
+        edge_later = [px(aq, b_xy[0] + d, b_xy[1]) for d in (-6, -5, 5, 6)] if isinstance(b_xy, list) else []
+        ground = px(aq, b_xy[0] + 40, b_xy[1] + 40) if isinstance(b_xy, list) else None
+        faint = [e for e in edge_later if isinstance(e, list) and not like(e, warn_c) and sum(abs(a - g) for a, g in zip(e, ground or [0, 0, 0])) > 30]
+        check("must fail: before the playhead reaches it the square is dimmed: its sides neither the full warn colour nor the ground, as they are once it is past",
+              sum(like(e, warn_c) for e in edge_now) >= 2 and len(faint) >= 2, (edge_now, edge_later, ground))
+        check("... and no console error", not aq.logs, aq.logs)
+        aq.close()
 
         # ---- the detectors: a switch each, this browser's choice ----------------------------------------------------------------------
         EXP = sorted(d for d, v in near1["detectors"].items() if not v["default"])

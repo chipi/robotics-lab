@@ -267,8 +267,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // the scene's real hazards drawn over the robot's model, so what is there and not in the model reads (RFC-0013 mockup A)
     if (id === 'hazards.top') return M.ov.hazards_top && M.frame === 'world' && shown('scene.hazards', view);
     const s = stream(id);
+    // the anomalies layer holds what the analysis found too (the replay's stage 4): it is drawn for those pins when the run recorded no anomaly of its own
+    const foundPins = id === 'anomalies' && (M.run?.found || []).some((a) => a.where?.belief || a.where?.truth);
     if (id === 'body.model') { if (!M.robot || !hasTicks()) return false; }      // the Robot layer: not a stream, the robot's description
-    else if (!s || s.missing) return false;
+    else if (!s || (s.missing && !foundPins)) return false;
     return [id, ...(T.parents[id] || [])].every((k) => M.on[k] !== false && !(view && M.vv[view]?.[k] === false));
   }
   const size = (id) => M.size[id] ?? SIZE_DEFAULT[id] ?? (SIZE_KIND[id] === 'line' ? 2 : 4);
