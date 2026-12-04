@@ -1,0 +1,125 @@
+# RFC-0035: The duck's odometry reads long because of its joints' play; correct it where it starts
+
+**Status:** Proposed (2026-12-04). The operator, the same day: A2 first ("yes, try A2 first";
+section 6, question 1)
+**Date:** 2026-12-04
+**Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
+it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
+very crucial".
+**Builds on:** [RFC-0034](RFC-0034-onboarding-a-robot.md) (a robot's measured errors in its profile,
+one set in the simulator and one on the real robot),
+[ADR-0027](../adr/ADR-0027-simulator-first.md) (simulator first),
+[ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md) (scenes from the error budget).
+**Evidence:** at b82075e; Pollen's microduck at 094d4bb4 and microduck_rl at 0daab160 (the pins).
+The work log is [STABILIZE-AB.md](../wip/STABILIZE-AB.md), "Why the map had no path" and "Where
+the map's metres go wrong". What is not verified is in section 7.
+
+## 1. The problem
+
+16 of the 45 "no path on the map" refusals that can be replayed from their records (section 3) have
+the true room open: doors 0.27 to 0.45 m wide, where the duck needs 0.24 m. In all 16 the map's wall
+cells and the depth memory together close the way; either alone leaves it open. They put the same
+faces a few centimetres apart, and the planner keeps both.
+
+The first answer offered was a second scale on mapd's grid, ×1.04 on top of the 0.911 already
+applied. The operator asked whether that would solve the cause or a symptom. A symptom: the 4 % is
+what is left of a correction made in the wrong place. This RFC traces the cause and proposes the fix
+there.
+
+## 2. The chain, from the cause to the refusal
+
+1. **The joints have play.** In the simulator's walking scene each servo is followed by a passive
+   backlash hinge of ±1° (microduck_rl `add_backlash.py`; the walking policy needs it to walk). Under
+   load the play sits near its limit: within 10 % of it in 62 to 66 % of the leg joints' samples
+   while walking.
+2. **robotd's odometry does not see the play.** Its contact odometry (microduck `odometry` crate)
+   takes the leg's shape from the joint angles the body server reports, which are the servo's side,
+   as a real servo's encoder would be. The legs are taken to reach further than they do, and the
+   stride is counted long: 10 to 15 % long, more at low speed.
+3. **mapd keeps the odometry's scale.** mapd's keyframes are linked by that odometry, and scan
+   matching does not correct the scale. At every stop the navigator's belief is the raw odometry
+   ×0.910 (504 runs), so mapd's pose is the odometry's.
+4. **We correct afterwards, with one number.** `calibration/sim.json` `odom_scale` 0.911 (measured
+   2026-11-14, straight walks at 0.3 m/s) shrinks the odometry, mapd's pose and mapd's grid alike.
+   The navigator walks mostly at 0.2 m/s, where the over-read is larger, so the belief still reads
+   about 3 % long. mapd's grid comes out about 4 % short. A likely reason, not measured: the grid
+   places true-metre depth readings at odometry-metre poses, and the one scale shrinks both.
+5. **The grid and the memory disagree.** The navigator's depth memory is true-metre readings from
+   the believed pose. A face 1.4 m from the start lands up to about 11 cm from where the grid has
+   it. Where they differ by more than half a cell, `CostGrid.from_map_grid` keeps both, and a door
+   closes.
+
+## 3. Evidence
+
+| Step | What was measured | Result | Script |
+| --- | --- | --- | --- |
+| 5 | The 45 refusals re-planned with the navigator's own `CostGrid` and `plan()` | 16 refuse again; for the other 29 the record holds no map from the moment of the refusal (the last is 0.1 to 8 s older) | `scripts/stabilize/nopath_replan.py` |
+| 5 | The same 16, the grid stretched ×1.02, ×1.04, ×1.06 | 9, 13, 16 find a way | same |
+| 5 | Memory points with a wall cell under them, 589 runs | 0.25 as the navigator had it; 0.37, 0.40, 0.41 stretched ×1.02, ×1.04, ×1.06 | `scripts/stabilize/map_agree.py` |
+| 4 | The grid's walls against the real boxes, 375 runs | best fit ×1.04 (quartiles 1.025, 1.055); mean wall-to-face distance 3.2 cm, 1.6 cm at the fit | `scripts/stabilize/map_scale.py` |
+| 3 | Odometry, belief and truth, 504 runs | truth / odometry 0.881 (quartiles 0.875, 0.888); belief / odometry at stops 0.910 | `scripts/stabilize/odom_vs_mapd.py` |
+| 1, 2 | Four straight walks, robotd's own odometry code replayed on the logged angles | the table below | `robots/duck/sim/probes/odom_play_slip.py`, `odom_play_slip_report.py`, `odom_replay/` |
+
+Truth over each, per walk:
+
+| vx m/s | robotd live | replay, servo angles | replay, servo + play | mapd's pose |
+| --- | --- | --- | --- | --- |
+| 0.2 | 0.845, 0.853 | 0.845, 0.853 | 0.985, 0.986 | 0.845, 0.861 |
+| 0.3 | 0.906, 0.902 | 0.906, 0.902 | 1.003, 1.000 | 0.922, 0.902 |
+
+The servo replay equals robotd's live odometry, so the replay is robotd's code. With the play, the
+error drops from 10 to 15 % to 1.5 % or less, which bounds foot slip and everything else. The body
+server's probe op that reads the play is our patch, v3 (`robots/duck/sim/patches/body-server-touches.patch`;
+`scripts/host-setup` applies it).
+
+## 4. Options
+
+| Option | Where | What it fixes | Against it |
+| --- | --- | --- | --- |
+| **A1.** A per-robot odometry scale in robotd, by speed, before mapd | robotd (Pollen's) | mapd builds in true metres, the grid and the memory agree, 0.911 goes | still a fitted number, by speed (0.849 to 0.930); the simulator's and the real duck's differ |
+| **A2.** The play in robotd's odometry: a loaded joint's link taken at its play limit, on the side the load pushes it | robotd (Pollen's) | the same, from the robot's measured play rather than a speed table | needs a signal robotd has that says which way each joint is loaded; untested |
+| B. The simulator reports the link's angle | the body server | the simulator's odometry | hides from the simulator what a real servo would show: rejected |
+| C. Our side only: stretch the grid (×1.04), or put the memory into mapd's metres | the navigator | the planner's consistency | a second correction on the first; the map's metres stay wrong; a symptom |
+| D. The narrow fix's 0.10 m ring (`--nav-fix narrow`) | the navigator | opens all 16 | cuts the safety margin; a symptom |
+| E. Log the grid each plan used, at a refusal | the navigator | every refusal can be replayed (29 of 45 cannot now) | none; independent of the rest |
+
+## 5. Proposal
+
+A2, tested before robotd is touched, with A1 as the fallback, and E in any case.
+
+1. **The best A2 can do, offline.** Replay the logged walks with each link at its play limit on
+   the side it really sat. If that is not within about 2 % of the truth, A2 is not worth building:
+   go to A1.
+2. **Whether robotd can tell the side.** Add the servo targets to the probe and check whether the
+   servo's position error (target minus measured) predicts which side the play sits on. This needs
+   one probe walk with the simulator, on the operator's word.
+3. **The patch.** A2 (or A1) as our patch to robotd, applied by `scripts/host-setup` like the body
+   server's, with a test that replays the logged walks through it. The play per joint comes from
+   the profile (RFC-0034): the simulator's from the MJCF, the real duck's measured.
+4. **Remove the after-the-fact scale.** `odom_scale` and `odom_by_speed` go from
+   `calibration/sim.json`, and the navigator stops scaling mapd's pose and grid.
+5. **Check it.** `odom_vs_mapd.py`, `map_scale.py` and `map_agree.py` on new runs: truth / odometry
+   near 1, the grid's best fit near ×1.00, memory on the walls well above 0.25. Then an A/B on
+   challenges 24 and 28 against the current navigator, on the operator's word.
+6. **E**, as its own change in the navigator.
+7. **Upstream.** The issue for Pollen ([UPSTREAM-ODOMETRY-DRAFT.md](../wip/UPSTREAM-ODOMETRY-DRAFT.md))
+   rewritten from these measurements, posted only on the operator's word.
+
+## 6. Questions for the operator
+
+1. A2 first, with A1 as the fallback, or A1 now? **Answered 2026-12-04: A2 first.**
+2. The fix lives as our patch to robotd (as the body server's does), offered to Pollen, or only
+   upstream?
+3. Step 2's probe walk and step 5's A/B: simulator time, each on your word.
+
+## 7. Not verified
+
+- The grid being short because true-metre depth is placed at odometry-metre poses (section 2,
+  step 4). Consistent with the numbers; not measured.
+- Foot slip on its own. It is bounded (1.5 % or less), not measured: a contact point moves as the
+  foot rolls, so its travel is not slip.
+- Turns. The four walks are straight; the yaw is the IMU's, but turning steps were not replayed.
+- The real duck. Its play is not measured; ±1° is the simulator model's figure.
+- That fixing the odometry ends the 16 refusals. It is expected from section 3 (the stretched grid
+  opens them); it is shown only by step 5.
+- The other 29 refusals: their maps are not in the records (E).

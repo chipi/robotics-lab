@@ -277,7 +277,7 @@ What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
     separate (above).
 - **Where the map's metres go wrong: the joints' play (2026-12-04, measured; nothing in the
   navigator changed).** The operator asked whether a second scale (×1.04) would treat a symptom.
-  It would. Traced:
+  It would. Traced (the proposal: [RFC-0035](../rfc/RFC-0035-odometry-play.md)):
   - **robotd's odometry over-reads, and nothing after it corrects the scale.** In 504 runs
     (`scripts/stabilize/odom_vs_mapd.py`), truth over robotd's raw odometry (`odom_raw`) is
     0.881 (quartiles 0.875 and 0.888). The belief at stops is that odometry ×0.910 (median;

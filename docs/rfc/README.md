@@ -97,5 +97,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   questions as recommended; the error table and the shared names built on branch `seams`)
 - [RFC-0034 — Onboarding a robot: calibration procedures that write its error budget into the
   profile](RFC-0034-onboarding-a-robot.md) (Accepted, 2026-12-03)
+- [RFC-0035 — The duck's odometry reads long because of its joints' play; correct it where it
+  starts](RFC-0035-odometry-play.md) (Proposed, 2026-12-04)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
