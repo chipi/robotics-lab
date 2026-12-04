@@ -22,7 +22,9 @@ move, gaps, event orders, the scene as the run had it.
   needs them. Commit the script that cut them, as `make_anomaly_fixtures.py` does, with a
   README that names each fixture's source run, window and what it is for.
 - **Record the size.** Every fixture's bytes are in its README. The Observatory's committed
-  fixtures were 796 KB before the real runs and are 1.2 MB with them (2026-12-04); a new one
+  fixtures were 712 KB before the real runs, 1.06 MB with the first two and 1.11 MB with the
+  touch run (2026-12-04, the committed files' bytes; an earlier count here, 796 KB and 1.2 MB,
+  was wrong); a new one
   that adds more than a few hundred KB gets asked about first.
 - **Review the set when a stage ends**: what the stage's checks needed that no fixture had,
   and which fixtures no test reads any more (remove them).
@@ -33,6 +35,7 @@ move, gaps, event orders, the scene as the run had it.
 | --- | --- | --- |
 | `tests/fixtures/anomalies/` | the detectors on slices of real navigator logs (RFC-0019) | in the gate |
 | `tests/fixtures/realruns/`: ch24-s2 `run-20261202-150710`, ch3-s2 `run-20261202-162935`, trimmed (344 KB) | stage 4's found pins on real runs, world and map frame (`test_realrun_pages.py`) | in the gate, 2026-12-04 |
+| `tests/fixtures/realruns/`: ch31-s304-probe-4d212a `run-20261204-172459`, trimmed (54 KB) | the first real recorded touch: its span, the Moment's line and its cross, for a contact begun before the run file (`test_realrun_pages.py`) | in the gate, 2026-12-04 |
 
 ## Candidates
 
@@ -42,5 +45,6 @@ Not cut yet; each needs a check that would read it.
   to 1.0 s per ask; a fixture would let a test hold a bound on it.
 - A real run whose map is re-anchored mid-run (a second epoch), for the map frame's pins and
   tracks. Not looked for yet.
-- A real run with a recorded contact and a proximity alert, for the crosses and the alert's
-  ring.
+- A real run with a contact that begins during the run (an enter and an exit) and a proximity
+  alert, for the alert's ring. The touch run above has neither: its contact began before the
+  run file, and it recorded no proximity alert.

@@ -1,6 +1,7 @@
 """The found pins on real runs (docs/wip/TEST-FIXTURES.md), in headless Chromium: two simulator runs, trimmed (tests/fixtures/realruns, cut by
 make_realrun_fixtures.py), neither of which recorded an anomaly of its own. Each finding with a place is drawn: in the world frame its square and ring
-are the route's `where`; in the map frame its square is the belief the robot recorded at the tick the places are from (`where.t`). No console errors.
+are the route's `where`; in the map frame its square is the belief the robot recorded at the tick the places are from (`where.t`). A third run, the first
+real recorded touch, has a contact begun before the run file (its exit and no enter): the lane, the Moment and the map show it. No console errors.
 Run: cd apps/observatory && uv run python tests/test_realrun_pages.py"""
 
 import shutil
@@ -15,6 +16,7 @@ from observatory.shots import launch
 check = Checks("REALRUN PAGES")
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "realruns" / "data"
 RUNS = ["duck/ch24-s2/run-20261202-150710", "duck/ch3-s2/run-20261202-162935"]
+TOUCH = "duck/ch31-s304-probe-4d212a/run-20261204-172459"
 PINS = "window.miniview.internals.adapter.found()"
 # the route gives the places to the millimetre (5e-4 m per component at most); turned back through the epoch's rotation that is at most
 # sqrt(2) * 5e-4 per component of the map frame's belief
@@ -84,6 +86,32 @@ with tempfile.TemporaryDirectory() as tmp:
                   and pg.evaluate("document.getElementById('flname')?.textContent.trim()") == f"Found {n_all}", row)
             check(f"... {name}: no console error", not logs, logs[:3])
             pg.context.close()
+        # the first real recorded touch (item 6): the duck started beside ch31's hidden box, its jaw on it from before the run file began, so the run
+        # has the contact's exit and no enter; the lane, the Moment and the map must still show it, from the exit's time less its duration
+        name = TOUCH.split("/")[1]
+        ev = get(base, f"/api/v1/runs/{TOUCH}/events?kinds=contact")[1]
+        ex = [e["contact"] for e in ev if e["contact"]["phase"] == "exit"]
+        check(f"{name}: the run recorded one contact exit, jaw_soft off hidden after 10.145 s, and no enter (the control)",
+              len(ev) == 1 and len(ex) == 1 and ex[0]["part"] == "jaw_soft" and ex[0]["obstacle"] == "hidden" and ex[0]["duration_s"] == 10.145, ev)
+        pg = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+        logs = []
+        pg.on("console", lambda m: logs.append(m.text) if m.type == "error" else None)
+        pg.on("pageerror", lambda e: logs.append(str(e)))
+        boot(pg, f"{base}/web/three/#scene={name}&run={TOUCH}&view=top", "window.miniview !== undefined", 30000)
+        pg.wait_for_function("window.miniview.state().run !== null", timeout=60000)
+        pg.evaluate("window.miniview.setTime(3.6)")
+        pg.wait_for_timeout(400)
+        bars = pg.evaluate("[...document.querySelectorAll('#plane .pb.contact')].map((b) => +b.dataset.from)")
+        begun = ex[0]["t"] - ex[0]["duration_s"]
+        check(f"must fail: {name}: the problems lane has the touch, from the exit's moment less its duration ({begun:.3f} s)",
+              len(bars) == 1 and abs(bars[0] - begun) < 1e-9, bars)
+        touch = pg.evaluate("[...document.querySelectorAll('#inspBody .kv.problem')].map((r) => r.textContent)")
+        check(f"must fail: {name}: the Moment at 3.6 s says the touch in force", any("jaw_soft" in r and "hidden" in r for r in touch), touch)
+        marks = (pg.evaluate("window.miniview.internals.adapter.problems()") or {}).get("contacts") or []
+        check(f"must fail: {name}: the map has the touch's X where it was deepest (deep_pos)",
+              len(marks) == 1 and marks[0]["from"] == "pos" and close(marks[0]["at"], ex[0]["deep_pos"][:2], 1e-9), marks)
+        check(f"... {name}: no console error", not logs, logs[:3])
+        pg.context.close()
         b.close()
     httpd.shutdown()
 

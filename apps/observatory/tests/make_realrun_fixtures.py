@@ -22,7 +22,7 @@ from helpers import catalog, get, serve  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "fixtures" / "realruns" / "data"
 DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/work/microduck-nav-runs/r6/scratch/data")
-RUNS = ["duck/ch24-s2/run-20261202-150710", "duck/ch3-s2/run-20261202-162935"]
+RUNS = ["duck/ch24-s2/run-20261202-150710", "duck/ch3-s2/run-20261202-162935", "duck/ch31-s304-probe-4d212a/run-20261204-172459"]
 KEEP = {"/miniview/run", "/miniview/end", "/miniview/event", "/miniview/segment", "/tf", "/belief/pose", "/truth/pose",
         "/miniview/command", "/miniview/tilt", "/miniview/tick_extra", "/map", "/miniview/memory"}
 

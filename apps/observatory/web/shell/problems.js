@@ -11,7 +11,7 @@ export const aboutT = (e) => { const r = e.contact || e.anomaly?.values || {}; r
 // A run evaluated by the MuJoCo checker (ADR-0033 decision 2) writes no contact events: its contacts are the list in the `evaluated` event. Each listed contact is
 // then a contact of no length at its time, so the map and the lane show it as they show a recorded one. Recorded contact events, when there are any, win.
 export function withEvaluatedContacts(events) {
-  if (events.some((e) => e.contact)) return events;
+  if (events.some((e) => e.contact)) return withOrphanExits(events);
   const j = events.find((e) => e.kind === 'evaluated' && Array.isArray(e.evaluated?.contacts) && e.evaluated.contacts.length);
   if (!j) return events;
   const made = [];
@@ -21,6 +21,26 @@ export function withEvaluatedContacts(events) {
     made.push({ t: c.t, kind: 'contact', contact: { ...rec, phase: 'enter' } }, { t: c.t, kind: 'contact', contact: { ...rec, phase: 'exit' } });
   }
   return [...events, ...made].sort((a, b) => a.t - b.t);
+}
+
+// A contact that began before the run file did (a duck placed touching: ch31-s304-probe-4d212a, its jaw on the box from -0.15 s) has its exit and no enter. Its
+// enter is made from the exit: at the exit's moment less its duration_s, placed where it was deepest (deep_pos, the only place it records), so the lane, the
+// Moment and the map show it as they show one recorded whole.
+function withOrphanExits(events) {
+  const open = new Map(), made = [];
+  for (const e of events) {
+    const c = e.contact;
+    if (!c || !finite(e.t)) continue;
+    const key = `${c.part ?? ''}|${c.obstacle ?? ''}`;
+    if (c.phase === 'enter') open.set(key, (open.get(key) || 0) + 1);
+    else if (c.phase === 'exit' && open.get(key)) open.set(key, open.get(key) - 1);
+    else if (c.phase === 'exit') {
+      const end = aboutT(e), t = finite(c.duration_s) ? end - c.duration_s : end;
+      made.push({ t, kind: 'contact', contact: { phase: 'enter', t, part: c.part ?? null, obstacle: c.obstacle ?? null, by: c.by ?? null,
+        ...(Array.isArray(c.deep_pos) ? { pos: c.deep_pos } : {}), from_exit: true } });
+    }
+  }
+  return made.length ? [...events, ...made].sort((a, b) => a.t - b.t) : events;
 }
 
 // [{ kind: 'contact' | 'alert', from, to | null, ev: the enter's index in events, part, obstacle, r }], by start time. Several contacts are open at once (the

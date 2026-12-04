@@ -12,6 +12,8 @@ anomalies route answers the same on the trimmed run as on the whole one.
 | --- | --- | --- | --- |
 | `duck/ch24-s2/run-20261202-150710` | the scratch installation, 2026-12-02 | 1,765,124, 187,882 | no anomaly recorded; the analysis finds the odometry at 0.941 and a near miss to `door_n` at 44.338 s |
 | `duck/ch3-s2/run-20261202-162935` | the scratch installation, 2026-12-02 | 1,430,088, 154,272 | no anomaly recorded; the analysis finds two near misses (42.657 s, 49.014 s) |
+| `duck/ch31-s304-probe-4d212a/run-20261204-172459` | the scratch installation, 2026-12-04 | 307,950, 52,888 | a real recorded touch: the duck started beside the hidden box, its jaw on it from -0.145 s, so the run has the contact's exit and no enter |
 
-Both are the runs a check by hand found the found pins missing on (stage 4, corrected in
-`fcfb773`).
+The first two are the runs a check by hand found the found pins missing on (stage 4, corrected
+in `fcfb773`). The third was made for item 6 of the screenshot audit (2026-12-04), with
+`lab-challenge 31 --seed 304 --start 1.45,-0.21,1.417 --goal 0.3,0.0 --recover-refusals`.

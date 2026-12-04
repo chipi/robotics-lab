@@ -234,6 +234,18 @@ four real runs above (ch24-s2, ch3-s2) are such runs, and their check had compar
 only. The layer is now shown for the found pins too, and the real-run check asks whether it is.
 Three more checks (a run with its belief 25 cm off the truth): the layer shown there, the line
 between the square and the ring, the square dimmed before the playhead; three mutants fail them.
+A real recorded touch (item 6 of the screenshot audit, 2026-12-04): none of the runs on hand had
+one the map could place, and today's navigator kept its trunk 0.2 m or more from every box in
+seven runs. Cutting the torque near a box (a limp fall moves the trunk about 0.06 m) touched
+nothing at 0.21 m; goals near the hidden box were refused or stopped 0.26 m short. A start
+beside it did it: `lab-challenge 31 --seed 304 --start 1.45,-0.21,1.417 --goal 0.3,0.0
+--recover-refusals` (the navigator refuses, no room to turn) recorded `jaw_soft` on `hidden`
+from -0.145 s to 10.0 s, 0.08 mm deep at most. On the page it showed a bug: the contact began
+before the run file, so the run has its exit and no enter, and the lane, the Moment and the map
+showed nothing of it (only the Decided tab did). The enter is now made from the exit (its moment
+less `duration_s`, placed at `deep_pos`); the run is a real-run fixture with three checks, which
+fail without the fix. Not covered: a real contact that begins during the run (an enter and an
+exit both recorded), and a real proximity alert.
 
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
