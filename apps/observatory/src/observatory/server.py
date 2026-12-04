@@ -319,7 +319,8 @@ def found_anomalies(data: Path, run: dict, run_dir: Path, chosen: tuple | None =
     except (OSError, ValueError, KeyError, TypeError, AttributeError, BrokenRun) as e:
         return {"available": False, "why": f"the analysis: {type(e).__name__}: {e}"}
     out = {"available": True, "found": [a for a in res["anomalies"] if a["source"] == "analysis"], "ran": res["ran"],
-           "not_applied": res["not_applied"], "failed": res["failed"],
+           "not_applied": {d: f"{r}, and this run has none: {why}" if r == anomalies.NEEDS_LAYOUT else r for d, r in res["not_applied"].items()},
+           "failed": res["failed"],
            "not_run": {d.id: "switched off" if d.default else "experimental: off unless switched on" for d in anomalies.DETECTORS.values() if d.id not in chosen},
            "chosen": list(chosen),
            "detectors": {d.id: {"version": d.version, "rule": d.rule, "default": d.default, "note": d.note} for d in anomalies.DETECTORS.values()},

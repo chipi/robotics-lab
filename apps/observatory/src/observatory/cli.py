@@ -309,7 +309,7 @@ def cmd_anomalies(args) -> None:
         print(f"  tagged by the robot while it ran, read from the run's own events: {len(robot)} ("
               + ", ".join(f"{k} {robot.count(k)}" for k in dict.fromkeys(robot)) + ")")
     for d, reason in res["not_applied"].items():
-        print(f"  did not apply: {d}: {reason}")
+        print(f"  did not apply: {d}: {reason}" + (" (--layout)" if reason == anomalies.NEEDS_LAYOUT else ""))
     for d, err in res["failed"].items():
         print(f"  failed: {d}: {err}")
     if why and res["not_applied"]:

@@ -142,6 +142,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("must fail: a run with no scene file of its own: the layout's detectors are not applied, with the reason; the rest ran; nothing found",
           un.get("available") is True and un.get("found") == [] and "near_miss" in un.get("not_applied", {}) and "near_miss" not in un.get("ran", [])
           and "dithering" in un.get("ran", []) and bool(un.get("why_no_layout")), un)
+    nm_why = un.get("not_applied", {}).get("near_miss", "")
+    check("must fail: its reason says why this run has none (the page has no --layout to pass, so the command's flag is not named)",
+          "--layout" not in nm_why and nm_why.startswith("needs the simulator's layout, and this run has none: ") and un["why_no_layout"] in nm_why, nm_why)
 
     # ---- a live run: read as recorded so far, and again when it has grown -----------------------------------------------------------
     l0 = api("duck/ch-syn/live/anomalies")

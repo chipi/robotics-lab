@@ -619,6 +619,9 @@ def area_uncovered(det, run: Run, truth, cfg: dict) -> list:
     return out
 
 
+NEEDS_LAYOUT = "needs the simulator's layout"       # the command adds its flag (--layout), the route why the run has none
+
+
 class Detector:
     def __init__(self, id: str, version: int, fn, rule: str, needs: tuple, default: bool, note: str = ""):
         self.id, self.version, self.fn, self.rule, self.needs, self.default, self.note = id, version, fn, rule, needs, default, note
@@ -630,7 +633,7 @@ class Detector:
         if "truth" in self.needs and not run.has_truth:
             return "the run has no truth pose (a real robot's, or a recording without the simulator's)"
         if "layout" in self.needs and truth is None:
-            return "needs the simulator's layout (--layout)"
+            return NEEDS_LAYOUT
         if "worlds" in self.needs and not run.worlds:
             return "the run has no map snapshots"
         if "floors" in self.needs and truth is not None and not truth.floors:

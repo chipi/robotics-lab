@@ -195,8 +195,10 @@ the map frame, no legend shape) fail them.
 Not covered: the record does not say at which tick its place was taken, so a map re-anchored
 between `t` and that tick would put the map frame's square in the wrong place; none of the 719
 runs in the scratch data has more than one epoch (40 of 45 findings have a place), so it has not
-happened, and a fix (the tick's time in `where`) changes RFC-0019's record. `not_applied` reasons
-name the command's `--layout`.
+happened, and a fix (the tick's time in `where`) changes RFC-0019's record.
+Fixed after it shipped: a detector that needs the layout said `(--layout)` on the page too, a
+flag the page has no way to pass; the route now says why this run has none, the command keeps
+its flag (a check each, a mutant each).
 Fixed after it shipped (the follow-up commit): on a run that recorded no anomaly of its own the
 anomalies layer was hidden as a missing stream, so the pins were built and not shown; two of the
 four real runs above (ch24-s2, ch3-s2) are such runs, and their check had compared the places

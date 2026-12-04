@@ -404,6 +404,9 @@ code, text, _ = cmdline("anomalies", "graze_b10b_r2", *LAYOUTS)
 check("anomalies: the table has the near miss, its severity and its places", code == 0 and "near_miss" in text and "critical" in text and "kit_stool2" in text
       and "->" in text, text)
 check("anomalies: the footer counts and names what did not run", "1 anomaly" in text and "not run" in text and "missed_obstacle" in text, text.splitlines()[-1][:90])
+code, text, _ = cmdline("anomalies", "graze_b10b_r2")
+check("anomalies: without a layout the command names its flag in the reason (the route says why the run has none instead)",
+      code == 0 and "did not apply: near_miss: needs the simulator's layout (--layout)" in text, [x for x in text.splitlines() if "did not apply" in x])
 code, text, _ = cmdline("anomalies", "graze_b10b_r2", "--json", *LAYOUTS)
 doc = json.loads(text)
 check("anomalies --json: the records, what ran, what did not apply", code == 0 and doc["run"] == "duck/apartment/graze_b10b_r2" and len(doc["anomalies"]) == 1
