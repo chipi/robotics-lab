@@ -241,6 +241,40 @@ What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
   - "no path on the map", 24 runs: in 23 the true room had a way from the true pose to the goal
     for a disc of 0.083, 0.10 and 0.12 m radius; in 1 only at 0.083 m. The words are true (the map
     had none); the map was wrong about the room. A finding about the navigator, not the verdict.
+- **Why the map had no path (2026-12-04; a diagnosis, nothing changed).** 45 "no path on the map"
+  runs logged a map before the refusal (`nopath_replan.py`, the navigator's own `CostGrid` and
+  `plan()` on the last logged map and the refused row's depth memory):
+  - **16 reproduce the refusal; 29 cannot be replayed.** For those 29 the last `world` row is 0.1
+    to 8 s older than the refusal, and the planner had a newer map from mapd that the record does
+    not hold. Rebuilt from the older map, all 29 have a way.
+  - **In all 16, the wall cells and the depth memory together close the way.** Without the wall
+    cells there is a way, and without the memory there is one too. The narrow fix's 0.10 m ring
+    also opens all 16.
+  - **The two place the same faces apart.** mapd's grid is scaled by `odom_scale` 0.911
+    (`calibration/sim.json`, the table's value at 0.3 m/s); the memory is the depth sensor's
+    points from the believed pose. In 589 runs' last maps, the share of memory points with a wall
+    cell under them is 0.25 (median) as the navigator had it, and 0.37, 0.40, 0.41 with the grid
+    stretched ×1.02, ×1.04, ×1.06 about the map's origin (`map_agree.py`). Against the room
+    (375 runs with a `scene.xml`, `map_scale.py`), the wall cells fit the real faces best with the
+    grid stretched by a median ×1.04 (quartiles 1.025 and 1.055; 312 runs at ×1.02 or more, 1 at
+    ×0.98 or less); the median distance of a wall cell from the nearest real face drops from
+    3.2 cm to 1.6 cm (mean over runs). So mapd's metres are about 4 % shorter than the room
+    after the 0.911 correction, and the grid's walls sit short of where the memory puts them.
+    Where they differ by more than half a cell, `from_map_grid` keeps both, and the obstacle
+    comes out thicker.
+  - **Stretching the grid opens the refusals.** Re-planned with the grid ×1.02, 9 of the 16 find
+    a way; ×1.04, 13; ×1.06, 16.
+  - **Against the room** (5 of the 16 have a `scene.xml`, all ch28, doors 0.43 to 0.45 m): of the
+    wall cells within the ring of the true way, 21 of 29 are more than 5 cm from any real face,
+    all on the near side of the hidden box or a door post (toward the start). The believed pose
+    was 0.7 to 6.1 cm from the true one at the refusal.
+  - **Not covered.** 29 of 45 refusals cannot be replayed from the record. The truth comparison is
+    on 5 runs, one challenge. Stretching is about the map frame's origin, taken as the first stop
+    (`belief_from_mapd` was zero in all 45). Why mapd's metres are 4 % short after 0.911 was not
+    looked at: mapd's own scan matching, or the speed dependence of the odometry (0.849 at
+    0.2 m/s, 0.930 at 0.4 m/s). No reproduced refusal had a door truly too narrow, so it is not
+    shown that a stretched grid keeps such a door closed. The "no room to turn" refusals are
+    separate (above).
 - **K52, contact events against a real touch: one real touch now, partly checked.** The touch
   made for the Observatory (`item6-touch/ch31-s304-probe-4d212a/run-20261204-172459`, jaw_soft
   into hidden, 0.08 mm at most): `verify_touch.py` FAILs only on the enter, which the record lacks
