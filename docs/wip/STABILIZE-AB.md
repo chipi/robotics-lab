@@ -275,6 +275,38 @@ What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
     0.2 m/s, 0.930 at 0.4 m/s). No reproduced refusal had a door truly too narrow, so it is not
     shown that a stretched grid keeps such a door closed. The "no room to turn" refusals are
     separate (above).
+- **Where the map's metres go wrong: the joints' play (2026-12-04, measured; nothing in the
+  navigator changed).** The operator asked whether a second scale (×1.04) would treat a symptom.
+  It would. Traced:
+  - **robotd's odometry over-reads, and nothing after it corrects the scale.** In 504 runs
+    (`scripts/stabilize/odom_vs_mapd.py`), truth over robotd's raw odometry (`odom_raw`) is
+    0.881 (quartiles 0.875 and 0.888). The belief at stops is that odometry ×0.910 (median;
+    range 0.873 to 0.926), so mapd's fixes leave the odometry's scale as it is. The belief reads
+    about 3 % long while the grid reads about 4 % short. The likely reason, not measured
+    directly: mapd puts true-metre depth readings at odometry-metre poses, and the 0.911 shrinks
+    both. If that is right, no single scale applied after mapd can be right.
+  - **The cause is the play between each servo and its link.** The simulator's walking scene
+    gives each joint a passive backlash hinge of ±1° after the servo (`add_backlash.py` in
+    microduck_rl). The body server reports the servo's side only, as a real servo's encoder
+    does. robotd's contact odometry (`odometry` crate) takes the leg's shape from those angles.
+    The body server's probe op (`patches/body-server-touches.patch`, v3) reads the backlash
+    angles too. Four straight walks on the open `backlash` scene
+    (`robots/duck/sim/probes/odom_play_slip.py`, `odom_play_slip_report.py`, `odom_replay/`),
+    with robotd's own odometry code replayed on the logged angles, give truth over each:
+
+    | vx m/s | robotd live | replay, servo angles | replay, servo + play | mapd's pose |
+    | --- | --- | --- | --- | --- |
+    | 0.2 | 0.845, 0.853 | 0.845, 0.853 | 0.985, 0.986 | 0.845, 0.861 |
+    | 0.3 | 0.906, 0.902 | 0.906, 0.902 | 1.003, 1.000 | 0.922, 0.902 |
+
+    The servo replay equals robotd's live odometry, so the replay is robotd's code. With the
+    play added, the error drops from 10 to 15 % to 1.5 % or less, which bounds foot slip and
+    everything else; it is not measured on its own (a contact point moves as the foot rolls, so
+    its travel is not slip). The play sits within 10 % of its limit in 62 to 66 % of the
+    leg-joint samples while walking. mapd's pose keeps the odometry's error.
+  - **Not covered.** One scene, four walks, straight only (no turns). A real duck's play is not
+    measured; the MJCF's 2° peak to peak is Pollen's figure. The probe needs the v3 patch on the
+    host (`scripts/host-setup` applies it).
 - **K52, contact events against a real touch: one real touch now, partly checked.** The touch
   made for the Observatory (`item6-touch/ch31-s304-probe-4d212a/run-20261204-172459`, jaw_soft
   into hidden, 0.08 mm at most): `verify_touch.py` FAILs only on the enter, which the record lacks

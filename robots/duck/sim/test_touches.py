@@ -91,6 +91,23 @@ check("must fail: a floor touch's points are on the floor's top (z 0, within the
       bool(floor) and all(abs(t[k][2]) <= t["depth_m"] + 1e-3 for t in floor for k in ("first_pos", "deep_pos")),
       [(t["depth_m"], t["first_pos"], t["deep_pos"]) for t in floor[:3]])
 
+# v3: the probe op, what the duck's contact odometry is checked against (the servo's angle, its play, the feet, the floor)
+pr = bs.Body.probe(far_body := touches_with_wall(0.10, steps=40)[2])
+m = far_body.world.model
+servos = [n for n in bs.JOINT_NAMES if n in pr["joints"]]
+check("the probe gives every servo joint the read op gives, by its own name", len(servos) == len(far_body.actuators), (len(servos), len(far_body.actuators)))
+check("... and each servo's backlash joint (the play read leaves out), within its range (the limit is soft: 5 % give allowed)",
+      all(abs(pr["joints"].get(f"passive_{n}_backlash", 9)) <= 1.05 * m.jnt_range[m.joint(f"passive_{n}_backlash").id][1] for n in servos),
+      {n: pr["joints"].get(f"passive_{n}_backlash") for n in servos[:3]})
+check("must fail: a servo's angle is the one read gives", all(abs(pr["joints"][bs.JOINT_NAMES[w]] - float(far_body.world.data.qpos[far_body.qpos_adr[k]])) < 1e-12
+                                                            for k, w in enumerate(far_body.to_wire)))
+check("... the trunk's pose (x y z, quat w x y z), standing on the floor", len(pr["trunk"]) == 7 and 0.05 < pr["trunk"][2] < 0.3, pr["trunk"])
+check("must fail: both foot sites, near the floor", set(pr["feet"]) == {"left_foot", "right_foot"} and all(-0.01 < p[2] < 0.05 for p in pr["feet"].values()),
+      pr["feet"])
+check("must fail: the floor contacts at this step, on the floor's top, of the duck's own bodies",
+      bool(pr["floor"]) and all(abs(c["pos"][2]) <= -c["dist"] + 1e-3 and c["part"] for c in pr["floor"]),
+      pr["floor"][:3])
+
 # which point: the physics above never makes a pair's deepest point differ from its first, so note_touches is fed steps by hand
 # (geom 0 the world's, geom 1 the duck's): two points in the first step, a shallower step, then a deeper one
 import numpy as np  # noqa: E402  (Pollen's venv has it; the patched module imports it)

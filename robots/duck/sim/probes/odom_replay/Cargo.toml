@@ -1,0 +1,12 @@
+# robotd's odometry (Pollen's crate, by path: the host's Pollen checkout at the pin, robots/duck/sim/pollen-pins.json) replayed on
+# odom_play_slip.py's logged angles. Build offline with Pollen's lock: cp /work/pollen/microduck/Cargo.lock . && cargo build --release --offline
+[package]
+name = "odom_replay"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+odometry = { path = "/work/pollen/microduck/odometry" }
+duck-ipc-proto = { path = "/work/pollen/microduck/duck-ipc-proto" }
+
+[workspace]

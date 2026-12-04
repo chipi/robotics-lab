@@ -59,4 +59,7 @@ Investigated with an AI coding agent. I checked the numbers above by rerunning t
   the three runs. Rerun with per-run output before posting if you want the table complete.
 - The "x86_64 Linux workstation" line names no hardware beyond that; add what you are comfortable
   sharing.
-- The backlash explanation is a hypothesis; the issue says so.
+- The backlash explanation is a hypothesis; the issue says so. **Measured since (2026-12-04,
+  [STABILIZE-AB.md](STABILIZE-AB.md), "Where the map's metres go wrong"):** robotd's own
+  odometry code replayed on the link angles (servo + play) reads within 1.5 % of the truth,
+  against 10 to 15 % long on the servo angles. Rewrite "Not checked" from that before posting.
