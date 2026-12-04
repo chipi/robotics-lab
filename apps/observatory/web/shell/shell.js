@@ -99,7 +99,9 @@ const KINDS = {
   cliff_stop: ['--status-error', 1], reflex_stop: ['--status-alert', 1], refused: ['--status-warn', 1], trapped: ['--status-alert', 1],
   reached: ['--status-ok', 0], tight_pivot: ['--ramp-cat-8', 0], leg: ['--status-neutral', 0], no_survey_turn: ['--ramp-cat-5', 0],
 };
-const kindColor = (k) => (KINDS[k] ? `var(${KINDS[k][0]})` : catVar([...k].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)));
+// a kind with no colour of its own that the status table calls a problem (stage 7) takes that status's colour, as the lanes draw it; the rest a categorical one
+const PROBLEM = { error: 1, alert: 1, warn: 1 };
+const kindColor = (k) => (KINDS[k] ? `var(${KINDS[k][0]})` : PROBLEM[statusOf('event', k)] ? `var(--status-${statusOf('event', k)})` : catVar([...k].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)));
 const isStop = (k) => (k in KINDS ? !!KINDS[k][1] : /stop|refus|trap/.test(k));
 // anomalies (RFC-0019): the severities, in order of how much they matter; each one shows as a status badge (status.js, kind 'severity')
 const SEVERITY = ['critical', 'major', 'minor', 'info'];
@@ -1810,7 +1812,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   window.miniview.scenes = () => { scenesPage(); };
   window.miniview.setData = (d) => window.miniview.setFrame(d ? 'map' : 'world');
   // FOR THE TESTS OF THIS REPOSITORY ONLY: the model and the renderer's probes. Scripts use the functions above (load, state, config, ...).
-  window.miniview.internals = { M, adapter, store, raw, shell: () => shell };
+  window.miniview.internals = { M, adapter, store, raw, shell: () => shell, lanes: () => lanes.marks() };
 
   // ---- wiring ---------------------------------------------------------------------------------------
   const shell = {

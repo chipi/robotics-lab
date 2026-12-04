@@ -263,6 +263,26 @@ without the plans fails it). Not covered: the tightest point on the map (a marke
 live run's tightest point while it moves (asked again on the found anomalies' beat, every 10 s,
 not checked), and runs with more than one epoch.
 
+**Stage 7, built (2026-12-04):** a read of what `robots/duck` and the runner emit (about 50 event
+kinds; the lanes drew four of them and the anomalies) gave the status table (`libs/web/status.js`,
+kind `event`) the problems among them: a guardrail broken, the runner's truth guard and a broken
+invariant are errors; the goal stopped by a guardrail, stuck and the sweep guard are alerts;
+stalled, a recovery, a replan round a new obstacle, a goal held off or narrowed, the frames
+parted, obstacles cleared, leaving a drop and a failed camera look are warnings. A word the
+operator's verdict table has keeps its status there (`stopped_by_guardrail` alert, `stalled`
+warn). The lanes draw them in the streams they concern; the runner's own events (an invariant, a
+contact, the truth guard) in the truth's lanes as a harness anomaly is; a contact where it begins
+(its span is the problems lane's). The events lane colours them as the lanes do. The rest (a plan,
+a pace, a glance, the calibration, a cancel) stay out of the lanes, in the events lane only.
+Checked by `test_event_lanes_pages` (five mutants fail it) and on real runs on the scratch data
+(ch31-s304 `run-20261204-171939`: the fall's invariant at 31.29 s, error, and the guardrail's stop
+at 39.13 s, alert; ch24-s7 `run-20261204-170739`: stalled at 51.14 s, warn). On those runs, 107 have
+a stall, 21 an invariant and 3 a guardrail stop; none has stuck, a recovery or a guardrail event,
+so those are checked on made-up runs only. The status of each kind is a choice the operator may
+change. Not covered: a contact made from the evaluator's list or from an exit alone (stage 2's
+problems lane draws those, the stream lanes do not), and the `evaluated` verdict (the Decided tab
+and the run's badge carry it).
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Evaluator.check`, `contact.replay` and the page's

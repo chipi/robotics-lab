@@ -13,6 +13,7 @@ const TONE = { 'sec.world': 4, 'sec.body': 8, 'sec.senses': 5, 'sec.mind': 1 }; 
 const toneOf = (id) => (TONE[id] ? `var(--ramp-cat-${TONE[id]})` : 'var(--text-3)');
 const RANK = { error: 3, alert: 2, warn: 1 };
 const MOTION = /^(reached|leg|tight_pivot|no_survey_turn)$/;
+const HARNESS = /^(invariant|contact|truth_guard|evaluated|goal)$/;          // the runner's own events: what the truth showed, as a harness anomaly's
 const NEAR_PX = 8;           // the playhead is "on" an event within this many pixels, or half a tick
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -32,12 +33,14 @@ export function concerns(ev, isStop) {
   const a = ev.anomaly, related = (Array.isArray(a?.related) ? a.related : []).filter((x) => typeof x === 'string');
   let p;
   if (a) p = a.source === 'harness' ? ['truth.', 'belief.', 'world.'] : ['belief.', 'sensors.', 'plan.'];
+  else if (HARNESS.test(ev.kind)) p = ['truth.', 'belief.', 'world.'];
   else if (isStop(ev.kind)) p = ['sensors.', 'belief.pose', 'plan.', 'world.'];
   else if (MOTION.test(ev.kind)) p = ['belief.pose', 'truth.pose', 'plan.path', 'signals.joint_'];
   else p = ['belief.pose'];
   return [...p, ...related];
 }
-const evStatus = (ev) => (ev.anomaly ? statusOf('severity', ev.anomaly.severity) : statusOf('event', ev.kind));
+// a contact (ADR-0033) is a problem where it begins; its exit and its span are the problems lane's (stage 2)
+const evStatus = (ev) => (ev.anomaly ? statusOf('severity', ev.anomaly.severity) : ev.contact ? (ev.contact.phase === 'enter' ? 'error' : null) : statusOf('event', ev.kind));
 
 // ctx: run() pres() tree() sel() stream(id) shown(id) name(id) hasTicks() hasSignals() sig() fr() robot() version() span() pct(t) time() events() isStop(kind)
 //      gaps() icon(name, px) select(id) tick() - and the elements: wrap (#lanes), left (#lanesL), right (#dlanes), marks (the events and alarms lanes)
@@ -439,5 +442,7 @@ export function createLanes(ctx) {
   right.addEventListener('click', (e) => { if (e.target.closest('.dl-name')) act(e); });
   right.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dl-name')) { e.preventDefault(); act(e); } });
 
-  return { render, paint, syncTime, clear };
+  // for this repository's tests: each section's problem events as the lanes draw them
+  const marks = () => (model || []).map((s) => ({ id: s.id, events: s.events.map((x) => ({ kind: x.e.anomaly?.anomaly ?? x.e.kind, t: x.e.t, status: x.status })) }));
+  return { render, paint, syncTime, clear, marks };
 }

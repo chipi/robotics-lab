@@ -32,14 +32,25 @@ const VERDICT = table({
 //   severity   critical, major -> error; minor -> warn; info -> neutral          shell.js SEVERITY (error, error, warn, text-dim)
 //   event      cliff_stop -> error; reflex_stop, trapped -> alert; refused -> warn; reached -> ok;
 //              tight_pivot, leg, no_survey_turn -> neutral                        shell.js KINDS (red, orange/pink-red, amber, green, the rest)
-//              the other event kinds are unknown; an anomaly event takes its severity (kind 'severity'), not a status of its own
+//              and, read from what robots/duck and the runner emit (the replay's stage 7, 2026-12-04): a guardrail broken, the
+//              runner's truth guard and a broken invariant -> error; the goal stopped by a guardrail, stuck, the sweep guard -> alert;
+//              stalled, a recovery, a replan round a new obstacle, a goal held off or narrowed, the frames parted, obstacles cleared,
+//              leaving a drop, a failed camera look -> warn. A word the verdict table has keeps its status there (stopped_by_guardrail
+//              alert, stalled warn). The other event kinds (a plan, a pace, a glance, the calibration...) are unknown, and the lanes
+//              leave them out; an anomaly event takes its severity (kind 'severity'), not a status of its own
 //   conn       live -> live; reconnecting -> error; lost, offline -> offline; online -> ok   app.js connect() (live is the yellow chip, reconnecting the red one;
 //              a stream that is gone for good, or a robot that does not answer, is offline: grey, its own glyph)
 const KINDS = {
   verdict: VERDICT,
   goal_state: VERDICT,
   severity: table({ error: 'critical major', warn: 'minor', neutral: 'info' }),
-  event: table({ error: 'cliff_stop', alert: 'reflex_stop trapped', warn: 'refused', ok: 'reached', neutral: 'tight_pivot leg no_survey_turn' }),
+  event: table({
+    error: 'cliff_stop guardrail truth_guard invariant',
+    alert: 'reflex_stop trapped stopped_by_guardrail stuck sweep_guard',
+    warn: 'refused stalled recovery replan_new_obstacle held_off narrowed frames_parted cleared leave_drop camera_failed',
+    ok: 'reached',
+    neutral: 'tight_pivot leg no_survey_turn',
+  }),
   conn: table({ live: 'live', error: 'reconnecting', offline: 'lost offline', ok: 'online' }),
 };
 
