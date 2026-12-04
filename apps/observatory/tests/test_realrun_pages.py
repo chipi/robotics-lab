@@ -1,0 +1,77 @@
+"""The found pins on real runs (docs/wip/TEST-FIXTURES.md), in headless Chromium: two simulator runs, trimmed (tests/fixtures/realruns, cut by
+make_realrun_fixtures.py), neither of which recorded an anomaly of its own. Each finding with a place is drawn: in the world frame its square and ring
+are the route's `where`; in the map frame its square is the belief the robot recorded at the tick the places are from (`where.t`). No console errors.
+Run: cd apps/observatory && uv run python tests/test_realrun_pages.py"""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from helpers import Checks, boot, catalog, get, serve
+from observatory.shots import launch
+
+check = Checks("REALRUN PAGES")
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "realruns" / "data"
+RUNS = ["duck/ch24-s2/run-20261202-150710", "duck/ch3-s2/run-20261202-162935"]
+PINS = "window.miniview.internals.adapter.found()"
+# the route gives the places to the millimetre (5e-4 m per component at most); turned back through the epoch's rotation that is at most
+# sqrt(2) * 5e-4 per component of the map frame's belief
+ROUNDED = 7.1e-4
+# the belief the run recorded (map frame) at the tick whose time is t
+AT_TICK = "(t) => { const fr = window.miniview.internals.M.fr, k = fr.t.findIndex((x) => Math.abs(x - t) < 1e-6); return k < 0 ? null : fr.belief[k] && [fr.belief[k][0], fr.belief[k][1]]; }"
+
+
+def close(a, b, tol):
+    return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / "data"
+    shutil.copytree(FIXTURES, data)
+    cat = catalog(data)
+    cat.scan()
+    httpd, base = serve(cat, follow=False)
+    got = {key: get(base, f"/api/v1/runs/{key}/anomalies")[1] for key in RUNS}
+    ch24 = [(a["anomaly"], a["t"], a["where"].get("belief")) for a in got[RUNS[0]].get("found", [])]
+    check("ch24-s2's analysis (the control): the odometry over the run, and a near miss to door_n at 44.338 s placed at (0.985, 0.939)",
+          ch24 == [("odometry_scale", 0.142, None), ("near_miss", 44.338, [0.985, 0.939])], ch24)
+    with sync_playwright() as p:
+        b = launch(p)
+        for key in RUNS:
+            name = key.split("/")[1]
+            placed = sorted((a for a in got[key].get("found", []) if a["where"].get("belief") or a["where"].get("truth")), key=lambda a: a["t"])
+            check(f"{name}: the analysis answered, with at least one finding that has a place (the control)", got[key].get("available") is True and placed,
+                  [(a["anomaly"], a["t"]) for a in got[key].get("found", [])])
+            pg = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            logs = []
+            pg.on("console", lambda m: logs.append(m.text) if m.type == "error" else None)
+            pg.on("pageerror", lambda e: logs.append(str(e)))
+            boot(pg, f"{base}/web/three/#scene={name}&run={key}&view=top", "window.miniview !== undefined", 30000)
+            pg.wait_for_function("window.miniview.state().run !== null", timeout=60000)
+            try:
+                pg.wait_for_function(f"({PINS} || {{ pins: [] }}).pins.length === {len(placed)}", timeout=30000)
+            except Exception:
+                pass
+            recorded = pg.evaluate("(window.miniview.internals.M.run.streams.find((s) => s.id === 'anomalies') || {}).missing")
+            check(f"{name}: the run recorded no anomaly of its own (the control: the case the synthetic runs missed)", recorded is True, recorded)
+            w = pg.evaluate(PINS) or {}
+            check(f"must fail: {name}: every finding with a place is pinned, and the pins are shown", len(w.get("pins") or []) == len(placed) and w.get("visible") is True,
+                  (len(w.get("pins") or []), len(placed), w.get("visible")))
+            pw = sorted(w.get("pins") or [], key=lambda q: q["t"])
+            check(f"must fail: {name}: in the world frame each square is the route's belief and each ring its truth",
+                  all(q["anomaly"] == a["anomaly"] and close(q["belief"], a["where"].get("belief"), 1e-6) and close(q["truth"], a["where"].get("truth"), 1e-6)
+                      for a, q in zip(placed, pw)), [(q["anomaly"], q["belief"], q["truth"], a["where"]) for a, q in zip(placed, pw)])
+            pg.evaluate("window.miniview.setFrame('map')")
+            pg.wait_for_timeout(300)
+            pm = sorted((pg.evaluate(PINS) or {}).get("pins") or [], key=lambda q: q["t"])
+            rows = [(q["anomaly"], q["belief"], pg.evaluate(AT_TICK, a["where"].get("t")), q["truth"]) for a, q in zip(placed, pm)]
+            check(f"must fail: {name}: in the map frame each square is the belief the robot recorded at the places' tick (`where.t`), and there is no ring",
+                  len(pm) == len(placed) and all(close(bq, rec, ROUNDED) and tr is None for _, bq, rec, tr in rows), rows)
+            check(f"... {name}: no console error", not logs, logs[:3])
+            pg.context.close()
+        b.close()
+    httpd.shutdown()
+
+check.done()
