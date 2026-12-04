@@ -52,12 +52,12 @@ statement. Counts are over all 705 runs; "tested" is how many the check applied 
 | A1b result.json error_m is the true distance at the stop | HOLDS (705 of 705; the 3 below resolved 2026-12-03) | 702 hold | `baseline-a/rep1/v2/ch25-s5/run-20261202-154608`: error_m 1.209, the last 2 s of samples span 1.2010 to 1.2021. `baseline-a/rep2/v2/ch24-s4/run-20261202-165150`: error_m 0.173, samples span 0.1479 to 0.1676. `e2e-contact/ch24-s2/run-20261202-130559`: 0.179 against 0.1565 to 0.1568. Largest gap 22 mm. The duck drifts after the navigator stops, so error_m is the figure at the stop, not at the last sample; I read this as the expected lag, but the number is not a truth sample. Not one of your A statements; reported because it is the same quantity A1 rests on. No pass flips on it Resolved: in each, error_m is the true distance at the evaluator's last sample (row `truth_samples`: 1.2086, 0.1728, 0.1794); the 2 s I read run past the verdict, in logs written before 207dbe9 (see B3). |
 | A2 any touch makes pass false | HOLDS | 8 runs have a touch in the simulator's list, 8 of 8 are pass:false | e.g. `ab-regress-6/rep2/cur/ch24-s4` (3 parts into door_n, 7 samples): pass false, `failed` names the contact. Only 8 runs can exercise this (see not covered) |
 | A3 a fall makes pass false | HOLDS on one real fall (2026-12-03); CAN'T TELL over the 705 | 0 falls in 705 runs; 1 made on purpose | Lowest trunk z over the 705 0.1074 m. The made fall: see "A3 and A5" |
-| A4 failure reason is what happened | BROKEN (3 of 116) | 116 verdicts checked (stalled by path, stuck, timeout, "said reached"); 68 stalled runs without `scene.xml` only got a straight-line check; 126 `refused` and 1 `stopped_by_guardrail` not checked | The 3 are stalls: `ab-regress-6/rep3/base/ch24-s5/run-20261202-230914` ("15 s without getting closer" but my shortest way to the goal got 0.255 m shorter in the 15 s window, limit 0.1 m; navigator's own path_left 3.0 m, best_left 2.89 m), `ab-regress-6/rep3/cur/ch24-s7/run-20261202-231226` (0.201 m shorter; straight-line gain 0.132 m), `baseline-a/rep3/v2/ch25-s8/run-20261202-182219` (0.196 m; straight-line 0.209 m). Stuck: 5 of 5 true displacement 0.035 to 0.043 m in 3 s (limit 0.05). Timeouts: 4 of 4 truth spans 90 to 122 s, consistent with their limits. "Said reached X": no violation (X matches the true final distance). The stall measure is mine (2 cm grid, 5 cm tolerance); the navigator measures its own belief of the path, so a gap can be a map difference rather than a bad verdict: the runs are real candidates, not proven bugs |
+| A4 failure reason is what happened | BROKEN (3 of 116) | 116 verdicts checked (stalled by path, stuck, timeout, "said reached"); 68 stalled runs without `scene.xml` only got a straight-line check; 126 `refused` and 1 `stopped_by_guardrail` not checked | The 3 are stalls: `ab-regress-6/rep3/base/ch24-s5/run-20261202-230914` ("15 s without getting closer" but my shortest way to the goal got 0.255 m shorter in the 15 s window, limit 0.1 m; navigator's own path_left 3.0 m, best_left 2.89 m), `ab-regress-6/rep3/cur/ch24-s7/run-20261202-231226` (0.201 m shorter; straight-line gain 0.132 m), `baseline-a/rep3/v2/ch25-s8/run-20261202-182219` (0.196 m; straight-line 0.209 m). Stuck: 5 of 5 true displacement 0.035 to 0.043 m in 3 s (limit 0.05). Timeouts: 4 of 4 truth spans 90 to 122 s, consistent with their limits. "Said reached X": no violation (X matches the true final distance). The stall measure is mine (2 cm grid, 5 cm tolerance); the navigator measures its own belief of the path, so a gap can be a map difference rather than a bad verdict: the runs are real candidates, not proven bugs Resolved 2026-12-04: each agrees with the navigator's own rule on its own numbers (see "Leftovers, 2026-12-04"). |
 | A5 rtf under 0.95 means pass null | HOLDS on one real slow clock (2026-12-03); CAN'T TELL over the 705 | 0 of the 705 under 0.95 (range 0.999 to 1.000, 388 runs with a sim clock; 317 runs have none); 1 slowed on purpose | Lowest 5 s window of the 705 0.968 (`baseline-floor-loaded/rep1/ch29-s302`). The slowed run: see "A3 and A5" |
 | A6 scene.json boxes = scene.xml geoms within 1 mm and 0.1 deg | HOLDS | 389 runs, 0 violations | Largest differences over all boxes: position 0.0 mm, half size 0.05 mm, z 0.098 mm, yaw 0.00007 deg. 316 older runs have no `scene.xml` |
 | B1 every touch the simulator saw is recorded at the right time, part and obstacle | BROKEN (6 of the 8 touch runs, 11 findings) | 8 runs with a simulator touch, 705 records examined; MuJoCo re-pose of 389 runs | See the B1 section |
 | B2 alert enter and exit at the true crossing of alert_m | Enter HOLDS; exit event time BROKEN | Merged-stretch reading: 3 of 3 runs with events hold on truth_t, obstacle, clearance. Record-axis time of the exit event: 3 of 3 late, +0.329, +0.403, +0.421 s | See the B2 section |
-| B2r result.json proximity {t, obstacle, clearance_m} and proximity_samples are true | HOLDS | 150 runs with `alert_m`, 0 violations; 239 older runs with no `alert_m` skipped (their semantics differ) | Same ch31-s304 run: proximity.t 41.161 is the first sample inside, 21 samples inside |
+| B2r result.json proximity {t, obstacle, clearance_m} and proximity_samples are true | HOLDS | 150 runs with `alert_m`, 0 violations; 239 older runs with no `alert_m` skipped (their semantics differ) | Same ch31-s304 run: proximity.t 41.161 is the first sample inside, 21 samples inside The 239 older runs, 2026-12-04: they hold with the footprint radius and the evaluator's window (see "Leftovers, 2026-12-04"). |
 | B3 min_clearance_m = true closest distance | HOLDS (389 of 389) up to the verdict; the 10 "misses" are rows logged after it by code fixed in 207dbe9 (see B3) | B3: 10 violations of 5 to 14 mm. B3-window: largest difference 0.54 mm | See the B3 section |
 | B4 no alert is missing | HOLDS on 29 current-format runs; open for 26 older records | B4: 29 tested, 0 violations. The 26 older records have a true stretch inside alert_m and no alert event at all | In the 26 older records (before the 2026-12-03 importer) the events do not exist, so the check cannot say "missing" from "never written"; if they are in scope for you, B4 is BROKEN for them |
 
@@ -212,6 +212,49 @@ final full run: 34 of 34 planted errors caught, MISSED 0, EXIT=0.
 Two plants needed adjusting before they were valid mutations, not the checkers: an A4 "stuck" shift
 of 24 s landed on a moment the duck was nearly still (0.089 m in 3 s against a 0.10 m tolerance),
 and an A1b +5 cm sat inside the duck's own drift (spanning 25 cm).
+
+## Leftovers, 2026-12-04
+
+What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
+
+- **A4, the 3 stalls: resolved, the verdict is the navigator's rule on its own numbers.** The rule:
+  the planned path left must get 0.10 m shorter than its best within 15 s (`Progress` in
+  `robots/duck/src/duck_lab/nav/run.py`). The stall rows say path left 3.00 against a best of 2.89
+  (`ab-regress-6/rep3/base/ch24-s5`), 1.51 against 1.52 (`ab-regress-6/rep3/cur/ch24-s7`), 4.91
+  against 2.93 (`baseline-a/rep3/v2/ch25-s8`, a detour): none got 0.10 m under its best. My
+  measure is the true room's shortest way, not the plan, which is why they differed. The verdict
+  now says so itself: "stalled: 15 s without getting closer, by its own map" (a run of 2026-12-04).
+- **B2r on the 239 runs with no `alert_m`: HOLDS.** With the footprint radius (0.083 m) and only
+  the evaluator's own window (the first `truth_samples` rows, see B3), the sample count, the
+  obstacle and the distance match in all 239. The first-entry time differs in 6, each by exactly
+  +0.251 s: the derived clock of a `truth.jsonl` without `t` (see B1). `check_b2r_old.py`.
+- **The time allowed per challenge: HOLDS.** `common.TIME_ALLOWED` against `draw(c, seed).time_s`
+  for the 14 challenges run, seeds 1 to 10 and 301 to 308: all equal. No commit to
+  `challenges.py` since 2026-11-26 changed a time (the runs start 2026-12-01).
+  `check_time_table.py`, with the duck's venv.
+- **Refused runs, against the room** (56 of the 135 have a `scene.xml`; `check_refused.py`):
+  - "no room to turn (X m to an obstacle)", 32 runs: X is the map's distance from the believed
+    pose. X less the true distance from the true trunk centre: median -0.032 m, range -0.445 to
+    +0.051 m. The map gives less room than there is in most; one gives 5.1 cm more
+    (`ab-regress-6/rep1/base/ch25-s2`: 0.149 against 0.098 m). 3 had the true centre under the
+    footprint radius from a box at the refusal; 2 of them are B1's touch runs.
+  - "no path on the map", 24 runs: in 23 the true room had a way from the true pose to the goal
+    for a disc of 0.083, 0.10 and 0.12 m radius; in 1 only at 0.083 m. The words are true (the map
+    had none); the map was wrong about the room. A finding about the navigator, not the verdict.
+- **K52, contact events against a real touch: one real touch now, partly checked.** The touch
+  made for the Observatory (`item6-touch/ch31-s304-probe-4d212a/run-20261204-172459`, jaw_soft
+  into hidden, 0.08 mm at most): `verify_touch.py` FAILs only on the enter, which the record lacks
+  because the touch began 0.235 s before the first truth sample (the sample's `first_t` 6.805 s
+  against `sim_time` 7.04 s). The exit holds: `truth_t` 9.911 s is the last touching row, `t` 10.0 =
+  `truth_t` + the run's 0.089 s offset, the deepest 0.08 mm is the log's. The evaluator's
+  first touch at -0.234 s on the sampler's clock is that same start: -0.234 + 0.089 = -0.145 s, where
+  the page draws it. What `verify_touch.py` lists as 2 evaluated touches is the first touch and the
+  deepest point of the one touch. Still not seen: a touch that begins and ends during a run.
+- **Still open, the operator's to decide:** B4 on the 26 older records (true stretches inside the
+  alert distance and no alert event: BROKEN if older records are in scope), and whether the
+  evaluator should watch the duck settle after the verdict (B3: up to 33 mm of drift).
+
+The three new scripts have no planted errors.
 
 ## Not covered
 
