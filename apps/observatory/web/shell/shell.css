@@ -342,6 +342,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .pop .det .exp { padding: 0 var(--sp-1); border: 1px solid var(--line); border-radius: var(--radius-1); color: var(--text-2); font-size: var(--fs-1); }
 .pop .det .n { margin-left: auto; color: var(--text-2); }
 .pop .det .n.bad { color: var(--status-error); }
+.pop .det-why { max-width: 300px; margin: 0; padding: var(--sp-1) var(--sp-2) var(--sp-2); color: var(--text-2); font-size: var(--fs-1); }
 /* the problems lane (the replay's stage 2): a bar per contact (the error colour, lower row) and per proximity alert (the warn colour, upper row: they overlap in time), from its enter to its exit; the status glyph in the bar, its word in the label */
 .plane { grid-row: 5; height: 34px; }
 .pb { position: absolute; top: 3px; height: 14px; min-width: 14px; box-sizing: border-box; display: flex; align-items: center; padding-left: 4px; border: 1.5px solid currentColor; border-radius: var(--radius-2);

@@ -85,6 +85,17 @@ def reanchored_ticks(n=30, at=2.35):
     return out
 
 
+def edge_ticks(n=30, at=2.3999):
+    """walk2 with tick 14 at 2.3996 s and the map re-anchored at 2.3999 s, 0.3 ms after it: the near miss's places are from tick 14, under the
+    first epoch (rounded to the millisecond, 2.4 s would be under the second)."""
+    out = []
+    for k in range(n):
+        t, x, y = (2.3996 if k == 14 else round(1.0 + 0.1 * k, 3)), 0.1 * k, walk2(k)
+        b = [x, y, 0.0] if t < at else [*map2(x, y), -EPOCH2[2]]
+        out.append(tick(t, 0.1 * k, belief=b, truth=[x, y, 0.0], cmd=[0.3, 0.0], depth=[]))
+    return out
+
+
 def turned_ticks(n=30):
     """ticks() with the belief in the map of EPOCH: the same place in the world, so still only the near miss."""
     return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[*to_map(0.1 * k, walk(k)), -EPOCH[2]], truth=[0.1 * k, walk(k), 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(n)]
@@ -101,6 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
     make_run(data, "duck/room/near1", records(ticks(), alert))
     make_run(data, "duck/room/turned1", records(turned_ticks(), epoch=EPOCH))
     make_run(data, "duck/room/apart1", records(apart_ticks()))
+    make_run(data, "duck/room/edge1", records(edge_ticks(), (2.3999, "epoch", {"map_to_world": list(EPOCH2)})))
     make_run(data, "duck/room/reanchored1", records(reanchored_ticks(), (2.35, "epoch", {"map_to_world": list(EPOCH2)})))
     make_run(data, "duck/room/clean1", records([tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0], cmd=[0.3, 0.0], depth=[])
                                                 for k in range(20)]))
@@ -112,6 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
     near1 = api("/runs/duck/room/near1/anomalies")
     turned1 = api("/runs/duck/room/turned1/anomalies")
     apart1 = api("/runs/duck/room/apart1/anomalies")
+    edge1 = api("/runs/duck/room/edge1/anomalies")
     reanchored1 = api("/runs/duck/room/reanchored1/anomalies")
 
     def ready(page, t=60000):
@@ -275,6 +288,14 @@ with tempfile.TemporaryDirectory() as tmp:
         faint = [e for e in edge_later if isinstance(e, list) and not like(e, warn_c) and sum(abs(a - g) for a, g in zip(e, ground or [0, 0, 0])) > 30]
         check("must fail: before the playhead reaches it the square is dimmed: its sides neither the full warn colour nor the ground, as they are once it is past",
               sum(like(e, warn_c) for e in edge_now) >= 2 and len(faint) >= 2, (edge_now, edge_later, ground))
+        ROW = "document.querySelector('#tree .row[data-id=\"anomalies\"]')"
+        row = probe(aq, f"(() => {{ const r = {ROW}; return r && {{ missing: r.classList.contains('missing'), eye: !r.querySelector('.eye').disabled, meta: r.querySelector('.meta').textContent }}; }})()")
+        check("must fail: the outliner's anomalies row is not `missing` while found pins are drawn: its switch works and it says what it holds (1 found)",
+              isinstance(row, dict) and row.get("missing") is False and row.get("eye") is True and row.get("meta") == "1 found", row)
+        aq.click("#tree .row[data-id='anomalies'] .eye", timeout=3000)
+        hid = pins(aq).get("visible")
+        aq.click("#tree .row[data-id='anomalies'] .eye", timeout=3000)
+        check("must fail: and its switch hides the found pins and shows them again", hid is False and pins(aq).get("visible") is True, (hid, pins(aq).get("visible")))
         check("... and no console error", not aq.logs, aq.logs)
         aq.close()
 
@@ -292,6 +313,17 @@ with tempfile.TemporaryDirectory() as tmp:
               close(rm.get("belief"), map2(1.4, 0.366)) and isinstance(rec_b, list) and close(rm.get("belief"), rec_b[:2], 2e-3), (rm, map2(1.4, 0.366), rec_b))
         check("... and no console error", not rp.logs, rp.logs)
         rp.close()
+        eg = edge1.get("found") or [{}]
+        check("the edge run's near miss has its places from 2.3996 s, exactly (not rounded to 2.4, which is after the epoch at 2.3999 s) (the control)",
+              [(a["anomaly"], a["where"].get("t")) for a in eg] == [("near_miss", 2.3996)], eg)
+        ep = open_page(b, "edge1")
+        until(ep, f"({PINS} || {{ pins: [] }}).pins.length === 1", 10000)
+        call(ep, "window.miniview.setFrame('map')")
+        em = (pins(ep).get("pins") or [{}])[0]
+        check("must fail: an epoch 0.3 ms after the places' tick: the map frame's square is the belief recorded at that tick, under the epoch before",
+              close(em.get("belief"), [1.4, 0.366]), (em, map2(1.4, 0.366)))
+        check("... and no console error", not ep.logs, ep.logs)
+        ep.close()
 
         # ---- the detectors: a switch each, this browser's choice ----------------------------------------------------------------------
         EXP = sorted(d for d, v in near1["detectors"].items() if not v["default"])
@@ -325,6 +357,10 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: and its pin leaves the map", pins(page).get("pins") == [], pins(page))
         check("must fail: the choice is kept in this browser as a switch against the default (`rl.detectors`: near_miss false)",
               probe(page, "localStorage.getItem('rl.detectors')") == '{"near_miss":false}', probe(page, "localStorage.getItem('rl.detectors')"))
+        open_rows = probe(page, ROWS) or []
+        nm_open = next((r for r in open_rows if r["id"] == "near_miss"), {})
+        check("must fail: the popover, still open, took the new answer: near_miss off with no count (it said 1), the focus still on its switch",
+              nm_open.get("on") is False and nm_open.get("n") == "" and probe(page, "document.activeElement?.dataset?.det") == "near_miss", (nm_open, probe(page, "document.activeElement?.dataset?.det")))
         page.keyboard.press("Escape")
         page.reload()
         ready(page)
@@ -349,6 +385,28 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: `Back to the defaults` forgets the switches: the default track again, the near miss found again",
               fd(page).get("label") == "Found 1" and probe(page, "localStorage.getItem('rl.detectors')") is None
               and probe(page, "document.getElementById('detN').textContent") == str(len(DEF)), (fd(page).get("label"), probe(page, "localStorage.getItem('rl.detectors')")))
+        page.evaluate("localStorage.setItem('rl.detectors', JSON.stringify({ gone_detector: true, near_miss: false }))")
+        page.reload()
+        ready(page)
+        page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
+        until(page, f"{HOOK}().available === true && {HOOK}().label === 'Found 0'", 10000)
+        check("must fail: a stored switch for a detector the server does not have (refused, 400): dropped, the rest kept and asked with: near_miss off",
+              fd(page).get("available") is True and fd(page).get("label") == "Found 0" and probe(page, "localStorage.getItem('rl.detectors')") == '{"near_miss":false}',
+              (fd(page).get("text"), probe(page, "localStorage.getItem('rl.detectors')")))
+        refused = [x for x in page.logs if "status of 400" in x]
+        page.logs[:] = [x for x in page.logs if "status of 400" not in x]
+        check("... the one refused ask is the browser's 400 line, nothing else", len(refused) == 1, refused)
+        page.click("#detBtn", timeout=3000)
+        page.click(".pop [data-det-reset]", timeout=3000)
+        until(page, f"{HOOK}().label === 'Found 1'", 10000)
+        page.click("#detBtn", timeout=3000)
+        page.set_viewport_size({"width": 900, "height": 1000})
+        until(page, "!document.querySelector('.pop')", 3000)
+        moved = probe(page, "[!!document.querySelector('.pop'), document.getElementById('detBtn').parentElement.className]")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        until(page, "document.getElementById('detBtn').parentElement.id === 'flabel'", 3000)
+        check("must fail: the window narrowed past 960 px with the popover open: the button moved to the bar and the popover closed (it hung where the button was)",
+              moved == [False, "tlopts"] and probe(page, "document.getElementById('detBtn').parentElement.id") == "flabel", moved)
         check("... and no console error", not page.logs, page.logs)
 
         # ---- nothing found, and no answer --------------------------------------------------------------------------------------------
@@ -361,6 +419,11 @@ with tempfile.TemporaryDirectory() as tmp:
         fb = fd(br)
         check("must fail: no answer: the lane says it is not available, and why", fb.get("visible") is True and fb.get("available") is False and "Not available" in fb.get("text", "")
               and "layout" in fb.get("text", ""), fb)
+        br.click("#detBtn", timeout=3000)
+        pop = probe(br, "(() => { const p = document.querySelector('.pop'); return p && { why: p.querySelector('.det-why')?.textContent, reset: !!p.querySelector('[data-det-reset]') }; })()")
+        check("must fail: with no answer the Detectors popover still opens: why, and `Back to the defaults` (a stored switch can always be undone)",
+              isinstance(pop, dict) and pop.get("reset") is True and "layout" in (pop.get("why") or ""), pop)
+        br.keyboard.press("Escape")
         os.environ["OBSERVATORY_LAYOUT"] = str(lay)
         check("... and no console error", not cl.logs and not br.logs, (cl.logs, br.logs))
 

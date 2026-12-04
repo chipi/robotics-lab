@@ -254,7 +254,8 @@ class Run:
         if self.belief and 0 <= i < len(self.t):
             b = self.belief_world(i)
             w["belief"] = [round(b[0], 3), round(b[1], 3)]
-            w["t"] = round(self.t[i], 3)             # the tick the places are from (a near miss's closest approach, not its start)
+            w["t"] = self.t[i]             # the tick the places are from (a near miss's closest approach, not its start); exact: an epoch may start
+            #                                  within a millisecond of it, and the page picks the epoch by this time
             tr = self.truth[i]
             if tr:
                 w["truth"] = [round(tr[0], 3), round(tr[1], 3)]

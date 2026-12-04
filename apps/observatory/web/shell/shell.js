@@ -236,6 +236,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   const TM = createTimeMode({ el: $('timemode'), jumps: $('jumps'), goLive: () => setFollow(true), marks: () => (M.run?.events || []).filter((e) => M.kinds[e.kind] !== false).map(({ t, kind }) => ({ t, kind })) });
 
   const stream = (id) => (M.run?.streams || []).find((s) => s.id === id);
+  // the anomalies stream carries what the analysis found too (the replay's stage 4): while found pins are on the map it is not missing, whatever the run
+  // recorded, so the outliner has its switch and the list says what the picture shows
+  const foundPlaced = () => (M.run?.found || []).filter((a) => a.where?.belief || a.where?.truth).length;
+  const isMissing = (s) => !!s?.missing && !(s.id === 'anomalies' && foundPlaced());
   const cfg = (id) => M.modes[id] || { mode: 'at', n: 2 };
   const nodeId = (id) => {
     if (T.nodes[id]) return id;
@@ -267,10 +271,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // the scene's real hazards drawn over the robot's model, so what is there and not in the model reads (RFC-0013 mockup A)
     if (id === 'hazards.top') return M.ov.hazards_top && M.frame === 'world' && shown('scene.hazards', view);
     const s = stream(id);
-    // the anomalies layer holds what the analysis found too (the replay's stage 4): it is drawn for those pins when the run recorded no anomaly of its own
-    const foundPins = id === 'anomalies' && (M.run?.found || []).some((a) => a.where?.belief || a.where?.truth);
     if (id === 'body.model') { if (!M.robot || !hasTicks()) return false; }      // the Robot layer: not a stream, the robot's description
-    else if (!s || (s.missing && !foundPins)) return false;
+    else if (!s || isMissing(s)) return false;
     return [id, ...(T.parents[id] || [])].every((k) => M.on[k] !== false && !(view && M.vv[view]?.[k] === false));
   }
   const size = (id) => M.size[id] ?? SIZE_DEFAULT[id] ?? (SIZE_KIND[id] === 'line' ? 2 : 4);
@@ -704,16 +706,39 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     if (!run || !key) return;
     fdAsked = { ticks: run.ticks, status: run.status, at: Date.now() };
     const mine = ++fdSeq;
-    const on = Object.keys(M.det).filter((k) => M.det[k] === true), off = Object.keys(M.det).filter((k) => M.det[k] === false);
-    const q = [on.length ? `on=${on.map(encodeURIComponent).join(',')}` : '', off.length ? `off=${off.map(encodeURIComponent).join(',')}` : ''].filter(Boolean).join('&');
-    const f = await json(`${API}runs/${key}/anomalies${q ? `?${q}` : ''}`).catch((e) => ({ available: false, why: `the analysis did not load: ${e.message}` }));
+    const ask = (det) => {
+      const on = Object.keys(det).filter((k) => det[k] === true), off = Object.keys(det).filter((k) => det[k] === false);
+      const q = [on.length ? `on=${on.map(encodeURIComponent).join(',')}` : '', off.length ? `off=${off.map(encodeURIComponent).join(',')}` : ''].filter(Boolean).join('&');
+      return fetch(`${API}runs/${key}/anomalies${q ? `?${q}` : ''}`)
+        .then(async (r) => (r.ok ? r.json() : { available: false, status: r.status, why: `the analysis did not load: ${r.status} ${(await r.json().catch(() => ({}))).error || ''}`.trim() }))
+        .catch((e) => ({ available: false, why: `the analysis did not load: ${e.message}` }));
+    };
+    let f = await ask(M.det);
+    // a stored switch for a detector the server does not have (renamed, removed, written by hand) is refused (400): ask without the switches,
+    // keep the ones it knows (saved), and ask with those
+    if (f.status === 400 && Object.keys(M.det).length) {
+      const d = await ask({});
+      if (d.available && d.detectors) {
+        M.det = Object.fromEntries(Object.entries(M.det).filter(([k]) => k in d.detectors));
+        try { if (Object.keys(M.det).length) localStorage.setItem('rl.detectors', JSON.stringify(M.det)); else localStorage.removeItem('rl.detectors'); } catch (_) { /* private mode */ }
+        f = Object.keys(M.det).length ? await ask(M.det) : d;
+      }
+    }
     if (mine !== fdSeq || M.run !== run) return;
     M.found = f; renderFound(); scheduleInsp();
+    if (popEl && popFrom === $('detBtn')) {           // the detectors popover is open: its rows take the new answer where they are, the focus kept
+      const at = document.activeElement?.dataset?.det;
+      popEl.innerHTML = detRows(); paintIcons(popEl); detBind(popEl);
+      (at && popEl.querySelector(`[data-det="${CSS.escape(at)}"]`))?.focus();
+    }
     // the map's pins: a run built later takes them from the run (build.js); one built already has only its pins drawn again, when the placed findings changed
     const pinKey = (fs) => JSON.stringify((fs || []).filter((a) => a.where?.belief || a.where?.truth).map((a) => [a.anomaly, a.t, a.severity, a.where]));
     const before = pinKey(run.found);
     run.found = f.available ? f.found || [] : [];
-    if (built && hasTicks() && pinKey(run.found) !== before) { adapter.setFound(run.found); adapter.draw(); }
+    if (pinKey(run.found) !== before) {
+      if (built && hasTicks()) { adapter.setFound(run.found); adapter.draw(); }
+      renderTree();                                     // the anomalies row: present or missing with the found pins
+    }
     renderLegend();
   }
   async function loadClearance() {
@@ -831,7 +856,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       ...identity(), t: M.t, tick: m.tick, tick_t: m.t, frame: M.frame, view: M.view, ...(hasSignals() && { signals: sigMoment(), signals_view: signalsShown() }), ...(semanticOut() && { semantic: semanticOut() }), raw_frame: rawSummary(),
       belief: m.bw.map(f3), belief_map: m.bm.map(f3), truth: m.tr ? m.tr.map(f3) : null, distance: f3(m.dist), last_event: m.ev,
       selection: selectionOut(), t_range: [M.run.t0, M.run.t1], eye: eyeOut(), alerts: eyeOn() ? alertOut() : [], decided: decidedOut(),
-      hidden: (M.run.streams || []).filter((s) => !s.missing && !shown(s.id)).map((s) => s.id),
+      hidden: (M.run.streams || []).filter((s) => !isMissing(s) && !shown(s.id)).map((s) => s.id),
     };
   }
 
@@ -989,17 +1014,17 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   function triState(n) {
     if (M.on[n.id] === false) return 'off';
     if (!n.kids) return 'on';
-    const L = T.leaves(n.id).filter((l) => !stream(l).missing), k = L.filter((l) => M.on[l] !== false).length;
+    const L = T.leaves(n.id).filter((l) => !isMissing(stream(l))), k = L.filter((l) => M.on[l] !== false).length;
     return !L.length ? 'off' : k === L.length ? 'on' : k === 0 ? 'off' : 'mix';
   }
   const notDrawnHere = (id) => M.frame === 'map' && (id.startsWith('scene.') || id.startsWith('truth.'));
-  const rate = (s) => (s.missing ? 'missing' : !s.rate_hz && s.count ? 'static' : `${nf(s.count)} · ${s.rate_hz} Hz`);
+  const rate = (s) => (isMissing(s) ? 'missing' : s.missing ? `${foundPlaced()} found` : !s.rate_hz && s.count ? 'static' : `${nf(s.count)} · ${s.rate_hz} Hz`);
 
   function renderTree() {
     if (!M.run) { $('tree').innerHTML = ''; return; }
     let h = '', nMiss = 0;
     const row = (n, d) => {
-      const s = n.s, miss = s?.missing;
+      const s = n.s, miss = isMissing(s);
       if (miss) nMiss++;
       const ps = T.parents[n.id], opened = M.open[n.id] || (M.query && n.kids);
       // a row hidden by a group above it, or by the Belief switch, reads dimmed: the list says what the picture shows
@@ -1033,13 +1058,13 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + `${svgI(st === 'on' ? 'eye' : st === 'mix' ? 'eyemix' : 'eyeoff', 13)}</button></span></div>`;
     };
     const walk = (list, d) => list.forEach((n) => {
-      if (n.s?.missing && M.hideMissing) { nMiss++; return; }
+      if (isMissing(n.s) && M.hideMissing) { nMiss++; return; }
       if (!matches(n)) return;
       row(n, d);
       if (n.kids && (M.open[n.id] || M.query)) walk(n.kids, d + 1);
     });
     walk(T.tree, 0);
-    const missing = (M.run.streams || []).filter((s) => s.missing).length;
+    const missing = (M.run.streams || []).filter((s) => isMissing(s)).length;
     h += `<div class="tfoot">${missing} streams missing in this run${missing ? ` · <button id="hm">${M.hideMissing ? 'Show them' : 'Hide them'}</button>` : ''}</div>`;
     $('tree').innerHTML = h;
     $('hm') && ($('hm').onclick = () => { M.hideMissing = !M.hideMissing; renderTree(); });
@@ -1113,7 +1138,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const st = triState(n);
     if (M.on[id] === false) M.on[id] = true;                          // a hidden group comes back as it was
     else if (st === 'on') M.on[id] = false;                           // children keep their own state, shown dimmed
-    else for (const l of T.leaves(id)) if (!stream(l).missing) M.on[l] = true;
+    else for (const l of T.leaves(id)) if (!isMissing(stream(l))) M.on[l] = true;
     refresh();
   }
 
@@ -1141,11 +1166,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     if (!n) { el.innerHTML = '<div class="empty">Select a stream in the list.</div>'; return; }
     if (n.model) { el.innerHTML = '<div class="empty">The robot’s 3D model: open it in the Explore tab.</div>'; return; }
     const s = n.s, sty = s ? styleOf(n.id) : null, group = !!n.kids;
-    const leafIds = group ? T.leaves(n.id) : [n.id], live = leafIds.filter((l) => !stream(l).missing);
+    const leafIds = group ? T.leaves(n.id) : [n.id], live = leafIds.filter((l) => !isMissing(stream(l)));
     let h;
     if (s) {
-      h = `<div class="phead"><span style="color:${s.missing ? 'var(--status-warn)' : sty.c}">${svgI(s.missing ? 'hazard' : sty.i, 16)}</span><span class="nm">${esc(cap(s.name))}</span><span class="fchip">${esc(s.frame)}</span>`
-        + `<span class="id">${esc(n.id)}</span><span class="stat">${s.missing ? `<span style="color:var(--status-warn)">${esc(cap(s.why || 'missing'))}</span>` : `${nf(s.count)} records${s.rate_hz ? ` · ${s.rate_hz} Hz` : ' · static'}`}</span></div>`;
+      h = `<div class="phead"><span style="color:${isMissing(s) ? 'var(--status-warn)' : sty.c}">${svgI(isMissing(s) ? 'hazard' : sty.i, 16)}</span><span class="nm">${esc(cap(s.name))}</span><span class="fchip">${esc(s.frame)}</span>`
+        + `<span class="id">${esc(n.id)}</span><span class="stat">${isMissing(s) ? `<span style="color:var(--status-warn)">${esc(cap(s.why || 'missing'))}</span>` : s.missing ? `${foundPlaced()} found by the analysis, none recorded` : `${nf(s.count)} records${s.rate_hz ? ` · ${s.rate_hz} Hz` : ' · static'}`}</span></div>`;
     } else {
       h = `<div class="phead"><span>${svgI(n.i, 16)}</span><span class="nm">${esc(n.name)}</span>${n.sfx ? `<span class="fchip">${esc(n.sfx)}</span>` : '<span></span>'}`
         + `<span class="id">${esc(n.id)}</span><span class="stat">${leafIds.length} streams · ${leafIds.length - live.length} missing</span></div>`;
@@ -1161,7 +1186,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const ptIds = live.filter((l) => SIZE_KIND[l] === 'point'), lnIds = live.filter((l) => SIZE_KIND[l] === 'line');
     const hidden = M.on[n.id] !== false && !T.parents[n.id].every((p) => M.on[p] !== false);
     const vis = group ? `${live.filter((l) => shown(l)).length} of ${live.length} shown` : '';
-    h += sec('display', 'Display', `<span class="lab">Visible</span><label class="cb"><input type="checkbox" id="vis" ${M.on[n.id] !== false ? 'checked' : ''} ${s?.missing ? 'disabled' : ''}>`
+    h += sec('display', 'Display', `<span class="lab">Visible</span><label class="cb"><input type="checkbox" id="vis" ${M.on[n.id] !== false ? 'checked' : ''} ${isMissing(s) ? 'disabled' : ''}>`
       + `${hidden ? '<span class="faint">hidden by its group</span>' : ''}${vis ? `<span class="dim">${vis}</span>` : ''}</label>`
       + (live.length && !live.every((l) => l.startsWith('signals.')) ? `<span class="lab">In views</span><span class="toggles">${[['top', 'T', 'Top'], ['front', 'F', 'Front'], ['right', 'S', 'Side'], ['3d', '3D', '3D']].map(([v, l, t]) =>
         `<button class="tg" data-vv="${v}" aria-pressed="${M.vv[v]?.[n.id] !== false}" title="${t}">${l}</button>`).join('')}</span>` : '')
@@ -1174,7 +1199,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + `<span class="lab">Rate</span><span class="ro">${s.rate_hz ? s.rate_hz + ' Hz' : 'static'}</span>`
         + (s.kind ? `<span class="lab">Value</span><span class="ro">${esc(s.kind)}${s.unit ? ' · ' + esc(s.unit) : ''}</span>` : '')
         + (pr ? `<span class="lab">First – last</span><span class="ro">${pr[0].toFixed(2)} – ${pr[1].toFixed(2)} s</span>` : '')
-        + (s.missing ? `<span class="lab">Why missing</span><span class="ro" style="color:var(--status-warn);font-family:var(--font-ui)">${esc(s.why || 'missing')}</span>` : ''));
+        + (isMissing(s) ? `<span class="lab">Why missing</span><span class="ro" style="color:var(--status-warn);font-family:var(--font-ui)">${esc(s.why || 'missing')}</span>` : ''));
     }
     const m = hasTicks() ? moment() : null;
     if (/^(belief|truth)\./.test(n.id) || n.id === 'g.belief' || n.id === 'g.truth' || n.id === 'g.robot') {
@@ -1822,6 +1847,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   // the detectors: a switch per detector, this browser's choice; a change asks the analysis again
   const detRows = () => {
     const f = M.found, ds = f?.detectors || {};
+    if (!f?.detectors) return `<h6>Detectors</h6><p class="det-why">${esc(f?.why || 'The analysis has not answered yet.')}</p><button class="item" data-det-reset="1">Back to the defaults</button>`;
     return '<h6>Detectors</h6>' + Object.entries(ds).map(([id, d]) => {
       const on = (f.chosen || []).includes(id), n = (f.found || []).filter((a) => a.detector === id).length;
       const state = f.failed?.[id] ? 'failed' : f.not_applied?.[id] ? 'not applied' : on && f.ran?.includes(id) ? String(n) : '';
@@ -1841,10 +1867,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const r = p.querySelector('[data-det-reset]');
     if (r) r.onclick = () => { M.det = {}; try { localStorage.removeItem('rl.detectors'); } catch (_) { /* private mode */ } closePop(); loadFound(); };
   };
-  $('detBtn').onclick = (e) => M.found?.detectors && popover(e.currentTarget, detRows(), detBind);
+  $('detBtn').onclick = (e) => M.found && popover(e.currentTarget, detRows(), detBind);
   // the button sits in the Found lane's label where the lanes have labels (the bar shares their column and has no room for it), in the bar where they do not
   const placeDet = () => {
     const d = $('detBtn'), narrow = matchMedia('(max-width: 960px)').matches;
+    if (popEl && popFrom === d) closePop();
     if (narrow && d.parentElement !== $('kindsBtn').parentElement) $('kindsBtn').before(d);
     else if (!narrow && d.parentElement !== $('flabel')) $('flabel').append(d);
   };

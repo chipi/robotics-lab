@@ -130,6 +130,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check("must fail: a run whose own scene file is gone, then back with other boxes, is read again both times and says the true reason each time",
           calls == [1, 1, 1, 1, 1] and "no scene file" in (gone.get("why_no_layout") or "") and "has changed since the run" in (other.get("why_no_layout") or ""),
           (calls, gone.get("why_no_layout"), other.get("why_no_layout")))
+    n0 = len(calls)
+    api("duck/ch-syn/near/anomalies?off=near_miss")
+    back = api("duck/ch-syn/near/anomalies")
+    check("must fail: a switch turned off and back: the default's answer is still kept (one per run and choice), only the new choice was read",
+          len(calls) == n0 + 1 and back == other, (len(calls) - n0, back == other))
+    keep, server.FOUND_KEEP = server.FOUND_KEEP, 2
+    try:
+        n0 = len(calls)
+        for q in ("off=dithering", "off=odometry_scale", "off=belief_vs_truth"):        # three new answers, two kept
+            api(f"duck/ch-syn/near/anomalies?{q}")
+        api("duck/ch-syn/near/anomalies?off=belief_vs_truth")                   # the newest: kept
+        kept_n = len(calls)
+        api("duck/ch-syn/near/anomalies?off=dithering")                         # the oldest: gone, read again
+        check("must fail: the kept answers are bounded (here 2): the newest is answered from them, the oldest is read again",
+              kept_n == n0 + 3 and len(calls) == n0 + 4 and len(server._found) == 2, (kept_n - n0, len(calls) - n0, len(server._found)))
+    finally:
+        server.FOUND_KEEP = keep
     A.analyse = analyse
     path.write_text("[]")                                                       # a scene file that is not an object
     odd = get(base, "/api/v1/runs/duck/ch-syn/near/anomalies")
@@ -159,8 +176,9 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- what is not a run --------------------------------------------------------------------------------------------------------
     status = get(base, "/api/v1/runs/duck/ch-syn/nope/anomalies")[0]
     check("a run that does not exist is a 404", status == 404, status)
-    check("must fail: one kept answer per run, however often it changed (a live run asked as it grows does not push the others out)",
-          set(server._found) == {"duck/ch-syn/live", "duck/ch-syn/near", "duck/ch-syn/unrecorded"}, [str(k)[:60] for k in server._found])
+    runs_kept = [k[0] for k in server._found]
+    check("must fail: one kept answer per run and choice, however often the run changed (a live run asked as it grows is one answer, not one per ask)",
+          runs_kept.count("duck/ch-syn/live") == 1 and {"duck/ch-syn/live", "duck/ch-syn/unrecorded"} <= set(runs_kept), [str(k)[:60] for k in server._found])
     httpd.shutdown()
 
 check.done()

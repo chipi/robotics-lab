@@ -254,8 +254,8 @@ def truth_layouts(data: Path, run: dict) -> tuple:
     return anomalies.scene_layout(data, run)
 
 
-FOUND_KEEP = 32                 # the found anomalies of this many runs are kept (one answer per run); the run asked longest ago goes first
-_found: dict = {}               # run key -> (what it was computed from, the answer)
+FOUND_KEEP = 32                 # this many answers of the found anomalies are kept, one per run and choice of detectors; the one asked longest ago goes first
+_found: dict = {}               # (run key, the chosen detectors) -> (what it was computed from, the answer)
 _found_lock = threading.Lock()
 
 
@@ -303,11 +303,12 @@ def found_anomalies(data: Path, run: dict, run_dir: Path, chosen: tuple | None =
     own = Path(data) / "scenes" / str(run.get("scene") or "") / "scene.json"
     versions = tuple((d.id, d.version) for d in anomalies.DETECTORS.values())
     chosen = tuple(chosen) if chosen is not None else tuple(d.id for d in anomalies.DETECTORS.values() if d.default)
-    made = (_stamp(files), _stamp([*paths, own]), versions, chosen)
+    made = (_stamp(files), _stamp([*paths, own]), versions)
+    slot = (run["key"], chosen)        # a switch turned back, or two viewers with different switches, each keep their answer
     with _found_lock:
-        kept = _found.pop(run["key"], None)
+        kept = _found.pop(slot, None)
         if kept is not None:
-            _found[run["key"]] = kept
+            _found[slot] = kept
             if kept[0] == made:
                 return kept[1]
     try:
@@ -326,8 +327,8 @@ def found_anomalies(data: Path, run: dict, run_dir: Path, chosen: tuple | None =
            "detectors": {d.id: {"version": d.version, "rule": d.rule, "default": d.default, "note": d.note} for d in anomalies.DETECTORS.values()},
            "layouts": [str(x) for x in paths], "why_no_layout": None if layouts else why}
     with _found_lock:
-        _found.pop(run["key"], None)
-        _found[run["key"]] = (made, out)
+        _found.pop(slot, None)
+        _found[slot] = (made, out)
         while len(_found) > FOUND_KEEP:
             _found.pop(next(iter(_found)))
     return out

@@ -203,6 +203,20 @@ phantom's centre, a rim's median point, a robot-tagged record at its own `t`) ca
 Fixed after it shipped: a detector that needs the layout said `(--layout)` on the page too, a
 flag the page has no way to pass; the route now says why this run has none, the command keeps
 its flag (a check each, a mutant each).
+From the reviews (mine and the advisor's, 2026-12-04), fixed with a check and a mutant each: a
+stored switch for a detector the server does not have was refused (400) on every run and left
+the Detectors button dead, with no way back to the defaults (the page now drops it and keeps the
+rest; the popover opens with the reason and the reset when there is no answer); the outliner's
+anomalies row read missing, with its switch disabled, while found pins were drawn (it now says
+"N found" and its switch hides them); `where.t` was rounded to the millisecond, so an epoch
+within half a millisecond of its tick picked the wrong frame (now exact); the server kept one
+answer per run, so a switch turned back, or two viewers with different switches, read the run
+again (now one per run and choice, 32 in all, the bound checked); an open popover kept its old
+counts after a switch, and hung where the button was when the window crossed 960 px. What an ask
+costs: 0.6 to 1.0 s on the longest real run (122 s); on synthetic runs with no depth data, 0.11,
+0.21 and 0.47 s at 2, 5 and 10 minutes, so a real 10-minute live run, asked every 10 s, is likely
+3 to 5 s an ask (not measured). Not fixed: an `OBSERVATORY_LAYOUT` file rewritten at the same
+size within one file-time tick keeps the old answer (negligible).
 Fixed after it shipped (the follow-up commit): on a run that recorded no anomaly of its own the
 anomalies layer was hidden as a missing stream, so the pins were built and not shown; two of the
 four real runs above (ch24-s2, ch3-s2) are such runs, and their check had compared the places
