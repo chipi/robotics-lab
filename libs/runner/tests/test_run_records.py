@@ -215,11 +215,50 @@ class Copy:
 
 
 r = Remote.__new__(Remote)
-r.copy, r._lock = Copy(), __import__("threading").Lock()
+r.copy, r._lock, r._early = Copy(), __import__("threading").Lock(), []
 r.contact(0.98, {"phase": "enter", "truth_t": 0.98, "part": "foot", "obstacle": "w", "depth_m": 0.002, "by": "simulator", "truth": [0.9, 0.1]})
 t, kind, p = r.copy.added[0]
 check("a contact is an event at its run time, its record the raw with `t`", (round(t, 6), kind, p["kind"]) == (1.08, "event", "contact")
       and p["raw"]["t"] == 1.08 and p["raw"]["truth_t"] == 0.98 and p["text"].startswith("contact enter: foot touched w"), r.copy.added)
+
+
+# --- a touch already on at the first truth sample, before the payload has opened its run (2026-12-04, the item 6 touch run: its
+# enter was lost and the run had only the exit)
+class EarlyCopy(Copy):
+    rec = None                       # the payload's run is not open yet
+    offset = None                    # no tick paired with a timed sample yet
+
+    def pump(self):
+        pass
+
+    def run_time(self, sampler_t):
+        return None if self.offset is None else sampler_t + self.offset
+
+    def add(self, t, kind, payload):
+        self.added.append((t, kind, payload))
+
+
+early = Remote.__new__(Remote)
+early.copy, early._lock, early._early = EarlyCopy(), __import__("threading").Lock(), []
+on = {"phase": "enter", "truth_t": -0.234, "part": "jaw_soft", "obstacle": "hidden", "depth_m": 0.00004, "by": "simulator"}
+early.contact(-0.234, on)
+early.anomaly(0.001, {"anomaly": "proximity_alert", "severity": "warn", "summary": "inside 0.13 m", "values": {"truth_t": 0.001}})
+check("before the run is open, the runner's records are held, not dropped", early.copy.added == [] and len(early._early) == 2, early._early)
+early.copy.rec = object()
+early.pump()
+check("... and still held once the run is open but no tick has given the clocks' offset", early.copy.added == [], early.copy.added)
+early.copy.offset = 0.089
+early.pump()
+got = [(round(t, 3), p["kind"], p["raw"].get("t", p["raw"].get("values", {}).get("t"))) for t, _, p in early.copy.added]
+check("must fail: then written, in the order said, each at the run time it is about: the touch's enter at -0.145 s, before the run's first record",
+      got == [(-0.145, "contact", -0.145), (0.09, "anomaly", 0.09)], got)
+late = Remote.__new__(Remote)
+late.copy, late._lock, late._early = EarlyCopy(), __import__("threading").Lock(), []
+late.contact(-0.234, on)
+late.copy.rec = object()
+late._write_early(force=True)
+check("a run that ends before any offset still writes what was held, at its last time and with no `t`",
+      [(t, p["kind"], p["raw"]["t"]) for t, _, p in late.copy.added] == [(5.0, "contact", None)], late.copy.added)
 
 # --- the evaluated event's new fields
 verdict = {"pass": False, "failed": ["drop_margin at 1.0 s: near"], "contact": {"checked": True, "by": "simulator"},

@@ -264,6 +264,9 @@ class Remote:
             self.copy = copy
             copy.next_source(src)
         self._lock = threading.Lock()                             # the copy is written by the pump and by the runner's events
+        # what the runner says before the payload has opened its run (a touch already on at the first truth sample): held, and written
+        # once the run is open and a paired tick gives the clocks' offset, at the run time it is about
+        self._early = []
         self._stop = threading.Event()
         cmd = (list(payload) if payload else robots.navigator_command("PAYLOAD")) + [     # the robot's navigator, or any that keeps the contract
                "--robot", str(robot or simhost.require_socket(host, "robot")), "--depth", str(simhost.require_socket(host, "depth")),
@@ -320,6 +323,22 @@ class Remote:
                 self.copy.pump()
             except FileNotFoundError:
                 pass                       # the payload has not opened its run yet
+            self._write_early()
+
+    def _say(self, write, *args) -> None:
+        """One of the runner's records, now, or held while the payload's run is not open yet (under the lock)."""
+        if self.copy.rec is None:
+            self._early.append((write, args))
+            return
+        self._write_early()
+        write(*args)
+
+    def _write_early(self, force: bool = False) -> None:
+        """What was held, once the run is open and the clocks' offset is known (`force`: the run ends, the offset or not)."""
+        if self._early and self.copy.rec is not None and (force or self.copy.run_time(0.0) is not None):
+            early, self._early = self._early, []
+            for write, args in early:
+                write(*args)
 
     def record(self, at: float | None = None, **row) -> None:
         """A runner's event in the official run (the course's per-goal row, an invariant, the verdict), at the run's time; with `at`
@@ -328,13 +347,14 @@ class Remote:
         ev = row.pop("event")
         text = row.get("why") or " ".join(f"{k} {v}" for k, v in row.items() if k in ("n", "status", "rule"))
         with self._lock:
-            if self.copy.rec is None:
-                return
-            if at is None:
-                self.copy.add(self.copy.last_t, "event", event(ev, f"{ev} {text}".strip(), **row))
-            else:
-                t = self.copy.run_time(at)
-                self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event(ev, f"{ev} {text}".strip(), **row))
+            self._say(self._record, at, ev, text, row)
+
+    def _record(self, at, ev, text, row) -> None:
+        if at is None:
+            self.copy.add(self.copy.last_t, "event", event(ev, f"{ev} {text}".strip(), **row))
+        else:
+            t = self.copy.run_time(at)
+            self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event(ev, f"{ev} {text}".strip(), **row))
 
     def truth_ended(self, last_ns: int | None) -> None:
         """The runner's sampler stopped, its last sample at `last_ns`: the ticks the navigator writes after it (its last, as it is
@@ -348,11 +368,12 @@ class Remote:
         said = (f"{record['part']} touched {record['obstacle']}, {record['depth_m'] * 1000:.1f} mm deep" if record["phase"] == "enter"
                 else f"{record['part']} off {record['obstacle']} after {record['duration_s']:.2f} s, deepest {record['deepest_m'] * 1000:.1f} mm")
         with self._lock:
-            if self.copy.rec is not None:
-                t = self.copy.run_time(sampler_t)
-                at = self.copy.last_t if t is None else t
-                self.copy.add_ahead(at, "event", event("contact", f"contact {record['phase']}: {said}", **record,
-                                                       t=None if t is None else round(t, 3)))
+            self._say(self._contact, sampler_t, record, said)
+
+    def _contact(self, sampler_t: float, record: dict, said: str) -> None:
+        t = self.copy.run_time(sampler_t)
+        at = self.copy.last_t if t is None else t
+        self.copy.add_ahead(at, "event", event("contact", f"contact {record['phase']}: {said}", **record, t=None if t is None else round(t, 3)))
 
     def anomaly(self, sampler_t: float, record: dict) -> None:
         """The runner's anomaly (source `harness`, RFC-0019: the record is the event's raw) in the official run, at the run's time of the truth
@@ -361,11 +382,13 @@ class Remote:
         passed it, so the record's own time is when it was said and `t` is the moment it is about."""
         text = f"anomaly {record['anomaly']} ({record['severity']}): {record['summary']}"
         with self._lock:
-            if self.copy.rec is not None:
-                t = self.copy.run_time(sampler_t)
-                if t is not None:
-                    record = {**record, "values": {**record.get("values", {}), "t": round(t, 3)}}
-                self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event("anomaly", text, **record))
+            self._say(self._anomaly, sampler_t, record, text)
+
+    def _anomaly(self, sampler_t: float, record: dict, text: str) -> None:
+        t = self.copy.run_time(sampler_t)
+        if t is not None:
+            record = {**record, "values": {**record.get("values", {}), "t": round(t, 3)}}
+        self.copy.add_ahead(self.copy.last_t if t is None else t, "event", event("anomaly", text, **record))
 
     def localise(self) -> tuple | None:
         try:
@@ -441,9 +464,13 @@ class Remote:
         except OSError:
             pass
         with self._lock:
+            try:
+                self.copy.pump()
+            except FileNotFoundError:
+                pass
+            self._write_early(force=True)
             if not finish:
-                self.copy.pump()        # all of this payload's run, before the next one's
-                return None
+                return None             # all of this payload's run is copied, before the next one's
             return self.copy.finish(verdict) if self.copy.rec is not None or self.copy.follower.dir.exists() else None
 
     def truth_connections(self, address: tuple) -> int | None:

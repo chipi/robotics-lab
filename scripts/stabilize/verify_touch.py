@@ -1,6 +1,6 @@
 """Item 4 (docs/wip/STABILIZE-AB.md, contact events in the current format): are a run's per-touch `contact` events the simulator's touches? Rebuilt from truth.jsonl alone (rows' `t` and `touches`), grouped
 by (part, obstacle) with a new episode after 0.5 s without a touch (ADR-0033), and compared with the record's `contact` events: the same
-episodes, enter at the first touch's sample, exit's truth_t at the last, `t` = truth_t + the record's clock offset, and the evaluated event's list.
+episodes, enter at the first touch's own start, exit's truth_t at the last touch's own end (to 2 ms), `t` = truth_t + the record's clock offset, and the evaluated event's list.
 Usage: nice apps/observatory/.venv/bin/python scripts/stabilize/verify_touch.py RAW_RUN_DIR DATA_RUN_DIR"""
 import json
 import sys
@@ -14,16 +14,25 @@ raw, rec_dir = Path(sys.argv[1]), Path(sys.argv[2])
 rows = [json.loads(x) for x in (raw / "truth.jsonl").read_text().splitlines()]
 floors = {"floor"}
 eps, open_ = [], {}
+
+def when(r, x, key):
+    """A touch's own time on the truth clock: the simulator gives its first and last step (`first_t`, `last_t`, in simulated s) within
+    the sample (`sim_time`); a sample without them gives only its own time."""
+    s = x.get(key)
+    return r["t"] + (s - r["sim_time"]) if isinstance(s, (int, float)) and isinstance(r.get("sim_time"), (int, float)) else r["t"]
+
+
 for r in rows:
     for x in r.get("touches") or []:
         k = (x["part"], x["other"])
         if x["other"].startswith("floor"):
             continue
         e = open_.get(k)
-        if e is None or r["t"] - e["last"] > GAP:
-            e = open_[k] = {"part": k[0], "obstacle": k[1], "first": r["t"], "last": r["t"], "deepest": x["depth_m"]}
+        t0, t1 = when(r, x, "first_t"), when(r, x, "last_t")
+        if e is None or t0 - e["last"] > GAP:
+            e = open_[k] = {"part": k[0], "obstacle": k[1], "first": t0, "last": t1, "deepest": x["depth_m"]}
             eps.append(e)
-        e["last"], e["deepest"] = r["t"], max(e["deepest"], x["depth_m"])
+        e["last"], e["deepest"] = max(e["last"], t1), max(e["deepest"], x["depth_m"])
 recs = list(mcapio.read(rec_dir, keep_raw=True))
 ev = [(t, p["raw"]) for t, k, p in recs if k == "event" and p.get("kind") == "contact"]
 judged = [p["raw"] for t, k, p in recs if k == "event" and p.get("kind") in ("judged", "evaluated")]
@@ -45,7 +54,7 @@ for e in eps:
     x = [r for r in exits if (r["part"], r["obstacle"]) == (e["part"], e["obstacle"]) and r["truth_t"] >= e["first"] - 1e-6]
     if not x:
         bad.append(f"no exit for {e['part']}/{e['obstacle']} from {e['first']}")
-    elif abs(x[0]["truth_t"] - e["last"]) > 0.051:
+    elif abs(x[0]["truth_t"] - e["last"]) > 0.002:
         bad.append(f"exit {e['part']}/{e['obstacle']} truth_t {x[0]['truth_t']} against the last touch {e['last']:.3f}")
     if x and abs(x[0].get("deepest_m", 0) - e["deepest"]) > 1e-4:
         bad.append(f"deepest {e['part']}/{e['obstacle']} {x[0].get('deepest_m')} against {e['deepest']}")

@@ -250,6 +250,11 @@ What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
   first touch at -0.234 s on the sampler's clock is that same start: -0.234 + 0.089 = -0.145 s, where
   the page draws it. What `verify_touch.py` lists as 2 evaluated touches is the first touch and the
   deepest point of the one touch. Still not seen: a touch that begins and ends during a run.
+  **Fixed 2026-12-04:** the runner dropped what it said before the payload opened its run
+  (`labrunner/remote.py`); it now holds it and writes it once the run is open and the clocks' offset
+  is known. The same touch again (`touch-early/ch31-s304-probe-4d212a/run-20261204-220915`): the
+  enter is recorded, `truth_t` -0.215 s, `t` -0.077 s, and `verify_touch.py` PASSES, now timing each
+  touch by its own start and end (`first_t`, `last_t`) rather than by its sample, to 2 ms.
 - **Decided by the operator, 2026-12-04:**
   - B4 covers only records written since alert events exist; the 26 older records are out of
     scope. Their `result.json` figures hold (B2r above). What stays: the page must not let an

@@ -71,8 +71,11 @@ got to, as before, and `DuckLog.moved` counts it (said on stderr when the run cl
 `test_replay.py` has a row 0.2 s behind a frame and a state, and one behind what was written; the
 three checks fail with `HOLD_S = 0`. Four live runs with the hold (`c2-hold`: ch30-s308, ch28-s5,
 ch31-s304, ch29-s301; rtf 1.0): C1, C1u, C2 and C3n hold, 179 events. The old code moved ticks in
-13 % of runs, so four runs do not show the hold at work; the test does. Whether it also cures C1u
-(the truth copy now reads a tick up to 2 s later) is not checked.
+13 % of runs, so four runs do not show the hold at work; the test does. It also cures C1u on the
+one slowed run repeated with it (`c1u-hold/ch1-s4`, the same 0.3 s pauses every 2 s, rtf 0.92):
+13 ticks have no truth and none of them has a `truth.jsonl` row within 0.1 s; C1u holds (5 of 18
+failed it before). The truth copy reads a tick up to 2 s later, by when the sample after it has
+come.
 
 ### C1u: the live truth copy does not wait for a later sample
 

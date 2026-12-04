@@ -9,7 +9,6 @@ import json
 import sys
 import tempfile
 import threading
-import types
 from pathlib import Path
 
 from labrunner import challenge, contact, remote
@@ -112,7 +111,8 @@ def tick(t: float) -> None:
 official = tmp / "official"
 okey = keys.make_key("rover", "r", "official")
 cp = TruthCopy(keys.run_dir(payload_dir, key), keys.run_dir(official, okey), okey, log.nearest)
-stub = types.SimpleNamespace(_lock=threading.Lock(), copy=cp)
+stub = remote.Remote.__new__(remote.Remote)
+stub._lock, stub.copy, stub._early = threading.Lock(), cp, []
 anomaly = lambda t, **kw: remote.Remote.anomaly(stub, t, {  # noqa: E731
     "anomaly": "proximity_alert", "source": "harness", "severity": "minor", "summary": "0.580 m from w", "values": {"phase": "enter", "truth_t": t, **kw}})
 tick(0.1)
