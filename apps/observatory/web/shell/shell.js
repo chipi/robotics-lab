@@ -8,6 +8,7 @@
 //   setScene(scene)          the scene (world frame) of the run about to open
 //   setRun(run, fr)          a run's summary and the frames loaded so far (ticks 0..n-1 without a hole); again when what depends on an epoch changed
 //   append(range)            the run grew: range = {i0, i1, plans: [k..], worlds: [k..]}, the ticks i0..i1-1 and the plan and world numbers that became available; nothing is rebuilt
+//   setFound(found)          what the analysis found (the anomalies route's records) for the run drawn: only their pins are drawn again
 //   setLayout(view, frame)   rebuild the panes for view (top|front|back|left|right|three|3d) and frame
 //   draw(sync)               draw the model now (time, visibility, time modes, relations, selection)
 //   settled() -> Promise     resolves once what was drawn has been painted
@@ -77,6 +78,9 @@ const AXES = {
 };
 // a group's name (and the names before the sections, 2026-11-16) to its node
 const beliefStored = () => { try { return localStorage.getItem('rl.belief') === '1'; } catch (_) { return false; } };
+// the detectors this browser switched against the default track (RFC-0019 section 3.2): {id: true | false}; an id with no switch is its default
+// (on for the default track, off for the experimental ones), so a new detector comes in as its author set it
+const detStored = () => { try { const v = JSON.parse(localStorage.getItem('rl.detectors') || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; } };
 const GROUP_IDS = { Scene: 'g.scene', 'Robot (belief)': 'g.belief', Belief: 'g.belief', Truth: 'g.truth', 'World model': 'g.world', IMU: 'g.imu',
   World: 'sec.world', Body: 'sec.body', Senses: 'sec.senses', Mind: 'sec.mind', 'Other values': 'sec.other',
   Sensors: 'sec.senses', Robot: 'sec.body', Signals: 'sec.other', 'g.sensors': 'sec.senses', 'g.robot': 'sec.body', 'g.Signals': 'sec.other', Plan: 'plan.path', 'g.plan': 'plan.path' };
@@ -211,7 +215,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     t: 0, i: 0, view: 'top', frame: 'world', on: {}, vv: {}, modes: {}, rel: { belief_truth: true, depth_pose: false },
     size: {}, sel: null, selNode: null, ov: { coords: !watch, gizmo: true, legend: true, hazards_top: watch }, open: {}, query: '', hideMissing: false,
     tab: watch ? 'decided' : 'moment', secOpen: {}, kinds: {}, rows: !watch, play: { on: false, speed: 1, loop: false }, loading: false, theme: 'dark', follow: true, sigs: false,
-    angles: prefs().angles !== false, robot: null, watch, belief: beliefStored(),
+    angles: prefs().angles !== false, robot: null, watch, belief: beliefStored(), det: detStored(),
   };
   const knownViews = () => (eye ? [...VIEWS, ...EYE_VIEWS] : VIEWS);
   let T = { tree: [], nodes: {}, parents: {}, order: [], leaves: () => [] };
@@ -617,7 +621,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       M.open =Object.fromEntries(T.order.filter((id) => T.nodes[id].kids).map((id) => [id, T.nodes[id].section ? !!open[id] : true]));
       for (const p of T.parents[M.selNode] || []) M.open[p] = true;                // the selected stream is in view
       M.modes = Object.fromEntries((run.streams || []).map((s) => [s.id, { mode: s.default_mode || 'at', n: 2 }]));
-      M.run = run; M.fr = store.fr; M.pres = pres; M.clr = null; clrAsked = -1;
+      M.run = run; M.fr = store.fr; M.pres = pres; M.clr = null; clrAsked = -1; M.found = null; fdAsked = null;
       if (hasSignals() && !hasTicks()) M.hideMissing = true;                   // what the run has is the signals: the streams it lacks are a click away ("Show them")
       M.bw = M.fr.belief.map((p, k) => toWorld(epochAt(M.fr.t[k]).map_to_world, p));
       for (const e of run.events) if (!(e.kind in M.kinds)) M.kinds[e.kind] = e.kind !== 'leg';
@@ -631,7 +635,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       layout();
       askRender();
       renderAll();
-      loadClearance();
+      loadClearance(); loadFound();
       return state();
     } finally { M.loading = false; }
   }
@@ -683,11 +687,33 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       const key = M.runId;
       if (key) json(`${API}runs/${key}/presence`).then((p) => { if (M.runId === key) { M.pres = p; renderLanes(); } }).catch(() => {});
       if (M.run && M.run.ticks !== clrAsked) loadClearance();       // the clearance line follows the ticks on the presence rows' beat: never more often than they are
+      if (M.run && fdAsked && (M.run.status !== fdAsked.status || (M.run.ticks !== fdAsked.ticks && Date.now() - fdAsked.at >= FOUND_EVERY_MS))) loadFound();
     }, Math.max(0, 2000 - (Date.now() - presAt)));
   }
   // the clearance route (ADR-0030) is the truth against the run's layout, computed per request: asked when the run opens (a run with ticks) and again only when its ticks have
   // grown. A failed request is a lane that says so, as an unavailable answer is.
   let clrAsked = -1, clrSeq = 0;
+  // the found anomalies (RFC-0019 section 3.2, the replay's stage 4): the analysis reads the whole run, so a live run is asked again at most every
+  // FOUND_EVERY_MS while it grows, and once more when it ends
+  const FOUND_EVERY_MS = 10000;
+  let fdAsked = null, fdSeq = 0;
+  async function loadFound() {
+    const run = M.run, key = M.runId;
+    if (!run || !key) return;
+    fdAsked = { ticks: run.ticks, status: run.status, at: Date.now() };
+    const mine = ++fdSeq;
+    const on = Object.keys(M.det).filter((k) => M.det[k] === true), off = Object.keys(M.det).filter((k) => M.det[k] === false);
+    const q = [on.length ? `on=${on.map(encodeURIComponent).join(',')}` : '', off.length ? `off=${off.map(encodeURIComponent).join(',')}` : ''].filter(Boolean).join('&');
+    const f = await json(`${API}runs/${key}/anomalies${q ? `?${q}` : ''}`).catch((e) => ({ available: false, why: `the analysis did not load: ${e.message}` }));
+    if (mine !== fdSeq || M.run !== run) return;
+    M.found = f; renderFound(); scheduleInsp();
+    // the map's pins: a run built later takes them from the run (build.js); one built already has only its pins drawn again, when the placed findings changed
+    const pinKey = (fs) => JSON.stringify((fs || []).filter((a) => a.where?.belief || a.where?.truth).map((a) => [a.anomaly, a.t, a.severity, a.where]));
+    const before = pinKey(run.found);
+    run.found = f.available ? f.found || [] : [];
+    if (built && hasTicks() && pinKey(run.found) !== before) { adapter.setFound(run.found); adapter.draw(); }
+    renderLegend();
+  }
   async function loadClearance() {
     const run = M.run, key = M.runId;
     if (!run || !key || !run.ticks) return;
@@ -1261,7 +1287,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       momentJson = { t: m.t, tick: m.tick, frame: M.frame, belief: (map ? m.bm : m.bw).map(f3), truth: m.tr && !map ? m.tr.map(f3) : null, distance: f3(m.dist), heading_error_deg: f3(m.herr), cmd: m.cmd, last_event: ev, ...(sg && { signals: sg.values }) };
       el.innerHTML =
         isec('m', 'Moment', '', kv('Time', fx(M.t, 2), 's') + kv('Tick', `${m.tick + 1} of ${m.n}`) + kv('Map epoch from', fx(m.epoch, 2), 's'), MOMENT_ACTS)
-        + (hasSignals() ? signalsSection(sg) : '')
+        + foundSection(m) + (hasSignals() ? signalsSection(sg) : '')
         + isec('b', 'Belief', 'var(--data-belief)', pose(map ? m.bm : m.bw), `<span class="fchip">${map ? 'map' : 'world'}</span>`)
         + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', 'none in this run', '', 'na'), '<span class="fchip">world</span>')
         + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
@@ -1343,8 +1369,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       // the marks the problems draw in the world frame (the truth's): a cross where a part touched, a ring of the alert's distance round the body
       ['Error (belief to truth)', 'scene-rel', w && sh('rel.belief_truth'), true],
       ['Contact', 'data-contact', w && sh('anomalies') && sp.some((x) => x.kind === 'contact'), 'x'],
-      ['Alert distance', 'data-ring', w && sh('anomalies') && sp.some((x) => x.kind === 'alert' && x.r > 0), 'ring']];
-    const shape = (ln) => (ln === 'x' || ln === 'ring' ? ln : ln ? 'ln' : '');
+      ['Alert distance', 'data-ring', w && sh('anomalies') && sp.some((x) => x.kind === 'alert' && x.r > 0), 'ring'],
+      // what the analysis found (the replay's stage 4): a hollow square, in its severity's colour on the map, so the key is the shape alone
+      ['Found by the analysis', 'text-2', sh('anomalies') && (M.run.found || []).some((a) => a.where?.belief || (w && a.where?.truth)), 'sq']];
+    const shape = (ln) => (ln === 'x' || ln === 'ring' || ln === 'sq' ? ln : ln ? 'ln' : '');
     return L.filter((x) => x[2]).map(([n, c, , ln, faint]) => `<span><i class="${shape(ln)}" style="--c:var(--${c});background:var(--${c})${faint ? ';opacity:.4' : ''}"></i>${n}</span>`).join('');
   }
   const renderLegend = () => { $('legend').innerHTML = legendHtml(); };
@@ -1407,8 +1435,31 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // moment it is about (aboutT), as the problems lane and the map draw it
     $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(aboutT(e))}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${aboutT(e).toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
     $('alarmsN').textContent = al.length;
-    renderProblems(); renderClearance();
+    renderFound(); renderProblems(); renderClearance();
   }
+  // the found lane: a mark per anomaly the analysis found, at its start (a bar to its end when it lasted), hollow so it is not taken for an alarm the run
+  // recorded; with nothing found it says how many detectors ran, and with no answer it says why
+  function renderFound() {
+    const f = M.found, lane = $('flane');
+    lane.hidden = $('flabel').hidden = !f;
+    $('detN').textContent = f?.chosen ? f.chosen.length : '–';
+    lane.classList.remove('na', 'none'); lane.removeAttribute('title');
+    if (!f) { lane.innerHTML = ''; return; }
+    const list = f.available ? f.found || [] : [];
+    $('foundN').textContent = list.length;
+    if (!f.available) { lane.classList.add('na'); lane.title = `Found anomalies not available: ${plainWhy(f.why)}`; lane.innerHTML = `<span class="fd-na">Not available: ${esc(plainWhy(f.why))}</span>`; return; }
+    const skipped = Object.entries(f.not_applied || {});
+    lane.title = `What the analysis found (RFC-0019): ${(f.ran || []).length} detectors ran (${(f.ran || []).join(', ')})`
+      + (skipped.length ? `; not applied: ${skipped.map(([d]) => d).join(', ')}, ${f.why_no_layout || skipped[0][1]}` : '');
+    if (!list.length) { lane.classList.add('none'); lane.innerHTML = `<span class="fd-na">Nothing found by ${(f.ran || []).length} detectors${skipped.length ? `; ${skipped.length} not applied` : ''}</span>`; return; }
+    lane.innerHTML = list.map((a, k) => {
+      const sev = SEVERITY.includes(a.severity) ? a.severity : 'info', st = statusOf('severity', sev), bar = a.t_end > a.t ? `<span class="fd-span ${sev}" style="left:${pct(a.t)}%;width:${pct(a.t_end) - pct(a.t)}%"></span>` : '';
+      return `${bar}<span class="mk fd ${sev}" style="left:${pct(a.t)}%" data-fd="${k}" role="button" tabindex="0" aria-label="${esc(`${sev} anomaly found by the analysis, ${label(st)}: ${a.anomaly} at ${a.t.toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`;
+    }).join('');
+  }
+  // the found anomalies in force at the tick the Moment tab shows: from its start to its end, each with the detector and version that found it
+  const foundAt = (t) => (M.found?.available ? (M.found.found || []).filter((a) => a.t - 6e-4 <= t && t <= a.t_end + 6e-4) : []);
+  const foundSection = (m) => { const at = foundAt(m.t); return at.length ? isec('f', `Found by the analysis`, '', at.map((a) => anomalyRows(a) + kv('Found by', esc(`${a.detector} version ${a.version}`)) + kv('From', fx(a.t, 2), 's') + kv('To', fx(a.t_end, 2), 's')).join('')) : ''; };
   // the problems lane (the replay's stage 2): a bar per contact and per proximity alert, from its enter to its exit (an enter with no exit, to the run's end), and a status
   // that is never colour alone: the glyph in the bar, the word in its label. A contact is an error and an alert a warning, as the map draws them.
   const PROBLEM_STATUS = { contact: 'error', alert: 'warn' };
@@ -1634,6 +1685,19 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   window.miniview.exploreScreenOf = (link) => (explore ? explore.screenOf(link) : null);
   // the clearance lane and the Moment tab's nearest obstacle as drawn (for this repository's tests), read back from the DOM: the line's points in page pixels by segment, each reference
   // line's value, y, stroke, dash, tag and tooltip, the minimum's marker and label, the scale, and the Moment tab's two rows
+  // the found lane as drawn (for this repository's tests): shown, available, why, its count and text, each mark's anomaly, time, severity, place and name,
+  // its bar, and the Moment tab's found rows
+  window.miniview.found = () => {
+    flushInsp();
+    const lane = $('flane'), box = (el) => { const q = el.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom, x: q.left + q.width / 2 }; };
+    const sec = document.querySelector('#inspBody [data-sec="if"]');
+    return {
+      visible: !lane.hidden, available: M.found ? !!M.found.available : null, count: $('foundN').textContent, label: $('flname').textContent.trim(), text: lane.textContent.trim(), title: lane.title || null,
+      marks: [...lane.querySelectorAll('.mk.fd')].map((m) => { const a = M.found.found[+m.dataset.fd]; return { anomaly: a.anomaly, t: a.t, t_end: a.t_end, severity: a.severity, cls: m.className, aria: m.getAttribute('aria-label'), role: m.getAttribute('role'), tabindex: m.getAttribute('tabindex'), rect: box(m), color: getComputedStyle(m).color, fill: getComputedStyle(m.querySelector('i')).backgroundColor }; }),
+      spans: [...lane.querySelectorAll('.fd-span')].map(box),
+      moment: sec ? [...sec.querySelectorAll('.kv')].map((e) => [e.querySelector('.k')?.textContent, e.querySelector('.v')?.textContent]) : [],
+    };
+  };
   window.miniview.clearance = () => {
     flushInsp();
     const lane = $('clane'), svg = lane.querySelector('svg'), r = svg?.getBoundingClientRect(), box = (el) => { const q = el.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
@@ -1753,6 +1817,37 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('kindsBtn').onclick = (e) => M.run && popover(e.currentTarget, '<h6>Event kinds</h6>' + Object.keys(M.kinds).map((k) =>
     `<label class="cb"><input type="checkbox" data-k="${esc(k)}" ${M.kinds[k] ? 'checked' : ''}><span style="width:8px;height:8px;background:${kindColor(k)};border-radius:1px;display:inline-block"></span>${esc(k)}<span class="mono faint" style="margin-left:auto">${M.run.events.filter((x) => x.kind === k).length}</span></label>`).join(''),
   (p) => p.querySelectorAll('[data-k]').forEach((c) => (c.onchange = () => { M.kinds[c.dataset.k] = c.checked; renderMarkers(); renderInsp(); })));
+  // the detectors: a switch per detector, this browser's choice; a change asks the analysis again
+  const detRows = () => {
+    const f = M.found, ds = f?.detectors || {};
+    return '<h6>Detectors</h6>' + Object.entries(ds).map(([id, d]) => {
+      const on = (f.chosen || []).includes(id), n = (f.found || []).filter((a) => a.detector === id).length;
+      const state = f.failed?.[id] ? 'failed' : f.not_applied?.[id] ? 'not applied' : on && f.ran?.includes(id) ? String(n) : '';
+      const why = f.failed?.[id] || (f.not_applied?.[id] && (f.why_no_layout && /layout/.test(f.not_applied[id]) ? f.why_no_layout : f.not_applied[id])) || '';
+      const tip = `${d.rule}${d.default ? '' : `. Experimental, off unless switched on: ${d.note}`}${why ? `. ${state}: ${why}` : ''}`;
+      return `<label class="cb det" title="${esc(tip)}"><input type="checkbox" data-det="${esc(id)}" ${on ? 'checked' : ''}>${esc(id)}${d.default ? '' : '<span class="exp">experimental</span>'}`
+        + `<span class="mono n ${f.failed?.[id] ? 'bad' : ''}">${esc(state)}</span></label>`;
+    }).join('') + '<button class="item" data-det-reset="1">Back to the defaults</button>';
+  };
+  const detBind = (p) => {
+    p.querySelectorAll('[data-det]').forEach((c) => (c.onchange = () => {
+      const id = c.dataset.det, def = !!M.found?.detectors?.[id]?.default;
+      if (c.checked === def) delete M.det[id]; else M.det[id] = c.checked;
+      try { localStorage.setItem('rl.detectors', JSON.stringify(M.det)); } catch (_) { /* private mode: the choice lasts for this page */ }
+      loadFound();
+    }));
+    const r = p.querySelector('[data-det-reset]');
+    if (r) r.onclick = () => { M.det = {}; try { localStorage.removeItem('rl.detectors'); } catch (_) { /* private mode */ } closePop(); loadFound(); };
+  };
+  $('detBtn').onclick = (e) => M.found?.detectors && popover(e.currentTarget, detRows(), detBind);
+  // the button sits in the Found lane's label where the lanes have labels (the bar shares their column and has no room for it), in the bar where they do not
+  const placeDet = () => {
+    const d = $('detBtn'), narrow = matchMedia('(max-width: 960px)').matches;
+    if (narrow && d.parentElement !== $('kindsBtn').parentElement) $('kindsBtn').before(d);
+    else if (!narrow && d.parentElement !== $('flabel')) $('flabel').append(d);
+  };
+  placeDet();
+  matchMedia('(max-width: 960px)').addEventListener('change', placeDet);
   $('jprev').onclick = () => stepEvent(-1);
   $('jnext').onclick = () => stepEvent(1);
   $('jkind').onclick = (e) => M.run && popover(e.currentTarget, '<h6>Jump to</h6>' + [['', 'any kind', M.run.events.length], ...Object.keys(M.kinds).map((k) => [k, k, M.run.events.filter((x) => x.kind === k).length])].map(([k, name, n]) =>
@@ -1765,7 +1860,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('tLast').onclick = () => setTime(M.run?.t1 ?? 0);
 
   // seeking on the strip: click or drag on the ruler, the data rows, the range bar, or an event marker
-  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane', 'plane', 'clane']) {
+  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane', 'flane', 'plane', 'clane']) {
     const el = $(id);
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !M.run) return;
@@ -1793,6 +1888,16 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
   });
   $('alane').addEventListener('mouseleave', () => { tip.hidden = true; });
+  const fdOf = (m) => M.found?.found?.[+m.dataset.fd];
+  $('flane').addEventListener('click', (e) => { const m = e.target.closest('.mk'); if (m && fdOf(m)) setTime(fdOf(m).t); });
+  $('flane').addEventListener('keydown', (e) => { const m = e.target.closest('.mk'); if (m && fdOf(m) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setTime(fdOf(m).t); } });
+  $('flane').addEventListener('mousemove', (e) => {
+    const m = e.target.closest('.mk'), a = m && fdOf(m);
+    if (!a) { tip.hidden = true; return; }
+    tip.innerHTML = `<b>${a.t.toFixed(2)}${a.t_end > a.t ? `–${a.t_end.toFixed(2)}` : ''} s</b> · ${esc(a.anomaly)} · ${badge('severity', a.severity)}<br><span class="dim">${esc(a.summary)}</span><br><span class="dim">found by ${esc(a.detector)} version ${esc(String(a.version))}</span>`;
+    tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
+  });
+  $('flane').addEventListener('mouseleave', () => { tip.hidden = true; });
   $('plane').addEventListener('click', (e) => { const m = e.target.closest('.pb'); if (m) setTime(+m.dataset.from); });
   $('plane').addEventListener('keydown', (e) => { const m = e.target.closest('.pb'); if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setTime(+m.dataset.from); } });
   $('plane').addEventListener('mousemove', (e) => {
@@ -2050,6 +2155,7 @@ const TEMPLATE = `
     <div class="tlopts">
       <button class="mini" id="speedBtn" title="Playback speed (Shift+↑/↓)">1×<svg class="i" data-i="down" style="width:11px;height:11px"></svg></button>
       <button class="mini" id="loopBtn" aria-pressed="false" title="Loop"><svg class="i" data-i="repeat" style="width:12px;height:12px"></svg></button>
+      <button class="mini" id="detBtn" title="Which detectors the analysis runs (the Found lane)" aria-haspopup="dialog">Detectors <span class="mono" id="detN">–</span><svg class="i" data-i="down" style="width:11px;height:11px"></svg></button>
       <button class="mini" id="kindsBtn" title="Event kinds shown">Events <span class="mono" id="kindsN">0</span><svg class="i" data-i="down" style="width:11px;height:11px"></svg></button>
       <span class="grow"></span>
       <button class="mini" id="lanesBtn" aria-pressed="true" title="Data rows, one per stream"><svg class="i" data-i="rows" style="width:12px;height:12px"></svg>Rows</button>
@@ -2058,6 +2164,8 @@ const TEMPLATE = `
     <div class="mlane" id="mlane"></div>
     <div class="alabel" id="alabel" hidden>Alarms <span class="mono" id="alarmsN">0</span></div>
     <div class="mlane alane" id="alane" hidden></div>
+    <div class="alabel flabel" id="flabel" hidden><span id="flname">Found <span class="mono" id="foundN">0</span></span></div>
+    <div class="mlane flane" id="flane" hidden></div>
     <div class="alabel plabel" id="plabel" hidden>Problems <span class="mono" id="problemsN">0</span></div>
     <div class="mlane plane" id="plane" hidden></div>
     <div class="alabel clabel" id="clabel" hidden>Clearance</div>

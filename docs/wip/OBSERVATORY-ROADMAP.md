@@ -155,6 +155,49 @@ not looked at; untested: the label below its marker at the lane's top, the scale
 right, a run with no ticks; open: a hole is not found where half the steps or more are holes, and
 the Moment row's copy button escapes an obstacle's name twice.
 
+**Stage 4, built (2026-12-04):** `GET .../anomalies` runs the default track's
+detectors over a run
+as `observatory anomalies` does, against the truth the clearance route reads, and answers only what
+the analysis found (what the robot and the harness tagged are the run's events); it is computed on
+request and kept, one answer per run in the server's memory (not RFC-0019 section 4.1's derived
+index: the operator's choice of 2026-12-03; lost on a restart), until the run's files, the layout's
+files or a detector's version change. Under
+the Alarms lane a Found lane marks each finding at its start, hollow in its severity's colour with
+its glyph, a bar to its end, a button a click or Enter seeks with, the detector and version in its
+tooltip; the Moment tab lists the findings in force at the playhead, under the Moment rows. With
+nothing found the lane says how many detectors ran; without an answer it says why. A live run is
+asked again at most every 10 s while it grows and once when it ends. Checked on four real runs
+(ch24-s2 run-20261202-150710, ch3-s2 run-20261202-162935, ch14-s3 run-20261202-191041, ch24-s4
+run-20261203-223207): the route's findings equal `observatory anomalies --json`'s, each mark is
+within 0.5 px of the ruler's place for its time, and the Moment tab lists it there. Tests:
+`test_found_route` and `test_found_pages`, must-fail checks for each; six mutants of the route and
+four of the page fail them. A live run is never a kept answer (its file changes with every record),
+so each ask reads the whole run again. A Detectors button (in the Found lane's label on a wide
+screen, where the bar's column has no room for it; in the bar on a narrow one) opens a switch per
+detector (the operator, 2026-12-04): the default track on, the experimental ones off and tagged,
+each with this run's count or why it did not apply or failed, the rule (and why an experimental
+one is off) in its tooltip; the choice is kept in this browser (`rl.detectors`, a switch only where
+it differs from the default) and asked as `?on=&off=`. A detector that raises is `failed` and the
+others still run (the command prints it too); `wrong_refusal` no longer raises on a layout with no
+floor (every challenge scene's: it took `min()` of no floors) and says it does not apply.
+On the map each finding with a place is a hollow square at `where.belief` and, in the world frame,
+a ring at `where.truth`, joined, in its severity's colour, dimmed until the playhead reaches it; a
+click on it seeks; the legend keys the square; switching a detector draws them again, alone, not
+the run (a whole-run rebuild while a 3D page was open left its renderer busy for minutes in 5 of 6
+runs of `test_look_3d_pages`; see STABILIZE.md's order). `where` is in
+the world frame, so the map frame takes the belief back through the epoch in force at the
+finding's `t`. Checked on the same four runs: the three placed findings' world pins equal the
+route's `where`, and each map pin is within 0.5 mm of the belief recorded at the tick the place came
+from (a near miss's place is its closest approach, up to 1.4 s after `t`). Ten checks in
+`test_found_pages` (one on a run whose map is turned and moved against the world); five mutants
+(a filled square, no inverse through the epoch, no redraw when the findings arrive, the ring in
+the map frame, no legend shape) fail them.
+Not covered: the record does not say at which tick its place was taken, so a map re-anchored
+between `t` and that tick would put the map frame's square in the wrong place; none of the 719
+runs in the scratch data has more than one epoch (40 of 45 findings have a place), so it has not
+happened, and a fix (the tick's time in `where`) changes RFC-0019's record. The join line and
+the dimmed pin's colour are not checked; `not_applied` reasons name the command's `--layout`.
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Evaluator.check`, `contact.replay` and the page's

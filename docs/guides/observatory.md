@@ -121,7 +121,10 @@ fixture and serves it on a free port.
    (`refused: no room to turn`, with `room_m 0.106` and `min_room_m 0.110`), the alarms with their severity,
    and the verdict. Click a row to jump to it. The *Clearance* lane draws how far the robot really
    was from the nearest obstacle, with the alert distance and its radius as lines; its minimum is
-   marked, and a click on it jumps there.
+   marked, and a click on it jumps there. The *Found* lane shows what the analysis found in the run
+   afterwards (a near miss, the odometry's scale off), hollow so it is not taken for an alarm the
+   robot or the simulator raised; on the map each finding is a hollow square where the robot
+   believed it was, joined to a ring where it was. *Detectors* switches each detector on or off.
 
     ![Decided, with a major alarm selected](../assets/screenshots/guides/observatory/06-alarms-decisions.png)
 

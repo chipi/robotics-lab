@@ -462,6 +462,10 @@ const adapter = {
     RW.append(range); RM.append(range);
     for (const Rn of [RW, RM]) for (const [id, o] of Object.entries(Rn.obj)) setLayers(o, id);       // a new stretch of depth points joins its stream's layer
   },
+  // what the analysis found came (or the detectors' switches changed it): only its pins are drawn again, not the run; the shell draws afterwards
+  setFound(found) {
+    for (const Rn of [RW, RM]) if (Rn) { Rn.setFound(found); setLayers(Rn.obj.anomalies, 'anomalies'); }
+  },
   // the shell draws after a layout, so the draw views.setup() would trigger is skipped
   setLayout(view, frame) { if (camBar) camBar.hidden = view !== '3d'; rebuilding = true; views.setup(view, bounds(), frame); rebuilding = false; },
 
@@ -558,6 +562,8 @@ const adapter = {
     sightingVisible: RW.obj['semantic.sighting'].visible && S.shown('semantic.sighting'), labelPx: labelPx() } : null),
   // the anomaly pins as drawn in the frame being looked at: [{t, severity, source, belief, truth, past}] (past: at or before the playhead, drawn at full strength; for this repository's tests), and whether they are shown
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
+  // what the analysis found, as pinned in the frame being looked at: [{t, anomaly, detector, severity, belief, truth, past}] (for this repository's tests)
+  found: () => (R() ? { pins: R().found, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // the problems as drawn in the frame being looked at (for this repository's tests): a marker per contact [{t, part, obstacle, at: [x, y], from: 'pos'|'truth', hex, past}], the
   // alert's ring at the playhead, and whether the layer is shown; the anomaly pins above say which of them are past too
   problems: () => {

@@ -15,6 +15,9 @@
         .../semantic?from=&to=                        the semantic map's snapshots and the camera's sightings, in the map frame (RFC-0016)
         .../clearance                                 the truth's clearance to the nearest obstacle at every tick, with the alert ring and the radius,
                                                       or {"available": false, "why"} (ADR-0030)
+        .../anomalies?on=&off=                        what the analysis found in the run (RFC-0019 section 3.2): the default track, with the
+                                                      detectors named in `on` added and those in `off` left out; computed on request and kept
+                                                      until the run, its layout, a detector or the choice changes
         .../presence                                  when each stream has data (the timeline's rows)
         .../live?since=                               Server-Sent Events, one per record, named by its kind, id = seq;
                                                       then `status`; resumes after `since` or Last-Event-ID
@@ -194,12 +197,8 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
     radius is the run record's (`robot.radius`, what the detectors use), else the evaluated-by profile's, else the file's as it is now. Without a layout, or a tick with a truth: {"available": false, "why"}."""
     from observatory import anomalies, clearance
 
-    paths = [p for p in (env.get("LAYOUT") or "").split(os.pathsep) if p]
     try:
-        layouts = [json.loads(Path(p).read_text()) for p in paths]
-        why = None
-        if not layouts:
-            paths, layouts, why = anomalies.scene_layout(data, run)
+        paths, layouts, why = truth_layouts(data, run)
         truth = anomalies.Truth.from_layouts(layouts) if layouts else None
         line = None if truth is None else clearance.series(types.SimpleNamespace(t=ts, truth=truths), truth)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:   # a geom short of a field fails in the series, not the load
@@ -241,6 +240,96 @@ def clearance_line(data: Path, run: dict, ts: list, truths: list) -> dict:
                                (fp.get("radius_m"), f"robots/{name}/profile.json, as it is now"))
     return {"available": True, **line, "alert_m": alert, "radius_m": radius,
             "source": {"layout": paths, "alert_m": alert_from, "radius_m": radius_from}}
+
+
+def truth_layouts(data: Path, run: dict) -> tuple:
+    """(paths, layouts, why): the truth the clearance and the found anomalies are read against, as the commands read it:
+    OBSERVATORY_LAYOUT, else the run's own challenge scene file when it is the run's (anomalies.scene_layout); `why` when there is none."""
+    from observatory import anomalies
+
+    paths = [p for p in (env.get("LAYOUT") or "").split(os.pathsep) if p]
+    layouts = [json.loads(Path(p).read_text()) for p in paths]
+    if layouts:
+        return paths, layouts, None
+    return anomalies.scene_layout(data, run)
+
+
+FOUND_KEEP = 32                 # the found anomalies of this many runs are kept (one answer per run); the run asked longest ago goes first
+_found: dict = {}               # run key -> (what it was computed from, the answer)
+_found_lock = threading.Lock()
+
+
+def _stamp(paths) -> tuple:
+    """What a file set is now (name, size, mtime): a run's folder grows and is compacted, a scene file is rewritten."""
+    out = []
+    for p in paths:
+        try:
+            st = Path(p).stat()
+            out.append((str(p), st.st_size, st.st_mtime_ns))
+        except OSError:
+            out.append((str(p), None, None))
+    return tuple(out)
+
+
+def detector_choice(on: str | None, off: str | None) -> tuple:
+    """The detectors a viewer runs: the default track, plus `on`, less `off` (comma lists of detector ids). ValueError for an id that is
+    not a detector (the robot's own kinds are events, not detectors)."""
+    from observatory import anomalies
+
+    named = {k: [x for x in (v or "").split(",") if x] for k, v in (("on", on), ("off", off))}
+    unknown = [x for v in named.values() for x in v if x not in anomalies.DETECTORS]
+    if unknown:
+        raise ValueError(f"no detector {unknown[0]!r}; the detectors are " + ", ".join(anomalies.DETECTORS))
+    return tuple(d.id for d in anomalies.DETECTORS.values() if (d.default or d.id in named["on"]) and d.id not in named["off"])
+
+
+def found_anomalies(data: Path, run: dict, run_dir: Path, chosen: tuple | None = None) -> dict:
+    """The found anomalies' route (RFC-0019 section 3.2; the replay's stage 4): the detectors `chosen` (default: the default track) over
+    the run as recorded so far, as `observatory anomalies` runs them, against the truth the clearance is read against. Only what the analysis found: what the
+    robot and the harness tagged are the run's own events, drawn from them. Computed on request and kept, keyed by the run's files, the
+    layout's files and the detectors' versions, so a run that grows, a rewritten scene file or a new detector version is read again.
+    {"available": true, "found", "ran", "not_applied", "failed", "not_run", "chosen", "detectors", "layouts", "why_no_layout"}; a run that
+    cannot be read: {"available": false, "why"}. A detector that raises is in `failed`, and the others still ran."""
+    from observatory import anomalies
+    from runfile import mcapio
+    from runfile.validate import BrokenRun
+
+    try:
+        paths, layouts, why = truth_layouts(data, run)
+        files = sorted(Path(run_dir).iterdir())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:     # a scene file short of a field, or not an object
+        return {"available": False, "why": f"the layout: {type(e).__name__}: {e}"}
+    # the run's own scene file is stamped whether or not it was taken: one that comes back (or is put right) after an answer without it is read again
+    own = Path(data) / "scenes" / str(run.get("scene") or "") / "scene.json"
+    versions = tuple((d.id, d.version) for d in anomalies.DETECTORS.values())
+    chosen = tuple(chosen) if chosen is not None else tuple(d.id for d in anomalies.DETECTORS.values() if d.default)
+    made = (_stamp(files), _stamp([*paths, own]), versions, chosen)
+    with _found_lock:
+        kept = _found.pop(run["key"], None)
+        if kept is not None:
+            _found[run["key"]] = kept
+            if kept[0] == made:
+                return kept[1]
+    try:
+        truth = anomalies.Truth.from_layouts(layouts) if layouts else None
+        if chosen:
+            res = anomalies.analyse(anomalies.Run(mcapio.read(run_dir, keep_raw=True)), truth, list(chosen))
+        else:                           # every detector switched off: nothing to read
+            res = {"anomalies": [], "ran": [], "not_applied": {}, "failed": {}, "not_run": {}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, BrokenRun) as e:
+        return {"available": False, "why": f"the analysis: {type(e).__name__}: {e}"}
+    out = {"available": True, "found": [a for a in res["anomalies"] if a["source"] == "analysis"], "ran": res["ran"],
+           "not_applied": res["not_applied"], "failed": res["failed"],
+           "not_run": {d.id: "switched off" if d.default else "experimental: off unless switched on" for d in anomalies.DETECTORS.values() if d.id not in chosen},
+           "chosen": list(chosen),
+           "detectors": {d.id: {"version": d.version, "rule": d.rule, "default": d.default, "note": d.note} for d in anomalies.DETECTORS.values()},
+           "layouts": [str(x) for x in paths], "why_no_layout": None if layouts else why}
+    with _found_lock:
+        _found.pop(run["key"], None)
+        _found[run["key"]] = (made, out)
+        while len(_found) > FOUND_KEEP:
+            _found.pop(next(iter(_found)))
+    return out
 
 
 def presence(run: dict, frames: dict, sig: dict | None = None, raw: list | None = None, sem: dict | None = None) -> dict:
@@ -453,7 +542,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 raise HttpError(400, str(e)) from None
             what = parts[4] if len(parts) > 4 else ""
-            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "clearance", "presence", "live"):
+            if len(parts) > 5 or what not in ("", "frames", "signals", "sensor", "state", "events", "semantic", "clearance", "anomalies", "presence", "live"):
                 raise HttpError(404, "not found")
             ld = cat.get(key)
             if ld is None:
@@ -618,6 +707,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with ld.data.changed:
                 sem = {k: list(v) for k, v in ld.data.sem.items()}
             return self._json(semantic_window(sem, t_from, t_to))
+        if what == "anomalies":
+            try:
+                chosen = detector_choice(q.get("on"), q.get("off"))
+            except ValueError as e:
+                raise HttpError(400, str(e)) from None
+            return self._json(found_anomalies(cat.data, run, ld.dir, chosen))
         if what == "clearance":
             if n == 0:
                 return self._json({"available": False, "why": "the run has no ticks yet"})

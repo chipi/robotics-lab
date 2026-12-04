@@ -625,13 +625,16 @@ class Detector:
 
     def applies(self, run: Run, truth) -> str | None:
         """None when it can run on this run with this truth; otherwise why not. `needs`: "truth" (the simulator's pose in the
-        run), "layout" (the simulator's layout, passed in), "worlds" (the map snapshots)."""
+        run), "layout" (the simulator's layout, passed in), "worlds" (the map snapshots), "floors" (a layout with floors: a
+        challenge scene's is its boxes only, so where the duck can stand is not known)."""
         if "truth" in self.needs and not run.has_truth:
             return "the run has no truth pose (a real robot's, or a recording without the simulator's)"
         if "layout" in self.needs and truth is None:
             return "needs the simulator's layout (--layout)"
         if "worlds" in self.needs and not run.worlds:
             return "the run has no map snapshots"
+        if "floors" in self.needs and truth is not None and not truth.floors:
+            return "the layout has no floor (a challenge scene's is its boxes), so where the duck can stand is not known"
         return None
 
 
@@ -646,7 +649,7 @@ DETECTORS = {d.id: d for d in (
              ("truth",), True),
     Detector("missed_obstacle", 2, missed_obstacle, "3+ outline samples in sight of a truth pose within 1.0 m, in known cells, no occupied cell within 0.15 m of where the belief puts them; nothing under 5 cm across", ("layout", "worlds"), False,
              "not quiet: 0, 17, 18 and 12 on the four clean runs (was 8, 21, 34 and 17): the map wanders 0.15-0.45 m from the belief, and the free bodies' poses are their reset positions"),
-    Detector("wrong_refusal", 1, wrong_refusal, "a refused leg whose goal a path reached by truth", ("truth", "layout"), False,
+    Detector("wrong_refusal", 1, wrong_refusal, "a refused leg whose goal a path reached by truth", ("truth", "layout", "floors"), False,
              "not quiet: fires on the clean runs; with the planner's own margins on truth it still does (b11 r1: 12 of 17 no-path legs), because a refusal is about the map, not about the floor"),
     Detector("area_uncovered", 1, area_uncovered, "'nothing left to explore' with a room of the layout under 50 % covered", ("layout", "worlds"), False,
              "fires on b11 r1, a clean run: a true positive (kitchen, bedroom)"),
@@ -691,7 +694,7 @@ def robot_records(run: Run) -> list:
 def analyse(run: Run, truth, detectors=None, min_severity: str = "info", cfg: dict | None = None, experimental: bool = False) -> dict:
     """Run the detectors asked for (default: the default track, plus the experimental ones when asked) over one run, and add what the
     robot tagged itself (all of it, or the kinds named). {"anomalies": [...sorted by time...], "ran": [ids], "not_applied": {id: why},
-    "not_run": {id: why it was not run}}."""
+    "failed": {id: the error}, "not_run": {id: why it was not run}}. A detector that raises is `failed`, and the others still run."""
     cfg = {**DEFAULTS, **(cfg or {})}
     asked = list(detectors) if detectors else [d.id for d in DETECTORS.values() if d.default or experimental]
     unknown = [d for d in asked if d not in DETECTORS and d not in ROBOT_KINDS]
@@ -702,18 +705,23 @@ def analyse(run: Run, truth, detectors=None, min_severity: str = "info", cfg: di
     if min_severity not in SEVERITIES:
         raise ValueError(f"severity {min_severity!r}: one of " + ", ".join(SEVERITIES))
     floor = SEVERITIES.index(min_severity)
-    found, ran, skipped = [], [], {}
+    found, ran, skipped, failed = [], [], {}, {}
     for id_ in asked:
         det = DETECTORS[id_]
         why = det.applies(run, truth)
         if why:
             skipped[id_] = why
             continue
+        try:
+            got = det.fn(det, run, truth, cfg)
+        except Exception as e:          # a detector's own bug is its result, not the run's: the others still run
+            failed[id_] = f"{type(e).__name__}: {e}"
+            continue
         ran.append(id_)
-        found += [a for a in det.fn(det, run, truth, cfg) if SEVERITIES.index(a["severity"]) >= floor]
+        found += [a for a in got if SEVERITIES.index(a["severity"]) >= floor]
     found += [a for a in robot_records(run) if (not detectors or a["anomaly"] in robot_asked) and SEVERITIES.index(a["severity"]) >= floor]
     found.sort(key=lambda a: (a["t"], a["detector"] or ""))
-    return {"anomalies": found, "ran": ran, "not_applied": skipped,
+    return {"anomalies": found, "ran": ran, "not_applied": skipped, "failed": failed,
             "not_run": {d.id: ("not selected (--detector named others)" if detectors and d.default else "not selected" if d.default
                                else "experimental: not quiet on the clean runs; --experimental or --detector NAME runs them")
                         for d in DETECTORS.values() if d.id not in asked}}

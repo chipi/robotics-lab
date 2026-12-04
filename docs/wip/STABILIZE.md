@@ -77,3 +77,12 @@ A and B first: the 72-run baseline and its assessment depend on them. Then C, th
 The operator, 2026-12-04: the Observatory roadmap's stages 3 to 7 come first, then C, D and E
 ([OBSERVATORY-ROADMAP.md](OBSERVATORY-ROADMAP.md)); stage 3, the clearance lane, is the first,
 as scheduled. A and B's results: [STABILIZE-AB.md](STABILIZE-AB.md).
+
+The operator, 2026-12-04 (later): after C, D and E, and only once everything planned before them is
+done, two reviews, each on its own: first how the data model and the application layer fit together;
+then how the Observatory does its 3D scenes. The tests of stage 4 showed the second is needed: a
+whole-run rebuild (`adapter.setRun`) made while a 3D page was open left its renderer busy for minutes
+in 5 of 6 runs of `test_look_3d_pages` (the arm run, belief off; the same rebuild a live run makes on
+each anomaly or contact event), and `buildRunObjects` removes the old groups without disposing them.
+Stage 4 now draws its pins without a rebuild; the rebuild itself is not fixed and its cause not found
+(the JS debugger could not pause the page, and the renderer could not be traced).

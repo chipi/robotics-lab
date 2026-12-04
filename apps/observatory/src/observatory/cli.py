@@ -310,6 +310,8 @@ def cmd_anomalies(args) -> None:
               + ", ".join(f"{k} {robot.count(k)}" for k in dict.fromkeys(robot)) + ")")
     for d, reason in res["not_applied"].items():
         print(f"  did not apply: {d}: {reason}")
+    for d, err in res["failed"].items():
+        print(f"  failed: {d}: {err}")
     if why and res["not_applied"]:
         print(f"  no truth layout: {why}")
     elif paths:

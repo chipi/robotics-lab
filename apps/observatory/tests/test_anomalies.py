@@ -463,6 +463,29 @@ check("events: the robot's anomalies are in the run's event list, one line each 
       code == 0 and len(lines) == 5 and sum("anomaly fix_jump_held (major): mapd's fix would move the belief 0.90 m" in ln for ln in lines) == 4
       and sum("anomaly frames_parted (major)" in ln for ln in lines) == 1, lines[:2])
 
+# ---- a layout with no floor: a challenge scene's is its boxes, so where the duck can stand is not known ------------------------------
+refused = make(still(5, [0.0, 0.0, 0.0]), [(0.3, "leg", {"event": "leg", "status": "refused", "why": "no path", "target": [1.5, 0.0], "truth": [0.0, 0.0, 0.0]})])
+boxes_only = A.Truth.from_layouts([{"geoms": [geom("box1", "box", 1.0, 0.0, 0.1, [0.1, 0.1, 0.1])]}])
+try:
+    res = A.analyse(refused, boxes_only, ["wrong_refusal"])
+except ValueError as e:                     # min() of no floors, before the fix
+    res = {"error": str(e)}
+check("must fail: wrong_refusal on a layout with no floor is not applied, and says why (it raised `min() iterable argument is empty` on every challenge run)",
+      res.get("ran") == [] and "floor" in (res.get("not_applied") or {}).get("wrong_refusal", ""), res)
+check("... and on a layout with floors it still runs", A.analyse(refused, TRUTH, ["wrong_refusal"])["ran"] == ["wrong_refusal"])
+
+# ---- a detector that raises is its own result: the others still run -------------------------------------------------------------
+broken = A.DETECTORS["dithering"].fn
+A.DETECTORS["dithering"].fn = lambda *a: [][0]
+try:
+    res = A.analyse(make(still(40, [0.0, 0.3, 0.0])), TRUTH)
+except IndexError as e:
+    res = {"error": str(e)}
+finally:
+    A.DETECTORS["dithering"].fn = broken
+check("must fail: a detector that raises is `failed` with its error, and the rest of the default track still ran",
+      res.get("failed") == {"dithering": "IndexError: list index out of range"} and "near_miss" in res.get("ran", []) and "dithering" not in res.get("ran", []), res)
+
 scripts = tomllib.loads((ROOT / "apps" / "observatory" / "pyproject.toml").read_text())["project"]["scripts"]
 check("`miniview anomalies` is the same command: the old name is kept in the scripts", scripts["miniview"] == scripts["observatory"] == "observatory.cli:main", scripts)
 
