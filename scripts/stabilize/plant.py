@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import check_a
 import check_b
+import check_c
 from common import DEFAULT_DATA, DEFAULT_RAW
 
 P = "baseline-floor-loaded/rep1/ch31-s304/run-20261203-173354"      # a pass with an alert (3 stretches merged into 1 episode), a box behind a door
@@ -35,6 +36,7 @@ class Ctx:
     def __init__(self, root: Path, rels: list, raw_root: Path, data_root: Path, repose_dir):
         self.root, self.raw_root, self.data_root = root, raw_root, data_root
         self.rels = rels
+        self.keep_raw = False      # a record rewritten for a C plant keeps raw and t_src, which C reads
         for rel in rels:
             src = raw_root / rel
             dst = root / "raw" / rel
@@ -98,7 +100,7 @@ class Ctx:
         from runfile import mcapio
         res = json.loads((self.raw(rel) / "result.json").read_text())
         rd = self.root / "data" / "runs" / res["run"]
-        recs = mcapio.read(rd)
+        recs = mcapio.read(rd, keep_raw=self.keep_raw)
         recs = fn(recs) or recs
         (rd / "run.mcap").unlink()
         mcapio.write(rd, recs[0][2], sorted(recs[1:], key=lambda x: x[0]))
@@ -341,6 +343,82 @@ def m_prox_samples(c):
     c.edit_result(P, lambda d: d.update({"proximity_samples": d["proximity_samples"] + 5}))
 
 
+def _tick_edit(c, fn):
+    """fn(recs, i) on the middle tick that has a truth."""
+    def f(recs):
+        idx = [i for i, (t, k, p) in enumerate(recs) if k == "tick" and p.get("truth")]
+        fn(recs, idx[len(idx) // 2])
+    c.edit_record(G, f)
+
+
+def _retick(recs, i, dt=0.0, **change):
+    t, k, p = recs[i]
+    p = copy.deepcopy(p)
+    p.update(change)
+    recs[i] = (t + dt, k, p)
+
+
+def m_c1_truth_off_row(c):
+    _tick_edit(c, lambda recs, i: _retick(recs, i, truth=[recs[i][2]["truth"][0] + 0.005, *recs[i][2]["truth"][1:]]))
+
+
+def m_c1_truth_other_row(c):
+    _tick_edit(c, lambda recs, i: _retick(recs, i, truth=list(next(p["truth"] for t, k, p in recs[i + 20:] if k == "tick" and p.get("truth")))))
+
+
+def m_c1u_truth_dropped(c):
+    def f(recs, i):
+        _retick(recs, i)
+        recs[i][2].pop("truth")
+        recs[i][2].pop("truth_3d", None)
+    _tick_edit(c, f)
+
+
+def m_c2_tick_late(c):
+    _tick_edit(c, lambda recs, i: _retick(recs, i, dt=0.03))
+
+
+def m_c2_tick_dropped(c):
+    _tick_edit(c, lambda recs, i: recs.pop(i))
+
+
+def m_c2_tick_added(c):
+    def f(recs, i):
+        t, k, p = recs[i]
+        recs.insert(i + 1, (t + 0.01, k, dict(copy.deepcopy(p), belief=[p["belief"][0] + 0.01, *p["belief"][1:]])))
+    _tick_edit(c, f)
+
+
+def _nav_event_edit(c, fn):
+    """fn(t, payload) -> (t, payload) on the middle navigator event that carries its pose."""
+    def f(recs):
+        idx = [i for i, (t, k, p) in enumerate(recs) if k == "event" and p.get("kind") not in ("anomaly", "evaluated", "invariant", "contact", "goal")
+               and isinstance((p.get("raw") or {}).get("pose"), list)]
+        i = idx[len(idx) // 2]
+        t, k, p = recs[i]
+        t, p = fn(t, copy.deepcopy(p))
+        recs[i] = (t, k, p)
+    c.edit_record(G, f)
+
+
+def m_c3n_event_late(c):
+    _nav_event_edit(c, lambda t, p: (t + 0.05, p))
+
+
+def m_c3n_event_pose(c):
+    def f(t, p):
+        p["raw"]["pose"] = [p["raw"]["pose"][0] + 0.01, *p["raw"]["pose"][1:]]
+        return t, p
+    _nav_event_edit(c, f)
+
+
+def m_c3h_alert_place(c):
+    def f(t, p):
+        p["raw"]["truth"] = [p["raw"]["truth"][0] + 0.05, *p["raw"]["truth"][1:]]
+        return t, p
+    _alert_edit(c, "enter", f)
+
+
 # (plant id, what is planted, the run(s) copied, the statements that must say BROKEN, the mutation, record is rewritten)
 PLANTS = [
     ("A1-flip-a-stall-to-pass", "a stalled run 1.5 m from the goal gets pass:true", [S], ["A1"], m_flip_pass, False),
@@ -377,6 +455,15 @@ PLANTS = [
     ("B3-min_clearance+2cm", "min_clearance_m +2 cm", [P], ["B3"], m_min_clearance, False),
     ("B4-alert-pair-deleted", "both alert events deleted from the record", [P], ["B4"], m_alerts_deleted, True),
     ("B4-exit-deleted", "the exit event deleted", [P], ["B4"], m_exit_deleted, True),
+    ("C1-tick-truth-5mm-off", "one record tick's truth moved 5 mm (no longer a truth.jsonl row)", [G], ["C1"], m_c1_truth_off_row, "raw"),
+    ("C1-tick-truth-other-row", "one record tick's truth is the truth of the tick 20 later (a real row, the wrong one)", [G], ["C1"], m_c1_truth_other_row, "raw"),
+    ("C1u-tick-truth-dropped", "one record tick's truth removed where truth.jsonl has rows around it", [G], ["C1u"], m_c1u_truth_dropped, "raw"),
+    ("C2-tick-30ms-late", "one record tick 30 ms later than the navigator wrote it", [G], ["C2"], m_c2_tick_late, "raw"),
+    ("C2-tick-dropped", "one record tick deleted", [G], ["C2"], m_c2_tick_dropped, "raw"),
+    ("C2-tick-added", "one tick the navigator never wrote, 1 cm beside a real one", [G], ["C2"], m_c2_tick_added, "raw"),
+    ("C3h-alert-place-5cm", "the alert's recorded true place moved 5 cm", [P], ["C3h"], m_c3h_alert_place, "raw"),
+    ("C3n-event-50ms-late", "one navigator event 50 ms later than the navigator wrote it", [G], ["C3n"], m_c3n_event_late, "raw"),
+    ("C3n-event-pose-1cm", "one navigator event's pose moved 1 cm", [G], ["C3n"], m_c3n_event_pose, "raw"),
 ]
 
 
@@ -384,7 +471,8 @@ def evaluate(root: Path):
     check_a._PF.clear()
     ra, _ = check_a.run_all(root / "raw", root / "data")
     rb, _ = check_b.run_all(root / "raw", root / "data", None, root / "repose" if (root / "repose").exists() else None)
-    return {r.sid: r for r in ra + rb}
+    rc = check_c.run_all(root / "raw", root / "data")
+    return {r.sid: r for r in ra + rb + rc}
 
 
 def identity(c, rels):
@@ -412,6 +500,7 @@ def main(argv=None):
             ctl_root, pl_root = work / (pid + "-control"), work / (pid + "-planted")
             ctl = Ctx(ctl_root, rels, raw_root, data_root, a.repose_dir)
             pl = Ctx(pl_root, rels, raw_root, data_root, a.repose_dir)
+            ctl.keep_raw = pl.keep_raw = rewrites == "raw"
             if rewrites:
                 identity(ctl, rels)      # the control is rewritten through the same mcap writer, so a difference is the plant's
             c0 = evaluate(ctl_root)
