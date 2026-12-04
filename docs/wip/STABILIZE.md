@@ -73,3 +73,7 @@ round.
 ## Order
 
 A and B first: the 72-run baseline and its assessment depend on them. Then C, then D, then E.
+
+The operator, 2026-12-04: the Observatory roadmap's stages 3 to 7 come first, then C, D and E
+([OBSERVATORY-ROADMAP.md](OBSERVATORY-ROADMAP.md)); stage 3, the clearance lane, is the first,
+as scheduled. A and B's results: [STABILIZE-AB.md](STABILIZE-AB.md).
