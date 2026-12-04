@@ -217,6 +217,17 @@ costs: 0.6 to 1.0 s on the longest real run (122 s); on synthetic runs with no d
 0.21 and 0.47 s at 2, 5 and 10 minutes, so a real 10-minute live run, asked every 10 s, is likely
 3 to 5 s an ask (not measured). Not fixed: an `OBSERVATORY_LAYOUT` file rewritten at the same
 size within one file-time tick keeps the old answer (negligible).
+The rebuild waste (2026-12-04): building a run again (an epoch behind the drawn ticks, a
+reload) left the dropped run's geometries, materials and textures on the GPU, so each
+rebuild added to what the page held; and every anomaly, contact or evaluator event of a live
+run built the whole run again. The page now frees the dropped run (the shared pin textures
+kept), and a live event draws only the run's own pins and the alerts' ring again
+(`setEvents`, as `setFound` does for the analysis). Checked through three's own count
+(`renderer.info.memory`): three rebuilds hold what one did (82 geometries), three live events
+hold what one did, and no live event calls `setRun`. Not changed: the other `setRun` callers
+(a run opened, the first ticks, an epoch behind the drawn ticks) still build the whole run;
+the wider review of how the 3D scenes are built is the second of the two reviews in
+STABILIZE.md.
 Fixed after it shipped (the follow-up commit): on a run that recorded no anomaly of its own the
 anomalies layer was hidden as a missing stream, so the pins were built and not shown; two of the
 four real runs above (ch24-s2, ch3-s2) are such runs, and their check had compared the places

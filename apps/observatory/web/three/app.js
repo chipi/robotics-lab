@@ -55,7 +55,7 @@ function buildSceneObjects() {
 }
 
 function buildRunObjects() {
-  for (const Rn of [RW, RM]) if (Rn) scene.remove(Rn.group);
+  for (const Rn of [RW, RM]) if (Rn) { scene.remove(Rn.group); Rn.dispose(); }        // the dropped run's GPU memory is freed, not left to pile up
   RW = buildRun(run, fr, true); RM = buildRun(run, fr, false);
   for (const Rn of [RW, RM]) for (const [id, o] of Object.entries(Rn.obj)) setLayers(o, id);
   scene.add(RW.group, RM.group);
@@ -462,6 +462,10 @@ const adapter = {
     RW.append(range); RM.append(range);
     for (const Rn of [RW, RM]) for (const [id, o] of Object.entries(Rn.obj)) setLayers(o, id);       // a new stretch of depth points joins its stream's layer
   },
+  // a live run recorded an anomaly, a contact or an evaluator event: only the run's own pins and the alerts' ring are drawn again, not the run
+  setEvents() {
+    for (const Rn of [RW, RM]) if (Rn) { Rn.setEvents(); setLayers(Rn.obj.anomalies, 'anomalies'); }
+  },
   // what the analysis found came (or the detectors' switches changed it): only its pins are drawn again, not the run; the shell draws afterwards
   setFound(found) {
     for (const Rn of [RW, RM]) if (Rn) { Rn.setFound(found); setLayers(Rn.obj.anomalies, 'anomalies'); }
@@ -564,6 +568,8 @@ const adapter = {
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // what the analysis found, as pinned in the frame being looked at: [{t, anomaly, detector, severity, belief, truth, past}] (for this repository's tests)
   found: () => (R() ? { pins: R().found, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
+  // what the renderer holds on the GPU (three's count of the geometries and textures uploaded and not freed), for this repository's tests
+  gpu: () => ({ ...renderer.info.memory }),
   // the problems as drawn in the frame being looked at (for this repository's tests): a marker per contact [{t, part, obstacle, at: [x, y], from: 'pos'|'truth', hex, past}], the
   // alert's ring at the playhead, and whether the layer is shown; the anomaly pins above say which of them are past too
   problems: () => {

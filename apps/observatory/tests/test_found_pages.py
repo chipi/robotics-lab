@@ -348,6 +348,14 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: each row says what it found in this run (near_miss: 1) and its rule; an experimental one's tooltip says why it is off",
               nm.get("n") == "1" and near1["detectors"]["near_miss"]["rule"] in nm.get("title", "")
               and "Experimental, off unless switched on" in mo_row.get("title", "") and "not quiet" in mo_row.get("title", ""), (nm, mo_row))
+        page.keyboard.press("Escape")
+        GPU = ("(() => { const I = window.miniview.internals, a = I.adapter; a.setRun(I.M.run, I.M.fr); a.draw(true); "
+               "return a.gpu(); })()")
+        g1 = page.evaluate(GPU)
+        g4 = [page.evaluate(GPU) for _ in range(3)][-1]
+        check("must fail: the run built again three times holds no more on the GPU than built once (the dropped run's geometries and textures are freed)",
+              g1.get("geometries", 0) > 0 and g4 == g1, (g1, g4))
+        page.click("#detBtn", timeout=3000)
         page.uncheck(".pop [data-det='near_miss']", timeout=3000)
         until(page, f"{HOOK}().label === 'Found 0'", 10000)
         f_off = fd(page)
@@ -430,6 +438,18 @@ with tempfile.TemporaryDirectory() as tmp:
         # ---- a live run: its findings when it ends ----------------------------------------------------------------------------------------
         lv = open_page(b, "live1")
         f0 = fd(lv)
+        lv.evaluate("(() => { const a = window.miniview.internals.adapter, sr = a.setRun.bind(a); window.__setRuns = 0; a.setRun = (...x) => { window.__setRuns++; return sr(...x); }; })()")
+        AP = "window.miniview.internals.adapter.anomalies()"
+        gl = []
+        for k, t_ in enumerate((1.41, 1.42, 1.43)):
+            raw = {"event": "anomaly", "anomaly": "stuck", "source": "monitor", "severity": "major", "summary": "stuck", "where": {"belief": [0.1, 0.2]}, "truth": [0.1, 0.25]}
+            rec.add(t_, "event", {"kind": "anomaly", "text": "anomaly stuck (major)", "notable": True, "t_src": t_, "raw": raw})
+            rec.flush()
+            until(lv, f"({AP} || {{ pins: [] }}).pins.length === {k + 1}", 10000)
+            gl.append(lv.evaluate("(() => { const a = window.miniview.internals.adapter; a.draw(true); return a.gpu().geometries; })()"))
+        check("must fail: a live run records its own anomalies: each pin is drawn without building the run again (setRun not called)",
+              lv.evaluate("window.__setRuns") == 0 and len(lv.evaluate(f"{AP}.pins")) == 3, (lv.evaluate("window.__setRuns"), lv.evaluate(f"{AP}.pins")))
+        check("must fail: and the pins drawn again hold no more on the GPU (the ones they replace are freed)", gl[1] == gl[2], gl)
         for r in tk[5:]:
             rec.add(*r)
         rec.add(tk[-1][0] + 0.05, "end", {"verdict": "timeout"})

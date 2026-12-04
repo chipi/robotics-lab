@@ -8,6 +8,7 @@
 //   setScene(scene)          the scene (world frame) of the run about to open
 //   setRun(run, fr)          a run's summary and the frames loaded so far (ticks 0..n-1 without a hole); again when what depends on an epoch changed
 //   append(range)            the run grew: range = {i0, i1, plans: [k..], worlds: [k..]}, the ticks i0..i1-1 and the plan and world numbers that became available; nothing is rebuilt
+//   setEvents()              the run recorded an anomaly, a contact or an evaluator event (a live run): only its pins and the alerts' ring are drawn again
 //   setFound(found)          what the analysis found (the anomalies route's records) for the run drawn: only their pins are drawn again
 //   setLayout(view, frame)   rebuild the panes for view (top|front|back|left|right|three|3d) and frame
 //   draw(sync)               draw the model now (time, visibility, time modes, relations, selection)
@@ -576,7 +577,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         adapter.setRun(M.run, M.fr);
       }
       if (kind === 'event' && !(d.kind in M.kinds)) M.kinds[d.kind] = d.kind !== 'leg';
-      if (kind === 'event' && (d.kind === 'anomaly' || d.kind === 'contact' || d.kind === 'evaluated') && built && hasTicks()) adapter.setRun(M.run, M.fr);      // the pins and crosses are built from the run's events
+      if (kind === 'event' && (d.kind === 'anomaly' || d.kind === 'contact' || d.kind === 'evaluated') && built && hasTicks()) adapter.setEvents();      // the pins and crosses are built from the run's events: only they are drawn again
       grew();
     },
     onStatus: () => { renderChrome(); grew(); },

@@ -445,10 +445,11 @@ export function buildRun(run, fr, world) {
   // the dimmed one over the range after the playhead (the pins of a group are in time order).
   const pinsG = add('anomalies', new THREE.Group());
   L.anomalies = []; L.contacts = []; L.found = [];
-  const pinned = new Map(), joins = new Map(), isXY = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  const isXY = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
   const pinIn = (m, shape, hex, p, t, entry) => { const k = shape + hex, g = m.get(k) || m.set(k, { shape, hex, items: [] }).get(k); g.items.push({ p, t, entry }); };
-  const pinAt = (...a) => pinIn(pinned, ...a);
   const joinIn = (m, hex, b, w) => { const j = m.get(hex) || m.set(hex, []).get(hex); j.push(b[0], b[1], 0.05, w[0], w[1], 0.05); };
+  // a group's pins and joins freed (each pin draw has its own geometry and material; the pin textures are shared, kept)
+  const clearPins = (g) => { for (const o of [...g.children]) { g.remove(o); o.geometry.dispose(); o.material.dispose(); } };
   // the truth at the tick at or before t: where a contact the checker listed without a point stands (its list has no truth position)
   const truthAt = (t) => {
     let lo = 0, hi = (fr.t?.length || 0) - 1, k = -1;
@@ -456,25 +457,6 @@ export function buildRun(run, fr, world) {
     for (; k >= 0; k--) if (isXY(fr.truth?.[k])) return fr.truth[k];
     return null;
   };
-  for (const e of withEvaluatedContacts(run.events || [])) {
-    const a = e.anomaly, c = e.contact;       // a record's moment is its own `t` when the runner wrote it later (problems.js), else the record's time
-    if (c && world && c.phase === 'enter') {
-      const ct = Number.isFinite(c.t) ? c.t : e.t;
-      const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : null;
-      const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
-      if (!from) continue;
-      const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.contact, past: false };
-      L.contacts.push(entry); pinAt('cross', C.contact, at, ct, entry);
-    }
-    if (!a) continue;
-    const at = Number.isFinite(a.values?.t) ? a.values.t : e.t;
-    const hex = sevHex(a.severity), b = a.where?.belief ? tf(at)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
-    const entry = { t: at, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
-    if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, at, entry);
-    if (w) pinAt('ring', hex, w, at, entry);
-    if (b && w) joinIn(joins, hex, b, w);
-    L.anomalies.push(entry);
-  }
   const DIM = 0.35;
   // each shape and colour's pins as two draws, those up to the playhead and those after it (dimmed), and the joins, into a group; their draws for setPins
   const pinObjs = (groups, joinsBy, into) => {
@@ -495,7 +477,47 @@ export function buildRun(run, fr, world) {
     for (const [hex, pos] of joinsBy) { const l = segs(pos, hex); l.frustumCulled = false; l.renderOrder = 7; l.material.depthTest = false; into.add(l); }
     return draws;
   };
-  const pinDraws = pinObjs(pinned.values(), joins, pinsG);
+  // the run's own pins (its anomaly, contact and evaluator events) and the alerts' ring: a live run records more as it goes, so setEvents draws them again in
+  // their own group, not the run (a rebuild costs a long run seconds)
+  const eventsG = new THREE.Group();
+  pinsG.add(eventsG);
+  let pinDraws = [], alerts = [], ringObj = null;
+  L.setEvents = () => {
+    clearPins(eventsG);
+    L.anomalies = []; L.contacts = [];
+    const pinned = new Map(), joins = new Map(), pinAt = (...a) => pinIn(pinned, ...a);
+    for (const e of withEvaluatedContacts(run.events || [])) {
+      const a = e.anomaly, c = e.contact;       // a record's moment is its own `t` when the runner wrote it later (problems.js), else the record's time
+      if (c && world && c.phase === 'enter') {
+        const ct = Number.isFinite(c.t) ? c.t : e.t;
+        const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : null;
+        const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
+        if (!from) continue;
+        const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.contact, past: false };
+        L.contacts.push(entry); pinAt('cross', C.contact, at, ct, entry);
+      }
+      if (!a) continue;
+      const at = Number.isFinite(a.values?.t) ? a.values.t : e.t;
+      const hex = sevHex(a.severity), b = a.where?.belief ? tf(at)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
+      const entry = { t: at, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
+      if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, at, entry);
+      if (w) pinAt('ring', hex, w, at, entry);
+      if (b && w) joinIn(joins, hex, b, w);
+      L.anomalies.push(entry);
+    }
+    pinDraws = pinObjs(pinned.values(), joins, eventsG);
+    // the alert's span the playhead is in: a ring of its distance round the truth at the playhead (a unit circle, scaled to the distance, which stays in pixels wide)
+    alerts = world ? problemSpans(run.events || []).filter((q) => q.kind === 'alert' && q.r > 0) : [];
+    if (alerts.length && !ringObj) {
+      ringObj = new ThickLine(C.ring, 2.5);
+      const N = 72, unit = [];
+      for (let k = 0; k <= N; k++) unit.push(Math.cos((2 * Math.PI * k) / N), Math.sin((2 * Math.PI * k) / N), 0);
+      ringObj.set(new Float32Array(unit), N + 1); ringObj.range(0, N + 1);
+      ringObj.material.depthTest = false; ringObj.renderOrder = 7; ringObj.visible = false;
+      pinsG.add(ringObj);
+    }
+  };
+  L.setEvents();
   // what the analysis found (the replay's stage 4: `run.found`, the anomalies route's records): a hollow square where the robot believed it was and, in the world
   // frame, the ring where it was, joined, in the severity's colour; dimmed after the playhead as the others. Their places are in the world frame, so the map
   // frame takes the belief back through the epoch in force when the places were taken (`where.t`, else the finding's `t`). A finding with neither place
@@ -510,7 +532,7 @@ export function buildRun(run, fr, world) {
   pinsG.add(foundG);
   let foundDraws = [];
   L.setFound = (found) => {
-    for (const o of [...foundG.children]) { foundG.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    clearPins(foundG);
     const fp = new Map(), fj = new Map();
     L.found = [];
     for (const a of found || []) {
@@ -526,19 +548,8 @@ export function buildRun(run, fr, world) {
     foundDraws = pinObjs(fp.values(), fj, foundG);
   };
   L.setFound(run.found);
-  // the alert's span the playhead is in: a ring of its distance round the truth at the playhead (a unit circle, scaled to the distance, which stays in pixels wide)
-  const alerts = world ? problemSpans(run.events || []).filter((s) => s.kind === 'alert' && s.r > 0) : [];
-  let ringObj = null;
   const noRing = () => ({ visible: false, r: null, centre: null, from: null, to: null });
   L.alertRing = noRing();
-  if (alerts.length) {
-    ringObj = new ThickLine(C.ring, 2.5);
-    const N = 72, unit = [];
-    for (let k = 0; k <= N; k++) unit.push(Math.cos((2 * Math.PI * k) / N), Math.sin((2 * Math.PI * k) / N), 0);
-    ringObj.set(new Float32Array(unit), N + 1); ringObj.range(0, N + 1);
-    ringObj.material.depthTest = false; ringObj.renderOrder = 7; ringObj.visible = false;
-    pinsG.add(ringObj);
-  }
   // at the playhead (time t, tick i): which pins are past, and the ring. The span of an enter with no exit goes to the run's end, wherever a live run has got to; the
   // exit itself is outside (the trunk has left), the enter inside
   const setPins = (i, t) => {
@@ -804,5 +815,14 @@ export function buildRun(run, fr, world) {
     setPins(i, t);
   };
   L.append(fullRange(fr));
+  // the page drops this run (another opened, or what it was built from changed): every geometry, material and texture it made is freed; the pin
+  // textures are shared by every run, kept
+  L.dispose = () => {
+    const shared = new Set(Object.values(pinTextures));
+    L.group.traverse((x) => {
+      x.geometry?.dispose();
+      for (const m of Array.isArray(x.material) ? x.material : x.material ? [x.material] : []) { if (m.map && !shared.has(m.map)) m.map.dispose(); m.dispose(); }
+    });
+  };
   return L;
 }
