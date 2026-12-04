@@ -119,7 +119,9 @@ fixture and serves it on a free port.
    happened and when; click a mark to go there and read its tooltip. The *Decided* tab lists, in
    order, what the robot decided and why: the rule, the reason and the numbers it compared
    (`refused: no room to turn`, with `room_m 0.106` and `min_room_m 0.110`), the alarms with their severity,
-   and the verdict. Click a row to jump to it.
+   and the verdict. Click a row to jump to it. The *Clearance* lane draws how far the robot really
+   was from the nearest obstacle, with the alert distance and its radius as lines; its minimum is
+   marked, and a click on it jumps there.
 
     ![Decided, with a major alarm selected](../assets/screenshots/guides/observatory/06-alarms-decisions.png)
 

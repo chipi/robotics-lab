@@ -133,6 +133,28 @@ checks for each. Not done here: a contact with neither a point nor a truth posit
 belief-to-truth lines of the anomaly pins are not dimmed; the open span of a live run is tested only
 reopened.
 
+**Stage 3, built 2026-12-04:** under the Problems lane a Clearance lane draws, from
+`GET .../clearance`, the truth's distance to the nearest obstacle at each tick, on a scale up to
+the run's largest clearance but at most four times the largest of the alert distance, the radius
+and the minimum (a stretch above it is drawn dotted along the top, and the lane says the scale's
+top), with a line at the alert distance the run recorded and one at the robot's radius, each
+labelled with its value; the run's minimum is a marker and a button (click or Enter seeks), labelled
+with its value, obstacle and time, or with its value alone where the whole label does not fit beside
+it (and above or below the marker where neither does). The Moment tab names the nearest obstacle
+and the clearance at the playhead. A live run's line
+grows with its ticks. Checked on two real runs (ch24-s4 run-20261203-223207, ch31-s304
+run-20261203-173354) against `scripts/stabilize/common.py` (truth.jsonl and scene.xml, no
+Observatory code): 694 of 694 and 505 of 505 samples within 1.5 mm of the true distance with the same
+obstacle, the drawn line within 0.01 px of the route, the minimum and the Moment rows equal to the
+route's; three mutants (the Moment row one tick off, the line drawn 2 cm high, the maximum taken
+for the minimum) fail that check. Tests: `test_clearance_pages`, must-fail checks for each; seven
+mutants (the label's placement four ways, the dotted stretch's step, the round caps, the Moment row
+before the first tick) fail it. Not done here: the minimum's label covers about 4 s of the line
+beside the marker on those runs; the real-run check is a script, not a gate; the 960 px layout was
+not looked at; untested: the label below its marker at the lane's top, the scale's top at the
+right, a run with no ticks; open: a hole is not found where half the steps or more are holes, and
+the Moment row's copy button escapes an obstacle's name twice.
+
 **Not covered by the inventory**: the navigator's event kinds were not listed from `robots/duck`;
 whether clicking a pin selects it is not checked; no test was run. The second read (a6d81a8) checked
 the store's `apply`, the runner's challenge loop, `Evaluator.check`, `contact.replay` and the page's

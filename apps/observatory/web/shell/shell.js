@@ -28,6 +28,7 @@ import { chainsOf } from '/lib/body/robot.js';
 import { sensorFromFrame, sensorFromTrunk, trunkQuat, axes as sensorAxes, FOV_DEG, attentionAt } from './eye.js';
 import { statusOf, glyph, label } from '/lib/status.js';
 import { aboutT, problemSpans } from './problems.js';
+import { lowest, clearanceAt, segmentsOf, scaleOf } from './clearance.js';
 import { mountTopBar } from '/lib/brand.js';
 import { lazyOpen } from '/lib/lazy.js';
 import { createTimeMode } from './timemode.js';
@@ -206,7 +207,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   document.title = title;
   // ---- the model ---------------------------------------------------------------------------------
   const M = {
-    index: null, sceneId: null, runId: null, scene: null, run: null, fr: null, pres: null, bw: [],
+    index: null, sceneId: null, runId: null, scene: null, run: null, fr: null, pres: null, clr: null, bw: [],
     t: 0, i: 0, view: 'top', frame: 'world', on: {}, vv: {}, modes: {}, rel: { belief_truth: true, depth_pose: false },
     size: {}, sel: null, selNode: null, ov: { coords: !watch, gizmo: true, legend: true, hazards_top: watch }, open: {}, query: '', hideMissing: false,
     tab: watch ? 'decided' : 'moment', secOpen: {}, kinds: {}, rows: !watch, play: { on: false, speed: 1, loop: false }, loading: false, theme: 'dark', follow: true, sigs: false,
@@ -317,6 +318,17 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       plan: pi >= 0 ? { k: pi + 1, n: store.planCount, t: fr.plans[pi].t } : null, world: wi >= 0 ? { k: wi + 1, n: store.worldCount, t: fr.worlds[wi].t } : null,
       ev: lastEvent(), run,
     };
+  }
+  // the nearest obstacle at the playhead: the clearance route's sample of the tick the playhead is on (clearance.js), in the world frame whatever the view's; the route's own
+  // reason when it has none for the run, and what is missing when it has none for this tick
+  // the route's reason as the page says it: a scene file is named by its scene, not by where the data folder keeps it
+  const plainWhy = (why) => String(why).replace(/\S*\/scenes\/([^/\s]+)\/scene\.json/g, '"$1"');
+  function nearestObstacle(m) {
+    const c = M.clr;
+    if (!c) return kv('Nearest obstacle', M.run?.ticks ? 'not loaded yet' : 'the run has no ticks', '', 'na');
+    if (!c.available) return kv('Nearest obstacle', `<span title="${esc(plainWhy(c.why))}">not available</span>`, '', 'na');
+    const i = clearanceAt(c, m.t, m.t);
+    return i < 0 ? kv('Nearest obstacle', 'no truth at this tick', '', 'na') : kv('Nearest obstacle', esc(c.obstacles[c.obstacle[i]]), '', 'wrap') + kv('Clearance', fx(c.clearance_m[i]), 'm', 'derived');
   }
   // the signals' values at the playhead: the sample at or before it (ADR-0013); null when there is no sample yet
   function sigMoment() {
@@ -605,7 +617,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       M.open =Object.fromEntries(T.order.filter((id) => T.nodes[id].kids).map((id) => [id, T.nodes[id].section ? !!open[id] : true]));
       for (const p of T.parents[M.selNode] || []) M.open[p] = true;                // the selected stream is in view
       M.modes = Object.fromEntries((run.streams || []).map((s) => [s.id, { mode: s.default_mode || 'at', n: 2 }]));
-      M.run = run; M.fr = store.fr; M.pres = pres;
+      M.run = run; M.fr = store.fr; M.pres = pres; M.clr = null; clrAsked = -1;
       if (hasSignals() && !hasTicks()) M.hideMissing = true;                   // what the run has is the signals: the streams it lacks are a click away ("Show them")
       M.bw = M.fr.belief.map((p, k) => toWorld(epochAt(M.fr.t[k]).map_to_world, p));
       for (const e of run.events) if (!(e.kind in M.kinds)) M.kinds[e.kind] = e.kind !== 'leg';
@@ -619,6 +631,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       layout();
       askRender();
       renderAll();
+      loadClearance();
       return state();
     } finally { M.loading = false; }
   }
@@ -669,7 +682,20 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       presTimer = 0; presAt = Date.now();
       const key = M.runId;
       if (key) json(`${API}runs/${key}/presence`).then((p) => { if (M.runId === key) { M.pres = p; renderLanes(); } }).catch(() => {});
+      if (M.run && M.run.ticks !== clrAsked) loadClearance();       // the clearance line follows the ticks on the presence rows' beat: never more often than they are
     }, Math.max(0, 2000 - (Date.now() - presAt)));
+  }
+  // the clearance route (ADR-0030) is the truth against the run's layout, computed per request: asked when the run opens (a run with ticks) and again only when its ticks have
+  // grown. A failed request is a lane that says so, as an unavailable answer is.
+  let clrAsked = -1, clrSeq = 0;
+  async function loadClearance() {
+    const run = M.run, key = M.runId;
+    if (!run || !key || !run.ticks) return;
+    clrAsked = run.ticks;
+    const mine = ++clrSeq;
+    const c = await json(`${API}runs/${key}/clearance`).catch((e) => ({ available: false, why: `the clearance did not load: ${e.message}` }));
+    if (mine !== clrSeq || M.run !== run) return;
+    M.clr = c; renderClearance(); scheduleInsp();
   }
 
   // ---- state changes: each one is a function, a click and a script call do the same thing -----------
@@ -1238,7 +1264,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + (hasSignals() ? signalsSection(sg) : '')
         + isec('b', 'Belief', 'var(--data-belief)', pose(map ? m.bm : m.bw), `<span class="fchip">${map ? 'map' : 'world'}</span>`)
         + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', 'none in this run', '', 'na'), '<span class="fchip">world</span>')
-        + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + kv('Nearest obstacle', 'not in the data yet', '', 'na'))
+        + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
         + isec('c', 'Command', '', kv('Forward', fx(m.cmd?.[0]), 'm/s') + kv('Turn', fx(m.cmd?.[1]), 'rad/s'))
         + isec('d', 'Depth frame', '', m.depthTick < 0 ? kv('Depth', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Floor returns', String(m.cnt.f)) + kv('Obstacle returns', String(m.cnt.o)) + kv('Overhead returns', String(m.cnt.v)) + kv('Below the floor', String(m.cnt.b)))
         + isec('r', 'Raw depth frame', '', rawSection())
@@ -1381,7 +1407,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // moment it is about (aboutT), as the problems lane and the map draw it
     $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(aboutT(e))}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${aboutT(e).toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
     $('alarmsN').textContent = al.length;
-    renderProblems();
+    renderProblems(); renderClearance();
   }
   // the problems lane (the replay's stage 2): a bar per contact and per proximity alert, from its enter to its exit (an enter with no exit, to the run's end), and a status
   // that is never colour alone: the glyph in the bar, the word in its label. A contact is an error and an alert a warning, as the map draws them.
@@ -1395,6 +1421,57 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + `aria-label="${esc(`${label(st)}: ${what}, from ${s.from.toFixed(2)} s to ${s.to == null ? 'the end of the run' : s.to.toFixed(2) + ' s'}`)}"><b class="g" aria-hidden="true">${glyph(st)}</b></span>`;
     }).join('');
     $('problemsN').textContent = sp.length;
+  }
+  // the clearance lane (the replay's stage 3, clearance.js): the ground truth's clearance to the nearest obstacle as a line over time, the distance the run alerted at and the robot's
+  // radius as lines of their own, each with its word, and the run's minimum as a button that seeks there. One SVG in percent of the lane's width (x is the time as the other lanes
+  // place it, and it needs no redraw on a resize; y is in pixels of the lane, CL_H, so the lines stay a pixel thick). A run the route has no layout or truth for keeps the lane,
+  // with the route's reason.
+  const CL_H = 56, CL_TOP = 5, CL_BOT = 5;
+  function renderClearance() {
+    const c = M.clr, lane = $('clane'), na = !!c && !c.available;
+    lane.hidden = $('clabel').hidden = !c;
+    lane.classList.toggle('na', na); $('clabel').classList.toggle('na', na);
+    lane.removeAttribute('title');
+    if (!c) { lane.innerHTML = ''; return; }
+    if (na) { const why = plainWhy(c.why); lane.title = `Clearance not available: ${why}`; lane.innerHTML = `<span class="cl-na">Clearance not available: <span class="cl-why">${esc(why)}</span></span>`; return; }
+    const { top, cut } = scaleOf(c), yOf = (v) => CL_H - CL_BOT - (Math.min(Math.max(v, 0), top) / top) * (CL_H - CL_TOP - CL_BOT);
+    const refs = [['alert', c.alert_m, 'warn'], ['radius', c.radius_m, 'error']].filter(([, v]) => typeof v === 'number');
+    const k = lowest(c), name = (i) => c.obstacles[c.obstacle[i]] ?? 'an obstacle';
+    // a stretch above the scale's top is not a value the run had: it is drawn dotted along the top ("above"), never as a flat line at the top's value
+    const over = (i) => c.clearance_m[i] > top;
+    const poly = (a, b, cls) => { const p = []; for (let i = a; i < b; i++) p.push(`${pct(c.t[i]).toFixed(3)},${yOf(c.clearance_m[i]).toFixed(2)}`); return `<polyline class="${cls}" points="${(b - a === 1 ? [p[0], p[0]] : p).join(' ')}"/>`; };
+    const join = (i) => `<polyline class="cl-join" points="${pct(c.t[i - 1]).toFixed(3)},${yOf(c.clearance_m[i - 1]).toFixed(2)} ${pct(c.t[i]).toFixed(3)},${yOf(c.clearance_m[i]).toFixed(2)}"/>`;
+    const line = (a, b) => { let s = '', from = a; for (let i = a + 1; i <= b; i++) if (i === b || over(i) !== over(from)) { s += poly(from, i, over(from) ? 'cl-line over' : 'cl-line') + (i < b ? join(i) : ''); from = i; } return s; };
+    lane.title = `Clearance of the ground truth to the nearest obstacle, read against ${(c.source?.layout || []).join(', ') || 'the layout'}. Scale 0 to ${top.toFixed(2)} m${cut ? '; clearance above it is drawn dotted along the top' : ''}.`;
+    lane.innerHTML = `<svg class="cl-svg" viewBox="0 0 100 ${CL_H}" preserveAspectRatio="none" aria-hidden="true" data-top="${top}" data-cut="${cut}">`
+      + refs.map(([w, v]) => `<line class="cl-rl ${w}" data-v="${v}" x1="0" x2="100" y1="${yOf(v).toFixed(2)}" y2="${yOf(v).toFixed(2)}"/>`).join('')
+      + segmentsOf(c).map(([a, b]) => line(a, b)).join('') + '</svg><span class="cl-name" aria-hidden="true">Clearance</span>'
+      + `<span class="cl-top" aria-hidden="true">${top.toFixed(2)} m${cut ? ', above it dotted' : ''}</span>`
+      + refs.map(([w, v, st]) => `<span class="cl-tag ${w}" style="top:${(yOf(v) - 1).toFixed(2)}px" title="${esc(`${w} ${v.toFixed(3)} m: ${c.source?.[w === 'alert' ? 'alert_m' : 'radius_m'] ?? 'unknown source'}`)}"><b aria-hidden="true">${glyph(st)}</b> ${w} ${v.toFixed(3)} m</span>`).join('')
+      + (k < 0 ? '' : (() => {
+        const text = `min ${c.clearance_m[k].toFixed(3)} m, ${name(k)}, at ${c.t[k].toFixed(2)} s`;
+        return `<span class="cmin" role="button" tabindex="0" data-t="${c.t[k]}" data-v="${c.clearance_m[k]}" data-obstacle="${esc(name(k))}" aria-label="${esc(text)}" title="${esc(text)}" style="left:${pct(c.t[k]).toFixed(3)}%;top:${yOf(c.clearance_m[k]).toFixed(2)}px"><i></i><b data-full="${esc(text)}" data-short="min ${c.clearance_m[k].toFixed(3)} m">${esc(text)}</b></span>`;
+      })());
+    placeMin();
+  }
+  // the minimum's label beside its marker, on a side with room that covers no other label in the lane (px: it depends on the lane's width, so a resize places it again);
+  // where the whole label fits on neither side, the value alone (the obstacle and time stay in its tooltip and name); where that does not fit either, above the marker
+  function placeMin() {
+    const lane = $('clane'), mk = lane.querySelector('.cmin'), b = mk?.querySelector('b');
+    if (!b || lane.hidden) return;
+    b.style.cssText = '';
+    const L = lane.getBoundingClientRect(), m = mk.getBoundingClientRect(), W = L.width, x = m.left + m.width / 2 - L.left, y = m.top + m.height / 2 - L.top;
+    const tags = [...lane.querySelectorAll('.cl-tag, .cl-top, .cl-name')].map((t) => t.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [q.left - L.left, q.right - L.left, q.top - L.top, q.bottom - L.top]);
+    const free = (a, z) => a >= 2 && z <= W - 2 && !tags.some(([l, r, t, bt]) => a < r && z > l && y - 7 < bt && y + 7 > t);
+    for (const text of [b.dataset.full, b.dataset.short]) {
+      b.textContent = text;
+      const w = b.offsetWidth;
+      if (free(x + 12, x + 12 + w)) { b.style.left = '18px'; return; }
+      if (free(x - 12 - w, x - 12)) { b.style.left = 'auto'; b.style.right = '18px'; return; }
+    }
+    b.textContent = b.dataset.full;
+    const w = b.offsetWidth;
+    b.style.top = y - 24 >= 0 ? '-18px' : '18px'; b.style.transform = 'none'; b.style.left = `${Math.min(Math.max(x - w / 2, 2), W - w - 2) - (x - 6)}px`;
   }
   // the events that are anomalies (RFC-0019), with their place in the run's events
   const anomalyEvents = () => M.run.events.flatMap((e, i) => (e.anomaly ? [[e, i]] : []));
@@ -1555,6 +1632,30 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   window.miniview.exploreView = (kind) => (explore ? explore.view(kind) : null);
   window.miniview.exploreSnapshot = () => (explore ? explore.snapshot() : null);
   window.miniview.exploreScreenOf = (link) => (explore ? explore.screenOf(link) : null);
+  // the clearance lane and the Moment tab's nearest obstacle as drawn (for this repository's tests), read back from the DOM: the line's points in page pixels by segment, each reference
+  // line's value, y, stroke, dash, tag and tooltip, the minimum's marker and label, the scale, and the Moment tab's two rows
+  window.miniview.clearance = () => {
+    flushInsp();
+    const lane = $('clane'), svg = lane.querySelector('svg'), r = svg?.getBoundingClientRect(), box = (el) => { const q = el.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
+    const px = (s) => { const [x, y] = s.split(',').map(Number); return { x: r.left + (x / 100) * r.width, y: r.top + (y / CL_H) * r.height }; };
+    const refs = {};
+    for (const l of lane.querySelectorAll('.cl-rl')) {
+      const w = l.classList[1], tag = lane.querySelector(`.cl-tag.${w}`), st = getComputedStyle(l);
+      refs[w] = { value: +l.dataset.v, y: r.top + (+l.getAttribute('y1') / CL_H) * r.height, stroke: st.stroke, dashed: st.strokeDasharray !== 'none', label: tag?.textContent.trim(), title: tag?.title, rect: tag && box(tag) };
+    }
+    const mk = lane.querySelector('.cmin'), dot = mk?.querySelector('i').getBoundingClientRect(), row = (k) => [...document.querySelectorAll('#inspBody .kv')].find((e) => e.querySelector('.k')?.textContent === k)?.querySelector('.v')?.textContent ?? null;
+    const nearest = row('Nearest obstacle'), clearance = row('Clearance');
+    return {
+      visible: !lane.hidden, available: M.clr ? !!M.clr.available : null, why: lane.querySelector('.cl-why')?.textContent ?? null, title: lane.title || null, labelShown: !$('clabel').hidden,
+      segments: [...lane.querySelectorAll('.cl-line')].map((p) => p.getAttribute('points').trim().split(' ').map(px)), over: [...lane.querySelectorAll('.cl-line')].map((p) => p.classList.contains('over')), refs,
+      joins: [...lane.querySelectorAll('.cl-join')].map((p) => p.getAttribute('points').trim().split(' ').map(px)), cap: lane.querySelector('.cl-line') ? getComputedStyle(lane.querySelector('.cl-line')).strokeLinecap : null,
+      topLabel: lane.querySelector('.cl-top')?.textContent ?? null,
+      scale: svg ? { top: +svg.dataset.top, cut: svg.dataset.cut === 'true' } : null,
+      min: mk ? { t: +mk.dataset.t, value: +mk.dataset.v, obstacle: mk.dataset.obstacle, label: mk.querySelector('b').textContent, role: mk.getAttribute('role'), tabindex: mk.getAttribute('tabindex'), aria: mk.getAttribute('aria-label'),
+        x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, labelRect: box(mk.querySelector('b')), labelWhole: mk.querySelector('b').scrollWidth <= mk.querySelector('b').clientWidth } : null,
+      moment: { nearest, clearance: clearance == null ? null : parseFloat(clearance.replace('−', '-')), title: [...document.querySelectorAll('#inspBody .kv')].find((e) => e.querySelector('.k')?.textContent === 'Nearest obstacle')?.querySelector('.v [title]')?.title ?? null },
+    };
+  };
   // the settings a script can have changed, as plain data: per-stream time modes, visibility (global and per view), drawn
   // sizes, event kinds, the playback state, overlays, the relation flag
   window.miniview.config = () => JSON.parse(JSON.stringify({ modes: M.modes, on: M.on, vv: M.vv, size: M.size, kinds: M.kinds, play: M.play, rel: M.rel, overlays: M.ov,
@@ -1664,11 +1765,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('tLast').onclick = () => setTime(M.run?.t1 ?? 0);
 
   // seeking on the strip: click or drag on the ruler, the data rows, the range bar, or an event marker
-  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane', 'plane']) {
+  for (const id of ['ruler', 'dlanes', 'range', 'mlane', 'alane', 'plane', 'clane']) {
     const el = $(id);
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !M.run) return;
-      if (e.target.closest('.mk, .pb, .dl-name')) return;
+      if (e.target.closest('.mk, .pb, .cmin, .dl-name')) return;
       el.setPointerCapture(e.pointerId); setTime(tFromX(e.clientX));
     });
     el.addEventListener('pointermove', (e) => { if (M.run && el.hasPointerCapture(e.pointerId)) setTime(tFromX(e.clientX)); });
@@ -1701,6 +1802,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + 'px'; tip.style.top = (e.clientY - 60) + 'px';
   });
   $('plane').addEventListener('mouseleave', () => { tip.hidden = true; });
+  $('clane').addEventListener('click', (e) => { const m = e.target.closest('.cmin'); if (m) setTime(+m.dataset.t); });
+  $('clane').addEventListener('keydown', (e) => { const m = e.target.closest('.cmin'); if (m && e.key === 'Enter') setTime(+m.dataset.t); });
   dragField($('tfT'), { get: () => M.t, set: (v) => setTime(v), lo: -1e9, hi: 1e9, k: () => (M.run ? (M.run.t1 - M.run.t0) / 700 : 0.05), fmt: (v) => (+v).toFixed(2) });
   dragField($('tfK'), {
     get: () => (hasTicks() ? M.i + 1 : sampleIdx(M.t) + 1),
@@ -1726,6 +1829,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   });
   stage.addEventListener('pointerleave', () => { $('readout').textContent = 'x —  y — m'; });
   new ResizeObserver(() => { adapter.resize(); updateScale(); if (M.run) renderSignals(); }).observe(stage);
+  // the lane's width changes with the columns beside the view, not only with the view; and the label's width with the font, once it has loaded
+  new ResizeObserver(() => placeMin()).observe($('clane'));
+  document.fonts?.ready.then(() => placeMin());
 
   function help() {
     if (document.querySelector('.help')) return;
@@ -1954,6 +2060,8 @@ const TEMPLATE = `
     <div class="mlane alane" id="alane" hidden></div>
     <div class="alabel plabel" id="plabel" hidden>Problems <span class="mono" id="problemsN">0</span></div>
     <div class="mlane plane" id="plane" hidden></div>
+    <div class="alabel clabel" id="clabel" hidden>Clearance</div>
+    <div class="mlane clane" id="clane" hidden></div>
     <div class="lanes" id="lanes"><div class="lanes-l" id="lanesL"></div><div class="dlanes" id="dlanes"></div></div>
     <div class="tlfill-l"></div>
     <div class="range" id="range"><div class="bar" id="rbar"></div></div>

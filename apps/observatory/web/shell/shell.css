@@ -171,6 +171,9 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .kv .cp { opacity: 0; color: var(--text-3); width: 18px; height: 18px; display: grid; place-items: center; border-radius: var(--radius-1); }
 .kv:hover .cp { opacity: 1; } .kv .cp:hover { color: var(--text-1); background: var(--hairline-2); }
 .kv.na .v { color: var(--text-3); font-family: var(--font-ui); font-style: italic; font-size: var(--fs-1); grid-column: 2 / 4; }
+/* a value that may be long (an obstacle's name) wraps inside its own row, which grows with it; the other rows are one fixed line */
+.kv.wrap { height: auto; min-height: 22px; padding-block: 2px; }
+.kv.wrap .v { min-width: 0; overflow-wrap: anywhere; }
 .kv.derived .k::before { content: "\0394  "; color: var(--text-3); }
 .tabs { display: flex; height: 28px; background: var(--surface-3); border-bottom: 1px solid var(--line); padding: 0 var(--sp-1); gap: 2px; align-items: end; }
 .tab { height: 24px; padding: 0 var(--sp-2); border-radius: var(--radius-2) var(--radius-2) 0 0; color: var(--text-2); font-weight: 500; }
@@ -233,7 +236,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 #tags { position: absolute; inset: 0; pointer-events: none; }
 
 /* timeline */
-.tl { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: 34px 26px auto auto auto 12px;
+.tl { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: 34px 26px auto auto auto auto 12px;
   gap: 0; background: var(--surface-2); }
 .tl > * { min-width: 0; min-height: 0; }
 .transport { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line); height: 34px; display: flex; align-items: center; gap: 0; padding: 0 var(--sp-1); border-bottom: 1px solid var(--line); background: var(--surface-3); }
@@ -253,7 +256,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 /* lanes */
 /* the lanes under the scrubber (lanes.js): a header lane per section that folds to its summary lane, a lane per stream, the data drawn on one canvas. A tone per
    section from the categorical ramp tokens, mixed into the surface so it stays quiet; full colour is for a status, the selected lane and the playhead. */
-.lanes { grid-column: 1 / -1; grid-row: 5; max-height: calc(46vh - 72px); display: grid; grid-template-columns: var(--left) minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.lanes { grid-column: 1 / -1; grid-row: 6; max-height: calc(46vh - 72px); display: grid; grid-template-columns: var(--left) minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .lanes[hidden] { display: none; }
 .lanes-l { border-right: 1px solid var(--line); }
 .lane-s, .lane-l, .lane-m { display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 30px; margin: 0; border: 0; border-top: 1px solid var(--hairline-2); border-radius: 0; background: none;
@@ -306,8 +309,8 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .mk.stop i { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 12px solid currentColor; background: none; border-radius: 0; }
 .mk:hover { filter: brightness(1.35); }
 /* the alarms lane (RFC-0019): a dot for what the robot said, a diamond for what the harness found, in the severity's colour */
-.alabel, .plabel { grid-column: 1; grid-row: 3; height: 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); border-right: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-1); }
-.alabel[hidden], .plabel[hidden] { display: none; }
+.alabel, .plabel, .clabel { grid-column: 1; grid-row: 3; height: 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); border-right: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-1); }
+.alabel[hidden], .plabel[hidden], .clabel[hidden] { display: none; }
 .plabel { grid-row: 4; height: 34px; }
 .alane { grid-row: 3; }
 .mk.al { top: 4px; width: 18px; height: 18px; margin-left: -9px; }
@@ -325,11 +328,36 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .pb.alert { color: var(--status-warn); }
 .pb .g { font: 700 9px/1 var(--font-ui); pointer-events: none; }
 .pb:hover { filter: brightness(1.35); }
-.range { grid-column: 2; grid-row: 6; position: relative; height: 12px; border-top: 1px solid var(--line); background: var(--surface-0); cursor: pointer; touch-action: none; }
+/* the clearance lane (the replay's stage 3): the clearance as a line over time, the alert distance (warn colour, dashed) and the radius (error colour, solid) as lines with their words, the minimum as a marker that seeks */
+.clabel { grid-row: 5; height: 56px; }
+.clane { grid-row: 5; height: 56px; color: var(--text-2); font: var(--fs-1) var(--font-mono); }
+.clabel.na, .clane.na { height: 26px; }
+.clane[hidden] { display: none; }
+.clane.na { display: flex; align-items: center; padding: 0 var(--sp-3); font-family: var(--font-ui); }
+.cl-na { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.cl-line { fill: none; stroke: var(--text-1); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.cl-line.over, .cl-join { fill: none; stroke: var(--text-1); stroke-width: 1; stroke-dasharray: 1 3; opacity: .6; vector-effect: non-scaling-stroke; }
+.cl-top { position: absolute; top: 0; right: var(--sp-1); color: var(--text-3); line-height: 12px; white-space: nowrap; pointer-events: none; }
+.cl-rl { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cl-rl.alert { stroke: var(--status-warn); stroke-dasharray: 5 3; }
+.cl-rl.radius { stroke: var(--status-error); }
+.cl-tag { position: absolute; transform: translateY(-100%); padding: 0 var(--sp-1); border-radius: var(--radius-1); line-height: 12px; white-space: nowrap; cursor: help; z-index: 2;
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
+.cl-tag.alert { left: var(--sp-1); color: var(--status-warn); }
+.cl-tag.radius { right: var(--sp-1); color: var(--status-error); }
+.cl-tag b { font: 700 9px/1 var(--font-ui); }
+.cl-name { display: none; }
+.cmin { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; cursor: pointer; z-index: 3; }
+.cmin i { display: block; width: 7px; height: 7px; margin: 2px; background: var(--text-1); border: 1.5px solid var(--surface-2); transform: rotate(45deg); }
+.cmin b { position: absolute; top: 50%; left: 18px; transform: translateY(-50%); padding: 0 var(--sp-1); border-radius: var(--radius-1); line-height: 12px; font-weight: 500; white-space: nowrap; color: var(--text-1);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
+.cmin:hover i { filter: brightness(1.35); }
+.range { grid-column: 2; grid-row: 7; position: relative; height: 12px; border-top: 1px solid var(--line); background: var(--surface-0); cursor: pointer; touch-action: none; }
 .range .bar { position: absolute; top: 2px; height: 7px; border-radius: var(--radius-2); background: var(--control-track); }
 .range .bar::before, .range .bar::after { content: ""; position: absolute; top: -1px; width: 6px; height: 9px; border-radius: var(--radius-2); background: var(--control-knob); }
 .range .bar::before { left: -1px; } .range .bar::after { right: -1px; }
-.tlfill-l { grid-column: 1; grid-row: 6; border-right: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--surface-0); }
+.tlfill-l { grid-column: 1; grid-row: 7; border-right: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--surface-0); }
 .overlay { position: absolute; top: 0; bottom: 0; left: var(--left); right: 0; pointer-events: none; overflow: hidden; }
 .ph { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; z-index: 4; }
 .ph .head { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--text-on-solid); font: 500 var(--fs-1) var(--font-mono);
@@ -371,17 +399,18 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
   .status { order: 5; grid-column: 1; }
   .gizmo, .legend { display: none; }
   .vcorner { bottom: auto; top: 34px; }
-  .tl { grid-template-columns: minmax(0, 1fr); grid-template-rows: 34px 26px 34px 26px auto auto auto 12px; }
+  .tl { grid-template-columns: minmax(0, 1fr); grid-template-rows: 34px 26px 34px 26px auto auto auto auto 12px; }
   .transport { grid-column: 1; grid-row: 1; border-right: 0; flex-wrap: wrap; height: auto; min-height: 34px; }
   .tlopts { grid-column: 1; grid-row: 2; border-right: 0; }
-  .ruler { grid-column: 1; grid-row: 3; } .mlane { grid-column: 1; grid-row: 4; } .alane { grid-column: 1; grid-row: 5; } .alabel, .plabel { display: none; } .plane { grid-column: 1; grid-row: 6; }
-  .lanes { grid-column: 1; grid-row: 7; grid-template-columns: minmax(0, 1fr); max-height: 300px; } .lanes-l, .tlfill-l { display: none; }
+  .ruler { grid-column: 1; grid-row: 3; } .mlane { grid-column: 1; grid-row: 4; } .alane { grid-column: 1; grid-row: 5; } .alabel, .plabel, .clabel { display: none; } .plane { grid-column: 1; grid-row: 6; } .clane { grid-column: 1; grid-row: 7; }
+  .cl-name { display: block; position: absolute; top: 1px; left: 50%; transform: translateX(-50%); color: var(--text-3); font: 500 var(--fs-1) var(--font-ui); pointer-events: none; }
+  .lanes { grid-column: 1; grid-row: 8; grid-template-columns: minmax(0, 1fr); max-height: 300px; } .lanes-l, .tlfill-l { display: none; }
   /* no label column on a phone: the names sit on the lanes, and are what a tap folds or selects */
   .dl { height: 34px; } .dl.sec { height: 38px; } .dl.spark { height: 48px; } .dl.miss { display: none; }
   .dl-name { display: flex; position: absolute; left: var(--sp-2); top: 50%; transform: translateY(-50%); z-index: 4; align-items: center; max-width: 60%; padding: 1px var(--sp-1); border-radius: var(--radius-1);
     background: color-mix(in srgb, var(--surface-2) 75%, transparent); color: var(--text-1); font-size: var(--fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dl.sec .dl-name { font-weight: 600; }
-  .range { grid-column: 1; grid-row: 8; }
+  .range { grid-column: 1; grid-row: 9; }
   .overlay { left: 0; top: 60px; }
 }
 @media (max-width: 600px) { .readout { display: none; } }
