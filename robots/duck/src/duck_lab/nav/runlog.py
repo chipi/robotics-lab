@@ -6,11 +6,15 @@ same log imported later are the same run), and the things ticks.jsonl has no pla
 (raw, with the state it was paired with and what was derived) and the IMU and decision values as signals.
 ticks.jsonl is still written by the navigator; the format 2 run is the record.
 
-Three threads write (the navigator's loop, the state stream, the depth stream), so every write is under one lock, and
+Three threads write (the navigator's loop, the state stream, the depth stream), so every write is under one lock, held
+HOLD_S on the navigator's clock and written in its time order (a thread's record can come after a later one), and
 a record from a thread's navigator that is no longer the current one (an evaluation starts a new navigator per goal) is
 dropped. A failure to write costs the run, never the navigation: it is said once on stderr and the log goes quiet.
 """
 
+import heapq
+import itertools
+import math
 import sys
 import threading
 import time
@@ -44,6 +48,10 @@ JOINTS = ("left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_
 SIGNALS += [{"name": f"joint_{n}", "kind": "number", "unit": "rad"} for n in JOINTS]
 # the body beside them (phase 5 item 3): per joint the commanded angle, velocity and current, robot-wide the loop, safety and health
 SIGNALS += body.joint_signals(JOINTS) + body.SIGNALS
+# A navigator row reaches the writer up to 1.65 s after a depth frame or signals record with a later time (730 runs,
+# docs/wip/STABILIZE-C.md, C2); written as they came, the row took the later time. Each record waits this long on the
+# navigator's clock, so the run is written in the navigator's time order; the live page is that much behind.
+HOLD_S = 2.0
 NOWHERE = Path("/nonexistent/duck-run")        # no folder of a log: nothing to read start.json or results.json from
 
 
@@ -65,47 +73,73 @@ class RunLog:
         self._lock = threading.Lock()
         self._session = 0
         self._new_session = True              # the current navigator has written nothing yet: its first record opens a segment
+        self._held, self._order = [], itertools.count()   # (source time, order, write, from a stream thread), oldest first
+        self._newest = self._released = -math.inf
         self.error = None
         self.closed = False
 
     def new_session(self) -> int:
         """A new navigator starts (an evaluation's next goal): what the one before it still sends is dropped."""
         with self._lock:
+            self._release(math.inf)
+            self._newest = self._released = -math.inf
             self._session += 1
             self._new_session = True
             return self._session
 
-    def _guard(self, sid: int, fn, thread: bool = False) -> None:
+    def _guard(self, sid: int, ts, fn, thread: bool = False) -> None:
+        """Holds the record until the navigator's clock is HOLD_S past it, then writes what is held in time order. One that
+        comes later than that is written at once, where the writer's clock has got to (DuckLog counts it in `moved`)."""
         with self._lock:
             if self.closed or self.error or sid != self._session:
                 return
-            if thread and self._log.reset_per_goal and self._log.boundary and not self._new_session:
-                return                         # an evaluation's goal just ended: what its navigator's streams still send is no goal's
-            try:
-                fn()
-                self._new_session = False
-            except Exception as e:             # noqa: BLE001 - the navigator must not stop for its log
-                self.error = f"{type(e).__name__}: {e}"
-                print(f"Observatory run {self.key}: not written any more ({self.error}); ticks.jsonl goes on", file=sys.stderr)
+            if not isinstance(ts, (int, float)) or ts < self._released:
+                self._write(fn, thread)        # before what is held, all of it later than what was written
+                return
+            heapq.heappush(self._held, (ts, next(self._order), fn, thread))
+            self._newest = max(self._newest, ts)
+            self._release(self._newest - HOLD_S)
+
+    def _release(self, upto: float) -> None:
+        while self._held and self._held[0][0] <= upto and not self.error:
+            ts, _, fn, thread = heapq.heappop(self._held)
+            self._released = max(self._released, ts)
+            self._write(fn, thread)
+        if self.error:
+            self._held.clear()
+
+    def _write(self, fn, thread: bool) -> None:
+        if thread and self._log.reset_per_goal and self._log.boundary and not self._new_session:
+            return                             # an evaluation's goal just ended: what its navigator's streams still send is no goal's
+        try:
+            fn()
+            self._new_session = False
+        except Exception as e:                 # noqa: BLE001 - the navigator must not stop for its log
+            self.error = f"{type(e).__name__}: {e}"
+            print(f"Observatory run {self.key}: not written any more ({self.error}); ticks.jsonl goes on", file=sys.stderr)
 
     def row(self, sid: int, row: dict) -> None:
         """A row as the navigator writes it to ticks.jsonl (with its time and the simulator's truth)."""
-        self._guard(sid, lambda: [self._rec.add(*r) for r in self._log.feed_row(row)])
+        self._guard(sid, row.get("t") if isinstance(row, dict) else None, lambda: [self._rec.add(*r) for r in self._log.feed_row(row)])
 
     def frame(self, sid: int, ts: float, payload: dict) -> None:
         """A depth frame record at the navigator's time `ts` (seconds since it started)."""
-        self._guard(sid, lambda: self._rec.add(self._log._time(ts), "depth_frame", dict(payload, t_src=ts)), thread=True)
+        self._guard(sid, ts, lambda: self._rec.add(self._log._time(ts), "depth_frame", dict(payload, t_src=ts)), thread=True)
 
     def signals(self, sid: int, ts: float, values: dict) -> None:
         if values:
-            self._guard(sid, lambda: self._rec.add(self._log._time(ts), "signals", {"values": values}), thread=True)
+            self._guard(sid, ts, lambda: self._rec.add(self._log._time(ts), "signals", {"values": values}), thread=True)
 
     def finish(self) -> Path | None:
-        """The open segment and the verdict, then the run is compacted. Safe to call twice."""
+        """What is held, the open segment and the verdict, then the run is compacted. Safe to call twice."""
         with self._lock:
             if self.closed:
                 return None
+            self._release(math.inf)
             self.closed = True
+            if self._log.moved:
+                print(f"Observatory run {self.key}: {self._log.moved} records came over {HOLD_S} s after a later one and are "
+                      "written at its time", file=sys.stderr)
             try:
                 for t, kind, p in self._log.finish():
                     self._rec.add(t, kind, p)

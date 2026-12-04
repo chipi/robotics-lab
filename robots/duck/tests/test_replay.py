@@ -257,6 +257,28 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the second goal's clock starts after the first's end, not before", all(b >= a for a, b in zip(t_, t_[1:])) and segs[1]["t_start"] > segs[0]["t_end"],
           (segs[0]["t_end"], segs[1]["t_start"]))
 
+    # ---- a row that reaches the writer after a later frame or state keeps its own time (STABILIZE-C.md, C2) ------------
+    late = RunLog(data, "apartment", "late1", "exploration", None)
+    sid = late.new_session()
+    tick = lambda t, x: late.row(sid, {"t": t, "pose": [x, 0.0, 0.0], "truth": [x, 0.0, 0.0], "vx": 0.2, "vyaw": 0.0})  # noqa: E731
+    tick(1.0, 0.0)
+    late.signals(sid, 1.2, {"pitch_deg": 1.0})
+    late.frame(sid, 1.3, {"rows": 8, "cols": 8, "distance_mm": [100] * 64, "status": [5] * 64, "frame_t_ns": 5})
+    tick(1.1, 0.1)                                    # 0.2 s behind the frame, as rows came in the recorded runs
+    tick(1.15, 0.15)
+    tick(5.0, 0.5)
+    tick(7.5, 0.75)                                   # the 5.0 row is written now
+    tick(4.0, 0.4)                                    # behind what is written: over the hold, written where the writer has got to
+    rl3 = Follower(late.finish().parent, keep_raw=True).poll()
+    at = {round(p["t_src"], 3): round(t, 3) for t, k, p in rl3 if k == "tick"}
+    check("must fail: a row that comes after a later frame and state is written at its own time, not theirs",
+          at.get(1.1) == 1.1 and at.get(1.15) == 1.15, at)
+    check("... the run is in time order: the row, the state, the frame, the rows",
+          [k for _, k, _ in rl3 if k in ("tick", "signals", "depth_frame")][:5] == ["tick", "tick", "tick", "signals", "depth_frame"],
+          [k for _, k, _ in rl3])
+    check("... one later than the hold is still written, never before what was written, and counted",
+          at.get(4.0) == 5.0 and at.get(7.5) == 7.5 and late._log.moved == 1, (at, late._log.moved))
+
     # ---- a writer that fails costs the run, never the navigator -------------------------------------------------------
     bad = RunLog(data, "apartment", "broken1", "exploration", None)
     nav = navigator(bad)
@@ -266,6 +288,7 @@ with tempfile.TemporaryDirectory() as tmp:
         nav._on_state(robot_state(1_000_000_000))
         nav._on_frame(frame_for(robot_state(0), 1_000_000_000, 1))
         nav.runlog.row(nav._sid, {"t": 0.1, "pose": [0.0, 0.0, 0.0]})
+        nav.runlog.row(nav._sid, {"t": 3.0, "pose": [0.0, 0.0, 0.0]})      # past the hold: what is held is written
     check("a write that fails is said once and the navigator's own threads carry on", bad.error and "disk full" in bad.error
           and err.getvalue().count("not written any more") == 1 and nav._fv is not None, err.getvalue())
 

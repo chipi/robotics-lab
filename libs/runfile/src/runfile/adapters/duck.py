@@ -38,6 +38,7 @@ class DuckLog:
         start_p = self.run_dir / "start.json"
         self.start = json.loads(start_p.read_text()) if start_p.exists() else None
         self.offset, self.last_t = 0.0, 0.0           # source -> run time; the last run time
+        self.moved = 0                                 # records written later than their source time (one came after a later one)
         self.fresh = self.start is None
         self.reset_per_goal = self.start is None       # a goal-ending event means the next goal starts on a reset simulator (an evaluation)
         self.boundary = False                          # the last goal ended: the next record opens a segment
@@ -66,7 +67,9 @@ class DuckLog:
             self.offset = self.last_t + 1.0
             self.seg.update(origin_src=ts, t_start=None)     # the goal starts with its own navigator's first record
             self.restart_armed = False
-        t = max(_r(ts + self.offset), self.last_t)
+        t = _r(ts + self.offset)
+        if t < self.last_t:
+            t, self.moved = self.last_t, self.moved + 1
         self.last_t = t
         if self.seg["t_start"] is None:
             self.seg["t_start"] = t

@@ -63,8 +63,16 @@ amount.
 Not looked at: why the navigator's row reaches the writer up to 1.65 s after a frame or signals
 record with a later time.
 
-The fix changes how the record is written, so it is the operator's choice; the options are in the
-session, not decided here.
+**Fixed 2026-12-04 (the operator chose a hold in the run log over re-timing at compaction or in
+the readers).** `RunLog` holds each record 2 s (`HOLD_S`) on the navigator's clock and writes what
+it holds in time order, so a row that comes up to 2 s after a later frame or state keeps its own
+time; the live page is 2 s behind. A record later than that is written at once where the writer has
+got to, as before, and `DuckLog.moved` counts it (said on stderr when the run closes).
+`test_replay.py` has a row 0.2 s behind a frame and a state, and one behind what was written; the
+three checks fail with `HOLD_S = 0`. Four live runs with the hold (`c2-hold`: ch30-s308, ch28-s5,
+ch31-s304, ch29-s301; rtf 1.0): C1, C1u, C2 and C3n hold, 179 events. The old code moved ticks in
+13 % of runs, so four runs do not show the hold at work; the test does. Whether it also cures C1u
+(the truth copy now reads a tick up to 2 s later) is not checked.
 
 ### C1u: the live truth copy does not wait for a later sample
 
