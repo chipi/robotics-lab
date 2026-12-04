@@ -174,6 +174,16 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: inside an alert at a tick with no truth (2.6 s), no ring is drawn round a truth that is not known", s["ring"]["visible"] is False, s["ring"])
         s = seen(gp, 3.9)
         made = drawn()[2]
+        # a rebuild of the run (a live run's on an event) and the hook read before the next draw: the new track's draw count is Infinity then;
+        # the hook looped up to it and never returned (test_look_3d_pages hung on it in 5 of 6 runs, 2026-12-04)
+        rebuilt = gp.evaluate(f"(() => {{ const I = window.miniview.internals; {A}.setRun(I.M.run, I.M.fr); return {A}.bodies().truthTrackMade; }})()")
+        check("must fail: read straight after a rebuild, before a draw, the truth track's hook returns (it looped up to Infinity), its segments made",
+              isinstance(rebuilt, list) and bool(rebuilt), rebuilt)
+        call(gp, "window.miniview.setVisible('truth.track', false)")
+        off = gp.evaluate(f"(() => {{ const I = window.miniview.internals; {A}.setRun(I.M.run, I.M.fr); return {A}.drawnNow(['truth.track']); }})()")
+        call(gp, "window.miniview.setVisible('truth.track', true)")
+        check("must fail: a layer switched off is off straight after a rebuild too (the new objects took the switches, not only at the next draw)",
+              off == {"truth.track": False}, off)
         check("must fail: the truth's track has no segment that reaches a tick without a truth (ticks 0 to 5 and 14 to 20 are not joined)",
               bool(made) and not set(made) & (set(range(5)) | set(range(14, 20))), made)
         for t, first in ((2.4, 0.5), (3.3, 2.0)):

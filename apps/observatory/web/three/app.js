@@ -454,7 +454,7 @@ const adapter = {
   setScene(sc) { scn = sc; stg.setBounds(bounds()); buildSceneObjects(); },
   setRun(r, f) {
     if (M.runId !== camRun) { camRun = M.runId; camPending = true; camFocused = false; }           // a run opened: the camera frames its robot at the first draw; a rebuild of the same run leaves it
-    run = r; fr = f; buildRunObjects(); buildBody();
+    run = r; fr = f; buildRunObjects(); applyVis(); buildBody();      // the new objects take the switches now, not at the next draw
   },
   // the run grew: add what it gained (ticks i0..i1-1, the plans and worlds that became available); nothing is rebuilt
   append(range) {

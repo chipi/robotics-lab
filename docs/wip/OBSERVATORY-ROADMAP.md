@@ -183,8 +183,8 @@ floor (every challenge scene's: it took `min()` of no floors) and says it does n
 On the map each finding with a place is a hollow square at `where.belief` and, in the world frame,
 a ring at `where.truth`, joined, in its severity's colour, dimmed until the playhead reaches it; a
 click on it seeks; the legend keys the square; switching a detector draws them again, alone, not
-the run (a whole-run rebuild while a 3D page was open left its renderer busy for minutes in 5 of 6
-runs of `test_look_3d_pages`; see STABILIZE.md's order). `where` is in
+the run (a rebuild costs a long run seconds; after one, `test_look_3d_pages` hung in 5 of 6 runs on
+a test hook that counted to Infinity, fixed since). `where` is in
 the world frame, so the map frame takes the belief back through the epoch in force at the
 finding's `t`. Checked on the same four runs: the three placed findings' world pins equal the
 route's `where`, and each map pin is within 0.5 mm of the belief recorded at the tick the place came

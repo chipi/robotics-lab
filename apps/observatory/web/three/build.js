@@ -340,8 +340,9 @@ export function buildRun(run, fr, world) {
     tTrack = add('truth.track', new ThickLine(C.truth, 2)); tRobot = add('truth.pose', robotMesh(r, h, C.truth)); tRobot.position.z = 0.02;
     tRobot.traverse((o) => { o.userData.pick = () => ({ kind: 'robot', index: 1 }); });
     Object.defineProperty(L, 'tpose', { get: () => tpG.a });
-    // the made segments of the truth's track in its draw range (for this repository's tests): an unmade one is all index 0
-    L.truthTrackMade = () => { const g = tTrack.geometry, a = g.index.array, k0 = g.drawRange.start / 6, n = g.drawRange.count / 6, out = [];
+    // the made segments of the truth's track in its draw range (for this repository's tests): an unmade one is all index 0. A track not drawn yet
+    // since it was built has three.js's count, Infinity: what is drawn is the index, so the count is the index's at most
+    L.truthTrackMade = () => { const g = tTrack.geometry, a = g.index.array, k0 = g.drawRange.start / 6, n = Math.min(g.drawRange.count, a.length) / 6, out = [];
       for (let k = k0; k < k0 + n; k++) if (a[k * 6 + 1] > 0) out.push(k);
       return out; };
     rel = add('rel.belief_truth', lineObj(new Float32Array(6), C.rel));
