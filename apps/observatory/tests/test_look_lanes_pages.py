@@ -205,6 +205,17 @@ with sync_playwright() as p:
     check("a re-render of the lanes keeps the focus on the header", pg.evaluate("document.activeElement?.matches('#lanesL .lane-s[data-fold=\"sec.world\"]') ?? false"))
     pg.keyboard.press("Space")
     check("... and Space folds it again", pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.world\"]').getAttribute('aria-expanded')") == "false")
+    # a re-render between the key's down and up (the presence rows answering late, under load): a button acts on Space's release, and the button
+    # released on is a new one, so the press did nothing (the full page set, 2026-12-04)
+    pg.focus("#lanesL .lane-s[data-fold='sec.world']")
+    pg.keyboard.down(" ")
+    pg.evaluate("window.miniview.setVisible('events', false)")
+    pg.keyboard.up(" ")
+    check("must fail: Space opens it even when the lanes are drawn again between the key's press and its release",
+          pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.world\"]').getAttribute('aria-expanded')") == "true")
+    pg.keyboard.press("Space")
+    check("... and a plain Space folds it once (not twice: the key's press and the button's release)",
+          pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.world\"]').getAttribute('aria-expanded')") == "false")
 
     # ---- the linked cursor still works, and a lane click selects its stream (and the outliner's click selects the lane)
     pg.evaluate("window.miniview.setTime(2.0)")

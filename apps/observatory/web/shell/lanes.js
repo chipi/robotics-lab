@@ -433,6 +433,9 @@ export function createLanes(ctx) {
     if (f) toggleFold(f.dataset.fold); else if (m) toggleMiss(m.dataset.miss); else if (l && ctx.run()) ctx.select(l.dataset.lane);
   };
   left.addEventListener('click', act);
+  // Space acts on its press, not on the button's release: the lanes drawn again in between (a late answer) replace the button, and the release
+  // would land on the new one and do nothing (the press's default is stopped, so the release does not act a second time)
+  left.addEventListener('keydown', (e) => { if (e.key === ' ' && e.target.closest('button')) { e.preventDefault(); act(e); } });
   right.addEventListener('click', (e) => { if (e.target.closest('.dl-name')) act(e); });
   right.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dl-name')) { e.preventDefault(); act(e); } });
 
