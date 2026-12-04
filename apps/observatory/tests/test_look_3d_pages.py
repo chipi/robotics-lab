@@ -768,6 +768,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             p.wait_for_function("window.miniview.state().run !== null")
             p.evaluate("window.miniview.whenLoaded()")
             p.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
+            # the lanes and the clearance lane come with their answers and shrink the stage (767 to 567 px, up to 2.6 s after load at 10x
+            # CPU throttle), and a resize puts the 3D camera home again: a camera read before they settle can be undone by them (CI, 86cb55f)
+            p.wait_for_function("(() => { const M = window.miniview.internals.M; return M.clr !== null && M.found !== null && M.tight !== null; })()",
+                                timeout=30000)
+            p.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
             p.wait_for_function(f"{A}.camera().moving === false")
 
         def pose(c):
