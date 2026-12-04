@@ -492,7 +492,7 @@ const adapter = {
     const f0 = views.slot3() && robotFrame(M.i, true);
     if (!f0) return false;
     camAct(() => views.fitBox(f0, { keepFollow: true }));
-    camFocused = true;                                            // the stage resizes as the panels settle, which re-homes the camera: home stays the robot until a camera action
+    camFocused = true;                                            // a resize keeps this camera (a camera action holds it); after Fit, home stays the robot, tight, until the next camera action
     return true;
   },
   persist: persistOv,
@@ -601,7 +601,15 @@ const adapter = {
     if (!s) return null;
     const c = s.camera, t = s.controls.target, r = robotAt(M.i);
     return { position: c.position.toArray(), target: t.toArray(), up: c.up.toArray(), fov: c.fov, aspect: c.aspect, follow: views.follow, moving: s.moving,
-      robot: r ? r.position : null, ndc: robotNdc(), bar: camBar ? !camBar.hidden : false };
+      robot: r ? r.position : null, ndc: robotNdc(), bar: camBar ? !camBar.hidden : false, held: s.held, w: s.w, h: s.h };
+  },
+  // a pane's camera as drawn (for this repository's tests): its frustum, zoom, where it is and what it looks at, held, the pane's size
+  pane: (name) => {
+    const s = views.slots.find((q) => q.name === name);
+    if (!s) return null;
+    const c = s.camera;
+    return { left: c.left, right: c.right, top: c.top, bottom: c.bottom, zoom: c.zoom, position: c.position.toArray(), target: s.controls.target.toArray(),
+      held: s.held, w: s.w, h: s.h };
   },
 };
 

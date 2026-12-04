@@ -250,9 +250,14 @@ What was left open above, taken up after C ([STABILIZE-C.md](STABILIZE-C.md)).
   first touch at -0.234 s on the sampler's clock is that same start: -0.234 + 0.089 = -0.145 s, where
   the page draws it. What `verify_touch.py` lists as 2 evaluated touches is the first touch and the
   deepest point of the one touch. Still not seen: a touch that begins and ends during a run.
-- **Still open, the operator's to decide:** B4 on the 26 older records (true stretches inside the
-  alert distance and no alert event: BROKEN if older records are in scope), and whether the
-  evaluator should watch the duck settle after the verdict (B3: up to 33 mm of drift).
+- **Decided by the operator, 2026-12-04:**
+  - B4 covers only records written since alert events exist; the 26 older records are out of
+    scope. Their `result.json` figures hold (B2r above). What stays: the page must not let an
+    older run's empty alert lane read as "never close"; D checks that.
+  - The evaluator keeps judging at the stop and does not watch the duck settle. The evidence: of
+    the 245 runs that logged after their verdict (code before 207dbe9), none of the 189 passes
+    ended outside `reached_m`, touched or fell afterwards; the distance to the goal changed by a
+    median of -12.8 mm (toward it), at most +1.4 mm. Runs of 2026-12-01 and 12-02 only.
 
 The three new scripts have no planted errors.
 

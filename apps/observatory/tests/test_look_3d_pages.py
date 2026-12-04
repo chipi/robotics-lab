@@ -816,6 +816,65 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
               near3(t_robot["target"][:2], t_robot["robot"][:2], 0.05) and t_robot["robot"][0] > 0.3, (t_robot["target"], t_robot["robot"]))
         p2.context.close()
 
+        # a resize keeps a camera the viewer placed (operator, 2026-12-04, 3b): fitted since it opened or since Fit, it is fitted again;
+        # moved by a hand or a camera action, it stays where it is and only takes the pane's new shape
+        p4 = fresh()
+        p4.set_default_timeout(30000)
+        open_on(p4)
+        cam = lambda: p4.evaluate(f"{A}.camera()")      # noqa: E731
+
+        def resized(w, h):
+            before = cam()["h"]
+            p4.set_viewport_size({"width": w, "height": h})
+            p4.wait_for_function(f"{A}.camera().h !== {before}")
+            p4.wait_for_function(f"{A}.camera().moving === false")
+            return cam()
+
+        box = p4.evaluate("(() => { const r = document.querySelector('#stage .slot').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        p4.mouse.click(*box)
+        check("resize: a click on the view (a pick) moves nothing and does not hold the camera", cam()["held"] is False, cam()["held"])
+        fitted = resized(1200, 760)
+        check("resize: a camera not moved since it opened is fitted again: still on the robot, the robot's box inside the view",
+              near3(fitted["target"][:2], fitted["robot"][:2], 0.05) and fitted["ndc"]["inside"] and abs(fitted["aspect"] - fitted["w"] / fitted["h"]) < 1e-9,
+              (fitted["target"], fitted["robot"], fitted["aspect"]))
+        p4.mouse.move(*box)
+        p4.mouse.down()
+        p4.mouse.move(box[0] + 90, box[1] + 30, steps=6)
+        p4.mouse.up()
+        dragged = cam()
+        check("resize: a drag turns the camera and holds it", dragged["held"] is True and not near3(pose(dragged), pose(fitted), 0.01), (pose(dragged), pose(fitted)))
+        kept = resized(1440, 900)
+        check("must fail: resize: a held camera stays where the viewer put it (position and target within 1e-9) and takes the pane's new shape",
+              near3(pose(kept), pose(dragged), 1e-9) and abs(kept["aspect"] - kept["w"] / kept["h"]) < 1e-9 and kept["h"] != dragged["h"],
+              (pose(kept), pose(dragged), kept["aspect"]))
+        p4.evaluate(f"{A}.fit()")
+        refit = cam()
+        check("resize: Fit lets go of it: home again, on the robot, and not held", refit["held"] is False and near3(refit["target"][:2], refit["robot"][:2], 0.05),
+              (refit["held"], refit["target"]))
+        p4.click("button[data-cam=top]")
+        p4.wait_for_function(f"{A}.camera().moving === false")
+        top3 = cam()
+        after = resized(1200, 760)
+        check("must fail: resize: a camera action (the Top view) holds the camera too: a resize leaves it there",
+              top3["held"] is True and near3(pose(after), pose(top3), 1e-9), (pose(after), pose(top3)))
+        p4.evaluate("window.miniview.setView('top')")
+        p4.wait_for_function(f"{A}.pane('top') && {A}.pane('top').w > 0")
+        flat = lambda: p4.evaluate(f"{A}.pane('top')")      # noqa: E731
+        f0 = flat()
+        mid = p4.evaluate("(() => { const r = document.querySelector('#stage .slot').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        p4.mouse.move(*mid)
+        p4.mouse.wheel(0, -300)
+        p4.wait_for_function(f"{A}.pane('top').zoom !== {f0['zoom']}")
+        f1 = flat()
+        mpp = lambda f: (f["right"] - f["left"]) / f["zoom"] / f["w"]      # noqa: E731
+        p4.set_viewport_size({"width": 1440, "height": 900})
+        p4.wait_for_function(f"{A}.pane('top').h !== {f1['h']}")
+        f2 = flat()
+        check("must fail: resize: a flat view zoomed by the wheel keeps its zoom, its centre and its metres per pixel",
+              f1["held"] is True and f2["zoom"] == f1["zoom"] and near3(f2["position"], f1["position"], 1e-9) and abs(mpp(f2) - mpp(f1)) < 1e-9 * mpp(f1),
+              (f1["zoom"], f2["zoom"], mpp(f1), mpp(f2)))
+        p4.context.close()
+
         p3 = fresh()
         p3.set_default_timeout(30000)
         open_on(p3, "arm/empty-floor/r3")

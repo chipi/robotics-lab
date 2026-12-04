@@ -111,10 +111,11 @@ export class Views {
     const camera = is3 ? new THREE.PerspectiveCamera(PERSP[name], 1, name === '3d' ? 0.1 : 0.02, 100) : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     camera.up.set(...(is3 ? [0, 0, 1] : VIEWS[name].up));
     const controls = new OrbitControls(camera, el);
-    let slot = null;
+    let slot = null, hand = false;       // hand: a drag, a wheel or a pinch under way (OrbitControls says start and end only for a hand; a click to pick is one, and moves nothing)
     controls.addEventListener('change', () => {
       if (this.quiet) return;
       if (slot && !slot.moving) slot.offset = camera.position.clone().sub(controls.target).toArray();       // the orbit the viewer chose: position-follow keeps it
+      if (slot && hand) slot.held = true;
       this.onChange();
     });
     if (name === 'eye' || name === 'chase') controls.enabled = false;
@@ -132,7 +133,10 @@ export class Views {
     });
     const frame = buildFrame(name, this.bounds);
     this.scene.add(frame);
-    slot = { name, rect, el, lr, camera, controls, frame, is3, moving: false, cancel: null, offset: null };
+    // held: the viewer (or a camera action) placed this camera since it was fitted; a resize keeps it then, and fits it otherwise
+    slot = { name, rect, el, lr, camera, controls, frame, is3, moving: false, cancel: null, offset: null, held: false };
+    controls.addEventListener('start', () => { hand = true; });
+    controls.addEventListener('end', () => { hand = false; });
     return slot;
   }
 
@@ -140,7 +144,9 @@ export class Views {
 
   // ---- the 3D camera (U12): presets, fit, follow. Poses come from /lib/stage/camera.js; this is the only place that moves the camera ----
   // move the 3D camera to a pose: tweened over --dur-base (at once under reduced motion). A pose that is not z-up (the top view) ends z-up, see level()
+  // Every caller is a camera action (a preset, the gizmo, a fit, a follow), so the camera is held
   go(s, pose) {
+    s.held = true;
     s.cancel?.();
     s.moving = true;
     const done = () => {
@@ -270,15 +276,25 @@ export class Views {
     if (!W || !H) return;
     this.W = W; this.H = H; this.quiet = true;
     for (const s of this.slots) {
-      const [fx, fy, fw, fh] = s.rect;
+      const [fx, fy, fw, fh] = s.rect, w0 = s.w, h0 = s.h;
       s.x = Math.round(fx * W); s.y = Math.round(fy * H); s.w = Math.round(fw * W); s.h = Math.round(fh * H);
       Object.assign(s.el.style, { left: s.x + 'px', top: s.y + 'px', width: s.w + 'px', height: s.h + 'px' });
       s.lr.setSize(s.w - 2, s.h - 2);
-      this.resetCamera(s);
+      if (s.held && w0 && h0) this.keepCamera(s, w0, h0);
+      else this.resetCamera(s);
     }
     this.quiet = false;
     this.renderer.setSize(W, H, false);
     this.onChange();
+  }
+
+  // a held camera through a resize: where it is and what it looks at stay; a perspective view takes the pane's new shape, a flat view keeps
+  // its metres per pixel round the same centre (a taller pane shows more of the world, nothing under the pointer changes scale)
+  keepCamera(s, w0, h0) {
+    const cam = s.camera;
+    if (s.is3) cam.aspect = s.w / s.h;
+    else { const kx = s.w / w0, ky = s.h / h0; cam.left *= kx; cam.right *= kx; cam.top *= ky; cam.bottom *= ky; }
+    cam.updateProjectionMatrix();
   }
 
   // metres per pixel at the view's target, to turn a pixel tolerance into a pick threshold
@@ -307,7 +323,7 @@ export class Views {
   }
 
   fit() {
-    for (const s of this.slots) this.resetCamera(s);
+    for (const s of this.slots) { s.held = false; this.resetCamera(s); }
     this.onChange();
   }
 

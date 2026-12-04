@@ -52,7 +52,7 @@ checked without reusing the code under test.
 | D1 | The solid duck is where the duck really was; the see-through duck is where it thought it was | the body's position on the page against the real and believed path |
 | D2 | The alert ring is around the solid duck whenever an alert is on, and nowhere otherwise | the ring's centre against the solid duck, at every alert moment |
 | D3 | A red X is where a touch happened, from the moment it happened | the X against the touch's position and time |
-| D4 | Nothing is drawn that is not known (no made-up positions where the record has none) | runs with gaps in the real path |
+| D4 | Nothing is drawn that is not known (no made-up positions where the record has none), and nothing known is hidden by an absence: a run recorded before alert events says it has none rather than showing an empty alert lane (operator, 2026-12-04) | runs with gaps in the real path; the 26 older records with true stretches inside the alert distance |
 | D5 | The numbers in the side panel describe what is drawn at that moment | panel values against the drawn positions |
 | D6 | One colour and one shape mean one thing everywhere: real is green and solid, believed is blue and see-through, problems are red and orange with a key | every drawn layer and its legend |
 | D7 | The room drawn is the room the run used, and the duck does not walk through a wall in the picture unless it did in the simulator | the drawn boxes against the scene, the path against the boxes |
