@@ -61,6 +61,30 @@ def apart_ticks(n=30, dy=-0.25):
     return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, walk(k) + dy, 0.0], truth=[0.1 * k, walk(k), 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(n)]
 
 
+EPOCH2 = (0.3, -0.1, 0.2)
+
+
+def walk2(k):
+    """walk(), with the near miss three ticks long and its closest approach at its last (tick 14, 2.4 s; clearance 0.088, 0.087, 0.084 m)."""
+    return {12: 0.362, 13: 0.363, 14: 0.366}.get(k, 0.05 + 0.02 * k if k < 12 else 0.30 - 0.02 * (k - 14))
+
+
+def map2(x, y):
+    ox, oy, yaw = EPOCH2
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [c * (x - ox) + s * (y - oy), -s * (x - ox) + c * (y - oy)]
+
+
+def reanchored_ticks(n=30, at=2.35):
+    """walk2 with the map re-anchored at 2.35 s (EPOCH2 from then): the belief is the truth in the world throughout, its map coordinates jump."""
+    out = []
+    for k in range(n):
+        t, x, y = round(1.0 + 0.1 * k, 3), 0.1 * k, walk2(k)
+        b = [x, y, 0.0] if t < at else [*map2(x, y), -EPOCH2[2]]
+        out.append(tick(t, 0.1 * k, belief=b, truth=[x, y, 0.0], cmd=[0.3, 0.0], depth=[]))
+    return out
+
+
 def turned_ticks(n=30):
     """ticks() with the belief in the map of EPOCH: the same place in the world, so still only the near miss."""
     return [tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[*to_map(0.1 * k, walk(k)), -EPOCH[2]], truth=[0.1 * k, walk(k), 0.0], cmd=[0.3, 0.0], depth=[]) for k in range(n)]
@@ -77,6 +101,7 @@ with tempfile.TemporaryDirectory() as tmp:
     make_run(data, "duck/room/near1", records(ticks(), alert))
     make_run(data, "duck/room/turned1", records(turned_ticks(), epoch=EPOCH))
     make_run(data, "duck/room/apart1", records(apart_ticks()))
+    make_run(data, "duck/room/reanchored1", records(reanchored_ticks(), (2.35, "epoch", {"map_to_world": list(EPOCH2)})))
     make_run(data, "duck/room/clean1", records([tick(round(1.0 + 0.1 * k, 3), 0.1 * k, belief=[0.1 * k, 0.0, 0.0], truth=[0.1 * k, 0.0, 0.0], cmd=[0.3, 0.0], depth=[])
                                                 for k in range(20)]))
     # a live run, written before the server starts (so the catalog has it), its first five ticks only: the rest and its end come below
@@ -87,6 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
     near1 = api("/runs/duck/room/near1/anomalies")
     turned1 = api("/runs/duck/room/turned1/anomalies")
     apart1 = api("/runs/duck/room/apart1/anomalies")
+    reanchored1 = api("/runs/duck/room/reanchored1/anomalies")
 
     def ready(page, t=60000):
         page.wait_for_function("window.__ready === true", timeout=t)
@@ -251,6 +277,21 @@ with tempfile.TemporaryDirectory() as tmp:
               sum(like(e, warn_c) for e in edge_now) >= 2 and len(faint) >= 2, (edge_now, edge_later, ground))
         check("... and no console error", not aq.logs, aq.logs)
         aq.close()
+
+        # ---- the map re-anchored between a finding's start and the tick its places are from: the square goes back through the later epoch ----
+        ra = reanchored1.get("found") or [{}]
+        check("the re-anchored run's near miss starts at 2.2 s, its places from 2.4 s, after the epoch that starts at 2.35 s (the control)",
+              [(a["anomaly"], a["t"], a["where"].get("t")) for a in ra] == [("near_miss", 2.2, 2.4)] and close(ra[0]["where"]["belief"], [1.4, 0.366]), ra)
+        rp = open_page(b, "reanchored1")
+        until(rp, f"({PINS} || {{ pins: [] }}).pins.length === 1", 10000)
+        call(rp, "window.miniview.setFrame('map')")
+        rm = (pins(rp).get("pins") or [{}])[0]
+        call(rp, "window.miniview.setTime(2.4)")
+        rec_b = probe(rp, "window.miniview.state().belief_map")
+        check("must fail: in the map frame the square is where the robot's map had it at 2.4 s (the epoch then, not the one at the finding's start)",
+              close(rm.get("belief"), map2(1.4, 0.366)) and isinstance(rec_b, list) and close(rm.get("belief"), rec_b[:2], 2e-3), (rm, map2(1.4, 0.366), rec_b))
+        check("... and no console error", not rp.logs, rp.logs)
+        rp.close()
 
         # ---- the detectors: a switch each, this browser's choice ----------------------------------------------------------------------
         EXP = sorted(d for d, v in near1["detectors"].items() if not v["default"])

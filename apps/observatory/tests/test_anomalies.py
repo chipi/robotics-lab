@@ -322,6 +322,8 @@ APT_NO_FREE = A.Truth.from_layouts([{"geoms": [g for g in LAYOUT_JSON["geoms"] i
 out = found(sliced("graze_b10b_r2"), "near_miss", truth=APT)
 check("b10b r2's graze: one near miss, kit_stool2, then a contact", len(out) == 1 and out[0]["values"]["obstacle"] == "kit_stool2"
       and out[0]["values"]["contact"] and abs(out[0]["values"]["clearance_m"] - 0.0709) < 1e-3 and 187.0 < out[0]["t"] < 188.5, out and out[0]["values"])
+check("... its places carry the time they are from (`where.t`): inside its span, the tick of its closest approach",
+      out and out[0]["t"] <= out[0]["where"].get("t", -1) <= out[0]["t_end"], out and (out[0]["t"], out[0]["where"], out[0]["t_end"]))
 
 out = found(sliced("stall_ch17_s1"), "dithering", truth=None)
 check("gate12 ch17 seed 1's stall: dithering, from about 27 s", len(out) == 1 and 26.0 < out[0]["t"] < 28.5 and out[0]["values"]["net_m"] < 0.12, out and out[0]["t"])

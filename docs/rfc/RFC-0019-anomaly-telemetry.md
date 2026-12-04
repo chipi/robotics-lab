@@ -88,6 +88,9 @@ alike:
   when the detector changes. `margin`: how far past its threshold it was (a near miss by 1 mm and
   by 5 cm are different findings).
 - `where` names its frames: the belief, mapd's own (`mapd`, when it differs) and the truth.
+- `where.t`, when the places were taken at another moment than `t` (a near miss's closest
+  approach, after its start), is that moment, so a map that moved in between is undone with the
+  epoch in force then (added 2026-12-04, with the replay's map pins).
 - A third source, `harness`: the simulator's live truth guard (the exploring runner stops a run on a
   contact by truth), neither the robot nor the analysis.
 - Contact and fall are evaluator outcomes, not anomalies; an anomaly links to them through `related`.

@@ -192,10 +192,14 @@ from (a near miss's place is its closest approach, up to 1.4 s after `t`). Ten c
 `test_found_pages` (one on a run whose map is turned and moved against the world); five mutants
 (a filled square, no inverse through the epoch, no redraw when the findings arrive, the ring in
 the map frame, no legend shape) fail them.
-Not covered: the record does not say at which tick its place was taken, so a map re-anchored
-between `t` and that tick would put the map frame's square in the wrong place; none of the 719
-runs in the scratch data has more than one epoch (40 of 45 findings have a place), so it has not
-happened, and a fix (the tick's time in `where`) changes RFC-0019's record.
+Fixed after it shipped: the record did not say at which tick its places were taken, so a map
+re-anchored between `t` and that tick would have put the map frame's square in the wrong place
+(none of the 719 scratch runs has more than one epoch, so it had not happened). The analysis now
+writes `where.t` (RFC-0019 section 2.1, added), the page goes back through the epoch in force
+then, and a run re-anchored between a near miss's start and its closest approach checks it (two
+mutants: the page ignoring it, the analysis not writing it). Places that are not one tick's (a
+phantom's centre, a rim's median point, a robot-tagged record at its own `t`) carry none and use
+`t`.
 Fixed after it shipped: a detector that needs the layout said `(--layout)` on the page too, a
 flag the page has no way to pass; the route now says why this run has none, the command keeps
 its flag (a check each, a mutant each).

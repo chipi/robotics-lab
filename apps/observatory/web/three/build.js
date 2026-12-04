@@ -497,7 +497,8 @@ export function buildRun(run, fr, world) {
   const pinDraws = pinObjs(pinned.values(), joins, pinsG);
   // what the analysis found (the replay's stage 4: `run.found`, the anomalies route's records): a hollow square where the robot believed it was and, in the world
   // frame, the ring where it was, joined, in the severity's colour; dimmed after the playhead as the others. Their places are in the world frame, so the map
-  // frame takes the belief back through the epoch in force at its time. A finding with neither place (the odometry's scale, over the run) has no pin. They
+  // frame takes the belief back through the epoch in force when the places were taken (`where.t`, else the finding's `t`). A finding with neither place
+  // (the odometry's scale, over the run) has no pin. They
   // arrive after the run is drawn and change with the detectors' switches, so setFound draws them again in their own group (a rebuild costs a long run seconds).
   const toView = (t) => {
     if (world) return (x, y) => [x, y];
@@ -512,7 +513,8 @@ export function buildRun(run, fr, world) {
     const fp = new Map(), fj = new Map();
     L.found = [];
     for (const a of found || []) {
-      const hex = sevHex(a.severity), b = isXY(a.where?.belief) ? toView(a.t)(a.where.belief[0], a.where.belief[1]) : null, w = world && isXY(a.where?.truth) ? a.where.truth : null;
+      const at = Number.isFinite(a.where?.t) ? a.where.t : a.t;
+      const hex = sevHex(a.severity), b = isXY(a.where?.belief) ? toView(at)(a.where.belief[0], a.where.belief[1]) : null, w = world && isXY(a.where?.truth) ? a.where.truth : null;
       if (!b && !w) continue;
       const entry = { t: a.t, anomaly: a.anomaly, detector: a.detector, severity: a.severity, source: 'analysis', hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
       if (b) pinIn(fp, 'square', hex, b, a.t, entry);
