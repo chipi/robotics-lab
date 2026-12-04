@@ -58,9 +58,9 @@ records2.append((3.1, "end", {"verdict": "recorded"}))
 
 data = TMP / "data"
 cat = catalog(data)
-cat.put_scene(scene("room"))
-make_run(data, "arm/room/r1", records, signals=SIGS)
-make_run(data, "arm/room/r2", records2, signals=SIGS2)
+cat.put_scene(scene("empty-floor"))
+make_run(data, "arm/empty-floor/r1", records, signals=SIGS)
+make_run(data, "arm/empty-floor/r2", records2, signals=SIGS2)
 cat.scan()
 httpd, base = serve(cat, follow=False)
 
@@ -72,7 +72,7 @@ with sync_playwright() as p:
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     boot(pg, base + "/web/three/")
-    pg.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg.wait_for_function("window.__ready === true")
     pg.wait_for_function("document.querySelectorAll('#sigview .sg').length === 4")
 
@@ -172,8 +172,8 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 1440, "height": 900})
 
     # ---- a run with a pose: the Signals view opens beside its other views, and the joints get their bands there too
-    pg.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r2')")
-    pg.wait_for_function("window.__ready === true && window.miniview.state().run === 'arm/room/r2'")
+    pg.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r2')")
+    pg.wait_for_function("window.__ready === true && window.miniview.state().run === 'arm/empty-floor/r2'")
     check("a run with a pose opens on its 3D views, the Signals view closed", pg.evaluate("document.getElementById('sigview').hidden") is True)
     check("... and has a Signals switch in the viewport header, not pressed", pg.evaluate("(() => { const b = document.getElementById('sigBtn'); return !!b && !b.hidden && b.getAttribute('aria-pressed') === 'false'; })()"))
     pg.click("#sigBtn")
@@ -210,8 +210,8 @@ with sync_playwright() as p:
         check(f"at {w} px, with the Signals switch showing, every control of the viewport header lies inside it and the window, and the title is not squeezed out or wrapped out of the header",
               pg.evaluate("!document.getElementById('sigBtn').hidden") and not r["bad"] and r["title"] >= 60 and r["oneLine"] and r["overflow"] <= 1, r)
     pg.set_viewport_size({"width": 1440, "height": 900})
-    pg.evaluate("window.miniview.load('room', 'arm/room/r1')")
-    pg.wait_for_function("window.__ready === true && window.miniview.state().run === 'arm/room/r1'")
+    pg.evaluate("window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
+    pg.wait_for_function("window.__ready === true && window.miniview.state().run === 'arm/empty-floor/r1'")
     check("a run with samples and no pose has no switch: its Signals view is the viewport", pg.evaluate("document.getElementById('sigBtn').hidden") is True)
 
     check("no page error", not errs, errs)

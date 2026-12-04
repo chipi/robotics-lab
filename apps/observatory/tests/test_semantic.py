@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
             (3.0, "event", {"kind": "room", "text": "room kitchen", "notable": False, "t_src": 3.0, "raw": {}, "room": "kitchen",
                             "votes": {"kitchen": 0.4}}),
             tick(3.5, 0.2)]
-    final = make_run(data, "duck/room/s1", RECS, signals=None)
+    final = make_run(data, "duck/empty-floor/s1", RECS, signals=None)
     with open(final, "rb") as fh:
         r = make_reader(fh)
         summ = r.get_summary()
@@ -137,13 +137,13 @@ with tempfile.TemporaryDirectory() as tmp:
           room and room[0]["room"] == "kitchen" and room[0]["votes"] == {"kitchen": 0.4}, room)
 
     # ---- the service: /semantic, the streams, presence ----------------------------------------------------------------
-    sc = data / "scenes" / "room"
+    sc = data / "scenes" / "empty-floor"
     sc.mkdir(parents=True)
     (sc / "scene.json").write_text(json.dumps(scene()))
     cat = catalog(data)
     httpd, base = serve(cat, follow=False)
     try:
-        key = keys.make_key("duck", "room", "s1")
+        key = keys.make_key("duck", "empty-floor", "s1")
         code, sem, _ = get(base, f"/api/v1/runs/{key}/semantic")
         check("GET /semantic is the snapshots and the sightings, each with its time, parts as lists",
               code == 200 and [o["t"] for o in sem["objects"]] == [2.0] and sem["objects"][0]["objects"][0]["parts"] == OBJ["parts"]
@@ -186,12 +186,12 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- the commands: `state` carries the semantic map, `objects` is it alone ----------------------------------------------
     env = {"PATH": "/usr/bin:/bin", "MINIVIEW_INDEX": str(Path(tmp) / "cli.sqlite")}
     cli = [sys.executable, "-m", "observatory.cli", "--data", str(data)]
-    out = subprocess.run(cli + ["objects", "duck/room/s1", "--at", "2.7"], capture_output=True, text=True, env=env)
+    out = subprocess.run(cli + ["objects", "duck/empty-floor/s1", "--at", "2.7"], capture_output=True, text=True, env=env)
     check("miniview objects at 2.7 s prints the object (confirmed, map x/y), no room yet, the current sighting with what it saw",
           out.returncode == 0 and "fridge_1" in out.stdout and "confirmed" in out.stdout and "not told yet" in out.stdout and "saw fridge 1.42 m 0.8" in out.stdout, out.stdout + out.stderr)
-    js = subprocess.run(cli + ["objects", "duck/room/s1", "--at", "3.0", "--json"], capture_output=True, text=True, env=env)
+    js = subprocess.run(cli + ["objects", "duck/empty-floor/s1", "--at", "3.0", "--json"], capture_output=True, text=True, env=env)
     check("--json is what /state's `semantic` holds", js.returncode == 0 and json.loads(js.stdout)["room"] == {"t": 3.0, "name": "kitchen", "votes": {"kitchen": 0.4}}, js.stdout + js.stderr)
-    st_out = subprocess.run(cli + ["state", "duck/room/s1", "--at", "3.0"], capture_output=True, text=True, env=env)
+    st_out = subprocess.run(cli + ["state", "duck/empty-floor/s1", "--at", "3.0"], capture_output=True, text=True, env=env)
     check("miniview state prints the objects, the sighting and the room too", st_out.returncode == 0 and "objects (1, 1 confirmed)" in st_out.stdout and "room: kitchen" in st_out.stdout, st_out.stdout + st_out.stderr)
 
 # ---- the query without a service: a run with no semantic map has no `semantic` key --------------------------------------------

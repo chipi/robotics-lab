@@ -51,10 +51,10 @@ class Spy(BaseHTTPRequestHandler):
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
-    cat.put_scene(scene("room"))
-    make_run(data, "duck/room/r1", HEAD + [tick(1.0, 0.0), tick(1.1, 0.03), (1.5, "event", {"kind": "trapped", "text": "trapped"}),
+    cat.put_scene(scene("empty-floor"))
+    make_run(data, "duck/empty-floor/r1", HEAD + [tick(1.0, 0.0), tick(1.1, 0.03), (1.5, "event", {"kind": "trapped", "text": "trapped"}),
                                           (2.0, "end", {"verdict": "trapped"})], started_at_ns=T0_NS)
-    make_run(data, "rover/room/r2", HEAD + [tick(1.0, 0.0), tick(1.1, 0.05), (2.0, "end", {"verdict": "done"})], started_at_ns=T0_NS + 100 * 10**9)
+    make_run(data, "rover/empty-floor/r2", HEAD + [tick(1.0, 0.0), tick(1.1, 0.05), (2.0, "end", {"verdict": "done"})], started_at_ns=T0_NS + 100 * 10**9)
     httpd, URL = serve(cat)
 
     spy = ThreadingHTTPServer(("127.0.0.1", 0), Spy)
@@ -77,56 +77,56 @@ with tempfile.TemporaryDirectory() as tmp:
             err, j = await tool(c, "get_health")
             check("get_health: the index status", not err and j["ok"] is True and j["runs"] == 2, j)
             err, j = await tool(c, "list_runs")
-            check("list_runs: both runs", not err and {r["key"] for r in j["runs"]} == {"duck/room/r1", "rover/room/r2"}, j)
+            check("list_runs: both runs", not err and {r["key"] for r in j["runs"]} == {"duck/empty-floor/r1", "rover/empty-floor/r2"}, j)
             err, j = await tool(c, "list_runs", robot="duck")
-            check("list_runs by robot", not err and [r["key"] for r in j["runs"]] == ["duck/room/r1"], j)
-            err, j = await tool(c, "list_runs", scene="room", status="ended")
+            check("list_runs by robot", not err and [r["key"] for r in j["runs"]] == ["duck/empty-floor/r1"], j)
+            err, j = await tool(c, "list_runs", scene="empty-floor", status="ended")
             check("list_runs by scene and status", not err and len(j["runs"]) == 2, j)
             err, j = await tool(c, "list_runs", kind="exploration")
             check("list_runs by kind", not err and len(j["runs"]) == 2, j)
             err, j = await tool(c, "list_runs", kind="nothing")
             check("list_runs by a kind nobody has: none", not err and j in ({"runs": []}, {"events": []}), j)
             err, j = await tool(c, "list_runs", started_after_ns=T0_NS + 50 * 10**9)
-            check("list_runs by time (after)", not err and [r["key"] for r in j["runs"]] == ["rover/room/r2"], j)
+            check("list_runs by time (after)", not err and [r["key"] for r in j["runs"]] == ["rover/empty-floor/r2"], j)
             err, j = await tool(c, "list_runs", started_before_ns=T0_NS + 50 * 10**9)
-            check("list_runs by time (before)", not err and [r["key"] for r in j["runs"]] == ["duck/room/r1"], j)
-            err, j = await tool(c, "get_run", robot="duck", scene="room", run="r1")
+            check("list_runs by time (before)", not err and [r["key"] for r in j["runs"]] == ["duck/empty-floor/r1"], j)
+            err, j = await tool(c, "get_run", robot="duck", scene="empty-floor", run="r1")
             check("get_run: the summary with status", not err and j["status"] == "ended" and j["robot"]["name"] == "duck", j.get("status") if isinstance(j, dict) else j)
-            err, j = await tool(c, "get_run_events", robot="duck", scene="room", run="r1")
+            err, j = await tool(c, "get_run_events", robot="duck", scene="empty-floor", run="r1")
             check("get_run_events", not err and any(e.get("kind") == "trapped" for e in j["events"]), j)
-            err, j = await tool(c, "get_run_events", robot="duck", scene="room", run="r1", kinds="nothing")
+            err, j = await tool(c, "get_run_events", robot="duck", scene="empty-floor", run="r1", kinds="nothing")
             check("get_run_events filtered by kind", not err and j in ({"runs": []}, {"events": []}), j)
-            err, j = await tool(c, "get_run_state", robot="duck", scene="room", run="r1", t=1.0)
+            err, j = await tool(c, "get_run_state", robot="duck", scene="empty-floor", run="r1", t=1.0)
             check("get_run_state at t", not err and isinstance(j, dict) and "belief_map" in j, j)
-            err, j = await tool(c, "get_run_presence", robot="duck", scene="room", run="r1")
+            err, j = await tool(c, "get_run_presence", robot="duck", scene="empty-floor", run="r1")
             check("get_run_presence", not err and isinstance(j, dict) and j, j)
-            err, j = await tool(c, "get_run_semantic", robot="duck", scene="room", run="r1")
+            err, j = await tool(c, "get_run_semantic", robot="duck", scene="empty-floor", run="r1")
             check("get_run_semantic: empty for a run without a map", not err and j == {"objects": [], "sightings": []}, j)
-            err, j = await tool(c, "compare_runs", a="duck/room/r1", b="rover/room/r2")
+            err, j = await tool(c, "compare_runs", a="duck/empty-floor/r1", b="rover/empty-floor/r2")
             check("compare_runs: both summaries side by side, and it says there is no diff route",
-                  not err and j["a"]["key"] == "duck/room/r1" and j["b"]["key"] == "rover/room/r2" and "no compare" in j["note"].lower(), j)
-            err, j = await tool(c, "compare_runs", a="duck/room", b="rover/room/r2")
+                  not err and j["a"]["key"] == "duck/empty-floor/r1" and j["b"]["key"] == "rover/empty-floor/r2" and "no compare" in j["note"].lower(), j)
+            err, j = await tool(c, "compare_runs", a="duck/empty-floor", b="rover/empty-floor/r2")
             check("compare_runs: a key that is not robot/scene/run is an error", err, j)
             err, j = await tool(c, "list_scenes")
-            check("list_scenes", not err and j["scenes"][0]["id"] == "room", j)
-            err, j = await tool(c, "get_scene", scene="room")
-            check("get_scene", not err and j["id"] == "room", j)
+            check("list_scenes", not err and j["scenes"][0]["id"] == "empty-floor", j)
+            err, j = await tool(c, "get_scene", scene="empty-floor")
+            check("get_scene", not err and j["id"] == "empty-floor", j)
             err, j = await tool(c, "list_robots")
             check("list_robots: the descriptions", not err and any(r["name"] == "duck" for r in j["robots"]), j)
             err, j = await tool(c, "get_robot", robot="duck")
             check("get_robot: its description", not err and j["name"] == "duck" and j["links"], str(j)[:200])
-            err, j = await tool(c, "get_run", robot="duck", scene="room", run="nope")
+            err, j = await tool(c, "get_run", robot="duck", scene="empty-floor", run="nope")
             check("an API error comes back as an error with its message", err and "no run" in j, j)
-            err, j = await tool(c, "get_run", robot="duck", scene="room", run="r1/frames")
+            err, j = await tool(c, "get_run", robot="duck", scene="empty-floor", run="r1/frames")
             check("an id with a slash cannot make another route", err, j)
-            err, j = await tool(c, "get_run", robot="..", scene="room", run="r1")
+            err, j = await tool(c, "get_run", robot="..", scene="empty-floor", run="r1")
             check("a dot-dot id is refused or not found, never another route", err, j)
             err, j = await tool(c, "post_video")
             check("there is no tool that starts a video", err and "Unknown tool" in str(j), j)
 
         # --- every tool, aimed at a spy: only GETs on listed routes ------------------------------------------
         async with Client(build_server(SPY)) as c:
-            args = {"robot": "duck", "scene": "room", "run": "r1", "t": 1.0, "kinds": "a,b", "a": "duck/room/r1", "b": "rover/room/r2",
+            args = {"robot": "duck", "scene": "empty-floor", "run": "r1", "t": 1.0, "kinds": "a,b", "a": "duck/empty-floor/r1", "b": "rover/empty-floor/r2",
                     "started_after_ns": 1, "started_before_ns": 2, "kind": "x", "status": "ended"}
             for t in (await c.list_tools()).tools:
                 props = t.input_schema.get("properties", {})
@@ -150,12 +150,12 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # --- the allow-list is the only way out: the guard, without MCP ------------------------------------------------
     api = Api(URL)
-    for method, path in [("POST", "/runs/duck/room/r1/video"), ("PUT", "/runs/duck/room/r1"), ("DELETE", "/runs/duck/room/r1"),
+    for method, path in [("POST", "/runs/duck/empty-floor/r1/video"), ("PUT", "/runs/duck/empty-floor/r1"), ("DELETE", "/runs/duck/empty-floor/r1"),
                          ("POST", "/runs"), ("POST", "/health"), ("GET", "/control/api/v1/robots"), ("GET", "/videos/abc"),
-                         ("GET", "/videos/abc/file"), ("GET", "/render"), ("GET", "/runs/duck/room/r1/live"),
-                         ("GET", "/runs/duck/room/r1/frames"), ("GET", "/runs/duck/room/r1/signals"), ("GET", "/runs/duck/room/r1/sensor"),
-                         ("GET", "/robots/duck/meshes/body.stl"), ("GET", "/watch/duck/room/r1"), ("GET", "/web/three/"), ("GET", "/"),
-                         ("GET", "/runs/duck/room/r1/x/y"), ("GET", "/../etc/passwd"), ("get", "/health")]:
+                         ("GET", "/videos/abc/file"), ("GET", "/render"), ("GET", "/runs/duck/empty-floor/r1/live"),
+                         ("GET", "/runs/duck/empty-floor/r1/frames"), ("GET", "/runs/duck/empty-floor/r1/signals"), ("GET", "/runs/duck/empty-floor/r1/sensor"),
+                         ("GET", "/robots/duck/meshes/body.stl"), ("GET", "/watch/duck/empty-floor/r1"), ("GET", "/web/three/"), ("GET", "/"),
+                         ("GET", "/runs/duck/empty-floor/r1/x/y"), ("GET", "/../etc/passwd"), ("get", "/health")]:
         try:
             api.call(method, path)
             ok = False

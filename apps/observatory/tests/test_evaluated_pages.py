@@ -14,7 +14,7 @@ from observatory.shots import launch
 from runfile import keys, mcapio
 
 check = Checks("EVALUATED PAGES")
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+SCENE = {"id": "empty-floor", "name": "Empty floor", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 CONTACTS = [{"t": 1.42, "truth_t": 101.42, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.0042, "by": "mujoco"},
             {"t": 2.31, "truth_t": 102.31, "part": "head", "obstacle": "door_left", "depth_m": 0.0187, "by": "mujoco", "deepest": True},
             {"t": None, "truth_t": 99.0, "part": "foot_r", "obstacle": "wall_n", "depth_m": 0.001, "by": "mujoco"}]
@@ -69,12 +69,12 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/fail1", FAIL_RUN, started_at_ns=1_800_000_000 * 10**9, evaluator_truth=TRUTH)
-    make_run(data, "duck/room/low1", LOW_RUN, started_at_ns=1_700_000_000 * 10**9, evaluator_truth={"available": False, "reason": "the host reads no truth (h.json)", "unenforced": []})
-    make_run(data, "duck/room/old1", OLD_RUN, started_at_ns=1_600_000_000 * 10**9)
-    make_run(data, "duck/room/item5", ITEM5_RUN, started_at_ns=1_500_000_000 * 10**9)
-    make_run(data, "duck/room/truth1", records(), started_at_ns=1_400_000_000 * 10**9, evaluator_truth=TRUTH)      # truth, no evaluated event
-    make_run(data, "duck/room/kinds1", KINDS_RUN, started_at_ns=1_300_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/fail1", FAIL_RUN, started_at_ns=1_800_000_000 * 10**9, evaluator_truth=TRUTH)
+    make_run(data, "duck/empty-floor/low1", LOW_RUN, started_at_ns=1_700_000_000 * 10**9, evaluator_truth={"available": False, "reason": "the host reads no truth (h.json)", "unenforced": []})
+    make_run(data, "duck/empty-floor/old1", OLD_RUN, started_at_ns=1_600_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/item5", ITEM5_RUN, started_at_ns=1_500_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/truth1", records(), started_at_ns=1_400_000_000 * 10**9, evaluator_truth=TRUTH)      # truth, no evaluated event
+    make_run(data, "duck/empty-floor/kinds1", KINDS_RUN, started_at_ns=1_300_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.logs = []
         page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
-        boot(page, f"{base}/web/three/#scene=room&run=duck/room/{run}&view=top", "window.miniview !== undefined", 30000)
+        boot(page, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/{run}&view=top", "window.miniview !== undefined", 30000)
         ready(page)
         page.wait_for_function(f"window.miniview.state().run?.endsWith('{run}')", timeout=30000)
         page.click("#tabDecided")
@@ -160,21 +160,21 @@ with tempfile.TemporaryDirectory() as tmp:
 
         # the live path: an event pushed after the page opened (runstore.eventOf) is the event the run's summary has (store.apply), every kind
         for run in ("fail1", "kinds1"):
-            recs = [dict(d, t=t) for t, kind, d in mcapio.read(keys.run_dir(data, f"duck/room/{run}")) if kind == "event"]
-            summary = get(base, f"/api/v1/runs/duck/room/{run}")[1]["events"]
+            recs = [dict(d, t=t) for t, kind, d in mcapio.read(keys.run_dir(data, f"duck/empty-floor/{run}")) if kind == "event"]
+            summary = get(base, f"/api/v1/runs/duck/empty-floor/{run}")[1]["events"]
             live = page.evaluate("(recs) => import('/web/shell/runstore.js').then((m) => recs.map(m.eventOf))", recs)
             check(f"must fail: every event of {run} pushed live is the summary's event (area, site, room, a decision, an anomaly with and without "
                   "its record, the evaluator's)", live == summary and len(live) == len(recs) and len(live) >= 2, [(a, b) for a, b in zip(live, summary) if a != b] or live)
-        kinds = [e for e in get(base, "/api/v1/runs/duck/room/kinds1")[1]["events"] if e["kind"] in ("contact", "invariant", "evaluated")]
+        kinds = [e for e in get(base, "/api/v1/runs/duck/empty-floor/kinds1")[1]["events"] if e["kind"] in ("contact", "invariant", "evaluated")]
         check("must fail: a contact, an invariant's `first` and the evaluated minima reach the page (ADR-0033)",
               [e["kind"] for e in kinds][-4:] == ["contact", "contact", "invariant", "evaluated"] and kinds[-4]["contact"]["pos"] == [0.6, 0.12, 0.03]
               and kinds[-2]["invariant"]["first"] is False and kinds[-1]["evaluated"]["min_drop"]["t"] == 2.0, kinds[-4:])
-        end = [d for _, kind, d in mcapio.read(keys.run_dir(data, "duck/room/kinds1")) if kind == "end"][-1]
+        end = [d for _, kind, d in mcapio.read(keys.run_dir(data, "duck/empty-floor/kinds1")) if kind == "end"][-1]
         live_copy = page.evaluate("""(end) => import('/web/shell/runstore.js').then((m) => {
             const s = new m.RunStore({ json: () => null, onRecord: () => {} });
             s.run = { status: 'live', verdict: 'live', events: [], streams: [], t0: 0, t1: 0 }; s.fr = s._frames();
             s._apply('end', end); return s.run.truth_copy ?? null; })""", end)
-        summary_copy = get(base, "/api/v1/runs/duck/room/kinds1")[1].get("truth_copy")
+        summary_copy = get(base, "/api/v1/runs/duck/empty-floor/kinds1")[1].get("truth_copy")
         check("must fail: the end's truth copy figures are the run's, live as in the summary", live_copy == summary_copy
               and (summary_copy or {}).get("unpaired") == 1, (live_copy, summary_copy))
 

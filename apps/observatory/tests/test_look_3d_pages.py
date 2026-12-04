@@ -297,11 +297,11 @@ TRAIL = """() => {
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     cat = catalog(Path(tmp) / "data")
-    cat.put_scene(scene("room"))
-    for key in ("arm/room/r1", "bare/room/r2"):            # arm has a body (a mesh); bare has no description: no body ever loads
+    cat.put_scene(scene("empty-floor"))
+    for key in ("arm/empty-floor/r1", "bare/empty-floor/r2"):            # arm has a body (a mesh); bare has no description: no body ever loads
         make_run(Path(tmp) / "data", key, [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})] + [tick(round(0.1 * k, 3), 0.02 * k) for k in range(30)])
-    # arm/room/r3: the truth's whole pose each tick (ADR-0016), 1 m ahead of the belief, so the body stands at the truth and the belief ghost beside it
-    make_run(Path(tmp) / "data", "arm/room/r3", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})]
+    # arm/empty-floor/r3: the truth's whole pose each tick (ADR-0016), 1 m ahead of the belief, so the body stands at the truth and the belief ghost beside it
+    make_run(Path(tmp) / "data", "arm/empty-floor/r3", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})]
              + [tick(round(0.1 * k, 3), 0.02 * k, truth_3d={"z": 0.05, "quat": [1.0, 0.0, 0.0, 0.0]}) for k in range(30)])
     cat.scan()
     httpd, base = serve(cat, follow=False)
@@ -438,7 +438,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
         def open_run(key, view):
             fresh = "/web/three/" not in pg.url
-            boot(pg, f"{base}/web/three/#scene=room&run={key}&view={view}", timeout=30000, reload=not fresh)   # a hash-only change: a reload makes the page read it
+            boot(pg, f"{base}/web/three/#scene=empty-floor&run={key}&view={view}", timeout=30000, reload=not fresh)   # a hash-only change: a reload makes the page read it
             pg.wait_for_function("window.miniview.state().run !== null")
             pg.evaluate("window.miniview.whenLoaded()")
 
@@ -453,7 +453,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         # a point of the floor 0.4 m from the robot (the opening camera frames the robot closely), off the grid lines; its pixel in the first pane
         floor_px = lambda: pg.evaluate(f"(() => {{ const q = window.miniview.internals.adapter.project([0.3, -0.3, 0]); return {A}.pixelAt(q[0], q[1]); }})()")  # noqa: E731
 
-        open_run("bare/room/r2", "3d")
+        open_run("bare/empty-floor/r2", "3d")
         st = pg.evaluate(f"{A}.stage()")
         check("page: the stage's lights exist with no body loaded (the robot has no description): a hemisphere light and a sun, at --scene-sky-k and --scene-sun-k",
               pg.evaluate(f"{A}.body()") is None and [(x[0], x[1]) for x in st["lights"]] == [("HemisphereLight", 1), ("DirectionalLight", 1.4)], (st["lights"], pg.evaluate(f"{A}.body()")))
@@ -507,7 +507,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         pg.evaluate("window.miniview.setOverlay('floor', true)")
 
         # the contact shadow follows the body (the arm has one)
-        open_run("arm/room/r1", "3d")
+        open_run("arm/empty-floor/r1", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         def shadow_at(t):
             pg.evaluate("window.__ready = false")
@@ -549,7 +549,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         MIN_HEIGHT = 0.06
 
         pg.evaluate("import('/lib/motion.js').then((m) => m.setMotion('auto'))")
-        open_run("arm/room/r1", "3d")
+        open_run("arm/empty-floor/r1", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         c = cam()
         check("camera: the corner has the controls (Iso, Top, Front, Side, Fit scene, Fit robot, Follow Off, Position, Heading, Pose) and the follow control starts on Off",
@@ -561,7 +561,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
               n0["inside"] and n0["heightFrac"] >= MIN_HEIGHT, n0)
 
         # a link to a moment opens on the robot there (t = 2 s: x about 0.4), and the playhead is that moment
-        boot(pg, f"{base}/web/three/#scene=room&run=arm/room/r1&view=3d&t=2", timeout=30000, reload=True)
+        boot(pg, f"{base}/web/three/#scene=empty-floor&run=arm/empty-floor/r1&view=3d&t=2", timeout=30000, reload=True)
         pg.wait_for_function("window.miniview.state().t > 1.9")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         c = cam()
@@ -674,7 +674,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             return bodies()
 
         hexof = lambda n: pg.evaluate(f"getComputedStyle(document.documentElement).getPropertyValue('--data-{n}').trim()").lower()  # noqa: E731
-        open_run("arm/room/r3", "3d")
+        open_run("arm/empty-floor/r3", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         bd = at(2.0)
         body_pos = pg.evaluate(f"{A}.body().pos")
@@ -697,13 +697,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("ghost: in the map frame the body is the belief itself, so no ghost", bodies()["ghost"]["visible"] is False)
         pg.evaluate("window.miniview.setFrame('world')")
         pg.wait_for_function(f"{A}.bodies().ghost.visible === true")
-        open_run("arm/room/r1", "3d")
+        open_run("arm/empty-floor/r1", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         g1 = at(2.0)
         check("ghost: a run whose truth is only the plane pose (no truth_3d) still stands the body at the truth, with the ghost at the belief",
               g1["ghost"]["visible"] and near3(pg.evaluate(f"{A}.body().pos")[:2], g1["truthPose"][:2], 1e-4) and near3(g1["ghost"]["pos"][:2], g1["beliefPose"][:2], 1e-4), g1)
 
-        open_run("arm/room/r3", "3d")
+        open_run("arm/empty-floor/r3", "3d")
         pg.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         tr = at(2.0)
         i2 = pg.evaluate("window.miniview.internals.M.i")
@@ -763,8 +763,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         def fresh(width=1440, height=900):
             return b.new_context(viewport={"width": width, "height": height}, color_scheme="dark").new_page()
 
-        def open_on(p, key="arm/room/r1", view="3d", reload=False, belief=True):
-            boot(p, f"{base}/web/three/#scene=room&run={key}&view={view}", timeout=30000, reload=reload, belief=belief)
+        def open_on(p, key="arm/empty-floor/r1", view="3d", reload=False, belief=True):
+            boot(p, f"{base}/web/three/#scene=empty-floor&run={key}&view={view}", timeout=30000, reload=reload, belief=belief)
             p.wait_for_function("window.miniview.state().run !== null")
             p.evaluate("window.miniview.whenLoaded()")
             p.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
@@ -793,7 +793,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         iso2 = p2.evaluate(f"{A}.camera()")
         check("open on: with Whole scene a reload opens on the whole-scene fit (the camera is the one iso() gives, within 1e-6) and not on the robot",
               near3(pose(scene_open), pose(iso2), 1e-6) and not near3(pose(scene_open), pose(robot_open), 0.05), (pose(scene_open), pose(iso2)))
-        boot(p2, f"{base}/web/three/#scene=room&run=arm/room/r3&view=3d&t=2", timeout=30000, reload=True)
+        boot(p2, f"{base}/web/three/#scene=empty-floor&run=arm/empty-floor/r3&view=3d&t=2", timeout=30000, reload=True)
         p2.wait_for_function("window.miniview.state().t > 1.9")
         p2.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         p2.wait_for_function(f"{A}.camera().moving === false")
@@ -802,7 +802,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
               and near3(pose(t_scene), pose(iso2), 1e-6), (pose(t_scene), pose(iso2)))
         p2.click("#ovBtn")
         p2.click(".pop [data-open=robot]")
-        boot(p2, f"{base}/web/three/#scene=room&run=arm/room/r1&view=3d&t=2", timeout=30000, reload=True)
+        boot(p2, f"{base}/web/three/#scene=empty-floor&run=arm/empty-floor/r1&view=3d&t=2", timeout=30000, reload=True)
         p2.wait_for_function("window.miniview.state().t > 1.9")
         p2.wait_for_function(f"{A}.body() && {A}.body().drawn > 0", timeout=30000)
         p2.wait_for_function(f"{A}.camera().moving === false")
@@ -813,14 +813,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
         p3 = fresh()
         p3.set_default_timeout(30000)
-        open_on(p3, "arm/room/r3")
+        open_on(p3, "arm/empty-floor/r3")
         # the Belief switch: one button beside World and Map; off until a viewer turns it on, then remembered; it hides every belief layer
         BELIEF = ["belief.pose", "belief.track", "rel.belief_truth"]
         drawn = lambda: p3.evaluate(f"{A}.drawnNow({BELIEF!r})")      # noqa: E731
         pressed = lambda: p3.evaluate("document.getElementById('beliefBtn').getAttribute('aria-pressed')")      # noqa: E731
         p3 = fresh()
         p3.set_default_timeout(30000)
-        open_on(p3, "arm/room/r3", belief=False)
+        open_on(p3, "arm/empty-floor/r3", belief=False)
         d0, g0 = drawn(), p3.evaluate(f"{A}.bodies().ghost.visible")
         check("must fail: Belief: a fresh profile has it off: no belief pose, track, ghost or line to the truth, the button not pressed, the truth body shown",
               not any(d0.values()) and g0 is False and pressed() == "false" and p3.evaluate(f"{A}.body().visible") is True
@@ -833,7 +833,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("must fail: Belief on: the belief rows are not dimmed", len(lit) >= 2 and not any(d for _, d in lit), lit)
         d1 = drawn()
         check("must fail: Belief: the button turns on all of them, and it reads pressed", all(d1.values()) and pressed() == "true", (d1, pressed()))
-        open_on(p3, "arm/room/r3", reload=True, belief=False)
+        open_on(p3, "arm/empty-floor/r3", reload=True, belief=False)
         check("must fail: Belief: the on choice survives a reload", all(drawn().values()) and p3.evaluate(f"{A}.bodies().ghost.visible") is True, drawn())
         p3.keyboard.press("b")
         p3.wait_for_function(f"{A}.bodies().ghost.visible === false")
@@ -843,7 +843,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("must fail: Belief: in the map frame the robot is the belief: its pose and track are drawn, the button is disabled and reads pressed",
               all(dm.values()) and p3.evaluate("document.getElementById('beliefBtn').disabled") is True and pressed() == "true", dm)
         p3.evaluate("window.miniview.setFrame('world')")
-        open_on(p3, "arm/room/r3", reload=True, belief=False)
+        open_on(p3, "arm/empty-floor/r3", reload=True, belief=False)
         check("must fail: Belief: the off choice survives a reload too", not any(drawn().values()) and p3.evaluate(f"{A}.bodies().ghost.visible") is False, drawn())
         check("Belief: the Overlays menu has no separate ghost row any more",
               p3.evaluate("(document.getElementById('ovBtn').click(), document.querySelector('input[data-ov=ghost]'))") is None)
@@ -854,7 +854,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         vis = "[...%s].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(x).visibility !== 'hidden'; }).map((x) => x.textContent)"
         p4 = fresh(390, 844)
         p4.set_default_timeout(30000)
-        open_on(p4, "arm/room/r1")
+        open_on(p4, "arm/empty-floor/r1")
         check("camera on a phone (390 px): the toolbar is one button, Camera, collapsed (aria-expanded false)", p4.evaluate(vis % PH) == ["Camera"]
               and p4.evaluate("document.getElementById('camToggle').getAttribute('aria-expanded')") == "false", p4.evaluate(vis % PH))
         p4.click("#camToggle")
@@ -876,7 +876,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
         p5 = fresh(1440, 900)
         p5.set_default_timeout(30000)
-        open_on(p5, "arm/room/r1")
+        open_on(p5, "arm/empty-floor/r1")
         check("camera on a wide screen (1440 px): the full toolbar shows with no Camera button (ten buttons)", p5.evaluate(vis % PH)
               == ["Iso", "Top", "Front", "Side", "Fit scene", "Fit robot", "Off", "Position", "Heading", "Pose"], p5.evaluate(vis % PH))
         p5.context.close()

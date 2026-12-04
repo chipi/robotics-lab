@@ -460,10 +460,12 @@ The page is one workbench (`web/shell/`: top bar, outliner, properties, inspecto
 themes) with a renderer adapter (`web/three/app.js`; one renderer, ADR-0032). The view area is the element
 `#stage`; the status chip
 `#runinfo` reads "robot · kind · length · N ticks" (and "N samples" for a run with signals; the
-verdict is on the Run button beside it); the **Live / Replay badge** (`#tm-badge`, with `#tm-behind`
-"N s behind" and `#tm-golive` "Return to live") is the Follow live switch, shown with a run open:
-Live while following the edge of a run still being written, Replay anywhere else and for every
-finished run (then the badge is disabled). `#exportBtn` ("Export video") is enabled when the
+verdict is on the Run button beside it, which reads a recorder's run id `run-YYYYMMDD-HHMMSS` as
+its start, `MM-DD HH:MM`, with the id in its tooltip); the **Live / Replay badge** (`#tm-badge`,
+with `#tm-behind` "N s behind" and `#tm-golive` "Return to live") is the Follow live switch,
+shown while a run is still being written: Live while following its edge, Replay anywhere else. A
+finished run has nothing to follow, so its badge is disabled and hidden, and the top bar keeps the
+room for the run info at 1440 px. `#exportBtn` ("Export") is enabled when the
 render service lists an available engine
 for the run's robot (its title says why when not); it opens a panel (engine, from, to, size, Start;
 then the job's status, a `<video>` and a download link). Fonts (Inter, JetBrains Mono; OFL, licences

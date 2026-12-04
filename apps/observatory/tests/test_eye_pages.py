@@ -25,7 +25,7 @@ EPOCH = [0.5, -0.2, 0.3]                      # map -> world: a shift and a turn
 TOF_PITCH_OFFSET_DEG = 3.0                    # duck_lab.nav.cliff's default, the one eye.js applies
 MOUNT = ([0.08, 0.0, 0.11], 9.0)              # eye.js NOMINAL_MOUNT: where the sensor sits on the trunk, its pitch in degrees
 TICKS = 30
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [],
+SCENE = {"id": "pit-floor", "name": "Floor with a pit", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [],
          "hazards": [{"name": "pit", "kind": "drop", "x0": 1.2, "x1": 1.8, "y0": 0.4, "y1": 0.9, "depth": 0.3}]}
 PLAN = [[0.0, 0.0], [0.5, 0.0], [1.0, 0.1], [1.5, 0.1]]
 RES, ORIGIN, W, H = 0.1, [-0.5, -1.0], 40, 25
@@ -135,9 +135,9 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/eye1", records(True), started_at_ns=1_800_000_000 * 10**9)            # frames with their state: the newest run
-    make_run(data, "duck/room/eye0", records(False), started_at_ns=1_700_000_000 * 10**9)           # frames without it: the eye is estimated
-    make_run(data, "duck/room/eye2", attention_records(), started_at_ns=1_600_000_000 * 10**9)     # the oldest: with a cliff stop and glances
+    make_run(data, "duck/pit-floor/eye1", records(True), started_at_ns=1_800_000_000 * 10**9)            # frames with their state: the newest run
+    make_run(data, "duck/pit-floor/eye0", records(False), started_at_ns=1_700_000_000 * 10**9)           # frames without it: the eye is estimated
+    make_run(data, "duck/pit-floor/eye2", attention_records(), started_at_ns=1_600_000_000 * 10**9)     # the oldest: with a cliff stop and glances
     httpd, base = serve(cat, follow=False)
 
     # ---- the watch URLs ---------------------------------------------------------------------------------------------
@@ -145,16 +145,16 @@ with tempfile.TemporaryDirectory() as tmp:
         code, body, hdrs = get(base, path)
         return code, body, hdrs
 
-    for path in ("/watch/duck/room/eye1", "/watch/duck/room/latest"):
+    for path in ("/watch/duck/pit-floor/eye1", "/watch/duck/pit-floor/latest"):
         code, body, hdrs = status(path)
         check(f"GET {path} is the watch page", code == 200 and hdrs["Content-Type"].startswith("text/html") and '<base href="/web/three/">' in body and "Content-Security-Policy" in hdrs, code)
     check("a run that does not exist is a 404, a scene with no run for `latest` too",
-          status("/watch/duck/room/nope")[0] == 404 and status("/watch/duck/nowhere/latest")[0] == 404 and status("/watch/duck/room")[0] == 404)
-    check("a part that is not a name is a 400", status("/watch/Duck/room/eye1")[0] == 400 and status("/watch/duck/room/a%20b")[0] == 400)
+          status("/watch/duck/pit-floor/nope")[0] == 404 and status("/watch/duck/nowhere/latest")[0] == 404 and status("/watch/duck/pit-floor")[0] == 404)
+    check("a part that is not a name is a 400", status("/watch/Duck/pit-floor/eye1")[0] == 400 and status("/watch/duck/pit-floor/a%20b")[0] == 400)
     check("the watch page's files are the explorer's (one app.js, the same shell)", urllib.request.urlopen(f"{base}/web/three/app.js").status == 200)
-    streams = {s["id"]: s for s in get(base, "/api/v1/runs/duck/room/eye1")[1]["streams"]}
+    streams = {s["id"]: s for s in get(base, "/api/v1/runs/duck/pit-floor/eye1")[1]["streams"]}
     check("the run lists the gaps stream (one per map, it has a plan)", streams["world.gaps"]["count"] == 1 and not streams["world.gaps"]["missing"], streams["world.gaps"])
-    code, fr, _ = get(base, "/api/v1/runs/duck/room/eye1/sensor?t=2.05")
+    code, fr, _ = get(base, "/api/v1/runs/duck/pit-floor/eye1/sensor?t=2.05")
     check("/sensor serves the paired state and the pose (the eye's inputs) but not the derived points",
           code == 200 and fr["state"] == state_of(10) and fr["pose"] == belief(10) and "derived" not in fr and abs(fr["t"] - 2.01) < 1e-6, str(fr)[:160])
 
@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     with sync_playwright() as p:
         b = launch(p)
-        page = open_page(b, f"{base}/web/three/#scene=room&run=duck/room/eye1&view=eye")
+        page = open_page(b, f"{base}/web/three/#scene=pit-floor&run=duck/pit-floor/eye1&view=eye")
         check("the eye view opens from the URL, in the world frame, with no page errors", page.evaluate("window.miniview.state().view") == "eye"
               and page.evaluate("window.miniview.state().frame") == "world" and not page.logs, page.logs)
 
@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as tmp:
               all(page.evaluate(f"(window.miniview.setTime({t}), window.miniview.state().alerts)") == [] for t in (1.6, 2.4)))
 
         # ---- an estimate where the run records no frame state ----------------------------------------------------
-        page0 = open_page(b, f"{base}/web/three/#scene=room&run=duck/room/eye0&view=eye")
+        page0 = open_page(b, f"{base}/web/three/#scene=pit-floor&run=duck/pit-floor/eye0&view=eye")
         e = eye_at(page0, 2.05, "estimated", 2.0)
         tq = qmul(qz(0.2 + EPOCH[2]), qy(0.03))
         off = rot(tq, MOUNT[0])
@@ -315,7 +315,7 @@ with tempfile.TemporaryDirectory() as tmp:
         b_state_logs = list(page.logs)
 
         # ---- the attention alert: what the robot did (a cliff stop, a glance), from the recorded events --------------
-        att = open_page(b, f"{base}/web/three/#scene=room&run=duck/room/eye2&view=eye")
+        att = open_page(b, f"{base}/web/three/#scene=pit-floor&run=duck/pit-floor/eye2&view=eye")
 
         def alerts(t):
             call(att, f"window.miniview.setTime({t})")
@@ -347,12 +347,12 @@ with tempfile.TemporaryDirectory() as tmp:
         # ---- the links, both ways, at the same moment --------------------------------------------------------------
         call(page, "window.miniview.setTime(2.05)")
         wl = page.evaluate("document.getElementById('watchLink').getAttribute('href')")
-        check("the explorer links to the watch page at the playhead", wl == "/watch/duck/room/eye1#t=2.05" and page.evaluate("!document.getElementById('watchLink').hidden"), wl)
+        check("the explorer links to the watch page at the playhead", wl == "/watch/duck/pit-floor/eye1#t=2.05" and page.evaluate("!document.getElementById('watchLink').hidden"), wl)
         w = open_page(b, base + wl, whole=False)
         w.wait_for_function("Math.abs(window.miniview.state().t - 2.05) < 1e-6", timeout=15000)
         ws = w.evaluate("window.miniview.state()")
         check("the watch page opens at that moment: the run, the watch view, follow off (a moment was named), the decisions beside it",
-              ws["run"] == "duck/room/eye1" and ws["view"] == "watch" and ws["follow"] is False and ws["tab"] == "decided" and ws["decided"]["n"] == 3, (ws["run"], ws["view"], ws["tab"]))
+              ws["run"] == "duck/pit-floor/eye1" and ws["view"] == "watch" and ws["follow"] is False and ws["tab"] == "decided" and ws["decided"]["n"] == 3, (ws["run"], ws["view"], ws["tab"]))
         check("the watch page is the eye with the top view inset, the HUD, the real hazards over the model, no left panel",
               w.evaluate("document.querySelectorAll('#stage .slot').length") == 2 and w.evaluate("[...document.querySelectorAll('#stage .slot .cap')].map((c) => c.textContent)") == ["world · eye", "world · top"]
               and w.evaluate("!document.getElementById('eyehud').hidden") and w.evaluate("document.querySelector('.app').classList.contains('watch')")
@@ -364,17 +364,17 @@ with tempfile.TemporaryDirectory() as tmp:
         check("the eye of the watch page is the recorded sensor pose too", near(w.evaluate("window.miniview.state().eye")["position"], expected_eye(10)[0], 2e-3))
         el = w.evaluate("document.getElementById('exploreLink').getAttribute('href')")
         check("the watch page links to the explorer at the same moment, on the eye",
-              el == "/web/three/#scene=room&run=duck%2Froom%2Feye1&view=eye&frame=world&t=2.05" and w.evaluate("!document.getElementById('exploreLink').hidden")
+              el == "/web/three/#scene=pit-floor&run=duck%2Fpit-floor%2Feye1&view=eye&frame=world&t=2.05" and w.evaluate("!document.getElementById('exploreLink').hidden")
               and w.evaluate("document.getElementById('watchLink').hidden"), el)
         shot(w, "watch")
         back = open_page(b, base + el, whole=False)
         back.wait_for_function("Math.abs(window.miniview.state().t - 2.05) < 1e-6", timeout=15000)
         check("... and the explorer opens there: the same run, the eye, the same time", back.evaluate("window.miniview.state().view") == "eye"
-              and back.evaluate("window.miniview.state().run") == "duck/room/eye1" and back.evaluate("document.querySelector('.app').classList.contains('watch')") is False)
+              and back.evaluate("window.miniview.state().run") == "duck/pit-floor/eye1" and back.evaluate("document.querySelector('.app').classList.contains('watch')") is False)
 
         # `latest` is the scene's newest run
-        lw = open_page(b, f"{base}/watch/duck/room/latest", whole=False)
-        check("/watch/<robot>/<scene>/latest opens the scene's newest run", lw.evaluate("window.miniview.state().run") == "duck/room/eye1", lw.evaluate("window.miniview.state().run"))
+        lw = open_page(b, f"{base}/watch/duck/pit-floor/latest", whole=False)
+        check("/watch/<robot>/<scene>/latest opens the scene's newest run", lw.evaluate("window.miniview.state().run") == "duck/pit-floor/eye1", lw.evaluate("window.miniview.state().run"))
         # ---- a phone (390 px): the top bar spans the width, no two controls overlap, the HUD leaves most of the view ---------
         # The HUD (text box) may cover at most 40 % of the view and the HUD with the depth box at most 50 %: the eye's picture is the point of the page.
         PHONE = """(() => {
@@ -391,7 +391,7 @@ with tempfile.TemporaryDirectory() as tmp:
                    inside: h.left >= v.left - 1 && h.right <= v.right + 1 && h.top >= v.top - 1 && h.bottom <= v.bottom + 1 && d.right <= v.right + 1 && d.bottom <= v.bottom + 1,
                    overflowX: document.documentElement.scrollWidth > innerWidth, scrollY: Math.round(scrollY), headClear: h.top >= vh.bottom - 1 };
         })()"""
-        for what, url in (("watch", f"{base}/watch/duck/room/eye1#t=2.05"), ("eye", f"{base}/web/three/#scene=room&run=duck/room/eye1&view=eye&t=2.05")):
+        for what, url in (("watch", f"{base}/watch/duck/pit-floor/eye1#t=2.05"), ("eye", f"{base}/web/three/#scene=pit-floor&run=duck/pit-floor/eye1&view=eye&t=2.05")):
             for scheme in ("light", "dark"):
                 ph = open_page(b, url, whole=False, size=(390, 844), scheme=scheme)
                 ph.wait_for_function("Math.abs(window.miniview.state().t - 2.05) < 1e-6", timeout=15000)

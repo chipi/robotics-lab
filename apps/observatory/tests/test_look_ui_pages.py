@@ -240,19 +240,23 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
     long_scene = {**scene("apartment_with_a_rather_long_name"), "name": "An apartment with a rather long name indeed"}
     LONG = "duck/apartment_with_a_rather_long_name/exploration_run_with_a_long_identifier_0042"
+    # the longest scene id the challenges write (a probe scene, 20 characters), a recorder's run id, and the kind every run in such a scene has
+    REAL_SCENE = "ch28-s1-probe-487fc7"
+    REAL = f"duck/{REAL_SCENE}/run-20261203-223207"
     VERDICT_RUNS = [("ended1", "ended"), ("ended2", "ended"), ("ended3", "ended"), ("cancel", "cancelled"), ("nofront", "no_frontier_left"), ("trap", "trapped")]
     with tempfile.TemporaryDirectory() as tmp2:
         cat2 = catalog(Path(tmp2) / "data")
         cat2.put_scene(long_scene)
-        cat2.put_scene(scene("room"))
+        cat2.put_scene(scene("empty-floor"))
+        cat2.put_scene(scene(REAL_SCENE))
         make_run(Path(tmp2) / "data", LONG, HEAD + [tick(1.0, 0.0), tick(1.1, 0.1), (2.0, "end", {"verdict": "reached"})])
         for rid, v in VERDICT_RUNS:
-            make_run(Path(tmp2) / "data", f"duck/room/{rid}", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": v})])
-        live = make_run(Path(tmp2) / "data", "duck/room/livenow", HEAD + [tick(1.0, 0.0)], close=False)
-        # the run info's longest text, longer than the screenshots' fixture (30 ticks): a real run has hundreds of ticks and a duration of minutes
-        RICH_N = 600
-        RICH = HEAD + [r for k in range(RICH_N) for r in (tick(round(1.0 + 0.1 * k, 3), 0.001 * k), (round(1.05 + 0.1 * k, 3), "signals", {"values": {"joint_a": 0.001 * k}, "t_src": round(1.05 + 0.1 * k, 3)}))] + [(round(1.5 + 0.1 * RICH_N, 3), "end", {"verdict": "reached"})]
-        make_run(Path(tmp2) / "data", "duck/room/rich", RICH, signals=[{"name": "joint_a", "kind": "number", "unit": "rad"}])
+            make_run(Path(tmp2) / "data", f"duck/empty-floor/{rid}", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": v})])
+        live = make_run(Path(tmp2) / "data", "duck/empty-floor/livenow", HEAD + [tick(1.0, 0.0)], close=False)
+        # the run info's longest text, longer than the screenshots' fixture (30 ticks): a real challenge run has about 700 ticks and over 1000 samples
+        RICH_N = 700
+        RICH = HEAD + [r for k in range(RICH_N) for r in (tick(round(1.0 + 0.1 * k, 3), 0.001 * k), *((round(1.0 + d + 0.1 * k, 3), "signals", {"values": {"joint_a": 0.001 * k}, "t_src": round(1.0 + d + 0.1 * k, 3)}) for d in (0.025, 0.075)))] + [(round(1.5 + 0.1 * RICH_N, 3), "end", {"verdict": "reached"})]
+        make_run(Path(tmp2) / "data", REAL, RICH, kind="challenge", signals=[{"name": "joint_a", "kind": "number", "unit": "rad"}])
         cat2.scan()
         httpd2, base2 = serve(cat2, follow=False)
         pg = b.new_page(viewport={"width": 1440, "height": 900})
@@ -262,7 +266,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("the page links the kit's ui.css", pg.evaluate("[...document.styleSheets].some((s) => (s.href || '').endsWith('/lib/ui.css'))"))
 
         # the runs list: five benign verdicts and one abnormal, one coloured verdict (a glyph and a word with it)
-        rows = pg.evaluate("""[...document.querySelectorAll('#scenespage tr[data-run]')].filter((r) => r.dataset.scene === 'room').map((r) => {
+        rows = pg.evaluate("""[...document.querySelectorAll('#scenespage tr[data-run]')].filter((r) => r.dataset.scene === 'empty-floor').map((r) => {
           const b = r.querySelector('.ui-badge'); return [r.dataset.run.split('/').pop(), b ? b.dataset.status : null, b ? b.textContent.trim() : r.cells[4].textContent.trim()]; })""")
         by = {r[0]: r for r in rows}
         coloured = [r for r in rows if r[1] not in ("neutral", None, "live", "ok")]
@@ -311,11 +315,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
           if (link.getBoundingClientRect().right > nav.getBoundingClientRect().right + 0.5) bad.push(['nav', 'its link overflows']);
           return bad; })()""")
         check("... and no two top-bar items overlap, the Scenes link stays inside its slot", not lap, lap)
-        pg.evaluate("window.miniview.load('room', 'duck/room/rich')")
+        pg.evaluate(f"window.miniview.load({REAL_SCENE!r}, {REAL!r})")
         pg.wait_for_function("window.__ready === true && document.getElementById('runinfo').textContent.includes('samples')", timeout=30000)
         info = pg.evaluate("(() => { const e = document.getElementById('runinfo'), g = document.querySelector('.top > .grow'); return {text: e.textContent, scroll: e.scrollWidth, client: e.clientWidth, spare: g.getBoundingClientRect().width}; })()")
-        check("at 1440 px the run info shows in full (ticks and samples, no ellipsis) for a run of 600 ticks and 600 samples (a minute at 10 Hz), with 24 px or more to spare in the bar",
-              "600 samples" in info["text"] and info["scroll"] <= info["client"] and info["spare"] >= 24, info)
+        check("at 1440 px, with the longest real scene id and a recorder's run id, the run info shows in full (ticks and samples, no ellipsis) for a run of 700 ticks and 1400 samples, with 24 px or more to spare in the bar",
+              "1400 samples" in info["text"] and info["scroll"] <= info["client"] and info["spare"] >= 24, info)
+        run_btn = pg.evaluate("[document.getElementById('runName').textContent, document.getElementById('runBtn').title, document.getElementById('timemode').hidden]")
+        check("... the Run button reads a recorder's run id as its start (month-day hour:minute), the id in its tooltip; a finished run shows no time-mode badge",
+              run_btn == ["12-03 22:32", "run-20261203-223207", True], run_btn)
         probe_tn = pg.evaluate("""(() => ['tin', 'kin'].map((id) => getComputedStyle(document.getElementById(id)).fontVariantNumeric.includes('tabular-nums')))()""")
         check("the time and tick readouts use tabular figures", all(probe_tn), probe_tn)
         shell_btn = pg.evaluate("document.getElementById('exportBtn').getBoundingClientRect().height")

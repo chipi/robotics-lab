@@ -183,8 +183,8 @@ with tempfile.TemporaryDirectory() as tmp:
             {"t": 0.5, "pose": [0, 0, 0], "truth": [0, 0, 0]}, {"t": 0.6, "pose": [0, 0, 0], "truth": [0, 0, 0]}]
     (log / "ticks.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     from observatory.importer import import_duck
-    import_duck(log, "room", data, say=lambda *_: None, started_at_ns=T0_NS)
-    recs = Follower(data / "runs" / "duck" / "room" / "jump1", keep_raw=True).poll()
+    import_duck(log, "empty-floor", data, say=lambda *_: None, started_at_ns=T0_NS)
+    recs = Follower(data / "runs" / "duck" / "empty-floor" / "jump1", keep_raw=True).poll()
     ts = [t for t, k, _ in recs if k == "tick"]
     segs = [p for _, k, p in recs if k == "segment"]
     check("a clock jump without a goal-ending event starts no segment; time never goes back, t_src is kept",
@@ -192,8 +192,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp)
-    key = "duck/room/r1"
-    d = data / "runs" / "duck" / "room" / "r1"
+    key = "duck/empty-floor/r1"
+    d = data / "runs" / "duck" / "empty-floor" / "r1"
 
     # ---- one writer: the lock, refusing what exists --------------------------------------------------------------
     rec = Recorder(d, run_record(key))
@@ -249,11 +249,11 @@ with tempfile.TemporaryDirectory() as tmp:
           [k for _, k, _ in Follower(d).poll()] == ["run", "tick", "tick", "tick", "tick", "event", "end"])
     check("a run that exists is refused by a writer", raises(WriterBusy, Recorder, d, run_record(key)) is not False)
     check("a run record whose key is not the folder's is refused by the writer",
-          raises(ValueError, Recorder, data / "runs" / "duck" / "room" / "other", run_record(key)) is not False)
+          raises(ValueError, Recorder, data / "runs" / "duck" / "empty-floor" / "other", run_record(key)) is not False)
 
     # ---- a crashed writer: repair closes it as stopped ---------------------------------------------------------------
-    key2 = "duck/room/crash1"
-    d2 = data / "runs" / "duck" / "room" / "crash1"
+    key2 = "duck/empty-floor/crash1"
+    d2 = data / "runs" / "duck" / "empty-floor" / "crash1"
     rec = make_run(data, key2, [tick(1.0, 0.0), tick(1.1, 0.03)], close=False)
     rec._fh.close()                                     # the process is gone; the lock and the live file stay
     gone = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -302,8 +302,8 @@ with tempfile.TemporaryDirectory() as tmp:
     q = [0.9659, 0.0436, -0.0262, 0.2534]                 # a heading of ~29.6 deg with a little roll and pitch
     full = {"z": 0.1157, "quat": q}
     for how in ("add", "parts"):
-        d = keys.run_dir(Path(tmp) / how, "duck/room/full3d")
-        rec = Recorder(d, run_record("duck/room/full3d"))
+        d = keys.run_dir(Path(tmp) / how, "duck/empty-floor/full3d")
+        rec = Recorder(d, run_record("duck/empty-floor/full3d"))
         if how == "add":
             rec.add(1.0, "tick", {"belief": [0.0, 0.0, 0.0], "truth": [1.0, 2.0, 0.5], "truth_3d": full})
             rec.add(2.0, "tick", {"belief": [0.0, 0.0, 0.0], "truth": [1.0, 2.0, 0.5]})
@@ -336,14 +336,14 @@ from runfile import validate
 with tempfile.TemporaryDirectory() as tmp:
     gdata = Path(tmp)
     goal = {"id": 42, "name": "go to the fridge", "kind": "go_to_object", "robot": "duck", "site": "home"}
-    make_run(gdata, "duck/room/g1", [tick(1.0, 0.0), tick(1.1, 0.03)], goal_run=goal)
-    rec = next(p for _, kind, p in mcapio.read(keys.run_dir(gdata, "duck/room/g1")) if kind == "run")
+    make_run(gdata, "duck/empty-floor/g1", [tick(1.0, 0.0), tick(1.1, 0.03)], goal_run=goal)
+    rec = next(p for _, kind, p in mcapio.read(keys.run_dir(gdata, "duck/empty-floor/g1")) if kind == "run")
     check("a run record carries the goal run it was made for, as written", rec.get("goal_run") == goal, rec.get("goal_run"))
-    check("the store keeps it on the run (the API's run object)", build(mcapio.read(keys.run_dir(gdata, "duck/room/g1"))).run.get("goal_run") == goal)
-    make_run(gdata, "duck/room/g2", [tick(1.0, 0.0)])
-    rec2 = next(p for _, kind, p in mcapio.read(keys.run_dir(gdata, "duck/room/g2")) if kind == "run")
+    check("the store keeps it on the run (the API's run object)", build(mcapio.read(keys.run_dir(gdata, "duck/empty-floor/g1"))).run.get("goal_run") == goal)
+    make_run(gdata, "duck/empty-floor/g2", [tick(1.0, 0.0)])
+    rec2 = next(p for _, kind, p in mcapio.read(keys.run_dir(gdata, "duck/empty-floor/g2")) if kind == "run")
     check("a run made for no goal run has none", "goal_run" not in rec2, rec2)
-    base = run_record("duck/room/g3", goal_run=goal)
+    base = run_record("duck/empty-floor/g3", goal_run=goal)
     check("a goal run with an integer id and a name is valid", validate.check(0.0, "run", base, 0.0) is None, validate.check(0.0, "run", base, 0.0))
     check("a goal run that is not an object, or has no integer id, or no name, is refused",
           all(validate.check(0.0, "run", dict(base, goal_run=g), 0.0) for g in ("x", {"id": "42", "name": "n"}, {"id": 42}, {"id": True, "name": "n"}, {"name": "n"})))

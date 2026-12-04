@@ -121,10 +121,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
     data2 = Path(tmp) / "data2"
     cat2 = catalog(data2)
-    cat2.put_scene(scene("room"))
+    cat2.put_scene(scene("empty-floor"))
     marks = [ev(1.5, "cliff_stop"), ev(2.0, "reached"), ev(2.5, "tight_pivot"), ev(3.0, "cliff_stop"), ev(3.5, "reached")]
-    make_run(data2, "duck/room/replay1", HEAD + inorder(ticks_between(0, 40) + marks) + [(5.0, "end", {"verdict": "ended"})])
-    rec = make_run(data2, "duck/room/live1", HEAD + inorder(ticks_between(0, 20) + marks[:2]), close=False)
+    make_run(data2, "duck/empty-floor/replay1", HEAD + inorder(ticks_between(0, 40) + marks) + [(5.0, "end", {"verdict": "ended"})])
+    rec = make_run(data2, "duck/empty-floor/live1", HEAD + inorder(ticks_between(0, 20) + marks[:2]), close=False)
     httpd2, base2 = serve(cat2)
     pg = b.new_page(viewport={"width": 1400, "height": 900})
     pg.set_default_timeout(15000)
@@ -133,17 +133,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     boot(pg, base2 + "/web/three/")
 
     def load(key):
-        pg.evaluate(f"window.miniview.load('room', '{key}')")
+        pg.evaluate(f"window.miniview.load('empty-floor', '{key}')")
         pg.wait_for_function("window.__ready === true")
 
-    TM = """(() => { const e = document.getElementById('timemode'); return e && { mode: e.dataset.mode, text: e.textContent.replace(/\\s+/g, ' ').trim(),
+    TM = """(() => { const e = document.getElementById('timemode'); return e && { mode: e.dataset.mode, hidden: e.hidden, text: e.textContent.replace(/\\s+/g, ' ').trim(),
       go: !document.getElementById('tm-golive').hidden, behind: document.getElementById('tm-behind').textContent }; })()"""
     KINDS = "[...document.querySelectorAll('#mlane .mk')].reduce((o, m) => { o[m.dataset.kind] = (o[m.dataset.kind] || 0) + 1; return o; }, {})"
     T = "window.miniview.state().t"
 
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
     r = pg.evaluate(TM)
-    check("a finished run is named Replay: the mode says so, there is no way back to live", r and r["mode"] == "replay" and "Replay" in r["text"] and not r["go"], r)
+    check("a finished run is replayed: the mode says so, there is no way back to live, and the time-mode badge is hidden (the Run button says it ended)", r and r["mode"] == "replay" and r["hidden"] and not r["go"], r)
     check("the time mode is in the script's state: replay, cannot go live", pg.evaluate("window.miniview.state().time") == {"mode": "replay", "can_live": False, "behind_s": 0},
           pg.evaluate("window.miniview.state().time"))
 
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check("scrubbing moves what the 3D view draws: the trail grows with the playhead", n2 > n1 > 0, (n1, n2))
 
     # a run opened after the viewer has moved the playhead by hand opens where Follow live left it: Replay, with the way back
-    load("duck/room/live1")
+    load("duck/empty-floor/live1")
     r = pg.evaluate(TM)
     check("a live run opened with Follow live off is Replay at its start, and offers the way back", r["mode"] == "replay" and r["go"] and not pg.evaluate("window.miniview.state().follow"), r)
 
@@ -238,7 +238,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.set_default_timeout(15000)
     pg.on("pageerror", lambda e: errs2.append(str(e)))
     boot(pg, base2 + "/web/three/")
-    load("duck/room/live1")
+    load("duck/empty-floor/live1")
     pg.wait_for_function("document.getElementById('timemode')?.dataset.mode === 'live'")
     r = pg.evaluate(TM)
     check("a run being written is named Live, at the edge, with no way back to offer", r["mode"] == "live" and "Live" in r["text"] and not r["go"], r)
@@ -285,7 +285,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     rec.close()
     pg.wait_for_function("document.getElementById('timemode').dataset.mode === 'replay' && window.miniview.state().status !== 'live'")
     r = pg.evaluate(TM)
-    check("when the run ends it can no longer go live: Replay, no way back", r["mode"] == "replay" and not r["go"] and pg.evaluate("window.miniview.state().time.can_live") is False, r)
+    check("when the run ends it can no longer go live: Replay, no way back, the badge hidden", r["mode"] == "replay" and r["hidden"] and not r["go"] and pg.evaluate("window.miniview.state().time.can_live") is False, r)
     check("no page error in the time section", not errs2, errs2)
     pg.close()
     httpd2.shutdown()

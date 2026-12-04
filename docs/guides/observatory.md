@@ -151,7 +151,7 @@ fixture and serves it on a free port.
     at this time; *copy JSON* copies the values. From the command line, with the same environment
     as `serve`, `observatory state shots1 --at 2.6`, `observatory events shots1` and
     `observatory frame shots1 --at 2.6 --view three -o moment.png` answer from the same data (all
-    three were run on the fixture). *Export video* in the bar needs the render service
+    three were run on the fixture). *Export* in the bar, a video, needs the render service
     (`make render-up`, then `OBSERVATORY_RENDER=http://127.0.0.1:8071`); it is disabled without it
     and was not run here.
 

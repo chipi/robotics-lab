@@ -14,7 +14,7 @@ from helpers import Checks, boot, catalog, make_run, serve, tick
 from observatory.shots import launch
 
 check = Checks("PROBLEMS PAGES")
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+SCENE = {"id": "empty-floor", "name": "Empty floor", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 EPOCH = [0.5, -0.2, 0.3]
 ALERT_A, ALERT_B = 0.37, 0.52              # what the run recorded; the duck's profile says 0.13 now, so a ring drawn from the profile is not either
 
@@ -67,18 +67,18 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/prob1", records(*PROBLEMS), started_at_ns=1_800_000_000 * 10**9)
-    make_run(data, "duck/room/clean1", records(), started_at_ns=1_700_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/prob1", records(*PROBLEMS), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/clean1", records(), started_at_ns=1_700_000_000 * 10**9)
     # two parts on one box at once: each episode ends at its own exit (the recorder keeps one per part and obstacle)
-    make_run(data, "duck/room/both1", records(contact(1.2, "enter", "foot_l", "box", truth=[0.2, 0.0]), contact(1.3, "enter", "foot_r", "box", truth=[0.3, 0.0]),
+    make_run(data, "duck/empty-floor/both1", records(contact(1.2, "enter", "foot_l", "box", truth=[0.2, 0.0]), contact(1.3, "enter", "foot_r", "box", truth=[0.3, 0.0]),
                                               contact(1.5, "exit", "foot_r", "box"), contact(1.8, "exit", "foot_l", "box")), started_at_ns=1_600_000_000 * 10**9)
     # evaluated by the MuJoCo checker: no contact events, the contacts in the evaluated event's list (one with a point, one without)
     EVALUATED = {"why": "contact", "pass": False, "failed": ["contact"], "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
               "contacts": [{"t": 2.0, "part": "head", "obstacle": "door", "depth_m": 0.01, "pos": [1.0, 0.3, 0.1]}, {"t": 2.5, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002}]}
-    make_run(data, "duck/room/mjc1", records((3.9, "event", {"kind": "evaluated", "text": "evaluated contact", "notable": True, "t_src": None, "raw": EVALUATED})),
+    make_run(data, "duck/empty-floor/mjc1", records((3.9, "event", {"kind": "evaluated", "text": "evaluated contact", "notable": True, "t_src": None, "raw": EVALUATED})),
              started_at_ns=1_500_000_000 * 10**9)
     # exits written late, as the runner writes them (0.5 s after the sample they name): each record says the moment it is about
-    make_run(data, "duck/room/late1", records(alert(1.2, "enter", ALERT_A, [0.2, 0.0], about=1.2), alert(2.1, "exit", ALERT_A, [1.1, 0.0], about=1.6),
+    make_run(data, "duck/empty-floor/late1", records(alert(1.2, "enter", ALERT_A, [0.2, 0.0], about=1.2), alert(2.1, "exit", ALERT_A, [1.1, 0.0], about=1.6),
                                               contact(2.5, "enter", "foot_l", "box", truth=[1.5, 0.0], about=2.4), contact(3.2, "exit", "foot_l", "box", about=2.8)),
              started_at_ns=1_400_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.logs = []
         page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text and "GL Driver Message" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
-        boot(page, f"{base}/web/three/#scene=room&run=duck/room/{run}&view=top", "window.miniview !== undefined", 30000)
+        boot(page, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/{run}&view=top", "window.miniview !== undefined", 30000)
         ready(page)
         page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
         page.evaluate("window.miniview.whenLoaded()")

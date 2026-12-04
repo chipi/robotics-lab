@@ -62,10 +62,10 @@ def near(a, b, tol=1e-3):
 
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp)
-    make_run(data, "duck/room/v1", records())
-    make_run(data, "duck/room/old", records(semantic=False))
-    make_run(data, "duck/room/field", records(truth=False))
-    d = lambda name: keys.run_dir(data, keys.make_key("duck", "room", name))  # noqa: E731
+    make_run(data, "duck/empty-floor/v1", records())
+    make_run(data, "duck/empty-floor/old", records(semantic=False))
+    make_run(data, "duck/empty-floor/field", records(truth=False))
+    d = lambda name: keys.run_dir(data, keys.make_key("duck", "empty-floor", name))  # noqa: E731
 
     # ---- the track: geometry through the epoch, the sighting, the HUD ------------------------------------------------------
     tr = video.track(d("v1"), fps=10, hud=True, semantic=True)
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ["VIDEO_MUJOCO_SCRIPT"], os.environ["VIDEO_MUJOCO_PYTHON"] = str(dump), sys.executable
     got = {}
     for name, insets in (("all", ("eye", "top", "hud")), ("none", ())):
-        out = video.export(data, "duck/room/v1", "mujoco", Path(tmp) / f"{name}.json", fps=5, insets=insets)
+        out = video.export(data, "duck/empty-floor/v1", "mujoco", Path(tmp) / f"{name}.json", fps=5, insets=insets)
         got[name] = json.loads(out.read_text())
     check("the job carries the semantic part, the sightings and the HUD's entries for the insets; a plain export carries none",
           got["all"] == {"insets": ["eye", "top", "hud"], "semantic": True, "sighting": True, "hud": True} and got["none"] == {"insets": [], "semantic": False, "sighting": False, "hud": False}, got)

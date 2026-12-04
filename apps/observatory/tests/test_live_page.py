@@ -16,7 +16,7 @@ from observatory.importer import import_duck
 from observatory.shots import launch
 
 check = Checks("LIVE PAGE")
-KEY = "duck/room/explore99"
+KEY = "duck/empty-floor/explore99"
 TICKS_RE = "+document.getElementById('runinfo').textContent.match(/(\\d+) ticks/)[1]"
 
 
@@ -56,9 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
     (log / "start.json").write_text(json.dumps({"map": [0, 0, 0], "truth": [0, 0, 0], "scale": 1.0}))
     (log / "ticks.jsonl").write_text("")
     cat = catalog(data)
-    cat.put_scene(scene("room"))
+    cat.put_scene(scene("empty-floor"))
     httpd, base = serve(cat)
-    imp = threading.Thread(target=import_duck, args=(log, "room", data), kwargs={"follow": True, "idle_s": 150, "say": lambda *_: None}, daemon=True)
+    imp = threading.Thread(target=import_duck, args=(log, "empty-floor", data), kwargs={"follow": True, "idle_s": 150, "say": lambda *_: None}, daemon=True)
     imp.start()
     write_ticks(log, 0, 10)
     wait_until(lambda: get(base, f"/api/v1/runs/{KEY}")[1].get("ticks") == 10 if get(base, f"/api/v1/runs/{KEY}")[0] == 200 else False, 15, what="the live run to have 10 ticks")
@@ -71,15 +71,15 @@ with tempfile.TemporaryDirectory() as tmp:
             frames_requests[lib] = []
             pg.on("request", lambda r, lib=lib: frames_requests[lib].append(r.url) if "/frames" in r.url else None)
             boot(pg, f"{base}/web/{lib}/index.html", timeout=30000)
-            pg.evaluate(f"window.miniview.load('room', '{KEY}')")
+            pg.evaluate(f"window.miniview.load('empty-floor', '{KEY}')")
             pg.wait_for_function("window.__ready === true", timeout=30000)
             pages[lib] = pg
         ticks = lambda pg: pg.evaluate(TICKS_RE)  # noqa: E731
         # the watch page (RFC-0013), opened on `latest` while the run runs: the scene's newest run, followed
         wp = b.new_page(viewport={"width": 1200, "height": 800})
-        boot(wp, f"{base}/watch/duck/room/latest", "window.miniview !== undefined && window.miniview.state().run !== null && window.__ready === true", 30000)
+        boot(wp, f"{base}/watch/duck/empty-floor/latest", "window.miniview !== undefined && window.miniview.state().run !== null && window.__ready === true", 30000)
         ws = wp.evaluate("window.miniview.state()")
-        check("/watch/duck/room/latest opens the live run in the watch view, following it", ws["run"] == KEY and ws["status"] == "live" and ws["follow"] is True
+        check("/watch/duck/empty-floor/latest opens the live run in the watch view, following it", ws["run"] == KEY and ws["status"] == "live" and ws["follow"] is True
               and ws["view"] == "watch" and wp.evaluate("!document.getElementById('tm-badge').disabled"), (ws["run"], ws["status"], ws["follow"], ws["view"]))
         check("both pages show the live run with its follow switch, following", all(
             pg.evaluate("!document.getElementById('tm-badge').disabled") and pg.evaluate("window.miniview.state().follow") for pg in pages.values()),

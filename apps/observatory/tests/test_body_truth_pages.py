@@ -35,7 +35,7 @@ arm = TMP / "robots" / "arm"
 (arm / "meshes" / "base.stl").write_bytes(bytes(80) + struct.pack("<I", len(_f)) + b"".join(
     struct.pack("<3f", 0, 0, 0) + b"".join(struct.pack("<3f", *_v[i]) for i in f) + struct.pack("<H", 0) for f in _f))
 
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+SCENE = {"id": "empty-floor", "name": "Empty floor", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 EPOCH = [0.5, -0.2, 0.3]
 ALERT_A, ALERT_B = 0.37, 0.52
 
@@ -82,9 +82,9 @@ with tempfile.TemporaryDirectory() as tmp:
     cat = catalog(data)
     cat.put_scene(SCENE)
     head = [(0.0, "epoch", {"map_to_world": EPOCH})]
-    make_run(data, "arm/room/truth2d", sorted([*head, *ticks(True), *PROBLEMS, END], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
-    make_run(data, "arm/room/notruth", sorted([*head, *ticks(False), END], key=lambda r: r[0]), started_at_ns=1_700_000_000 * 10**9)
-    make_run(data, "arm/room/gaps", sorted([*head, *gappy(), alert(2.4, "enter", ALERT_A, [1.4, 0.0]), alert(2.9, "exit", ALERT_A, [1.4, 0.0]), END],
+    make_run(data, "arm/empty-floor/truth2d", sorted([*head, *ticks(True), *PROBLEMS, END], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "arm/empty-floor/notruth", sorted([*head, *ticks(False), END], key=lambda r: r[0]), started_at_ns=1_700_000_000 * 10**9)
+    make_run(data, "arm/empty-floor/gaps", sorted([*head, *gappy(), alert(2.4, "enter", ALERT_A, [1.4, 0.0]), alert(2.9, "exit", ALERT_A, [1.4, 0.0]), END],
                                            key=lambda r: r[0]), started_at_ns=1_600_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.logs = []
         page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text and "GL Driver Message" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
-        boot(page, f"{base}/web/three/#scene=room&run=arm/room/{run}&view=3d", "window.miniview !== undefined", 30000)
+        boot(page, f"{base}/web/three/#scene=empty-floor&run=arm/empty-floor/{run}&view=3d", "window.miniview !== undefined", 30000)
         ready(page)
         page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
         page.evaluate("window.miniview.whenLoaded()")

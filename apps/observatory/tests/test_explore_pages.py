@@ -63,11 +63,11 @@ arm = TMP / "robots" / "arm"
 (arm / "meshes" / "upper.stl").write_bytes(box_stl(0.03, 0.03, 0.15))
 
 # a run of the arm: a pose per tick (the spatial views), its joint and three other signals at 10 Hz
-KEY = "arm/room/r1"
+KEY = "arm/empty-floor/r1"
 data = TMP / "data"
 SIGS = [{"name": "joint_shoulder", "kind": "number", "unit": "rad"}, {"name": "pitch_deg", "kind": "number", "unit": "deg"},
         {"name": "roll_deg", "kind": "number", "unit": "deg"}, {"name": "battery_v", "kind": "number", "unit": "V"}]
-rec = mcapio.Recorder(keys.run_dir(data, KEY), mcapio.new_run(KEY, {"name": "arm", "radius": 0.08, "height": 0.27}, "room", "exploration", T0_NS,
+rec = mcapio.Recorder(keys.run_dir(data, KEY), mcapio.new_run(KEY, {"name": "arm", "radius": 0.08, "height": 0.27}, "empty-floor", "exploration", T0_NS,
                                                               "writer", signals=SIGS))
 rec.add(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})
 shoulder = lambda t: round(0.6 * math.sin(t), 4)  # noqa: E731
@@ -87,7 +87,7 @@ rec.close()
 # a run that sees and maps (the Depth frame and Map kinds): six depth frames, each written just before the tick that uses it, which
 # carries what the navigator derived from it (the frames differ in what the cells and points can say, below); two world grids, a plan,
 # a cabinet and the operator's two areas. The first run above has none of these.
-D_KEY = "arm/room/d1"
+D_KEY = "arm/empty-floor/d1"
 GW, GH, RES, ORIGIN = 12, 8, 0.1, [-0.2, -0.3]
 KIND_AT = "fovb"
 AREAS = [{"id": "a1", "name": "Kitchen", "type": "kitchen", "polygon": [[0.2, -0.2], [0.9, -0.2], [0.9, 0.4], [0.2, 0.4]]},
@@ -379,7 +379,7 @@ def map_checks(page, tag, light=False):
 
 
 def empty_checks(page, tag):
-    call(page, f"window.miniview.load('room', '{KEY}')")
+    call(page, f"window.miniview.load('empty-floor', '{KEY}')")
     call(page, "window.miniview.exploreKind('depth')")
     s = page.evaluate("window.miniview.exploreState()")
     msg = page.evaluate("(() => { const m = document.querySelector('#xdepth [data-x=msg]'); return [m.hidden, m.textContent]; })()")
@@ -397,7 +397,7 @@ def empty_checks(page, tag):
 
 with sync_playwright() as p:
     cat = catalog(data)
-    cat.put_scene(scene("room"))
+    cat.put_scene(scene("empty-floor"))
     cat.scan()
     httpd, base = serve(cat, follow=False)
     b = launch(p)
@@ -407,7 +407,7 @@ with sync_playwright() as p:
         for lib in ("three",):
             ctx, page, logs = page_of(b, base)
             page.evaluate("localStorage.removeItem('miniview.left')")
-            call(page, f"window.miniview.load('room', '{KEY}')")
+            call(page, f"window.miniview.load('empty-floor', '{KEY}')")
             st = page.evaluate("window.miniview.state()")
             secs = {s["id"]: s for s in st["sections"]}
             check("the left panel's sections, in order: World, Body, Senses, Mind, Other values",
@@ -443,7 +443,7 @@ with sync_playwright() as p:
             # remembered in this browser: a reload keeps Body open and the angles hidden
             page.reload()
             page.wait_for_function("window.miniview !== undefined && window.__ready === true", timeout=30000)
-            call(page, f"window.miniview.load('room', '{KEY}')")
+            call(page, f"window.miniview.load('empty-floor', '{KEY}')")
             st2 = page.evaluate("window.miniview.state()")
             check("the viewer's choice is remembered: Body open, the angles hidden",
                   [s["id"] for s in st2["sections"] if s["open"]] == ["sec.body", "sec.mind"] and st2["angles"] is False,
@@ -582,12 +582,12 @@ with sync_playwright() as p:
                 call(page, "window.miniview.setView('top')")
 
             # the Depth frame and Map kinds on a run that sees and maps, the empty messages on the run that does not, then both on a phone in the light theme
-            call(page, f"window.miniview.load('room', '{D_KEY}')")
+            call(page, f"window.miniview.load('empty-floor', '{D_KEY}')")
             depth_checks(page, "dark")
             map_checks(page, "dark")
             empty_checks(page, "dark")
             ctx2, page2, logs2 = page_of(b, base, 390, 800, "light")
-            call(page2, f"window.miniview.load('room', '{D_KEY}')")
+            call(page2, f"window.miniview.load('empty-floor', '{D_KEY}')")
             check("the phone page is in the light theme (the viewport token is the light one)", token(page2, "--surface-1") == [246, 247, 249], token(page2, "--surface-1"))
             depth_checks(page2, "phone, light")
             map_checks(page2, "phone, light")

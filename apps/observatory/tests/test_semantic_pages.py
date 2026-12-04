@@ -18,7 +18,7 @@ from observatory.shots import launch
 check = Checks("SEMANTIC PAGES")
 SHOTS = Path("/tmp/claude-1000/semantic-pages") if os.environ.get("SEMANTIC_SHOTS", "1") != "0" else None
 EPOCH = [0.5, -0.2, 0.3]                      # map -> world: a shift and a turn, so a missing transform shows
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+SCENE = {"id": "empty-floor", "name": "Empty floor", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 FRIDGE = {"id": "fridge_1", "kind": "fridge", "x": 1.5, "y": 0.5, "n": 6, "confirmed": True, "landmark": 0.7, "permanence": "fixed",
           "confidence": 0.9, "parts": [[1.5, 0.5, 0.3, 0.25, 0.4, 0.0, 1.7], [1.8, 0.5, 0.1, 0.1, 0.0, 0.0, 0.3]]}
 CABINET = {"id": "cabinet_1", "kind": "cabinet", "x": 0.5, "y": -0.5, "n": 1, "confirmed": False, "landmark": 0.69, "permanence": "fixed",
@@ -63,8 +63,8 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/sem1", sorted(records() + [SITE], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
-    make_run(data, "duck/room/old1", [r for r in records() if r[1] not in ("objects", "sighting") and not (r[1] == "event" and r[2]["kind"] == "room")],
+    make_run(data, "duck/empty-floor/sem1", sorted(records() + [SITE], key=lambda r: r[0]), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/old1", [r for r in records() if r[1] not in ("objects", "sighting") and not (r[1] == "event" and r[2]["kind"] == "room")],
              started_at_ns=1_700_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     with sync_playwright() as p:
         b = launch(p)
-        page = open_page(b, f"{base}/web/three/#scene=room&run=duck/room/sem1&view=3d")
+        page = open_page(b, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/sem1&view=3d")
         check("the page opens with no errors", not page.logs, page.logs)
         streams = {s["id"]: s for s in page.evaluate("window.miniview.internals.shell().M.run.streams")}
         check("the run lists the semantic streams, counted, and they are on", streams["semantic.objects"]["count"] == 2 and streams["semantic.sighting"]["count"] == 2
@@ -163,14 +163,14 @@ with tempfile.TemporaryDirectory() as tmp:
         # ---- the page's state() has the semantic map as the API's /state does ---------------------------------------------------
         call(page, "window.miniview.setTime(2.05)")
         ps = page.evaluate("window.miniview.state().semantic")
-        api = get(base, "/api/v1/runs/duck/room/sem1/state?t=2.05")[1]["semantic"]
+        api = get(base, "/api/v1/runs/duck/empty-floor/sem1/state?t=2.05")[1]["semantic"]
         check("state().semantic at 2.05 s is the API's /state `semantic` for that time, value for value", ps == api and len(ps["objects"]) == 2 and ps["sighting"]["seen"][0]["kind"] == "fridge", (ps, api))
         call(page, "window.miniview.setTime(2.9)")
         ps = page.evaluate("window.miniview.state().semantic")
-        api = get(base, "/api/v1/runs/duck/room/sem1/state?t=2.9")[1]["semantic"]
+        api = get(base, "/api/v1/runs/duck/empty-floor/sem1/state?t=2.9")[1]["semantic"]
         check("... at 2.9 s too (the sighting that saw nothing, the room with its votes)", ps == api and ps["room"]["name"] == "kitchen" and ps["sighting"]["seen"] == [], (ps, api))
         st = page.evaluate("window.miniview.state()")
-        api_st = get(base, "/api/v1/runs/duck/room/sem1/state?t=2.9")[1]
+        api_st = get(base, "/api/v1/runs/duck/empty-floor/sem1/state?t=2.9")[1]
         check("state().last_event skips room events, as the API's does: the tight pivot, not `room kitchen`", st["last_event"]["kind"] == api_st["last_event"]["kind"] == "tight_pivot", (st["last_event"], api_st["last_event"]))
 
         # ---- a sighting is current for a second ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as tmp:
         shot(page, "eye")
 
         # ---- a run from before --------------------------------------------------------------------------------------------
-        old = open_page(b, f"{base}/web/three/#scene=room&run=duck/room/old1&view=eye")
+        old = open_page(b, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/old1&view=eye")
         call(old, "window.miniview.setTime(2.05)")
         oh = old.evaluate(hud)
         check("a run with no semantic map: no SEES, ROOM or OBJECTS in the Eye, nothing drawn, no errors",

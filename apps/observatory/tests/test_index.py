@@ -64,11 +64,11 @@ with tempfile.TemporaryDirectory() as tmp:
     cat.put_scene(scene())
 
     # ---- the index equals memory after a live run, epochs and events included ------------------------------------
-    rec = make_run(data, "duck/room/live1", HEAD + [(0.5, "event", {"kind": "cleared", "text": "cleared"})], close=False)
+    rec = make_run(data, "duck/empty-floor/live1", HEAD + [(0.5, "event", {"kind": "cleared", "text": "cleared"})], close=False)
     cat.scan()                                           # the run has an epoch and an event and no tick yet
     check("(setup) the live run is in memory and indexed with its epoch and its first event, before any tick",
-          cat.index.row("duck/room/live1")["events"] == 1 and json.loads(cat.index.row("duck/room/live1")["epochs"])
-          and "duck/room/live1" in cat.loaded)
+          cat.index.row("duck/empty-floor/live1")["events"] == 1 and json.loads(cat.index.row("duck/empty-floor/live1")["epochs"])
+          and "duck/empty-floor/live1" in cat.loaded)
     for i in range(6):
         rec.add(*tick(1.0 + i * 0.1, i * 0.03))
         if i == 2:
@@ -78,37 +78,37 @@ with tempfile.TemporaryDirectory() as tmp:
     rec.add(1.6, "epoch", {"map_to_world": [2.0, 0.0, 0.0]})
     cat.follow_once()
     check("a live run: the index equals memory (ticks, epochs, events, segments, streams, span)",
-          same_as_memory(cat, "duck/room/live1") and len(cat.index.event_rows("duck/room/live1")) == 2
-          and len(json.loads(cat.index.row("duck/room/live1")["epochs"])) == 2, cat.index.row("duck/room/live1"))
+          same_as_memory(cat, "duck/empty-floor/live1") and len(cat.index.event_rows("duck/empty-floor/live1")) == 2
+          and len(json.loads(cat.index.row("duck/empty-floor/live1")["epochs"])) == 2, cat.index.row("duck/empty-floor/live1"))
     rec.add(2.0, "end", {"verdict": "ended"})
     rec.close()
     cat.follow_once()
-    check("after the run ends: still equal, status ended", same_as_memory(cat, "duck/room/live1")
-          and cat.index.row("duck/room/live1")["status"] == "ended")
+    check("after the run ends: still equal, status ended", same_as_memory(cat, "duck/empty-floor/live1")
+          and cat.index.row("duck/empty-floor/live1")["status"] == "ended")
 
     # ---- the listing, the scenes page and questions across runs come from the index --------------------------------
-    make_run(data, "duck/room/older", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": "cliff_stop", "text": "cliff_stop a"}),
+    make_run(data, "duck/empty-floor/older", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": "cliff_stop", "text": "cliff_stop a"}),
                                               (2.0, "end", {"verdict": "ended"})], started_at_ns=T0_NS - 10**12)
-    make_run(data, "rover/room/other", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": "tight_pivot", "text": "pivot"}),
+    make_run(data, "rover/empty-floor/other", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": "tight_pivot", "text": "pivot"}),
                                                (2.0, "end", {"verdict": "ended"})], started_at_ns=T0_NS + 10**12)
     cat.scan()
     listing = cat.scenes_with_runs()["scenes"][0]["runs"]
     check("the scenes page lists runs newest first, by when they happened, with their key",
-          [r["key"] for r in listing] == ["rover/room/other", "duck/room/live1", "duck/room/older"], [r["key"] for r in listing])
+          [r["key"] for r in listing] == ["rover/empty-floor/other", "duck/empty-floor/live1", "duck/empty-floor/older"], [r["key"] for r in listing])
     check("the listing filters by robot, scene and status (from the index)",
-          [r["key"] for r in cat.list_runs(robot="duck")] == ["duck/room/live1", "duck/room/older"]
+          [r["key"] for r in cat.list_runs(robot="duck")] == ["duck/empty-floor/live1", "duck/empty-floor/older"]
           and [r["key"] for r in cat.list_runs(scene="nowhere")] == [] and len(cat.list_runs(status="ended")) == 3)
     loaded_before = set(cat.loaded)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         cli.cmd_events(argparse.Namespace(data=str(data), run=None, all=True, kinds="cliff_stop", json=False))
     check("`observatory events --all --kind cliff_stop` answers across runs from the index",
-          len(buf.getvalue().splitlines()) == 2 and "duck/room/older" in buf.getvalue() and "duck/room/live1" in buf.getvalue()
+          len(buf.getvalue().splitlines()) == 2 and "duck/empty-floor/older" in buf.getvalue() and "duck/empty-floor/live1" in buf.getvalue()
           and "tight_pivot" not in buf.getvalue(), buf.getvalue())
     jr = io.StringIO()
     with contextlib.redirect_stdout(jr):
         cli.cmd_events(argparse.Namespace(data=str(data), run=None, all=True, kinds="tight_pivot", json=True))
-    check("... and as JSON", json.loads(jr.getvalue())[0]["run"] == "rover/room/other")
+    check("... and as JSON", json.loads(jr.getvalue())[0]["run"] == "rover/empty-floor/other")
     check("the index is in WAL mode with a busy timeout, outside the data folder",
           cat.index.db.execute("pragma journal_mode").fetchone()[0] == "wal"
           and cat.index.db.execute("pragma busy_timeout").fetchone()[0] >= 1000 and not list(data.rglob("*.sqlite*")), cat.index.path)
@@ -124,31 +124,31 @@ with tempfile.TemporaryDirectory() as tmp:
     except SystemExit as e:
         msg = str(e)
     check("`observatory index` (the rebuild) refuses while a service holds the index, and leaves it as it was",
-          bool(msg) and "holds" in msg and cat.index.row("duck/room/older") is not None, msg)
+          bool(msg) and "holds" in msg and cat.index.row("duck/empty-floor/older") is not None, msg)
 
 # ---- states, and what a restart does with them ------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:
     data, idx = Path(tmp) / "data", Path(tmp) / "state" / "index.sqlite"
     cat = catalog(data, index=idx)
     cat.put_scene(scene())
-    make_run(data, "duck/room/done", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
-    junk = data / "runs/duck/room/junk"
+    make_run(data, "duck/empty-floor/done", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
+    junk = data / "runs/duck/empty-floor/junk"
     junk.mkdir(parents=True)
     (junk / "run.mcap").write_bytes(b"garbage")
-    alive = make_run(data, "duck/room/alive", HEAD + [tick(1.0, 0.0)], close=False)
-    grew = make_run(data, "duck/room/grew", HEAD + [tick(1.0, 0.0)], close=False)
-    kill_writer(grew, data / "runs/duck/room/grew")            # dead writer, but the file grew just now
-    crashed = make_run(data, "duck/room/crashed", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False)
-    kill_writer(crashed, data / "runs/duck/room/crashed", age_s=1000)
+    alive = make_run(data, "duck/empty-floor/alive", HEAD + [tick(1.0, 0.0)], close=False)
+    grew = make_run(data, "duck/empty-floor/grew", HEAD + [tick(1.0, 0.0)], close=False)
+    kill_writer(grew, data / "runs/duck/empty-floor/grew")            # dead writer, but the file grew just now
+    crashed = make_run(data, "duck/empty-floor/crashed", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False)
+    kill_writer(crashed, data / "runs/duck/empty-floor/crashed", age_s=1000)
     cat.scan()
     st = {r["key"]: r["status"] for r in cat.list_runs()}
     check("states: ended, broken; live = a writer's PID alive, or growth in the last 120 s; stopped = neither",
-          st == {"duck/room/done": "ended", "duck/room/junk": "broken", "duck/room/alive": "live", "duck/room/grew": "live",
-                 "duck/room/crashed": "stopped"}, st)
-    check("a stopped run is not kept in memory or followed; live ones are", "duck/room/crashed" not in cat.loaded
-          and "duck/room/alive" in cat.loaded and "duck/room/done" not in cat.loaded, list(cat.loaded))
+          st == {"duck/empty-floor/done": "ended", "duck/empty-floor/junk": "broken", "duck/empty-floor/alive": "live", "duck/empty-floor/grew": "live",
+                 "duck/empty-floor/crashed": "stopped"}, st)
+    check("a stopped run is not kept in memory or followed; live ones are", "duck/empty-floor/crashed" not in cat.loaded
+          and "duck/empty-floor/alive" in cat.loaded and "duck/empty-floor/done" not in cat.loaded, list(cat.loaded))
     check("a stopped run still opens when asked, as stopped, ticks intact",
-          cat.get("duck/room/crashed").data.run["ticks"] == 2 and cat.get("duck/room/crashed").data.run["status"] == "stopped")
+          cat.get("duck/empty-floor/crashed").data.run["ticks"] == 2 and cat.get("duck/empty-floor/crashed").data.run["status"] == "stopped")
     alive.close()
 
     # a restart: the index is read; only what changed is opened
@@ -165,31 +165,31 @@ with tempfile.TemporaryDirectory() as tmp:
         cat2 = catalog(data, index=idx)
         cat2.scan()
         check("a restart opens no run that is final and unchanged: crashed, ended and broken ones stay in the index",
-              "duck/room/crashed" not in opened and "duck/room/done" not in opened and "duck/room/junk" not in opened
-              and {r["key"]: r["status"] for r in cat2.list_runs()}["duck/room/crashed"] == "stopped", opened)
+              "duck/empty-floor/crashed" not in opened and "duck/empty-floor/done" not in opened and "duck/empty-floor/junk" not in opened
+              and {r["key"]: r["status"] for r in cat2.list_runs()}["duck/empty-floor/crashed"] == "stopped", opened)
         check("a restart opens the runs that were live, to summarize them (grew: live; alive: ended meanwhile)",
-              set(opened) == {"duck/room/grew"} or set(opened) == {"duck/room/grew", "duck/room/alive"}, opened)
+              set(opened) == {"duck/empty-floor/grew"} or set(opened) == {"duck/empty-floor/grew", "duck/empty-floor/alive"}, opened)
         st2 = {r["key"]: r["status"] for r in cat2.list_runs()}
         check("the scenes page after the restart comes from the index (no run opened for it)",
-              [r["key"] for r in cat2.scenes_with_runs()["scenes"][0]["runs"]] and st2["duck/room/alive"] == "ended", st2)
-        check("a restart keeps in memory only what is live", set(cat2.loaded) == {"duck/room/grew"}, list(cat2.loaded))
+              [r["key"] for r in cat2.scenes_with_runs()["scenes"][0]["runs"]] and st2["duck/empty-floor/alive"] == "ended", st2)
+        check("a restart keeps in memory only what is live", set(cat2.loaded) == {"duck/empty-floor/grew"}, list(cat2.loaded))
         n = len(opened)
         cat2.follow_once()
         cat2.scan()
-        check("the crashed run is neither reloaded nor followed by later rounds", "duck/room/crashed" not in opened[n:] and len(opened) == n)
+        check("the crashed run is neither reloaded nor followed by later rounds", "duck/empty-floor/crashed" not in opened[n:] and len(opened) == n)
         # its file changes (a repair compacts it): it is read again, as stopped
-        cli.cmd_repair(argparse.Namespace(data=str(data), run="duck/room/crashed"))
+        cli.cmd_repair(argparse.Namespace(data=str(data), run="duck/empty-floor/crashed"))
         cat2.scan()
-        r = {x["key"]: x for x in cat2.list_runs()}["duck/room/crashed"]
+        r = {x["key"]: x for x in cat2.list_runs()}["duck/empty-floor/crashed"]
         check("a stopped run whose file changed (repaired) is opened again; a repair is not a rewrite",
-              "duck/room/crashed" in opened[n:] and r["status"] == "stopped" and r["rewritten"] == 0, r)
+              "duck/empty-floor/crashed" in opened[n:] and r["status"] == "stopped" and r["rewritten"] == 0, r)
         # a changed ended run is summarized, not kept
-        make_run(Path(tmp) / "second", "duck/room/done", HEAD + [tick(5.0, 0.0), tick(5.1, 0.1), (6.0, "end", {"verdict": "ended"})])
-        os.replace(Path(tmp) / "second/runs/duck/room/done/run.mcap", data / "runs/duck/room/done/run.mcap")
+        make_run(Path(tmp) / "second", "duck/empty-floor/done", HEAD + [tick(5.0, 0.0), tick(5.1, 0.1), (6.0, "end", {"verdict": "ended"})])
+        os.replace(Path(tmp) / "second/runs/duck/empty-floor/done/run.mcap", data / "runs/duck/empty-floor/done/run.mcap")
         cat3 = catalog(data, index=idx)
         cat3.scan()
         check("a run whose file changed while the service was down is summarized from its new file, and not kept",
-              "duck/room/done" in opened and cat3.index.row("duck/room/done")["ticks"] == 2 and "duck/room/done" not in cat3.loaded)
+              "duck/empty-floor/done" in opened and cat3.index.row("duck/empty-floor/done")["ticks"] == 2 and "duck/empty-floor/done" not in cat3.loaded)
         os.environ["MINIVIEW_INDEX"] = str(idx)
         before = {r["key"]: (r["status"], r["events"]) for r in cat3.list_runs()}
         with contextlib.redirect_stdout(io.StringIO()):
@@ -222,11 +222,11 @@ with tempfile.TemporaryDirectory() as tmp:
     cat.get("duck/apartment/d")
     check("a run with an open stream is pinned: not evicted while pinned", "duck/apartment/b" in cat.loaded, list(cat.loaded))
     cat.get("duck/apartment/b").pins -= 1
-    live = make_run(data, "duck/room/livex", HEAD + [tick(1.0, 0.0)], close=False)
+    live = make_run(data, "duck/empty-floor/livex", HEAD + [tick(1.0, 0.0)], close=False)
     cat.scan()
     for n in "acd":
         cat.get(f"duck/apartment/{n}")
-    check("a live run is pinned: it stays however much else is loaded", "duck/room/livex" in cat.loaded, list(cat.loaded))
+    check("a live run is pinned: it stays however much else is loaded", "duck/empty-floor/livex" in cat.loaded, list(cat.loaded))
     live.close()
 
     # the estimate against what the interpreter really holds

@@ -77,8 +77,8 @@ SIGS = [{"name": "joint_shoulder", "kind": "number", "unit": "rad"}, {"name": "l
 
 data = TMP / "data"
 cat = catalog(data)
-cat.put_scene(scene("room"))
-make_run(data, "arm/room/r1", records, signals=SIGS)
+cat.put_scene(scene("empty-floor"))
+make_run(data, "arm/empty-floor/r1", records, signals=SIGS)
 cat.scan()
 httpd, base = serve(cat, follow=False)
 
@@ -135,7 +135,7 @@ def opened(pg, w=1440, h=900, pre=None):
         pg.evaluate(pre)
         pg.reload()
         pg.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg.wait_for_function("window.__ready === true")
     try:
         pg.wait_for_function("document.querySelectorAll('#lanesL .lane-s').length > 0", timeout=3000)
@@ -193,7 +193,7 @@ with sync_playwright() as p:
     check("a header says whether it is open (aria-expanded) and a click flips it back", pg.evaluate("document.querySelector('#lanesL .lane-s[data-fold=\"sec.senses\"]').getAttribute('aria-expanded')") == "true")
     pg.reload()
     pg.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg.wait_for_function("window.__ready === true && document.querySelectorAll('#lanesL .lane-s').length > 0")
     exp = pg.evaluate("Object.fromEntries([...document.querySelectorAll('#lanesL .lane-s')].map((h) => [h.dataset.fold, h.getAttribute('aria-expanded')]))")
     check("after a reload Senses is still open and Mind still folded", exp["sec.senses"] == "true" and exp["sec.mind"] == "false", exp)

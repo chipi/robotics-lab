@@ -48,6 +48,8 @@ function withCorners(sc) {
 }
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+// a recorder's run id (run-YYYYMMDD-HHMMSS) reads as its start, month-day hour:minute, so the top bar fits at 1440 px; the id stays in the tooltip
+const runLabel = (id) => { const m = /^run-\d{4}(\d{2})(\d{2})-(\d{2})(\d{2})\d{2}$/.exec(id); return m ? `${m[1]}-${m[2]} ${m[3]}:${m[4]}` : id; };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const f3 = (n) => (n == null ? null : +n.toFixed(4));
@@ -1277,7 +1279,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const r = M.runId ? M.run : null, sc = r && M.index?.scenes.find((s) => s.id === M.sceneId), live = r?.status === 'live';
     if (!r) TM.close();
     $('sceneName').textContent = sc ? sc.id : '—';
-    $('runName').textContent = r ? r.id : 'choose a run';
+    $('runName').textContent = r ? runLabel(r.id) : 'choose a run';
+    $('runBtn').title = r ? r.id : '';
     $('runVerdict').innerHTML = r ? runBadge(r) : '';
     if (app.classList.contains('scenes')) $('scenes-link').setAttribute('aria-current', 'page'); else $('scenes-link').removeAttribute('aria-current');
     $('layoutSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === M.view));
@@ -1877,7 +1880,7 @@ const TEMPLATE = `
     <a class="tlink" id="exploreLink" href="#" hidden title="Open this run, at this moment, in the explorer">Explorer</a>
     <span class="timemode" id="timemode" data-mode="replay" hidden role="group" aria-label="Time mode"><button type="button" class="tm-badge" id="tm-badge" aria-pressed="false"></button><span class="num behind" id="tm-behind" aria-live="polite"></span><button class="mini" id="tm-golive" hidden title="Follow the run's edge again">Return to live</button></span>
     <span class="chip" id="runinfo"></span>
-    <button class="pick-btn" id="exportBtn" disabled aria-haspopup="dialog">Export video</button>
+    <button class="pick-btn" id="exportBtn" disabled aria-haspopup="dialog">Export</button>
     <button class="icon-btn" id="helpBtn" title="Keyboard shortcuts (?)"><svg class="i" data-i="key"></svg></button>
     <span data-slot="theme"><button class="icon-btn" id="themeBtn" title="Theme"></button></span>
   </header>

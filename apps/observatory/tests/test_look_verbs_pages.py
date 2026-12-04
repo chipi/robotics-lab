@@ -44,12 +44,12 @@ MSG = "(() => { const m = document.getElementById('verbmsg'); return m && !m.hid
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     data = Path(tmp) / "data"
     cat = catalog(data)
-    cat.put_scene(scene("room"))
+    cat.put_scene(scene("empty-floor"))
     cat.put_scene(scene("hall"))
-    make_run(data, "duck/room/replay1", HEAD + inorder(ticks_between(0, 40) + marks) + [(5.0, "end", {"verdict": "ended"})])
-    make_run(data, "duck/room/replay2", HEAD + ticks_between(0, 10) + [(2.5, "end", {"verdict": "ended"})])
+    make_run(data, "duck/empty-floor/replay1", HEAD + inorder(ticks_between(0, 40) + marks) + [(5.0, "end", {"verdict": "ended"})])
+    make_run(data, "duck/empty-floor/replay2", HEAD + ticks_between(0, 10) + [(2.5, "end", {"verdict": "ended"})])
     make_run(data, "duck/hall/h1", HEAD + ticks_between(0, 10) + [(2.5, "end", {"verdict": "ended"})])
-    rec = make_run(data, "duck/room/live1", HEAD + inorder(ticks_between(0, 20) + marks[:2]), close=False)
+    rec = make_run(data, "duck/empty-floor/live1", HEAD + inorder(ticks_between(0, 20) + marks[:2]), close=False)
     httpd, base = serve(cat)
     b = launch(p)
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark", permissions=["clipboard-read", "clipboard-write"])
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     def ready():
         pg.wait_for_function("window.__ready === true")
 
-    def load(key, scene_id="room"):
+    def load(key, scene_id="empty-floor"):
         pg.evaluate(f"window.miniview.load('{scene_id}', '{key}')")
         ready()
 
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             pg.keyboard.press("Escape")
 
     boot(pg, base + "/web/three/")
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
 
     # ---- the opener, and loading only on first use
     check("no palette module or stylesheet is requested by the first paint", not any("/palette/" in u or "verbs.js" in u for u in reqs), [u for u in reqs if "palette" in u or "verbs" in u])
@@ -104,12 +104,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.wait_for_function(OPEN)
     check("Ctrl+K from the page opens it, with the focus in its input", pg.evaluate("document.activeElement.classList.contains('pal-input')"))
     check("the module and its stylesheet were requested then", any("verbs.js" in u for u in reqs) and any("palette.css" in u for u in reqs))
-    check("with no run open the list offers scenes and no time, camera or link verbs", "scene.open.room" in ids() and not any(i.startswith(("time.", "cam.", "link.")) for i in ids()), ids())
+    check("with no run open the list offers scenes and no time, camera or link verbs", "scene.open.empty-floor" in ids() and not any(i.startswith(("time.", "cam.", "link.")) for i in ids()), ids())
     check("every verb is plain: none is dangerous, none is a STOP or acts on a robot",
           pg.evaluate("[...document.querySelectorAll('.pal-row')].every((r) => r.dataset.danger === 'none' && !/stop|take|drive|goal|halt/i.test(r.textContent))"), ids())
     pg.keyboard.press("Escape")
     check("Esc closes it", not pg.evaluate(OPEN))
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
     pg.click("#paletteBtn")
     pg.wait_for_function(OPEN)
     check("the button opens it too", True)
@@ -128,11 +128,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.keyboard.type("hall")
     check("typing finds a scene by name and its run", "scene.open.hall" in ids() and "run.open.duck/hall/h1" in ids(), ids())
     pg.keyboard.press("Escape")
-    run_verb("run.open.duck/room/replay1")
-    check("Open run loads that run", pg.evaluate("window.miniview.state().run") == "duck/room/replay1", pg.evaluate("window.miniview.state().run"))
+    run_verb("run.open.duck/empty-floor/replay1")
+    check("Open run loads that run", pg.evaluate("window.miniview.state().run") == "duck/empty-floor/replay1", pg.evaluate("window.miniview.state().run"))
     run_verb("scene.open.hall")
     check("Open scene loads the scene's run", pg.evaluate("window.miniview.state().scene") == "hall", pg.evaluate("window.miniview.state().scene"))
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
 
     # ---- views and frame
     open_pal()
@@ -229,7 +229,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check("Seek to the start", abs(pg.evaluate("window.miniview.state().t") - pg.evaluate("window.miniview.state().t_range[0]")) < 1e-6)
 
     # ---- return to live
-    load("duck/room/live1")
+    load("duck/empty-floor/live1")
     pg.evaluate("window.miniview.setTime(1.2)")
     open_pal()
     check("on a live run left behind, 'return to live' is a verb", "time.live" in ids(), ids())
@@ -240,7 +240,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     open_pal()
     check("at the live edge it is no longer offered", "time.live" not in ids(), ids())
     pg.keyboard.press("Escape")
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
 
     # ---- panels and layouts
     open_pal()
@@ -321,7 +321,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.evaluate("window.miniview.setTime(2.0)")
     run_verb("link.copy")
     clip = pg.evaluate("navigator.clipboard.readText()")
-    check("Copy link puts the evidence link for this moment on the clipboard", clip == pg.evaluate("window.miniview.momentLink()") and "run=duck%2Froom%2Freplay1" in clip and "t=2" in clip, clip)
+    check("Copy link puts the evidence link for this moment on the clipboard", clip == pg.evaluate("window.miniview.momentLink()") and "run=duck%2Fempty-floor%2Freplay1" in clip and "t=2" in clip, clip)
     check("... and says it was copied", "copied" in (pg.evaluate(MSG) or {}).get("text", "").lower(), pg.evaluate(MSG))
     pg.evaluate("(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); })()")
     run_verb("link.copy")
@@ -337,7 +337,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check("Copy link with no run open is an alert that says so", m and m["role"] == "alert" and "no run open" in m["text"], m)
     run_verb("nav.scenes")
     check("Go to all scenes and runs closes the run and shows the list", pg.evaluate("window.miniview.internals.M.runId") is None and pg.evaluate("document.getElementById('app').classList.contains('scenes')"))
-    load("duck/room/replay1")
+    load("duck/empty-floor/replay1")
 
     # ---- an error is shown, not only logged
     pg.evaluate("(() => { window.miniview.setView = () => { throw new Error('the view broke'); }; })()")
@@ -353,7 +353,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.emulate_media(color_scheme="light")
     pg.reload()
     pg.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg.evaluate("window.miniview.load('room', 'duck/room/replay1')")
+    pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/replay1')")
     ready()
     bx = pg.evaluate("(() => { const r = document.getElementById('paletteBtn').getBoundingClientRect(), l = document.getElementById('layBtn').getBoundingClientRect(); return [r.width, r.height, r.left, r.right, l.width, l.height]; })()")
     check("on a phone the button is on screen and the size of the header's other icon buttons", bx[2] >= 0 and bx[3] <= 390 and abs(bx[0] - bx[4]) < 1 and abs(bx[1] - bx[5]) < 1, bx)
@@ -375,7 +375,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.emulate_media(color_scheme="dark")
     pg.reload()
     pg.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg.evaluate("window.miniview.load('room', 'duck/room/replay1')")
+    pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/replay1')")
     ready()
     pg.evaluate("window.miniview.setView('3d')")
     ready()

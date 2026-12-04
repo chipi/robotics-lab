@@ -43,7 +43,7 @@ RECORDS = [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]}), tick(1.0, 0.0), fr
 
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp)
-    final = make_run(data, "duck/room/r1", RECORDS, signals=None)
+    final = make_run(data, "duck/empty-floor/r1", RECORDS, signals=None)
     run_dir = final.parent
 
     # ---- the file ----------------------------------------------------------------------------------------------
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("an event keeps its decision (rule, reason, values) in the viewer's reading too", ev["decision"] == DECISION, ev)
 
     # ---- a glance is a decision a page shows, even in a recording that wrote it as not notable (RFC-0013) ----------
-    rec = Recorder(keys.run_dir(data, "duck/room/g1"), run_record("duck/room/g1"))
+    rec = Recorder(keys.run_dir(data, "duck/empty-floor/g1"), run_record("duck/empty-floor/g1"))
     glance = {"rule": "glance", "reason": "a suspected drop near the way: looked at it with the head", "values": {"bearing_deg": -7, "time_s": 1.9}}
     rec.add(0.5, "event", {"kind": "glance", "text": "", "notable": False, "raw": {}, "decision": glance})
     rec.add(0.6, "event", {"kind": "plan_kept", "text": "", "notable": False, "raw": {}})
@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as tmp:
           [e["kind"] for e in kept] == ["glance"] and kept[0]["decision"] == glance, kept)
 
     # ---- the tick protocol: nothing between the first and the last message -------------------------------------
-    rec = Recorder(keys.run_dir(data, "duck/room/r2"), run_record("duck/room/r2"))
+    rec = Recorder(keys.run_dir(data, "duck/empty-floor/r2"), run_record("duck/empty-floor/r2"))
     rec.add(0.5, "depth_frame", frame(0.5)[2])
     msgs2 = wire.to_messages(0.6, "depth_frame", frame(0.6)[2], rec.base_ns)
     rec._write(msgs2[:2])                       # a writer that died after the status: no metadata message
@@ -137,27 +137,27 @@ with tempfile.TemporaryDirectory() as tmp:
           f1["t"] == 1.05 and f1["index"] == 0 and f1["n"] == 2 and query.sensor_at(run_d.raw, 0.0)["index"] == 0
           and query.sensor_at(run_d.raw, 9.0)["index"] == 1 and query.sensor_at([], 1.0) is None)
     data2 = Path(tmp) / "served"
-    make_run(data2, "duck/room/r1", RECORDS)
+    make_run(data2, "duck/empty-floor/r1", RECORDS)
     cat = catalog(data2)
     cat.put_scene(scene())
     httpd, base = serve(cat, follow=False)
     try:
-        code, body, _ = get(base, "/api/v1/runs/duck/room/r1/sensor?t=1.2")
+        code, body, _ = get(base, "/api/v1/runs/duck/empty-floor/r1/sensor?t=1.2")
         check("GET .../sensor?t= answers the frame at t with its pairing, the paired state and the pose (not the derived points)", code == 200 and body["t"] == 1.05
               and body["distance_mm"] == DISTANCES and body["pair_dt_ms"] == -6.5 and body["index"] == 0 and body["n"] == 2
               and body["state"] == STATE and body["pose"] == [1.0, 2.0, 0.5] and "derived" not in body, (code, str(body)[:200]))
-        code2, body2, _ = get(base, "/api/v1/runs/duck/room/r1/sensor")
+        code2, body2, _ = get(base, "/api/v1/runs/duck/empty-floor/r1/sensor")
         check("without t it is the last frame", code2 == 200 and body2["index"] == 1, code2)
-        code3, body3, _ = get(base, "/api/v1/runs/duck/room/r1/sensor?t=abc")
+        code3, body3, _ = get(base, "/api/v1/runs/duck/empty-floor/r1/sensor?t=abc")
         check("a t that is not a number is a 400", code3 == 400 and "error" in body3, code3)
-        make_run(data2, "duck/room/r3", [tick(1.0, 0.0)])
+        make_run(data2, "duck/empty-floor/r3", [tick(1.0, 0.0)])
         cat.scan()
-        code4, body4, _ = get(base, "/api/v1/runs/duck/room/r3/sensor?t=1")
+        code4, body4, _ = get(base, "/api/v1/runs/duck/empty-floor/r3/sensor?t=1")
         check("a run with no raw frames answers 404 and says so", code4 == 404 and "no raw depth frames" in body4["error"], (code4, body4))
-        _, pres, _ = get(base, "/api/v1/runs/duck/room/r1/presence")
+        _, pres, _ = get(base, "/api/v1/runs/duck/empty-floor/r1/presence")
         check("presence has the raw frames' spans", pres["streams"]["sensors.raw"]["spans"], pres["streams"].get("sensors.raw"))
-        _, ev_list, _ = get(base, "/api/v1/runs/duck/room/r1/events")
-        _, summ_, _ = get(base, "/api/v1/runs/duck/room/r1")
+        _, ev_list, _ = get(base, "/api/v1/runs/duck/empty-floor/r1/events")
+        _, summ_, _ = get(base, "/api/v1/runs/duck/empty-floor/r1")
         check("the run's events keep the decision", any(e.get("decision") == DECISION for e in summ_["events"]), summ_["events"])
     finally:
         httpd.shutdown()
@@ -166,13 +166,13 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {"PATH": "/usr/bin:/bin"}
     cli = [sys.executable, "-m", "observatory.cli", "--data", str(data2)]
     env["MINIVIEW_INDEX"] = str(Path(tmp) / "cli.sqlite")
-    out = subprocess.run(cli + ["sensor", "duck/room/r1", "--at", "1.2"], capture_output=True, text=True, env=env)
+    out = subprocess.run(cli + ["sensor", "duck/empty-floor/r1", "--at", "1.2"], capture_output=True, text=True, env=env)
     check("miniview sensor prints the frame as a grid, the invalid zones marked, and the pairing",
           out.returncode == 0 and "depth frame 1 of 2" in out.stdout and "-6.5 ms" in out.stdout
           and sum(line.count("*") for line in out.stdout.split("status:")[0].splitlines()[3:]) == 4, out.stdout + out.stderr)
-    js = subprocess.run(cli + ["sensor", "duck/room/r1", "--at", "1.2", "--json"], capture_output=True, text=True, env=env)
+    js = subprocess.run(cli + ["sensor", "duck/empty-floor/r1", "--at", "1.2", "--json"], capture_output=True, text=True, env=env)
     check("--json is the frame as the API gives it", js.returncode == 0 and json.loads(js.stdout)["distance_mm"] == DISTANCES, js.stderr)
-    none_ = subprocess.run(cli + ["sensor", "duck/room/r3", "--at", "1"], capture_output=True, text=True, env=env)
+    none_ = subprocess.run(cli + ["sensor", "duck/empty-floor/r3", "--at", "1"], capture_output=True, text=True, env=env)
     check("a run with no frames says so and fails", none_.returncode != 0 and "no raw depth frames" in none_.stderr, none_.stderr)
 
 check.done()

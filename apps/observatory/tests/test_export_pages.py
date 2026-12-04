@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         ctx, page, logs, posts = run_page(b, base, KEY)
         disabled, title = settle_button(page)
         check("no render service: Export video is disabled, its tooltip says no render service configured", disabled and "no render service configured" in title, (disabled, title))
-        check("... and the button is in the top bar, labelled Export video", page.evaluate("document.querySelector('header.top #exportBtn')?.innerText") == "Export video")
+        check("... and the button is in the top bar, labelled Export", page.evaluate("document.querySelector('header.top #exportBtn')?.innerText") == "Export")
         ctx.close()
 
         os.environ["MINIVIEW_RENDER"] = "http://127.0.0.1:1"

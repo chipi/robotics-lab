@@ -78,8 +78,8 @@ records.sort(key=lambda r: r[0])
 
 data = TMP / "data"
 cat = catalog(data)
-cat.put_scene(scene("room"))
-make_run(data, "arm/room/r1", records, signals=SIGS)
+cat.put_scene(scene("empty-floor"))
+make_run(data, "arm/empty-floor/r1", records, signals=SIGS)
 cat.scan()
 httpd, base = serve(cat, follow=False)
 
@@ -117,7 +117,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: logs.append(f"pageerror: {e}"))
     page.on("response", lambda r: logs.append(f"http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url else None)
     try:
-        boot(page, f"{base}/watch/arm/room/r1#t=1.0", timeout=30000)
+        boot(page, f"{base}/watch/arm/empty-floor/r1#t=1.0", timeout=30000)
         page.wait_for_function(f"{BODY}?.drawn === 3", timeout=20000)
 
         def at(t):

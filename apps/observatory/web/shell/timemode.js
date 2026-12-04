@@ -18,11 +18,11 @@ export function createTimeMode({ el, jumps, goLive, marks }) {
     jumps.hidden = !tm;
     if (!tm) { el.hidden = true; return; }
     const s = tm.state, live = s.mode === 'live';
-    el.hidden = false;
+    el.hidden = !s.canLive;      // a finished run has nothing to follow; the Run button says it ended, and the top bar needs the room at 1440 px
     el.dataset.mode = s.mode;
     const badge = $('#tm-badge');
     badge.innerHTML = live ? word('live', 'Live') : word('neutral', 'Replay');
-    // the badge is the Follow live switch: pressed is following the run's edge; a finished run has nothing to follow, so the badge only says Replay
+    // the badge is the Follow live switch: pressed is following the run's edge
     badge.disabled = !s.canLive;
     badge.setAttribute('aria-pressed', String(live));
     badge.title = !s.canLive ? 'A finished run is replayed' : live ? 'Live: following the run as it is written. Press to stop following' : 'Replay: press to follow the run live';

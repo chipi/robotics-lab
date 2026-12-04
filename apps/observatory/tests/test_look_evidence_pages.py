@@ -36,8 +36,8 @@ near = lambda a, b, e: all(abs(x - y) <= e for x, y in zip(a, b))  # noqa: E731
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     cat = catalog(Path(tmp) / "data")
-    cat.put_scene(scene("room"))
-    make_run(Path(tmp) / "data", "arm/room/r1", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})] + [tick(round(0.1 * k, 3), 0.02 * k) for k in range(30)])
+    cat.put_scene(scene("empty-floor"))
+    make_run(Path(tmp) / "data", "arm/empty-floor/r1", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})] + [tick(round(0.1 * k, 3), 0.02 * k) for k in range(30)])
     cat.scan()
     httpd, base = serve(cat, follow=False)
     b = launch(p)
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
 
         pose = lambda c: c["position"] + c["target"]  # noqa: E731
         pg = fresh()
-        L = "#scene=room&run=arm/room/r1&view=3d&t=2"
+        L = "#scene=empty-floor&run=arm/empty-floor/r1&view=3d&t=2"
         iso_c = open_link(pg, L, whole_scene=True)
         pg.evaluate(f"{A}.iso()")
         iso = pg.evaluate(f"{A}.camera()")
@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         u = urlparse(link)
         q = {k: v[0] for k, v in parse_qs(u.fragment).items()}
         check("momentLink(): the page's own URL, #scene, run, view=3d, the playhead's t and focus=robot, in that order",
-              u.path == "/web/three/" and u.netloc == base.split("//")[1] and u.fragment.startswith("scene=room&run=arm%2Froom%2Fr1&view=3d&t=2")
+              u.path == "/web/three/" and u.netloc == base.split("//")[1] and u.fragment.startswith("scene=empty-floor&run=arm%2Fempty-floor%2Fr1&view=3d&t=2")
               and q["focus"] == "robot" and abs(float(q["t"]) - pg.evaluate("window.miniview.state().t")) < 1e-3, link)
         check("momentLink({focus: false}) leaves focus out; an unknown focus is left out too",
               "focus" not in pg.evaluate("window.miniview.momentLink({focus: false})") and "focus" not in pg.evaluate("window.miniview.momentLink({focus: 'banana'})"))
@@ -125,17 +125,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         pg3 = fresh(390, 844, "light")
         # hash-only navigation on an open page: an evidence link pasted into the address bar (or clicked as a same-page link) is not a reload
         pg4 = fresh()
-        boot(pg4, f"{base}/web/three/#scene=room&run=arm/room/r1&view=top&t=1", reload=True)
+        boot(pg4, f"{base}/web/three/#scene=empty-floor&run=arm/empty-floor/r1&view=top&t=1", reload=True)
         pg4.wait_for_function("window.miniview.state().run !== null && Math.abs(window.miniview.state().t - 1) < 0.11")
         pg4.evaluate("window.__same = 1")
-        pg4.evaluate("location.hash = '#scene=room&run=arm/room/r1&view=3d&t=2&focus=robot'")
+        pg4.evaluate("location.hash = '#scene=empty-floor&run=arm/empty-floor/r1&view=3d&t=2&focus=robot'")
         pg4.wait_for_function("window.miniview.state().view === '3d' && Math.abs(window.miniview.state().t - 2) < 0.11")
         pg4.wait_for_function(f"{A}.camera().moving === false")
         c4 = pg4.evaluate(f"{A}.camera()")
         check("hash navigation: an evidence link assigned to location.hash on an open page opens at t=2 on the 3D view framed on the robot, paused, without a reload",
               pg4.evaluate("window.__same") == 1 and pg4.evaluate("window.miniview.config().play.on") is False
               and near(c4["target"][:2], c4["robot"][:2], 0.05) and c4["ndc"]["inside"], (c4["target"], c4["robot"]))
-        pg4.evaluate("location.hash = '#scene=room&run=arm/room/r1&view=3d&t=1.5'")
+        pg4.evaluate("location.hash = '#scene=empty-floor&run=arm/empty-floor/r1&view=3d&t=1.5'")
         pg4.wait_for_function("Math.abs(window.miniview.state().t - 1.5) < 0.11")
         check("hash navigation: a hash with only t changed seeks there, same view", pg4.evaluate("window.miniview.state().view") == "3d" and pg4.evaluate("window.__same") == 1)
         pg4.go_back()
@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         pg4.wait_for_function("window.miniview.state().view === 'top' && Math.abs(window.miniview.state().t - 1) < 0.11")
         check("hash navigation: back after two pushes returns to t=2, then to the first moment (t=1, the top view), no reload", pg4.evaluate("window.__same") == 1)
         pg4.evaluate("window.miniview.setTime(0.5)")
-        pg4.evaluate("location.hash = '#scene=room&run=arm/room/r1&view=top&t=2.5'")
+        pg4.evaluate("location.hash = '#scene=empty-floor&run=arm/empty-floor/r1&view=top&t=2.5'")
         pg4.wait_for_function("Math.abs(window.miniview.state().t - 2.5) < 0.11")
         pg4.go_back()
         pg4.wait_for_function("Math.abs(window.miniview.state().t - 0.5) < 0.11")

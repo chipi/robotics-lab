@@ -59,12 +59,12 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ["TMPKEEP"] = tmp
     data = Path(tmp) / "data"
     cat = catalog(data)
-    cat.put_scene(scene("room"))
-    make_run(data, "duck/room/long1", long_run())
-    make_run(data, "duck/room/odd1", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": ODD, "text": ODD + " with text after it"}), tick(2.0, 0.1)])
-    make_run(data, "duck/room/dup", HEAD + [tick(1.0, 0.0)])
-    make_run(data, "rover/room/dup", HEAD + [tick(1.0, 0.5)])
-    lives = {lib: make_run(data, f"duck/room/live_{lib}", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False) for lib in LIBS}
+    cat.put_scene(scene("empty-floor"))
+    make_run(data, "duck/empty-floor/long1", long_run())
+    make_run(data, "duck/empty-floor/odd1", HEAD + [tick(1.0, 0.0), (1.5, "event", {"kind": ODD, "text": ODD + " with text after it"}), tick(2.0, 0.1)])
+    make_run(data, "duck/empty-floor/dup", HEAD + [tick(1.0, 0.0)])
+    make_run(data, "rover/empty-floor/dup", HEAD + [tick(1.0, 0.5)])
+    lives = {lib: make_run(data, f"duck/empty-floor/live_{lib}", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False) for lib in LIBS}
     httpd, base = serve(cat)
 
     with sync_playwright() as p:
@@ -83,16 +83,16 @@ with tempfile.TemporaryDirectory() as tmp:
             s0 = S()
             check(L("on the scenes page, state() names no run"), s0["run"] is None and s0["status"] is None and s0["seq"] is None and "follow" in s0, s0)
             pg.evaluate(COUNT_JS)
-            res = pg.evaluate("window.miniview.load('room', 'duck/room/long1').then(() => 'ok').catch((e) => 'rejected: ' + e.message)")
-            check(L("load() opens a run by key"), res == "ok" and S()["run"] == "duck/room/long1", res)
-            bad = {"unknown scene": "window.miniview.load('nowhere', 'duck/room/long1')", "unknown run": "window.miniview.load('room', 'nope')",
-                   "unknown key": "window.miniview.load('room', 'duck/room/nope')", "ambiguous name": "window.miniview.load('room', 'dup')"}
+            res = pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/long1').then(() => 'ok').catch((e) => 'rejected: ' + e.message)")
+            check(L("load() opens a run by key"), res == "ok" and S()["run"] == "duck/empty-floor/long1", res)
+            bad = {"unknown scene": "window.miniview.load('nowhere', 'duck/empty-floor/long1')", "unknown run": "window.miniview.load('empty-floor', 'nope')",
+                   "unknown key": "window.miniview.load('empty-floor', 'duck/empty-floor/nope')", "ambiguous name": "window.miniview.load('empty-floor', 'dup')"}
             out = {k: pg.evaluate(f"{js}.then(() => 'resolved').catch((e) => 'rejected: ' + e.message)") for k, js in bad.items()}
             check(L("load() rejects an unknown scene, an unknown run, an unknown key, an ambiguous name (and says which)"),
-                  all(v.startswith("rejected: ") for v in out.values()) and "duck/room/dup" in out["ambiguous name"] and "rover/room/dup" in out["ambiguous name"], out)
-            check(L("a rejected load() leaves the open run as it was (it never opens another)"), S()["run"] == "duck/room/long1", S()["run"])
+                  all(v.startswith("rejected: ") for v in out.values()) and "duck/empty-floor/dup" in out["ambiguous name"] and "rover/empty-floor/dup" in out["ambiguous name"], out)
+            check(L("a rejected load() leaves the open run as it was (it never opens another)"), S()["run"] == "duck/empty-floor/long1", S()["run"])
             check(L("a name that only one run has opens that run, by key"),
-                  pg.evaluate("window.miniview.load('room', 'odd1').then(() => window.miniview.state().run)") == "duck/room/odd1")
+                  pg.evaluate("window.miniview.load('empty-floor', 'odd1').then(() => window.miniview.state().run)") == "duck/empty-floor/odd1")
 
             # ---- a true window around the playhead first, the rest in the background, inserts anywhere --------------------------
             pg.evaluate(COUNT_JS)
@@ -104,9 +104,9 @@ with tempfile.TemporaryDirectory() as tmp:
                     return route.continue_()
                 held.append(route)                                                         # the background windows wait for the test
 
-            pg.route("**/duck/room/long1/frames?*", gate)
+            pg.route("**/duck/empty-floor/long1/frames?*", gate)
             frames.clear()
-            pg.evaluate("window.miniview.load('room', 'duck/room/long1')")
+            pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/long1')")
             pg.wait_for_function("window.__ready === true", timeout=30000)
             st = S()
             first = st["loaded"]["ranges"]
@@ -169,10 +169,10 @@ with tempfile.TemporaryDirectory() as tmp:
             upto = pg.locator("#stage").screenshot()
             check(L("a 40 s window of the floor returns is not 'up to t': the returns before the window are not drawn, across the stretches it spans"), upto != rebuilt)
             pg.evaluate("window.miniview.setTimeMode('sensors.depth.floor', 'window', 40)")
-            pg.unroute("**/duck/room/long1/frames?*")
+            pg.unroute("**/duck/empty-floor/long1/frames?*")
 
             # ---- a seek beyond what is loaded waits for it ------------------------------------------------------------------
-            pg.evaluate("window.miniview.load('room', 'duck/room/long1')")
+            pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/long1')")
             pg.wait_for_function("window.__ready === true", timeout=30000)
             pg.evaluate("window.miniview.setTime(190.0)")
             pg.wait_for_function("window.__ready === true", timeout=30000)
@@ -180,7 +180,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check(L("a script seek past the loaded part resolves with the tick there, not the last loaded one"), s["tick"] == 1900 and abs(s["belief"][0] - 1.9) < 1e-6, (s["tick"], s["loaded"]))
 
             # ---- event kinds are text, never a pattern ---------------------------------------------------------------------
-            pg.evaluate("window.miniview.load('room', 'duck/room/odd1')")
+            pg.evaluate("window.miniview.load('empty-floor', 'duck/empty-floor/odd1')")
             pg.wait_for_function("window.__ready === true", timeout=30000)
             pg.evaluate("window.miniview.setTime(1.7)")
             pg.wait_for_function("window.__ready === true", timeout=30000)
@@ -189,7 +189,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check(L("an event kind with pattern characters shows its text, and no page error"), ODD in body and "with text after it" in body and not errors, (body[:200], errors))
 
             # ---- live: by record, with a seq gap that reconnects, an epoch that redraws ----------------------------------------
-            pg.evaluate(f"window.miniview.load('room', 'duck/room/live_{lib}')")
+            pg.evaluate(f"window.miniview.load('empty-floor', 'duck/empty-floor/live_{lib}')")
             pg.wait_for_function("window.__ready === true", timeout=30000)
             pg.evaluate(COUNT_JS)
             nframes = len([u for u in frames if f"live_{lib}" in u])

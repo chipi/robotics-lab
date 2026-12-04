@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
     made("duck/ch-syn/clear", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], **evaluated)
     made("duck/ch-syn/untruthed", HEAD + [tick(1.0, 0.0, truth=None), (1.5, "end", {"verdict": "reached"})], **evaluated)
     made("duck/ch-syn/unrecorded", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})])
-    made("duck/room/noscene", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], evaluator_scene={"id": "room", "path": "x", "checksum": "sha256:0"})
+    made("duck/empty-floor/noscene", HEAD + WALK + [(1.5, "end", {"verdict": "reached"})], evaluator_scene={"id": "empty-floor", "path": "x", "checksum": "sha256:0"})
     made("duck/ch-syn/ticks-later", HEAD + [(1.5, "end", {"verdict": "reached"})], **evaluated)
     by = Path(tmp) / "evaluated-by.json"
     own = json.loads((Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json").read_text())
@@ -122,9 +122,9 @@ with tempfile.TemporaryDirectory() as tmp:
     code, r4, _ = api("/runs/duck/ch-syn/unrecorded/clearance")
     check("must fail: a run that recorded no scene checksum is not matched to the file: not available, with the reason",
           code == 200 and r4["available"] is False and "not known to be the run's" in r4["why"], r4)
-    code, r5, _ = api("/runs/duck/room/noscene/clearance")
+    code, r5, _ = api("/runs/duck/empty-floor/noscene/clearance")
     check("must fail: a scene with no file in the data folder: not available, with the path it looked for",
-          code == 200 and r5["available"] is False and "no scene file" in r5["why"] and "room" in r5["why"], r5)
+          code == 200 and r5["available"] is False and "no scene file" in r5["why"] and "empty-floor" in r5["why"], r5)
     path.write_text(json.dumps({**scene, "boxes": []}))
     code, r6, _ = api("/runs/duck/ch-syn/alerted/clearance")
     check("must fail: a scene file changed since the run is not its layout: not available", code == 200 and r6["available"] is False
@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
     lay.write_text(json.dumps({"geoms": [{**WALL["geoms"][0], "name": "other_wall"}]}))
     os.environ["OBSERVATORY_LAYOUT"] = str(lay)
     try:
-        code, r8, _ = api("/runs/duck/room/noscene/clearance")
+        code, r8, _ = api("/runs/duck/empty-floor/noscene/clearance")
         check("OBSERVATORY_LAYOUT is the truth when set, as for `observatory clearance`: that run is available, with its layout named",
               code == 200 and r8["available"] is True and r8["obstacles"] == ["other_wall"] and r8["source"]["layout"] == [str(lay)], r8)
         os.environ["OBSERVATORY_LAYOUT"] = str(Path(tmp) / "missing.json")

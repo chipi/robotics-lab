@@ -41,8 +41,8 @@ records.append((3.1, "end", {"verdict": "recorded"}))
 
 data = TMP / "data"
 cat = catalog(data)
-cat.put_scene(scene("room"))
-make_run(data, "arm/room/r1", records, signals=SIGS)
+cat.put_scene(scene("empty-floor"))
+make_run(data, "arm/empty-floor/r1", records, signals=SIGS)
 cat.scan()
 httpd, base = serve(cat, follow=False)
 
@@ -61,7 +61,7 @@ def opened(pg, w=1440, h=900, pre=None):
         pg.evaluate(pre)
         pg.reload()
         pg.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg.wait_for_function("window.__ready === true")
 
 
@@ -252,7 +252,7 @@ with sync_playwright() as p:
     pg2.evaluate("localStorage.setItem('miniview.left', JSON.stringify({open: {'%s': true}, angles: false}))" % secs[0])
     pg2.reload()
     pg2.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg2.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg2.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg2.wait_for_function("window.__ready === true")
     st2 = pg2.evaluate("window.miniview.state()")
     check("miniview.left migrates once: its open section and its angle switch show in the shell", {s["id"]: s["open"] for s in st2["sections"]}[secs[0]] is True and st2["angles"] is False,
@@ -269,7 +269,7 @@ with sync_playwright() as p:
                     localStorage.setItem('rl.layout.current.observatory', 'old')""")
     pg3.reload()
     pg3.wait_for_function("window.miniview !== undefined && window.__ready === true")
-    pg3.evaluate("window.__ready = false; window.miniview.load('room', 'arm/room/r1')")
+    pg3.evaluate("window.__ready = false; window.miniview.load('empty-floor', 'arm/empty-floor/r1')")
     pg3.wait_for_function("window.__ready === true")
     check("a layout saved with the store's own defaults (inspector 320 px) is applied as saved", abs(box(pg3, "#insp")["w"] - 320) < 2, box(pg3, "#insp"))
     ctx3.close()

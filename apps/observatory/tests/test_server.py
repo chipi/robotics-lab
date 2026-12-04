@@ -73,14 +73,14 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(scene("apartment"))
-    cat.put_scene(scene("room"))
+    cat.put_scene(scene("empty-floor"))
     import_fixture(data)                                                 # explore9: a real run
     import_fixture(data, "explore9", robot="rover")                       # the same name under another robot
-    make_run(data, "duck/room/done1", HEAD + [tick(1.0, 0.0), tick(1.1, 0.03), (1.2, "plan", {"path": [[0, 0], [1, 0]]}),
+    make_run(data, "duck/empty-floor/done1", HEAD + [tick(1.0, 0.0), tick(1.1, 0.03), (1.2, "plan", {"path": [[0, 0], [1, 0]]}),
                                              tick(1.2, 0.06), (2.5, "event", {"kind": "trapped", "text": "trapped"}),
                                              (2.5, "end", {"verdict": "trapped"})])
-    make_run(data, "duck/room/empty1", [(0.0, "epoch", {"map_to_world": [1.0, 0.0, 0.0]}), (0.5, "event", {"kind": "cleared", "text": "cleared"})])
-    junk = data / "runs/duck/room/junk1"
+    make_run(data, "duck/empty-floor/empty1", [(0.0, "epoch", {"map_to_world": [1.0, 0.0, 0.0]}), (0.5, "event", {"kind": "cleared", "text": "cleared"})])
+    junk = data / "runs/duck/empty-floor/junk1"
     junk.mkdir(parents=True)
     (junk / "run.mcap").write_bytes(b"not an mcap")
     httpd, base = serve(cat)
@@ -94,8 +94,8 @@ with tempfile.TemporaryDirectory() as tmp:
     code, body, _ = api("/scenes")
     check("scenes with their runs, by key, newest first; the broken one is listed with its error",
           code == 200 and body["format"] == 2 and {r["key"] for s in body["scenes"] for r in s["runs"]} ==
-          {K, "rover/apartment/explore9", "duck/room/done1", "duck/room/empty1", "duck/room/junk1"}
-          and next(r for s in body["scenes"] for r in s["runs"] if r["key"] == "duck/room/junk1")["status"] == "broken", body["scenes"][0]["id"])
+          {K, "rover/apartment/explore9", "duck/empty-floor/done1", "duck/empty-floor/empty1", "duck/empty-floor/junk1"}
+          and next(r for s in body["scenes"] for r in s["runs"] if r["key"] == "duck/empty-floor/junk1")["status"] == "broken", body["scenes"][0]["id"])
     code, body, _ = api("/runs?robot=duck&scene=apartment&status=ended")
     check("the runs list filters by robot, scene and status", [r["key"] for r in body] == [K], body)
     check("the same run name under two robots is two runs, each with its own key and robot",
@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("events filtered by kind", code == 200 and ev and all(e["kind"] == "refused" for e in ev))
     code, pr, _ = api(f"/runs/{K}/presence")
     check("presence: spans and times", code == 200 and pr["streams"]["belief.pose"]["spans"] and pr["streams"]["plan.path"]["times"])
-    d1 = api("/runs/duck/room/done1")[1]
+    d1 = api("/runs/duck/empty-floor/done1")[1]
     check("a small run end to end: span over every record, verdict", d1["status"] == "ended" and d1["verdict"] == "trapped" and d1["t0"] == 1.0 and d1["t1"] == 2.5, d1["verdict"])
     page = urllib.request.urlopen(base + "/web/three/", timeout=10)
     check("the pages are served", page.status == 200 and b"<html" in page.read().lower())
@@ -147,10 +147,10 @@ with tempfile.TemporaryDirectory() as tmp:
     conn.request("POST", "/api/v1/runs", body=b"{}")
     resp = conn.getresponse()
     check("a method that is not GET or HEAD is a 405 JSON", resp.status == 405 and json.loads(resp.read())["error"])
-    check("a run with no ticks yet: state is a 409", api("/runs/duck/room/empty1/state")[0] == 409
-          and api("/runs/duck/room/empty1/presence")[0] == 409 and api("/runs/duck/room/empty1")[0] == 200)
-    check("a broken run: its summary says so, its data is a 409 with the reason", api("/runs/duck/room/junk1")[1]["status"] == "broken"
-          and api("/runs/duck/room/junk1/frames")[0] == 409 and "not an MCAP" in api("/runs/duck/room/junk1/frames")[1]["error"])
+    check("a run with no ticks yet: state is a 409", api("/runs/duck/empty-floor/empty1/state")[0] == 409
+          and api("/runs/duck/empty-floor/empty1/presence")[0] == 409 and api("/runs/duck/empty-floor/empty1")[0] == 200)
+    check("a broken run: its summary says so, its data is a 409 with the reason", api("/runs/duck/empty-floor/junk1")[1]["status"] == "broken"
+          and api("/runs/duck/empty-floor/junk1/frames")[0] == 409 and "not an MCAP" in api("/runs/duck/empty-floor/junk1/frames")[1]["error"])
     logbuf = io.StringIO()
     handler = logging.StreamHandler(logbuf)
     logging.getLogger("observatory").addHandler(handler)
@@ -205,16 +205,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("HEAD answers with the headers of the GET and no body", hr.status == 200 and int(hr.getheader("Content-Length")) > 0 and hr.read() == b"")
 
     # ---- a live run: by record, with resume, for two viewers ------------------------------------------------------------
-    rec = make_run(data, "duck/room/live1", HEAD + [tick(1.0, 0.0)], close=False)
-    wait_until(lambda: any(r["key"] == "duck/room/live1" for r in api("/runs")[1]), what="the live run to be listed")
-    lr = api("/runs/duck/room/live1")[1]
+    rec = make_run(data, "duck/empty-floor/live1", HEAD + [tick(1.0, 0.0)], close=False)
+    wait_until(lambda: any(r["key"] == "duck/empty-floor/live1" for r in api("/runs")[1]), what="the live run to be listed")
+    lr = api("/runs/duck/empty-floor/live1")[1]
     check("a run being written is listed as live", lr["status"] == "live" and lr["ticks"] == 1, lr["status"])
     h = http.client.HTTPConnection(base.split("//")[1], timeout=5)
-    h.request("HEAD", "/api/v1/runs/duck/room/live1/live")
+    h.request("HEAD", "/api/v1/runs/duck/empty-floor/live1/live")
     hr = h.getresponse()
     check("HEAD on a live stream returns its headers and ends (it does not stream)", hr.status == 200
           and hr.getheader("Content-Type") == "text/event-stream" and hr.read() == b"")
-    a, b = Stream(base, "duck/room/live1", since=lr["seq"]), Stream(base, "duck/room/live1", since=lr["seq"])
+    a, b = Stream(base, "duck/empty-floor/live1", since=lr["seq"]), Stream(base, "duck/empty-floor/live1", since=lr["seq"])
     t_write = time.monotonic()
     rec.add(*tick(1.1, 0.03))
     wait_until(lambda: all(any(k == "tick" for k, *_ in s.events) for s in (a, b)), 5, what="both viewers to get the tick")
@@ -227,14 +227,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("each record is an event named by its kind, its seq the id, in order", [k for k, *_ in ra] == ["tick", "event", "tick"]
           and [i for _, i, _ in ra] == list(range(lr["seq"] + 1, lr["seq"] + 4)) and ra[1][2]["kind"] == "cliff_stop" and ra == b.records(), ra[:2])
     first_seq = ra[0][1]
-    c = Stream(base, "duck/room/live1", last_id=first_seq)
+    c = Stream(base, "duck/empty-floor/live1", last_id=first_seq)
     wait_until(lambda: len(c.records()) >= 2, 5, what="the resume to replay")
     check("a resume by Last-Event-ID replays only what comes after that id", [i for _, i, _ in c.records()] == [first_seq + 1, first_seq + 2], c.records())
-    d = Stream(base, "duck/room/live1", since=0, last_id=first_seq + 1)
+    d = Stream(base, "duck/empty-floor/live1", since=0, last_id=first_seq + 1)
     wait_until(lambda: len(d.records()) >= 1, 5, what="the Last-Event-ID resume")
     check("Last-Event-ID wins over `since` (a reconnect keeps the id the client last saw)", [i for _, i, _ in d.records()] == [first_seq + 2], d.records())
     # a burst: no record waits for the 1 s timeout (the notify cannot be missed between looking and waiting)
-    burst = Stream(base, "duck/room/live1", since=cat.get("duck/room/live1").data.seq)
+    burst = Stream(base, "duck/empty-floor/live1", since=cat.get("duck/empty-floor/live1").data.seq)
     stamps = {}
     for i in range(40):
         rec.add(*tick(2.0 + i * 0.01, 0.1))
@@ -242,10 +242,10 @@ with tempfile.TemporaryDirectory() as tmp:
         wait_until(lambda: len([r for r in burst.records() if r[0] == "tick"]) > i, 3, every=0.001, what=f"burst record {i}")
     lat = [e[3] - stamps[i] for i, e in enumerate([e for e in burst.events if e[0] == "tick"])]
     check(f"40 records written one after another: each reaches the stream within three follower rounds ({MARGIN:.2f} s)", max(lat) < MARGIN, f"max {max(lat):.3f} s")
-    check("a stream pins its run in the cache while it is open", cat.get("duck/room/live1").pins >= 4 and not a.closed.is_set())
+    check("a stream pins its run in the cache while it is open", cat.get("duck/empty-floor/live1").pins >= 4 and not a.closed.is_set())
     # a heartbeat
     server.HEARTBEAT_S = 0.2
-    hb = Stream(base, "duck/room/live1", since=cat.get("duck/room/live1").data.seq)
+    hb = Stream(base, "duck/empty-floor/live1", since=cat.get("duck/empty-floor/live1").data.seq)
     wait_until(lambda: "heartbeat" in hb.kinds(), 5, what="a heartbeat")
     server.HEARTBEAT_S = 15.0
     check("a heartbeat keeps a quiet stream alive", "heartbeat" in hb.kinds())
@@ -254,29 +254,29 @@ with tempfile.TemporaryDirectory() as tmp:
     wait_until(lambda: a.closed.is_set() and b.closed.is_set(), 10, what="the streams to close")
     st_ = [e for e in a.events if e[0] == "status"][-1][2]
     check("the end arrives and the stream closes as ended", "end" in a.kinds() and st_["status"] == "ended" and st_.get("done"), st_)
-    wait_until(lambda: api("/runs/duck/room/live1")[1]["status"] == "ended", 5, what="ended status")
-    wait_until(lambda: cat.get("duck/room/live1").pins == 0, 5, what="the streams to release the run")
-    check("closed streams release the run", cat.get("duck/room/live1").pins == 0)
+    wait_until(lambda: api("/runs/duck/empty-floor/live1")[1]["status"] == "ended", 5, what="ended status")
+    wait_until(lambda: cat.get("duck/empty-floor/live1").pins == 0, 5, what="the streams to release the run")
+    check("closed streams release the run", cat.get("duck/empty-floor/live1").pins == 0)
 
     # ---- a viewer that connects after the end, from the middle ------------------------------------------------------------
-    late = Stream(base, "duck/room/live1", since=0)
+    late = Stream(base, "duck/empty-floor/live1", since=0)
     wait_until(late.closed.is_set, 10, what="a stream of a finished run to close")
     check("a finished run replays its records and closes", late.records()[0][1] == 1 and late.records()[-1][0] == "end")
 
     # ---- the scene file a run was evaluated in (phase 5 item 2) ------------------------------------------------------------
-    room_file = data / "scenes" / "room" / "scene.json"
-    rec_ = mcapio.Recorder(keys.run_dir(data, "duck/room/evaluated1"), {**run_record("duck/room/evaluated1"),
+    room_file = data / "scenes" / "empty-floor" / "scene.json"
+    rec_ = mcapio.Recorder(keys.run_dir(data, "duck/empty-floor/evaluated1"), {**run_record("duck/empty-floor/evaluated1"),
                                                                        "evaluator_scene": scenefile.describe(room_file)})
     for r_ in HEAD + [tick(1.0, 0.0), (1.5, "end", {"verdict": "reached"})]:
         rec_.add(*r_)
     rec_.close()
-    wait_until(lambda: any(r["key"] == "duck/room/evaluated1" for r in api("/runs")[1]), what="the evaluated run to be listed")
-    j = api("/runs/duck/room/evaluated1")[1]
+    wait_until(lambda: any(r["key"] == "duck/empty-floor/evaluated1" for r in api("/runs")[1]), what="the evaluated run to be listed")
+    j = api("/runs/duck/empty-floor/evaluated1")[1]
     check("a run keeps the scene file it was evaluated in", j.get("evaluator_scene") == scenefile.describe(room_file), j.get("evaluator_scene"))
     check("the scene file as it was: not changed", j.get("scene_changed") is False, j.get("scene_changed"))
-    cat.put_scene({**scene("room"), "hazards": [{"name": "pit", "kind": "drop", "x0": 0, "x1": 0.2, "y0": 0, "y1": 0.2, "depth": 0.3}]})
-    check("must fail: the scene file changed after the run: said", api("/runs/duck/room/evaluated1")[1].get("scene_changed") is True)
-    check("a run that recorded no scene: not known", api("/runs/duck/room/done1")[1].get("scene_changed") is None)
+    cat.put_scene({**scene("empty-floor"), "hazards": [{"name": "pit", "kind": "drop", "x0": 0, "x1": 0.2, "y0": 0, "y1": 0.2, "depth": 0.3}]})
+    check("must fail: the scene file changed after the run: said", api("/runs/duck/empty-floor/evaluated1")[1].get("scene_changed") is True)
+    check("a run that recorded no scene: not known", api("/runs/duck/empty-floor/done1")[1].get("scene_changed") is None)
     httpd.shutdown()
 
 check.done()

@@ -70,15 +70,15 @@ if want('A5'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a5", HEAD + [tick(1.0, 0.0)], close=False)
+        rec = make_run(data, "duck/empty-floor/a5", HEAD + [tick(1.0, 0.0)], close=False)
         cat.scan()
-        ld = cat.get("duck/room/a5")
+        ld = cat.get("duck/empty-floor/a5")
         rec.add(2.0, "end", {"verdict": "ended"})
         ld.poll()
         rec.close()
         ld.poll()
         cat.scan()
-        r = cat.get("duck/room/a5").data.run
+        r = cat.get("duck/empty-floor/a5").data.run
         check("A5: end, poll, close (compaction), poll, scan: rewritten is 0 and the run is whole", r["rewritten"] == 0 and r["ticks"] == 1 and r["status"] == "ended", r["rewritten"])
 
 # ---- A1: a stream across a rewritten file ------------------------------------------------------------------------------
@@ -86,24 +86,24 @@ if want('A1'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a1", HEAD + [tick(1.0 + i * 0.1, 0.01 * i) for i in range(5)], close=False)
+        rec = make_run(data, "duck/empty-floor/a1", HEAD + [tick(1.0 + i * 0.1, 0.01 * i) for i in range(5)], close=False)
         httpd, base = serve(cat, follow=False)
-        ld = cat.get("duck/room/a1")
-        st = Stream(base, "duck/room/a1", since=ld.data.seq)
+        ld = cat.get("duck/empty-floor/a1")
+        st = Stream(base, "duck/empty-floor/a1", since=ld.data.seq)
         wait_until(lambda: ld.pins >= 1, 5, what="the stream to open")
         other = Path(tmp) / "other"
-        rec_other = make_run(other, "duck/room/a1", HEAD + [tick(50.0 + i * 0.1, 0.5) for i in range(20)], close=False)
-        os.replace(other / "runs/duck/room/a1/run.live.mcap", data / "runs/duck/room/a1/run.live.mcap")
+        rec_other = make_run(other, "duck/empty-floor/a1", HEAD + [tick(50.0 + i * 0.1, 0.5) for i in range(20)], close=False)
+        os.replace(other / "runs/duck/empty-floor/a1/run.live.mcap", data / "runs/duck/empty-floor/a1/run.live.mcap")
         ld.poll()
         wait_until(lambda: "rewritten" in st.events() or st.done.is_set(), 6, what="a `rewritten` event")
         ticks_seen = [json.loads(line[6:])["t"] for line in st.lines if line.startswith("data: ") and '"belief"' in line]
         check("A1: a live stream across a rewrite (a longer file, another inode) sends `rewritten` and no tick of the new file", "rewritten" in st.events()
               and all(t < 40 for t in ticks_seen), (st.events(), ticks_seen[:3]))
-        code, summary, _ = get(base, "/api/v1/runs/duck/room/a1")
+        code, summary, _ = get(base, "/api/v1/runs/duck/empty-floor/a1")
         check("A1: the summary carries the generation the stream's status events carry", "generation" in summary and summary["generation"] >= 1, summary.get("generation"))
         # a reconnect: Last-Event-ID is what the browser keeps current, `since` is the first URL's: the id wins
         wait_until(lambda: summary["generation"] >= 1, 1, what="generation")
-        st2 = Stream(base, "duck/room/a1", since=0, headers={"Last-Event-ID": str(summary["seq"])})
+        st2 = Stream(base, "duck/empty-floor/a1", since=0, headers={"Last-Event-ID": str(summary["seq"])})
         wait_until(lambda: ld.pins >= 1, 5, what="the reconnected stream")
         rec_other.add(*tick(60.0, 0.6))
         ld.poll()
@@ -117,56 +117,56 @@ if want('A2'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a2", HEAD + [tick(1.0, 0.0)], close=False)
-        d = data / "runs/duck/room/a2"
+        rec = make_run(data, "duck/empty-floor/a2", HEAD + [tick(1.0, 0.0)], close=False)
+        d = data / "runs/duck/empty-floor/a2"
         rec._fh.close()
         lock = json.loads((d / "writer.lock").read_text())
         (d / "writer.lock").write_text(json.dumps(dict(lock, host="the-host", pid=4000000)))
         age(d / "run.live.mcap", 100000)
         cat.scan()
         st_ = {r["key"]: r["status"] for r in cat.list_runs()}
-        check("A2: a lock from another host is unknown, not alive: idle for a day, the run is stopped", st_ == {"duck/room/a2": "stopped"}, st_)
-        fresh = make_run(data, "duck/room/a2b", HEAD + [tick(1.0, 0.0)], close=False)
-        d2 = data / "runs/duck/room/a2b"
+        check("A2: a lock from another host is unknown, not alive: idle for a day, the run is stopped", st_ == {"duck/empty-floor/a2": "stopped"}, st_)
+        fresh = make_run(data, "duck/empty-floor/a2b", HEAD + [tick(1.0, 0.0)], close=False)
+        d2 = data / "runs/duck/empty-floor/a2b"
         (d2 / "writer.lock").write_text(json.dumps(dict(json.loads((d2 / "writer.lock").read_text()), host="the-host", pid=1)))
         cat.scan()
-        check("A2: ... and while that file grows (a foreign lock, fresh mtime) it is live", {r["key"]: r["status"] for r in cat.list_runs()}["duck/room/a2b"] == "live")
+        check("A2: ... and while that file grows (a foreign lock, fresh mtime) it is live", {r["key"]: r["status"] for r in cat.list_runs()}["duck/empty-floor/a2b"] == "live")
 
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a2r", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False)
-        d = data / "runs/duck/room/a2r"
+        rec = make_run(data, "duck/empty-floor/a2r", HEAD + [tick(1.0, 0.0), tick(1.1, 0.1)], close=False)
+        d = data / "runs/duck/empty-floor/a2r"
         lock = json.loads((d / "writer.lock").read_text())
         (d / "writer.lock").write_text(json.dumps(dict(lock, pid=dead_pid())))
         age(d / "run.live.mcap", 1000)
         cat.scan()
-        check("A2 (setup): a paused writer's run is stopped", {r["key"]: r["status"] for r in cat.list_runs()}["duck/room/a2r"] == "stopped")
+        check("A2 (setup): a paused writer's run is stopped", {r["key"]: r["status"] for r in cat.list_runs()}["duck/empty-floor/a2r"] == "stopped")
         rec.add(*tick(1.2, 0.2))                                     # it wakes up and writes
         cat.scan()
-        r = cat.get("duck/room/a2r").data.run
-        check("A2: a stopped live file that grows again resumes: live, the new tick in, rewritten 0", cat.status(cat.get("duck/room/a2r")) == "live"
+        r = cat.get("duck/empty-floor/a2r").data.run
+        check("A2: a stopped live file that grows again resumes: live, the new tick in, rewritten 0", cat.status(cat.get("duck/empty-floor/a2r")) == "live"
               and r["ticks"] == 3 and r["rewritten"] == 0 and r["status"] == "live", (r["status"], r["ticks"], r["rewritten"]))
         rec.add(2.0, "end", {"verdict": "ended"})
         cat.follow_once()
-        check("A2: ... and it follows on to its end", cat.status(cat.get("duck/room/a2r")) == "ended")
+        check("A2: ... and it follows on to its end", cat.status(cat.get("duck/empty-floor/a2r")) == "ended")
 
 # ---- A3: the same file cut and rewritten longer than the follower's offset ---------------------------------------------------
 if want('A3'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a3", HEAD + [tick(1.0 + i * 0.1, 0.01 * i) for i in range(5)], close=False)
-        ld = cat.get("duck/room/a3")
+        rec = make_run(data, "duck/empty-floor/a3", HEAD + [tick(1.0 + i * 0.1, 0.01 * i) for i in range(5)], close=False)
+        ld = cat.get("duck/empty-floor/a3")
         other = Path(tmp) / "other"
-        rec2 = make_run(other, "duck/room/a3", HEAD + [tick(50.0 + i * 0.1, 0.5) for i in range(20)], close=False)
-        live = data / "runs/duck/room/a3/run.live.mcap"
+        rec2 = make_run(other, "duck/empty-floor/a3", HEAD + [tick(50.0 + i * 0.1, 0.5) for i in range(20)], close=False)
+        live = data / "runs/duck/empty-floor/a3/run.live.mcap"
         with open(live, "r+b") as fh:
             fh.truncate(0)
-            fh.write((other / "runs/duck/room/a3/run.live.mcap").read_bytes())
+            fh.write((other / "runs/duck/empty-floor/a3/run.live.mcap").read_bytes())
         for i in range(3):
             rec2.add(*tick(60.0 + i, 0.6))
-            shutil.copyfile(other / "runs/duck/room/a3/run.live.mcap", live)
+            shutil.copyfile(other / "runs/duck/empty-floor/a3/run.live.mcap", live)
             ld.poll()
         r = ld.data.run
         check("A3: a file rewritten longer than the offset is read again from its start: all 23 ticks, rewritten counted, not broken",
@@ -177,7 +177,7 @@ if want('A4'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/a4", HEAD + [tick(1.0, 0.0)], close=False)
+        rec = make_run(data, "duck/empty-floor/a4", HEAD + [tick(1.0, 0.0)], close=False)
         real_open = cat._open
         scan_in, go = threading.Event(), threading.Event()
 
@@ -191,33 +191,33 @@ if want('A4'):
         th = threading.Thread(target=cat.scan, name="scan")
         th.start()
         scan_in.wait(5)
-        ld_get = cat.get("duck/room/a4")
+        ld_get = cat.get("duck/empty-floor/a4")
         go.set()
         th.join(5)
-        check("A4: the run a request got is the one the cache keeps (a stream on it sees new ticks)", cat.loaded.get("duck/room/a4") is ld_get)
+        check("A4: the run a request got is the one the cache keeps (a stream on it sees new ticks)", cat.loaded.get("duck/empty-floor/a4") is ld_get)
 
 # ---- B1: started_at_ns past SQLite's integers; an index failure is that run's ---------------------------------------------------
 if want('B1'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        make_run(data, "duck/room/big", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})], started_at_ns=2**63 + 5)
-        make_run(data, "duck/room/ok", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
+        make_run(data, "duck/empty-floor/big", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})], started_at_ns=2**63 + 5)
+        make_run(data, "duck/empty-floor/ok", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
         httpd, base = serve(cat, follow=False)
         listed = {r["key"]: r["status"] for r in cat.list_runs()}
-        code, body, _ = get(base, "/api/v1/runs/duck/room/big")
+        code, body, _ = get(base, "/api/v1/runs/duck/empty-floor/big")
         check("B1: started_at_ns of 2**63 or more is an invalid run record: the run is listed broken, its summary is a 200, never a 500",
-              listed.get("duck/room/big") == "broken" and code == 200 and body["status"] == "broken" and "started_at_ns" in body["error"], (listed, code))
+              listed.get("duck/empty-floor/big") == "broken" and code == 200 and body["status"] == "broken" and "started_at_ns" in body["error"], (listed, code))
         real_write = cat.index.write
 
         def failing_write(row, *a, **k):
-            if row["key"] == "duck/room/ok":
+            if row["key"] == "duck/empty-floor/ok":
                 raise RuntimeError("the index is full")
             return real_write(row, *a, **k)
 
         cat.index.write = failing_write
-        cat.loaded.pop("duck/room/ok", None)
-        code, body, _ = get(base, "/api/v1/runs/duck/room/ok")
+        cat.loaded.pop("duck/empty-floor/ok", None)
+        code, body, _ = get(base, "/api/v1/runs/duck/empty-floor/ok")
         cat.index.write = real_write
         check("B1: an index write that fails marks that run broken (with the reason) instead of a 500", code == 200 and body["status"] == "broken" and "index is full" in body["error"], (code, body.get("error")))
         httpd.shutdown()
@@ -227,7 +227,7 @@ if want('B2'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        rec = make_run(data, "duck/room/b2", HEAD + [tick(1.0, 0.0)], close=False)
+        rec = make_run(data, "duck/empty-floor/b2", HEAD + [tick(1.0, 0.0)], close=False)
         base_ns = rec.base_ns
         msgs = wire.to_messages(1.1, "tick", tick(1.1, 0.1)[2], base_ns)
         world = wire.to_messages(1.1, "world", {"grid": {"res": 0.1, "origin": [0, 0], "w": 2, "h": 2, "cells": "..##"}, "obstacles": [], "drops": []}, base_ns)
@@ -235,7 +235,7 @@ if want('B2'):
             rec._w.add_message(rec.channel(topic), ns, dat, pub)
         rec.flush()
         rec.add(*tick(1.2, 0.2))
-        ld = cat.get("duck/room/b2")
+        ld = cat.get("duck/empty-floor/b2")
         r = ld.data.run
         check("B2: a tick interrupted by another record is a reject with its reason, not a silent drop", r["rejects"] >= 1 and "interrupted" in (r["first_error"] or ""), (r["rejects"], r["first_error"]))
 
@@ -245,14 +245,14 @@ if want('C1'):
         data = Path(tmp) / "data"
         cat = catalog(data)
         big = [[0.001 * k, 0.0, 0.0, "o"] for k in range(3000)]
-        rec = make_run(data, "duck/room/c1", HEAD + [tick(1.0, 0.0)], close=False)
+        rec = make_run(data, "duck/empty-floor/c1", HEAD + [tick(1.0, 0.0)], close=False)
         httpd, base = serve(cat)
-        ld = cat.get("duck/room/c1")
+        ld = cat.get("duck/empty-floor/c1")
         server.STREAM_TIMEOUT_S = 0.5
         s = socket.socket()
         s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1024)
         s.connect(("127.0.0.1", httpd.server_address[1]))
-        s.sendall(b"GET /api/v1/runs/duck/room/c1/live?since=0 HTTP/1.1\r\nHost: x\r\n\r\n")           # and never reads
+        s.sendall(b"GET /api/v1/runs/duck/empty-floor/c1/live?since=0 HTTP/1.1\r\nHost: x\r\n\r\n")           # and never reads
         wait_until(lambda: ld.pins >= 1, 5, what="the stream to open")
         for i in range(400):
             rec.add(*tick(1.1 + i * 0.01, 0.1, depth=big))
@@ -267,8 +267,8 @@ if want('C3'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        make_run(data, "duck/room/c3", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
-        ld = cat.get("duck/room/c3")
+        make_run(data, "duck/empty-floor/c3", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
+        ld = cat.get("duck/empty-floor/c3")
         import runfile.store as store
 
         n, real = [0], store.streams
@@ -284,7 +284,7 @@ if want('C4'):
         data = Path(tmp) / "data"
         cat = catalog(data)
         for i in range(12):
-            make_run(data, f"duck/room/c4-{i}", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
+            make_run(data, f"duck/empty-floor/c4-{i}", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
         cat.scan()
         cat2 = catalog(data, index=cat.index.path)
         calls = [0]
@@ -298,7 +298,7 @@ if want('C5'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         big = [[0.001 * k, 0.5, 0.1, "o"] for k in range(5000)]
-        key = "duck/room/c5"
+        key = "duck/empty-floor/c5"
         rec = Recorder(keys.run_dir(data, key), run_record(key))
         for i in range(300):
             rec.add(*tick(1.0 + i * 0.1, 0.001 * i, depth=big))
@@ -323,13 +323,13 @@ if want('C6'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         cat = catalog(data)
-        make_run(data, "duck/room/c6", HEAD + [tick(1.0, 0.0)])
+        make_run(data, "duck/empty-floor/c6", HEAD + [tick(1.0, 0.0)])
         cat.scan()
         scans = [0]
         real_sp = cat.scan_paths
         cat.scan_paths = lambda: (scans.__setitem__(0, scans[0] + 1), real_sp())[1]
         for _ in range(30):
-            cat.get("duck/room/nope")
+            cat.get("duck/empty-floor/nope")
         check("C6: thirty requests for an unknown run rescan the folder at most twice", scans[0] <= 2, scans[0])
 
 # ---- D1, D3: static files and headers -----------------------------------------------------------------------------------------------------
@@ -380,7 +380,7 @@ if want('D4'):
 if want('G1', 'G4', 'G5'):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
-        key = "duck/room/g1"
+        key = "duck/empty-floor/g1"
         rec = Recorder(keys.run_dir(data, key), run_record(key))
         flushes = [0]
         real_flush = rec._fh.flush
@@ -420,7 +420,7 @@ if want('G1', 'G4', 'G5'):
               and got[1][1]["depth"] == [[1.0, 2.0, 3.0, "o"]], got[-1])
 
         asm = wire.Assembler()
-        run_msg = wire.to_messages(0.0, "run", run_record("duck/room/g5"), T0_NS)[0]
+        run_msg = wire.to_messages(0.0, "run", run_record("duck/empty-floor/g5"), T0_NS)[0]
         asm.feed(run_msg[0], run_msg[1], run_msg[3])
         bad = wire._pb("/tf", {"parent_frame_id": "map", "child_frame_id": "world", "translation": {"x": 0, "y": 0, "z": 0}, "rotation": {"x": 0, "y": 0, "z": 0, "w": 1}}, T0_NS)
         try:
@@ -446,27 +446,27 @@ if want("B3"):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         service = catalog(data)                       # the service: it holds the index
-        service.put_scene(scene("room"))
-        make_run(data, "duck/room/b3a", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
+        service.put_scene(scene("empty-floor"))
+        make_run(data, "duck/empty-floor/b3a", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])
         service.scan()
         service.index.hold()
-        make_run(data, "duck/room/b3b", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])        # not scanned by the service yet
+        make_run(data, "duck/empty-floor/b3b", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])        # not scanned by the service yet
         os.environ["MINIVIEW_INDEX"] = str(service.index.path)
-        before = service.index.db.execute("select count(*), max(rowid) from events").fetchone(), service.index.row("duck/room/b3a")
+        before = service.index.db.execute("select count(*), max(rowid) from events").fetchone(), service.index.row("duck/empty-floor/b3a")
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            cli.cmd_runs(argparse.Namespace(data=str(data), scene="room", json=False))
+            cli.cmd_runs(argparse.Namespace(data=str(data), scene="empty-floor", json=False))
             cli.cmd_scenes(argparse.Namespace(data=str(data), json=False))
             cli.cmd_events(argparse.Namespace(data=str(data), run=None, all=True, kinds=None, json=False))
-        after = service.index.db.execute("select count(*), max(rowid) from events").fetchone(), service.index.row("duck/room/b3a")
+        after = service.index.db.execute("select count(*), max(rowid) from events").fetchone(), service.index.row("duck/empty-floor/b3a")
         check("B3: while a service holds the index, `runs`, `scenes` and `events --all` answer from it, say so, and do not scan or write",
-              "duck/room/b3a" in out.getvalue() and "duck/room/b3b" not in out.getvalue() and "a service holds the index" in err.getvalue()
-              and before == after and service.index.row("duck/room/b3b") is None, (out.getvalue()[:120], err.getvalue()[:80]))
+              "duck/empty-floor/b3a" in out.getvalue() and "duck/empty-floor/b3b" not in out.getvalue() and "a service holds the index" in err.getvalue()
+              and before == after and service.index.row("duck/empty-floor/b3b") is None, (out.getvalue()[:120], err.getvalue()[:80]))
         out2 = io.StringIO()
         with contextlib.redirect_stdout(out2), contextlib.redirect_stderr(io.StringIO()):
             cli.cmd_state(argparse.Namespace(data=str(data), run="b3b", at=1.0, json=True))
         check("B3: `state` still loads a run the service has not indexed yet, without writing it to the index",
-              json.loads(out2.getvalue())["run"] == "b3b" and service.index.row("duck/room/b3b") is None)
+              json.loads(out2.getvalue())["run"] == "b3b" and service.index.row("duck/empty-floor/b3b") is None)
 
 # ---- G3: compaction anywhere, by the commands ------------------------------------------------------------------------------------
 if want("G3"):
@@ -477,8 +477,8 @@ if want("G3"):
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         os.environ["MINIVIEW_INDEX"] = str(Path(tmp) / "i.sqlite")
-        rec = make_run(data, "duck/room/g3", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})], close=False)
-        d = data / "runs/duck/room/g3"
+        rec = make_run(data, "duck/empty-floor/g3", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})], close=False)
+        d = data / "runs/duck/empty-floor/g3"
         rec._fh.close()
         (d / "writer.lock").write_text(json.dumps({"pid": dead_pid(), "host": "the-robot", "started_at_ns": 1}))
         refused_fresh = False
@@ -491,8 +491,8 @@ if want("G3"):
         cli.cmd_compact(argparse.Namespace(data=str(data), run="g3"))
         check("G3: ... and compacts a finished run on the workstation, whoever wrote it: run.mcap, no live file, no lock",
               sorted(p_.name for p_ in d.iterdir()) == ["run.mcap"] and [k for _, k, _ in Follower(d).poll()][-1] == "end")
-        rec2 = make_run(data, "duck/room/g3b", HEAD + [tick(1.0, 0.0)], close=False)
-        d2 = data / "runs/duck/room/g3b"
+        rec2 = make_run(data, "duck/empty-floor/g3b", HEAD + [tick(1.0, 0.0)], close=False)
+        d2 = data / "runs/duck/empty-floor/g3b"
         rec2._fh.close()
         (d2 / "writer.lock").write_text(json.dumps({"pid": dead_pid(), "host": "the-robot", "started_at_ns": 1}))
         age(d2 / "run.live.mcap", 1000)

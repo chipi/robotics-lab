@@ -73,9 +73,9 @@ def tick(t, x, **kw):
     return (t, "tick", p)
 
 
-def run_record(key="duck/room/r1", started_at_ns=T0_NS, **kw):
+def run_record(key="duck/empty-floor/r1", started_at_ns=T0_NS, kind="exploration", **kw):
     robot, scene, _ = keys.split_key(key)
-    return mcapio.new_run(key, {"name": robot, "radius": 0.08, "height": 0.27}, scene, "exploration", started_at_ns,
+    return mcapio.new_run(key, {"name": robot, "radius": 0.08, "height": 0.27}, scene, kind, started_at_ns,
                           "writer", **kw)
 
 
@@ -145,8 +145,8 @@ def open_lanes(page, missing=False, shut=False):
             page.evaluate(f"document.querySelector('{sel}').click()")
 
 
-def scene(room="room"):
-    return {"id": room, "name": "A room", "kind": "test", "bounds": [-1, 1, -1, 1], "boxes": [], "hazards": []}
+def scene(room="empty-floor"):
+    return {"id": room, "name": "Empty floor", "kind": "test", "bounds": [-1, 1, -1, 1], "boxes": [], "hazards": []}
 
 
 def serve(cat, follow=True):

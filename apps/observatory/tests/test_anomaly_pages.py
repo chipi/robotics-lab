@@ -15,7 +15,7 @@ from observatory.shots import launch
 
 check = Checks("ANOMALY PAGES")
 EPOCH = [0.5, -0.2, 0.3]                      # map -> world: a shift and a turn, so a pin drawn in the wrong frame shows
-SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
+SCENE = {"id": "empty-floor", "name": "Empty floor", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
 
 
 def compose(a, b):
@@ -65,8 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(SCENE)
-    make_run(data, "duck/room/anom1", records(), started_at_ns=1_800_000_000 * 10**9)
-    make_run(data, "duck/room/clean1", records(False), started_at_ns=1_700_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/anom1", records(), started_at_ns=1_800_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/clean1", records(False), started_at_ns=1_700_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with sync_playwright() as p:
         b = launch(p)
         for lib in ("three",):
-            page = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/anom1&view=top")
+            page = open_page(b, f"{base}/web/{lib}/#scene=empty-floor&run=duck/empty-floor/anom1&view=top")
             check(f"[{lib}] the page opens with no errors", not page.logs, page.logs)
             streams = {s["id"]: s for s in page.evaluate("window.miniview.internals.shell().M.run.streams")}
             check(f"[{lib}] the run lists the anomalies stream, counted, and it is on", streams["anomalies"]["count"] == 4
@@ -192,7 +192,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check(f"[{lib}] no page errors", not page.logs, page.logs)
 
             # ---- a run with no anomaly ------------------------------------------------------------------------------
-            clean = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/clean1&view=top")
+            clean = open_page(b, f"{base}/web/{lib}/#scene=empty-floor&run=duck/empty-floor/clean1&view=top")
             check(f"[{lib}] must fail: a run with no anomaly has no alarms lane (it and its label are hidden), no inspector record, and its layer is missing",
                   clean.evaluate("document.getElementById('alane').hidden && document.getElementById('alabel').hidden && document.getElementById('alane').children.length === 0")
                   and not clean.evaluate("document.querySelector('#inspBody .anomaly')")
@@ -200,24 +200,24 @@ with tempfile.TemporaryDirectory() as tmp:
 
             # ---- open at a moment (#t=) --------------------------------------------------------------------------
             for t_hash, want_t in (("2.2", 2.2), ("99", 3.9), ("-5", 1.0)):
-                at = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/anom1&view=top&t={t_hash}")
+                at = open_page(b, f"{base}/web/{lib}/#scene=empty-floor&run=duck/empty-floor/anom1&view=top&t={t_hash}")
                 got = at.evaluate("window.miniview.state().t")
                 check(f"[{lib}] must fail: a page opened at #t={t_hash} lands at {want_t} s (clamped to the run's span)", abs(got - want_t) < 0.06, got)
-            at = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/anom1&view=top&frame=map&t=2.2")
+            at = open_page(b, f"{base}/web/{lib}/#scene=empty-floor&run=duck/empty-floor/anom1&view=top&frame=map&t=2.2")
             check(f"[{lib}] #t= combines with the other hash keys (frame=map)", at.evaluate("window.miniview.state().frame") == "map" and abs(at.evaluate("window.miniview.state().t") - 2.2) < 0.06)
 
             # ---- phone width ---------------------------------------------------------------------------------------
-            ph = open_page(b, f"{base}/web/{lib}/#scene=room&run=duck/room/anom1&view=top", width=390, height=844)
+            ph = open_page(b, f"{base}/web/{lib}/#scene=empty-floor&run=duck/empty-floor/anom1&view=top", width=390, height=844)
             sw = ph.evaluate("[document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth]")
             box = ph.evaluate("(() => { const r = document.querySelector('#alane .mk.al').getBoundingClientRect(); return [r.left, r.right, r.width]; })()")
             check(f"[{lib}] must fail: at 390 px there is no sideways scroll and the alarms lane's marks are on the screen", max(sw[:2]) <= sw[2] and 0 <= box[0] and box[1] <= 390 and box[2] > 0, (sw, box))
             check(f"[{lib}] ... and no console error", not ph.logs, ph.logs)
 
         # ---- the watch page opened at a moment ------------------------------------------------------------------
-        w = open_page(b, f"{base}/watch/duck/room/anom1#t=2.2")
+        w = open_page(b, f"{base}/watch/duck/empty-floor/anom1#t=2.2")
         st = w.evaluate("window.miniview.state()")
         check("must fail: the watch page opened at #t=2.2 lands at 2.2 s and does not follow the live end", abs(st["t"] - 2.2) < 0.06 and st["follow"] is False, (st["t"], st["follow"]))
-        w0 = open_page(b, f"{base}/watch/duck/room/anom1")
+        w0 = open_page(b, f"{base}/watch/duck/empty-floor/anom1")
         check("the watch page with no t follows, as it did", w0.evaluate("window.miniview.state().follow") is True)
         check("the watch page shows the alarms lane too, and no console error", w.evaluate("document.querySelectorAll('#alane .mk.al').length") == 4 and not w.logs, w.logs)
         b.close()
