@@ -1,8 +1,8 @@
 # RFC-0035: The duck's odometry reads long because of its joints' play; correct it where it starts
 
 **Status:** Accepted in part (2026-12-06). A2 was tried first, as the operator asked, and could not
-be built (section 8); A1 is built as our patch to robotd and measured on straight walks (section 9).
-Step 5's navigation runs and the A/B have not run.
+be built (section 8); A1 is built as our patch to robotd (section 9) and A/B-tested on challenges 24
+and 28 (section 10): the odometry and mapd's pose are right, the grid now reads about 3 % long.
 **Date:** 2026-12-04
 **Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
 it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
@@ -208,3 +208,46 @@ Not covered by these:
 - K41: in navigation the odometry read about 3 % longer at 0.2 m/s than the straight-walk table
   (0.824 against 0.849); the patch does not address that.
 - The real duck: its table is not measured; its robotd runs without the section (no scale).
+
+## 10. The A/B, 2026-12-06: challenges 24 and 28
+
+On the operator's word: seeds 1 to 8 of challenges 24 and 28, three repeats, interleaved per scene,
+96 runs, none under the real-time floor, no touches. Before A1 is 54cb414 (robotd unscaled, the
+navigator scaling by 0.91); A1 is 9b45da1. Both ran the same patched robotd: 54cb414's simhost passes
+no table, so robotd's scale is empty, which is no scale (the crate's test of an empty table).
+`/work/microduck-nav-runs/r6/ab-a1`, `ab_a1.sh`; `scripts/stabilize/ab_summary.py`.
+
+| | Before A1 | A1 | Two-sided p (Fisher) |
+| --- | --- | --- | --- |
+| Passed | 19 of 48 (40 %) | 25 of 48 (52 %) | 0.31 |
+| Challenge 24 | 8 of 24 | 9 of 24 | |
+| Challenge 28 | 11 of 24 | 16 of 24 | 0.24 |
+| "No path on the map" | 12 | 6 | 0.19 |
+| ... on challenge 28 | 6 | 0 | 0.022 |
+| ... on challenge 24 | 6 | 6 | |
+| Truth / odometry, per run (`odom_vs_mapd.py`) | 0.881 (quartiles 0.873, 0.889; 32 runs) | 1.008 (1.000, 1.012; 44 runs) | |
+| Truth / mapd's pose at stops | 0.883 (0.872, 0.891) | 1.007 (0.995, 1.015) | |
+| The grid's best fit to the boxes (`map_scale.py`) | ×1.04 (1.03, 1.055; 44 runs) | ×0.97 (0.96, 0.975; 48 runs) | |
+| Wall cells' median distance to a face, as the navigator had them | 3.5 cm | 2.8 cm | |
+| Memory points on a wall cell, the grid as had (`map_agree.py`) | 0.32 | 0.40 | |
+| ... the grid's best stretch for the memory | ×1.04 | ×0.98 or less (the lowest tried) | |
+
+Per scene, A1 passed more in 6 scenes and fewer in 4 (sign test p 0.75); the 16 scenes' table is
+`ab_summary.py`'s output.
+
+What this shows:
+
+- **The odometry and mapd's pose are in true metres** with A1, in navigation (turns and both speeds
+  included), within 1 %.
+- **Challenge 28's "no path" refusals are gone** (6 to 0; challenge 28 is where section 3's 16
+  reproducible refusals were). Challenge 24's are not (6 and 6): not looked into yet.
+- **The pass rate rose, but not beyond chance** at 48 runs a side (p 0.31).
+- **The grid now reads about 3 % long** (best fit ×0.97, and the memory agrees best at ×0.98 or
+  below). Section 2's step 4 guessed the grid was short only because true-metre depth sat at
+  odometry-metre poses; with the poses right the grid should then be right, and it is not. A
+  candidate, not measured: mapd takes each zone's range as axial (`maploc` `range_is_axial`, its
+  default), the simulated sensor reports it radial (K34); taking a radial range as axial puts a
+  return 1/cos(off-axis) too far, a few % across an 8x8 field. Before A1 the 0.91 scale on the grid
+  hid it under a larger error the other way.
+
+Not covered: why challenge 24 still refuses; the 3 %'s cause; the real duck.
