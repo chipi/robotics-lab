@@ -149,7 +149,7 @@ OLD = {
                 "survey_step_deg": 90},                           # explore_run.SURVEY_STEP_RAD = math.pi / 2
     "localisation": {
         "grid_res_m": WAS_ROBOT_FILE["capabilities"]["map"]["resolution_m"],      # run.mapd_grid asks mapd for 0.05 (a literal there)
-        "odometry": {"scale": SIM_JSON["odom_scale"], "at_speed_mps": SIM_JSON["at_speed_mps"], "by_speed": SIM_JSON["by_speed"],
+        "odometry": {"scale": SIM_JSON["odom_scale"], "at_speed_mps": SIM_JSON["at_speed_mps"],     # by_speed: robotd's now (RFC-0035)
                      "straight_rad_s": SIM_JSON["straight_rad_s"]},
         "fix": {"jump_m": 0.3, "jump_rad": 0.35,                                       # run.FIX_JUMP_M; the literal in frames.on_fix
                 "record_m": 0.1, "loop_credit_s": 3.0,                                 # run.FIX_RECORD_M, LOOP_CREDIT_S
@@ -220,7 +220,7 @@ check("the world model library's duck limits are the profile's (until a second r
        SIM.error_budget.unique_m) == (DUCK_LIMITS.walk_over_m, DUCK_LIMITS.overhead_m, DUCK_LIMITS.stand_m, DUCK_LIMITS.assoc_m,
                                       DUCK_LIMITS.unique_m))
 check("the navigator reads the same numbers: its calibration loaders return the profile's",
-      run.load_scale("sim") == 0.91 and run.load_tof("sim") == {"pitch_offset_deg": 2.5, "range_kind": "radial"}
+      run.load_scale("sim") == 1.0 and run.load_tof("sim") == {"pitch_offset_deg": 2.5, "range_kind": "radial"}
       and run.load_pivot_vx("sim") == -0.06 and run.load_scale(None) == 1.0 and run.load_pivot_vx(None) == 0.0)
 check("the sensor's mount in the simulator: radial ranges", tof.mount.range_kind == run.load_tof("sim")["range_kind"] == "radial")
 check("the simulated camera is calibration/sim.json's", {k: v for k, v in SIM.sensors.camera.data.items() if k not in ("measured", "why")}
@@ -246,8 +246,9 @@ check("real: the pivot is not sent a creep, the depth sensor is mapd's 3 deg axi
       and REAL.sensors.tof8x8.mount.range_kind == "axial" and REAL.localisation.odometry.scale == 1.0)
 check("real: no simulated camera; neither variant holds a machine's addresses (phase 5 step 1)",
       REAL.get("sensors.camera") is None and REAL.get("adapter") is None and SIM.get("adapter") is None)
-check("sim: the creep, the 2.5 deg radial mount and the 0.91 scale",
-      SIM.locomotion.pivot.vx_mps == -0.06 and tof.mount.pitch_offset_deg == 2.5 and SIM.localisation.odometry.scale == 0.91)
+check("sim: the creep, the 2.5 deg radial mount, and no odometry scale (robotd scales it: RFC-0035)",
+      SIM.locomotion.pivot.vx_mps == -0.06 and tof.mount.pitch_offset_deg == 2.5 and SIM.localisation.odometry.scale == 1.0
+      and SIM.get("localisation.odometry.by_speed") is None)
 check("what the variants do not change is the same in both",
       REAL.footprint.data == SIM.footprint.data and REAL.locomotion.cruise_mps == SIM.locomotion.cruise_mps
       and REAL.error_budget.data == {k: v for k, v in SIM.error_budget.data.items() if k != "terms"})
@@ -350,21 +351,33 @@ try:
 except FormatError as exc:
     check("merge_variant refuses an unknown variant, naming the ones it has", "variants.lab" in str(exc) and "sim" in str(exc), str(exc))
 
-raw = copy.deepcopy(RAW)
+# The sim variant's own table went to robotd (RFC-0035); the checks of a table keep the one it had, as a real duck's would be.
+TABLE = {"0.2": 0.849, "0.3": 0.911, "0.4": 0.930}
+
+
+def with_table() -> dict:
+    raw = copy.deepcopy(RAW)
+    raw["variants"]["sim"]["localisation"]["odometry"].update(by_speed=dict(TABLE), scale=0.911, at_speed_mps=0.3)
+    return raw
+
+
+check("a table as the sim variant had one is accepted", refused(with_table()) is None, refused(with_table()))
+raw = with_table()
 raw["variants"]["sim"]["localisation"]["odometry"]["by_speed"]["fast"] = 0.95
 check("the odometry table's speeds are numbers", says(raw, "by_speed", "not a number"))
-raw = copy.deepcopy(RAW)
+raw = with_table()
 del raw["variants"]["sim"]["localisation"]["odometry"]["at_speed_mps"]
 check("a table needs the speed `scale` was measured at", says(raw, "at_speed_mps is required"))
-raw = copy.deepcopy(RAW)
+raw = with_table()
 raw["variants"]["sim"]["localisation"]["odometry"]["at_speed_mps"] = 0.25
 check("... which is one of the table's speeds", says(raw, "at_speed_mps 0.25 is not a speed of by_speed"))
-raw = copy.deepcopy(RAW)
+raw = with_table()
 raw["variants"]["sim"]["localisation"]["odometry"]["scale"] = 0.85
 check("... and `scale` is the table's value there (0.85 against 0.911 at 0.3 m/s)", says(raw, "scale 0.85 is not by_speed's 0.911"))
 
 check("Profile: an attribute that is not there is an AttributeError", not hasattr(SIM, "no_such_block"))
-check("Profile: a table of numbers stays a plain dict", SIM.localisation.odometry.by_speed == {"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+check("Profile: a table of numbers stays a plain dict",
+      Profile(merge_variant(with_table(), "sim"), "sim").localisation.odometry.by_speed == TABLE)
 
 # a store folder handed to the navigator (phase 5 step 1): each load reads the folder's current version then, with its number
 import shutil  # noqa: E402

@@ -1,7 +1,8 @@
 # RFC-0035: The duck's odometry reads long because of its joints' play; correct it where it starts
 
-**Status:** Proposed (2026-12-04). The operator, the same day: A2 first ("yes, try A2 first";
-section 6, question 1)
+**Status:** Accepted in part (2026-12-06). A2 was tried first, as the operator asked, and could not
+be built (section 8); A1 is built as our patch to robotd and measured on straight walks (section 9).
+Step 5's navigation runs and the A/B have not run.
 **Date:** 2026-12-04
 **Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
 it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
@@ -102,14 +103,16 @@ A2, tested before robotd is touched, with A1 as the fallback, and E in any case.
    near 1, the grid's best fit near ×1.00, memory on the walls well above 0.25. Then an A/B on
    challenges 24 and 28 against the current navigator, on the operator's word.
 6. **E**, as its own change in the navigator.
-7. **Upstream.** The issue for Pollen ([UPSTREAM-ODOMETRY-DRAFT.md](../wip/UPSTREAM-ODOMETRY-DRAFT.md))
-   rewritten from these measurements, posted only on the operator's word.
+7. **Upstream.** A draft for Pollen ([UPSTREAM-ODOMETRY-DRAFT.md](../wip/UPSTREAM-ODOMETRY-DRAFT.md)),
+   rewritten from these measurements. Nothing is sent: the operator approves it, with the rest of
+   what we have to tell Pollen.
 
 ## 6. Questions for the operator
 
 1. A2 first, with A1 as the fallback, or A1 now? **Answered 2026-12-04: A2 first.**
 2. The fix lives as our patch to robotd (as the body server's does), offered to Pollen, or only
-   upstream?
+   upstream? **Answered 2026-12-06: our patch to robotd, to make it work for us; for Pollen only a
+   draft, sent on the operator's explicit approval, with the rest of what we have to tell them.**
 3. Step 2's probe walk and step 5's A/B: simulator time, each on your word.
 
 ## 7. Not verified
@@ -156,5 +159,52 @@ second set:
   (the load from the gait, not a sign) was not tried.
 
 By section 5, step 1's rule, A2 goes no further: **A1 is next**, a per-robot odometry scale by
-speed in robotd, before mapd. Question 2 of section 6 (our patch to robotd, or only upstream) is
-open.
+speed in robotd, before mapd. Question 2 of section 6 was answered on 2026-12-06: our patch.
+
+## 9. A1 built, 2026-12-06: robotd scales its odometry by speed
+
+Our patch, `robots/duck/sim/patches/robotd-odometry-scale.patch`, applied by `scripts/host-setup`
+(step 4, marked in `odometry/src/lib.rs`) on Pollen's pinned microduck:
+
+- **The odometry crate** gets `ScaleBySpeed`: each update's step in X and Y is multiplied by the
+  table's scale at the forward speed commanded while it was walked (its size; linear between the
+  table's speeds, held beyond them); Z and the yaw pass through. An empty table is no scale.
+- **robotd** keeps the raw odometry and publishes the scaled position everywhere it published the
+  raw one: `robot.state`'s `odom` (what mapd reads), the laser's pose and the vet tally's facts.
+  The speed is the previous tick's command, the one the legs were walking to.
+- **`[odometry] scale_by_speed`**, a new section of robotd's settings, holds the table. duck-sim
+  appends a file the lab names (`DUCK_SIM_ROBOTD_EXTRA`) to every duck's settings; simhost names
+  `robots/duck/sim/robotd-sim.toml` and refuses to start a duck whose settings have no
+  `[odometry]` (an unpatched duck-sim would ignore the file and walk uncorrected, silently).
+- **The table**: 0.851 at 0.2 m/s and 0.908 at 0.3 (the means of section 3's walks), 0.930 at 0.4
+  (2026-11-14).
+- **The navigator's scale goes**: `odometry.scale` 1.0 and no `by_speed` in the sim variant of the
+  profile and in `calibration/sim.json`. The mapd plugin's scaling code stays, for a robot whose
+  robotd does not scale.
+
+Measured, the same probe walk as section 3 with the patched robotd, two 8 s walks at each speed
+(`odom_play_slip_report.py` on `/work/microduck-nav-runs/r6/odom-a1`):
+
+| Walk | Truth (m) | Truth / robotd | Truth / mapd | Truth / replay of the unpatched code |
+| --- | --- | --- | --- | --- |
+| 0.2 m/s, 1 | 0.764 | 1.000 | 1.000 | 0.851 |
+| 0.2 m/s, 2 | 0.748 | 0.996 | 0.996 | 0.847 |
+| 0.3 m/s, 1 | 1.046 | 1.010 | 1.010 | 0.915 |
+| 0.3 m/s, 2 | 1.049 | 0.999 | 0.999 | 0.905 |
+
+Tests: the crate's three tests of the scale (an empty table, the table read between and beyond its
+speeds, each step at its own speed with the height passing through), each killed by a mutant (no
+scale; the signed speed; the height scaled); simhost's check of the settings file and of the
+refusal; the duck's tests with the navigator's scale gone (`make test-duck`).
+
+Not covered by these:
+
+- Navigation. No challenge has run with the patch: not the trend over 504 runs (`odom_vs_mapd.py`),
+  not the grid's fit (`map_scale.py`), not the memory's agreement with the walls (`map_agree.py`),
+  not the 16 refusals. Step 5, on the operator's word.
+- Turns and arcs. The table is from straight walks; a step walked while turning is scaled by the
+  forward speed commanded with it.
+- Below 0.2 m/s and above 0.4: held at the ends, not measured.
+- K41: in navigation the odometry read about 3 % longer at 0.2 m/s than the straight-walk table
+  (0.824 against 0.849); the patch does not address that.
+- The real duck: its table is not measured; its robotd runs without the section (no scale).

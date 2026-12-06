@@ -1,0 +1,9 @@
+
+# robotics-lab (RFC-0035): appended to every simulated duck's robotd.toml by duck-sim (our patch,
+# patches/robotd-odometry-scale.patch: DUCK_SIM_ROBOTD_EXTRA, which simhost sets to this file).
+[odometry]
+# Truth over robotd's raw contact odometry on straight walks, by commanded forward speed. The joints'
+# play makes the legs' count long (RFC-0035). 0.2 and 0.3 m/s: 2026-12-04, sim/probes/odom_play_slip.py,
+# eight 8 s walks (0.845 to 0.853 at 0.2; 0.902 to 0.918 at 0.3), the means; 0.4 m/s: 2026-11-14,
+# sim/probes/odom_vs_truth.py. Not measured below 0.2 m/s or turning: held at 0.2's below it.
+scale_by_speed = [[0.2, 0.851], [0.3, 0.908], [0.4, 0.930]]

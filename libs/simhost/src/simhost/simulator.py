@@ -20,6 +20,10 @@ DEFAULT_SCENE = "apartment_backlash"
 SUDO_ASK = 'if sudo systemctl is-active --quiet "$name"'
 PATCH = "robots/duck/sim/patches/duck-sim-sudo-free-down.patch"
 PROC = Path("/proc")      # where a process's command line is read, when the host has it (a test points it elsewhere)
+# RFC-0035: robotd's settings the lab adds to every simulated duck (its measured odometry scale), appended by duck-sim (our patch,
+# patches/robotd-odometry-scale.patch). robotd scales the odometry before mapd builds from it, so the navigator no longer does.
+ROBOTD_EXTRA = Path(__file__).resolve().parents[4] / "robots" / "duck" / "sim" / "robotd-sim.toml"
+ODOMETRY_PATCH = "robots/duck/sim/patches/robotd-odometry-scale.patch"
 
 
 def duck_sim(host: Host) -> str:
@@ -33,7 +37,7 @@ def duck_sim(host: Host) -> str:
 def _env(host: Host, scene: str) -> dict:
     env = dict(os.environ)
     env.update(PATH=f"{host.cargo_bin}:{env.get('PATH', '')}", DUCK_SIM_RL=str(host.microduck_rl),
-               DUCK_SIM_VIEWER="0", DUCK_SIM_SCENE=scene)
+               DUCK_SIM_VIEWER="0", DUCK_SIM_SCENE=scene, DUCK_SIM_ROBOTD_EXTRA=str(ROBOTD_EXTRA))
     env.pop("DUCK_SIM_KEYFRAME", None)
     return env
 
@@ -88,6 +92,10 @@ def reset(host: Host, scene: str = DEFAULT_SCENE) -> None:
     st, robot, sockets = host.state, host.robot, host.sockets
     cfg = st / f"robotd-{robot}-map.toml"
     base = (st / f"robotd-{robot}.toml").read_text()
+    if "[odometry]" not in base:
+        # an unpatched duck-sim ignores DUCK_SIM_ROBOTD_EXTRA: robotd would count the stride 10 to 15 % long and nothing would
+        # correct it, silently
+        raise RuntimeError(f"robotd's settings have no [odometry] scale: apply {ODOMETRY_PATCH} (scripts/host-setup)")
     cfg.write_text(base + "\n[map]\nenabled = true\n")
     (st / f"{robot}-map.json").unlink(missing_ok=True)
     # A stopped mapd leaves its socket file behind; an old file must not pass for a listening mapd.

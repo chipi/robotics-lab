@@ -12,7 +12,8 @@ The steps:
   2. Pollen's microduck and microduck_rl, cloned at the commits in robots/duck/sim/pollen-pins.json (an existing checkout
      at another commit is not moved: that is the person's decision, said and stopped).
   3. mapd built (cargo build -p mapd; duck-sim builds its other daemons itself); the simulator's environment (uv sync).
-  4. our patch to duck-sim (robots/duck/sim/patches/duck-sim-sudo-free-down.patch), our patch to the body server (the simulator's
+  4. our patch to duck-sim (robots/duck/sim/patches/duck-sim-sudo-free-down.patch), our patch to robotd's odometry (its scale by
+     speed, robots/duck/sim/patches/robotd-odometry-scale.patch, RFC-0035), our patch to the body server (the simulator's
      touches, robots/duck/sim/patches/body-server-touches.patch: the evaluator's contact, ADR-0029) and our apartment scene in Pollen's tree.
   5. our environments (make duck-sync observatory-sync control-sync).
   6. the host file, ~/.config/robotics-lab/host.json (simhost init; an existing one is kept).
@@ -41,6 +42,8 @@ PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "duck-sim-sudo-free-down.
 # duck-sim up cannot build it on a Mac; ours uses CLOCK_MONOTONIC there and leaves Linux as it is
 MAC_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "configd-macos-clock.patch"
 MAC_PATCHED = "robotics-lab's patch, so duck-sim builds on a Mac"
+ODOMETRY_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "robotd-odometry-scale.patch"
+ODOMETRY_PATCHED = "robotics-lab's patch (its RFC-0035)"     # in odometry/src/lib.rs: robotd scales its odometry by speed
 TOUCH_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "body-server-touches.patch"
 TOUCH_PATCHED = "robotics-lab's patch, the touches op, v4"     # this repo's version (v2: the contact points, ADR-0033; v3: the probe op; v4: its targets, forces)
 TOUCH_ANY = "robotics-lab's patch, the touches op"             # any version: an older one is reverted before this one is applied
@@ -143,6 +146,11 @@ def main() -> int:
         say("4 ours", "duck-sim already patched, nothing to do")
     else:
         run("4 ours", [git, "-C", paths["microduck"], "apply", PATCH])
+    odometry = paths["microduck"] / "odometry" / "src" / "lib.rs"
+    if odometry.exists() and ODOMETRY_PATCHED in odometry.read_text():
+        say("4 ours", "robotd's odometry scale already patched, nothing to do")
+    else:
+        run("4 ours", [git, "-C", paths["microduck"], "apply", ODOMETRY_PATCH])
     if platform.system() == "Darwin":
         clock_file = paths["microduck"] / "configd" / "src" / "wifi_ssh.rs"
         if clock_file.exists() and MAC_PATCHED in clock_file.read_text():

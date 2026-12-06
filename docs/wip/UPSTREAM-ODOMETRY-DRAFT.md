@@ -1,65 +1,79 @@
-# Draft for Pollen: duck-sim odometry reads ~10 % long
+# Draft for Pollen: duck-sim odometry reads 10 to 15 % long, because of the joints' play
 
-**Status:** draft for the operator to read (2026-11-14). Not posted. Intended for
-`pollen-robotics/microduck` as an issue, after the operator's go.
+**Status:** draft for the operator to read (first written 2026-11-14, rewritten 2026-12-06 from
+[RFC-0035](../rfc/RFC-0035-odometry-play.md)). **Not sent.** It goes to `pollen-robotics/microduck`
+only on the operator's explicit approval, together with the rest of what we have to tell Pollen.
+Whether as an issue, a pull request with the patch, or a message is the operator's choice too.
 
 ---
 
-**Title:** duck-sim: robotd's odometry reads 7–15 % longer than the simulated trunk travels (backlash
-scene, set v10); `mapping-design.md` says ~0.3 %/m
+**Title:** duck-sim: robotd's contact odometry reads 10–15 % long on the backlash scene, because the
+joints' play is not in its kinematics (measured); `mapping-design.md` says ~0.3 %/m
 
 On `main` (094d4bb4), `scripts/duck-sim` on its default `backlash` scene with the pinned set v10,
-robotd's odometry (`robot.state.odom.position`) reports more distance than the body server's trunk
-actually travels, and more the slower the duck walks. `docs/design/mapping-design.md` §1 says the
-twin drifts about 0.3 % per metre, so either that figure is from a different set or scene, or something
-has changed.
+robotd's odometry (`robot.state.odom.position`) reports more distance than the simulated trunk
+travels, and more the slower the duck walks: truth / odometry 0.845 to 0.853 at 0.2 m/s, 0.902 to
+0.918 at 0.3 m/s, 0.930 at 0.4 m/s, straight walks. `docs/design/mapping-design.md` §1 says the twin
+drifts about 0.3 % per metre. mapd builds its pose and its map from this odometry, so both come out
+in the odometry's metres while the depth frames are in true metres.
 
-This isn't a request for a particular fix. It's a note that, with the set a robot gets today, the
-simulated duck's odometry is about 10 % long, which mapd then builds its map from.
+**What causes it, measured.** The contact odometry works the trunk out from the servos' angles
+(`Odometry::update`, the FK of `robot_walk.xml`). On the backlash scene each servo is followed by a
+passive hinge with ±1° of play, so the leg's links are not where the servos are. We replayed robotd's
+own `odometry` crate offline on logged walks, once on the servos' angles and once on the links'
+(servo + play, read from MuJoCo):
 
-**Measured.** Straight walks, 8 s each at the given `vx` (a `robot.move` every 100 ms, then an
-explicit zero and 2 s to settle), three per speed, `DUCK_SIM_VIEWER=0`, `realtime` at 1.00x.
-Odometry is `robot.state.odom.position` from `robot.subscribe` at 50 Hz (the latest state, read by a
-separate thread); truth is the body server's `read` → `trunk`. Straight-line distance start to end.
-
-| vx (m/s) | odometry (m, 3 runs) | truth (m, 3 runs) | truth / odometry |
+| vx (m/s) | robotd live | replay, servo angles | replay, servo + play |
 | --- | --- | --- | --- |
-| 0.2 | 2.66 (total of 3; truth ÷ ratio) | 2.26 (total of 3) | 0.849 |
-| 0.3 | 1.155, 1.170, 1.165 | 1.063, 1.059, 1.058 | 0.911 (0.905–0.920) |
-| 0.4 | 4.58 (total of 3; truth ÷ ratio) | 4.26 (total of 3) | 0.930 |
+| 0.2 | 0.845, 0.853 | 0.845, 0.853 | 0.985, 0.986 |
+| 0.3 | 0.906, 0.902 | 0.906, 0.902 | 1.003, 1.000 |
 
-The same ratio, 0.909, came out of about 41 m of mixed walking and turning in the apartment scene
-(with the backlash robot) over three navigation runs.
+(truth / odometry, per 8 s walk; truth is the trunk's travel in MuJoCo.) The servo replay equals
+robotd's live odometry, so the replay is robotd's code; with the play the error drops to 1.5 % or
+less, which bounds foot slip and everything else. The play over-reads because it switches sides
+within each step: when a joint's load reverses, the link moves through its play while the servo
+does not, and the FK counts that as stride.
 
-**Setup.**
+**What we tried in robotd's place.** A model of the play (each link taken at its limit on the side
+it sits) reads within 1 % when the side is known. We found no signal robotd has that says the side:
+the servo's position error and its signed force agree with it in 54 % of samples, the leg's
+stance/swing phase in 68 to 70 %, and none of them moved the replay closer than 1 %. A fixed offset
+per joint changes nothing. On a real servo the current's sign may carry the side; in the simulator's
+servo model it does not.
 
-- x86_64 Linux workstation, no GPU in use for the sim.
-- microduck `094d4bb4` and microduck_rl `develop` `0daab160`, set v10 from `scripts/duck-sim`'s
-  seeding.
+**What we do now, on our side.** A per-robot table in robotd's settings, `[odometry]
+scale_by_speed`, scales each odometry step by the table's value at the forward speed commanded
+while it was walked, before the state is published, so mapd builds in true metres. With it, on the
+same straight walks: truth / robotd and truth / mapd 0.996 to 1.010. The table is a fitted number
+per robot, not a model of the cause; a real duck would need its own. The patch is about 130 lines
+(the `odometry` crate, `robotd-params`, `robotd`'s main loop, and a hook in `duck-sim` that appends
+a settings file); we can share it if it is useful.
 
-**Not checked.** I haven't measured a real duck. One guess, not tested: the contact odometry works the
-feet out from joint angles, and the backlash robot has ±1° of play in each joint, so a servo can turn
-without the foot following — which would make the legs count more stride than happens, and more at
-low speed where the play is a larger share of each step. If that is it, a robot (whose servos also
-have play) might share it. A per-robot odometry scale in `robotd.toml` would let mapd and autod use
-corrected distances; we are correcting it on our side for now.
+**Not checked.** A real duck (its play is not measured; ±1° is the scene's figure). Turns (the walks
+are straight). Whether the 0.3 %/m in `mapping-design.md` was measured on another set or scene.
 
 **Possibly useful.** `simulation.md` §11 or `mapping-design.md` §1 could say which set and scene the
-0.3 %/m was measured on (as #597 found for the walking numbers).
+0.3 %/m was measured on.
 
-The measurement script: `duck/sim/probes/odom_vs_truth.py` in chipi/robotics-lab (link to add).
+**Setup.** x86_64 Linux workstation; microduck `094d4bb4`, microduck_rl `develop` `0daab160`, set
+v10 from `scripts/duck-sim`'s seeding; `DUCK_SIM_VIEWER=0`, real time at 1.00×. The probe that reads
+the links' angles is a small addition to the body server (a `probe` op); the scripts and the replay
+are in chipi/robotics-lab (links to add).
 
 Investigated with an AI coding agent. I checked the numbers above by rerunning them.
 
 ---
 
-**Notes for the operator (not part of the issue):**
+**Notes for the operator (not part of the draft):**
 
-- The 0.2 and 0.4 rows' per-run figures were not printed individually, only pooled; the 0.3 row has
-  the three runs. Rerun with per-run output before posting if you want the table complete.
+- What to send it with: the operator's list of feedback for Pollen. This draft is one item of it.
+- The links to our scripts are placeholders (`robots/duck/sim/probes/odom_play_slip.py`,
+  `odom_play_slip_report.py`, `odom_replay/`; the body server's probe in
+  `robots/duck/sim/patches/body-server-touches.patch`; the robotd patch in
+  `robots/duck/sim/patches/robotd-odometry-scale.patch`). The repository is public
+  (`gh repo view chipi/robotics-lab`: PUBLIC, 2026-12-06), so Pollen can open them.
+- The 0.4 m/s figure (0.930) is from 2026-11-14's probe (`odom_vs_truth.py`), not the 2026-12-04
+  walks.
+- "We can share it" offers the patch; strike it if you would rather not.
 - The "x86_64 Linux workstation" line names no hardware beyond that; add what you are comfortable
   sharing.
-- The backlash explanation is a hypothesis; the issue says so. **Measured since (2026-12-04,
-  [STABILIZE-AB.md](STABILIZE-AB.md), "Where the map's metres go wrong"):** robotd's own
-  odometry code replayed on the link angles (servo + play) reads within 1.5 % of the truth,
-  against 10 to 15 % long on the servo angles. Rewrite "Not checked" from that before posting.

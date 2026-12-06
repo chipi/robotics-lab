@@ -150,6 +150,26 @@ for proc_root, where in ((Path("/proc"), "with /proc"), (tmp / "no-proc", "with 
                 p.wait()
 simulator.PROC = Path("/proc")
 
+# RFC-0035: robotd scales its odometry by speed from a table the lab keeps; duck-sim appends it (our patch). The environment names
+# the file, and a robotd whose settings lack it (an unpatched duck-sim ignores the variable) is refused, not walked uncorrected.
+env = simulator._env(h, "backlash")
+extra = Path(env.get("DUCK_SIM_ROBOTD_EXTRA", ""))
+check("duck-sim is told where the lab's robotd settings are, and they hold the odometry's table",
+      extra.is_file() and "[odometry]" in extra.read_text() and "scale_by_speed" in extra.read_text(), env.get("DUCK_SIM_ROBOTD_EXTRA"))
+_run, _duck_sim = simulator.subprocess.run, simulator.duck_sim
+simulator.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, "standing\n", "")
+simulator.duck_sim = lambda host: "duck-sim"
+try:
+    (h.state / f"robotd-{h.robot}.toml").write_text("[policy]\nenabled = true\n")
+    try:
+        simulator.reset(h, "backlash")
+        check("must fail: robotd's settings without [odometry] are refused", False)
+    except RuntimeError as exc:
+        check("must fail: robotd's settings without [odometry] are refused, naming the patch", simulator.ODOMETRY_PATCH in str(exc), str(exc))
+finally:
+    simulator.subprocess.run, simulator.duck_sim = _run, _duck_sim
+    (h.state / f"robotd-{h.robot}.toml").unlink(missing_ok=True)
+
 # ---- the truth sampler (RFC-0021 step 2): the runner's own reader of the body server ---------------------------------------
 import math  # noqa: E402
 import socketserver  # noqa: E402

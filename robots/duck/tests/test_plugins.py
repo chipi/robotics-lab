@@ -5,6 +5,7 @@ mounted differently in one process); the localisation plugin owns the belief, th
 cannot look leaves a spot unseen, not blocked; the looking plugin returns the frames and hands the head back.
 """
 
+import copy
 import math
 import sys
 
@@ -30,6 +31,11 @@ def check(name, cond, detail=""):
 
 P = load("sim")
 REAL = load("real")
+# The mapd plugin's scaling, checked with the table the sim variant had before robotd scaled its own odometry (RFC-0035):
+# what a robot whose robotd does not would carry.
+_old = copy.deepcopy(P.data)
+_old["localisation"]["odometry"].update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+PT = Profile(_old, P.variant)
 
 # ---- the profile names them, they are loaded by name ----------------------------------------------------------------------
 loaded = plugins.load(P)
@@ -131,7 +137,7 @@ class Mapd_RPC:
         raise AssertionError(method)
 
 
-mp = Mapd(P)
+mp = Mapd(PT)
 rpc = Mapd_RPC()
 mp.bind(rpc)
 rows = []
@@ -145,7 +151,8 @@ check("... and mapd's first quiet account says nothing", rows == [], rows)
 g = mp.grid()
 check("the grid is read at 0.05 m and scaled like the odometry (resolution and origin by 0.91)",
       rpc.calls[-1] == ("map.grid", {"res_m": 0.05}) and abs(g["res_m"] - 0.05 * 0.91) < 1e-12 and abs(g["origin"][0] - 0.91) < 1e-12, g)
-check("the real duck's localisation applies no scale", Mapd(REAL).scale == 1.0 and mp.scale == 0.91)
+check("the real duck's localisation applies no scale, nor now the simulated one's (robotd scales it)",
+      Mapd(REAL).scale == 1.0 and Mapd(P).scale == 1.0 and not Mapd(P).by_speed and mp.scale == 0.91)
 rpc.status = {"state": {"pose": {"x": 5.0, "y": 2.0, "yaw": 0.5}, "t_ns": 1_000_000_000, "lost": "bumped"}, "loops": 0,
               "relocalizations": 0, "island_keyframes": 0}
 mp.fix(record)
@@ -157,7 +164,7 @@ check("the fix event says so: held, with its source", any(r.get("event") == "fix
 stands = []
 rpc2 = Mapd_RPC()
 rpc2.status = {"state": {"collecting": False}}
-m2 = Mapd(P)
+m2 = Mapd(PT)
 m2.bind(rpc2)
 check("settle with mapd never collecting: it gives up after the timeout and says no (timeout 0.2 s here)",
       m2.settle(lambda: stands.append(1), 0.2, 0.05) is False and len(stands) >= 3, len(stands))
@@ -169,7 +176,7 @@ t_start = _time.monotonic()
 check("... and when it is collecting, true (after 2 s more)", m2.settle(lambda: stands.append(1), 5.0, 0.2) is True
       and 1.9 < _time.monotonic() - t_start < 3.0, _time.monotonic() - t_start)
 
-ms = Mapd(P)
+ms = Mapd(PT)
 check("the odometry scale by speed: the table's at its speeds, between them on a line, held beyond them",
       [round(ms.scale_at(v), 4) for v in (0.0, 0.2, 0.25, 0.3, 0.4, 0.5)] == [0.849, 0.849, 0.88, 0.911, 0.93, 0.93],
       [ms.scale_at(v) for v in (0.0, 0.2, 0.25, 0.3, 0.4, 0.5)])
@@ -190,7 +197,7 @@ check("odometry steps are scaled by the speed commanded while they were walked (
       (ms.to_map((2.0, 0.0, 0.0)), ms.to_map((1.0, 0.0, 0.0))))
 check("... an arc (a turn over straight_rad_s) is corrected by `scale`, the one measured in navigation (0.91)",
       abs(ms.pose()[0] - (0.849 + 0.911 + 0.91)) < 1e-9, ms.pose())
-ms2 = Mapd(P)
+ms2 = Mapd(PT)
 ms2.commanded(0.2)
 straight = ms2._speed
 ms2.commanded(0.2, 0.0, 0.05)
@@ -224,7 +231,7 @@ check("a step of 1 m along the world's x (0.5 rad off the robot's heading) is a 
       abs(mq.pose()[0] - (4.0 + math.sin(0.5))) < 1e-9 and abs(mq.pose()[1] - (1.0 + math.cos(0.5))) < 1e-9, mq.pose())
 check("a fix is held or taken by the gate as ever: the placement did not make a 1 m step a jump", mq.belief.last_fix["status"] == "taken", mq.belief.last_fix)
 # the sim's scale: the change comes back in mapd's unscaled metres, so mapd's raw grid moved by it and scaled is the placed grid
-sim = Mapd(P)
+sim = Mapd(PT)
 sim.bind(Mapd_RPC())
 change = sim.place((0.5, 0.0, 0.5))
 raw = Mapd_RPC().call("map.grid")
