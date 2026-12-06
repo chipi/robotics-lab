@@ -217,6 +217,7 @@ nav:
     - "Stabilize: what good means, checked from outside the code": wip/STABILIZE.md
     - "Stabilize: the A and B audit, findings and their resolutions": wip/STABILIZE-AB.md
     - "Stabilize: the C audit, the record against its logs": wip/STABILIZE-C.md
+    - "Stabilize: the D audit, the replay page against the logs": wip/STABILIZE-D.md
     - Starting the NXT simulator: wip/NXT-SIM.md
     - "NXT for MVP 1: where it stands": wip/NXT-MVP1.md
     - "NXT D0: the second host kind, sensors and profile route": wip/NXT-D0.md

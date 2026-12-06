@@ -1,0 +1,107 @@
+# STABILIZE group D: the replay page against the simulator's own logs
+
+Written 2026-12-06. Scripts: `scripts/stabilize/select_d.py` (which runs hold D's cases) and
+`scripts/stabilize/check_d.py` (the checks). Data: 16 of the imported runs under
+`/work/microduck-nav-runs/r6`. The statements are [STABILIZE.md](STABILIZE.md), D; C is in
+[STABILIZE-C.md](STABILIZE-C.md).
+
+## How the checks stay independent
+
+Each run's record and scene are copied to a scratch data directory and served by the Observatory
+as it is. The page is opened in headless Chromium and the playhead set a quarter of the way from
+one navigator tick to the next. What the page drew there is read from the page (the solid and
+see-through duck's positions, the ring, the touch marks, the panel's values, the boxes, the bars'
+pixels and the playhead's) and compared with values computed from `truth.jsonl`, `ticks.jsonl`,
+`scene.xml` and `result.json`, and for the alerts from the record's own events (`runfile.mcapio`).
+No page code is called to compute an expected value.
+
+```bash
+OBSERVATORY_CHROMIUM=~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome \
+  nice apps/observatory/.venv/bin/python scripts/stabilize/check_d.py [--every N] [--only S] [--json F]
+```
+
+The system Chromium (`/usr/lib/chromium/chromium`, 152) hangs on this host after the first
+module loads of any Observatory page; the Observatory's own page tests hang the same way
+(`tests/test_realrun_pages.py`, `Page.goto: Timeout 30000ms`). Playwright's bundled Chromium
+loads the same page in 2 s. Neither the binary nor `~/.config/chromium-flags.conf` changed since
+September; the cause is not found.
+
+## The runs
+
+`select_d.py` over the 874 imported runs: 10 with a touch in `truth.jsonl`, 35 with alert events,
+319 with a record tick without truth (most of them only the first tick), 676 in the format before
+alert and contact events. The 16 checked: the two probes that touch from the start, four older
+runs that touched, five with alerts, three with ticks without truth, two plain ones (one stalled).
+2 to 465 samples a run, every second navigator tick.
+
+## Results
+
+| Statement | Result | Evidence |
+| --- | --- | --- |
+| D1 the solid duck is at a `truth.jsonl` row around the tick; the see-through duck is the navigator's pose by one rigid transform | BROKEN (1 run, 5 samples) | 15 runs: the solid duck within 1.5 mm of a truth row at every sample; the see-through duck fits one transform per run with a residual of 0.01 mm at most. The 5: below (D4) |
+| D2 the ring shows exactly while the record's alert is on, centred on the solid duck, radius `alert_m` | HOLDS | 13 runs; 3 have no `alert_m` |
+| D3 a mark per touch, at its point, past from its time | BROKEN (4 runs) | The probes: holds (their touches began before the truth log and are not judged). The four older runs: below |
+| D4 nothing drawn that is not known; nothing known hidden by an absence | BROKEN | Three findings below |
+| D5 the panel's truth, belief and distance are the drawn ducks | HOLDS, with one wording error | 16 runs; the wording below |
+| D6 truth green, belief blue, the see-through duck in the belief colour, the legend lists the drawn problem layers | HOLDS | 16 runs |
+| D7 the drawn boxes are `scene.xml`'s; the truth's centre is never inside one | HOLDS | 16 runs |
+| D8 the bars start and end at the episode's times | BROKEN (3 runs) | Below |
+
+### D4: a solid duck where the truth is not known
+
+At a record tick without truth the page draws the solid duck at the belief and hides the
+see-through duck (`app.js` `placeBody`, by design for a run that has no truth at all, a real
+robot's). In a simulator run the solid duck means where the duck really was; there it stands where
+the duck thought it was. Seen in `ab-a1/rep3/cur/ch24-s6` (t 54.145 s, no `truth.jsonl` row within
+0.1 s) and on 5 samples of `item7-slow/ch1-s4` (the run C1u found, before the hold fixed the truth
+copy: a truth row exists, the record has none; the panel's truth is `None` and the solid duck is
+at the belief to 0.1 mm). The panel says "Truth: none in this run" at such a tick of a run that
+has a truth elsewhere; its next line says "no truth at this tick".
+
+### D3 and D4: the older records hide their touches and their missing alerts
+
+Four runs of 2026-12-02 (`baseline-a/rep1/v2/ch24-s3`, `baseline-a/rep1/v1/ch3-s2`,
+`diag-refuse/rep2/diag/ch24-s7`, `ab-regress-6/rep2/base/ch25-s2`) were recorded before contact
+and alert events. `truth.jsonl` has 3 to 12 touch episodes in each; the page draws no mark and no
+bar, and the problems lane is hidden. Only the verdict's text says it ("0.065 m from door_n, then
+touched it"). `diag-refuse` spent time inside its `alert_m` with no alert event, and nothing on the
+page says that this record cannot have one. The clearance lane draws "alert 0.130 m" on the three
+runs that had no alert distance at all: the server falls back to the profile "as it is now"
+(`server.py`, the clearance route) and the lane does not say so.
+
+### D8: short bars are drawn long
+
+A problems-lane bar has `min-width: 14px` (`shell.css`), so an alert shorter than 14 px of
+timeline is drawn longer than it was: 0.15 s alerts end 0.42 to 0.73 s late on the page in three
+runs (`item6-touch/ch25-s2`, `ab-a1/rep1/base/ch24-s3`, `ab-a1/rep1/cur/ch28-s8`). Their starts are
+right.
+
+### Info
+
+- **B4's matter, not the page's:** two runs have samples with the truth more than 5 mm inside
+  `alert_m` and no alert in the record: `item6-touch/ch31-s304-probe` (53 samples; the probe starts
+  inside and never enters) and `diag-refuse/rep2/diag/ch24-s7` (34; older format).
+- The record's alerts are fewer than the truth's stretches inside `alert_m` (2 against 3 in
+  `ab-a1/rep1/base/ch24-s3`): the harness did not close and reopen over a 0.1 s exit. Not judged.
+
+## Planted errors: each check can fail
+
+`mutate.py` on `floor-a1/ch30-s302`, which passes every check (exit 0); each mutant exit 1, for
+its own reason:
+
+| Mutant | Caught by |
+| --- | --- |
+| the solid duck 1 cm off its truth (`app.js`) | D1, 29 samples: "solid duck [0.0654, 0.0061] ... truth rows around [[0.0554, 0.0061] ..." |
+| the see-through duck at the truth (`app.js`) | D5: "panel belief ... but the see-through duck is at ..." |
+| the ring 10 % large (`build.js`) | D2: "r 0.143 ... alert_m 0.13" |
+| a bar 0.5 s late (`shell.js`) | D8: "+0.474 s" at both ends |
+
+## Not covered
+
+- The 3D, eye and chase views; only the top view's objects and the timeline were read. The map
+  frame (where no truth is drawn) was not checked.
+- Whether what is drawn is visible: positions are read from the page's objects (`adapter.body()`,
+  `bodies()`, `problems()`), not from pixels, except the bars and the playhead.
+- Live (still recording) runs, the NXT robot, the real duck.
+- D3's place for the older runs' touches: their `truth.jsonl` has no touch point.
+- 16 runs of 874; the runs without any of D's cases were sampled by two.
