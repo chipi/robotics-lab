@@ -88,10 +88,20 @@ def frame_of(export: dict, truth: list, s: float) -> tuple:
     return m2w, resid
 
 
+def seen_from(wx: float, wy: float, d: float, observers: list) -> float:
+    """`d` signed from the duck's side (RFC-0035 section 11): + short of the surface as seen from the nearest keyframe, - past it.
+    `distance`'s own sign says inside or outside a footprint, and a cell beyond a thin wall is outside it too."""
+    ox, oy = min(observers, key=lambda o: math.dist(o, (wx, wy)))
+    r = math.dist((ox, oy), (wx, wy)) or 1e-9
+    fx, fy = wx + 0.02 * (wx - ox) / r, wy + 0.02 * (wy - oy) / r
+    return abs(d) if abs(distance(fx, fy)) < abs(d) else -abs(d)
+
+
 def score(export: dict, m2w: tuple, s: float) -> dict:
     g = export["grid"]
     res, (ox, oy) = g["res"] * s, (g["origin"][0] * s, g["origin"][1] * s)
-    occ, free_in = [], 0
+    observers = [compose(m2w, scaled(k["final"], s))[:2] for k in export["keyframes"] if k.get("final")]
+    occ, free_in, seen = [], 0, []
     for j, row in enumerate(g["rows"]):
         for i, ch in enumerate(row):
             if ch == "?":
@@ -100,13 +110,14 @@ def score(export: dict, m2w: tuple, s: float) -> dict:
             d = distance(wx, wy)
             if ch == "#":
                 occ.append(d)
+                seen.append(seen_from(wx, wy, d, observers))
             elif d < -0.01:
                 free_in += 1
     occ.sort()
     n = len(occ)
     return {"res": res, "occupied": n, "median": statistics.median(occ), "mean": statistics.fmean(occ), "p10": occ[n // 10],
             "p90": occ[min(n - 1, int(n * 0.9))], "outside": sum(d > res / 2 for d in occ) / n,
-            "on": sum(abs(d) <= res / 2 for d in occ) / n, "free_in_solid": free_in}
+            "on": sum(abs(d) <= res / 2 for d in occ) / n, "free_in_solid": free_in, "seen_median": statistics.median(seen)}
 
 
 def main() -> None:
@@ -123,7 +134,8 @@ def main() -> None:
         print(f"{Path(path).name:14s} keyframes {len(export['keyframes'])}, frame residual max {max(resid) * 100:.1f} cm; occupied {r['occupied']} "
               f"(signed distance to a real surface, + outside: median {r['median'] * 100:+.1f} cm, mean {r['mean'] * 100:+.1f}, "
               f"p10 {r['p10'] * 100:+.1f}, p90 {r['p90'] * 100:+.1f}); on the surface within half a cell {r['on'] * 100:.0f} %, "
-              f"outside it by more {r['outside'] * 100:.0f} %; {r['free_in_solid']} free cells more than 1 cm inside a real footprint")
+              f"outside it by more {r['outside'] * 100:.0f} %; {r['free_in_solid']} free cells more than 1 cm inside a real footprint; "
+              f"seen from the duck (+ short, - past) median {r['seen_median'] * 100:+.1f} cm")
 
 
 if __name__ == "__main__":

@@ -2,8 +2,9 @@
 
 **Status:** Accepted in part (2026-12-06). A2 was tried first, as the operator asked, and could not
 be built (section 8); A1 is built as our patch to robotd (section 9) and A/B-tested on challenges 24
-and 28 (section 10): the odometry and mapd's pose are right; mapd draws walls 2 to 3 cm past their
-faces, an offset (section 11).
+and 28 (section 10): the odometry and mapd's pose are right; mapd's walls sit 1 to 2 cm past their
+faces and the memory's 1 cm short, offsets, not a scale (sections 11, 12); challenge 24 fails on
+doors narrower than one map cell for the planner (section 12).
 **Date:** 2026-12-04
 **Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
 it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
@@ -278,3 +279,62 @@ reads as a few % of scale at the 1 to 2 m these maps span. Taken apart, on the A
   mapd itself is its replay bench, axial against radial, on sessions recorded with A1's odometry.
 - **The 1 cm the radial returns fall short** is not explained: the scene's boxes against the
   collision geometry, the sensor's origin, or the trunk's reference point are each possible.
+
+## 12. The two tests the operator asked for, 2026-12-06
+
+### mapd's depth reading, on mapd itself
+
+Four sessions recorded with A1's robotd on the reset apartment (`range_a1.sh`, under the lock;
+`/work/microduck-nav-runs/r6/range-a1`), each replayed through `maploc`'s bench (mapd's own mapper)
+with its ranges read axial (mapd's default) and radial, with robotd's odometry and with the
+simulator's truth as the odometry (`range_bench.sh`). Scored by `sim/probes/map_range.py`: the
+occupied cells' median distance to the apartment's surfaces, signed from the duck's side (+ short of
+the surface, − past it; a new column, as the old sign said inside or outside a footprint only).
+
+| Session, odometry the truth | Axial | Radial | Cells on the surface, axial / radial |
+| --- | --- | --- | --- |
+| s1 (6 stops, 0.2 m/s) | +1.8 cm | +3.4 cm | 31 / 13 % |
+| s2 (14 stops, 0.2 m/s) | −1.0 | −0.4 | 49 / 72 % |
+| s3 (10 stops, 0.3 m/s) | −0.8 | −0.2 | 34 / 51 % |
+| s4 (10 stops, 0.2 m/s, turning faster) | −1.0 | +0.7 | 27 / 23 % |
+
+- Axial puts mapd's walls 0.6 to 1.7 cm farther than radial in every session: real, the size
+  section 11 expected for part of the gap.
+- With the true pose mapd's walls sit within 2 cm of the surfaces either way, past them in three
+  sessions of four; neither reading is better in all four.
+- With robotd's odometry (A1) the frame residuals are 4 to 9 cm; the walls move with them.
+
+Section 11's A/B measure, signed from the duck's path instead of the map's origin
+(`grid_by_distance.py`): with A1 the grid's walls sit 1.1 to 1.6 cm past their faces where most of
+its cells are (1 to 2 m from the origin), the memory 0.8 to 1.3 cm short. So the grid and the
+memory are about 2.5 cm apart at a wall: mapd's axial reading about half of it, the navigator's own
+centimetre short (not explained) most of the rest.
+
+### What challenge 24 refuses on
+
+The refused row now carries the map it refused on (03ceca7). Challenge 24's three seeds that refused
+in the A/B, six times each with A1 (`ch24_refmap.sh`, `/work/microduck-nav-runs/r6/ch24-refmap`):
+2 reached, 2 refused, 14 stalled.
+
+- **The refusals replay now.** Both refuse again rebuilt from their own row (`nopath_replan.py`);
+  each finds a way without the grid's wall cells and again without the memory: the two together
+  close the door. The 0.10 m ring does not open either; no stretch of the grid does.
+- **The doorway is the variable.** The duck's centre keeps 0.12 m from each jamb, so a door leaves
+  it the gap less 0.24 m: 3.1 to 4.8 cm on seeds 7, 2 and 4 (0.271 to 0.288 m gaps), less than one
+  5 cm map cell; 5.8 to 8.0 cm on the other five. In the A/B the narrow three passed 0 of 9, the
+  others 9 of 15. The duck itself (radius 0.083 m) would fit through every one.
+- **What closes them** (`door_closed.py`: the doorway's centre on the planner's grid, as had, the
+  grid alone, the memory alone, for every map a run logged), the first closing in each of the 31
+  failed runs with A1 (15 in the A/B, 16 here): mapd's grid alone in 12, early, 1.1 to 1.5 m from
+  the door; the memory alone in 14, close, 0.4 to 1.0 m from it, as the duck sees the jambs (the
+  memory's points there lie 1 to 4.5 cm in front of a jamb's end, inside the gap); the two only
+  together in 2; never, by this test, in 3 (they stalled with the door open on the map; not looked
+  into).
+- **The stalls are the same closing.** In every failed run the first plans go through the door and
+  the later ones do not: the planner routes round through unmapped space and the duck walks away
+  from the goal until the stall watch ends the run.
+
+So challenge 24 does not fail on the odometry: it fails where a wall placed a centimetre or two
+wrong, by mapd or by the memory, closes a strip narrower than one map cell. What to change (where
+the walls are placed, the ring at a door, the cell, or these doors as the limit of this planner) is
+the operator's choice.
