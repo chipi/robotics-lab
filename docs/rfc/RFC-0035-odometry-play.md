@@ -4,7 +4,8 @@
 be built (section 8); A1 is built as our patch to robotd (section 9) and A/B-tested on challenges 24
 and 28 (section 10): the odometry and mapd's pose are right; mapd's walls sit 1 to 2 cm past their
 faces and the memory's 1 cm short, offsets, not a scale (sections 11, 12); challenge 24 fails on
-doors narrower than one map cell for the planner (section 12).
+doors narrower than one map cell for the planner (section 12), and stays the stretch set; on the gating
+challenges 29 to 31 A1 passes as before it (section 13).
 **Date:** 2026-12-04
 **Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
 it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
@@ -338,3 +339,39 @@ So challenge 24 does not fail on the odometry: it fails where a wall placed a ce
 wrong, by mapd or by the memory, closes a strip narrower than one map cell. What to change (where
 the walls are placed, the ring at a door, the cell, or these doors as the limit of this planner) is
 the operator's choice.
+
+## 13. Challenge 24's doors stay; A1 on the gating challenges, 2026-12-06
+
+The operator, on section 12: "we need to accept some margin, and we should just make the doors a
+little bit bigger to fit into the margin of error that we are aware of". That scene exists:
+[ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md) keeps challenge 24's 0.27 to 0.33 m doors
+as the stretch set (decision 4) and draws challenge 29 from the same seed with a 0.46 to 0.52 m door.
+The operator chose it over widening challenge 24 or a new challenge between the two: challenge 24's
+failures are the known margin, and A1 is measured on challenges 29 to 31.
+
+What the known error asks of a door, for the record: the centre's strip (the gap less 2 × 0.12 m)
+at least one 5 cm cell plus the wall error on each side, about 0.32 m with the grid's 1.6 cm, about
+0.38 m with the memory's 4.5 cm at a jamb's end. Challenge 29's narrowest, 0.46 m, clears both.
+
+Challenges 29 to 31, seeds 301 to 308, one repeat, as the 2026-12-03 baseline was run
+(`floor_a1.sh`, `/work/microduck-nav-runs/r6/floor-a1`, at 03ceca7), against that baseline's first
+repeat (`baseline-floor-loaded/rep1`, before A1):
+
+| | Before A1 | A1 |
+| --- | --- | --- |
+| ch29 | 8 of 8 | 8 of 8 |
+| ch30 | 7 of 8 (s308 stalled) | 7 of 8 (s305 stalled) |
+| ch31 | 8 of 8 | 8 of 8 |
+| "No path", touches, runs under RTF 0.95 | 0, 0, 0 | 0, 0, 0 |
+
+- **A1 changes nothing measurable here**; 24 runs a side cannot show a small change either way.
+- **ch30-s305's stall is not the margin.** The gap between its boxes dense11 and dense12 stays open
+  on the planner's grid in every map the run logged: 0.20 to 0.40 m between the lethal cells at x 2.62
+  m, every cell of it inflated (cost 8 to 33). From (2.41, 0.25) the plan, rebuilt from the logged
+  map, goes round the upper box through free cells, away from the goal, and the stall watch ends the
+  run 15 s later. The planner's choice of a long free way over a short inflated one, not a wall.
+  ch30-s308's stall before A1 is not this pattern (its last plan, at 37 s, heads for the goal); not
+  traced.
+- **Not covered:** one repeat; the baseline's other repeats (its second stopped after five runs);
+  whether the inflated-gap detour recurs on other seeds; the ADR's target counts, which need the
+  full baseline (decision 8).
