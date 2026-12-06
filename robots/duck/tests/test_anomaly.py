@@ -413,6 +413,17 @@ r = anomalies(nav)
 check("a goal in a walled box, the start in the open with nothing within 0.30 m: refused 'no path', and refused_unexplained said, minor",
       out["status"] == "refused" and out["why"] == "no path on the map" and [x["anomaly"] for x in r] == ["refused_unexplained"]
       and r[0]["severity"] == "minor" and r[0]["values"]["clear_m"] == 0.30 and r[0]["values"]["goal"] == [4.0, 4.0], (out, r))
+# RFC-0035 section 11: challenge 24's refusals did not replay from the last world row (written only when the map changed, after the
+# plan); the refused row carries the map the plan refused on, and a plan rebuilt from the row alone refuses too
+from duck_lab.nav.grid import CostGrid, plan  # noqa: E402
+ref = next(x for x in rows(nav) if x.get("event") == "refused")
+g = ref.get("grid") or {}
+cg = CostGrid.from_map_grid(g, explained_by=[tuple(p) for p in ref["blocked"]], lethal_m=ref["ring_m"],
+                            inflate_m=nav.fp.inflate_m).covering([ref["pose"][:2], ref["aim"]]) if g else None
+check("the refused row carries the grid it planned on, the objects' points, the ring and the aim: the plan rebuilt from it refuses too",
+      set(g) == {"res_m", "origin", "width", "height", "cells"} and g["cells"] == nav._map_raw["cells"] and ref["objects"] == []
+      and ref["ring_m"] == run.goal_ring(nav.fp) and ref["aim"] == [4.0, 4.0] and plan(cg, tuple(ref["pose"][:2]), tuple(ref["aim"])) is None,
+      {k: ref.get(k) for k in ("ring_m", "aim", "objects")})
 nav = navigator(make_grid(100, 100, walls=BOX + [(0.9, 0.0, 0.95, 5.0)]), pose=(1.0, 1.0, 0.0))
 out = nav.go_to((4.0, 4.0), 5.0)
 check("the same with a wall 0.05 m from the pose: the map explains it, nothing said", out["status"] == "refused" and anomalies(nav) == [], (out, anomalies(nav)))

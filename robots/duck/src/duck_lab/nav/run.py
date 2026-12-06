@@ -1372,6 +1372,10 @@ class Navigator:
                                 edges=[[round(v, 2) for v in d] for d in self.edges],
                                 suspected=[[round(v, 2) for v in d] for d in suspected],
                                 blocked=[[round(v, 2) for v in b] for b in self.blocked],
+                                # what the plan refused on, so a refusal replays (RFC-0035 section 11): the world row is
+                                # written only when the map changed, after the plan, and a run ends at its refusal
+                                grid={k: self._map_raw[k] for k in ("res_m", "origin", "width", "height", "cells")},
+                                objects=[[round(v, 2) for v in p] for p in guard_extra], ring_m=ring, aim=list(aim),
                                 decision=decision("refused", why, start_cost=start_cost, goal_cost=goal_cost,
                                                   lethal_cost=LETHAL_COST))
                     self._check_unexplained(grid, pose, goal, why, start_cost, goal_cost)
