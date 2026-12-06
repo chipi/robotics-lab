@@ -2,7 +2,7 @@
 from its last logged map (ticks.jsonl `world`: mapd's grid; the refused row's `blocked`, the depth memory) with its own CostGrid and
 plan(), and say whether it refuses too ("as logged: none"), then with parts changed: no wall cells, no memory, the narrow fix's 0.10 m
 ring, the grid stretched about the map's origin.
-Usage: nice robots/duck/.venv/bin/python scripts/stabilize/nopath_replan.py"""
+Usage: nice robots/duck/.venv/bin/python scripts/stabilize/nopath_replan.py [GLOB of result.json under the runs root]"""
 import json
 import math
 import sys
@@ -28,7 +28,7 @@ def lethal_at(cg, xy):
     return cg.at(*cg.cell(*xy)) >= LETHAL_COST
 
 
-for res in sorted(R6.glob("**/result.json")):
+for res in sorted(R6.glob(sys.argv[1] if len(sys.argv) > 1 else "**/result.json")):
     r = json.loads(res.read_text())
     if not (r.get("why") or "").startswith("no path"):
         continue
@@ -44,7 +44,8 @@ for res in sorted(R6.glob("**/result.json")):
     nref, nw = len(ref.get("blocked") or []), len(w.get("blocked") or [])
     out = {}
     for name, kw in (("as logged", {}), ("no wall cells", {"walls": False}), ("no memory", {"memory": False}),
-                     ("ring 0.10", {"ring": FP["narrow_lethal_m"]}), ("grid x1.02", {"s": 1.02}), ("grid x1.04", {"s": 1.04}), ("grid x1.06", {"s": 1.06}),
+                     ("ring 0.10", {"ring": FP["narrow_lethal_m"]}), ("grid x0.94", {"s": 0.94}), ("grid x0.97", {"s": 0.97}),
+                     ("grid x1.02", {"s": 1.02}), ("grid x1.04", {"s": 1.04}), ("grid x1.06", {"s": 1.06}),
                      ):
         cg = build(w["grid"], blocked, kw.get("ring", FP["lethal_m"]), pose, goal, kw.get("walls", True), kw.get("memory", True), kw.get("s", 1.0))
         out[name] = "way" if plan(cg, tuple(pose[:2]), tuple(goal)) is not None else "none"

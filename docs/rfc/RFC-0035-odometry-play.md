@@ -2,7 +2,8 @@
 
 **Status:** Accepted in part (2026-12-06). A2 was tried first, as the operator asked, and could not
 be built (section 8); A1 is built as our patch to robotd (section 9) and A/B-tested on challenges 24
-and 28 (section 10): the odometry and mapd's pose are right, the grid now reads about 3 % long.
+and 28 (section 10): the odometry and mapd's pose are right; mapd draws walls 2 to 3 cm past their
+faces, an offset (section 11).
 **Date:** 2026-12-04
 **Asked by the operator, 2026-12-04:** "Are we solving the root cause here or symptoms", then "Trace
 it", "Lets run both checks and I am leaning toward A", and "make an RFC just for this problem since
@@ -242,12 +243,38 @@ What this shows:
 - **Challenge 28's "no path" refusals are gone** (6 to 0; challenge 28 is where section 3's 16
   reproducible refusals were). Challenge 24's are not (6 and 6): not looked into yet.
 - **The pass rate rose, but not beyond chance** at 48 runs a side (p 0.31).
-- **The grid now reads about 3 % long** (best fit ×0.97, and the memory agrees best at ×0.98 or
-  below). Section 2's step 4 guessed the grid was short only because true-metre depth sat at
-  odometry-metre poses; with the poses right the grid should then be right, and it is not. A
-  candidate, not measured: mapd takes each zone's range as axial (`maploc` `range_is_axial`, its
-  default), the simulated sensor reports it radial (K34); taking a radial range as axial puts a
-  return 1/cos(off-axis) too far, a few % across an 8x8 field. Before A1 the 0.91 scale on the grid
-  hid it under a larger error the other way.
+- **The grid's best fit moved to ×0.97, which read at first as "about 3 % long". It is not a
+  scale** (section 11): the stretch about the map's origin reads a constant offset as a scale.
 
-Not covered: why challenge 24 still refuses; the 3 %'s cause; the real duck.
+Not covered: why challenge 24 still refuses; the real duck.
+
+## 11. What section 10's ×0.97 is, 2026-12-06: an offset of 2 to 3 cm, not a scale
+
+The stretch fit (`map_scale.py`) cannot tell a scale from an offset: a wall drawn 2 cm off its face
+reads as a few % of scale at the 1 to 2 m these maps span. Taken apart, on the A/B's runs:
+
+- **The grid, by distance from the map's origin** (`grid_by_distance.py`; + short of the face as
+  seen from the origin, − past it; median, cm):
+
+  | From the origin | Before A1 | A1 | The memory, A1 |
+  | --- | --- | --- | --- |
+  | 1.0 to 1.5 m | +3.7 | −2.3 | +1.2 |
+  | 1.5 to 2.0 m | +1.9 | −2.1 | +1.0 |
+  | 2.0 to 2.5 m | +3.4 | −3.4 | |
+  | 2.5 to 3.0 m | +3.4 | −2.1 | |
+
+  With A1 the walls sit 2 to 3 cm past their faces at every distance (a 3 % scale would grow from
+  4 to 8 cm across these rows). Before A1 they sat about 3 cm short. The depth memory sits about
+  1 cm short. Between the two, about 3 cm: what can still close a door the memory leaves open.
+- **The sensor's own returns** (`range_kind.py`, `range_by_zone.py`): every recorded frame through
+  the navigator's Tof8x8 at the true pose. Read radial (how the simulator casts its rays,
+  `mjlab_microduck/sim/tof.py`), the returns sit 0.9 to 1.2 cm short of the faces at every angle
+  off the axis (5° to 30°) and 1.6 cm at 0.1 m to 0.8 cm at 0.6 m of range: an offset of about 1 cm,
+  the same in the memory. Read axial (mapd's default), each return moves out by r(1/cos − 1), 0.2 to
+  4.6 cm by angle at these ranges.
+- **mapd's axial reading is the candidate for the grid's 2 to 3 cm, not yet measured on mapd.**
+  It has the right sign and size on average; K34's bench (two sessions before A1, true pose) put
+  mapd's axial walls 0.4 and 1.6 cm past the surface and radial 2.6 and 0.1 cm short. The test on
+  mapd itself is its replay bench, axial against radial, on sessions recorded with A1's odometry.
+- **The 1 cm the radial returns fall short** is not explained: the scene's boxes against the
+  collision geometry, the sensor's origin, or the trunk's reference point are each possible.

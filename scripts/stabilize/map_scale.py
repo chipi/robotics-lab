@@ -1,7 +1,8 @@
 """Is mapd's grid metred right? For each run with scene.xml and a logged map: every '#' cell of its last map before the end (or the
 refusal), put into the world (the record's epoch) after scaling the map about its origin (the first stop) by s, and its distance to the
 nearest real box face. The s with the smallest median distance says how far the map's metres are off; s = 1 is the map as the navigator had it.
-Usage: nice apps/observatory/.venv/bin/python scripts/stabilize/map_scale.py [PREFIX]"""
+`--memory`: the same for the depth memory's points (the world row's `blocked`, in the same frame) instead of the grid's cells.
+Usage: nice apps/observatory/.venv/bin/python scripts/stabilize/map_scale.py [--memory] [PREFIX]"""
 import json
 import math
 import statistics
@@ -11,7 +12,9 @@ sys.path.insert(0, "/work/robotics-lab/main/scripts/stabilize")
 from common import DEFAULT_DATA, DEFAULT_RAW, discover, nearest_obstacle, obstacles  # noqa: E402
 from runfile import mcapio  # noqa: E402
 
-ONLY = sys.argv[1] if len(sys.argv) > 1 else None
+MEMORY = "--memory" in sys.argv[1:]
+ARGS = [a for a in sys.argv[1:] if a != "--memory"]
+ONLY = ARGS[0] if ARGS else None
 SCALES = [round(0.90 + 0.005 * i, 3) for i in range(41)]
 
 
@@ -40,6 +43,8 @@ for run in discover(DEFAULT_RAW, DEFAULT_DATA, ONLY):
     g = worlds[-1]["grid"]
     res, (ox, oy), gw = g["res_m"], g["origin"], g["width"]
     cells = [(ox + (i % gw + 0.5) * res, oy + (i // gw + 0.5) * res) for i, c in enumerate(g["cells"]) if c == "#"]
+    if MEMORY:
+        cells = [tuple(p[:2]) for p in worlds[-1].get("blocked") or []]
     if len(cells) < 20:
         continue
     med = {}
