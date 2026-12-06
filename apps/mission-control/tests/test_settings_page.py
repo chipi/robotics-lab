@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from common import FAKE_FILE, check, finish, installation_file
+from common import DUCK_REGISTRATION, FAKE_FILE, check, finish, installation_file
 from pageboot import boot
 
 from observatory.shots import launch
@@ -36,14 +36,28 @@ atexit.register(shutil.rmtree, tmp, True)
 SHOTS = Path(os.environ.get("MC_SHOTS", Path.home() / ".cache" / "robotics-lab-tests"))
 SHOTS.mkdir(parents=True, exist_ok=True)
 REPO_FILE = Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json"
+# The sim variant's odometry scale went to robotd (RFC-0035): its profile now carries 1.0 and no table. Calibrating it is checked
+# on the profile as it was, a scale and a table by speed, as a robot whose robotd does not scale would carry them.
 REPO = json.loads(REPO_FILE.read_text())
+REPO["variants"]["sim"]["localisation"]["odometry"].update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+REPO_FILE = tmp / "profile.json"
+REPO_FILE.write_text(json.dumps(REPO))
+_reg = json.loads(DUCK_REGISTRATION.read_text())
+for _k in ("payload", "navigator_api"):
+    if _k in _reg:
+        _reg[_k] = [str(DUCK_REGISTRATION.parent / c) if "/" in c else c for c in _reg[_k][:1]] + _reg[_k][1:]
+_reg["profile"] = str(REPO_FILE)
+_reg["sim"] = str(DUCK_REGISTRATION.parent / _reg["sim"]) if _reg.get("sim") else None
+REGISTRATION = tmp / "registration.json"
+REGISTRATION.write_text(json.dumps({k: v for k, v in _reg.items() if v is not None}))
 STATE = tmp / "inst-state"
 FOLDER = STATE / "profiles" / "duck"
 inst = tmp / "installation.json"
 
 
 def write_installation(profile):
-    installation_file(inst, {"duck": {"variant": "sim", **({"profile": str(profile)} if profile else {})}}, state=str(STATE))
+    installation_file(inst, {"duck": {"variant": "sim", "registration": str(REGISTRATION), **({"profile": str(profile)} if profile else {})}},
+                      state=str(STATE))
 
 
 write_installation(None)

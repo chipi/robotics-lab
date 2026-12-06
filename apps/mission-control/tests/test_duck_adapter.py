@@ -647,7 +647,7 @@ check("the profile is the installation's: the store's current version (1)", a.pr
 
 v2 = json.loads(REPO_PROFILE.read_text())
 odo = v2["variants"]["sim"]["localisation"]["odometry"]
-odo["scale"], odo["by_speed"]["0.3"] = 0.95, 0.951          # (the validator holds the scale to by_speed at cruise)
+odo["scale"] = 0.95
 store.save("duck", v2)
 check("a version saved after start is not read until a goal starts", a.profile.meta["version"] == 1)
 note = a._goal_started({"run_key": "k", "profile": {"checksum": checksum(v2), "version": 2, "source": "given"}})

@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from common import FAKE_FILE, Clock, check, finish, installation_file
+from common import DUCK_REGISTRATION, FAKE_FILE, Clock, check, finish, installation_file
 
 from mission_control import calibration
 from mission_control.api import serve
@@ -28,7 +28,20 @@ from runfile.profilestore import Store
 tmp = Path(tempfile.mkdtemp(prefix="mc-calibration-"))
 atexit.register(shutil.rmtree, tmp, True)
 REPO_FILE = Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json"
+# The sim variant's odometry scale went to robotd (RFC-0035): its profile now carries 1.0 and no table. Calibrating it is checked
+# on the profile as it was, a scale and a table by speed, as a robot whose robotd does not scale would carry them.
 REPO = json.loads(REPO_FILE.read_text())
+REPO["variants"]["sim"]["localisation"]["odometry"].update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+REPO_FILE = tmp / "profile.json"
+REPO_FILE.write_text(json.dumps(REPO))
+_reg = json.loads(DUCK_REGISTRATION.read_text())
+for _k in ("payload", "navigator_api"):
+    if _k in _reg:
+        _reg[_k] = [str(DUCK_REGISTRATION.parent / c) if "/" in c else c for c in _reg[_k][:1]] + _reg[_k][1:]
+_reg["profile"] = str(REPO_FILE)
+_reg["sim"] = str(DUCK_REGISTRATION.parent / _reg["sim"]) if _reg.get("sim") else None
+REGISTRATION = tmp / "registration.json"
+REGISTRATION.write_text(json.dumps({k: v for k, v in _reg.items() if v is not None}))
 STATE = tmp / "inst-state"
 FOLDER = STATE / "profiles" / "duck"
 inst = tmp / "installation.json"
@@ -36,7 +49,8 @@ SCALE, TABLE = "localisation.odometry.scale", "localisation.odometry.by_speed"
 
 
 def write_installation(profile, variant="sim", state=STATE):
-    installation_file(inst, {"duck": {"variant": variant, **({"profile": str(profile)} if profile else {})}}, state=str(state))
+    installation_file(inst, {"duck": {"variant": variant, "registration": str(REGISTRATION), **({"profile": str(profile)} if profile else {})}},
+                      state=str(state))
 
 
 def duck(rid, **adapter):
