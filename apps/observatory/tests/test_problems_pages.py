@@ -81,6 +81,15 @@ with tempfile.TemporaryDirectory() as tmp:
     make_run(data, "duck/empty-floor/late1", records(alert(1.2, "enter", ALERT_A, [0.2, 0.0], about=1.2), alert(2.1, "exit", ALERT_A, [1.1, 0.0], about=1.6),
                                               contact(2.5, "enter", "foot_l", "box", truth=[1.5, 0.0], about=2.4), contact(3.2, "exit", "foot_l", "box", about=2.8)),
              started_at_ns=1_400_000_000 * 10**9)
+    # a 0.1 s alert in a 60 s run: its bar is a pixel or two of timeline (STABILIZE-D, D8: a 14 px minimum drew such alerts 0.4 to 0.7 s long)
+    LONG = [tick(round(1.0 + 0.1 * k, 3), 0.005 * k, belief=[0.005 * k, 0.0, 0.0], truth=[0.005 * k, 0.0, 0.0], cmd=[0.05, 0.0], depth=[]) for k in range(600)]
+    make_run(data, "duck/empty-floor/short1", sorted([(0.0, "epoch", {"map_to_world": EPOCH}), *LONG, alert(30.0, "enter", ALERT_A, [0.145, 0.0]),
+                                                     alert(30.1, "exit", ALERT_A, [0.15, 0.0]), (60.95, "end", {"verdict": "timeout"})], key=lambda r: r[0]),
+             started_at_ns=1_300_000_000 * 10**9)
+    # a record from before the contact and alert events (2026-12-02): its evaluated event has only the text (STABILIZE-D, D4: the page said nothing of its touches)
+    OLD_WHY = "contact at 2.000 s: head into door, 1.0 mm deep (the simulator, in 4 samples of 50 ms)"
+    make_run(data, "duck/empty-floor/old1", records((3.9, "event", {"kind": "evaluated", "text": f"judged {OLD_WHY}", "notable": True, "t_src": None,
+                                                                    "raw": {"why": OLD_WHY}})), started_at_ns=1_200_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -327,6 +336,29 @@ with tempfile.TemporaryDirectory() as tmp:
         until(late, "Math.abs(window.miniview.state().t - 1.6) < 0.06")
         check("must fail: ... and a click on the exit's mark seeks to 1.60 s", abs(late.evaluate("window.miniview.state().t") - 1.6) < 0.06,
               late.evaluate("window.miniview.state().t"))
+
+        # ---- a short alert in a long run: the bar is as long as the alert, the click target stays large --------------------------------
+        sh = open_page(b, "short1")
+        PH = "(() => { const r = document.getElementById('ph').getBoundingClientRect(); return r.left + r.width / 2; })()"
+        at(sh, 30.0)
+        x0 = sh.evaluate(PH)
+        at(sh, 30.1)
+        x1 = sh.evaluate(PH)
+        bar = probe(sh, "(() => { const r = document.querySelector('#plane .pb.alert').getBoundingClientRect(); return [r.left, r.right]; })()")
+        check("must fail: a 0.1 s alert's bar starts and ends where the playhead stands at its enter and exit (within 2 px), however short",
+              isinstance(bar, list) and abs(bar[0] - x0) < 2 and abs(bar[1] - x1) < 2 + 3, (bar, x0, x1))
+        at(sh, 10.0)
+        try_click(sh, "#plane .pb.alert")
+        until(sh, "Math.abs(window.miniview.state().t - 30.0) < 0.06")
+        check("... and a click on it still seeks to its start", abs(sh.evaluate("window.miniview.state().t") - 30.0) < 0.06 and not sh.logs,
+              (sh.evaluate("window.miniview.state().t"), sh.logs))
+
+        # ---- a record from before contact and alert events: the lane says they are not in it, and what the verdict said -------------------
+        old = open_page(b, "old1")
+        at(old, 2.0)
+        note = probe(old, "(() => { const p = document.getElementById('plane'); return p.hidden ? null : p.textContent; })()")
+        check("must fail: a record from before contact and alert events shows the problems lane with a note that they are not recorded, and the verdict's words",
+              isinstance(note, str) and "not recorded" in note and "head into door" in note and not old.logs, (note, old.logs))
 
         # ---- a run with none --------------------------------------------------------------------------------------------------------------
         clean = open_page(b, "clean1")

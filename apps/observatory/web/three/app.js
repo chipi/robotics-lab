@@ -98,9 +98,19 @@ function planePlace(P, i, tilted) {
 // this tick: a real robot's run; or the map frame, the belief's own, where the truth is not drawn) it stands at the belief's x, y and yaw (the frame being
 // looked at), tilted by the IMU. The belief is drawn as a ghost beside the body only in the first case. The alert ring follows the body (placeBody).
 const truthAt = (i) => !!fr && !!RW?.tpose && M.frame === 'world' && !!fr.truth?.[i];
+// a tick of a run that has a truth, in the world frame, with none at this tick (the simulator did not answer in time): where the duck really was is not
+// known, so no solid body is drawn; the belief's see-through body stands alone (STABILIZE-D, D4)
+// whether any loaded tick has a truth (a real robot's run has none, and its body stays at the belief); only a yes is kept, since a live run's frames grow
+const hasTruth = new WeakSet();
+const runHasTruth = () => {
+  if (!fr) return false;
+  if (!hasTruth.has(fr) && fr.truth?.some(Boolean)) hasTruth.add(fr);
+  return hasTruth.has(fr);
+};
+const truthGap = (i) => !!fr && !!RW?.tpose && M.frame === 'world' && !fr.truth?.[i] && runHasTruth();
 function placeBody() {
   if (!body) return;
-  const on = !!fr && !!RW && S.shown('body.model');
+  const on = !!fr && !!RW && S.shown('body.model') && !truthGap(M.i);
   body.root.visible = on;
   shadow.visible = on;
   const i = M.i, atTruth = on && truthAt(i), t3 = atTruth ? fr.truth_3d?.[i] : null;
@@ -130,7 +140,7 @@ const bodyAtTruth = () => !!body?.root.visible && truthAt(M.i);
 // tolerance below which it hides: the offset between them is the thing it shows, and zero is an answer)
 function placeGhost() {
   if (!ghost) return;
-  const on = bodyAtTruth() && S.shown('belief.pose');      // the Belief switch (shell.js setBelief) hides the belief pose, so the ghost with it
+  const on = (bodyAtTruth() || (!!RW && S.shown('body.model') && truthGap(M.i))) && S.shown('belief.pose');      // the Belief switch (shell.js setBelief) hides the belief pose, so the ghost with it
   ghost.root.visible = on;
   if (!on) return;
   ghost.place(...planePlace(RW.pose, M.i, true));

@@ -1370,7 +1370,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         isec('m', 'Moment', '', kv('Time', fx(M.t, 2), 's') + kv('Tick', `${m.tick + 1} of ${m.n}`) + kv('Map epoch from', fx(m.epoch, 2), 's') + problemsNow(), MOMENT_ACTS)
         + foundSection(m)
         + isec('b', 'Belief', 'var(--data-belief)', pose(map ? m.bm : m.bw), `<span class="fchip">${map ? 'map' : 'world'}</span>`)
-        + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', 'none in this run', '', 'na'), '<span class="fchip">world</span>')
+        + isec('t', 'Truth', 'var(--data-truth)', map ? kv('Truth', 'hidden in the map frame', '', 'na') : m.tr ? pose(m.tr) : kv('Truth', stream('truth.pose')?.missing ? 'none in this run' : 'none at this tick', '', 'na'), '<span class="fchip">world</span>')
         + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
         + tightestSection()
         + isec('c', 'Command', '', kv('Forward', fx(m.cmd?.[0]), 'm/s') + kv('Turn', fx(m.cmd?.[1]), 'rad/s'))
@@ -1548,6 +1548,14 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   const PROBLEM_STATUS = { contact: 'error', alert: 'warn' };
   function renderProblems() {
     const sp = problemSpans(M.run.events), end = M.run.t1;
+    // a record from before contact and alert events (its verdict has only its words): an absent bar is not an absent touch, so the lane says so (STABILIZE-D, D4)
+    const ev = (M.run.events || []).find((e) => e.kind === 'evaluated'), older = !!ev && !('pass' in (ev.evaluated || {}));
+    if (!sp.length && older) {
+      $('plane').hidden = $('plabel').hidden = false;
+      $('plane').innerHTML = `<span class="pnote">Touches and alerts not recorded: this run predates their events. Its verdict: ${esc(ev.text || 'none')}</span>`;
+      $('problemsN').textContent = '?';
+      return;
+    }
     $('plane').hidden = $('plabel').hidden = !sp.length;
     $('plane').innerHTML = sp.map((s) => {
       const st = PROBLEM_STATUS[s.kind], to = s.to ?? end, what = s.kind === 'contact' ? `contact, ${s.part ?? 'a part'} on ${s.obstacle ?? 'an obstacle'}` : `proximity alert, ${s.obstacle ?? 'an obstacle'}`;

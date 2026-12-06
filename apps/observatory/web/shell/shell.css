@@ -346,12 +346,16 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .pop .det-why { max-width: 300px; margin: 0; padding: var(--sp-1) var(--sp-2) var(--sp-2); color: var(--text-2); font-size: var(--fs-1); }
 /* the problems lane (the replay's stage 2): a bar per contact (the error colour, lower row) and per proximity alert (the warn colour, upper row: they overlap in time), from its enter to its exit; the status glyph in the bar, its word in the label */
 .plane { grid-row: 5; height: 34px; }
-.pb { position: absolute; top: 3px; height: 14px; min-width: 14px; box-sizing: border-box; display: flex; align-items: center; padding-left: 4px; border: 1.5px solid currentColor; border-radius: var(--radius-2);
+/* a bar is as long as its span, however short (STABILIZE-D, D8: a 14 px minimum drew a 0.15 s alert 0.7 s long); the 14 px is the click target's, an invisible
+   area round it, and the glyph may stand past a short bar's end */
+.pb { position: absolute; top: 3px; height: 14px; min-width: 3px; box-sizing: border-box; display: flex; align-items: center; border: 1.5px solid currentColor; border-radius: var(--radius-2);
   background: color-mix(in srgb, currentColor 26%, transparent); cursor: pointer; color: var(--status-error); }
+.pb::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: 50%; width: max(100%, 14px); transform: translateX(-50%); }
 .pb.contact { top: 18px; }
 .pb.alert { color: var(--status-warn); }
-.pb .g { font: 700 9px/1 var(--font-ui); pointer-events: none; }
+.pb .g { margin-left: 2.5px; font: 700 9px/1 var(--font-ui); white-space: nowrap; pointer-events: none; }
 .pb:hover { filter: brightness(1.35); }
+.plane .pnote { position: absolute; left: var(--sp-2); right: var(--sp-2); top: 9px; overflow: hidden; color: var(--text-2); font: var(--fs-1)/1.2 var(--font-ui); white-space: nowrap; text-overflow: ellipsis; }
 /* the clearance lane (the replay's stage 3): the clearance as a line over time, the alert distance (warn colour, dashed) and the radius (error colour, solid) as lines with their words, the minimum as a marker that seeks */
 .clabel { grid-row: 6; height: 56px; }
 .clane { grid-row: 6; height: 56px; color: var(--text-2); font: var(--fs-1) var(--font-mono); }

@@ -84,6 +84,35 @@ right.
 - The record's alerts are fewer than the truth's stretches inside `alert_m` (2 against 3 in
   `ab-a1/rep1/base/ch24-s3`): the harness did not close and reopen over a 0.1 s exit. Not judged.
 
+## Fixed, 2026-12-07
+
+Each fix has a page test that fails without it; `make test-observatory-pages` passes (30 files),
+and `check_d.py` over the same 16 runs: every statement HOLDS.
+
+- **No solid duck where the truth is not known** (`app.js`, `truthGap`): at a tick of a run that has
+  a truth somewhere, in the world frame, with none at this tick, the solid body is not drawn and the
+  see-through body stands at the belief alone. A run with no truth at all (a real robot's) keeps its
+  one body at the belief. `test_body_truth_pages.py`'s gap run asserted the old behaviour under the
+  heading "nothing real is drawn where it is not known"; it now asserts the heading. On the real
+  runs: `ab-a1/rep3/cur/ch24-s6` at 54.145 s draws no solid duck, and `item7-slow/ch1-s4`'s 5
+  samples (the record without truth, `truth.jsonl` with a row: C1u's run) neither.
+- **The panel's word** (`shell.js`): "none at this tick" at a tick without truth, "none in this run"
+  only for a run without truth (`test_body_truth_pages.py`).
+- **A bar as long as its span** (`shell.css`): the bar's minimum is 3 px (its border); the 14 px is
+  an invisible click area round it, and the glyph may stand past a short bar's end.
+  `test_problems_pages.py`: a 0.1 s alert in a 60 s run, its bar 14 px before, 3 px after, and the
+  click still seeks.
+- **An older record says what it lacks** (`shell.js`, the problems lane): a record whose verdict has
+  only its words shows the lane with "Touches and alerts not recorded: this run predates their
+  events. Its verdict: ..." (`test_problems_pages.py`). D3 and D4a now judge the older runs by that
+  note.
+
+**Not changed, the operator's to decide:** the clearance lane's "alert 0.130 m" on runs with no
+alert distance of their own. The server reads the profile "as it is now" when a run has none, says
+so in the line's tooltip, and `test_clearance_route.py` asserts it. Those runs alerted at the
+footprint radius, if at all, so the line is a distance they never used; hiding it, or labelling it
+in the lane rather than the tooltip, reverses a tested decision.
+
 ## Planted errors: each check can fail
 
 `mutate.py` on `floor-a1/ch30-s302`, which passes every check (exit 0); each mutant exit 1, for

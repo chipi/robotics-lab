@@ -245,7 +245,7 @@ def check_run(run, page, base, boot, res, info, every):
         if cur is not None:
             spans.append((cur, None))
 
-    ghost_pairs, unpaired, n, no_truth = [], 0, 0, 0
+    ghost_pairs, unpaired, n, no_truth, c1u = [], 0, 0, 0, 0
     first = {"ring": False}
     contacts_seen = None
     for j in range(0, len(ticks) - 1, every):
@@ -267,6 +267,13 @@ def check_run(run, page, base, boot, res, info, every):
             if body and body.get("visible"):
                 res["D4t"].bad(run, f"t {tp:.3f}: no truth row within 0.1 s, a solid duck drawn at {[round(v, 3) for v in bp]} "
                                f"(the belief {[round(v, 3) for v in st['belief']]}), see-through duck {'shown' if ghost and ghost.get('visible') else 'hidden'}")
+            continue
+        # the record has no truth at this tick though truth.jsonl has a row near it (C1u, the copy before the hold): the page cannot know it,
+        # and draws no solid duck (D4t); counted, not D1's
+        if st["truth"] is None:
+            c1u += 1
+            if body and body.get("visible"):
+                res["D4t"].bad(run, f"t {tp:.3f}: the record has no truth here, a solid duck drawn at {[round(v, 3) for v in bp]}")
             continue
         # D1 solid
         dist = [math.hypot(bp[0] - r["pose"][0], bp[1] - r["pose"][1]) for r in around] if bp else [math.inf]
@@ -313,7 +320,7 @@ def check_run(run, page, base, boot, res, info, every):
         cs = (prob or {}).get("contacts") or []
         contacts_seen = cs
         for (part, other, first_t), e in episodes.items():
-            if "from" not in e or e.get("said"):
+            if "from" not in e or e.get("said") or not run.current_format():     # an older record has no touch events: judged by its note below
                 continue
             if e["pos"] is not None:
                 m = [c for c in cs if math.hypot(c["at"][0] - e["pos"][0], c["at"][1] - e["pos"][1]) <= 0.01]
@@ -343,7 +350,9 @@ def check_run(run, page, base, boot, res, info, every):
         res["D2"].skip("run has no alert_m")
     if episodes:
         res["D3"].applicable += 1
-    if no_truth:
+    if c1u:
+        info.append(f"  {run.rel}: {c1u} samples where the record has no truth but truth.jsonl has a row within 0.1 s (C1u); no solid duck expected")
+    if no_truth or c1u:
         res["D4t"].applicable += 1
     if not run.current_format():
         res["D4a"].applicable += 1
@@ -373,13 +382,14 @@ def check_run(run, page, base, boot, res, info, every):
         res["D6"].bad(run, f"marks drawn but the legend {legend} has no contact entry")
     if first["ring"] and not any("lert" in x for x in legend):
         res["D6"].bad(run, f"the ring was drawn but the legend {legend} has no alert entry")
-    # D4a a record without alert events: what the page says
+    # D3 and D4a, a record from before contact and alert events: it cannot draw them, so the problems lane must say they are not recorded
     if not run.current_format():
-        txt = page.evaluate("document.body.innerText")
-        says = [ln for ln in txt.splitlines() if "alert" in ln.lower()]
-        if spans and not any(("no alert" in s.lower() or "not recorded" in s.lower() or "before" in s.lower()) for s in says):
-            res["D4a"].bad(run, f"{len(spans)} true stretches inside alert_m, no alert events in the record, and the page says nothing of it "
-                           f"(lines with 'alert': {says[:3]})")
+        lane = page.evaluate("(() => { const p = document.getElementById('plane'); return p && !p.hidden ? p.textContent : ''; })()")
+        said = "not recorded" in lane.lower()
+        if episodes and not said and not contacts_seen:
+            res["D3"].bad(run, f"{len(episodes)} touch episodes in truth.jsonl, no mark, and the problems lane does not say touches are not recorded ({lane[:80]!r})")
+        if spans and not said:
+            res["D4a"].bad(run, f"{len(spans)} true stretches inside alert_m, no alert events in the record, and the page says nothing of it ({lane[:80]!r})")
     # D7 drawn boxes
     drawn = page.evaluate("window.miniview.internals.M.scene.boxes")
     want = {b["name"]: b for b in run.boxes if not b["floor"] and b["z0"] < 0.5}

@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
         """What is drawn at t: the solid body's root, the ghost, the ring, and the poses the layers hold."""
         call(page, f"window.miniview.setTime({t})")
         return page.evaluate(f"""() => {{ const a = {A}, b = a.bodies(), body = a.body(), pr = a.problems();
-          return {{ body: body.pos, quat: body.quat, ghost: b.ghost, ring: pr.alertRing, truth: b.truthPose, belief: b.beliefPose }}; }}""")
+          return {{ body: body.pos, bodyShown: body.visible, quat: body.quat, ghost: b.ghost, ring: pr.alertRing, truth: b.truthPose, belief: b.beliefPose }}; }}""")
 
     with sync_playwright() as p:
         b = launch(p)
@@ -168,10 +168,18 @@ with tempfile.TemporaryDirectory() as tmp:
             s = seen(gp, t)
             shown, line, _, _ = drawn()
             want = [0.1 * k, 0.0] if known else world(0.1 * k, 0.0)
+            # STABILIZE-D, D4: the solid body is where the duck really was; at a tick of a run with a truth that has none, it is not drawn, and the
+            # belief's see-through body stands alone (it stood the solid body at the belief before, a real position that was not known)
+            pos = s["body"][:2] if known else ((s["ghost"] or {}).get("pos") or [None, None])[:2]
             check(f"must fail: truth {'known' if known else 'not known'} at t={t}: the truth's marker and the error line are {'drawn' if known else 'not drawn'}, "
-                  f"the body stands at the {'truth' if known else 'belief'}", shown is known and line is known and close(s["body"][:2], want), (shown, line, s["body"], want))
+                  f"{'the solid body stands at the truth' if known else 'no solid body, the see-through body at the belief'}",
+                  shown is known and line is known and s["bodyShown"] is known and (s["ghost"] or {}).get("visible") is True and close(pos, want),
+                  (shown, line, s["bodyShown"], s["body"], s["ghost"], want))
         s = seen(gp, 2.6)
         check("must fail: inside an alert at a tick with no truth (2.6 s), no ring is drawn round a truth that is not known", s["ring"]["visible"] is False, s["ring"])
+        insp = gp.evaluate("document.querySelector('#inspBody [data-sec=\"it\"]')?.textContent || ''")
+        check("must fail: the Moment tab says the truth is missing at this tick, not in the whole run (STABILIZE-D)",
+              "none at this tick" in insp and "none in this run" not in insp, insp)
         s = seen(gp, 3.9)
         made = drawn()[2]
         # a rebuild of the run (a live run's on an event) and the hook read before the next draw: the new track's draw count is Infinity then;
