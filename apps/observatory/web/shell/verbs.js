@@ -1,9 +1,11 @@
 // The Observatory's palette verbs (look-and-feel U18, on libs/web/palette): views and frame, the 3D camera, time, panels and layouts, theme, open a scene or a
-// run, the link to this moment, overlays and streams. The shell loads this on the first Ctrl/Cmd+K or press of the palette button and hands it `app`.
+// run, the link to this moment, overlays and streams; and (2026-12-07) the run's problems, findings and tightest point, the inspector's tabs, the moment as JSON,
+// the selection, the next run of the scene (any, failed, without a verdict), the keys, the detectors and the video export. The shell loads this on the first Ctrl/Cmd+K or press of the palette button and hands it `app`.
 // The Observatory has no STOP and no robot action: every verb is plain, and none acts on a robot. The script API (window.miniview) does the work wherever it
 // has a call for it; `app` carries only what it has not: the model (read), play, the way back to live, theme, the layout's `act`.
 import { createRegistry } from '/lib/palette/registry.js';
 import { createPalette } from '/lib/palette/palette.js';
+import { problemSpans } from './problems.js';
 
 const OVERLAYS = [
   ['coords', 'the coordinate system and grid', ['axes', 'grid']],
@@ -18,6 +20,8 @@ const OVERLAYS = [
 const CAM_VIEWS = [['iso', 'Iso'], ['top', 'Top'], ['front', 'Front'], ['side', 'Side']];
 const CAM_FOLLOW = [['off', 'Off'], ['position', 'Position'], ['heading', 'Heading'], ['pose', 'Pose']];
 const word = (k) => String(k).replace(/_/g, ' ');
+const OUTCOME = { pass: 'PASS', fail: 'FAIL', no_verdict: 'NO VERDICT' };
+const TABS = [['moment', 'tabMoment', 'Moment'], ['sel', 'tabSel', 'Selection'], ['explore', 'tabExplore', 'Explore'], ['decided', 'tabDecided', 'Decided']];
 
 export function verbSpecs(app) {
   const out = [];
@@ -60,6 +64,54 @@ export function verbSpecs(app) {
       add({ id: `time.next.${k}`, title: `Next ${word(k)} event`, section: 'Time', keywords: ['jump', k] }, () => mv.jump(1, k));
       add({ id: `time.prev.${k}`, title: `Previous ${word(k)} event`, section: 'Time', keywords: ['jump', 'back', k] }, () => mv.jump(-1, k));
     }
+    // the run's problems (the problems lane's spans), what the analysis found and the tightest point (the replay's stages 2, 4 and 5): the playhead to the next
+    // or previous one from where it is
+    const after = (ts, dir) => { const xs = [...new Set(ts)].sort((a, b) => a - b); return dir > 0 ? xs.find((x) => x > M.t + 1e-6) : xs.reverse().find((x) => x < M.t - 1e-6); };
+    const go = (ts, dir, what) => { const x = after(ts, dir); if (x === undefined) throw new Error(`There is no ${what} ${dir > 0 ? 'after' : 'before'} the playhead.`); return mv.setTime(x); };
+    const spans = problemSpans(run.events || []).map((s) => s.from);
+    if (spans.length) {
+      add({ id: 'problem.next', title: 'Next problem (contact or alert)', section: 'Time', keywords: ['jump', 'contact', 'touch', 'alert', 'proximity'] }, () => go(spans, 1, 'problem'));
+      add({ id: 'problem.prev', title: 'Previous problem (contact or alert)', section: 'Time', keywords: ['jump', 'back', 'contact', 'touch', 'alert'] }, () => go(spans, -1, 'problem'));
+    }
+    const found = M.found?.available ? (M.found.found || []).map((a) => a.t) : [];
+    if (found.length) {
+      add({ id: 'found.next', title: 'Next finding of the analysis', section: 'Time', keywords: ['jump', 'found', 'anomaly', 'near miss', 'detector'] }, () => go(found, 1, 'finding'));
+      add({ id: 'found.prev', title: 'Previous finding of the analysis', section: 'Time', keywords: ['jump', 'back', 'found', 'anomaly'] }, () => go(found, -1, 'finding'));
+    }
+    const tp = M.tight?.available !== false ? M.tight?.tightest : null;
+    if (tp) add({ id: 'tightest.go', title: `Go to the tightest point: ${tp.clearance_m.toFixed(3)} m to ${tp.obstacle} at ${tp.t.toFixed(2)} s`, section: 'Time',
+      keywords: ['clearance', 'minimum', 'closest', 'nearest', 'obstacle'] }, () => mv.setTime(tp.t));
+
+    // the inspector: its tabs, the moment as JSON (as its `copy JSON`), the selection
+    for (const [k, id, name] of TABS) {
+      const b = document.getElementById(id);
+      if (M.tab !== k && b && !b.hidden && !b.disabled) add({ id: `insp.${k}`, title: `Inspector: ${name}`, section: 'Inspector', keywords: ['tab', 'panel'] }, () => press(`#${id}`));
+    }
+    add({ id: 'moment.json', title: 'Copy this moment as JSON', section: 'Share', keywords: ['state', 'evidence', 'clipboard', 'data'] }, async () => {
+      if (!(await app.copyMoment())) throw new Error('The browser would not copy it.');
+      app.say('This moment copied as JSON.');
+    });
+    if (M.sel) add({ id: 'sel.clear', title: 'Clear the selection', section: 'Inspector', keywords: ['deselect', 'unpick', 'none'] }, () => mv.select(null));
+
+    // the scene's other runs, newest first as the index lists them: the next newer and older, and the next older one the evaluator failed or gave no verdict
+    const sc = (M.index?.scenes ?? []).find((s) => s.runs.some((r) => r.key === M.runId));
+    if (sc) {
+      const rs = sc.runs, i = rs.findIndex((r) => r.key === M.runId), open = (r) => mv.load(sc.id, r.key);
+      const tag = (r) => (OUTCOME[r.outcome] ? ` (${OUTCOME[r.outcome]})` : '');
+      if (i > 0) add({ id: 'run.newer', title: `Open the next newer run of this scene: ${rs[i - 1].id}${tag(rs[i - 1])}`, section: 'Go to', keywords: ['run', 'next', 'later'] }, () => open(rs[i - 1]));
+      if (i < rs.length - 1) add({ id: 'run.older', title: `Open the next older run of this scene: ${rs[i + 1].id}${tag(rs[i + 1])}`, section: 'Go to', keywords: ['run', 'previous', 'earlier'] }, () => open(rs[i + 1]));
+      const fail = rs.slice(i + 1).find((r) => r.outcome === 'fail'), nv = rs.slice(i + 1).find((r) => r.outcome === 'no_verdict');
+      if (fail) add({ id: 'run.next.fail', title: `Open the next failed run of this scene: ${fail.id}`, section: 'Go to', keywords: ['run', 'fail', 'failed', 'triage', 'evaluator'] }, () => open(fail));
+      if (nv) add({ id: 'run.next.noverdict', title: `Open the next run with no verdict of this scene: ${nv.id}`, section: 'Go to', keywords: ['run', 'no verdict', 'rtf', 'triage'] }, () => open(nv));
+    }
+
+    // the analysis's detectors (the Found lane's popover) and the video export, as their buttons
+    if (M.found) {
+      add({ id: 'det.open', title: 'Detectors: choose what the analysis runs', section: 'Analysis', keywords: ['found', 'anomalies', 'switch', 'detector'] }, () => press('#detBtn'));
+      add({ id: 'det.reset', title: 'Detectors: back to the defaults', section: 'Analysis', keywords: ['found', 'reset', 'detector'] }, () => { press('#detBtn'); press('[data-det-reset]'); });
+    }
+    if (!document.getElementById('exportBtn')?.disabled) add({ id: 'export.video', title: 'Export this run as a video', section: 'Share', keywords: ['render', 'mp4', 'clip', 'movie'] }, () => press('#exportBtn'));
+
     add({ id: 'link.copy', title: 'Copy link to this moment', section: 'Share', keywords: ['evidence', 'url', 'share', 'permalink'] }, async () => {
       const link = mv.momentLink();
       if (!link) throw new Error('There is no run open to link to.');
@@ -88,13 +140,16 @@ export function verbSpecs(app) {
     add({ id: 'layout.reset', title: 'Reset layout to default', section: 'Layouts', keywords: ['arrangement', 'panels'] }, () => { lay.reset(); app.say('Back to the default layout.'); });
   }
 
+  add({ id: 'help.keys', title: 'Show the keyboard shortcuts', section: 'Help', keywords: ['keys', 'hotkeys', 'help'], hotkey: '?' }, () => press('#helpBtn'));
   add({ id: 'theme.toggle', title: `Switch to ${M.theme === 'light' ? 'dark' : 'light'} theme`, section: 'View', keywords: ['theme', 'dark', 'light', 'appearance'] }, () => app.theme());
 
   add({ id: 'nav.scenes', title: 'Go to all scenes and runs', section: 'Go to', keywords: ['list', 'home', 'back'] }, () => mv.scenes());
   for (const s of M.index?.scenes ?? []) {
     add({ id: `scene.open.${s.id}`, title: `Open scene: ${s.id}`, section: 'Go to', keywords: [s.name ?? '', 'scene'].filter(Boolean) }, () => mv.load(s.id));
     for (const r of s.runs) {
-      add({ id: `run.open.${r.key}`, title: `Open run: ${s.id} / ${r.id}`, section: 'Go to', keywords: [r.key, r.kind ?? '', r.status ?? '', r.verdict ?? '', 'run'].filter(Boolean) }, () => mv.load(s.id, r.key));
+      // the evaluator's verdict in the title and the keywords: `ch30 fail` finds the failed runs of ch30 (the palette matches letters in order)
+      add({ id: `run.open.${r.key}`, title: `Open run: ${s.id} / ${r.id}${OUTCOME[r.outcome] ? ` (${OUTCOME[r.outcome]})` : ''}`, section: 'Go to',
+        keywords: [r.key, r.kind ?? '', r.status ?? '', r.verdict ?? '', OUTCOME[r.outcome] ?? '', r.outcome === 'fail' ? 'failed' : r.outcome === 'pass' ? 'passed' : '', 'run'].filter(Boolean) }, () => mv.load(s.id, r.key));
     }
   }
 

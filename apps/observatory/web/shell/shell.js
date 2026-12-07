@@ -2101,6 +2101,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         M, shown: (id) => shown(id), say: flash, play, fit, theme: () => applyTheme(M.theme === 'dark' ? 'light' : 'dark', true),
         views: () => [...$('layoutSeg').querySelectorAll('button')].map((b) => [b.dataset.view, b.textContent.trim()]),
         canLive: () => !$('tm-golive').hidden, goLive: () => setFollow(true), layout: layoutApi?.act ?? null,
+        // the Moment tab's `copy JSON`: its JSON is made as the tab is drawn, so the tab is drawn first
+        copyMoment: () => { M.tab = 'moment'; renderInsp(); return copyText(JSON.stringify(momentJson, null, 1)); },
       });
     }),
   });

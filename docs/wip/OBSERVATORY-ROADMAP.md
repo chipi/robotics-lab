@@ -112,6 +112,13 @@ said) and 8. **Not done:**
   spot (the near miss is at the closest approach): the nearer mark wins a click, the tightest point
   a tie within 2 px, and the finding stays in the Moment tab (`test_clearance_pages`,
   `test_found_pages`; four mutants).
+- **The command palette, 2026-12-07** (the operator asked for tiers 1 and 2 of its review; tier 3,
+  Mission Control's verbs, waits for that app's review): the next and previous problem and finding,
+  the tightest point, the inspector's tabs, the moment as JSON, clearing the selection, the scene's
+  next newer and older run and the next older failed or no-verdict one, the verdict in each `Open
+  run` title, the keyboard shortcuts, the detectors and the video export (`verbs.js`;
+  `test_palette_verbs_pages`, new, in the page suite; two mutants). Not done: a time typed into
+  the palette (the palette passes no text to a verb); one verb per detector.
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
   patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's

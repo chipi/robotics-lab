@@ -168,6 +168,14 @@ fixture and serves it on a free port.
 
     ![Mission Control at /control/ of the same address](../assets/screenshots/guides/observatory/11-shared-address.png)
 
+13. **The command palette.** Ctrl+K (or the button in the view's header) lists what can be done
+    now, by typing part of its name: the views, camera and time; the next or previous problem,
+    finding of the analysis or event; *Go to the tightest point*; the inspector's tabs; *Copy this
+    moment as JSON* or a link to it; the scene's next newer or older run, and the next older one the
+    evaluator failed or gave no verdict; any run, its title ending with the evaluator's verdict
+    (type `ch30 fail` for the failed runs of ch30: the letters match in order); the detectors; the
+    video export; the keyboard shortcuts.
+
 ## 6. Where to go next
 
 - [Mission Control guide](mission-control.md): the goals and STOP that produce runs.
@@ -192,5 +200,5 @@ fixture and serves it on a free port.
   Docker image, the light theme and the phone layout.
 - There is no compare-two-runs view that I found; the Run picker opens one run at a time.
 - Not covered: the semantic-object layer (objects and rooms the robot recognised), the layouts and
-  panels menus, the command palette (Ctrl+K) and the Rows controls.
+  panels menus and the Rows controls. The command palette is described, not shown.
 - Screenshots are dark theme, 1440 wide.
