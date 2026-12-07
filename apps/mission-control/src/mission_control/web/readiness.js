@@ -11,10 +11,12 @@ const row = (id, what, status, val) => ({ id, what, status, val });
 // r: the robot view; fit: app.js's alarmChecks(r), for the alarm window it already counts. Returns one check per named requirement, in the card's order.
 export function checks(r, fit = []) {
   const l = r.lock, st = r.status;
+  // how long it has been silent: from the last state the page saw (state_at, which the page keeps current), not the age the last GET carried, which stops growing
+  const silence = r.state_at != null ? Math.round(Math.max(0, Date.now() - r.state_at) / 1000) : r.last_seen_age_s;
   const out = [];
   out.push(!has(r.online) ? row('online', 'Online', 'unknown', 'the robot view does not say')
     : r.online ? row('online', 'Online', 'ok', 'answering')
-    : row('online', 'Online', 'error', r.last_seen_age_s != null ? `offline: it has not answered for ${r.last_seen_age_s} s` : 'offline: it has not answered yet'));
+    : row('online', 'Online', 'error', silence != null ? `offline: it has not answered for ${silence} s` : 'offline: it has not answered yet'));
   out.push(!l ? row('gate', 'Its gate answers', 'unknown', 'no lock in the robot view')
     : l.unreachable ? row('gate', 'Its gate answers', 'error', 'its gate does not answer') : row('gate', 'Its gate answers', 'ok', 'answers'));
   out.push(!l || l.unreachable ? row('free', 'Nobody holds it', 'unknown', 'not known')
@@ -22,7 +24,8 @@ export function checks(r, fit = []) {
   out.push(!st || st.link == null ? row('link', 'Link to the robot', 'unknown', 'its status carries no link')
     : LINKS[st.link] ? row('link', 'Link to the robot', 'ok', LINKS[st.link])
     : row('link', 'Link to the robot', 'unknown', `a link this page does not know: ${st.link}`));
-  // the server's rule (r.battery, from the same hysteresis state that raises low_battery): the page holds no threshold of its own
+  // the server's rule (r.battery, from the same hysteresis state that raises low_battery): the page holds no threshold of its own. The view is read again every
+  // 5 s on the robot's page, and when a low_battery alarm arrives, so its verdict is not older than that.
   const b = r.battery;
   out.push(!b || typeof b.pct !== 'number' || typeof b.low !== 'boolean' ? row('battery', 'Battery not low', 'unknown', 'the robot view carries no battery')
     : b.low ? row('battery', 'Battery not low', 'error', `${Math.round(b.pct)} %: low (the server raises it under ${b.low_pct} % and clears it over ${b.clear_pct} %)`)
@@ -52,13 +55,16 @@ export function overall(list) {
 
 // host, sum: the card's body and its head's count; chip: the robot page's header verdict, the same word and glyph as the card's; h, badge: app.js's element builder and status badge (badge(status, word, attrs, wordAttrs));
 // label(status): the status's own word, status.js's when it loaded
-export function paint({ host, sum, chip, list, h, badge, label }) {
+// sync(el, ...kids): app.js's syncKids, which leaves a child that is the same as before alone (so a link in the card keeps the focus through a repaint);
+// extras: { check id: a node } appended to that check's row (the Observatory link for an alarm or for who holds the robot)
+export function paint({ host, sum, chip, list, h, badge, label, sync = (el, ...kids) => el.replaceChildren(...kids), extras = {} }) {
   const v = overall(list);
-  sum.textContent = `${v.passed} of ${v.of}`;
+  const count = `${v.passed} of ${v.of}`;
+  if (sum.textContent !== count) sum.textContent = count;
   sum.className = 'sum ' + (v.status === 'ok' ? 'ok' : v.status === 'error' ? 'bad' : '');
-  if (chip) { chip.hidden = false; chip.dataset.status = v.status; chip.replaceChildren(badge(v.status, v.word)); }
-  host.replaceChildren(
+  if (chip) { chip.hidden = false; chip.dataset.status = v.status; sync(chip, badge(v.status, v.word)); }
+  sync(host,
     h('div', { class: 'readyhead' }, badge(v.status, v.word, { id: 'readiness-overall' }), h('span', { class: 'faint' }, 'from what the robot reports; an unknown is not a pass')),
     h('ul', { id: 'readiness-checks', class: 'checks' }, list.map((c) => h('li', { 'data-check': c.id, 'data-status': c.status },
-      badge(c.status, label(c.status), { class: 'ui-badge ready-badge' }), h('span', { class: 'what' }, c.what), h('span', { class: 'val' }, c.val)))));
+      badge(c.status, label(c.status), { class: 'ui-badge ready-badge' }), h('span', { class: 'what' }, c.what), h('span', { class: 'val' }, c.val), extras[c.id]))));
 }

@@ -6,7 +6,8 @@ areas, objects, profile versions, calibration), set and run goals (from a placed
 exclusive lock, calibrate and choose among the profile versions of a simulated robot, name an object, and STOP, with the
 same limits as the operator. What it may not do is not a tool here, and cannot be reached by one that is added
 carelessly: every call goes through `Api`, whose allow-list is the only set of routes this process will call. The tools:
-robots (list_robots, get_robot, get_robot_map, get_sighting, get_robot_description, get_alarms, get_health), the lock and
+robots (list_robots, get_robot, get_robot_map, get_sighting, get_robot_facts, get_robot_actions, get_robot_description, get_alarms,
+get_health), the lock and
 driving (acquire_lock, renew_lock, release_lock, drive, stop_robot, stop_all), goals and runs (list_goals, get_goal,
 create_goal, run_goal, run_adhoc_goal, list_runs, get_run, cancel_run, save_run), sites (list_sites, get_site, list_areas,
 get_area, area_at, list_objects, get_inventory, get_site_guardrails, export_site, label_object), profile versions
@@ -22,12 +23,13 @@ start_calibration, cancel_calibration, keep_calibration).
 - **No profile writes** (a profile carries the robot's limits, which a goal may only add to): an agent reads versions and
   diffs them, and chooses among the ones the operator saved; it saves and imports none. A calibration's keep writes only
   the value its procedure measured, inside the procedure's bounds; the operator's tape (`reference`) is not a tool.
-- **No real robots by default** (§3.8, RFC-0002 §3.5: a real run needs the operator in the room): `target` is `sim`
-  unless the operator started this server with MC_MCP_ALLOW_REAL=1. A calibration (it walks with no wall or cliff
-  check) and the choice of a profile version are real runs and real changes in the same way: refused for a robot whose
-  environment is `real` unless MC_MCP_ALLOW_REAL=1.
-- **No opting out of the rehearsal**: a goal with `sim_first: false` is refused here; the real run of a goal waits for a
-  simulator run of it, whatever the agent says.
+- **No real robots by default** (§3.8, RFC-0002 §3.5: a real run needs the operator in the room): unless the operator
+  started this server with MC_MCP_ALLOW_REAL=1, `target` is `sim`, and every tool that moves or reconfigures a robot (a
+  goal, driving, a calibration, which walks with no wall or cliff check, the choice of a profile version) is refused for a
+  robot Mission Control says is `real`. `target: sim` does not make a real robot a simulator: Mission Control runs a real
+  robot's goal as real whatever the target.
+- **No opting out of the rehearsal**: a goal with `sim_first: false` is refused here, and a library goal the operator saved
+  with `sim_first: false` is not run on a real robot by an agent; the real run of a goal waits for a simulator run of it.
 - **STOP is never refused and never needs the lock.**"""
 
 import json
@@ -91,10 +93,16 @@ class Api:
             with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
                 return json.loads(resp.read())
         except urllib.error.HTTPError as exc:
-            err = json.loads(exc.read())["error"]
+            raw = exc.read()
+            try:
+                err = json.loads(raw)["error"]
+            except (ValueError, KeyError, TypeError):      # not Mission Control's answer (a proxy's 502 page): said as it is, never a crash
+                raise ToolError(f"http_{exc.code}: {method} {path} answered {exc.code} {exc.reason}: {raw[:200].decode(errors='replace')}") from None
             raise ToolError(f"{err['code']}: {err['message']}") from None
         except urllib.error.URLError as exc:
             raise ToolError(f"unreachable: Mission Control at {self.base} did not answer ({exc.reason})") from None
+        except (TimeoutError, OSError) as exc:              # the answer did not come in TIMEOUT_S, or the connection broke mid-answer
+            raise ToolError(f"unreachable: Mission Control at {self.base} did not finish answering {method} {path} ({exc})") from None
 
     def target(self, target: str) -> str:
         if target != "sim" and not self.allow_real:
@@ -102,13 +110,16 @@ class Api:
                           "(start this server with MC_MCP_ALLOW_REAL=1 to allow it)")
         return target
 
+    def is_real(self, robot_id: str) -> bool:
+        return self.call("GET", f"/robots/{q(robot_id)}")["robot"]["real"]
+
     def sim_robot(self, robot_id: str) -> None:
-        """For what moves or reconfigures a robot with no `target` to say so: refused when the robot's environment is `real`, unless
-        the operator allowed real runs. A robot whose file holds the robot itself has no environment and is not one."""
+        """For what moves or reconfigures a robot: refused when it is a real one, unless the operator allowed real runs. Mission Control
+        says which robots are real (`real`: the profile's environment, and a robot file that holds the robot itself is real); a goal's
+        `target: sim` does not make a real robot a simulator."""
         if self.allow_real:
             return
-        profile = self.call("GET", f"/robots/{q(robot_id)}")["robot"].get("profile")
-        if profile and profile.get("variant") == "real":
+        if self.is_real(robot_id):
             raise Refused(f"refused: {robot_id} is a real robot; an agent may not do this to one (start this server with "
                           "MC_MCP_ALLOW_REAL=1 to allow it)")
 
@@ -119,7 +130,9 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
     mcp = MCPServer("mission-control", instructions=(
         "Mission Control: the operator's robots, goals, sites and areas. Read first (list_robots, get_robot, list_sites), "
         "then set a goal with run_goal or run_adhoc_goal and follow it with get_run. stop_robot and stop_all are always allowed. "
-        "You cannot fire, take a robot from another client, draw areas, write a profile, opt a goal out of its rehearsal, or run on a real robot."))
+        "You cannot fire, take a robot from another client, draw areas, write a profile, or opt a goal out of its rehearsal. "
+        + ("The operator allowed real runs: a real robot moves only after its goal was rehearsed in the simulator." if api.allow_real else
+           "You cannot move a real robot (`real` in list_robots): goals, driving and calibration are for simulated ones.")))
 
     def no_opt_out(goal: dict) -> dict:
         if isinstance(goal, dict) and goal.get("sim_first") is False:
@@ -130,17 +143,22 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
     # --- robots ----------------------------------------------------------------------------------------
     @mcp.tool()
     def list_robots() -> dict:
-        """The robots: id, label, kind, whether each is online (measured from its last answer), who holds its lock."""
+        """The robots: id, label, kind, `real` (moving it moves a real robot), whether each is online (measured from its last answer;
+        `last_seen_age_s`, and `offline_reason` when it is not), who holds its lock, and who drives it (`driven_by`)."""
         return api.call("GET", "/robots")
 
     @mcp.tool()
     def get_robot(robot_id: str) -> dict:
-        """One robot: its capabilities (what it can do), its status (pose, battery, mode), its site, the goal run on it."""
+        """One robot: as list_robots, plus its capabilities (what it can do), its status (pose, battery, mode), its site, the goal run
+        on it, its guardrails, rates, profile (null for a robot whose file holds the robot itself), the battery rule's verdict, the
+        alarm feed's last minute, and `reads` (whether get_robot_facts and get_robot_actions answer for it)."""
         return api.call("GET", f"/robots/{q(robot_id)}")
 
     @mcp.tool()
     def get_robot_map(robot_id: str) -> dict:
-        """The robot's occupancy grid in the site frame (-1 unknown, 0 free, 100 occupied), if it has a map."""
+        """The robot's occupancy grid in the site frame, if it has a map: `resolution_m`, `origin` [x, y] of cell 0, `width`,
+        `height`, and `data`, one int per cell, row by row from the origin (-1 unknown, 0 free, 100 occupied). Large: a 200 x 200
+        grid is 40,000 numbers; ask for it when the map itself is the question."""
         return api.call("GET", f"/robots/{q(robot_id)}/map")
 
     @mcp.tool()
@@ -169,7 +187,7 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
     @mcp.tool()
     def get_alarms(robot_id: str) -> dict:
         """The robot's alarm feed for the last minute: the worst alarm, and the worst naming each joint. Read only; an alarm
-        is not acknowledged, it ages out."""
+        is not acknowledged, it ages out. Older alarms outside a run are not kept for an agent; a run's own are in get_run."""
         return {"ok": True, "alarms": api.call("GET", f"/robots/{q(robot_id)}")["robot"]["alarms"]}
 
     @mcp.tool()
@@ -210,8 +228,8 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
 
     @mcp.tool()
     def start_calibration(robot_id: str, procedure: str, params: dict | None = None) -> dict:
-        """Start a calibration procedure (odometry_scale): the robot walks, holding the robot like a goal run, and STOP ends
-        it. Not for a real robot unless the operator allowed real runs: it walks with no wall or cliff check. Follow it with
+        """Start a calibration procedure (odometry_scale; `params` {speed_mps, seconds}, defaults from the procedure, see
+        get_calibration): the robot walks, holding the robot like a goal run, and STOP ends it. Not for a real robot unless the operator allowed real runs: it walks with no wall or cliff check. Follow it with
         get_calibration."""
         api.sim_robot(robot_id)
         return api.call("POST", f"/robots/{q(robot_id)}/calibration", {"procedure": procedure, "params": params or {}})
@@ -233,7 +251,8 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
     @mcp.tool()
     def acquire_lock(robot_id: str) -> dict:
         """Take the exclusive control lock of a robot to drive it. Refused, naming the holder, while another client holds it
-        (a goal run holds it too). Returns a session to send with every drive. The lease ends after 20 s of silence."""
+        (a goal run holds it too). Returns a session to send with every drive. The lease ends after the robot's lease time
+        (`control.lease_s` in get_robot, 20 s by default) of silence."""
         return api.call("POST", f"/robots/{q(robot_id)}/lock", {"client": api.client})
 
     @mcp.tool()
@@ -248,8 +267,10 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
 
     @mcp.tool()
     def drive(robot_id: str, session: str, vx: float, vyaw: float = 0.0) -> dict:
-        """Drive: forward speed vx in m/s, turn rate vyaw in rad/s. The command lasts the robot's deadman time (0.5 s), so
-        send it again to keep going; the robot's own limits apply."""
+        """Drive: forward speed vx in m/s, turn rate vyaw in rad/s. The command lasts the robot's deadman time (`control.deadman_s`,
+        0.5 s by default), so send it again to keep going; the robot's own limits apply, and a turn on the spot slower than the
+        profile's floor is refused (stand_turn_below_floor). Not for a real robot unless the operator allowed real runs."""
+        api.sim_robot(robot_id)
         return api.call("POST", f"/robots/{q(robot_id)}/drive", {"vx": vx, "vyaw": vyaw, "session": session})
 
     @mcp.tool()
@@ -278,8 +299,9 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
     def create_goal(goal: dict) -> dict:
         """Define a goal in the library: {name, folder?, kind, params, done_when?, must_not?, expect?, budget?}. Kinds: point
         {x, y}; go_to_object {kind | label | id, area?}; go_to_area {area}; explore {area} or {site: true}; inventory {areas?}.
-        must_not lists guardrails (contact, fall, stuck, time_limit {seconds}, max_speed {mps}, drop_clearance {m}); a goal
-        adds to the robot's and the site's and never loosens them."""
+        must_not lists guardrails (contact, fall or drop, stuck or stall, time_limit {seconds}, max_speed {mps}, drop_clearance {m},
+        no_go_area {area}); a goal adds to the robot's and the site's and never loosens them. `scene` names a simulator scene;
+        `sim_first` may only be true here."""
         return api.call("POST", "/goals", no_opt_out(goal))
 
     @mcp.tool()
@@ -289,6 +311,10 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
         when it starts; the first one a site sees is its dock (get_site). A real run waits for a simulator run of the same goal:
         its `conditions.rehearsal` says rehearsed or not_rehearsed, and which robot to rehearse on."""
         body = {"robots": [robot_id], "target": api.target(target)}
+        api.sim_robot(robot_id)
+        if (target == "real" or api.is_real(robot_id)) and api.call("GET", f"/goals/{goal_id}")["goal"].get("sim_first") is False:
+            raise Refused(f"refused: goal {goal_id} is saved with sim_first false; an agent runs no goal on a real robot without its "
+                          "rehearsal (the operator runs this one)")
         if site:
             body["site"] = site
         if start_pose:
@@ -300,6 +326,7 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
         """Run a goal that is not in the library (same shape as create_goal's); nothing is saved. Follow it with get_run.
         `start_pose` as in run_goal."""
         body = {"goal": no_opt_out(goal), "robots": [robot_id], "target": api.target(target)}
+        api.sim_robot(robot_id)
         if site:
             body["site"] = site
         if start_pose:
@@ -308,7 +335,8 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
 
     @mcp.tool()
     def list_runs(robot_id: str | None = None, state: str | None = None, goal_id: int | None = None) -> dict:
-        """Goal runs, newest first, optionally of one robot, in one state, or of one library goal."""
+        """Goal runs, newest first, at most the newest 100 (no paging: narrow by robot, state or goal), optionally of one robot, in one
+        state, or of one library goal."""
         return api.call("GET", "/goal-runs", query={"robot": robot_id, "state": state, "goal": goal_id})
 
     @mcp.tool()

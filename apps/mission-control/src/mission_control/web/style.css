@@ -69,6 +69,8 @@ input.w { width: 100%; }
 .holder { font-size: var(--fs-2); margin-top: 2px; overflow-wrap: anywhere; }
 .robotcard { margin-bottom: 6px; }
 .robotcard .robot { margin-bottom: 0; }
+.real-badge { display: inline-block; padding: 0 7px; border-radius: var(--radius-pill); background: var(--danger-solid); color: var(--text-on-solid); font-size: var(--fs-1); font-weight: 700; letter-spacing: .06em; vertical-align: middle; }
+.btn[data-armed] { background: var(--danger-solid); border-color: var(--danger-solid); color: var(--text-on-solid); }
 a.open { display: inline-block; padding: 6px var(--sp-1); font-size: var(--fs-2); color: var(--accent-text); }
 
 /* the map */
@@ -102,6 +104,10 @@ a.watch[aria-disabled="true"] { color: var(--text-3); pointer-events: none; text
 .stop { min-height: var(--stop-h); padding: 0 18px; font-weight: 700; letter-spacing: .04em; border-radius: var(--radius-3); border: 1px solid var(--danger-solid); background: var(--danger-solid); color: var(--text-on-solid); }
 .stop.all { padding: 0 14px; font-weight: 600; background: transparent; color: var(--status-error-on); }
 .stop:hover:not(:disabled) { filter: brightness(1.1); }
+.stop[aria-busy="true"] { opacity: .7; cursor: progress; }
+.stopfail { position: sticky; top: 0; z-index: var(--z-stop); display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--danger-solid); color: var(--text-on-solid); font-size: var(--fs-3); }
+.stopfail[hidden] { display: none; }
+.stopfail b { flex: 1; overflow-wrap: anywhere; }
 
 /* a robot whose state is old: its values dim (the kit's .ui-stale) and one age says how old; an action that needs a fresh state is disabled with its reason */
 .kv.ui-stale, .facts.ui-stale { display: flex; align-items: baseline; gap: 2px var(--sp-3); }
@@ -289,7 +295,7 @@ fieldset.stgroup legend { padding: 0 6px; font-family: var(--font-mono); font-si
 .diff > div:last-child { border-bottom: 0; }
 .diff .p { color: var(--text-2); flex: 1 1 100%; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1099px) {
   .bodygrid { grid-template-columns: minmax(0, 1fr); }
   .kvgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

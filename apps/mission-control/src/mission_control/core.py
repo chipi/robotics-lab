@@ -5,6 +5,7 @@ Time is injected (`clock` for durations, `wall` for stamps), and `tick()` is wha
 service each robot has its own thread calling `tick_robot`, so a robot that stops answering holds up
 only itself (§3.3.1); a test calls `tick()` by hand with a fake clock."""
 
+import sys
 import threading
 import time
 from pathlib import Path
@@ -24,6 +25,8 @@ from .store import Store, dumps, loads
 TICK_S = 0.1
 PROGRESS_EVERY_S = 1.0
 STOP_ALL_WAIT_S = 3.0
+SLOW_CANCEL_S = 5.0
+LEFTOVER_CANCEL_S = 3.0     # at most this long at start for the navigators to take the cancel of a run the last process left
 
 
 class ActiveRun:
@@ -73,8 +76,35 @@ class MissionControl:
         self._stopping = threading.Event()
         self._group_lock = threading.RLock()
         self._cancelling: set = set()
+        self._forming: set = set()      # groups whose children are still being created: not ended until all exist
+        self._interrupt_leftovers()
 
     # --- running -------------------------------------------------------------------------------------
+
+    def _interrupt_leftovers(self) -> None:
+        """Runs the last process left queued or running have no one driving them now: they end `interrupted`, a group's children before its
+        parent. Each robot that had one is told to cancel on its navigator (best effort, a few seconds at most: a navigator that still runs
+        the goal would hold the robot under no record)."""
+        rows = self.store.all("SELECT id, robot, state, share FROM goal_runs WHERE state IN ('queued', 'running') ORDER BY share IS NOT NULL, id")
+        for row in rows:
+            reason = f"Mission Control restarted while this run was {row['state']}: nothing of this process was driving it any more"
+            self.store.execute("UPDATE goal_runs SET state = 'interrupted', reason = ?, as_expected = 0, ended_at = ? WHERE id = ?",   # as _end_run: no end but its own is as expected
+                               (reason, self.wall(), row["id"]))
+            self.bus.emit("goal-run", robot=None if row["share"] else row["robot"], goal_run=row["id"], state="interrupted", reason=reason, as_expected=False)
+        held = {self.robots[r["robot"]] for r in rows if not r["share"] and r["robot"] in self.robots and self.robots[r["robot"]].navigator is not None}
+
+        def cancel(rt) -> None:
+            try:
+                rt.navigator.goal_cancel()
+            except Exception:           # noqa: BLE001 - best effort: the robot may be off, the navigator down
+                pass
+
+        threads = [threading.Thread(target=cancel, args=(rt,), daemon=True) for rt in held]
+        for t in threads:
+            t.start()
+        deadline = time.monotonic() + LEFTOVER_CANCEL_S
+        for t in threads:
+            t.join(max(0.0, deadline - time.monotonic()))
 
     def tick(self) -> None:
         for rt in self.robots.values():
@@ -129,7 +159,7 @@ class MissionControl:
     def robot_brief(self, rt: RobotRuntime) -> dict:
         online = rt.online()
         lock = rt.gate.who()
-        return {"id": rt.cfg.id, "label": rt.cfg.label, "kind": rt.cfg.kind, "online": online,
+        return {"id": rt.cfg.id, "label": rt.cfg.label, "kind": rt.cfg.kind, "real": rt.cfg.runs_real, "online": online,
                 "lock": lock, "last_seen_age_s": self._age(rt), "driven_by": rt.driven_by(lock.get("holder")),
                 **({} if online else {"offline_reason": rt.link.last_error})}      # a robot that never answered says why, not only that
 
@@ -176,9 +206,14 @@ class MissionControl:
 
         def one(rt):
             try:
-                results[rt.cfg.id] = self.stop(rt.cfg.id, client)
+                results[rt.cfg.id] = rt.stop(client)       # the robot's own answer is the report; the run's end after it can take longer
             except Exception as exc:
                 results[rt.cfg.id] = {"robot": rt.cfg.id, "confirmed": False, "error": f"{type(exc).__name__}: {exc}"}
+                return
+            try:
+                self._after_stop(rt)
+            except Exception as exc:        # noqa: BLE001 - the stop was sent and is reported; the run's end is said on the stream
+                self.bus.emit("error", robot=rt.cfg.id, message=f"STOP: {type(exc).__name__}: {exc}")
 
         workers = [threading.Thread(target=one, args=(rt,), daemon=True) for rt in self.robots.values()]
         for w in workers:
@@ -200,6 +235,14 @@ class MissionControl:
                 if settle is not None:
                     settle(3.0)            # a navigator in its own process sees the lost lease at its next tick
                 rt.navigator.step()
+                self._sync(rt, rt.active)
+            if rt.active and rt.navigator is not None:
+                # still running: its navigator took the lease after the STOP (a start in flight held this lock), so it never lost
+                # one. A STOP is never lost: the run is cancelled.
+                try:
+                    rt.navigator.goal_cancel()
+                except Exception as exc:    # noqa: BLE001 - the robot is stopped already; the run's end is said, never raised
+                    self.bus.emit("error", robot=rt.cfg.id, message=f"STOP: the run's cancel was not delivered: {exc}")
                 self._sync(rt, rt.active)
 
     # --- the goal library -----------------------------------------------------------------------------
@@ -366,19 +409,23 @@ class MissionControl:
              dumps({"done_when": goal["done_when"], "not_checkable": []}), now, now, share, client))
         self.bus.emit("goal-run", goal_run=parent_id, state="running", share=share, robots=ids, client=client)
         held = None
-        for rt in rts:
-            site_id = self._site_of(body, rt)
-            if not rt.online():
-                self._refuse_child(rt, goal, goal_id, parent_id, site_id, target, f"{rt.cfg.id} is offline: left out", client)
-                continue
-            with rt.mutex:
-                if rt.active:
-                    self._refuse_child(rt, goal, goal_id, parent_id, site_id, target, f"goal run {rt.active.id} holds {rt.cfg.id}: left out", client)
+        self._forming.add(parent_id)
+        try:
+            for rt in rts:
+                site_id = self._site_of(body, rt)
+                if not rt.online():
+                    self._refuse_child(rt, goal, goal_id, parent_id, site_id, target, f"{rt.cfg.id} is offline: left out", client)
                     continue
-                child = self._create_and_start(rt, goal, goal_id, site_id, target, parent_id, client)
-            if child["state"] == "refused" and str(child["reason"]).startswith("driven by"):
-                held = (rt.cfg.id, child["reason"])
-                break
+                with rt.mutex:
+                    if rt.active:
+                        self._refuse_child(rt, goal, goal_id, parent_id, site_id, target, f"goal run {rt.active.id} holds {rt.cfg.id}: left out", client)
+                        continue
+                    child = self._create_and_start(rt, goal, goal_id, site_id, target, parent_id, client)
+                if child["state"] == "refused" and str(child["reason"]).startswith("driven by"):
+                    held = (rt.cfg.id, child["reason"])
+                    break
+        finally:
+            self._forming.discard(parent_id)
         if held is not None:
             for k in self.store.all("SELECT id, state FROM goal_runs WHERE parent_id = ?", (parent_id,)):
                 if k["state"] in goals.ACTIVE:
@@ -403,7 +450,7 @@ class MissionControl:
         soon as one has reached the goal."""
         with self._group_lock:
             parent = self.store.one("SELECT * FROM goal_runs WHERE id = ?", (parent_id,))
-            if parent is None or parent["state"] in goals.TERMINAL:
+            if parent is None or parent["state"] in goals.TERMINAL or parent_id in self._forming:
                 return
             kids = self.store.all("SELECT * FROM goal_runs WHERE parent_id = ? ORDER BY id", (parent_id,))
             active = [k for k in kids if k["state"] in goals.ACTIVE]
@@ -512,8 +559,8 @@ class MissionControl:
             self._end_run(run_id, rt, goal, "failed", f"the navigator did not start the goal: {exc}", None, None, None)
             return self.get_run(run_id)
         status = rt.navigator.goal_status()
-        if status["state"] == "refused":
-            self._end_run(run_id, rt, goal, "refused", status.get("reason"), None, None, None)
+        if status["state"] in ("refused", "failed"):      # failed: the start got no answer, the goal may be running and was told to cancel
+            self._end_run(run_id, rt, goal, status["state"], status.get("reason"), None, None, None)
             return self.get_run(run_id)
         self.store.execute("UPDATE goal_runs SET state = 'running', started_at = ?, run_key = ? WHERE id = ?",
                            (self.wall(), started.get("run_key"), run_id))
@@ -697,10 +744,20 @@ class MissionControl:
             self._refresh_group(run_id)
             return self.get_run(run_id)
         rt = self.robot(row["robot"])
+        t0 = time.monotonic()
         with rt.mutex:
+            t1 = time.monotonic()
             if rt.active and rt.active.id == run_id and rt.navigator is not None:
-                rt.navigator.goal_cancel()
+                try:
+                    rt.navigator.goal_cancel()
+                except (OSError, GateError, ProtocolError) as exc:
+                    raise ApiError(503, "cancel_not_sent", f"goal run {run_id} goes on: {exc}; STOP stops the robot",
+                                   goal_run=run_id) from None
+                t2 = time.monotonic()
                 self._sync(rt, rt.active)
+                if time.monotonic() - t0 > SLOW_CANCEL_S:     # a cancel took over 30 s once on the simulator (2026-12-07) and never again: where the time went
+                    print(f"mission-control: goal run {run_id}: a slow cancel: {t1 - t0:.2f} s for the robot's lock, {t2 - t1:.2f} s for the "
+                          f"navigator's cancel, {time.monotonic() - t2:.2f} s after", file=sys.stderr, flush=True)
         return self.get_run(run_id)
 
     def plan(self, text, robot: str | None = None, site: str | None = None) -> dict:

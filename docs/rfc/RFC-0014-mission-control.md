@@ -1,21 +1,25 @@
 # RFC-0014 — Mission Control: one API for every robot, goals in words, places and objects
 
 **Status:** Accepted, revision 2 (2026-11-18). The operator, 2026-11-18: "goal is to deliver all
-ideas we wrote down". Built, in `control/` (eb6a560): of step 1 the API contract and its tests, the
+ideas we wrote down". Built, in `apps/mission-control/` (eb6a560): of step 1 the API contract and
+its tests, the
 fake robot with its fake site, the registry from robot files, the lock through the gate for the fake
 robot, the goal library with ad-hoc runs, `must_not` at robot, site and goal level, goal runs with
 every outcome, and rates that are settings; of step 3, against the fake robot only, the site and
 area library, objects with stable ids, naming, `inventory`, `go_to_object`, `explore`, `not_found`,
 `done` and `result`; and, ahead of its turn, `go_to_area` and `explore {area}` of step 9. Then, in
-the next commit (920cc90): the page of step 1 (robots, the map with the objects and areas layers, the
+the next commit (920cc90): the page of step 1 (robots, the map with the objects and areas layers,
+the
 library, point goals by tapping the map, goal runs from the event stream, STOP and STOP ALL, a Watch
 link that is disabled while the run key is null), the areas the operator draws, renames and deletes
 on that map, and site export and import. Then the MCP server of step 1 (62de2f0; the operator
-approved the official `mcp` SDK for `control/` only), so step 1 is built except the `/watch` link,
+approved the official `mcp` SDK for `apps/mission-control/` only), so step 1 is built except the
+`/watch` link,
 which needs a run key (the fake robot writes no Observatory run). Then, against the simulated duck:
 step 2 (44686d5: the navigator API as its own process, `duck-nav-server`, and the `duck-sim` adapter
 in Mission Control with run keys, the Watch link and the goal run's id and name in the Observatory
-run, `viewer/CONTRACT.md`), the guardrails enforced in the real navigator with the loop's decisions
+run, `apps/observatory/CONTRACT.md`), the guardrails enforced in the real navigator with the loop's
+decisions
 relayed per goal run (3d8ac35, O17), step 5 and 6 (1a13fa0: one goal on several robots with `share`
 each or any; goals in words by a phrase matcher, with an optional LLM planner that is off unless
 `planner.json` exists and has never been called against a real endpoint) and step 7 (c1339e1:
@@ -24,7 +28,13 @@ run together from the root compose file, both health checks and one point goal o
 through the containerised Mission Control checked on 2026-11-18, memory capped, `make stack-up`),
 step 4 (2049e7c: the NXT adapter over nxt-web's lock, tested against `nxt-web --fake` only; 2f878d7:
 nxt-web's own page takes the lock and a command with no lease is refused) and step 0 (the robot
-file's format of §3.3.1, decided 2026-11-18). Not built: steps 8 and 10 to 12, and `share: split`.
+file's format of §3.3.1, decided 2026-11-18). Built since: step 8's real duck (`duck_real.py`,
+`tests/test_duck_real.py`, a run refused unless the robot file sets `allow_real_runs`; the adapter
+has not been used on a real robot) and step 12's rename (the Observatory; `apps/observatory/`). The
+NXT adapter now speaks JSON-RPC to nxt-web's gate socket (RFC-0033 gap 4), not to its `/api/lock`.
+Not built: step 8's EV3, step 12's flotilla integration, and `share: split` (a 501, CONTRACT.md).
+Steps 10 and 11 were not re-checked on 2026-12-07; the explore runner has a relocalisation switch
+(`--no-relocalise`, `labrunner/explore_run.py`).
 **Builds on:** [RFC-0006](RFC-0006-mission-control.md) (the vision, superseded in part, §2.1),
 [RFC-0003](RFC-0003-robot-interface.md) (one robot interface),
 [RFC-0002](RFC-0002-robot-brain.md) §3.9 to §3.10 (several robots, the brain's API),
@@ -197,7 +207,8 @@ fire (§3.8).
 Errors are `{ok: false, error: {code, message}}` with an honest status code. A command to a robot
 that is offline is an error, never a silent queue. A goal refused for a robot says why, in a field
 a client can show (§3.3.2, the rule). Units are SI and frames are `map`/`odom`/`base_link` as in the
-contract of miniview (`viewer/CONTRACT.md`), plus the site frame (§3.5.1); every response that
+contract of miniview (`apps/observatory/CONTRACT.md`), plus the site frame (§3.5.1); every response
+that
 carries a position names its `frame`.
 
 #### 3.2.2 Transport: HTTP JSON and a live stream
@@ -211,7 +222,8 @@ carries a position names its `frame`.
   battery when known), events as they happen, the map only when it changes and at most once a
   second. They are settings per robot (in its file) and per subscription (a client on a slow link
   asks for less), within what the robot's interface allows. SSE is what miniview's live view
-  already uses (requirements §4); not verified here against `viewer/CONTRACT.md` in detail.
+  already uses (requirements §4); not verified here against `apps/observatory/CONTRACT.md` in
+  detail.
 - **Why not JSON-RPC to clients, as RFC-0003 does to robots:** the robot interface is a private,
   persistent, bidirectional line to one robot, where JSON-RPC's methods and subscriptions fit.
   Clients are many, include browsers and phones, and want cacheable reads, status codes and tools
@@ -231,7 +243,8 @@ registry is the set of files the operator edits.
 
 **The file's format** is decided (2026-11-18, the operator: "All as recommended", after the specs
 were read: `docs/wip/ROBOT-FILE-FORMAT-PROPOSAL.md`). JSON, one file per robot, built in
-`control/src/mission_control/robots.py` and `robotfile.py`, described in `control/CONTRACT.md`:
+`apps/mission-control/src/mission_control/robots.py` and `robotfile.py`, described in
+`apps/mission-control/CONTRACT.md`:
 
 - **`factsheet`** is a subset of VDA 5050 3.0.0's factsheet with **VDA's names verbatim**
   (camelCase, SI units), so a real VDA robot's factsheet can fill it by copying:
@@ -247,11 +260,13 @@ were read: `docs/wip/ROBOT-FILE-FORMAT-PROPOSAL.md`). JSON, one file per robot, 
   no field for them), `guardrails`, `rates`, `online_after_s`, `teams`.
 - **Two values inside the factsheet are ours, and the contract says so:** the kinematics `LEGGED`
   for the duck (VDA's enum is extensible and has no legs) and an action's `irreversible`.
-- **The robot's `max_speed` guardrail may never be above `factsheet.physicalParameters.maximumSpeed`:**
+- **The robot's `max_speed` guardrail may never be above
+  `factsheet.physicalParameters.maximumSpeed`:**
   the guardrail is the limit applied, the factsheet is what the robot can do. A file that breaks it
   does not load.
 - **`id` stays ours** (lower case, digits, dashes); `manufacturer` and `serialNumber` are added only
-  when a VDA robot is. **No VDA adapter is built.** The field names are borrowed so that one would be
+  when a VDA robot is. **No VDA adapter is built.** The field names are borrowed so that one would
+  be
   a copy, not a translation.
 
 Each robot gets **one connection, its own task, its own timeouts**: a slow or dropped robot is
@@ -320,8 +335,9 @@ in:
   control and is recorded (who, from whom, when). This is for one operator with several of his own
   clients. Between different people's clients nobody may eject another while connected: that is
   RFC-0017's rule, and it may remove or restrict takeover (§5, question 3).
-- **The NXT:** its lock lives in `nxt-web`'s Controller (`/api/lock`), the only process on the
-  brick's link; Mission Control's NXT adapter uses it.
+- **The NXT:** its lock lives in `nxt-web`'s Controller, the only process on the
+  brick's link; Mission Control's NXT adapter speaks JSON-RPC to nxt-web's gate socket (`nxt.py`;
+  `/api/lock` is for nxt-web's own page).
 - **No pairing yet.** The first build has no pairing, keys, TLS or discovery: it runs in home-lab
   mode, where a client's identity is its `hello {client}`, the tailnet is the authentication, and
   the lease is enforced. Pairing and the rest come later, per RFC-0017.
@@ -399,7 +415,8 @@ goal   { id, name, folder, kind: "go_to_object",
 
 #### 3.4.3 Goal runs: states, outcomes, results
 
-A goal run (an attempt) records its state: `queued → running → reached | done | refused | failed |
+A goal run (an attempt) records its state: `queued → running → reached | done | refused | timeout |
+stalled | failed |
 stopped_by_guardrail | not_found | cancelled | interrupted`, progress (distance left, time used,
 conditions so far, the area it believes it is in), and the reason on any end that is not
 `reached` or `done`.
@@ -407,6 +424,11 @@ conditions so far, the area it believes it is in), and the reason on any end tha
 `not_found` is new: an object goal whose budget was spent, or which has no frontier left to
 explore, without finding what it was asked to find. It is different from `refused` (the goal could
 not start, or the planner said no path) and from `failed` (the robot tried and a condition broke).
+
+`timeout` is a run whose `done_when` time limit was spent before the goal was reached; `stalled` is
+a
+run whose robot stopped getting closer by its own map (`libs/runfile/src/runfile/navcontract.py`,
+`ENDS`; `apps/mission-control/CONTRACT.md`).
 
 `done` is for goals that have no target to reach: an `explore` or `inventory` that ends, whether
 no frontier is left or the budget is spent, is not a failure (the operator, 2026-11-18). Its
@@ -603,7 +625,8 @@ create areas." And: "I would name areas like my rooms, so I can manage those."
 3. The operator draws and names the areas in the site library, on the map the robot built, with its
    objects as the reference. Nothing is pre-filled. He can also rename, redraw, merge, split and
    delete them.
-4. From then on "which area am I in" is geometry: the robot's pose on the site map inside an outline.
+4. From then on "which area am I in" is geometry: the robot's pose on the site map inside an
+  outline.
    It is exact.
 5. The type guess becomes a check. Today the duck names the type of room it is in from the confirmed
    objects near it (a fridge votes kitchen). That is a **guess of the area type** ("kitchen-like"),
@@ -659,7 +682,8 @@ module is made for its 3D scene and not read for this RFC, and to share the code
 drift.
 
 What stays out: playback, the above/eye views, timelines, comparison. For those the page shows a
-link, "Watch" (`/watch/<key>` or `.../latest`, `viewer/CONTRACT.md`), which opens the Observatory's
+link, "Watch" (`/watch/<key>` or `.../latest`, `apps/observatory/CONTRACT.md`), which opens the
+Observatory's
 deep view. The map is a drawing for commanding; it is not a second Observatory.
 
 ### 3.7 Robots in v1, and the navigator API
@@ -712,7 +736,8 @@ not list in `capabilities.navigator.goal_kinds` is refused at the adapter.
   the navigator's: stop, mark the goal run `interrupted`, resume only when the operator says so.
 - **Real-duck goals** need the operator in the room with a STOP at hand (RFC-0002 §3.5).
 - **Firing** (the NXT shooter) is irreversible: always proposed, never automatic, and the API offers
-  it only as an explicit call by the operator (RFC-0003 §2.3, RFC-0005 §2.3). **An agent over MCP may
+  it only as an explicit call by the operator (RFC-0003 §2.3, RFC-0005 §2.3). **An agent over MCP
+  may
   not fire** (the operator, 2026-11-17: decided). Mission Control itself enforces it: the agent is
   Mission Control's client and the robot's gate sees only Mission Control. The agent can drive, run
   goals and STOP, with the same limits as the operator. The planner (§3.4.5) has no `fire` either.
@@ -829,7 +854,9 @@ to use on the Mac mini; the operator's own setup rules apply there.
 
 ## 4. Order
 
-Where the code lives: a new top-level directory `control/` beside `duck/`, `nxt/` and `viewer/`,
+Where the code lives (the proposal of 2026-11-17; it was built as `apps/mission-control/`, the
+viewer as `apps/observatory/`): a new top-level directory `control/` beside `duck/`, `nxt/` and
+`viewer/`,
 with `control/src/mission_control/` and its own tests, a `CONTRACT.md` for the API, a Makefile
 target pair (`control-up`, `test-control`) like the others. Python, no new runtime dependency is
 proposed here; SQLite comes with the standard library; the HTTP server and the SSE stream are
@@ -866,12 +893,14 @@ assumed). Mission Control ships as a container image from its first slice (§3.1
    and confirm.
 7. **Per-client tokens**, then the mobile app's needs, then Slack. Tokens built; the mobile app and
    Slack are later (the operator, 2026-11-18: "2CC").
-8. **EV3 and the real duck**, each after its own interface, deadman and safety review.
+8. **EV3 and the real duck**, each after its own interface, deadman and safety review. The real
+  duck's adapter is built (`duck_real.py`, `allow_real_runs`); the EV3 and a run on a real duck are
+  open.
 9. **`go_to_area` and `explore {area}`** on the operator's outlines; the type guess as a check on
    the pose.
 10. **Relocalisation at a real site** from landmarks (§3.5.4); `split` of one goal across robots.
 11. **A real video recogniser** in a robot's capabilities.
-12. **The Observatory rename**, and the flotilla integration (RFC-0006 §5, item 4).
+12. **The Observatory rename** (done), and the flotilla integration (RFC-0006 §5, item 4; open).
 
 ## 5. Open questions
 
@@ -903,7 +932,8 @@ kept to record where each answer went.
    operator widened it beyond Mission Control and the NXT: five laptops and five robots in one
    room, three ducks and three laptops, each person driving only the robot they are allowed to
    connect to and not ejectable while connected. That is [RFC-0017](RFC-0017-robot-access.md),
-   Accepted. The NXT's lock lives in `nxt-web`'s Controller (`/api/lock`): answered. The takeover
+   Accepted. The NXT's lock lives in `nxt-web`'s Controller (reached over its gate socket):
+   answered. The takeover
    and the no-ejection rule, answered with RFC-0017 (the operator, 2026-11-18: "Take the advisor
    version"): a robot's owner may take back a robot they lent; among owners of different robots
    nobody ejects anybody; v1 is a config list of the client names allowed to take over.
@@ -911,20 +941,23 @@ kept to record where each answer went.
 5. **The goal store:** answered, SQLite (§3.4.6), with export and import as files (question 23).
 6. **The first list of `must_not` conditions.** Answered, and made first-class (the operator,
    2026-11-18: "really good idea ... guardrails of some sort for the robots ... we have to support
-   that"): what the robots report today, as the challenge evaluator does: no contact, no fall, not too
+   that"): what the robots report today, as the challenge evaluator does: no contact, no fall, not
+   too
    close to a drop, not stuck, within its time limit; at three levels, robot, site and goal
    (§3.4.8). **Open:** the exact list per robot kind.
 7. **The event stream's rate and the state's contents.** Answered, and configurable (the operator:
    "OK on Q7, but also configurable"): the defaults are state twice a second (pose, status, battery
    when known), events as they happen, the map only when it changes, at most once a second
-   (§3.2.2). They are settings per robot (in its file) and per client subscription (a phone on a slow
+   (§3.2.2). They are settings per robot (in its file) and per client subscription (a phone on a
+   slow
    link may ask for less), within the limits the robot's interface allows.
 8. **May an MCP agent fire?** Answered: no (§3.8).
 9. **Where it runs.** Answered: the workstation now; the home server (the Mac mini) when the mobile
    app comes, always on, over the private network. Confirmed (the operator: "yes on
    Q9"). (The brain's long-term place stays open, RFC-0002 §5.5.)
 10. **Licence and splitting into its own repository.** Answered: MIT; it stays in robotics-lab
-    until a second program (the mobile app) uses its API, then it splits out. Confirmed ("yes on Q10").
+    until a second program (the mobile app) uses its API, then it splits out. Confirmed ("yes on
+    Q10").
 11. **One goal on several robots (§3.4.4).** Answered: `each` and `any` in v1; `split` later.
 12. **`find_all`.** Answered: dropped; "find all objects" is the `inventory` goal.
 13. **An explore goal that ends by its budget.** Answered: not a failure; outcome `done`, the
@@ -960,7 +993,8 @@ kept to record where each answer went.
     detail one click away in the Observatory (§3.11).
 25. **Who defines areas.** Answered (the operator, 2026-11-18): "why would even a robot suggest an
     area? That's not the goal. The goal is that he can detect in which area he is ... I definitely
-    don't want a robot to create areas", then "Yes, that's it" to the flow of §3.5.3. Only the operator
+    don't want a robot to create areas", then "Yes, that's it" to the flow of §3.5.3. Only the
+    operator
     creates areas; an area is a polygon on the site frame (decided); an outdoor zone is the same
     polygon, nothing more until a robot works outside.
 26. **The per-site-kind hints in the catalogue (§3.5.1).** Answered (the operator, 2026-11-18: "Ok
@@ -1024,14 +1058,15 @@ kept to record where each answer went.
     name was open are now answered (§3.4.6, §3.7, §3.8, §5); the non-goals are re-cut (§2.3);
     RFC-0016 and ADR-0019 are in "Builds on".
   - New goal kinds, `not_found`, a result, several robots on one goal (§3.4); recognisers and
-    localisation among the capabilities, with the rule (§3.3.2); sites, objects, rooms, naming (§3.5);
+    localisation among the capabilities, with the rule (§3.3.2); sites, objects, rooms, naming
+    (§3.5);
     the objects and rooms layers and the sighting resource (§3.6); the navigator API's new methods
     and the run key at goal start (§3.7); the Observatory link and the loop (§3.11); the VDA 5050
     and Open-RMF mapping, marked unverified (§3.12); a glossary (§1.1); the order rewritten (§4).
   - The requirements file gained O13 to O26 and a section for the decisions of 2026-11-18.
   - Not verified while writing: the VDA 5050 and Open-RMF specs (not read); the Observatory's page
     code and whether its drawing can be shared; that a navigator's object ids are not stable across
-    runs (assumed not); the current `viewer/CONTRACT.md` field names.
+    runs (assumed not); the current `apps/observatory/CONTRACT.md` field names.
 - 2026-11-18 — Revision 2, after the operator's review (same revision number, status unchanged:
   the changes are the operator's answers, not a new proposal). Decided:
   - **Site and area replace home and room.** The operator: "there should be nothing hard-coded to a
@@ -1040,7 +1075,8 @@ kept to record where each answer went.
     robots work in, with a kind, its own frame and maps; several sites from the start, a robot at
     one site at a time; "Home" is one site in the library. An area is a part of a site (a room
     indoors, a zone outdoors); objects are in areas. `/homes/{h}` became `/sites/{s}`, "home frame"
-    "site frame", `go_to_room` `go_to_area`. The catalogue keeps a general default and optional hints
+    "site frame", `go_to_room` `go_to_area`. The catalogue keeps a general default and optional
+    hints
     per site kind (§1.1, §3.5).
   - **A site library and an area library** in the page, API and MCP: the operator names sites, and
     within each names and manages areas ("I would name areas like my rooms, so I can manage
@@ -1054,11 +1090,13 @@ kept to record where each answer went.
     where the NXT's lock lives until its bridge is settled.
   - **Q3 grows beyond this app.** The operator: "if people gather in a room, 5 laptops, 5 robots,
     and everybody can connect only to one ... like Bluetooth pairing ... you can drive only your
-    robot you're allowed to connect to, and while you're connected, others cannot eject you ... beyond
+    robot you're allowed to connect to, and while you're connected, others cannot eject you ...
+    beyond
     Lego, apply to ducks". Generalised in RFC-0017 (pairing, permission, exclusive control); here
     the lock stays the decided core and question 3 is answered in principle.
   - **"I agree with all"** of the proposed answers: questions 6, 7, 9, 10, 11, 12 (`find_all`
-    dropped), 13 (`done` for an exploration that ends by its budget), 14, 15, 16, 17, 18, 19, 20, 21,
+    dropped), 13 (`done` for an exploration that ends by its budget), 14, 15, 16, 17, 18, 19, 20,
+    21,
     22, 23 and 24 are recorded as answered in §5, each in the section it changes.
   - **Guardrails are first-class** (question 6; the operator: "we have to support that"): a goal is
     what to do plus its guardrails; three levels, robot, site and goal, merged, a goal adding and
@@ -1074,7 +1112,8 @@ kept to record where each answer went.
     a moved simulator dock (22).
 - 2026-11-18 — Revision 2, the operator on question 25 ("why would even a robot suggest an area?
   That's not the goal. The goal is that he can detect in which area he is ... I definitely don't
-  want a robot to create areas", then "Yes, that's it"). Changed (§3.5.3, §3.2.1, §1.1, O27): an area
+  want a robot to create areas", then "Yes, that's it"). Changed (§3.5.3, §3.2.1, §1.1, O27): an
+  area
   is a region the operator defines (name, polygon outline, optional type); the robot never creates
   or suggests one; the accept-suggestion step and API row are gone. The robot's object votes are an
   area type guess, shown as information and used as a check on its position. "Which area am I in" is
@@ -1088,8 +1127,10 @@ kept to record where each answer went.
   the process that sends `robot.move` (the navigator server for a goal, Mission Control for manual
   drive); a goal run ends `interrupted` on takeover and `cancelled` on STOP; a STOP latches; the
   MCP no-fire rule is enforced by Mission Control; the NXT's lock lives in `nxt-web`'s Controller
-  (`/api/lock`); the first build runs in home-lab mode, with no pairing, keys, TLS or discovery.
-- 2026-11-18 — Accepted, and the first slice built (eb6a560, `control/`, tests `make test-control`).
+  (first written as `/api/lock`; now the gate socket, see §4 step 4); the first build runs in
+  home-lab mode, with no pairing, keys, TLS or discovery.
+- 2026-11-18 — Accepted, and the first slice built (eb6a560, `apps/mission-control/`, tests `make
+  test-control`).
   The operator: "goal is to deliver all ideas we wrote down". What the RFC left open, and what the
   slice chose (each is open to the operator's correction):
   - **`must_not` names.** §3.4.1's example writes `["contact", "drop"]` and `stall`, §3.3.2's
@@ -1097,31 +1138,38 @@ kept to record where each answer went.
     accepts `drop` as `fall` and `stall` as `stuck`.
   - **The lock over HTTP.** A lease is tied to a connection, and an HTTP call has none. The lease is
     tied to a session id that `POST /lock` returns and every drive sends, as nxt-web's `/api/lock`
-    does; "Mission Control's own name" is the `client` the caller gives. Release on disconnect does
+    did (the NXT adapter now holds a gate-socket connection instead); "Mission Control's own name"
+    is the `client` the caller gives. Release on disconnect does
     not exist over HTTP: expiry (20 s) covers it. Drive without a session is refused ("no lease, no
     motion").
-  - **Merge and split of areas** (§3.2.1 names the calls, not the geometry). Merge folds `other` into
+  - **Merge and split of areas** (§3.2.1 names the calls, not the geometry). Merge folds `other`
+    into
     the first area with the convex hull of both outlines unless the caller gives `outline`; split
     cuts by a line that crosses the outline in exactly two places and misses its corners, the area
     keeps the left half. An area a guardrail names is not deleted, merged away or split (a new half
     would escape it). Nested areas: the smallest holds the point.
-  - **Association gates** (§3.5.2 says "the navigator's own rule"): 0.5 m, and 1.5 m for a unique kind,
+  - **Association gates** (§3.5.2 says "the navigator's own rule"): 0.5 m, and 1.5 m for a unique
+    kind,
     read from `ASSOC_M` and `UNIQUE_M` in `semantic_map.py` on the branch `explore-apartment`.
   - **The navigator's `seed`** (§3.7 says the site's objects) also carries the areas' outlines: a
     navigator cannot go to or stay out of an area without them.
-  - **§3.3.2's rule** is applied as written to every goal that names an object or an area (so an area
+  - **§3.3.2's rule** is applied as written to every goal that names an object or an area (so an
+    area
     goal is accepted for a robot with a recogniser that is not localised in the site frame, which is
     doubtful: the outlines are in the site frame). `explore` needs a map, `inventory` a recogniser
     (§3.4.1's "Needs" column).
-  - **A goal a robot cannot take is a run in the state `refused`** with the reason, not an HTTP error;
+  - **A goal a robot cannot take is a run in the state `refused`** with the reason, not an HTTP
+    error;
     an offline robot is an error (503) and creates no run (§3.2.1's two rules, read together).
-  - **`explore`'s parameters** are `{area}` or `{site: true}`; `site` is the run's site, which is the
+  - **`explore`'s parameters** are `{area}` or `{site: true}`; `site` is the run's site, which is
+    the
     robot's site (`PUT /robots/{id}/site`, an addition to §3.2.1) unless the run names one.
   - **The robot file** was JSON in a first format (since replaced, §3.3.1), and the slice depends on
     the duck package for the gate library (a path source, as nxt-web depends on the viewer package),
     which pulls
     `mcap` and `miniview` into Mission Control's environment.
-  - **The fake robot's navigator** goes in straight lines, so a no-go area on the way is refused ("no
+  - **The fake robot's navigator** goes in straight lines, so a no-go area on the way is refused
+    ("no
     path that avoids it") and its waypoints inside one are skipped; it confirms an object at two
     sightings and looks twice at each stop. The real navigator plans round a no-go area.
   - **Not checked here:** anything on a real robot, the simulator, a browser, the MCP server, Docker
@@ -1130,7 +1178,8 @@ kept to record where each answer went.
 - 2026-11-18 — The page, area editing and site export and import built (920cc90). Choices, open to
   the operator's correction:
   - **The page duplicates a small 2D drawing** (question 14's proposal): a canvas of the robot's
-    grid, the areas' outlines and the objects' boxes. It copies the Observatory's colour tokens, names
+    grid, the areas' outlines and the objects' boxes. It copies the Observatory's colour tokens,
+    names
     and values, from `viewer/web/shell/shell.css` into its own `style.css`; a shared theme file does
     not exist, and Mission Control's page is served by another process, so it cannot link to one.
     The fonts are the system's (the Observatory ships Inter and JetBrains Mono as files).
@@ -1143,15 +1192,18 @@ kept to record where each answer went.
     gate, else is new and confirmed; a label already in use is skipped; guardrails added) and is all
     or nothing. The RFC does not say replace or merge; merge cannot lose the site's own work.
   - **Deleting an area takes two presses** on the page; the API deletes at once.
-  - **The page test runs in the viewer's environment** (its Playwright and Chromium; `control/`
+  - **The page test runs in the viewer's environment** (its Playwright and Chromium;
+    `apps/mission-control/`
     has no browser dependency): `make test-control-page`.
   - **Checked in a browser now:** headless Chromium at 390 px and 1500 px, dark and light, on the
     fake robot. **Not checked:** a phone, another browser, a screen reader, a touch screen's tap
     (the test clicks), a real robot, a long-running page.
-- 2026-11-18 — The MCP server built (62de2f0). The operator's answers: `control/` may depend on the
+- 2026-11-18 — The MCP server built (62de2f0). The operator's answers: `apps/mission-control/` may
+  depend on the
   duck-lab and miniview packages as path sources; the official Python `mcp` SDK is approved for
-  `control/` only; the NXT lock covers file upload and delete (1ded610). Choices:
-  - **`mcp` 2.3.0** (`uv add mcp` in `control/`): the lock gains 31 packages, annotated-types 0.8.0,
+  `apps/mission-control/` only; the NXT lock covers file upload and delete (1ded610). Choices:
+  - **`mcp` 2.3.0** (`uv add mcp` in `apps/mission-control/`): the lock gains 31 packages,
+    annotated-types 0.8.0,
     anyio 4.16.0, attrs 26.1.0, cffi 2.1.1, click 8.5.1, cryptography 50.0.2, exceptiongroup 1.3.1,
     h11 0.16.0, httpcore2 2.16.2, httpx2 2.16.2, httpx2-jsfetch 1.0, idna 3.20, jsonschema 4.26.0,
     jsonschema-specifications 2025.9.1, mcp 2.3.0, mcp-types 2.3.0, opentelemetry-api 1.45.2,
@@ -1162,7 +1214,8 @@ kept to record where each answer went.
     not installed on this machine. No locked package changed; the duck and viewer locks are
     untouched. The Dockerfile's `pip install ./control` reads no lock, so an image gets whatever
     `mcp>=2.3.0` resolves to on the day it is built.
-  - **The server is a client of the HTTP API with an allow-list of 29 routes** (the page's rule,
+  - **The server is a client of the HTTP API with an allow-list of 29 routes** (a note of the build
+    of 2026-11-18; `ALLOWED` in `mcp_server.py` has 41 on 2026-12-07; the page's rule,
     §3.2: no private path), over stdio. HTTP transport was not built: the RFC does not ask for it.
   - **What an agent may not do** (§3.8, O21, RFC-0017 §3.5.7, §3.5.3, RFC-0002 §3.5): fire (no
     tool, no route), take a robot another client holds (no tool; one client name, fixed by the

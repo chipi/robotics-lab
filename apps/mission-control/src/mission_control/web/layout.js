@@ -31,6 +31,12 @@ export function mount({ page, setOpen }) {
   const isHidden = (s, id) => s.panels.open[hiddenKey(id)] === true;
   const wOf = (s, w) => (Number.isFinite(s.widths[w.id]) ? Math.min(w.max, Math.max(w.min, s.widths[w.id])) : w.dflt);
 
+  // The Facts card is on the Overview too and is no layout panel: while it shows, the tab is not empty. It shows or hides when the robot's facts are read, not
+  // when the layout changes, so app.js asks for this again then.
+  function emptyNote(s) {
+    page.querySelector('#rp-layout-empty').hidden = !PANELS.filter((p) => p.tab === 'Overview').every((p) => isHidden(s, p.id)) || !page.querySelector('#rp-robotfacts').hidden;
+  }
+
   function apply(s) {
     for (const p of PANELS) {
       const c = card(p.id);
@@ -41,7 +47,7 @@ export function mount({ page, setOpen }) {
     }
     for (const w of WIDTHS) page.style.setProperty(w.prop, wOf(s, w) + 'px');
     page.querySelector('.bodygrid').classList.toggle('solo', isHidden(s, 'joints'));
-    page.querySelector('#rp-layout-empty').hidden = !PANELS.filter((p) => p.tab === 'Overview').every((p) => isHidden(s, p.id));
+    emptyNote(s);
   }
 
   const rows = PANELS.flatMap((p, i) => (i && PANELS[i - 1].tab === p.tab ? [p] : [{ group: p.tab + ' tab' }, p]));
@@ -71,5 +77,5 @@ export function mount({ page, setOpen }) {
     setFolded: (id, fold) => commit((s) => { s.panels.open[id] = !fold; }),
     ...M.actions,
   };
-  return { toggle: M.toggle, folded, act, get open() { return M.open; } };
+  return { toggle: M.toggle, folded, act, emptyNote: () => emptyNote(state), get open() { return M.open; } };
 }

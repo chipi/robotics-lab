@@ -386,6 +386,7 @@ class RobotRuntime:
         self.navigator = adapter.make_navigator(self.gate, clock) if cfg.capabilities.get("navigator") else None
         self.mutex = threading.RLock()
         self.sessions: OrderedDict = OrderedDict()
+        self._sessions_lock = threading.Lock()     # the table is touched from every HTTP thread
         self._conn = self.gate.open(self.OWN_SOURCE, self._notified)  # Mission Control's own connection: reads and polls
         self.status = None
         self.status_at = None
@@ -552,15 +553,18 @@ class RobotRuntime:
 
     # --- the lock: sessions over the gate ---------------------------------------------------------
 
-    def _prune(self) -> None:
+    def _prune(self) -> list:
+        """Drop the oldest ended sessions while over the limit. The caller holds the lock and closes the returned sessions' connections."""
+        dropped = []
         while len(self.sessions) > MAX_SESSIONS:
             for token, s in self.sessions.items():
                 if s.ended is not None:
                     self.sessions.pop(token)
-                    self.gate.close(s.cid)
+                    dropped.append(s)
                     break
             else:
-                return
+                break
+        return dropped
 
     def acquire(self, client: str, takeover: bool = False) -> dict:
         if not isinstance(client, str) or not client.strip():
@@ -580,12 +584,16 @@ class RobotRuntime:
             self.gate.close(cid)
             raise gate_error(exc) from None
         token = secrets.token_hex(8)
-        self.sessions[token] = session
-        self._prune()
+        with self._sessions_lock:
+            self.sessions[token] = session
+            dropped = self._prune()
+        for s in dropped:
+            self.gate.close(s.cid)
         return {"session": token, **reply}
 
     def _session(self, token) -> Session:
-        s = self.sessions.get(token) if isinstance(token, str) else None
+        with self._sessions_lock:
+            s = self.sessions.get(token) if isinstance(token, str) else None
         if s is None:
             raise conflict("no_lease", "unknown session: acquire the lock first (POST /lock)")
         return s
@@ -604,7 +612,8 @@ class RobotRuntime:
         except GateError as exc:
             raise gate_error(exc) from None
         finally:
-            self.sessions.pop(token, None)
+            with self._sessions_lock:
+                self.sessions.pop(token, None)
             self.gate.close(s.cid)
 
     def drive(self, token, vx: float, vyaw: float) -> dict:
@@ -634,7 +643,7 @@ class RobotRuntime:
                 confirmed = isinstance(reply, dict) and reply.get("confirmed") is True
             finally:
                 self.gate.close(cid)
-        except (OSError, ProtocolError) as exc:    # a gate in another process that does not answer or speaks another protocol: accepted, not confirmed
+        except Exception as exc:    # a gate that does not answer, speaks another protocol, refuses (GateError) or breaks: accepted, not confirmed; STOP is never raised to the caller
             self.link.last_error = f"{type(exc).__name__}: {exc}"
         self.bus.emit("stop", robot=self.cfg.id, client=client, confirmed=confirmed)
         return {"robot": self.cfg.id, "confirmed": confirmed, "online": self.online()}

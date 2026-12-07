@@ -818,6 +818,44 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the gate's log is a file beside the state (RFC-0017 §3.6): lease acquired by the navigator", any('"acquired"' in l and "fake-navigator" in l for l in log), log[:3])
     mc2.close()
 
+# --- a restart: runs the last process left queued or running are over (nothing of ours is driving them any more) -------------------------
+from mission_control import fake as fake_module  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    files = (robot_file("fake-1", teams=["pair"]), robot_file("fake-2", teams=["pair"]), robot_file("fake-3"))
+    mc, clock = boot(*files, state_dir=tmp)
+    single = start(mc, POINT, rid="fake-3")
+    grp = mc.run_adhoc({"goal": POINT, "team": "pair"})
+    orphan = mc.store.execute("INSERT INTO goal_runs (goal, robot, target, state, guardrails, conditions, created_at) VALUES (?,?,?,?,?,?,?)",
+                              (json.dumps(POINT), "gone-robot", "sim", "queued", "[]", "{}", 1.0))
+    mc.close()
+    cancelled = []
+    real_cancel = fake_module.FakeNavigator.goal_cancel
+    fake_module.FakeNavigator.goal_cancel = lambda self: cancelled.append(self)
+    try:
+        clock2 = Clock()
+        mc2 = make_mc(clock2, *files, state_dir=tmp)
+    finally:
+        fake_module.FakeNavigator.goal_cancel = real_cancel
+    after = {r["id"]: mc2.get_run(r["id"]) for r in (single, grp, *grp["children"])}
+    check("after a restart the runs left running are interrupted, saying Mission Control restarted, with an end time, not as expected",
+          all(r["state"] == "interrupted" and "restarted" in r["reason"] and r["ended_at"] is not None and r["as_expected"] is False for r in after.values()),
+          [(r["id"], r["state"], r["reason"]) for r in after.values()])
+    check("the group's parent ends with its children", after[grp["id"]]["state"] == "interrupted" and all(k["state"] == "interrupted" for k in after[grp["id"]]["children"]))
+    row = mc2.store.one("SELECT state, reason, ended_at FROM goal_runs WHERE id = ?", (orphan,))
+    check("a queued run of a robot no longer configured is ended too", row["state"] == "interrupted" and "restarted" in row["reason"] and row["ended_at"] is not None, row)
+    run_for(mc2, clock2, 0.3)
+    check("the robots are free: a goal starts on each", all(start(mc2, POINT, rid=r)["state"] == "running" for r in ("fake-1", "fake-2", "fake-3")))
+    check("the end is on the event stream, one per run",
+          sorted(e["goal_run"] for e in kinds(mc2, "goal-run") if e["state"] == "interrupted") == sorted([*after, orphan]), kinds(mc2, "goal-run")[:4])
+    check("each robot that had a run was told to cancel on its navigator, once, and the others were not asked",
+          sorted(id(n) for n in cancelled) == sorted(id(mc2.robots[r].navigator) for r in ("fake-1", "fake-2", "fake-3")), len(cancelled))
+    mc2.close()
+    mc3 = make_mc(Clock(), *files, state_dir=tmp)
+    check("a second restart ends nothing already ended: the first's end times and reasons stand",
+          mc3.get_run(single["id"])["ended_at"] == after[single["id"]]["ended_at"] and mc3.get_run(single["id"])["reason"] == after[single["id"]]["reason"])
+    mc3.close()
+
 # --- an adapter's programming error is not link loss: shown offline, but said once, on stderr and as an `error` event (review 3.a) ---------
 import contextlib  # noqa: E402
 import io  # noqa: E402

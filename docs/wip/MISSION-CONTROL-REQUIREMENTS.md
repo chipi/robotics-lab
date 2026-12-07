@@ -8,8 +8,9 @@ requirements now and work toward mission control and the other RFCs we have open
 
 This brings [RFC-0005](../rfc/RFC-0005-missions.md) (missions) and
 [RFC-0006](../rfc/RFC-0006-mission-control.md) (mission control) to life; both are Proposed
-(2026-11-14) and nothing of either is built. The next step is an RFC written from this list, for the
-operator to read before anything is built.
+(2026-11-14). When this list was written (2026-11-17) nothing of either was built; Mission Control
+now is: [RFC-0014](../rfc/RFC-0014-mission-control.md) has the build status. The requirements below
+are kept as written; notes marked "Now" say what has since changed.
 
 ## 1. The operator's requirements (2026-11-17)
 
@@ -32,7 +33,8 @@ operator to read before anything is built.
 
 Given while the operator reviewed the page mockup and the next day; revision 1 of the RFC did not
 include them. O24 to O26 follow the decisions of 2026-11-18; O27 to O30 come from the operator's
-review of revision 2 (2026-11-18). "Home" is now **site** and "room" is one kind of **area** (RFC-0014
+review of revision 2 (2026-11-18). "Home" is now **site** and "room" is one kind of **area**
+(RFC-0014
 §1.1).
 
 | # | Requirement | Operator's words, condensed |
@@ -58,7 +60,8 @@ review of revision 2 (2026-11-18). "Home" is now **site** and "room" is one kind
 
 What they mean for the design (my reading, for the operator to confirm in the RFC):
 
-- **Goals are the centre,** so the library, the kinds (point, object, area, explore, inventory), guardrails,
+- **Goals are the centre,** so the library, the kinds (point, object, area, explore, inventory),
+  guardrails,
   the result of a run and "not found" are part of the API (O13, O15, O24).
 - **The planner and its LLM are optional modules,** never in the path to STOP or the robot (O14).
 - **A site is a thing:** an id, a name, a kind, a frame, objects with stable ids, areas; owned by
@@ -105,10 +108,14 @@ Decided (D) or proposed only (P). Line numbers for RFC-0006 are given by section
   `robot.subscribe` (state), `robot.health`, `hello`, … P,
   [RFC-0003](../rfc/RFC-0003-robot-interface.md) §2.1; the duck's methods are upstream facts,
   [RFC-0002](../rfc/RFC-0002-robot-brain.md) §2.
-- The NXT gets the same method names through a Python NXT service; not built. P, RFC-0003 §2.2.
+- The NXT gets the same method names through a Python NXT service; not built when written. P,
+  RFC-0003 §2.2. Now: Mission Control's NXT adapter
+  (`apps/mission-control/src/mission_control/nxt.py`)
+  speaks JSON-RPC to nxt-web's gate socket.
 - One driver at a time, and a per-robot lock. D (non-goal), RFC-0003 §3; P, RFC-0002 §3.6.
 - The brain's API: JSON-RPC `mission.start`, `mission.stop`, `status`, an events stream; every UI a
-  client. P, RFC-0002 §3.10. Not built.
+  client. P, RFC-0002 §3.10. Not built when written. Now: Mission Control's HTTP API
+  (`apps/mission-control/src/mission_control/api.py`) and MCP server (`mcp_server.py`).
 - Several robots: one mission per robot in parallel, a navigator per robot. P, RFC-0002 §3.9. A
   multi-robot mission needs a shared map and frame: deferred to phase 6. D, RFC-0002 §3.9, §4.
 - ROS-aligned terms and shapes (Twist, Odometry, OccupancyGrid; map/odom/base_link), no ROS. D,
@@ -176,23 +183,26 @@ Decided (D) or proposed only (P). Line numbers for RFC-0006 are given by section
 
 ## 4. What exists to build on
 
-As it stood when these requirements were written (2026-11-17), before Mission Control was built; the
+Snapshot of 2026-11-17, before Mission Control was built (not current); the
 paths are the old layout. What exists now: [how the platform fits together](../architecture.md).
 
 | Piece | What it gives | Where |
 | --- | --- | --- |
-| Duck navigator | `go_to((x, y))`, exploring; Python and CLI only (`duck-go x y`, `duck-explore`); **no API server** | `duck/src/duck_lab/nav/run.py` (`Navigator`), `explore_run.py` |
+| Duck navigator | `go_to((x, y))`, exploring; Python and CLI only (`duck-go x y`, `duck-explore`); **no API server then**; now `lab-nav-server` (`libs/runner/src/labrunner/navapi.py`) | then `duck/src/duck_lab/nav/run.py` (`Navigator`), `explore_run.py`; now `libs/runner/src/labrunner/` |
 | Duck simulator | JSON-RPC over Unix sockets (robotd, mapd, tof), client classes | `duck/src/duck_lab/nav/client.py`; `~/.cache/duck-sim/` |
 | NXT web UI | HTTP JSON API: status, drive, stop, record, programs; records miniview runs | `apps/nxt-web/src/nxt_lab/web.py`; :8000 |
-| miniview | Read-only API: runs, live stream (SSE), world/map streams, robot descriptions, `/watch` | `viewer/`; `viewer/CONTRACT.md`; :8070 |
+| miniview | Read-only API: runs, live stream (SSE), world/map streams, robot descriptions, `/watch` | then `viewer/`; now `apps/observatory/`, `apps/observatory/CONTRACT.md`; :8070 |
 | Robot descriptions | duck, NXT shooterbot, EV3 Spike3r and Track3r, as links and joints | `robots/`, RFC-0011 |
 
 On the branch `explore-apartment` (not merged): the duck's semantic map, simulated camera, `--find`
 and `--inventory` (RFC-0016), and the kinds catalogue; on this branch, the `objects` and sighting
 records and the Observatory's drawing of them (ADR-0019).
 
-Missing: an API in front of the navigator, any goal store, any "is this robot online", any EV3
-driver or interface, the RFC-0003 interface for the NXT, any MCP or Slack code.
+Missing then: an API in front of the navigator, any goal store, any "is this robot online", any EV3
+driver or interface, the RFC-0003 interface for the NXT, any MCP or Slack code. Now built: the
+navigator API (`lab-nav-server`), the goal store (`store.py`), robot online state (`robots.py`),
+the NXT
+JSON-RPC gate (`nxt.py`), the MCP server (`mcp_server.py`). Still missing: an EV3 driver, Slack.
 
 ## 5. Questions answered by the operator (2026-11-17)
 
@@ -225,7 +235,8 @@ O22). Open questions are the RFC's section 5.
 ## 6. Not covered by this list
 
 - **The EV3.** Now a requirement (O2, O10, O16), but no driver or safety design exists in any doc
-  (only its robot descriptions). Its firmware and sensor protocol differ from the NXT's; it needs its
+  (only its robot descriptions). Its firmware and sensor protocol differ from the NXT's; it needs
+  its
   own interface and deadman before it can be driven from the app.
 - **The real duck.** Not owned yet; its link (ssh-forwarded sockets, then the navigator on the
   robot) is in RFC-0002 §3.3 but untested. At a real site it must recognise where it is first (O26).

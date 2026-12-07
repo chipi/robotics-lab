@@ -6,6 +6,7 @@ Run: cd apps/mission-control && uv run python tests/test_mcp.py"""
 
 import asyncio
 import copy
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import sys
@@ -23,6 +24,7 @@ from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 from mission_control.api import serve
 from mission_control.core import MissionControl
+from mission_control import mcp_server
 from mission_control.mcp_server import ALLOWED, Api, Refused, build_server
 from mission_control.robots import RobotConfig
 from runfile import installation
@@ -368,6 +370,35 @@ async def wrap_up(c):
               not err and j["run"]["conditions"]["rehearsal"]["state"] == "rehearsed" and j["run"]["conditions"]["rehearsal"]["run"] == rehearsal["id"], str(j)[:300])
         await tool(real, "stop_robot", robot_id="duck-real")
 
+    # --- a real robot is real whatever `target` says (R4) -------------------------------------------------------------
+    err, j = await tool(c, "get_robot", robot_id="duck-real")
+    check("get_robot says whether the robot is real", not err and j["robot"]["real"] is True, str(j)[:200])
+    err, j = await tool(c, "get_robot", robot_id="fake-1")
+    check("and the fake is not", not err and j["robot"]["real"] is False, str(j)[:200])
+    before = len(http("GET", "/goal-runs")["runs"])
+    err, j = await tool(c, "run_goal", goal_id=gid, robot_id="duck-real", target="sim")
+    check("must fail: target sim does not make a real robot a simulator: refused without MC_MCP_ALLOW_REAL, no run made",
+          err and "refused" in j and "real robot" in j and len(http("GET", "/goal-runs")["runs"]) == before, j)
+    err, j = await tool(c, "run_adhoc_goal", goal={"kind": "point", "params": {"x": 0.5, "y": 0.0}}, robot_id="duck-real")
+    check("must fail: nor an ad hoc goal", err and "refused" in j and len(http("GET", "/goal-runs")["runs"]) == before, j)
+    err, j = await tool(c, "acquire_lock", robot_id="duck-real")
+    session = None if err else j["lock"]["session"]
+    err, j = await tool(c, "drive", robot_id="duck-real", session=session or "x", vx=0.1)
+    check("must fail: driving a real robot by hand is refused without MC_MCP_ALLOW_REAL", err and "refused" in j and "real robot" in j, j)
+    if session:
+        await tool(c, "release_lock", robot_id="duck-real", session=session)
+    err, j = await tool(c, "stop_robot", robot_id="duck-real")
+    check("STOP on a real robot is never refused, even without MC_MCP_ALLOW_REAL", not err, j)
+    nogid = http("POST", "/goals", {"name": "operator opted out", "kind": "point", "params": {"x": 0.5, "y": 0.0}, "sim_first": False})["goal"]["id"]
+    async with Client(build_server(URL, allow_real=True)) as real:
+        before = len(http("GET", "/goal-runs")["runs"])
+        err, j = await tool(real, "run_goal", goal_id=nogid, robot_id="duck-real", target="real")
+        check("must fail: an agent does not run a library goal saved with sim_first false on a real robot, even when allowed real runs",
+              err and "refused" in j and "sim_first" in j and len(http("GET", "/goal-runs")["runs"]) == before, j)
+    err, j = await tool(c, "run_goal", goal_id=nogid, robot_id="fake-1")
+    check("on a simulated robot it runs (the rehearsal is what sim_first skips)", not err and j["run"]["state"] != "refused", j)
+    await run_done(c, j["run"]["id"], 30)
+
 
 async def over_stdio():
     params = StdioServerParameters(command=sys.executable, args=["-m", "mission_control.cli", "mcp", "--url", URL])
@@ -384,8 +415,68 @@ async def over_stdio():
 
 import re
 
+CALLED = set()
+_call = Api.call
+
+
+def _recorded(self, method, path, body=None, query=None):
+    CALLED.update((m, rx.pattern) for m, rx in ALLOWED if m == method and rx.match(path))
+    return _call(self, method, path, body, query)
+
+
+Api.call = _recorded
 asyncio.run(main())
 asyncio.run(over_stdio())
+Api.call = _call
+unused = [f"{m} {p}" for m, p in ((m, rx.pattern) for m, rx in ALLOWED) if (m, p) not in CALLED]
+check("every allowed route was called by a tool in this test (an allowed route no tool uses is a hole in the allow-list)", not unused, unused)
+
+
+class Proxy502(BaseHTTPRequestHandler):
+    """What an agent meets behind a proxy whose Mission Control is down: a 502 with an HTML page, or an answer that never comes."""
+    def do_POST(self):
+        if self.path.endswith("/stop"):
+            time.sleep(1.5)
+        self.send_response(502)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<html>Bad Gateway</html>")
+
+    def log_message(self, *a):
+        pass
+
+
+proxy = ThreadingHTTPServer(("127.0.0.1", 0), Proxy502)
+threading.Thread(target=proxy.serve_forever, daemon=True).start()
+gone = Api(f"http://127.0.0.1:{proxy.server_address[1]}")
+try:
+    gone.call("POST", "/robots/fake-1/drive", {})
+    check("must fail: a proxy's 502 page is a tool error that says so", False)
+except Refused:
+    check("must fail: a proxy's 502 page is a tool error that says so", False, "refused")
+except mcp_server.ToolError as exc:
+    check("must fail: a proxy's 502 page is a tool error that says so", "http_502" in str(exc), str(exc))
+mcp_server.TIMEOUT_S, keep = 0.5, mcp_server.TIMEOUT_S
+try:
+    gone.call("POST", "/stop", {})
+    check("must fail: an answer that does not come in time is a tool error naming the call", False)
+except mcp_server.ToolError as exc:
+    check("must fail: an answer that does not come in time is a tool error naming the call", "unreachable" in str(exc) and "/stop" in str(exc), str(exc))
+mcp_server.TIMEOUT_S = keep
+proxy.shutdown()
+
+
+class NxtLike(Api):
+    """Mission Control's answer for a robot whose file holds the robot itself (the NXT): no profile, and real (robots.py runs_real)."""
+    def call(self, method, path, body=None, query=None):
+        return {"ok": True, "robot": {"id": "nxt-1", "real": True, "profile": None}}
+
+
+try:
+    NxtLike(URL).sim_robot("nxt-1")
+    check("must fail: a robot with no profile that Mission Control says is real is refused (the server's `real`, not the profile's variant)", False)
+except Refused as exc:
+    check("must fail: a robot with no profile that Mission Control says is real is refused (the server's `real`, not the profile's variant)", "real robot" in str(exc), str(exc))
 
 # --- the allow-list is the only way out: the guard, without MCP --------------------------------------------
 api = Api(URL)

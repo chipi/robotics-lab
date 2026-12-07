@@ -7,7 +7,8 @@ read from `--robots`/`MC_ROBOTS`, the SQLite store and the gates' logs are kept 
 `--state`/`MC_STATE`. By default there is no login: the tailnet is the authentication (RFC-0014
 §3.9);
 `--require-tokens` adds per-client tokens (below).
-`tests/test_api.py` checks this file against a running server. Units SI (metres, radians, seconds).
+`tests/test_api.py` drives the API over a real socket; no test reads this file, so a change to
+the API and to this file go together by hand. Units SI (metres, radians, seconds).
 Every response that carries a position names its `frame`; the one frame so far is `site`.
 
 ## Replies and errors
@@ -17,18 +18,18 @@ is `{"ok": false, "error": {"code", "message", ...data}}` with an honest status 
 
 | Status | Codes |
 | --- | --- |
-| 400 | `bad_json`, `bad_length` (Content-Length is not a count of bytes), `unknown_method` (a gate's: a method the robot's gate does not have) |
+| 400 | `bad_json` (also a body with `NaN` or `Infinity`, or that is not UTF-8), `bad_length` (Content-Length is not a count of bytes), `unknown_method` (a gate's: a method the robot's gate does not have) |
 | 403 | `not_allowed` (takeover by a name not on the robot's list) |
 | 401 | `unauthorized` (tokens are required and the call has none, or one that is not valid) |
 | 404 | `not_found` (`what`, `id`), `no_route`, `no_map`, `no_recogniser`, `no_sighting` (the duck's camera runs with a goal), `no_profile` (the robot's file holds the robot itself: no versions), `no_calibration` (the navigator does not calibrate), `no_calibration_run`, `no_facts` and `no_actions` (RFC-0032: the robot's adapter reads no facts, or it reports no actions and its robot file names none) |
 | 405 | `method_not_allowed` |
 | 409 | `held` (`holder`, `since`), `lease_ended` (`reason`), `no_lease`, `not_holder`, `unknown_connection` (the gate's: that connection is closed), `robot_busy`, `run_ended`, `goal_running`, `name_taken`, `label_taken`, `site_in_use`, `area_in_use`, `already_revoked` (a token), `real_runs_not_allowed` (a drive or a calibration on a real robot whose file lacks `allow_real_runs`; a goal run is `refused` instead); the profile versions: `installation` (the installation file is wrong), `no_store` (no version store on this machine), `profile` (the stored profile cannot be read), `profile_not_writable`; a calibration: `calibration_running`, `not_done`, `reference_by_truth`, `already_kept`, `no_value`, `implausible` (`value`), and the navigator's own refusal under its own code (`refused` when it gives none; `holder`) |
 | 413 | `too_large` |
-| 422 | `invalid`, `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
+| 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
 | 500 | `internal` (a bug: the server's stderr has the line) |
 | 501 | `not_built` (`share: split`, RFC-0014 step 10; the NXT has no navigator) |
 | 502 | `planner_failed` (the LLM planner did not answer, or not with goals) |
-| 503 | `robot_offline`, `navigator_unreachable` (a calibration: the robot's navigator did not answer), `facts_unavailable` (`robot`, `read_at`: the read of the robot's facts failed; `read_at` is when the older facts were read, null if never) |
+| 503 | `robot_offline`, `navigator_unreachable` (a calibration: the robot's navigator did not answer), `facts_unavailable` (`robot`, `read_at`: the read of the robot's facts failed; `read_at` is when the older facts were read, null if never), `cancel_not_sent` (`goal_run`: the navigator did not take the cancel; the run goes on, and STOP stops the robot) |
 
 A command to an offline robot is an error and nothing is queued. A goal that a robot cannot take is
 **not** an error: it is a run in the state `refused` with the reason in `reason` (below).
@@ -37,7 +38,7 @@ A command to an offline robot is an error and nothing is queued. A goal that a r
 
 | Call | Meaning |
 | --- | --- |
-| `GET /api/v1/robots` | `[{id, label, kind, online, lock, last_seen_age_s, driven_by}]` |
+| `GET /api/v1/robots` | `[{id, label, kind, real, online, lock, last_seen_age_s, driven_by}]`, plus `offline_reason` for a robot that is offline. `real` is true when a goal run, a hand drive or a calibration on this robot moves the real one: the profile's variant is `real`, or, for a robot file that holds the robot itself, any adapter but `fake`. The MCP server decides what it refuses on a real robot from it |
 | `GET /api/v1/robots/{id}` | the same, plus `capabilities`, `status` (the last state: `pose`, `velocity`, `mode`, `battery_pct`, `link`, `flags`, and `joints` `{name: radians}` when the robot reports its joint angles: absent when it reports none, and `sensors` `{id: reading}` under the ids of `capabilities.sensors` when the robot reports them: absent when it reports none; the NXT's `ultrasonic` is `{range_m}` (null when nothing is in range) and its `colour` `{value, label}`; its `flags` are `deadman_stop` and `obstacle_stop`, held until the next motion command or STOP), `guardrails` (the robot's own), `rates`, `site`, `goal_run`, `alarms` (additive: the last minute's alarms kept from the `anomaly` events, `{window_s, worst, joints}`: `window_s` the window, 60; `worst` the worst alarm of the window (the latest of equal severity) or null; `joints` the worst alarm naming each joint in `anomaly.values.joint`, `{joint: entry}`; an entry is `{at, goal_run, watch, anomaly}`, `at` the event's wall time and `anomaly` RFC-0019's record; `GET /robots` does not carry it. The page seeds its alarm feed, so its readiness verdict and the body's colours, from it, and goes on from the live `anomaly` events without counting one twice), `battery` (additive: the server's own battery rule, one definition for every robot (`battery.py`), so a page copies no threshold: `{pct, low, low_pct, clear_pct}`; `low` is raised under `low_pct` (20) and cleared only above `clear_pct` (25), the same state that raises the `low_battery` alarm; null only for a robot whose status carries no `battery_pct`; the page's readiness card reads it and shows the battery as unknown when it is null), `profile` (`{robot, variant, version, checksum, subsystems}`: the profile this machine runs for the robot, `version` null for the robot's own file, `subsystems` the profile's parts, each `{name, what?, check, logs?, conflicts?}`; null for a robot file that holds the robot itself), `driven_by` (RFC-0032, display only: `{source, ours, autonomous, notice}` from the latest state's `move.source` and `autonomous` as the robot reports them, `ours` whether `source` is a name of ours (the gate's own names, Mission Control, the lease holder); `notice` is the gate's latest `someone_else_drives` `{signal, ..., at}` or null; null when the robot has reported neither and no notice came. The stop is the gate's: nothing here stops anything. A duck names a source only for a client that named itself in `hello` (protocol v60); the gate's own name to robotd is `robotics-lab-gate`, and the robot file's adapter block may add names in `own_sources`), `reads` (`{facts, actions}`: whether `GET facts` and `GET actions` answer for this robot, so a client asks for nothing a robot has none of) |
 | `PUT /api/v1/robots/{id}/site` | `{site}` (an id, or null): a robot is at one site at a time; refused while a goal run holds it |
 | `GET /api/v1/robots/{id}/description` | `{description}`: the robot's body for the page (RFC-0024), as the Observatory's `/api/v1/robots/{robot}` gives it (`name`, `root`, `links` with their visuals, `joints` from the root out, `meshes_missing`); each visual's `url` is a path under the API. `description` is null for a robot whose file holds the robot itself (no registered robot) or whose registration has no `robot.urdf` |
@@ -56,7 +57,7 @@ A command to an offline robot is an error and nothing is queued. A goal that a r
 | `POST /api/v1/robots/{id}/calibration` | `{procedure, params?}`: starts a run, `201 {run}`; the navigator holds the robot while it walks and STOP ends it. `409`: `calibration_running`, `robot_busy` (a goal run holds it), `busy`, `held` (+ `holder`); `422 bad_params`; `404 not_found` for a procedure Mission Control does not have |
 | `POST /api/v1/robots/{id}/calibration/cancel` | the robot stands and the run ends `cancelled`: `{run}` |
 | `POST /api/v1/robots/{id}/calibration/reference` | `{distance_m}`: the operator's tape, for a run the runner had no truth for (`409 reference_by_truth` when it had; `409 not_done`); `{run}` |
-| `POST /api/v1/robots/{id}/calibration/keep` | the measured value as the next profile version, `201 {run}` with `kept {version, applies, writes}`. `409`: `no_value` (nothing measured, or no reference yet), `implausible` (outside the procedure's `bounds`: nothing written), `already_kept`, `profile_not_writable` (as the profile save) |
+| `POST /api/v1/robots/{id}/calibration/keep` | the measured value as the next profile version, `201 {run}` with `kept {version, applies, writes}`. `409`: `no_value` (nothing measured, no reference yet, or the odometry read no distance: no value is made from it), `implausible` (outside the procedure's `bounds`: nothing written), `already_kept`, `profile_not_writable` (as the profile save) |
 | `DELETE /api/v1/robots/{id}/calibration` | forgets the run (`409 calibration_running` while it runs): `{discarded}` |
 | `POST /api/v1/robots/{id}/drive` | `{vx, vyaw?, session}`; needs the lease; `409 real_runs_not_allowed` on a real robot whose file lacks `allow_real_runs` (STOP is never refused); `422 stand_turn_below_floor` for `vx` 0 and a `vyaw` under the profile's `locomotion.stand_turn.min_rad_s` (the walking network starts no turn from a stand below it; a robot whose profile has none is not held to it); a command lasts the robot's deadman time, so a driver repeats it |
 | `POST /api/v1/robots/{id}/stop` | `{client?}`: accepted always, needs no lock; ends the holder's lease and latches. Returns `{robot, confirmed, online}`; `confirmed` is the gate's word that the robot answered `robot.stop` (below) |
@@ -78,7 +79,9 @@ is offline.
 
 **The client's name** for STOP is `client` in the body, else the `X-Client` header, else `api`; it
 is
-logged and on the event stream.
+logged and on the event stream. A STOP's body is never a reason to refuse it: a body that is not JSON,
+not an object, not UTF-8, too large or with a bad `Content-Length` is read as empty, so the client
+is the `X-Client` header or `api`.
 
 ### The lock
 
@@ -126,7 +129,7 @@ field or kind is a 422.
 | `POST /goal-runs/{id}/save` | `{name, folder?}`: the run's goal goes in the library and the run links to it |
 | `GET /goal-runs?robot=&state=&goal=&parent=` | runs, newest first; the children of a group are listed on their own only with `robot` or `parent` |
 | `GET /goal-runs/{id}` | one run, with its `decisions` and `anomalies`; a group with its `children` |
-| `POST /goal-runs/{id}/cancel` | the navigator stops, the robot is stopped; a group's children are all cancelled |
+| `POST /goal-runs/{id}/cancel` | the navigator stops, the robot is stopped; a group's children are all cancelled. `503 cancel_not_sent` when the navigator did not take it (never a 200 with the run still going). A STOP ends the robot's run too, a run whose start was in flight when the STOP came included |
 | `POST /plan` | `{text, robot?, site?}`: words in, goals out, nothing run (below) |
 
 `robots` names one robot, or several, or `team` names a team (the robots whose files list it in
@@ -159,7 +162,8 @@ the robot ids.
 
 - A robot that cannot take part (offline, busy, or refused by its capabilities) is left out: its
   child
-  is a run in the state `refused` with the reason. If no robot can, the group is `refused`.
+  is a run in the state `refused` with the reason. If no robot can, the group is `refused`; it is
+  judged only once every child exists, so an early refusal does not end it while a later robot runs.
 - If a robot is **held** by another client, the children already started are cancelled and the
   group is `refused`, naming the robot (RFC-0017 §3.5.3).
 - The group ends when its children have. `each`: `reached` or `done` when every robot that took part
@@ -188,7 +192,11 @@ robot's. The planner module imports no robot code: it cannot drive, stop or fire
 
 `{id, goal_id, goal (a copy), robot, site, target, state, reason, progress, result, broken,
 guardrails, conditions, run_key, watch, expect, as_expected, created_at, started_at, ended_at,
-facts}`. `facts` is what the robot was
+parent_id, share, client, facts, no_verdict}`. `client` is the name of the API client that started
+the run (the client name as for STOP: a token's, else `client` in the body, else `X-Client`, else
+`api`); `parent_id` is the group run a child belongs to (null for any other), and `share` is set
+on the group run itself and null otherwise (above); `no_verdict` is described below with the
+states. A group run also has `robots` and `children`. `facts` is what the robot was
 read to be when the run started (`GET /robots/{id}/facts`, read again at the start; the older
 reading if that read failed, with its `read_at`; null for a robot that reads none), so a run says
 what the robot ran.
@@ -206,11 +214,15 @@ States: `queued`, `running`, then one of the navigator contract's ends
 - `timeout`: the time limit of `done_when` was spent before the goal was reached. `stalled`: the
   robot stopped getting closer by its own map (its belief, not the truth).
 - `failed`: anything else the navigator could not do: an error, the robot trapped, an object found
-  but not got to, a navigator answering a state its contract does not have.
+  but not got to, a navigator answering a state its contract does not have, a `goal.start` the
+  navigator never answered (it may have started the goal: Mission Control sends it a `goal.cancel`
+  and says so in `reason`; a `refused` run is one the navigator answered it would not start).
 - `stopped_by_guardrail`: a guardrail broke; `broken` is `{name, detail}`. Not the same as `failed`.
 - `not_found`: an object goal whose exploring ended without finding it.
-- `cancelled`: `cancel`, or a STOP (the latch). `interrupted`: a takeover, or the robot stopped
-  answering.
+- `cancelled`: `cancel`, or a STOP (the latch). `interrupted`: a takeover, the robot stopped
+  answering, or Mission Control restarted while the run was `queued` or `running` (at start every such
+  run, and its group, ends so, and each robot that had one is told to cancel on its navigator, for up
+  to 3 s in all).
 - `as_expected` is null while running, then true when the end matches `expect` (`reach`: `reached`
   or
   `done`; `refuse`: `refused`). It stays null for a run that has **no verdict**: the navigator
@@ -305,8 +317,9 @@ JSON `{seq, t, kind, robot, ...}`. Query:
 
 - `since=<seq>`: replay what the ring (the latest 5000) still holds after it, then go live.
   Without it the stream starts from the `Last-Event-ID` header (a browser's EventSource sends it
-  when it reconnects), else from now. When the ring no longer holds all of it, an
-  `event: gap` comes first.
+  when it reconnects), else from now. When the ring no longer holds all of it, or the id is ahead of
+  the server's own (Mission Control restarted since the client last saw it), an `event: gap` comes
+  first and the ring is replayed from its start.
 - `robots=a,b`, `goal_run=<id>`: filters.
 - `state_hz=<n>`: lowers the state rate of this subscription. It cannot raise it above the robot's.
 
@@ -389,7 +402,7 @@ A severity the stack does not know is sent as `info`.
 `mission-control mcp [--url http://127.0.0.1:8060]` (stdio; env `MC_URL`) is the way in for an
 outside
 agent. It is a client of this API: every tool is one allowed call, and the server calls nothing else
-(`ALLOWED` in `mcp_server.py`, 39 routes, checked by `tests/test_mcp.py`). It needs the `mcp`
+(`ALLOWED` in `mcp_server.py`, 41 routes; `tests/test_mcp.py` holds the count). It needs the `mcp`
 package,
 which only this command imports. [MCP-COVERAGE](../../docs/wip/MCP-COVERAGE.md) lists every route
 of this API against the tools, with the reason for each one that is not a tool.
@@ -399,7 +412,7 @@ of this API against the tools, with the reason for each one that is not a tool.
 | `list_robots`, `get_robot`, `get_robot_map`, `get_sighting`, `get_robot_description`, `get_health` | the robot reads (the description is the body the page draws; its meshes are binary and not served) |
 | `get_robot_facts`, `get_robot_actions` | what the robot is and runs and what it can be asked to do (RFC-0032), read only; `refresh` reads the robot again. No tool runs an action |
 | `get_alarms` | the robot's alarm feed of the last minute (`alarms` of `GET /robots/{id}`); there is no acknowledge: an alarm ages out |
-| `acquire_lock`, `renew_lock`, `release_lock`, `drive` | the lock and manual driving, as the client `mcp-agent` |
+| `acquire_lock`, `renew_lock`, `release_lock`, `drive` | the lock and manual driving, as the client `mcp-agent`; `drive` is refused for a real robot without the operator's switch |
 | `stop_robot`, `stop_all` | STOP: always accepted, never needs the lock |
 | `list_goals`, `get_goal`, `create_goal`, `run_goal`, `run_adhoc_goal` | the library and runs; `run_goal` and `run_adhoc_goal` take `start_pose` (a placed start; the first one a site sees is its dock, in `get_site`) |
 | `list_runs`, `get_run`, `cancel_run`, `save_run` | goal runs; a real run's `conditions.rehearsal` is the simulator-first state |
@@ -431,15 +444,21 @@ may not do, and how:
 - **Run on a real robot** (RFC-0014 §3.8, RFC-0002 §3.5): `target` is `sim` unless the operator
   started the server with `--allow-real` or `MC_MCP_ALLOW_REAL=1`; anything else is refused before
   the
-  call leaves the process. A calibration start or keep and `use_profile_version` name no target, so
-  they are refused the same way for a robot whose profile variant is `real`.
+  call leaves the process. Without the switch, `drive`, `run_goal`, `run_adhoc_goal`, a calibration
+  start or keep and `use_profile_version` are also refused for a robot whose `real` (in `GET /robots`
+  and `GET /robots/{id}`) is true, whatever `target` says: the server reads `real` from the API
+  before the call, so `target: sim` does not make a real robot a simulator.
 - **Opt a goal out of its rehearsal**: `sim_first: false` in `create_goal` or `run_adhoc_goal` is
-  refused before the call leaves the process.
+  refused before the call leaves the process. `run_goal` also refuses a real run (`target: real`,
+  or a real robot) of a library goal saved with `sim_first: false`, with the switch on too: the
+  operator runs that goal.
 - **Refuse a STOP** or be refused one: not possible; the tools have no limit.
 
 ## Per-client tokens
 
-`mission-control serve --require-tokens` (env `MC_REQUIRE_TOKENS=1`) makes every call carry a token
+`mission-control serve --require-tokens` (env `MC_REQUIRE_TOKENS=1`; `true`, `yes`, `on` and `all`
+in any case mean the same, `0`, `false`, `no`, `off` or empty mean none, and any other value
+refuses to start, so a typo never turns tokens off) makes every call carry a token
 that names its client: `Authorization: Bearer mc_...`, or `?token=` on the event stream, which a
 browser
 cannot give a header. It refuses to start while no token exists. Without the flag nothing changes:
@@ -726,7 +745,7 @@ the field went.
 | `factsheet.typeSpecification` | VDA: `seriesName`, `seriesDescription`, `mobileRobotKinematics` (`DIFFERENTIAL`, `OMNIDIRECTIONAL`, `THREE_WHEEL`, and **`LEGGED`, which is ours** and not in VDA), `localizationTypes` (VDA's list), `navigationTypes` (open) |
 | `factsheet.physicalParameters` | VDA: `maximumSpeed` [m/s], `maximumAngularSpeed` [rad/s], `maximumAcceleration`, `maximumDeceleration`, `width`, `length`, each a number above 0. Left out when not measured |
 | `factsheet.protocolFeatures.mobileRobotActions[]` | VDA: `actionType`, `actionScopes` (`INSTANT`, `NODE`, `EDGE`), `blockingTypes` (`NONE`, `SOFT`, `HARD`), `pauseAllowed`, `cancelAllowed`; **`irreversible` is ours** (RFC-0003 §2.3) |
-| `control {deadman_s, lease_s, takeover}` | ours: the deadman (default 0.5 s), the lease (10 to 30 s, default 20), the client names that may take a robot over (default none). VDA has no control lock |
+| `control {deadman_s, lease_s, takeover, open_methods}` | ours: the deadman (default 0.5 s), the lease (10 to 30 s, default 20), the client names that may take a robot over (default none), and `open_methods`, the robot's own read methods its gate passes without a lease (default none; `gate.*`, `robot.move` and `robot.stop` are refused there). VDA has no control lock |
 | `capabilities {sensors, recognisers, localisation, map, navigator, guardrails, skills, description}` | ours: VDA has no field for them. For a robot file that points at a profile, `sensors` is the profile's `sensors` block as a list, `[{id, kind, ...}]`: the entries that carry a `kind` (the duck's two named blocks, `tof8x8` and `camera`, are the navigator's numbers and are not listed) |
 | `guardrails` | the robot's own, each of them in `capabilities.guardrails`. A `max_speed` of them may not be above `factsheet.physicalParameters.maximumSpeed`: the file does not load |
 | `rates {state_hz, map_hz, max_state_hz}`, `online_after_s`, `teams [names]` | ours |

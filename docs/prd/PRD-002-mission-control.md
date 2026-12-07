@@ -27,7 +27,9 @@ Mission Control is where the operator, and an agent acting for the operator, mak
 things: pick a robot, see whether it is fit to go, give it a goal, watch it, and stop it. It is the
 only surface that changes anything ([ADR-0025](../adr/ADR-0025-three-surfaces.md)); the Observatory
 explains what happened and never sends a command. It has two faces on one API: a web page and an
-MCP server. Today it operates the simulated duck, the NXT and a fake robot; in MVP 2 it also
+MCP server. Today it operates the simulated duck, the NXT and a fake robot, and has an adapter for
+the real duck (`duck_real.py`, refused until a robot file sets `allow_real_runs`; no real duck has
+run it); in MVP 2 it also
 operates the TurtleBot3 Burger (simulated first, real at the end).
 
 The platform now has a layer model ([ADR-0023](../adr/ADR-0023-the-layer-model.md)): every robot
@@ -126,8 +128,10 @@ it (RFC and section, and the RFC-0025 step that builds it); **[Proposed]** it is
 
 - **FR1.1 [Built]** A robots list with each robot's online state, state and lock holder, live from
   the event stream. `web/app.js`, `api.py` (`GET /robots`), RFC-0014 §3.3.
-- **FR1.2 [Built]** Three robot kinds behind one adapter protocol: the simulated duck (`duck.py`),
-  the NXT through nxt-web's lock (`nxt.py`) and a fake robot (`fake.py`). RFC-0014 §3.7.
+- **FR1.2 [Built]** Four robot adapters behind one adapter protocol: the simulated duck
+  (`duck.py`), the real duck (`duck_real.py`, a run refused unless the robot file sets
+  `allow_real_runs`),
+  the NXT through nxt-web's gate socket (`nxt.py`) and a fake robot (`fake.py`). RFC-0014 §3.7.
 - **FR1.3 [Built]** The page offers only what a robot has: Facts and the Actions tab are hidden
   when the robot reports none (`web/app.js`, the comment at "a 404 says the robot gives none").
   RFC-0014 §3.3.2, RFC-0032 §2.
@@ -138,10 +142,15 @@ it (RFC and section, and the RFC-0025 step that builds it); **[Proposed]** it is
   RFC-0025 step 10.
 - **FR1.6 [Approved]** The NXT's goals run with our navigator (tracked plugins), first against the
   kinematic NXT simulator, then on the real NXT. RFC-0025 step 6.
-- **FR1.7 [Approved]** The robot's card shows "driven by pad" (or whoever else drives) when the
+- **FR1.7 [Built]** The robot's card shows "driven by pad" (or whoever else drives) when the
   control source is not ours, and a goal run stops with the end `interrupted` and an alarm.
-  RFC-0032 §3.2 and phase 1. The rule is in `libs/gate` (`Gate.observe_state`) but never fires
-  against Pollen's robotd yet (RFC-0032 §3.2, correction).
+  RFC-0032 §3.2 and phase 1. The rule is in `libs/gate` (`Gate.observe_state`); the API carries
+  `driven_by` (`GET /robots`, the state event) and the card shows it, red when not ours
+  (`web/app.js` `drivenBad`); tests: `tests/test_core.py` (the lease ends and a critical
+  `someone_else_drives` alarm is raised), `tests/test_duck_adapter.py`. The duck adapter feeds the
+  gate robotd's `move.source` and `autonomous` (`duck.py`) and the gate names itself to robotd,
+  so its own commands read as ours. Not checked: the run's `interrupted` end for this cause, and
+  any of it against a real robotd (RFC-0032 §3.2, correction, is the older state).
 - **FR1.8 [Built]** One driver per robot: the page shows the holder, the lease and its expiry
   (`web/app.js`, `holderText`); the lock, renew and takeover routes exist in `api.py`. The page
   itself never drives or takes over (the surface map, "Routes no page uses"). RFC-0014 §3.3.3.

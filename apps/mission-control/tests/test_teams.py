@@ -89,6 +89,19 @@ g = group(mc, team="pair")
 check("with no robot able to take it the group is refused, with every reason", g["state"] == "refused" and "fake-1" in g["reason"] and "fake-2" in g["reason"]
       and all(k["state"] == "refused" for k in g["children"]), g)
 
+# --- an earlier robot that refuses does not end the group while a later one runs ------------------------------------
+nospeed = copy.deepcopy(FAKE_FILE["capabilities"])
+nospeed["guardrails"] = [g for g in nospeed["guardrails"] if g != "max_speed"]
+mc, clock = boot(robot_file("fake-1", capabilities=nospeed), robot_file("fake-2"))
+g = group(mc, robots=["fake-1", "fake-2"], goal={**POINT, "must_not": [{"name": "max_speed", "mps": 0.3}]})
+check("fake-1 cannot enforce max_speed and refuses: the group runs on fake-2, not refused with a child still running",
+      g["state"] == "running" and [(k["robot"], k["state"]) for k in g["children"]] == [("fake-1", "refused"), ("fake-2", "running")]
+      and g["reason"] is None, (g["state"], g["reason"]))
+done = settle(mc, clock, g["id"])
+check("and ends reached for the robot that took part, not refused", done["state"] == "reached" and done["reason"] is None, (done["state"], done["reason"]))
+g = group(mc, robots=["fake-1", "fake-2"], goal={**POINT, "must_not": [{"name": "max_speed", "mps": 0.3}]})
+check("the group can be cancelled while that child runs", refusal(mc.cancel_run, g["id"]) is None)
+
 # --- one fails, one succeeds ------------------------------------------------------------------------------------
 mc, clock = boot(slow("fake-1", 0.5), slow("fake-2", 0.05))
 g = group(mc, team="pair", goal={"kind": "point", "params": {"x": 2.0, "y": 0.0}, "done_when": {"within_s": 6}})
@@ -201,5 +214,61 @@ with tempfile.TemporaryDirectory() as tmp:
         check("a store from a newer build is refused, not opened", False)
     except RuntimeError as exc:
         check("a store from a newer build is refused, not opened", "schema version 99" in str(exc))
+
+# a migration (or the first schema) that fails midway leaves the store as it was: the old version and none of its changes
+from mission_control import store as store_module  # noqa: E402
+
+
+def tables_and_version(path):
+    db = sqlite3.connect(path)
+    try:
+        return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}, db.execute("PRAGMA user_version").fetchone()[0], \
+            {r[1] for r in db.execute("PRAGMA table_info(goal_runs)")}
+    finally:
+        db.close()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "half.sqlite"
+    db = sqlite3.connect(path)
+    db.executescript("""CREATE TABLE goal_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, goal TEXT NOT NULL);
+        PRAGMA user_version = 1;""")
+    db.commit()
+    db.close()
+    good = dict(store_module.MIGRATIONS)
+    store_module.MIGRATIONS[1] = "ALTER TABLE goal_runs ADD COLUMN parent_id INTEGER; ALTER TABLE goal_runs ADD COLUMN share TEXT;"
+    store_module.MIGRATIONS[2] = "ALTER TABLE goal_runs ADD COLUMN client TEXT; ALTER TABLE no_such_table ADD COLUMN x TEXT;"
+    try:
+        Store(path)
+        failed = None
+    except sqlite3.Error as exc:
+        failed = exc
+    _, version, cols = tables_and_version(path)
+    check("a migration that fails midway leaves the version before it and none of its changes (1 to 2 done, 2 to 3 half done: version 2, no `client`)",
+          failed is not None and version == 2 and {"parent_id", "share"} <= cols and "client" not in cols, (failed, version, cols))
+    store_module.MIGRATIONS[1] = "ALTER TABLE goal_runs ADD COLUMN parent_id INTEGER; ALTER TABLE no_such_table ADD COLUMN x TEXT;"
+    path1 = Path(tmp) / "half1.sqlite"
+    db = sqlite3.connect(path1)
+    db.executescript("CREATE TABLE goal_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, goal TEXT NOT NULL); PRAGMA user_version = 1;")
+    db.commit()
+    db.close()
+    try:
+        Store(path1)
+    except sqlite3.Error:
+        pass
+    _, version, cols = tables_and_version(path1)
+    check("... and when the first migration is the one that fails: version 1, `parent_id` not added", version == 1 and cols == {"id", "goal"}, (version, cols))
+    store_module.MIGRATIONS.update(good)
+    good_schema = store_module.SCHEMA
+    store_module.SCHEMA = "CREATE TABLE sites (id TEXT); CREATE TABLE areas (id TEXT); CREATE TABLE sites (id TEXT);"
+    path0 = Path(tmp) / "fresh.sqlite"
+    try:
+        Store(path0)
+    except sqlite3.Error:
+        pass
+    store_module.SCHEMA = good_schema
+    tables, version, _ = tables_and_version(path0)
+    check("a first schema that fails midway leaves an empty store at version 0, not half a schema", version == 0 and not tables, (version, tables))
+    check("the migrations and the schema are the real ones again, and a store opens", Store(Path(tmp) / "ok.sqlite").one("PRAGMA user_version")["user_version"] == SCHEMA_VERSION)
 
 finish("test_teams")

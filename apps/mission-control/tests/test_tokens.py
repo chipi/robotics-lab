@@ -6,6 +6,7 @@ Run: cd apps/mission-control && uv run python tests/test_tokens.py"""
 import contextlib
 import io
 import json
+import os
 import sqlite3
 import tempfile
 import threading
@@ -235,6 +236,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("... and a scope that is neither all nor actions is refused by the parser", code == 2 and "invalid choice" in err, err)
     check("the scope is the flag's value, or the environment's MC_REQUIRE_TOKENS (1 and all: every call; actions: the actions)",
           [cli.token_scope(v) for v in (None, "", "0", "1", "all", "actions")] == [False, False, False, True, True, "actions"])
+    check("the usual spellings of yes and no are read as such, in any case",
+          [cli.token_scope(v) for v in ("true", "TRUE", "yes", "On", "false", "No", "OFF")] == [True, True, True, True, False, False, False])
+    old_env = os.environ.get("MC_REQUIRE_TOKENS")
+    os.environ["MC_REQUIRE_TOKENS"] = "ture"
+    real_serve = cli.serve
+
+    def would_serve(*_a, **_k):
+        raise RuntimeError("started")                 # the server must not start: never block the test on serve_forever
+
+    cli.serve = would_serve
+    try:
+        code, _, err = run("serve", "--robots", str(robots), "--state", str(Path(tmp) / "empty4"), "--port", "0")
+    except RuntimeError as exc:
+        code, err = "started", str(exc)
+    finally:
+        cli.serve = real_serve
+        os.environ.pop("MC_REQUIRE_TOKENS", None)
+        if old_env is not None:
+            os.environ["MC_REQUIRE_TOKENS"] = old_env
+    check("an unrecognised MC_REQUIRE_TOKENS refuses to start rather than turn tokens off, and names the value", code == 2 and "MC_REQUIRE_TOKENS" in err and "ture" in err, (code, err))
 
 # --- the migration --------------------------------------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:

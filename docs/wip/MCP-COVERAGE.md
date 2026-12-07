@@ -15,11 +15,17 @@ The decision column is one of:
 - **excluded**: not a tool and not an allowed route, with the rule that says so.
 - **Observatory MCP**: a tool of the Observatory's read-only server, named in the row.
 
-The rules, from `mcp_server.py`'s docstring: R1 no firing (O21, RFC-0014 §3.8); R2 no takeover
+The rules, numbered R1 to R8 in this document (`mcp_server.py`'s docstring states them without
+the numbers): R1 no firing (O21, RFC-0014 §3.8); R2 no takeover
 (RFC-0017 §3.5.7); R3 areas, sites, import and a robot's site are the operator's (RFC-0014 §3.5.3);
-R4 a real robot only with `MC_MCP_ALLOW_REAL=1` (RFC-0014 §3.8, RFC-0002 §3.5); R5 STOP is never
+R4 a real robot only with `MC_MCP_ALLOW_REAL=1` (RFC-0014 §3.8, RFC-0002 §3.5): `drive`, `run_goal`,
+`run_adhoc_goal`, a calibration and the choice of a profile version are refused for a robot whose
+`real` is true (`GET /robots` and `GET /robots/{id}`; Mission Control's `runs_real`), whatever
+`target` says, and `target: real` needs the variable too; R5 STOP is never
 refused; R6 tokens are the operator's (RFC-0014 §3.9); R7 a profile is the robot's limits and only
-the operator writes one; R8 no opting a goal out of its rehearsal (sim-first). A rule written here
+the operator writes one; R8 no opting a goal out of its rehearsal (sim-first): `create_goal` and
+`run_adhoc_goal` refuse `sim_first: false`, and `run_goal` refuses a real run of a library goal
+saved with `sim_first: false`, even with real runs allowed. A rule written here
 that RFC-0014 does not state in so many words (R6 to R8, and the reasons given for the profile,
 calibration, goal-edit, plan and stream rows) is this
 step's decision and is open to the operator's change. **R6, R7 and R8 were confirmed by the operator
@@ -32,11 +38,11 @@ goal opts out of its rehearsal.
 | Method | Path | What it does | Tool | Decision |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | whether it answers, how many robots | `get_health` | added |
-| GET | `/robots` | the robots, online, lock holder | `list_robots` | covered |
-| GET | `/robots/{id}` | one robot: capabilities, status, alarms, profile brief | `get_robot` | covered |
+| GET | `/robots` | the robots, online, `real`, lock holder | `list_robots` | covered |
+| GET | `/robots/{id}` | one robot: `real`, capabilities, status, alarms, profile brief | `get_robot` | covered |
 | GET | `/robots/{id}/facts` | what the robot is and runs (RFC-0032 §3.1); `refresh=1` re-reads | `get_robot_facts` | covered |
 | GET | `/robots/{id}/actions` | the action catalogue, read only (RFC-0032 §3.3) | `get_robot_actions` | covered |
-| POST | `/robots/{id}/drive` | drive under the lease | `drive` | covered |
+| POST | `/robots/{id}/drive` | drive under the lease | `drive` | covered (real robot: R4) |
 | POST | `/robots/{id}/lock` | take the lock | `acquire_lock` | covered |
 | POST | `/robots/{id}/lock/renew` | keep the lease | `renew_lock` | covered |
 | DELETE | `/robots/{id}/lock` | release the lock | `release_lock` | covered |
@@ -65,8 +71,8 @@ goal opts out of its rehearsal.
 | GET | `/goals/{id}` | one goal | `get_goal` | covered |
 | PUT | `/goals/{id}` | change a goal | none | excluded (the operator's library: an edit drops the rehearsal of a goal; `create_goal` and `save_run` make new ones) |
 | DELETE | `/goals/{id}` | retire a goal | none | excluded (same) |
-| POST | `/goals/{id}/runs` | run a library goal | `run_goal` | covered; `start_pose` added; target by R4 |
-| POST | `/goal-runs` | run a goal that is not saved | `run_adhoc_goal` | covered; `start_pose` added; target by R4; R8 |
+| POST | `/goals/{id}/runs` | run a library goal | `run_goal` | covered; `start_pose` added; target and robot by R4; a real run of a goal saved with `sim_first: false` refused (R8) |
+| POST | `/goal-runs` | run a goal that is not saved | `run_adhoc_goal` | covered; `start_pose` added; target and robot by R4; R8 |
 | GET | `/goal-runs` | the runs | `list_runs` | covered |
 | GET | `/goal-runs/{id}` | one run: state, decisions, `conditions.rehearsal` | `get_run` | covered |
 | POST | `/goal-runs/{id}/cancel` | cancel a run | `cancel_run` | covered |
@@ -155,14 +161,19 @@ still have none.
 
 | | Rows | covered | added | excluded | Observatory MCP |
 | --- | --- | --- | --- | --- | --- |
-| Mission Control | 64 (63 routes and the page's files) | 28 | 11 | 25 | n/a |
+| Mission Control | 66 (65 routes and the page's files), counted 2026-12-07 | 30 | 11 | 25 | n/a |
 | Observatory | 26 (23 API routes, the watch page, the files, the proxy) | n/a | n/a | 12 | 14 |
 
-Mission Control's tools: 28 before this step, 40 now (12 new: `get_health`,
+Mission Control's tools: 28 before this step, 40 at its end (12 new: `get_health`,
 `get_robot_description`, `get_alarms`, `get_area`, `get_profile`, `get_profile_version`,
 `diff_profile_versions`, `use_profile_version`, `get_calibration`, `start_calibration`,
-`cancel_calibration`, `keep_calibration`); the allow-list 29 routes before, 39 now. `run_goal`
-and `run_adhoc_goal` also take `start_pose`.
+`cancel_calibration`, `keep_calibration`); the allow-list 29 routes before, 39 at its end.
+`run_goal`
+and `run_adhoc_goal` also take `start_pose`. Counted again on 2026-12-07: 42 tools (`grep -c
+'@mcp.tool()'`
+in `mcp_server.py`; `get_robot_facts` and `get_robot_actions` since), 41 allowed routes
+(`len(ALLOWED)`) and 65
+routes in `api.py` (`grep -c '@route'`).
 
 ### The Observatory's MCP against its page, 2026-12-07
 
@@ -183,9 +194,9 @@ against a scratch Observatory over 879 real runs:
 - Not changed: 678 of the 879 runs (1 to 3 December) have no `outcome`, their records holding the
   verdict as text only; test runs, not re-imported (the operator, 2026-12-07). The heavy windows,
   the meshes and the archive stay out, by the rules above.
-- Mission Control's MCP, the same day: its API has the same 65 routes as the table above (none
-  added since 2026-11-24), and `apps/mission-control/tests/test_mcp.py` passes (41 allowed routes,
-  each one a tool uses).
+- Mission Control's MCP, the same day: its API has the 65 routes of the table above (counted again
+  in the Counts section), and `apps/mission-control/tests/test_mcp.py` asserts 41 allowed routes,
+  each one a tool uses (as written that day; not re-run for this note).
 
 ## What this step did not check
 
@@ -195,9 +206,14 @@ against a scratch Observatory over 879 real runs:
   tool; the found anomalies are (`get_run_found_anomalies`, 2026-12-07).
 - The tools were driven against the fake robot and the duck behind the fake adapter (a simulated
   duck and a duck whose variant is real): no real robot, no simulator host.
-- `use_profile_version`, `start_calibration` and `keep_calibration` decide "real" from the
-  robot's profile variant (`profile.variant` of `GET /robots/{id}`). A robot whose file holds the
-  robot itself has no variant and is treated as not real; for it the API has no profile or
-  calibration at all.
-- `drive` is not gated by the variant on the MCP side (it never was): the robot file's
-  `allow_real_runs` refuses it at the API.
+- `drive`, `run_goal`, `run_adhoc_goal`, `use_profile_version`, `start_calibration` and
+  `keep_calibration` decide "real" from `real` of `GET /robots/{id}` (`runs_real` in
+  `robots.py`: the profile's variant; a robot file that holds the robot itself, as the NXT's
+  does, is real unless its adapter is `fake`), not from `target`. Before 2026-12-07 `drive` was not
+  gated on the MCP side, and the other tools read `profile.variant`, which a robot file holding
+  the robot itself does not have. The robot file's `allow_real_runs` still refuses a drive or a run
+  at the API.
+- The `real` field, the refusal of `drive`, `run_goal` and `run_adhoc_goal` and the
+  `sim_first: false` refusal were read from the code of 2026-12-07 (`core.py` `robot_brief`,
+  `mcp_server.py`),
+  not run against a real robot.

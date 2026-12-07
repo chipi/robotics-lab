@@ -472,7 +472,8 @@ with sync_playwright() as p:
             lp.click("#rp-layout")
             for pid in ("readiness", "body"):
                 lp.uncheck(f"#lay-show-{pid}")
-            check(f"{view}: every overview panel hidden: the page says so", lp.locator("#rp-layout-empty").is_visible() and shown() == ["joints"], shown())
+            check(f"{view}: every overview panel hidden, the Facts card (no layout panel) still showing: the page does not call the tab empty (test_page_review has the robot with no Facts)",
+                  lp.locator("#rp-robotfacts").is_visible() and lp.locator("#rp-layout-empty").is_hidden() and shown() == ["joints"], shown())
             stops_clear("every overview panel hidden, menu open")
             lp.click("#lay-close")
             stops_clear("every overview panel hidden, menu shut")

@@ -3,6 +3,7 @@ Every client uses this and nothing else; `CONTRACT.md` beside the package is the
 `tests/test_api.py` checks it. Replies are {"ok": true, ...} or {"ok": false, "error": {code, message}}."""
 
 import json
+import math
 import re
 import sys
 import threading
@@ -36,11 +37,25 @@ def redact_token(path: str) -> str:
 
 def _number(body: dict, key: str, default=None, *, required: bool = False) -> float:
     value = body.get(key, default)
-    if value is None and not required:
+    if value is None and not required and key not in body:     # absent is the default; a null that was sent is not a number
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise invalid(f"{key} must be a number")
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        number = math.inf
+    if not math.isfinite(number):
+        raise invalid(f"{key} must be a finite number")
+    return number
+
+
+def _site(body: dict):
+    """The `site` a body names: a site's id, which is text, or nothing."""
+    site = body.get("site")
+    if site is not None and not isinstance(site, str):
+        raise invalid("site is the id of a site: text")
+    return site
 
 
 def _int(text: str, what: str) -> int:
@@ -268,7 +283,7 @@ def calibration_discard(c: Ctx):
 
 @route("PUT", "/robots/{id}/site")
 def robot_site(c: Ctx):
-    return {"ok": True, "robot": c.mc.assign_site(c.args["id"], c.body.get("site"))}
+    return {"ok": True, "robot": c.mc.assign_site(c.args["id"], _site(c.body))}
 
 
 # --- goals and goal runs -----------------------------------------------------------------------------
@@ -301,11 +316,13 @@ def goal_delete(c: Ctx):
 
 @route("POST", "/goals/{id}/runs")
 def goal_run(c: Ctx):
+    _site(c.body)
     return 201, {"ok": True, "run": c.mc.run_goal(_int(c.args["id"], "goal"), c.body, c.client())}
 
 
 @route("POST", "/goal-runs")
 def adhoc_run(c: Ctx):
+    _site(c.body)
     return 201, {"ok": True, "run": c.mc.run_adhoc(c.body, c.client())}
 
 
@@ -336,7 +353,7 @@ def run_save(c: Ctx):
 def plan(c: Ctx):
     """Words in, goals out: proposals to confirm, nothing run (§3.4.5). The phrase matcher answers the simple ones with no model;
     an LLM is asked only when planner.json configured one."""
-    return {"ok": True, "plan": c.mc.plan(c.body.get("text"), c.body.get("robot"), c.body.get("site"))}
+    return {"ok": True, "plan": c.mc.plan(c.body.get("text"), c.body.get("robot"), _site(c.body))}
 
 
 # --- sites, areas, objects ---------------------------------------------------------------------------
@@ -512,6 +529,8 @@ def serve_events(h, c: Ctx) -> None:
         batch, gap = mc.bus.since(seq, SSE_BATCH)
         if gap:
             h.wfile.write(f"event: gap\ndata: {json.dumps({'after': seq})}\n\n".encode())
+            if not batch:
+                seq = 0                  # a Last-Event-ID from before a restart is ahead of the bus, which holds nothing yet: go on from its start
         for e in batch:
             seq = e["seq"]
             if wanted is not None and e.get("robot") not in wanted:
@@ -602,9 +621,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(413, "too_large", f"a body is at most {MAX_BODY} bytes")
         if length == 0:
             return {}
+        def not_json(name):
+            raise ValueError(f"{name} is not JSON")
+
         try:
-            body = json.loads(self.rfile.read(length))
-        except json.JSONDecodeError as exc:
+            body = json.loads(self.rfile.read(length), parse_constant=not_json)      # NaN and Infinity are not JSON; a number from them would move a robot
+        except (ValueError, RecursionError) as exc:      # JSONDecodeError and a body that is not UTF-8 are ValueErrors
             raise ApiError(400, "bad_json", f"the body is not JSON: {exc}") from None
         if not isinstance(body, dict):
             raise ApiError(400, "bad_json", "the body is a JSON object")
@@ -634,7 +656,13 @@ class Handler(BaseHTTPRequestHandler):
             if identity is None and r.fn.__name__ not in OPEN_ROUTES and (scope is True or (scope == "actions" and method != "GET")):
                 raise unauthorized("this server wants a token: Authorization: Bearer mc_... (the event stream also takes ?token=)"
                                    if "Authorization" not in self.headers and "token" not in query else "that token is not valid (revoked or unknown)")
-            body = self._body() if method in ("POST", "PUT", "DELETE") else {}
+            body = {}
+            if method in ("POST", "PUT", "DELETE"):
+                try:
+                    body = self._body()
+                except ApiError:
+                    if r.fn.__name__ not in ("stop", "stop_all"):
+                        raise                  # STOP is accepted whatever the body says (RFC-0017 §3.4): the client falls back to X-Client
             ctx = Ctx(self.server.mc, m.groupdict(), query, body, self.headers, self.server, identity)
             result = r.fn(ctx)
             if isinstance(result, tuple) and result and result[0] == "stream":

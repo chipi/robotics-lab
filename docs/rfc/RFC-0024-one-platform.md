@@ -32,9 +32,12 @@ wants the live robot and the recorded run together:
 
 Today the two apps meet only through links. This RFC asks whether that is the right seam.
 
-## 2. What is there today
+## 2. What is there today (a snapshot of 2026-11-23)
 
-All of it read from the repository on 2026-11-23.
+All of it read from the repository on 2026-11-23, and not updated since: for example, Mission
+Control now
+has a 3D body view (`apps/mission-control/src/mission_control/web/bodyview.js`, three.js), which §2
+says it has not.
 
 ### 2.1 Mission Control
 
@@ -344,14 +347,17 @@ The questions, as they were asked:
 
 ## 9. Step 3 as built (2026-11-24, phase 5 item 4c units C1 to C3)
 
-- **Question 3, the proxy.** `observatory/server.py` forwards `/control/...` to `OBSERVATORY_CONTROL`
-  with `http.client` (no new dependency): any method, the body, six request headers, the answer as it
+- **Question 3, the proxy.** `observatory/server.py` forwards `/control/...` to
+  `OBSERVATORY_CONTROL`
+  with `http.client` (no new dependency): any method, the body, six request headers, the answer as
+  it
   comes, the event stream a chunk at a time. Mission Control's page is relative (`api/v1/...`), so
   it works at `/` and at `/control/`. The container's route to the host's :8060: both containers
   run on the host's network and listen on 127.0.0.1 only (`scripts/deploy.py`; the reason is the
   navigator, below), so the address is `http://127.0.0.1:8060`; `make stack-up` (bridge network)
   names the other service, `http://mission-control:8060`. The wire is in the
-  [Observatory's contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md).
+  [Observatory's
+  contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md).
 - **Question 4, a token for actions only.** `mission-control serve --require-tokens actions` (env
   `MC_REQUIRE_TOKENS=actions`): every `GET` is open, every other call needs a token, STOP is open.
   The deploy turns it on when the state folder holds a token and warns when it does not (Mission

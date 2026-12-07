@@ -83,14 +83,25 @@ class Store:
         with self.lock:
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
-                self._db.executescript(SCHEMA)
-                self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                self._apply(SCHEMA, SCHEMA_VERSION)
             elif version > SCHEMA_VERSION:
                 raise RuntimeError(f"{path}: schema version {version}, this build knows {SCHEMA_VERSION}")
             else:
                 for v in range(version, SCHEMA_VERSION):       # an older store is brought up, one version at a time
-                    self._db.executescript(MIGRATIONS[v])
-                    self._db.execute(f"PRAGMA user_version = {v + 1}")
+                    self._apply(MIGRATIONS[v], v + 1)
+
+    def _apply(self, script: str, version: int) -> None:
+        """A script and the version it brings the store to, in one transaction: a failure midway leaves the store as it was. (executescript
+        commits first and runs outside any transaction, so the statements are run one by one.)"""
+        with self.transaction():
+            buf = ""
+            for part in script.split(";"):
+                buf += part + ";"
+                if sqlite3.complete_statement(buf):
+                    if buf.strip(" \n;"):
+                        self._db.execute(buf)
+                    buf = ""
+            self._db.execute(f"PRAGMA user_version = {version}")
 
     def execute(self, sql: str, args=()) -> int:
         with self.lock:

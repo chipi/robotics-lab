@@ -1,4 +1,4 @@
-"""The HTTP API (RFC-0014 §3.2, control/CONTRACT.md) over a real socket, as curl would use it: the robots, their
+"""The HTTP API (RFC-0014 §3.2, apps/mission-control/CONTRACT.md) over a real socket, as curl would use it: the robots, their
 lock, drive and STOP, goals and runs, sites, areas and objects, and the server-sent event stream. The
 core runs on a fake clock that the test ticks; the last section runs the real thing, with threads and
 the real clock, and sets a point goal over HTTP, watches it reach and STOPs it.
@@ -445,6 +445,148 @@ check("the sequence is growing", seqs == sorted(seqs) and len(set(seqs)) == len(
 check("a STOP is an event with who sent it", any(e["kind"] == "stop" and e["client"] == "page" for e in kinds("fake")))
 st, b = call("GET", "/events?since=abc")
 check("a bad subscription is a 422", st == 422)
+
+# --- review findings: STOP takes any body; a bad number or text is a 4xx; a stream resumed across a restart says so --------------------
+
+
+def raw(request: bytes):
+    """(status, parsed JSON body) of what the server answers to these bytes."""
+    with socket.create_connection(("127.0.0.1", PORT), timeout=5.0) as s:
+        s.sendall(request)
+        data = b""
+        while chunk := s.recv(65536):
+            data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    return int(head.split(b" ")[1]), json.loads(body)
+
+
+def post_raw(path, body: bytes, length=None, extra=""):
+    n = len(body) if length is None else length
+    return raw(f"POST /api/v1{path} HTTP/1.1\r\nHost: x\r\nContent-Length: {n}\r\n{extra}\r\n".encode() + body)
+
+
+def last_stop():
+    return [e for e in mc.bus.since(0, 100_000)[0] if e["kind"] == "stop"][-1]
+
+
+for label, body, length in (("a body that is not JSON", b"{nope", None), ("a JSON array", b"[1]", None), ("a body of bytes that are not UTF-8", b"\xff\xfe", None),
+                            ("a Content-Length that is not a number", b"", "abc"), ("a body over the limit", b"", 5_000_000), ("NaN", b'{"client": NaN}', None)):
+    for path in ("/robots/fake-1/stop", "/stop"):
+        st, b = post_raw(path, body, length, "X-Client: panic-button\r\n")
+        check(f"STOP {path} with {label} is accepted", st == 200 and b["ok"], (st, b))
+        check(f"... and the stop is the X-Client's", last_stop()["client"] == "panic-button", last_stop())
+st, b = post_raw("/robots/fake-1/stop", b'{"client": "page"}')
+check("a STOP with a good body still takes the client from it", st == 200 and last_stop()["client"] == "page", (st, last_stop()))
+
+for label, body in (("a null vx", b'{"vx": null}'), ("a null vyaw", b'{"vx": 0.1, "vyaw": null}'), ("a vx of 1e999 (Infinity once parsed)", b'{"vx": 1e999}'),
+                    ("a vyaw of -1e999", b'{"vx": 0.1, "vyaw": -1e999}')):
+    st, b = post_raw("/robots/fake-1/drive", body)
+    check(f"drive with {label} is a 422 invalid", st == 422 and b["error"]["code"] == "invalid", (st, b))
+st, b = post_raw("/robots/fake-1/drive", b'{"vx": NaN}')
+check("drive with a NaN vx is a 400 bad_json, never a speed", st == 400 and b["error"]["code"] == "bad_json", (st, b))
+st, b = post_raw("/goals", b'{"name": Infinity}')
+check("NaN or Infinity anywhere in a body is a 400 bad_json (they are not JSON)", st == 400 and b["error"]["code"] == "bad_json", (st, b))
+st, b = post_raw("/goals", b"\xff\xfe")
+check("a body that is not UTF-8 is a 400 bad_json, not a 500", st == 400 and b["error"]["code"] == "bad_json", (st, b))
+st, b = post_raw("/goals", b"[" * 100_000)
+check("a body nested past the parser's depth is a 400 bad_json, not a 500", st == 400 and b["error"]["code"] == "bad_json", (st, b))
+
+for bad in (["x"], {"a": 1}, 5):
+    st, b = call("PUT", "/robots/fake-1/site", {"site": bad})
+    check(f"assigning the site {bad!r} is a 422 invalid", st == 422 and b["error"]["code"] == "invalid", (st, b))
+    st, b = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 1, "y": 0}}, "robots": ["fake-1"], "site": bad})
+    check(f"running at the site {bad!r} is a 422 invalid", st == 422 and b["error"]["code"] == "invalid", (st, b))
+    st, b = call("POST", "/plan", {"text": "go to the door", "site": bad})
+    check(f"planning for the site {bad!r} is a 422 invalid", st == 422 and b["error"]["code"] == "invalid", (st, b))
+
+since_ring = mc.bus.since(0, 100_000)
+check("the bus, asked after a seq it never reached (a restart), reports a gap and replays from the start of its ring",
+      mc.bus.since(mc.bus.seq + 50)[1] is True and [e["seq"] for e in mc.bus.since(mc.bus.seq + 50, 3)[0]] == [e["seq"] for e in since_ring[0]][:3], mc.bus.since(mc.bus.seq + 50)[1])
+out_gap, ready_gap = [], threading.Event()
+t_gap = threading.Thread(target=read_sse, args=(BASE + f"/events?since={mc.bus.seq + 1000}", 3, out_gap, ready_gap, 10.0), daemon=True)
+t_gap.start()
+t_gap.join(10)
+check("a stream resumed with a Last-Event-ID above the bus's seq opens with `event: gap`, then replays the ring",
+      len(out_gap) == 3 and out_gap[0].get("event") == "gap" and out_gap[1].get("id") == str(since_ring[0][0]["seq"]), out_gap)
+
+
+st, b = call("POST", "/goals", {"name": "site-check", "folder": "tests", "kind": "point", "params": {"x": 1.0, "y": 0.0}})
+for bad in (["x"], {"a": 1}, 5):
+    st2, b2 = call("POST", f"/goals/{b['goal']['id']}/runs", {"robots": ["fake-1"], "site": bad})
+    check(f"running a saved goal at the site {bad!r} is a 422 invalid", st2 == 422 and b2["error"]["code"] == "invalid", (st2, b2))
+
+fresh = make_mc(Clock(), robot_file("z"))                    # a restarted Mission Control: its bus has emitted nothing
+fresh_server = serve(fresh, "127.0.0.1", 0)
+threading.Thread(target=fresh_server.serve_forever, daemon=True).start()
+out_fresh, ready_fresh = [], threading.Event()
+t_fresh = threading.Thread(target=read_sse, args=(f"http://127.0.0.1:{fresh_server.server_address[1]}/api/v1/events?since=700", 2, out_fresh, ready_fresh, 10.0), daemon=True)
+t_fresh.start()
+ready_fresh.wait(5)
+fresh.bus.emit("probe")
+t_fresh.join(10)
+check("a stream resumed with an id ahead of a restarted bus says gap once, then carries what the bus emits next",
+      [e.get("event") for e in out_fresh] == ["gap", "probe"] and out_fresh[1].get("id") == "1", out_fresh)
+fresh_server.shutdown()
+fresh_server.server_close()
+fresh.close()
+
+# --- STOP is never raised to the caller; the session table is one thread at a time ----------------------------------------
+from mission_control import robots as robots_mod  # noqa: E402
+from robotgate import GateError  # noqa: E402
+
+rt1 = mc.robot("fake-1")
+real_handle = rt1.gate.handle
+for label, exc in (("a GateError", GateError("not_allowed", "the gate refuses")), ("a RuntimeError", RuntimeError("the gate broke"))):
+    def refusing(cid, method, params=None, _exc=exc):
+        if method == "robot.stop":
+            raise _exc
+        return real_handle(cid, method, params)
+
+    rt1.gate.handle = refusing
+    try:
+        st, b = call("POST", "/robots/fake-1/stop", {"client": "page"})
+    finally:
+        rt1.gate.handle = real_handle
+    check(f"a STOP whose gate raises {label} is accepted, unconfirmed, and says why", st == 200 and b["stop"]["confirmed"] is False
+          and type(exc).__name__ in (rt1.link.last_error or ""), (st, b, rt1.link.last_error))
+    check("... and the stop event is still emitted", last_stop()["robot"] == "fake-1" and last_stop()["confirmed"] is False, last_stop())
+
+
+class WatchedSessions(robots_mod.OrderedDict):
+    """The session table, with a hook where `_prune` looks for a session to drop."""
+    hook = staticmethod(lambda: None)
+
+    def items(self):
+        self.hook()
+        return super().items()
+
+
+rt1.sessions = WatchedSessions()
+old_max, robots_mod.MAX_SESSIONS = robots_mod.MAX_SESSIONS, 0
+seen = {}
+
+
+def another_thread_acquires():
+    def go():
+        rt1.acquire("operator-laptop", takeover=True)
+        seen["second_done"] = time.monotonic()
+    WatchedSessions.hook = staticmethod(lambda: None)       # the second thread's own prune is not watched
+    th = threading.Thread(target=go, daemon=True)
+    th.start()
+    th.join(0.5)
+    seen["during_prune"] = th.is_alive()              # held out while the first one prunes: the table is one thread at a time
+    seen["thread"] = th
+
+
+try:
+    WatchedSessions.hook = staticmethod(another_thread_acquires)
+    rt1.acquire("first")
+    seen["thread"].join(5)
+finally:
+    WatchedSessions.hook = staticmethod(lambda: None)
+    robots_mod.MAX_SESSIONS = old_max
+check("a second thread's acquire waits while another prunes the session table (no 'mutated during iteration')", seen.get("during_prune") is True, seen)
+check("... and then goes through", "second_done" in seen, seen)
 
 server.shutdown()
 server.server_close()

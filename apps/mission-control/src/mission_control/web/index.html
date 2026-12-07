@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission Control</title>
 <link rel="icon" href="data:,">
+<script>try { var t = localStorage.getItem("rl.theme") || localStorage.getItem("mc-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* storage may be off */ }</script>
 <link rel="stylesheet" href="/lib/tokens.css">
 <link rel="stylesheet" href="/lib/fonts/fonts.css">
 <link rel="stylesheet" href="/lib/ui.css">
@@ -34,6 +35,7 @@
     <button id="stop-robot" class="stop" type="button">STOP</button>
   </div>
 </header>
+<div id="stop-fail" class="stopfail" role="alert" hidden><b id="stop-fail-text"></b><button id="stop-fail-x" class="btn sm" type="button">Dismiss</button></div>
 
 <main class="page">
   <section id="alarms" class="panel alarms" hidden aria-label="Alarms">

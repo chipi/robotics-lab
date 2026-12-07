@@ -9,7 +9,7 @@ import { createPalette } from '/lib/palette/palette.js';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// app: {robots(), route(), tabs, hashOf(id, tab), stopRobotId(), layout() -> layout.js's `act` or null, behindObservatory(), observatoryHref(), go(hash), visit(href),
+// app: {robots(), route(), tabs, tabsOf(id) (the tabs that robot has; default: all of tabs), hashOf(id, tab), stopRobotId(), layout() -> layout.js's `act` or null, behindObservatory(), observatoryHref(), go(hash), visit(href),
 //       stop(), stopAll(), theme(), themeNow(), toast(msg, isError)}
 export function verbSpecs(app) {
   const out = [];
@@ -17,13 +17,14 @@ export function verbSpecs(app) {
   const add = (spec, fn) => out.push({ keywords: [], danger: 'none', ...spec, run: async () => { try { await fn(); } catch (e) { app.toast(e?.message || String(e), true); } } });
 
   const rid = app.stopRobotId();
-  if (rid) add({ id: 'stop.robot', title: `STOP ${rid}`, section: 'Stop', danger: 'stop', keywords: ['halt'] }, () => app.stop());
-  add({ id: 'stop.all', title: 'STOP ALL', section: 'Stop', danger: 'stop', keywords: ['halt', 'every robot'] }, () => app.stopAll());
+  // A STOP verb leads the list only for its own words (the palette's rule: stop, and these keywords). "every robot" was one of them: typing "robot" and Enter stopped everything.
+  if (rid) add({ id: 'stop.robot', title: `STOP ${rid}`, section: 'Stop', danger: 'stop', keywords: ['halt', rid] }, () => app.stop());
+  add({ id: 'stop.all', title: 'STOP ALL', section: 'Stop', danger: 'stop', keywords: ['halt'] }, () => app.stopAll());
 
   add({ id: 'nav.overview', title: 'Go to the robots overview', section: 'Go to', keywords: ['robots', 'home', 'back', 'list'] }, () => app.go(''));
   for (const r of app.robots()) {
     add({ id: `nav.robot.${r.id}`, title: `Open ${r.id}`, section: 'Go to', keywords: [r.label ?? '', 'robot', 'page'].filter(Boolean) }, () => app.go(app.hashOf(r.id)));
-    for (const tab of app.tabs.filter((t) => t !== 'overview')) {
+    for (const tab of (app.tabsOf ? app.tabsOf(r.id) : app.tabs).filter((t) => t !== 'overview')) {
       add({ id: `nav.tab.${r.id}.${tab}`, title: `${r.id}: ${cap(tab)} tab`, section: 'Go to', keywords: [r.label ?? '', 'robot'].filter(Boolean) }, () => app.go(app.hashOf(r.id, tab)));
     }
   }
@@ -55,6 +56,14 @@ export function verbSpecs(app) {
   return out;
 }
 
+// A STOP verb leads a typed query only when the query is one of its own words: "stop", or a keyword of the verb (halt, a robot's id), as a start of it or as
+// what the query starts with ("stop all"). Matching its title or a keyword by chance ("al" in STOP ALL) lists it, but after the others, so one Enter on a word
+// that is not about stopping never stops anything. (The palette's default, every matching STOP first, is the Observatory's.)
+export const leads = (q, v) => {
+  const t = q.trim().toLowerCase();
+  return v.danger === 'stop' && !!t && ['stop', ...v.keywords].some((w) => { w = w.toLowerCase(); return !!w && (w.startsWith(t) || t.startsWith(w)); });
+};
+
 // the registry is rebuilt from the verbs at each listing; the palette only needs list() and onChange()
 export function mount(app) {
   const registry = {
@@ -62,5 +71,5 @@ export function mount(app) {
     onChange: () => () => {},
   };
   // preselect false: STOP is the first row, but an Enter on open runs nothing until a key or the arrows choose a row
-  return createPalette({ registry, preselect: false });
+  return createPalette({ registry, preselect: false, leads });
 }

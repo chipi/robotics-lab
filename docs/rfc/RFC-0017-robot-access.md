@@ -1,17 +1,24 @@
 # RFC-0017 — Robot access: who may watch, who may drive, and one driver at a time
 
 **Status:** Accepted, revision 2 (2026-11-18). Built: §5 step 1 (the gate library,
-`duck/src/duck_lab/gate.py`, 6a39053) and step 4's `nxt-web` side (`/api/lock`,
-`apps/nxt-web/src/nxt_lab/lock.py`, 7056d97; Mission Control's NXT adapter is built, `control/src/mission_control/nxt.py`,
-tested against `nxt-web --fake`; file upload and delete pass the lock too since 1ded610, config and
+`libs/gate/src/robotgate/`, 6a39053) and step 4's `nxt-web` side (`/api/lock`,
+`apps/nxt-web/src/nxt_lab/lock.py`, 7056d97; Mission Control's NXT adapter is built,
+`apps/mission-control/src/mission_control/nxt.py`,
+tested against `nxt-web --fake`, and speaking JSON-RPC to nxt-web's gate socket
+(`apps/nxt-web/src/nxt_lab/gate.py`, RFC-0033 gap 4), not to `/api/lock`, which is for nxt-web's
+own page; file upload and delete pass the lock too since 1ded610, config and
 connect stay open; nxt-web's own page takes the lock and a command with no session is now refused,
 "no lease, no motion", the hw_* script that drives over HTTP carries a session and was not run)
 and step 2
-(the gate stands in front of RFC-0014's fake robot, `control/`, eb6a560: its tests run the real
-rules) and step 3 (`duck-gate`, `duck/src/duck_lab/gate_proxy.py`, e3aaa54: the socket proxy in
+(the gate stands in front of RFC-0014's fake robot, `apps/mission-control/`, eb6a560: its tests run
+the real
+rules) and step 3 (`duck-gate`, `libs/runner/src/labrunner/gate.py`, e3aaa54: the socket proxy in
 front of the simulator's `robotd`, the navigator's robot socket a setting, and the three
 scenarios, which `make sim-gate-scenarios` runs on the real simulator: all pass, 2026-11-18).
-Not built: the real duck's gate on its computer (RFC-0014 step 8), the EV3, pairing.
+The real duck's gate on its computer is the same `lab-gate` in front of the forwarded `robotd`
+socket
+(`apps/mission-control/src/mission_control/duck_real.py`, RFC-0014 step 8; not yet used on a real
+robot). Not built: the EV3, pairing.
 **Builds on:** [RFC-0014](RFC-0014-mission-control.md) (§3.3.3 the exclusive control lock, §3.8
 safety, §3.9 access, §3.10 swarm),
 [RFC-0003](RFC-0003-robot-interface.md) (one robot interface, the deadman),
@@ -143,7 +150,7 @@ change that adds a field keeps the number; one that changes or removes meaning r
 | --- | --- | --- |
 | Duck (simulator) | A socket proxy in front of the simulator's `robotd` socket, with its own socket in `~/.cache/duck-sim/`; the navigator's robot socket path becomes a setting (`nav/run.py` hard-codes `duck-a.sock`) | A **test fixture**: the simulator's sockets are plain files, any process can open them |
 | Duck (real) | The same proxy, on the computer that runs the navigator (RFC-0014 §3.7), not on the duck | The **one door for our clients**: Mission Control, the nav server, agents, scripts. **Not a security boundary**: the duck has other doors that stay (Pollen's app and WebRTC, the HF relay, the gamepad, `autod`; `mapd` also connects to `robotd`'s socket). RFC-0002 §3.6 handles them: the navigator watches `robot.state`'s `move.source` and `autonomous`, and when another source drives, the gate emits `someone_else_drives` and stops and reports |
-| NXT | `nxt-web`'s `Controller` (`apps/nxt-web/src/nxt_lab/web.py`), which gets the lock now (`/api/lock`) | The only process on the link. `apps/nxt-web/README.md`: "Only one program at a time may talk to the brick. A second connection on the same `/dev/rfcomm0` (or USB) scrambles replies". Mission Control's NXT adapter drives through `nxt-web`'s `/api/drive` and so passes the same lock. This closes the open part of RFC-0014 §5 question 3 |
+| NXT | `nxt-web`'s `Controller` (`apps/nxt-web/src/nxt_lab/web.py`), which gets the lock (page: `/api/lock`; Mission Control: the gate socket) | The only process on the link. `apps/nxt-web/README.md`: "Only one program at a time may talk to the brick. A second connection on the same `/dev/rfcomm0` (or USB) scrambles replies". Mission Control's NXT adapter drives through `robot.move` on `nxt-web`'s gate socket (`apps/nxt-web/src/nxt_lab/gate.py`) and so passes the same lock. This closes the open part of RFC-0014 §5 question 3 |
 | EV3 | The same shape: the process that owns its link | Not designed; waits for the EV3's own interface (RFC-0014 §3.7) |
 | Fake robot (RFC-0014 §3.7) | The same gate library in front of the fake | So tests run the real rules |
 
@@ -199,7 +206,8 @@ connection's name. A STOP **ends the holder's lease** with the reason `stopped_b
 holder's next motion command is refused with that reason, and it must acquire again, which clears
 it.
 
-Why it latches: the navigator resends `robot.move` at 10 Hz (`duck/src/duck_lab/nav/run.py`) and
+Why it latches: the navigator resends `robot.move` at 10 Hz (`robots/duck/src/duck_lab/nav/run.py`)
+and
 `nxt-web` every 200 ms, so a STOP that only stopped the motors would last one tick. RFC-0014 §3.8
 already requires the goal run to be `cancelled` after a STOP; this gives it the way to know.
 
@@ -356,7 +364,8 @@ revision 1's research; the "our concept" column now reads against the smaller v1
 - **Bluetooth.** Pairing "is performed to establish keys which can then be used to encrypt a
   link"; bonding is storing them. The SIG page says nothing about who may connect once paired, so
   Bluetooth gives a pairing ceremony and not a lease. The NXT's exclusive link is the one in
-  `apps/nxt-web/README.md` (a second connection scrambles replies), and the brick has its own on-brick
+  `apps/nxt-web/README.md` (a second connection scrambles replies), and the brick has its own
+  on-brick
   pairing confirmation (from the coordinator's review; the brick's firmware not read by me).
   Lego's default passkey 1234 is from search results of LEGO's help pages.
 - **ISO 10218.** A manufacturer's manual describes "single point of control" as limiting the robot
@@ -389,7 +398,8 @@ The first build, the smallest slice:
    a. a second navigator is refused;
    b. the first navigator is killed: the robot stops and is free;
    c. a client frozen, then resumed, is refused.
-4. **The lease in `nxt-web`'s Controller** with `/api/lock`; Mission Control's NXT adapter uses it.
+4. **The lease in `nxt-web`'s Controller** (`/api/lock` for nxt-web's page); Mission Control's NXT
+  adapter uses it over the gate socket (JSON-RPC, `gate.acquire`).
 
 **Later, each its own step, when a second person shows up with a laptop:** pairing with a secret and
 a pairing code, roles, discovery, `gate.request`, the idle cap; the real duck's gate on its
@@ -424,7 +434,8 @@ computer (RFC-0014 step 8); the EV3.
 - 2026-11-18, revision 1: written after the operator widened question 3 of RFC-0014 (the quotes in
   §1). The operator approved its 12 open questions with the recommendations given.
 - 2026-11-18, revision 2: the advisor's review (checked against the code, e.g.
-  `duck/src/duck_lab/nav/run.py` and `apps/nxt-web/README.md`) replaced six of the recommendations (lease
+  `robots/duck/src/duck_lab/nav/run.py` and `apps/nxt-web/README.md`) replaced six of the
+  recommendations (lease
   length, no `open_stop`, the pairing and keys timing, the duck's gate and how the NXT is
   protected, what the first build is, the discovery mechanism) and cut the rest of the machinery
   from v1. The operator: "Take the advisor version, all is good feedback." Status: Accepted.
@@ -443,29 +454,34 @@ computer (RFC-0014 step 8); the EV3.
   11. A lost owner key: a physical reset; irrelevant until keys exist.
   12. RFC-0014: edited now (another writer does it).
 - **Sources I fetched and read** (summarised by the fetch tool, not read line by line):
-  [Kleppmann on leases and fencing](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html);
+  [Kleppmann on leases and
+  fencing](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html);
   [VDA 5050 text](https://raw.githubusercontent.com/VDA5050/VDA5050/main/VDA5050_EN.md) (the
   GitHub page was truncated; the raw text answered only in part: no "master control" wording, one
   fleet control, order-rejection reasons, three instant actions);
   [ROS 2 DDS-Security design](https://design.ros2.org/articles/ros2_dds_security.html);
   [Mosquitto configuration](https://mosquitto.org/man/mosquitto-conf-5.html);
   [MAVLink 2 message signing](https://mavlink.io/en/guide/message_signing.html);
-  [Bluetooth SIG, pairing part 1](https://www.bluetooth.com/blog/bluetooth-pairing-part-1-pairing-feature-exchange/);
+  [Bluetooth SIG, pairing part
+  1](https://www.bluetooth.com/blog/bluetooth-pairing-part-1-pairing-feature-exchange/);
   [Open-RMF fleet adapters](https://osrf.github.io/ros2multirobotbook/integration_fleets.html).
 - **Known only from search results** (page not read): the MAVLink operator-control command (pull
   requests in [mavlink-devguide](https://github.com/mavlink/mavlink-devguide/pull/556) and
   [ArduPilot/mavlink](https://github.com/ArduPilot/mavlink/pull/382)); ISO 10218 "single point of
   control" (a [Denso manual](https://www.manualslib.com/manual/254821/Denso-Rc5.html?page=23));
-  Lego's passkey ([LEGO help](https://www.lego.com/en-sg/service/help-topics/article/connecting-your-lego-mindstorms-ev3-to-bluetooth));
+  Lego's passkey ([LEGO
+  help](https://www.lego.com/en-sg/service/help-topics/article/connecting-your-lego-mindstorms-ev3-to-bluetooth));
   DJI's single binding ([forum](https://forum.dji.com/thread-287629-1-1.html),
   [mavicpilots](https://mavicpilots.com/threads/link-second-remote-control.115990/)); SROS2's
-  permissions files ([ROS 2 access controls](https://docs.ros.org/en/iron/Tutorials/Advanced/Security/Access-Controls.html),
+  permissions files ([ROS 2 access
+  controls](https://docs.ros.org/en/iron/Tutorials/Advanced/Security/Access-Controls.html),
   blocked when fetched).
 - **Not verified:** the text of ISO 10218-1/-2 and ISO 3691-4 (paywalled); whether the NXT or EV3
   refuse a second Bluetooth controller beyond what `apps/nxt-web/README.md` says of the
   serial link; the on-brick pairing confirmation and Bluetooth-visibility behaviour on the real
   brick; robotd-lite's 0.5 s deadman on the real brick; whether `mapd` would break if `robotd`'s
-  socket were private; robot vacuum practice; whether MAVLink operator control is in the released spec.
+  socket were private; robot vacuum practice; whether MAVLink operator control is in the released
+  spec.
 
 ## 8. Open questions
 

@@ -15,8 +15,8 @@ const ST_DESC = {
   localisation: "The map, the odometry, closure and fixes.",
   looking: "Where the head looks while walking.",
 };
-const ST_UNITS = [[/_mps$/, "m/s"], [/_rad_s$/, "rad/s"], [/_mm$/, "mm"], [/_m$/, "m"], [/_s$/, "s"], [/_deg$/, "deg"], [/_rad$/, "rad"], [/_hz$/, "Hz"],
-  [/_ma$/, "mA"], [/_c$/, "deg C"], [/_pct$/, "%"], [/_per_m$/, "per m"]];
+const ST_UNITS = [[/_mps$/, "m/s"], [/_rad_s$/, "rad/s"], [/_mm$/, "mm"], [/_per_m$/, "per m"], [/_m$/, "m"], [/_s$/, "s"], [/_deg$/, "deg"], [/_rad$/, "rad"], [/_hz$/, "Hz"],
+  [/_ma$/, "mA"], [/_c$/, "deg C"], [/_pct$/, "%"]];      // the first match wins: _per_m before _m, which it also ends with
 
 const ST = { robot: null, view: null, shown: null, shownProfile: null, pending: null, dirty: false, loading: null, layer: null, block: null,
   form: null, cache: {}, opener: null };
@@ -217,6 +217,14 @@ function paintCalibration(r) {
   calSchedule();
 }
 
+// Start moves the robot: like Run it waits for a fresh state (data-needs-fresh, which app.js's applyFreshness keeps; data-off is its own reason), and on a real robot
+// it takes a second press.
+function calStartButton(p, run, phase) {
+  const b = h("button", { id: "cal-start", class: "btn" + (phase === "measured" ? "" : " primary"), type: "button", "data-fk": "cal:start", "data-needs-fresh": "1", "data-off": !p.available, disabled: !p.available }, run ? "Run again" : "Start");
+  pressTwiceIf(b, () => { const r = robot(); return !!(r && r.real); }, calStart);
+  return b;
+}
+
 // The drawer: the guide, the parameters, what the run measured, and the buttons the run's phase allows.
 const calDrawer = () => stDrawer("cal-drawer", "cal-title", "Calibrate",
   [h("div", { id: "cal-body", class: "calbody" }), h("div", { id: "cal-status", class: "sterr", role: "alert" })],
@@ -264,8 +272,9 @@ function calPaint(force) {
     h("span", { id: "cal-note", class: "note" }, phase === "measured" ? (d.writable ? `Kept as version ${n}. It applies from the next goal, never during one.` : `Cannot be kept here: ${d.why_not}`) : ""),
     live ? h("button", { id: "cal-cancel", class: "btn", type: "button", "data-fk": "cal:cancel", onclick: () => calDo("POST", "/cancel", {}, "Cancel asked: the robot stops.") }, "Cancel the run") : null,
     run && !live && phase !== "kept" ? dangerous(h("button", { id: "cal-discard", class: "btn", type: "button", "data-fk": "cal:discard" }, "Discard"), () => calDo("DELETE", "", undefined, "The run is discarded."), "Press again to discard") : null,
-    live ? null : h("button", { id: "cal-start", class: "btn" + (phase === "measured" ? "" : " primary"), type: "button", "data-fk": "cal:start", disabled: !p.available, onclick: calStart }, run ? "Run again" : "Start"),
+    live ? null : calStartButton(p, run, phase),
     phase === "measured" ? dangerous(h("button", { id: "cal-keep", class: "btn primary", type: "button", "data-fk": "cal:keep", disabled: !(run.plausible && d.writable) }, `Keep as version ${n ?? "?"}`), calKeep, "Press again to keep") : null);
+  applyFreshness();
 }
 
 // --- Settings -----------------------------------------------------------------------------------------------------------------------------------------
@@ -620,6 +629,11 @@ function stWhere(msg) {
 }
 
 async function stSave() {
+  if (ST.saving) return;          // a second press while the first is out would post a second save (and a second version)
+  ST.saving = true;
+  try { await stSaveNow(); } finally { ST.saving = false; }
+}
+async function stSaveNow() {
   await stAct(async () => {
     const f = ST.form, copy = JSON.parse(JSON.stringify(ST.shownProfile)), at = (path) => (f.layer === "base" ? "" : `variants.${f.layer}.`) + path;
     for (const el of $("st-form").querySelectorAll("input[data-path]")) {

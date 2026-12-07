@@ -24,7 +24,16 @@ def _terminate(*_):
 
 def token_scope(value) -> bool | str:
     """What a flag or MC_REQUIRE_TOKENS means: False (none), True (every call needs a token) or "actions" (only a call that is not a read does)."""
-    return "actions" if value == "actions" else value in ("1", "all", True)
+    if value is True or value is False or value is None:
+        return bool(value)
+    word = str(value).strip().lower()
+    if word == "actions":
+        return "actions"
+    if word in ("1", "all", "true", "yes", "on"):
+        return True
+    if word in ("", "0", "false", "no", "off"):
+        return False
+    raise ValueError(f"MC_REQUIRE_TOKENS / --require-tokens {value!r} is not understood: use 1, all, actions, or 0 (a typo must not turn tokens off)")
 
 
 def token_command(args) -> int:
@@ -96,6 +105,11 @@ def main(argv=None) -> int:
     if args.cmd == "token":
         return token_command(args)
 
+    try:
+        scope = token_scope(args.require_tokens or os.environ.get("MC_REQUIRE_TOKENS"))
+    except ValueError as exc:
+        print(f"mission-control: {exc}", file=sys.stderr)
+        return 2
     if not args.robots.is_dir():
         print(f"mission-control: no robots folder {args.robots}", file=sys.stderr)
         return 2
@@ -108,7 +122,6 @@ def main(argv=None) -> int:
     sink = sink_from_installation()      # off with no installation file or no telemetry block; read once, so a change needs a restart
     logging.getLogger("mission_control").addHandler(sink.logging_handler())
     mc = MissionControl(configs, state_dir=args.state, planner=llm, telemetry=sink)
-    scope = token_scope(args.require_tokens or os.environ.get("MC_REQUIRE_TOKENS"))
     if scope and mc.tokens.active() == 0:
         print("mission-control: tokens are required and no token exists: nobody could call anything but STOP"
               f"{' and read' if scope == 'actions' else ''}. "

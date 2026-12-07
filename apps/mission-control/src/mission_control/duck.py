@@ -17,6 +17,7 @@ API's `map`, the addresses from the installation file (runfile.installation), el
 
 import json
 import math
+import re
 import socket
 import threading
 import time
@@ -35,7 +36,9 @@ HEALTH_EVERY_S = 10.0
 CALL_TIMEOUT_S = 5.0
 SITE_POSE_TIMEOUT_S = 1.0     # the state poll asks the navigator for the pose each time: a navigator that hangs must not hold the state loop for CALL_TIMEOUT_S
 POLL_EVERY_S = 0.2
-FAILS_BEFORE_LOST = 15      # polls in a row that fail before the navigator is called gone (3 s)
+# what the navigator server says when its own link to the robot or mapd fails around a simulator reset (a JSON-RPC internal error naming the exception)
+NAVIGATOR_LINK_ERRORS = ("ConnectionRefusedError", "ConnectionResetError", "BrokenPipeError", "ConnectionAbortedError", "TimeoutError")
+FAILS_BEFORE_LOST = 15     # polls in a row that fail before the navigator is called gone (3 s)
 
 
 def _addr(text: str) -> Path:
@@ -259,10 +262,25 @@ class DuckNavigatorClient:
     def _rpc(self, method: str, params: dict | None = None, timeout: float = CALL_TIMEOUT_S):
         with socket.create_connection(self.address, timeout=timeout) as sock:
             sock.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}) + "\n").encode())
-            reply = json.loads(sock.makefile("r").readline())
+            line = sock.makefile("r").readline()
+        if not line:        # closed with no answer: the link, not a malformed one
+            raise ConnectionError(f"the navigator server closed the connection with no answer to {method}")
+        reply = json.loads(line)
         if "error" in reply:
-            raise RuntimeError(reply["error"].get("message", str(reply["error"])))
+            message = reply["error"].get("message", str(reply["error"]))
+            # the navigator's own link to the robot failed: link trouble one hop further. Named anywhere in the message: lab-nav-server
+            # says its client's RpcError whole ("RpcError: map: {... 'message': 'ConnectionRefusedError: ...'}")
+            if re.search(r"\b(" + "|".join(NAVIGATOR_LINK_ERRORS) + r"):", message):
+                raise ConnectionError(message)
+            raise RuntimeError(message)
         return reply["result"]
+
+    def _cancel_quietly(self, reason: str) -> None:
+        """A goal.cancel that may find nothing to cancel or no one to hear it: tried once, briefly, and its failure is not another."""
+        try:
+            self._rpc("goal.cancel", {"reason": reason}, 2.0)
+        except (OSError, RuntimeError, ValueError):
+            pass
 
     def goal_start(self, spec: dict) -> dict:
         self._dn, self._ov, self._fails, self._an = 0, -1, 0, 0
@@ -272,11 +290,21 @@ class DuckNavigatorClient:
                 # a navigator below 1.5 would ignore the field and run the goal in the wrong frame: worse than no run
                 self._status = {"state": "refused", "reason": f"the navigator speaks contract {hello.get('contract')}: it takes no start pose (1.5)"}
                 return {"run_key": None}
-            out = self._rpc("goal.start", spec)
         except ContractError as exc:
             self._status = {"state": "refused", "reason": str(exc)}
             return {"run_key": None}
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:      # nothing that starts a goal has been sent yet
+            self._status = {"state": "refused", "reason": f"the navigator server did not answer: {exc}"}
+            return {"run_key": None}
+        try:
+            out = self._rpc("goal.start", spec)
+        except (OSError, ValueError) as exc:
+            # sent, and no answer (timeout, a reset, a closed connection): the navigator may have taken the goal and be running it untracked,
+            # so it is told to stop and the run is failed, not refused: a refusal says the goal did not start
+            self._cancel_quietly("Mission Control did not hear goal.start's answer")
+            self._status = {"state": "failed", "reason": f"the navigator server did not answer goal.start, so the goal may have started: it was told to cancel ({exc})"}
+            return {"run_key": None}
+        except RuntimeError as exc:                             # it answered, with an error: the goal did not start
             self._status = {"state": "refused", "reason": f"the navigator server did not answer: {exc}"}
             return {"run_key": None}
         if "error" in out:
@@ -284,7 +312,7 @@ class DuckNavigatorClient:
             self._status = {"state": "refused", "reason": err.get("message", str(err))}
             return {"run_key": None}
         if spec.get("start_pose") and not out.get("placed"):
-            self._rpc("goal.cancel", {"reason": "the navigator did not place the robot"})
+            self._cancel_quietly("the navigator did not place the robot")
             self._status = {"state": "refused", "reason": "the navigator answered no `placed` to the start pose: it was not heard, so the goal is cancelled"}
             return {"run_key": None}
         self._active = True
@@ -301,8 +329,8 @@ class DuckNavigatorClient:
     def goal_cancel(self) -> None:
         try:
             self._rpc("goal.cancel")
-        except (OSError, RuntimeError):
-            return
+        except (OSError, RuntimeError, ValueError) as exc:     # not delivered: said, never a cancel that looks done while the goal runs on
+            raise ConnectionError(f"the navigator server did not take the cancel: {exc}") from None
         self.settle(10.0)
 
     # --- calibration (contract 1.3): the navigator drives, its runner adds the truth's reference, Mission Control keeps the meaning ---
@@ -356,8 +384,8 @@ class DuckNavigatorClient:
                 self.on_anomaly(a)
         self._an = st.get("anomalies_n", self._an)
         if st.get("objects") is not None:
-            self._ov = st["objects_v"]
             self._on_objects(st["objects"])
+            self._ov = st["objects_v"]      # after they were applied: a failure leaves it behind, and the server sends them again
         self._status = {k: st.get(k) for k in ("state", "reason", "progress", "result", "broken", "run_key")}
         try:
             check_state(st.get("state"))
@@ -485,6 +513,8 @@ class DuckAdapter:
         s = self._stream.latest
         pos, yaw = s["odom"]["position"], s["odom"]["yaw"]
         applied = (s.get("move") or {}).get("applied") or [0.0, 0.0, 0.0]
+        if isinstance(applied, dict):       # the gate reads both shapes (robotgate), so this does too
+            applied = [applied.get("vx") or 0.0, applied.get("vy") or 0.0, applied.get("vyaw") or 0.0]
         safety = s.get("safety") or {}
         out = {**self._site_pose(pos, yaw),
                "velocity": {"vx": round(applied[0], 4), "vyaw": round(applied[2], 4)},

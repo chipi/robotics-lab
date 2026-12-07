@@ -2,6 +2,7 @@
 its areas are polygons the OPERATOR draws (nothing here creates one on a robot's say-so); its objects
 carry Mission Control's own stable ids, merged in from the runs that see them."""
 
+import copy
 import math
 import re
 import time
@@ -408,9 +409,17 @@ class Sites:
         belong to one run. A navigator object that is
         new to the run joins a site object of its kind within the association gate (wider for a kind
         a site has one of), else it becomes a new site object with a new id. Labels are the operator's
-        and are never touched here. Returns [(change, site object id)]."""
+        and are never touched here. Returns [(change, site object id)]. All or nothing: a failure midway rolls the site's objects back and
+        leaves `assoc` as it was, so the same map sent again is merged whole."""
         self._row(sid)
-        now = self._wall()
+        work = copy.deepcopy(assoc)
+        with self.store.transaction():
+            changes = self._merge_objects(sid, reported, robot, work, self._wall())
+        assoc.clear()
+        assoc.update(work)
+        return changes
+
+    def _merge_objects(self, sid: str, reported: list, robot: str, assoc: dict, now: float) -> list:
         changes = []
         ids, counted = assoc.setdefault("ids", {}), assoc.setdefault("n", {})
         for rep in reported:

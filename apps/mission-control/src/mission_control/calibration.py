@@ -41,8 +41,9 @@ class Procedure:
     steps: tuple
 
 
-def _odometry_scale(measured: dict, reference_m: float) -> float:
-    return reference_m / measured["odom_m"]
+def _odometry_scale(measured: dict, reference_m: float) -> float | None:
+    """None when the odometry read no distance (a robot that did not move): there is no scale in a division by nothing."""
+    return reference_m / measured["odom_m"] if measured["odom_m"] > 0 else None
 
 
 PROCEDURES = {p.id: p for p in (
@@ -61,7 +62,15 @@ PROCEDURES = {p.id: p for p in (
                                   "the next goal), or discard it."))),
 )}
 RULES = {"odometry_scale": _odometry_scale}
-_lock = threading.Lock()        # one calibration call at a time: the page polls while a request starts, cancels or keeps
+_locks: dict = {}
+_locks_guard = threading.Lock()     # held only to find a robot's lock, never across a call
+
+
+def _lock_of(rt) -> threading.Lock:
+    """One calibration call at a time per robot (the page polls while a request starts, cancels or keeps): a call waiting on one robot's
+    navigator does not hold another robot's."""
+    with _locks_guard:
+        return _locks.setdefault(rt.cfg.id, threading.Lock())
 
 
 def _navigator(rt):
@@ -129,7 +138,8 @@ def _run_view(rt, run: dict | None) -> dict | None:
     _poll(rt, run)
     proc, nav, phase = PROCEDURES[run["procedure"]], run["nav"], _phase(run)
     ref, measured = _reference(run), nav.get("measured")
-    value = round(RULES[proc.id](measured, ref["distance_m"]), 3) if measured and ref else None
+    raw = RULES[proc.id](measured, ref["distance_m"]) if measured and ref else None
+    value = None if raw is None else round(raw, 3)
     get = _path(rt)
     current = get(proc.sets)
     plausible = None if value is None else proc.bounds[0] <= value <= proc.bounds[1]
@@ -147,7 +157,7 @@ def _run_view(rt, run: dict | None) -> dict | None:
 def view(rt) -> dict:
     """The robot's procedures (each: its guide, what it sets and the value now, whether the navigator drives it, its default parameters) and
     its run, if any."""
-    with _lock:
+    with _lock_of(rt):
         nav, why = _navigator(rt), None
         try:
             driven = {p["id"]: p for p in nav.calibration_list()}
@@ -173,7 +183,7 @@ def start(rt, body) -> dict:
         raise not_found("calibration procedure", procedure)
     if not isinstance(params, dict):
         raise invalid("params: an object")
-    with _lock:
+    with _lock_of(rt):
         _navigator(rt)
         profiles._robot(rt)        # before the navigator is asked: with no profile there is nowhere to keep a value, and it must not be left walking
         refusal = rt.cfg.real_run_refusal()        # a calibration walks blind: no wall, cliff or contact check, so it is a real run in the strictest sense
@@ -206,7 +216,7 @@ def _current(rt) -> dict:
 
 
 def cancel(rt) -> dict:
-    with _lock:
+    with _lock_of(rt):
         run = _current(rt)
         if _phase(run) == "running":
             _ask(rt, "calibration_cancel")
@@ -218,7 +228,7 @@ def reference(rt, body) -> dict:
     d = body.get("distance_m") if isinstance(body, dict) else None
     if isinstance(d, bool) or not isinstance(d, (int, float)) or not d > 0:
         raise invalid("distance_m: the distance the robot walked, in metres, above 0")
-    with _lock:
+    with _lock_of(rt):
         run = _current(rt)
         _poll(rt, run)
         if run["nav"].get("state") != "done":
@@ -232,7 +242,7 @@ def reference(rt, body) -> dict:
 
 
 def discard(rt) -> dict:
-    with _lock:
+    with _lock_of(rt):
         run = rt.calibration
         if run is not None and _phase(run) == "running":
             raise conflict("calibration_running", "a calibration is running: cancel it first")
@@ -244,13 +254,15 @@ def keep(rt, body=None) -> dict:
     """The measured value as the next version of the robot's profile, in the variant it runs: the setting, and its `measured` line says
     how (a new version applies from the next goal). Refused while no value is known, for one outside its bounds, and for a robot that
     cannot write versions here."""
-    with _lock:
+    with _lock_of(rt):
         run = _current(rt)
         v = _run_view(rt, run)
         if v["kept"]:
             raise conflict("already_kept", f"this run is already kept as version {v['kept']['version']}")
         if v["value"] is None:
-            raise conflict("no_value", "nothing is measured yet" if v["phase"] == "running" else f"this run has no value ({v['phase']})")
+            raise conflict("no_value", "nothing is measured yet" if v["phase"] == "running" else
+                           "the odometry read no distance, so there is no scale to keep: the robot probably did not move" if v["measured"] and v["reference"]
+                           else f"this run has no value ({v['phase']})")
         proc = PROCEDURES[run["procedure"]]
         if not v["plausible"]:
             raise conflict("implausible", f"{v['value']:g} is outside {proc.bounds[0]:g} to {proc.bounds[1]:g}: the robot was probably blocked "

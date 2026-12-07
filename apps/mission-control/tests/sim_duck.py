@@ -504,7 +504,8 @@ try:
 
     def calibrate_proof(tape):
         """odometry_scale on the real navigator in the simulator (phase 5 item 4a unit A3, contract 1.3): the walk, the reference (the runner's
-        truth, or, with `tape`, this test's own reading of the truth entered as the operator's tape), the value against the profile's 0.91,
+        truth, or, with `tape`, this test's own reading of the truth entered as the operator's tape), the value against the profile's 1.0
+        (robotd scales its odometry by speed before mapd since RFC-0035 A1; until then the profile carried 0.91 and a by-speed table),
         and keeping it: a version the next goal's navigator and evaluator both run."""
         need_clean()
         face_corridor()
@@ -512,7 +513,7 @@ try:
         view = call("GET", "/robots/duck-sim/calibration")["calibration"]
         check("the navigator behind the runner drives odometry_scale (contract 1.3) with the profile's speed (0.3 m/s) and Mission Control offers it",
               [x["id"] for x in view["procedures"]] == ["odometry_scale"] and view["procedures"][0]["available"] and view["procedures"][0]["params"]["speed_mps"] == 0.3
-              and view["procedures"][0]["current"] == 0.91, view["procedures"])
+              and view["procedures"][0]["current"] == 1.0, view["procedures"])
         r = call("POST", "/robots/duck-sim/calibration", {"procedure": "odometry_scale", "params": {"seconds": 5}})
         check("the start is accepted", r.get("run", {}).get("phase") == "running", r)
         check("the navigator holds the lease while the robot walks", wait_for(lambda: robot()["lock"]["holder"] == "lab-nav-server", 20) is not None, robot()["lock"])
@@ -533,7 +534,8 @@ try:
         check("measured: the reference is " + ("the operator's tape (this test's truth reading)" if tape else "the runner's truth, within 8 cm of this test's own reading"),
               run and run["phase"] == "measured" and run["reference"]["by"] == ("operator" if tape else "truth") and abs(run["reference"]["distance_m"] - walked) < 0.08,
               run and run["reference"])
-        check("the value is the simulator's own odometry error, around the profile's 0.91 (within 6 %), plausible", run and 0.85 < run["value"] < 0.97 and run["plausible"],
+        check("the value is what is left of the simulator's odometry error after robotd's scaling, around the profile's 1.0 (within 6 %), plausible",
+              run and 0.94 < run["value"] < 1.06 and run["plausible"],
               run and (run["value"], run["current"]))
         check("the lease is back and the robot stands", wait_for(lambda: robot()["lock"]["holder"] is None, 10) is not None and stands_still())
         kept = call("POST", "/robots/duck-sim/calibration/keep", {})
@@ -542,8 +544,9 @@ try:
         kept_path = STORE / "duck" / f"{v.get('version')}.json"
         saved = json.loads(kept_path.read_text()) if v.get("version") and kept_path.exists() else {}
         odo = ((saved.get("variants") or {}).get("sim") or {}).get("localisation", {}).get("odometry", {})
-        check("kept as the next version: scale and the table's 0.3 entry are the measured value, and the measured line says how",
-              isinstance(v.get("version"), int) and v["version"] >= 2 and run and odo.get("scale") == run["value"] and odo.get("by_speed", {}).get("0.3") == run["value"]
+        check("kept as the next version: scale (and a by-speed table's 0.3 entry, if the profile has one) is the measured value, and the measured line says how",
+              isinstance(v.get("version"), int) and v["version"] >= 2 and run and odo.get("scale") == run["value"]
+              and ("by_speed" not in odo or odo["by_speed"].get("0.3") == run["value"])
               and "calibration procedure odometry_scale" in odo.get("measured", ""), (kept.get("error"), odo.get("scale")))
         g = start({"kind": "point", "params": {"x": 0.0, "y": 2.0}})
         call("POST", f"/goal-runs/{g['id']}/cancel")

@@ -120,6 +120,23 @@ check("another robot's sighting adds it to seen_by", sites.object("home", ch[0][
 sites.merge_run_objects("home", [rep("nav-2", "desk", 0, 0, n=2)], "fake-1", {"ids": {"nav-2": ch[0][1]}, "n": {"nav-2": 1}})
 check("and so does a second robot's later sighting", sites.object("home", ch[0][1])["seen_by"] == ["second-robot", "fake-1"])
 
+# a merge that fails midway changes nothing: neither the site's objects nor the run's memory, so the same map sent again is merged whole
+snapshot = sorted((o["id"], o["n"], o["x"], o["y"]) for o in sites.objects("home"))
+assoc3 = {"ids": {"nav-0": "obj-1"}, "n": {"nav-0": 2}}
+whole = [rep("nav-0", "fridge", 3.0, 1.5, n=5, confirmed=True, unique=True), rep("nav-p", "plant", 9.0, 9.0), {"id": "nav-bad", "kind": "plant"}]
+try:
+    sites.merge_run_objects("home", whole, "fake-1", assoc3)
+    broke = False
+except KeyError:
+    broke = True
+check("a merge that fails on its third object leaves the site's objects as they were (no plant, the fridge's sightings not counted)",
+      broke and sorted((o["id"], o["n"], o["x"], o["y"]) for o in sites.objects("home")) == snapshot, [(o["id"], o["n"]) for o in sites.objects("home")])
+check("... and the run's memory too: the fridge still counted at 2, the plant unknown", assoc3 == {"ids": {"nav-0": "obj-1"}, "n": {"nav-0": 2}}, assoc3)
+ch = sites.merge_run_objects("home", whole[:2], "fake-1", assoc3)
+check("the map sent again is merged whole: the fridge gains its 3 sightings, the plant is added once",
+      sorted(ch) == [("new", "obj-6"), ("updated", "obj-1")] and sites.object("home", "obj-1")["n"] == snapshot[0][1] + 3
+      and len([o for o in sites.objects("home") if o["kind"] == "plant"]) == 1, (ch, sites.object("home", "obj-1")["n"]))
+
 # naming by hand
 named = sites.label("home", "obj-2", "My sofa")
 check("the operator names an object", named["label"] == "My sofa")

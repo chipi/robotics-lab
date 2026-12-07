@@ -67,7 +67,8 @@ def serving(*configs):
 
 write_installation(None)
 os.environ[installation.ENV] = str(inst)
-mc, clock, BASE = serving(duck("duck-1"), duck("duck-tape", calibration={"truth": False}), RobotConfig(FAKE_FILE))
+mc, clock, BASE = serving(duck("duck-1"), duck("duck-tape", calibration={"truth": False}), duck("duck-zero", calibration={"odom_factor": 0}),
+                          RobotConfig(FAKE_FILE))
 
 
 def call(method, path, body=None):
@@ -195,6 +196,31 @@ note = json.loads((FOLDER / "4.json").read_text())["variants"]["sim"]["localisat
 check("kept as version 4, the line names the operator's tape", kept["kept"]["version"] == 4 and "the operator's tape 0.57 m" in note, note[:200])
 check("a run is discarded before a new one; running cannot be discarded", start("duck-tape")["run"]["n"] == 2
       and call("DELETE", "/robots/duck-tape/calibration")["error"]["code"] == "calibration_running")
+
+# --- an odometry that read nothing (a robot that did not move): no value, never a division by zero ------------------------------------
+start("duck-zero")
+clock.advance(2.5)
+zero = call("GET", "/robots/duck-zero/calibration")
+run = (zero.get("calibration") or {}).get("run") or {}
+check("odometry read 0 m: the view answers, measured with the runner's reference but no value, not plausible and nothing to write",
+      run.get("phase") == "measured" and run["measured"]["odom_m"] == 0.0 and run["reference"]["distance_m"] == 0.6 and run["value"] is None
+      and run["plausible"] is None and run["writes"] == [], zero)
+nokeep = call("POST", "/robots/duck-zero/calibration/keep", {})
+check("keeping it is refused as no_value, saying the odometry read no distance", nokeep.get("error", {}).get("code") == "no_value"
+      and "no distance" in nokeep["error"]["message"], nokeep)
+
+# --- one robot's calibration call that waits on its navigator does not hold the others' ---------------------------------------------
+release = threading.Event()
+slow_rt, other_rt = mc.robot("duck-1"), mc.robot("duck-tape")
+slow_rt.navigator.calibration_list = lambda: release.wait(20) and []
+blocked = threading.Thread(target=calibration.view, args=(slow_rt,), daemon=True)
+blocked.start()
+done = threading.Event()
+threading.Thread(target=lambda: (calibration.view(other_rt), done.set()), daemon=True).start()
+check("a calibration call waiting on one robot's navigator does not hold another robot's: its view answers meanwhile", done.wait(5.0))
+release.set()
+blocked.join(5.0)
+del slow_rt.navigator.calibration_list
 
 # --- the real variant: `{}` in the profile, no table ----------------------------------------------------------------------------
 STATE2 = tmp / "inst-state-real"

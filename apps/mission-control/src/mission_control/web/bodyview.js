@@ -10,6 +10,7 @@ import { presetPose, fitPose, moveTo } from '/lib/stage/camera.js';
 import { mountInspector } from '/lib/body/inspector.js';
 
 let view = null;      // the one mounted body: { id, box, body, renderer, camera, controls, stage, shadow, pose, states, ... }
+let turn = 0;         // each mount and unmount takes the next number: a mount that finished after a later one began was superseded, and makes no view
 
 // after the top view the camera keeps z up, tipped this far (rad) off the vertical so the orbit has a defined azimuth (as the Observatory's views do)
 const POLE_TILT = 5e-4;
@@ -163,7 +164,10 @@ function retheme(v) {
 export async function mount(box, id, desc, api, init) {
   if (view?.id === id && view.box === box) return;
   unmount();
+  const mine = turn;
   const body = await createBody(THREE, desc, api, init);
+  // superseded (a later mount or an unmount began while the meshes loaded), or the pane was hidden meanwhile: nothing was made but the body, which is let go
+  if (mine !== turn || box.closest('[hidden]')) { body.dispose(); return; }
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.domElement.setAttribute('aria-label', 'The robot\'s body, drag to turn it');
@@ -208,6 +212,7 @@ export async function mount(box, id, desc, api, init) {
 }
 
 export function unmount() {
+  turn++;
   if (!view) return;
   const v = view;
   view = null;

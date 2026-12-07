@@ -22,7 +22,18 @@ const S = {
   robots: [], robot: null, sites: [], site: null, objects: [], areas: [], map: null, goals: [], runs: [], run: null,
   mode: "point", draft: [], target: null, ready: false, es: null, lastConn: null, token: null, open: {},
   ab: {},     // per robot id: what it is and runs, and what it can be asked to do (RFC-0032): {facts, factsError, actions, actionsError, busy}
+  robotsSeq: 0, refreshSeq: {}, skewSamples: [], skew: 0, esTries: 0, esTimer: null, loadTries: 0, loadTimer: null, barSig: null,
 };
+// The server's wall clock, from the `t` every event carries (no API reply carries one): alarms are stamped with the server's, and a browser clock that is off must
+// not move them out of the window. The server's time minus the browser's is at least what an event shows (it is older by the time it travels), so the largest
+// of the last few is the best guess; a replay after a reconnect brings old events and cannot pull it back.
+const nowS = () => Date.now() / 1000 + S.skew;
+function noteServerTime(t) {
+  if (typeof t !== "number") return;
+  S.skewSamples.push(t - Date.now() / 1000);
+  if (S.skewSamples.length > 20) S.skewSamples.shift();
+  S.skew = Math.max(...S.skewSamples);
+}
 
 // The shared kit (libs/web) loads after the page works and on its own: a module that fails to load leaves the static page, STOP and STOP ALL included,
 // exactly as it is, and each use below falls back to plain text.
@@ -38,15 +49,44 @@ const freshness = (ageS, { staleAfterS = 5, offlineAfterS = 30 } = {}) => (ageS 
 async function api(method, path, body) {
   const headers = { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(S.token ? { Authorization: "Bearer " + S.token } : {}) };
   const res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const j = await res.json();
-  if (!j.ok) {
+  let j = null;
+  try { j = await res.json(); } catch (e) { /* a proxy's error page or an empty reply is not JSON: say what came, below */ }
+  if (!j || !j.ok) {
     if (res.status === 401) $("tokenbox").hidden = false;          // this server wants a token (RFC-0014 section 3.9); STOP never does
-    const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error; throw e;
+    const err = (j && j.error) || { code: "http_" + res.status, message: `HTTP ${res.status}${res.statusText ? " " + res.statusText : ""}: the reply was not Mission Control's` };
+    const e = new Error(err.message); e.code = err.code; e.data = err; throw e;
   }
   return j;
 }
 
 function setKids(el, ...kids) { el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false)); }
+
+// setKids that leaves a child alone when the new one is the same (isEqualNode), so a repaint that changes one value keeps the focus, the selection and the
+// scroll of everything else. A kept child keeps its old listeners: only for kids whose handlers read ids, never an object or an index of this render.
+function syncKids(el, ...kids) {
+  const next = kids.flat().filter((k) => k != null && k !== false).map((k) => (k.nodeType ? k : document.createTextNode(String(k))));
+  next.forEach((n, i) => {
+    const old = el.childNodes[i];
+    if (!old) el.append(n);
+    else if (old !== n && !old.isEqualNode(n)) old.replaceWith(n);
+  });
+  while (el.childNodes.length > next.length) el.lastChild.remove();
+}
+// the same, down the tree: the old element stays (focus, selection) and takes the new one's attributes and children. Its listeners are the old ones too.
+function reconcile(old, nu) {
+  if (old.isEqualNode(nu)) return;
+  if (old.nodeType !== 1 || nu.nodeType !== 1 || old.tagName !== nu.tagName) { old.replaceWith(nu); return; }
+  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of nu.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  const next = [...nu.childNodes];
+  next.forEach((n, i) => {
+    const o = old.childNodes[i];
+    if (!o) old.append(n);
+    else if (o.nodeType === 3 && n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; }
+    else reconcile(o, n);
+  });
+  while (old.childNodes.length > next.length) old.lastChild.remove();
+}
 
 const ICONS = {
   check: "M5 12.5l4.5 4.5L19 7.5", x: "M6 6l12 12|M18 6L6 18", dot: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z", chev: "M9 6l6 6-6 6",
@@ -87,6 +127,40 @@ function toast(msg, err) {
 // palette's Observatory verb all ask it.
 const behindObservatory = () => location.pathname === "/control" || location.pathname.startsWith("/control/");
 const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+
+// A press that moves a real robot needs a second one, in the page (never window.confirm): the first arms the button for 6 s, a blur or the time disarms it,
+// the second runs. `needs()` is asked at each first press, so a button that is not always dangerous (Run now: only on a real robot, unrehearsed) arms only then.
+function pressTwiceIf(button, needs, run, armedLabel = "Press again: this moves the REAL robot") {
+  let timer = null, saved = null;
+  const disarm = () => {
+    if (!saved) return;
+    clearTimeout(timer); button.replaceChildren(...saved); saved = null; button.removeAttribute("data-armed");
+  };
+  button.addEventListener("blur", disarm);
+  button.addEventListener("click", guard(async () => {
+    if (saved) { disarm(); await run(); return; }
+    if (!needs()) { await run(); return; }
+    saved = [...button.childNodes]; button.replaceChildren(armedLabel); button.setAttribute("data-armed", "");
+    timer = setTimeout(disarm, 6000);
+  }));
+}
+
+// STOP is one press and never confirmed, and its failure is the one error that must not fade: "STOP NOT SENT" stays until it is dismissed.
+function stopFailed(reason) { $("stop-fail-text").textContent = "STOP NOT SENT: " + reason; $("stop-fail").hidden = false; }
+$("stop-fail-x").addEventListener("click", () => { $("stop-fail").hidden = true; });
+// While the request is out the button says so (aria-busy); a second press is not refused, a second STOP is harmless.
+async function sendStop(button, what, send) {
+  button.setAttribute("aria-busy", "true");
+  try { return await send(); }
+  catch (e) { stopFailed(`${what}: ${e.message}`); return null; }
+  finally { button.removeAttribute("aria-busy"); }
+}
+// The per-robot STOP names the robot it stops; with no robot loaded it is STOP ALL and says so, so a press never does nothing.
+function paintStop() {
+  const r = robot(), text = r ? "STOP " + r.id : "STOP ALL (no robot)", b = $("stop-robot");
+  if (b.textContent !== text) b.textContent = text;
+  b.disabled = false;
+}
 
 // A dangerous action that is not STOP needs a second press (libs/web/confirm.js, U8). The module and its style load on the first press, so the
 // phone overview fetches neither. A press that cannot load them does nothing: the safe side. STOP, STOP ALL and the alarm's stop never come here.
@@ -141,7 +215,7 @@ const ageEl = (r) => (freshOf(r) === "fresh" ? null : h("span", { class: "ui-sta
 function applyFreshness() {
   const r = robot(), fr = r ? freshOf(r) : "fresh";
   const why = fr === "fresh" ? "" : `${r.id}'s state is ${fr === "offline" ? "missing" : "stale"}, so a goal cannot start until it is fresh. STOP still works.`;
-  for (const b of document.querySelectorAll("[data-needs-fresh]")) { b.disabled = !!why; if (why) b.title = why; else b.removeAttribute("title"); }
+  for (const b of document.querySelectorAll("[data-needs-fresh]")) { b.disabled = !!why || b.hasAttribute("data-off"); if (why) b.title = why; else if (!b.hasAttribute("data-off")) b.removeAttribute("title"); }   // data-off: unavailable for its own reason
   const note = $("goal-fresh");
   note.hidden = !why; if (note.textContent !== why) note.textContent = why;
 }
@@ -165,6 +239,9 @@ function paintBar() {
   if (!KIT.brand) return;
   const nav = [{ label: "Robots", href: "#", current: !route() }];
   if (behindObservatory()) nav.unshift({ label: KIT.brand.APPS.observatory.name, href: KIT.brand.APPS.observatory.href });
+  const sig = JSON.stringify(nav);
+  if (S.barSig === sig && document.querySelector("header.top [data-slot=nav] a")) return;      // the bar is rebuilt only when its links change: a rebuilt link loses the focus
+  S.barSig = sig;
   try { KIT.brand.mountTopBar(document.querySelector("header.top"), { app: "control", nav }); } catch (e) { KIT.brandError = e.message; }   // the static bar stays
 }
 function paintKit() { paintBar(); paintConn(); renderRuns(); renderRunDetail(); renderRobots(); }
@@ -190,8 +267,12 @@ $("theme").addEventListener("click", () => {
 const robot = () => S.robots.find((r) => r.id === S.robot) || null;
 
 async function loadRobots() {
-  const list = (await api("GET", "/robots")).robots, before = new Map(S.robots.map((r) => [r.id, r.state_at]));
-  S.robots = await Promise.all(list.map(async (r) => (await api("GET", "/robots/" + r.id)).robot));
+  const seq = ++S.robotsSeq;         // a reply that is not the latest asked for is dropped: an older one must not overwrite a newer
+  const list = (await api("GET", "/robots")).robots;
+  const fresh = await Promise.all(list.map(async (r) => (await api("GET", "/robots/" + r.id)).robot));
+  if (seq !== S.robotsSeq) return;
+  const before = new Map(S.robots.map((r) => [r.id, r.state_at]));
+  S.robots = fresh;
   S.robots.forEach(seedAlarms);
   const now = Date.now();
   for (const r of S.robots) { r.lock_at = now; stamp(r, before.get(r.id)); }
@@ -200,25 +281,45 @@ async function loadRobots() {
 }
 
 async function refreshRobot(id) {
-  const i = S.robots.findIndex((r) => r.id === id);
-  if (i < 0) return loadRobots();
+  if (!S.robots.some((r) => r.id === id)) return loadRobots();
+  const seq = (S.refreshSeq[id] = (S.refreshSeq[id] || 0) + 1);
+  const fresh = (await api("GET", "/robots/" + id)).robot;
+  const i = S.robots.findIndex((r) => r.id === id);        // the list may have been replaced while the reply was out
+  if (seq !== S.refreshSeq[id] || i < 0) return;
   const prev = S.robots[i].state_at;
-  S.robots[i] = (await api("GET", "/robots/" + id)).robot;
-  seedAlarms(S.robots[i]);
-  S.robots[i].lock_at = Date.now();
-  stamp(S.robots[i], prev);
+  S.robots[i] = fresh;
+  seedAlarms(fresh);
+  fresh.lock_at = Date.now();
+  stamp(fresh, prev);
   renderRobots();
-  if (id === S.robot && S.robots[i].site !== S.site) await loadSite();
+  if (id === S.robot && fresh.site !== S.site) await loadSite();
+}
+
+// What was set for one robot is not the next one's: a drawn corner is in the old site's frame, a tapped point and a placed start are on its map, a proposal
+// was planned for it. Left over, they would be posted to another site or another robot.
+function resetForm() {
+  S.target = null;
+  for (const id of ["g-x", "g-y", "g-px", "g-py", "g-pyaw"]) { const e = $(id); if (e) e.value = e.defaultValue; }
+  $("g-place").checked = false; $("g-place-fields").hidden = true;
+  setKids($("plan-out"));
+  if (S.mode !== "point") setMode("point"); else { S.draft = []; renderHint(); }
 }
 
 async function selectRobot(id, quiet) {
+  const changed = S.robot !== id;
   S.robot = id;
+  paintStop();            // at once: the button and the robot it stops must agree while the replies below are out
+  if (changed) resetForm();
   S.runs = []; S.run = null;
   const r = robot();
   S.site = r ? r.site : null;
   S.map = null;
-  if (r && r.capabilities.map) { try { S.map = (await api("GET", `/robots/${id}/map`)).map; } catch (e) { S.map = null; } }
+  let map = null;
+  if (r && r.capabilities.map) { try { map = (await api("GET", `/robots/${id}/map`)).map; } catch (e) { map = null; } }
+  if (S.robot !== id) return;       // the operator moved on: this robot's replies are not for the page now
+  S.map = map;
   await Promise.all([loadSite(), loadRuns()]);
+  if (S.robot !== id) return;
   if (!quiet) renderRobots();
   renderAll();
 }
@@ -226,9 +327,12 @@ async function selectRobot(id, quiet) {
 async function loadSites() { S.sites = (await api("GET", "/sites")).sites; renderSites(); }
 
 async function loadSite() {
-  if (S.site) {
-    [S.objects, S.areas] = await Promise.all([api("GET", `/sites/${S.site}/objects`).then((j) => j.objects),
-                                              api("GET", `/sites/${S.site}/areas`).then((j) => j.areas)]);
+  const site = S.site;
+  if (site) {
+    const [objects, areas] = await Promise.all([api("GET", `/sites/${site}/objects`).then((j) => j.objects),
+                                                api("GET", `/sites/${site}/areas`).then((j) => j.areas)]);
+    if (S.site !== site) return;
+    [S.objects, S.areas] = [objects, areas];
   } else { S.objects = []; S.areas = []; }
   renderSites(); renderAreas(); renderGoalFields(); requestDraw();
 }
@@ -236,8 +340,11 @@ async function loadSite() {
 async function loadGoals() { S.goals = (await api("GET", "/goals")).goals; renderLibrary(); }
 
 async function loadRuns() {
-  if (!S.robot) return;
-  S.runs = (await api("GET", `/goal-runs?robot=${S.robot}`)).runs.slice(0, 8);
+  const rid = S.robot;
+  if (!rid) return;
+  const runs = (await api("GET", `/goal-runs?robot=${rid}`)).runs.slice(0, 8);
+  if (S.robot !== rid) return;
+  S.runs = runs;
   if (!S.run) { const live = S.runs.find((r) => !TERMINAL.includes(r.state)); S.run = (live || S.runs[0] || {}).id || null; }
   renderRuns();
   if (S.run) await loadRunDetail(S.run);
@@ -245,7 +352,9 @@ async function loadRuns() {
 
 let detail = null;
 async function loadRunDetail(id) {
-  detail = (await api("GET", "/goal-runs/" + id)).run;
+  const d = (await api("GET", "/goal-runs/" + id)).run;
+  if (S.run !== id) return;        // another run was picked while this one was out
+  detail = d;
   renderRunDetail();
 }
 
@@ -275,30 +384,41 @@ function drivenEl(r) {
     d.notice ? h("span", { class: "faint" }, " · " + (d.notice.signal || "someone else drives") + ", " + ago(d.notice.at)) : null);
 }
 
+// "REAL": moving this robot moves a real one (the API's `real`)
+const realBadge = (r) => (r.real ? h("span", { class: "real-badge", "data-real": "1", title: "Moving this robot moves a real robot" }, "REAL") : null);
+
+function robotCard(r) {
+  const st = r.status || {}, p = st.pose, fr = freshOf(r), dim = dimOf(r);
+  r.fresh_seen = fr;
+  return h("div", { class: "robotcard", "data-card": r.id }, h("button", { class: "robot", type: "button", id: "robot-" + r.id, "data-online": String(r.online), "aria-pressed": String(r.id === S.robot),
+    onclick: guard(() => selectRobot(r.id)) },
+    h("div", { class: "name" }, h("span", { class: "dot" + (r.online ? " on" : "") }), r.label, " ", h("span", { class: "faint mono" }, r.id), r.real ? " " : null, realBadge(r)),
+    h("div", { class: "kv" + (fr === "fresh" ? "" : " ui-stale"), "data-fresh": fr },
+      h("span", {}, "", h("b", { class: "online" }, r.online ? "online" : "offline")),
+      h("span", {}, "lock ", h("b", { class: "lock" }, lockText(r))),
+      drivenEl(r),
+      h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
+      h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? st.battery_pct + "%" : "-")),
+      h("span", {}, "pose ", h("b", { class: "mono " + dim }, p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}` : "-")),
+      h("span", {}, "site ", h("b", {}, r.site || "none")),
+      r.goal_run ? h("span", {}, "run ", h("b", {}, "#" + r.goal_run)) : null,
+      ageEl(r)),
+    h("div", { class: "holder faint" }, holderText(r))),
+    h("a", { class: "open", href: "#robot/" + r.id, "data-robot": r.id }, "Open the robot's page"));
+}
+
+// A card is built once per robot and then updated in place: the repaint a state event causes (several a second) must not take the focus, a selection or a
+// click in progress from the card. Only a robot added, removed or moved rebuilds the list.
 function renderRobots() {
-  const box = $("robot-list");
-  box.replaceChildren(...S.robots.map((r) => {
-    const st = r.status || {}, p = st.pose, fr = freshOf(r), dim = dimOf(r);
-    r.fresh_seen = fr;
-    return h("div", { class: "robotcard" }, h("button", { class: "robot", type: "button", id: "robot-" + r.id, "data-online": String(r.online), "aria-pressed": String(r.id === S.robot),
-      onclick: guard(() => selectRobot(r.id)) },
-      h("div", { class: "name" }, h("span", { class: "dot" + (r.online ? " on" : "") }), r.label, " ", h("span", { class: "faint mono" }, r.id)),
-      h("div", { class: "kv" + (fr === "fresh" ? "" : " ui-stale"), "data-fresh": fr },
-        h("span", {}, "", h("b", { class: "online" }, r.online ? "online" : "offline")),
-        h("span", {}, "lock ", h("b", { class: "lock" }, lockText(r))),
-        drivenEl(r),
-        h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
-        h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? st.battery_pct + "%" : "-")),
-        h("span", {}, "pose ", h("b", { class: "mono " + dim }, p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}` : "-")),
-        h("span", {}, "site ", h("b", {}, r.site || "none")),
-        r.goal_run ? h("span", {}, "run ", h("b", {}, "#" + r.goal_run)) : null,
-        ageEl(r)),
-      h("div", { class: "holder faint" }, holderText(r))),
-      h("a", { class: "open", href: "#robot/" + r.id, "data-robot": r.id }, "Open the robot's page"));
-  }));
-  const r = robot();
-  $("stop-robot").textContent = r ? "STOP " + r.id : "STOP";
-  $("stop-robot").disabled = !r;
+  const box = $("robot-list"), have = new Map([...box.children].map((c) => [c.dataset.card, c]));
+  const cards = S.robots.map((r) => {
+    const nu = robotCard(r), old = have.get(r.id);
+    if (!old) return nu;
+    reconcile(old, nu);
+    return old;
+  });
+  if (cards.length !== box.children.length || cards.some((c, i) => box.children[i] !== c)) box.replaceChildren(...cards);
+  paintStop();
   applyFreshness();
   renderRobotPage();
 }
@@ -317,7 +437,7 @@ const goTab = (tab) => { if (routeId() != null) location.hash = hashOf(routeId()
 // The alarm check the readiness card counts: a minor alarm is not a reason, a major or critical one in the last minute is. ok is true or false; the other
 // checks are readiness.js's own, from the robot view.
 // now: the render's one clock, so the verdict and the Alarms card agree at the window's edge
-function alarmChecks(r, now = Date.now() / 1000) {
+function alarmChecks(r, now = nowS()) {
   const bad = S.alarms.filter((x) => x.robot === r.id && now - x.at <= ALARM_WINDOW_S && SEV.indexOf(x.a.severity) >= SEV.indexOf("major"));
   let alarm = null, w = null;
   if (bad.length) {
@@ -346,13 +466,14 @@ function paintPicker() {
   sel.value = routeId();
 }
 
-// The facts line under the title: mode, battery, each sensor the robot reports, who holds it. Repainted on its own at every state event, so a
-// reading is not five seconds old; the rest of the page is not rebuilt that often (an open settings form would be lost).
+// The facts line under the title: mode, battery, each sensor the robot reports, who holds it. A state event repaints it, and the whole robot page with it
+// (renderRobots, 150 ms later): every painter keeps a node whose new value is the same (syncKids), so a selection or the focus is not lost to a repaint that
+// changed nothing there. The Settings tab is not among them: it is built once per robot visit.
 function paintFacts(r) {
   const st = r.status || {}, pr = r.profile, held = holderText(r);
   const fr = freshOf(r), dim = dimOf(r);
   $("rp-facts").classList.toggle("ui-stale", fr !== "fresh");
-  setKids($("rp-facts"),
+  syncKids($("rp-facts"),
     h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
     h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? st.battery_pct + "%" : "-")),
     ...Object.entries(st.sensors || {}).map(([k, v]) => h("span", { "data-sensor": k }, k + " ", h("b", { class: dim }, sensorText(v)))),
@@ -377,30 +498,30 @@ function renderRobotPage() {
   loadLayout();
   paintPicker();
   const chip = $("verdict");
-  setKids($("rp-title"), r ? [r.label, " ", h("span", { class: "faint mono" }, r.id)] : S.ready ? `No robot "${id}"` : "Loading");
+  syncKids($("rp-title"), r ? [r.label, " ", h("span", { class: "faint mono" }, r.id), r.real ? " " : null, realBadge(r)] : S.ready ? `No robot "${id}"` : "Loading");
   if (!r) {
     chip.hidden = true; chip.removeAttribute("data-status");
-    for (const k of ["facts", "alarms-body", "alarms-sum", "parts-body", "parts-sum", "body-sum", "readiness-body", "readiness-sum", "joints-body", "joints-sum", "modules-body", "settings-body", "calibration-body", "robotfacts-body", "actions-body"]) setKids($("rp-" + k));
+    for (const k of ["facts", "alarms-body", "alarms-sum", "parts-body", "parts-sum", "body-sum", "readiness-body", "readiness-sum", "joints-body", "joints-sum", "modules-body", "settings-body", "calibration-body", "robotfacts-body", "actions-body"]) syncKids($("rp-" + k));
     stForget();
     closeBody();
     return;
   }
-  const pr = r.profile, now = Date.now() / 1000;
+  const pr = r.profile, now = nowS();
   paintFacts(r);
   const badge = $("tab-settings-badge");
   badge.hidden = !(pr && pr.version != null);
   badge.textContent = pr && pr.version != null ? "v" + pr.version : "";
 
   const recent = S.alarms.filter((x) => x.robot === r.id && now - x.at <= ALARM_WINDOW_S).reverse();
-  setKids($("rp-alarms-sum"), recent.length ? plural(recent.length, "alarm") : "none");
-  setKids($("rp-alarms-body"), recent.length
+  syncKids($("rp-alarms-sum"), recent.length ? plural(recent.length, "alarm") : "none");
+  syncKids($("rp-alarms-body"), recent.length
     ? h("ul", { class: "alarmrows" }, recent.map((x) => h("li", {}, h("span", { class: "sev sev-" + x.a.severity }, x.a.severity),
       h("span", { class: "what" }, `${x.a.anomaly}: ${x.a.summary || ""}`), h("span", { class: "faint" }, ago(x.at)), momentLink(runKeyOf(x.watch), x.a.t))))
     : h("div", { class: "empty" }, "No alarms in the last minute. A major or critical one makes the robot not ready for 60 s."));
 
   const parts = pr ? pr.subsystems : null;
-  setKids($("rp-parts-sum"), parts ? plural(parts.length, "subsystem") : "");
-  setKids($("rp-parts-body"), !pr ? h("div", { class: "empty" }, "No profile: this robot's file holds the robot itself, so it lists no parts.")
+  syncKids($("rp-parts-sum"), parts ? plural(parts.length, "subsystem") : "");
+  syncKids($("rp-parts-body"), !pr ? h("div", { class: "empty" }, "No profile: this robot's file holds the robot itself, so it lists no parts.")
     : !parts.length ? h("div", { class: "empty" }, "The profile lists no parts.")
     : h("div", { class: "twrap" }, h("table", { class: "t" },
       h("thead", {}, h("tr", {}, ["Part", "Does", "Check", "State"].map((x) => h("th", {}, x)))),
@@ -460,13 +581,14 @@ function paintAbilities(r) {
   if (!S.ab[r.id]) guard(() => loadAbilities(r.id, false))();
   $("tab-actions").hidden = !(a || ab.actionsError);
   $("rp-robotfacts").hidden = !(f || ab.factsError);
-  setKids($("rp-robotfacts-sum"), f ? "read " + ago(f.read_at) : "");
-  setKids($("rp-robotfacts-body"),
+  syncKids($("rp-robotfacts-sum"), f ? "read " + ago(f.read_at) : "");
+  syncKids($("rp-robotfacts-body"),
     ab.factsError ? h("div", { class: "bad", "data-facts-error": "" }, "The facts could not be read: " + ab.factsError) : null,
     f ? h("div", { class: "twrap" }, h("table", { class: "t wrapv" }, h("tbody", {}, factRows(f).map(([key, label, text]) =>
       h("tr", { "data-fact": key }, h("td", { class: "k" }, label), h("td", { class: "v" }, text)))))) : null,
     f && (f.absent || []).length ? h("div", { class: "hint", "data-fact-absent": "" }, "Not given: " + f.absent.map((x) => `${x.method || x.part} (${x.reason})`).join("; ")) : null);
-  setKids($("rp-actions-body"), actionsCard(ab));
+  syncKids($("rp-actions-body"), actionsCard(ab));
+  if (layoutMod) layoutMod.emptyNote();
 }
 
 function actionsCard(ab) {
@@ -500,7 +622,14 @@ async function loadDesc(id) {
   if (descBusy[id]) return;
   descBusy[id] = true;
   try { descs[id] = (await api("GET", `/robots/${id}/description`)).description; } catch (e) { descs[id] = null; descErr[id] = e.message; }
+  finally { descBusy[id] = false; }
   if (routeId() === id) renderRobotPage();
+}
+
+// A description or a body that could not be loaded is tried again the next time the operator opens a view (a tab or a robot), not kept for the session.
+function retryBody() {
+  for (const id of Object.keys(descErr)) { delete descErr[id]; delete descs[id]; }
+  for (const id of Object.keys(bodyErr)) delete bodyErr[id];
 }
 
 function loadJointLib() {
@@ -516,6 +645,7 @@ async function openBody(id) {
     bodyMod ||= await import("./bodyview.js");
     if (bodyFor !== id) return;
     await bodyMod.mount($("rp-body-view"), id, descs[id], API + "/", S.token ? { headers: { Authorization: "Bearer " + S.token } } : undefined);
+    if (!bodyMod.state()) { if (bodyFor === id) bodyFor = null; return; }       // the pane was hidden (or this mount superseded): nothing is mounted, so the next repaint asks again
     const r = S.robots.find((x) => x.id === id);
     if (bodyFor === id && r) paintBody(r);
   } catch (e) {
@@ -525,9 +655,9 @@ async function openBody(id) {
 }
 
 function paintBody(r) {
-  if (!jointMod) { loadJointLib(); setKids($("rp-joints-body"), h("div", { class: "empty" }, jointErr || "Loading")); return; }
+  if (!jointMod) { loadJointLib(); syncKids($("rp-joints-body"), h("div", { class: "empty" }, jointErr || "Loading")); return; }
   if (!(r.id in descs)) { loadDesc(r.id); return; }
-  const d = descs[r.id], now = Date.now() / 1000, live = (r.status || {}).joints || {};
+  const d = descs[r.id], now = nowS(), live = (r.status || {}).joints || {};
   const alarms = S.alarms.filter((x) => x.robot === r.id).map((x) => ({ t: x.at, a: x.a }));
   const states = jointMod.jointStates(alarms, now, ALARM_WINDOW_S), bad = Object.entries(states);
   const names = [...new Set([...(d ? d.joints.filter((j) => j.type !== "fixed").map((j) => j.name) : []), ...Object.keys(live), ...Object.keys(states)])];
@@ -535,19 +665,19 @@ function paintBody(r) {
   const note = descErr[r.id] ? `The body could not be loaded: ${descErr[r.id]}` : bodyErr[r.id] ? `The body could not be loaded: ${bodyErr[r.id]}`
     : !d ? "No 3D model: this robot's file holds the robot itself, so it has no description."
     : !drawable ? `The description's ${plural(d.meshes_missing.length, "mesh")} ${d.meshes_missing.length === 1 ? "is" : "are"} not built on this machine (make robots): nothing to draw.` : null;
-  setKids($("rp-body-note"), note);
+  syncKids($("rp-body-note"), note);
   $("rp-body-view").hidden = !drawable;
   const lines = bad.map(([j, s]) => h("li", { class: s.state === "error" ? "sev-major" : "sev-minor" }, `${j}: ${s.state}, ${s.anomaly}`));
-  setKids($("rp-body-joints"), lines);
-  setKids($("rp-joints-sum"), names.length ? `${names.length}${bad.length ? `, ${bad.length} not ok` : ""}` : "");
-  setKids($("rp-joints-body"), names.length
+  syncKids($("rp-body-joints"), lines);
+  syncKids($("rp-joints-sum"), names.length ? `${names.length}${bad.length ? `, ${bad.length} not ok` : ""}` : "");
+  syncKids($("rp-joints-body"), names.length
     ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Joint", "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];
         return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok" }, h("td", { class: "k" }, j),
           h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : "-"),
           h("td", { class: s ? (s.state === "error" ? "bad" : "warn") : "ok" }, s ? `${s.state}, ${s.anomaly}` : "ok")); })))
     : h("div", { class: "empty" }, "This robot reports no joints."));
-  setKids($("rp-body-sum"), note ? h("div", { class: "dim" }, note)
+  syncKids($("rp-body-sum"), note ? h("div", { class: "dim" }, note)
     : !names.length ? h("div", { class: "dim" }, "This robot reports no joints.")
     : [h("div", { class: bad.length ? "" : "ok" }, bad.length ? `${bad.length} of ${plural(names.length, "joint")} not ok:` : `All ${plural(names.length, "joint")} ok.`),
       bad.length ? h("ul", { class: "list bodyjoints" }, lines.map((li) => li.cloneNode(true))) : null,
@@ -564,8 +694,9 @@ function closeBody() {
 
 $("rp-back").addEventListener("click", () => { location.hash = ""; });
 $("rp-picker").addEventListener("change", (ev) => { location.hash = hashOf(ev.target.value, routeTab()); });
-window.addEventListener("hashchange", renderRobotPage);
-setInterval(() => { if (routeId()) renderRobotPage(); }, 5000);
+window.addEventListener("hashchange", () => { retryBody(); renderRobotPage(); });
+// every 5 s: the age texts, and the robot's own view again, so what only that view carries (the battery rule's verdict, the lock) is not older than that
+setInterval(() => { const id = routeId(); if (id) { renderRobotPage(); refreshRobot(id).catch(() => {}); } }, 5000);
 
 for (const b of document.querySelectorAll(".tabs .tab")) b.addEventListener("click", () => goTab(b.dataset.tab));
 $("robot-page").querySelector(".tabs").addEventListener("keydown", (ev) => {
@@ -597,11 +728,9 @@ function loadReadiness() {
 function paintReadiness(r, now) {
   if (!readyMod) { loadReadiness(); return; }
   const fit = alarmChecks(r, now);
-  readyMod.paint({ host: $("rp-readiness-body"), sum: $("rp-readiness-sum"), chip: $("verdict"), list: readyMod.checks(r, fit), h, badge, label: (s) => (KIT.status ? KIT.status.label(s) : s) });
   const w = fit.find((c) => c.id === "alarms").alarm, held = r.lock && r.lock.holder && r.goal_run != null ? runKeyOfRun(r.goal_run) : null;
-  const into = (check, link) => { const li = link && document.querySelector(`#readiness-checks [data-check="${check}"]`); if (li) li.append(link); };
-  into("alarms", w && momentLink(runKeyOf(w.watch), w.a.t));
-  into("free", held && momentLink(held, 0));
+  readyMod.paint({ host: $("rp-readiness-body"), sum: $("rp-readiness-sum"), chip: $("verdict"), list: readyMod.checks(r, fit), h, badge, label: (s) => (KIT.status ? KIT.status.label(s) : s), sync: syncKids,
+    extras: { alarms: w && momentLink(runKeyOf(w.watch), w.a.t), free: held && momentLink(held, 0) } });
 }
 
 // --- evidence links (look-and-feel U24): "open in the Observatory at this moment", in the one format both apps share (libs/web/evidence.js) ----------
@@ -653,7 +782,7 @@ function wirePalette() {
     button: $("palette-btn"), onError: (m) => toast(m, true),
     before: () => (route() ? loadLayout() : undefined),           // the panel and layout verbs need it, and a robot page loads it anyway
     load: () => import("./palette-verbs.js").then((m) => m.mount({
-      robots: () => S.robots, route, tabs: TABS, hashOf, stopRobotId: () => (robot() || {}).id ?? null,
+      robots: () => S.robots, route, tabs: TABS, tabsOf: (id) => TABS.filter((t) => t !== "actions" || ((S.robots.find((r) => r.id === id) || {}).reads || {}).actions), hashOf, stopRobotId: () => (robot() || {}).id ?? null,
       layout: () => (layoutMod ? layoutMod.act : null),
       observatoryHref: () => (KIT.brand ? KIT.brand.APPS.observatory.href : "/"), behindObservatory,
       go: (hash) => { location.hash = hash; }, visit: (href) => location.assign(href),
@@ -678,13 +807,18 @@ document.addEventListener("click", (ev) => {
 
 // --- sites and areas -------------------------------------------------------------------------------------
 function renderSites() {
-  const sel = $("site-sel");
-  sel.replaceChildren(h("option", { value: "" }, "(no site)"), ...S.sites.map((s) => h("option", { value: s.id }, `${s.name} (${s.kind})`)));
-  sel.value = S.site || "";
+  const sel = $("site-sel"), sig = JSON.stringify(S.sites.map((s) => [s.id, s.name, s.kind]));
+  // an unchanged list is left alone: an event redraws the page, and rebuilding the options closes a select the operator has open
+  if (sel.dataset.sig !== sig) {
+    sel.dataset.sig = sig;
+    sel.replaceChildren(h("option", { value: "" }, "(no site)"), ...S.sites.map((s) => h("option", { value: s.id }, `${s.name} (${s.kind})`)));
+  }
+  if (sel.value !== (S.site || "")) sel.value = S.site || "";
   const site = S.sites.find((s) => s.id === S.site), d = site && site.dock_pose;
-  $("site-dock").textContent = !site ? "" : !d ? "No dock yet: the first run sets it."
+  const dock = !site ? "" : !d ? "No dock yet: the first run sets it."
     : `Dock set ${d.set_from === "placed_start" ? "from the first placed start" : d.set_from === "robot_pose" ? "from the robot's own pose at its first run" : "at"}`
       + ` (${d.x.toFixed(2)}, ${d.y.toFixed(2)}${d.yaw != null ? ", " + Math.round(d.yaw * 180 / Math.PI) + " deg" : ""})${d.robot ? " by " + d.robot : ""}.`;
+  if ($("site-dock").textContent !== dock) $("site-dock").textContent = dock;
 }
 
 $("site-sel").addEventListener("change", guard(async (ev) => {
@@ -693,7 +827,7 @@ $("site-sel").addEventListener("change", guard(async (ev) => {
   if (!r) return;
   try { await api("PUT", `/robots/${r.id}/site`, { site }); }
   catch (e) { ev.target.value = S.site || ""; throw e; }
-  S.site = site; await refreshRobot(r.id); await loadSite();
+  S.site = site; resetForm(); await refreshRobot(r.id); await loadSite();
 }));
 
 $("site-create").addEventListener("click", guard(async () => {
@@ -726,6 +860,7 @@ function renderAreas() {
 }
 
 function setMode(mode) {
+  if (mode === "draw" && S.mode !== "draw") S.draftSite = S.site;      // the corners belong to the site they are drawn in
   S.mode = mode;
   if (mode !== "draw") S.draft = [];
   $("area-draw").setAttribute("aria-pressed", String(mode === "draw"));
@@ -752,6 +887,7 @@ $("area-draw").addEventListener("click", () => {
 $("area-cancel").addEventListener("click", () => setMode("point"));
 $("area-undo").addEventListener("click", () => { S.draft.pop(); renderHint(); requestDraw(); });
 $("area-save").addEventListener("click", guard(async () => {
+  if (S.draftSite !== S.site) throw new Error("The site changed since you began this area, so its corners are not this site's: draw it again.");
   await api("POST", `/sites/${S.site}/areas`, { name: $("area-name").value, type: $("area-type").value.trim() || null, outline: S.draft });
   $("area-name").value = ""; $("area-type").value = "";
   setMode("point"); await loadSite();
@@ -783,13 +919,20 @@ function areaOptions(blank) {
   return [blank ? h("option", { value: "" }, blank) : null, ...S.areas.map((a) => h("option", { value: a.id }, a.name))];
 }
 
+// The fields of the goal being defined. An objects event redraws them (the areas may have changed), and what the operator typed or chose must survive that:
+// an unchanged kind with unchanged areas is left alone (it keeps the focus and the caret), and a rebuilt one gets every value back.
 function renderGoalFields() {
   const kind = $("g-kind").value, box = $("g-fields");
-  const keep = { x: $("g-x") && $("g-x").value, y: $("g-y") && $("g-y").value };
+  const sig = JSON.stringify([kind, S.areas.map((a) => [a.id, a.name])]);
+  if (box.dataset.sig === sig && box.firstChild) return;
+  const same = box.dataset.kind === kind, act = document.activeElement;
+  const keep = same ? { ...Object.fromEntries([...box.querySelectorAll("input[id], select[id]")].map((e) => [e.id, e.value])), areas: [...box.querySelectorAll(".g-inv-area:checked")].map((e) => e.value) } : {};
+  const focusId = same && act && box.contains(act) ? act.id : null;
+  box.dataset.sig = sig; box.dataset.kind = kind;
   if (kind === "point") {
     box.replaceChildren(h("div", { class: "row" },
-      h("label", { class: "inline" }, "x ", h("input", { id: "g-x", type: "number", step: "0.05", style: "width:90px", value: keep.x || "" })),
-      h("label", { class: "inline" }, "y ", h("input", { id: "g-y", type: "number", step: "0.05", style: "width:90px", value: keep.y || "" })),
+      h("label", { class: "inline" }, "x ", h("input", { id: "g-x", type: "number", step: "0.05", style: "width:90px" })),
+      h("label", { class: "inline" }, "y ", h("input", { id: "g-y", type: "number", step: "0.05", style: "width:90px" })),
       h("span", { class: "dim", style: "font-size:12px" }, "metres, site frame; or tap the map")));
   } else if (kind === "go_to_object") {
     box.replaceChildren(h("div", { class: "row" },
@@ -804,6 +947,9 @@ function renderGoalFields() {
     box.replaceChildren(h("div", {}, h("div", { class: "dim", style: "font-size:12px" }, "Areas (none ticked: the whole site)"),
       ...S.areas.map((a) => h("label", { class: "inline" }, h("input", { type: "checkbox", class: "g-inv-area", value: a.id }), a.name))));
   }
+  for (const e of box.querySelectorAll("input[id], select[id]")) if (e.id in keep && (e.tagName !== "SELECT" || [...e.options].some((o) => o.value === keep[e.id]))) e.value = keep[e.id];
+  for (const e of box.querySelectorAll(".g-inv-area")) e.checked = (keep.areas || []).includes(e.value);
+  if (focusId && $(focusId)) $(focusId).focus();
 }
 $("g-kind").addEventListener("change", renderGoalFields);
 
@@ -856,25 +1002,30 @@ function formGoal() {
   return goal;
 }
 
-$("g-run").addEventListener("click", guard(async () => {
+// Run now: on a real robot it needs a second press unless the simulator rehearses first (the server then refuses what the rehearsal did not pass)
+pressTwiceIf($("g-run"), () => { const r = robot(); return !!(r && r.real) && !$("g-simfirst").checked; }, async () => {
   const r = robot();
   if (!r) throw new Error("No robot.");
   const j = await api("POST", "/goal-runs", { goal: formGoal(), robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
   S.run = j.run.id;
   await Promise.all([loadRuns(), refreshRobot(r.id)]);
   if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
-}));
+});
 
-// A goal in words (§3.4.5): the planner proposes, the operator reads it back and presses Run. Nothing runs before.
+// A goal in words (§3.4.5): the planner proposes, the operator reads it back and presses Run. Nothing runs before. The proposal is for the robot and the site it
+// was planned for: a switch clears it (resetForm), and Run reads the robot when it is pressed.
 $("say-go").addEventListener("click", guard(async () => {
-  const r = robot();
+  const r = robot(), asked = r ? r.id : null;
   const p = (await api("POST", "/plan", { text: $("say").value, ...(r ? { robot: r.id } : {}), ...(S.site ? { site: S.site } : {}) })).plan;
+  if (S.robot !== asked) return;
   setKids($("plan-out"),
     p.goals.map((x) => h("div", { class: "row", "data-plan": "1" },
       h("span", { class: "grow" }, x.read_back), h("span", { class: "faint", style: "font-size:12px" }, p.source),
       h("button", { class: "btn sm primary", type: "button", "data-action": "run-plan", "data-needs-fresh": "1", onclick: guard(async () => {
-        const j = await api("POST", "/goal-runs", { goal: x.goal, robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
-        S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(r.id)]);
+        const now = robot();
+        if (!now || now.id !== asked) throw new Error("This was planned for another robot: plan it again.");
+        const j = await api("POST", "/goal-runs", { goal: x.goal, robots: [now.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
+        S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(now.id)]);
         if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
       }) }, "Run"))),
     p.goals.length ? null : h("div", { class: "dim", id: "plan-none" }, p.message),
@@ -930,23 +1081,34 @@ function renderLibraryList() {
 
 // --- runs ------------------------------------------------------------------------------------------------
 function renderRuns() {
-  $("run-list").replaceChildren(...(S.runs.length ? S.runs.map((r) => h("button", { class: "run", type: "button", "data-run": r.id, "aria-pressed": String(r.id === S.run),
+  keepFocus($("run-list"), () => syncKids($("run-list"), ...(S.runs.length ? S.runs.map((r) => h("button", { class: "run", type: "button", "data-run": r.id, "data-fk": "run:" + r.id, "aria-pressed": String(r.id === S.run),
     onclick: guard(async () => { S.run = r.id; renderRuns(); await loadRunDetail(r.id); }) },
-    `#${r.id} ${r.goal.name} `, stateBadge(r.state))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")]));
+    `#${r.id} ${r.goal.name} `, stateBadge(r.state))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
 }
 
 const startPoseText = (p) => `Started from a pose the operator placed: (${p.x}, ${p.y}) facing ${Math.round(p.yaw * 180 / Math.PI)} deg`;
 
+// The run's detail is repainted every second while the run is live. The parts that hold the operator's doing stay as they are for the same run: the decisions
+// (their scroll, which follows the end only when the operator is at the end), the Cancel row and the Save row (a Name being typed). The rest is synced.
 function renderRunDetail() {
   const box = $("run-detail"), r = detail;
   if (!r || r.id !== S.run) { box.replaceChildren(); return; }
+  const fresh = box.dataset.run !== String(r.id) || !$("run-top");
   box.dataset.run = r.id;
   const live = !TERMINAL.includes(r.state), pr = r.progress || {};
+  if (fresh) {
+    const saveName = h("input", { id: "save-name", class: "grow", placeholder: "Name", "aria-label": "Name to save this goal as" });
+    const saveFolder = h("input", { id: "save-folder", class: "grow", placeholder: "Folder", "aria-label": "Folder", value: r.goal.folder || "" });
+    setKids(box, h("div", { id: "run-top" }), h("div", { class: "decisions", id: "decisions" }), h("div", { class: "row", id: "run-ctl", style: "margin-top:6px" }),
+      h("div", { class: "row", style: "margin-top:6px" }, saveName, saveFolder,
+        h("button", { class: "btn", type: "button", id: "run-save", onclick: guard(async () => {
+          await api("POST", `/goal-runs/${r.id}/save`, { name: saveName.value, folder: saveFolder.value });
+          await loadGoals(); toast("The run's goal is in the library.");
+        }) }, "Save to library")));
+  }
   const watch = h("a", { class: "watch", id: "watch", href: r.watch || "#", target: "_blank", rel: "noopener", "aria-disabled": String(!r.watch),
     title: r.watch ? "Open this run in the Observatory" : "This run has no Observatory run key: nothing to watch" }, "Watch");
-  const saveName = h("input", { id: "save-name", class: "grow", placeholder: "Name", "aria-label": "Name to save this goal as" });
-  const saveFolder = h("input", { id: "save-folder", class: "grow", placeholder: "Folder", "aria-label": "Folder", value: r.goal.folder || "" });
-  setKids(box,
+  syncKids($("run-top"),
     h("h3", {}, `Run #${r.id} `, stateBadge(r.state, "run-state"), " ", watch),
     r.reason ? h("div", { class: "dim", id: "run-reason" }, r.reason) : null,
     (r.conditions || {}).start_pose ? h("div", { class: "dim", id: "run-placed" }, startPoseText(r.conditions.start_pose)) : null,
@@ -963,32 +1125,36 @@ function renderRunDetail() {
     r.result ? h("pre", { class: "json" }, JSON.stringify(r.result, null, 1)) : null,
     !live ? momentLink(r.run_key, pr.elapsed_s) : null,
     (r.anomalies || []).length ? h("div", { class: "run-anomalies", id: "run-anomalies" }, h("h3", {}, "Alarms"), r.anomalies.map(anomalyLine))
-      : h("div", { class: "run-anomalies", id: "run-anomalies" }),
-    h("div", { class: "decisions", id: "decisions" }, r.decisions.map((d) => h("div", {}, d.text))),
-    h("div", { class: "row", style: "margin-top:6px" },
-      live ? h("button", { class: "btn danger", type: "button", id: "run-cancel", onclick: guard(async () => { await api("POST", `/goal-runs/${r.id}/cancel`); await loadRuns(); }) }, "Cancel run") : null),
-    h("div", { class: "row", style: "margin-top:6px" }, saveName, saveFolder,
-      h("button", { class: "btn", type: "button", id: "run-save", onclick: guard(async () => {
-        await api("POST", `/goal-runs/${r.id}/save`, { name: saveName.value, folder: saveFolder.value });
-        await loadGoals(); toast("The run's goal is in the library.");
-      }) }, "Save to library")));
-  const d = $("decisions"); d.scrollTop = d.scrollHeight;
+      : h("div", { class: "run-anomalies", id: "run-anomalies" }));
+  const d = $("decisions"), atEnd = fresh || d.scrollHeight - d.scrollTop - d.clientHeight < 8;
+  for (const x of r.decisions.slice(d.childElementCount)) d.append(h("div", {}, x.text));      // only what is new: a decision event may have added lines this reply does not have yet
+  if (atEnd) d.scrollTop = d.scrollHeight;
+  if (!!$("run-cancel") !== live) {
+    setKids($("run-ctl"), live ? h("button", { class: "btn danger", type: "button", id: "run-cancel", onclick: guard(async () => { await api("POST", `/goal-runs/${r.id}/cancel`); await loadRuns(); }) }, "Cancel run") : null);
+  }
 }
 
 // --- STOP ------------------------------------------------------------------------------------------------
-$("stop-robot").addEventListener("click", guard(async () => {
-  const r = robot();
-  if (!r) return;
-  const j = await api("POST", `/robots/${r.id}/stop`, { client: "page" });
+// STOP and STOP ALL are never disabled for a stale robot, never confirmed, and never silent: a press that cannot be sent says so (stopFailed) and stays said.
+async function stopOne(button, r) {
+  const j = await sendStop(button, r.id, () => api("POST", `/robots/${r.id}/stop`, { client: "page" }));
+  if (!j) return;
   toast(j.stop.confirmed ? `${r.id} stopped.` : `${r.id}: STOP sent, but the robot did not answer, so it cannot be confirmed.`, !j.stop.confirmed);
   await Promise.all([refreshRobot(r.id), loadRuns()]).catch(() => {});
-}));
-$("stop-all").addEventListener("click", guard(async () => {
-  const j = await api("POST", "/stop", { client: "page" });
+}
+async function stopEvery(button) {
+  const j = await sendStop(button, "STOP ALL", () => api("POST", "/stop", { client: "page" }));
+  if (!j) return;
   const bad = j.stop.robots.filter((r) => !r.confirmed).map((r) => r.robot);
   toast(bad.length ? `STOP sent to all. Not confirmed: ${bad.join(", ")}.` : "All robots stopped.", bad.length > 0);
   await Promise.all([loadRobots(), loadRuns()]).catch(() => {});   // the stop is done; a refresh a token refuses must not hide it
+}
+$("stop-robot").addEventListener("click", guard(async () => {
+  const r = robot();
+  if (r) await stopOne($("stop-robot"), r);
+  else await stopEvery($("stop-robot"));         // no robot loaded: the label says STOP ALL, and that is what is sent
 }));
+$("stop-all").addEventListener("click", guard(() => stopEvery($("stop-all"))));
 
 // --- the map ---------------------------------------------------------------------------------------------
 let drawPending = false;
@@ -1157,7 +1323,7 @@ function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 
 function renderAlarmBadge() {
   const b = $("alarm");
-  const now = Date.now() / 1000;
+  const now = nowS();
   const recent = S.alarms.filter((x) => now - x.at <= ALARM_WINDOW_S);
   b.hidden = !S.alarms.length;
   b.className = "chip alarm sev-" + (recent.length ? worstOf(recent) : "none");
@@ -1166,7 +1332,7 @@ function renderAlarmBadge() {
 }
 
 function ago(at) {
-  const s = Math.max(0, Math.round(Date.now() / 1000 - at));
+  const s = Math.max(0, Math.round(nowS() - at));
   return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(at * 1000).toLocaleTimeString();
 }
 
@@ -1188,23 +1354,24 @@ function renderAlarmInspector() {
   const row = (k, v) => (v == null || v === "" ? null : [h("dt", {}, k), h("dd", {}, String(v))]);
   const values = Object.entries(a.values || {}).filter(([k]) => k !== "margin_unit")
     .map(([k, v]) => `${k} ${typeof v === "object" ? JSON.stringify(v) : v}`);
-  setKids($("alarm-insp"),
+  const unit = (a.values || {}).margin_unit;
+  syncKids($("alarm-insp"),
     h("h3", {}, `${a.anomaly} `, h("span", { class: "sev-" + a.severity }, a.severity)),
     h("div", {}, a.summary || ""),
     h("dl", {},
       row("robot", x.robot), row("goal run", x.goal_run != null ? "#" + x.goal_run : null),
       row("since", `${new Date(x.at * 1000).toLocaleTimeString()}${a.t != null ? `, ${a.t} s into the run` : ""}${a.duration_s ? `, for ${a.duration_s} s` : ""}`),
       row("from", `${a.source || "robot"}: ${a.module || "?"} (${a.detector || "?"})`),
-      row("margin", a.margin != null ? `${a.margin} ${(a.values || {}).margin_unit || "m"} past its limit` : null),
+      row("margin", a.margin != null ? `${a.margin}${unit ? " " + unit : ""} past its limit` : null),
       row("where (belief)", where.belief ? where.belief.join(", ") + " m, " + (where.frame || "map") : null),
       row("where (truth)", a.truth ? a.truth.slice(0, 2).map((v) => Number(v).toFixed(2)).join(", ") + " m, the simulator's" : null),
       row("values", values.join("; "))),
     h("div", { class: "row" },
       h("button", { class: "btn danger", type: "button", id: "alarm-stop", onclick: guard(async () => {
-        const j = await api("POST", `/robots/${x.robot}/stop`, { client: "page" });
-        toast(j.stop.confirmed ? `${x.robot} stopped.` : `${x.robot}: STOP sent, but the robot did not answer, so it cannot be confirmed.`, !j.stop.confirmed);
+        const j = await sendStop($("alarm-stop"), x.robot, () => api("POST", `/robots/${x.robot}/stop`, { client: "page" }));
+        if (j) toast(j.stop.confirmed ? `${x.robot} stopped.` : `${x.robot}: STOP sent, but the robot did not answer, so it cannot be confirmed.`, !j.stop.confirmed);
       }) }, `STOP ${x.robot}`),
-      x.goal_run != null ? h("button", { class: "btn", type: "button", onclick: guard(() => loadRunDetail(x.goal_run)) }, "Show the run") : null,
+      x.goal_run != null ? h("button", { class: "btn", type: "button", onclick: guard(async () => { S.run = x.goal_run; renderRuns(); await loadRunDetail(x.goal_run); }) }, "Show the run") : null,
       momentLink(runKeyOf(x.watch), a.t, x.watch ? h("a", { class: "btn", href: x.watch, target: "_blank", rel: "noopener" }, "Open in the Observatory at this moment") : null)));
 }
 
@@ -1231,6 +1398,7 @@ function onAnomaly(e) {
   renderAlarmBadge();
   renderAlarms();
   renderRobotPage();
+  if ((e.anomaly || {}).anomaly === "low_battery") refreshRobot(e.robot).catch(() => {});      // the Readiness card's battery verdict is the robot view's
   if (detail && e.goal_run === detail.id) {
     const box = $("run-anomalies");
     if (box) box.append(anomalyLine(e.anomaly || {}));
@@ -1245,6 +1413,7 @@ let debounce = {};
 function later(key, fn, ms) { clearTimeout(debounce[key]); debounce[key] = setTimeout(() => guard(fn)(), ms); }
 
 function onEvent(e) {
+  noteServerTime(e.t);
   if (e.kind !== "state") logLine(e);
   const r = S.robots.find((x) => x.id === e.robot);
   switch (e.kind) {
@@ -1286,19 +1455,38 @@ function onEvent(e) {
   }
 }
 
+const backoffMs = (tries) => Math.min(30000, 1000 * 2 ** tries);
+
+// The event stream. Every hidden tab holding one would use up the browser's connections to this host (HTTP/1.x allows about six) and could make STOP's own
+// request wait, so a hidden tab has none; shown again, it opens one and loads everything again (what happened meanwhile came with no event).
 function connect() {
+  clearTimeout(S.esTimer);
+  if (S.es) S.es.close();
+  if (document.visibilityState === "hidden") { S.es = null; S.conn = "offline"; S.lastConn = "lost"; paintConn(); return; }
   const es = new EventSource(API + "/events" + (S.token ? "?token=" + encodeURIComponent(S.token) : ""));
   S.es = es;
   es.onopen = () => {
-    S.conn = "live"; paintConn();
+    S.conn = "live"; S.esTries = 0; paintConn();
     if (S.lastConn === "lost") guard(loadAll)();
     S.lastConn = "live";
   };
-  es.onerror = () => { S.conn = "reconnecting"; paintConn(); S.lastConn = "lost"; };
+  es.onerror = () => {
+    S.lastConn = "lost";
+    if (es.readyState === EventSource.CLOSED) {      // the browser gave up (a 401 on reconnect, a 5xx): it will not retry by itself, so a new EventSource does, on a backoff
+      S.conn = "offline"; paintConn();
+      S.esTimer = setTimeout(connect, backoffMs(S.esTries++));
+    } else { S.conn = "reconnecting"; paintConn(); }
+  };
+  // the server's sequence is behind the last id this browser sent (the server restarted): events it would have sent are not coming, so the page asks for the state itself
+  es.addEventListener("gap", () => guard(loadAll)());
   for (const k of ["state", "map", "robot-online", "robot-offline", "lock", "stop", "stop-all", "goal-run", "decision", "anomaly", "objects", "object-named"]) {
     es.addEventListener(k, (ev) => onEvent(JSON.parse(ev.data)));
   }
 }
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { clearTimeout(S.esTimer); if (S.es) S.es.close(); S.es = null; S.conn = "offline"; S.lastConn = "lost"; paintConn(); }
+  else if (S.ready && (!S.es || S.es.readyState === EventSource.CLOSED)) connect();
+});
 
 // --- start -----------------------------------------------------------------------------------------------
 function renderAll() { renderRobots(); renderSites(); renderAreas(); renderGoalFields(); renderLibrary(); renderRuns(); renderRunDetail(); renderHint(); requestDraw(); }
@@ -1309,8 +1497,20 @@ async function loadAll() {
   renderAll();
 }
 
-window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, get body() { return bodyMod; }, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
-async function start() { renderGoalFields(); await loadAll(); connect(); S.ready = true; }
+// a first load that failed is tried again on a backoff, and does not keep the stream from connecting: the page without data still has STOP and its live chip
+function retryLoad() {
+  clearTimeout(S.loadTimer);
+  S.loadTimer = setTimeout(async () => {
+    try { await loadAll(); S.loadTries = 0; } catch (e) { retryLoad(); }
+  }, backoffMs(S.loadTries++));
+}
+
+window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
+async function start() {
+  renderGoalFields();
+  try { await loadAll(); } catch (e) { toast(e.message, true); retryLoad(); }
+  connect(); S.ready = true;
+}
 $("token-set").addEventListener("click", guard(async () => {
   S.token = $("token").value.trim();
   try { localStorage.setItem("mc-token", S.token); } catch (e) { /* storage may be off */ }

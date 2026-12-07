@@ -34,11 +34,13 @@ const match = (q, v) => {
   return k < 0 ? -1 : k;
 };
 
-// createPalette({host, registry, storage, context, preselect}) -> {open, close, toggle, isOpen, dispose}
+// createPalette({host, registry, storage, context, preselect, leads}) -> {open, close, toggle, isOpen, dispose}
 // `context()` is what each verb's when(ctx) and run(ctx) get; `storage` keeps the recent verbs under rl.palette.recent.
+// `leads(query, verb)` says whether a STOP verb that matches a typed query goes first (default: every one does). A verb that matches by chance, not by
+// being about stopping, can be left to its place among the matches by an app that passes its own: one Enter on the first row would run it, unconfirmed.
 // `preselect` (default true) selects the first row when the palette opens or the query is empty; false leaves nothing selected until a key, an arrow or a typed
 // query chooses a row, so an Enter on open runs nothing (Mission Control, whose first row is STOP).
-export function createPalette({ host = document.body, registry = defaultRegistry, storage, context = () => ({}), preselect = true } = {}) {
+export function createPalette({ host = document.body, registry = defaultRegistry, storage, context = () => ({}), preselect = true, leads = (q, v) => v.danger === 'stop' } = {}) {
   const store = storage ?? (() => { try { return localStorage; } catch { return null; } })();
   const uid = 'pal' + Math.random().toString(36).slice(2, 7);
   let root = null, input = null, listbox = null, status = null;
@@ -90,10 +92,10 @@ export function createPalette({ host = document.body, registry = defaultRegistry
       return [...stops, ...rest.map((v, i) => [v, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0])];
     }
     const scored = all.map((v, i) => ({ v, i, s: match(q, v) })).filter((x) => x.s >= 0);
-    scored.sort((a, b) => (b.v.danger === 'stop') - (a.v.danger === 'stop') || b.s - a.s || a.i - b.i);
-    const ms = scored.map((x) => x.v), stops = ms.filter((v) => v.danger === 'stop');
+    scored.sort((a, b) => b.s - a.s || a.i - b.i);
+    const ms = scored.map((x) => x.v), lead = ms.filter((v) => v.danger === 'stop' && leads(q, v)), late = ms.filter((v) => v.danger === 'stop' && !leads(q, v));
     // a parse row that cannot do what it reads (`after`, a time outside the run) comes after the matches, so it does not take the first row from them
-    return [...stops, ...read.filter((v) => !v.after), ...ms.filter((v) => v.danger !== 'stop'), ...read.filter((v) => v.after)];
+    return [...lead, ...read.filter((v) => !v.after), ...ms.filter((v) => v.danger !== 'stop'), ...late, ...read.filter((v) => v.after)];
   }
 
   function disarmAll() {

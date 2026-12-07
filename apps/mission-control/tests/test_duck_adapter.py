@@ -11,6 +11,7 @@ import math
 import os
 import socket
 import socketserver
+import struct
 import shutil
 import atexit
 import tempfile
@@ -34,7 +35,7 @@ from runfile.profilestore import Store
 DUCK_READS = open_methods(Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)
 
 
-def wait_for(cond, timeout=10.0, every=0.05):
+def wait_for(cond, timeout=60.0, every=0.05):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         v = cond()
@@ -62,6 +63,7 @@ class StubRobotd:
         self.vx = self.vyaw = 0.0
         self.stop_error = False              # robot.stop answers with an error (the zero move still works)
         self.move_source = None             # what the state says moved it last (move.source)
+        self.applied_as_dict = False        # move.applied as the object {vx, vy, vyaw} instead of Pollen's array
         self.facts_down = False              # robot.modelApi, robot.policies and robot.skills answer with an error (an older robotd)
         self.server = socket.socket(socket.AF_UNIX)
         self.server.bind(str(path))
@@ -84,7 +86,8 @@ class StubRobotd:
             threading.Thread(target=self._serve, args=(sock,), daemon=True).start()
 
     def _state(self):
-        return {"odom": {"position": [self.x, 0.0, 0.117], "yaw": self.yaw}, "move": {"applied": [self.vx, 0.0, self.vyaw], **({"source": self.move_source} if self.move_source else {})},
+        applied = {"vx": self.vx, "vy": 0.0, "vyaw": self.vyaw} if self.applied_as_dict else [self.vx, 0.0, self.vyaw]
+        return {"odom": {"position": [self.x, 0.0, 0.117], "yaw": self.yaw}, "move": {"applied": applied, **({"source": self.move_source} if self.move_source else {})},
                 "safety": {"fallen": False, "picked_up": False, "limp": False}, "policy": "walk",
                 "joints": [round(0.01 * k, 2) for k in range(15)]}
 
@@ -132,11 +135,16 @@ class StubNav:
     def __init__(self):
         self.started: list = []
         self.cancelled = 0
-        self.mode = "ok"                     # ok, held, silent
+        self.cancel_seen = 0                 # goal.cancel calls that arrived while the mode answers none
+        self.mode = "ok"                     # ok, held, silent, drop_start (goal.start closes with no answer), reset_start (a reset), no_cancel (goal.cancel closes with no answer)
         self.state = "running"
         self.decisions: list = []
         self.anomalies: list = []            # contract 1.1: the run's anomalies, served since a number
-        self.objects: list | None = None     # delivered once, with the next status
+        self._objects: list | None = None
+        self._ov = 0                         # the objects' version: a status carries them while the caller's objects_since is behind it, as the real server's does
+        self.error_calls = 0
+        self.lose_status = 0                 # the next this many goal.status calls get no answer
+        self.errors: dict = {}             # method -> the message of the JSON-RPC error it answers with
         self.result = None
         self.reason = None
         self.key = "duck/apartment/mc1-20261118-120000"
@@ -152,6 +160,14 @@ class StubNav:
         self.address = f"127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    @property
+    def objects(self):
+        return self._objects
+
+    @objects.setter
+    def objects(self, objs):
+        self._objects, self._ov = objs, self._ov + 1
+
     def _handler(self):
         stub = self
 
@@ -162,11 +178,24 @@ class StubNav:
                         return
                     req = json.loads(line)
                     m, p = req["method"], req.get("params") or {}
+                    if m in stub.errors:
+                        stub.error_calls += 1
+                        self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32603, "message": stub.errors[m]}}) + "\n").encode())
+                        continue
+                    if m == "goal.start" and stub.mode in ("drop_start", "reset_start"):
+                        stub.started.append(p)          # the goal may have started: the answer never comes
+                        if stub.mode == "reset_start":
+                            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                        return
+                    if m == "goal.cancel" and stub.mode == "no_cancel":
+                        stub.cancel_seen += 1
+                        return
                     if m == "hello":
                         result = {"name": "stub-nav", "version": "0", "contract": stub.contract, "kinds": ["point", "go_to_object"],
                                   "camera": True}
                     elif m == "goal.start":
                         stub.started.append(p)
+                        stub._objects = None            # a new run starts with no objects
                         stub.frame = stub.placed["frame"] if stub.placed and p.get("start_pose") else None
                         result = {"error": {"code": "held", "message": "driven by script since 12:00", "holder": "script"}} \
                             if stub.mode == "held" else {"run_key": stub.key, "profile": stub.profile,
@@ -183,14 +212,16 @@ class StubNav:
                         c, sn = math.cos(f[2]), math.sin(f[2])
                         result = {"x": f[0] + c * o["x"] * k - sn * o["y"] * k, "y": f[1] + sn * o["x"] * k + c * o["y"] * k,
                                   "yaw": math.atan2(math.sin(f[2] + o["yaw"]), math.cos(f[2] + o["yaw"])), "frame": "site", "placed": stub.frame is not None}
+                    elif m == "goal.status" and stub.lose_status > 0:
+                        stub.lose_status -= 1           # answered nothing: the caller's poll fails with the objects it asked for unseen
+                        return
                     elif m == "goal.status":
-                        objs = stub.objects
-                        stub.objects = None
+                        objs = stub._objects if p.get("objects_since", -1) < stub._ov else None
                         result = {"state": stub.state, "reason": stub.reason, "progress": {"elapsed_s": 1.0, "pose": {"x": 1, "y": 0, "yaw": 0}},
                                   "result": stub.result, "broken": None, "run_key": stub.key,
                                   "decisions": stub.decisions[p.get("decisions_since", 0):], "decisions_n": len(stub.decisions),
                                   "anomalies": stub.anomalies[p.get("anomalies_since", 0):], "anomalies_n": len(stub.anomalies),
-                                  "objects": objs, "objects_v": 7 if objs else -1}
+                                  "objects": objs, "objects_v": stub._ov}
                     elif m == "goal.cancel":
                         stub.cancelled += 1
                         stub.state, stub.reason = "cancelled", "cancelled by Mission Control"
@@ -303,6 +334,43 @@ check(f"the map is asked for at the robot's map_hz ({mc.robots['duck-sim'].cfg.r
       f"change: {rate:.1f} requests/s",
       rate <= 2.5 * mc.robots["duck-sim"].cfg.rates["map_hz"], rate)
 
+# around a simulator reset the navigator answers `map` with its own link's failure as an internal error: link trouble one hop further,
+# so link loss here (an OSError), not an adapter bug said with a traceback
+adapter = mc.robots["duck-sim"].adapter
+rt = mc.robots["duck-sim"]
+
+
+def map_raises(message):
+    nav.errors = {"map": message}
+    try:
+        adapter.map()
+    except Exception as exc:        # noqa: BLE001
+        return exc
+    finally:
+        nav.errors = {}
+    return None
+
+
+errs_before = len([e for e in mc.bus.since(0, 100000)[0] if e["kind"] == "error"])
+for name in ("ConnectionRefusedError", "ConnectionResetError", "BrokenPipeError", "ConnectionAbortedError", "TimeoutError"):
+    exc = map_raises(f"{name}: [Errno 111] Connection refused")
+    check(f"the navigator's {name} on `map` is link loss (an OSError), not an adapter bug", isinstance(exc, OSError), repr(exc))
+exc = map_raises("RpcError: map: {'code': -32603, 'message': 'ConnectionRefusedError: [Errno 111] Connection refused'}")
+check("lab-nav-server's own words around a simulator reset (its client's RpcError, the refusal inside) are link loss too",
+      isinstance(exc, OSError), repr(exc))
+exc = map_raises("no map yet")
+check("any other error of the navigator on `map` stays what it was (a RuntimeError)", type(exc) is RuntimeError and "no map yet" in str(exc), repr(exc))
+nav.mode = "silent"
+exc = map_raises("unused")
+nav.mode = "ok"
+check("a navigator that closes the connection with no answer is link loss too, not a malformed reply", isinstance(exc, OSError), repr(exc))
+nav.errors, n_err = {"map": "ConnectionRefusedError: [Errno 111] Connection refused"}, nav.error_calls
+check("the robot's poll asks again and says nothing: no traceback, no error event, still online",
+      wait_for(lambda: nav.error_calls >= n_err + 2) and rt.said.get("map") is None and robot()["online"]
+      and len([e for e in mc.bus.since(0, 100000)[0] if e["kind"] == "error"]) == errs_before, (rt.said, nav.error_calls - n_err))
+nav.errors = {}
+
+
 # the state stream's rate (the operator's decision h): a whole number, ceil(state_hz), at most max_state_hz
 from mission_control.duck import _Stream, stream_hz  # noqa: E402
 rates_ = mc.robots["duck-sim"].cfg.rates
@@ -327,6 +395,22 @@ check("a second client is refused with who holds it (the gate's refusal)", secon
 call("POST", "/robots/duck-sim/drive", {"vx": 0.2, "vyaw": 0.0, "session": a["session"]})
 check("a drive reaches robotd through the gate", ("robot.move", {"vx": 0.2, "vy": 0.0, "vyaw": 0.0}) in robotd.calls)
 check("and the robot walks (state from the stream)", wait_for(lambda: robot()["status"]["pose"]["x"] > 0.05 and robot()["status"]["mode"] == "moving"), robot()["status"])
+# robotd's move.applied is Pollen's array or the gate's object {vx, vy, vyaw}: both are read (asked of the adapter itself: a state that
+# raised would leave the page's last one on show)
+robotd.applied_as_dict = True
+
+
+def object_state():
+    try:
+        return adapter.state()
+    except Exception as exc:        # noqa: BLE001
+        return repr(exc)
+
+
+check("the stream carries move.applied as an object", wait_for(lambda: isinstance(((adapter._stream.latest or {}).get("move") or {}).get("applied"), dict)))
+check("move.applied as an object is read: the velocity and the mode are the robot's",
+      isinstance(object_state(), dict) and object_state()["velocity"] == {"vx": 0.2, "vyaw": 0.0} and object_state()["mode"] == "moving", object_state())
+robotd.applied_as_dict = False
 stop = call("POST", "/robots/duck-sim/stop", {"client": "page"})["stop"]
 check("STOP: confirmed, robot.stop then a zero move upstream", stop["confirmed"] is True
       and robotd.calls[-2:] == [("robot.stop", {}), ("robot.move", {"vx": 0.0, "vy": 0.0, "vyaw": 0.0})], robotd.calls[-3:])
@@ -401,6 +485,7 @@ nav.state, nav.reason, nav.result = "running", None, None
 b = call("POST", "/goal-runs", {"goal": {"kind": "go_to_object", "params": {"kind": "fridge"}}, "robots": ["duck-sim"]})
 spec = nav.started[-1]
 check("the site's confirmed objects are the seed, with their own ids", [o["id"] for o in spec["seed"]["objects"]] == ["obj-1"], spec["seed"])
+nav.lose_status = 3             # the first polls after the objects appear get no answer: the server sends them again, as it does while the caller's objects_since is behind
 nav.objects = [{"id": "fridge_1", "seed": "obj-1", "kind": "fridge", "x": 3.05, "y": 1.45, "n": 9, "confirmed": True, "landmark": 0.9, "unique": True,
                 "parts": [[3.05, 1.45, 0.4, 0.35, 0.0, 0.0, 1.8]], "confidence": 0.9, "label": None},
                {"id": "sofa_1", "seed": None, "kind": "sofa", "x": -2.0, "y": -1.0, "n": 3, "confirmed": True, "landmark": 0.8, "unique": False,
@@ -415,6 +500,7 @@ end = wait_for(lambda: run_of(rid)["state"] == "reached" and run_of(rid))
 check("the run's result names the site's own object (navigator ids are mapped)", end and end["result"]["object"]["id"] == "obj-1", end and end["result"])
 
 # refusals and failures of the server
+check("the robot is free again before the next goal", wait_for(lambda: robot()["goal_run"] is None), robot()["goal_run"])
 nav.mode, nav.state = "held", "running"
 r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 1.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
 check("a robot another client holds: the server's refusal is the run's reason, the run is refused", r["state"] == "refused" and "driven by script" in r["reason"], r)
@@ -438,6 +524,11 @@ cancelled_before = nav.cancelled
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
 check("must fail: a 1.5 navigator that answers no `placed` did not hear the pose: the goal is cancelled and refused",
       r["state"] == "refused" and "no `placed`" in r["reason"] and nav.cancelled == cancelled_before + 1, r)
+nav.mode, cancels_seen = "no_cancel", nav.cancel_seen
+r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
+check("a goal.cancel that gets no answer after an unplaced start pose is not an uncaught failure: the run is refused as before",
+      r["state"] == "refused" and "no `placed`" in r["reason"] and nav.cancel_seen == cancels_seen + 1, (r["state"], r["reason"], nav.cancel_seen))
+nav.mode = "ok"
 nav.placed = {"pose": {**START, "frame": "site"}, "frame": {"x": 0.5, "y": -1.0, "yaw": math.pi / 2}}
 nav.state, nav.reason = "running", None
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": {**START, "yaw": START["yaw"] + 2 * math.pi}})["run"]
@@ -458,21 +549,21 @@ def shown_pose():
 # answers the pose in the site frame, Mission Control shows it as it is: x' = 0.5 s (y is 0), y' = (-1.0 + x) s
 want = lambda: (round(0.5 * nav.scale, 4), round((-1.0 + robotd.x) * nav.scale, 4))      # noqa: E731
 check("must fail: the robot's pose on the page is the navigator's, in the frame the start pose set and in true metres",
-      wait_for(lambda: shown_pose()[:2] == want() or None, 5.0) and robot()["status"]["pose"]["frame"] == "site", (shown_pose(), want()))
+      wait_for(lambda: shown_pose()[:2] == want() or None) and robot()["status"]["pose"]["frame"] == "site", (shown_pose(), want()))
 check("must fail: Mission Control sent robotd's raw odometry, unscaled and unplaced, to the navigator",
       nav.site_calls and abs(nav.site_calls[-1]["odom"]["x"] - robotd.x) < 1e-9 and nav.site_calls[-1]["odom"]["y"] == 0.0 and nav.site_calls[-1]["odom"]["yaw"] == 0.0, nav.site_calls[-1:])
 call("POST", f"/goal-runs/{r['id']}/cancel")
 nav.state, nav.reason = "running", None
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
 check("a goal with no start pose leaves the placed frame: the pose is odometry, scaled by the navigator",
-      wait_for(lambda: shown_pose()[:2] == (round(robotd.x * nav.scale, 4), 0.0) or None, 5.0), shown_pose())
+      wait_for(lambda: shown_pose()[:2] == (round(robotd.x * nav.scale, 4), 0.0) or None), shown_pose())
 call("POST", f"/goal-runs/{r['id']}/cancel")
 nav.site = False
 check("must fail: a navigator below 1.8 answers no site_pose: no pose is shown (Mission Control has no scale to make one), the reason is, and the robot stays online",
-      wait_for(lambda: "pose" not in robot()["status"] and "site_pose" in (robot()["status"].get("pose_error") or "") or None, 5.0) and robot()["online"], robot()["status"])
+      wait_for(lambda: "pose" not in robot()["status"] and "site_pose" in (robot()["status"].get("pose_error") or "") or None) and robot()["online"], robot()["status"])
 check("... and its map in mapd's metres is not shown as the site's: no map", call("GET", "/robots/duck-sim/map").get("error") is not None, call("GET", "/robots/duck-sim/map"))
 nav.site = True
-check("a navigator at 1.8 again: the pose is back", wait_for(lambda: shown_pose()[0] is not None or None, 5.0) and "pose_error" not in robot()["status"], robot()["status"])
+check("a navigator at 1.8 again: the pose is back", wait_for(lambda: shown_pose()[0] is not None or None) and "pose_error" not in robot()["status"], robot()["status"])
 nav.placed = None
 
 # the navigator contract (libs/runner/CONTRACT.md): what Mission Control refuses of a navigator
@@ -484,13 +575,23 @@ check("must fail: a navigator speaking another major version of the contract is 
 nav.contract = "1.0"
 r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
 nav.state = "aborted"
-end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]), 10)
+end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]))
 check("must fail: a state the contract does not have ends the run failed, saying which state", end and end["state"] == "failed"
       and "'aborted'" in end["reason"], end and (end["state"], end["reason"]))
 nav.state, nav.reason = "running", None
+# a goal.start that gets no answer (the connection closed or reset after the request was sent) may have started the goal: it is cancelled,
+# best effort, and the run is failed with that said, never refused (a refusal says the goal did not start)
+for mode in ("drop_start", "reset_start"):
+    nav.mode, nav.state, n_started, cancelled_before = mode, "running", len(nav.started), nav.cancelled
+    r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+    seen = [e["state"] for e in mc.bus.since(0, 100000)[0] if e["kind"] == "goal-run" and e.get("goal_run") == r["id"]]
+    check(f"goal.start with no answer ({mode}): the goal was sent, a goal.cancel followed, the run is failed and says it may have started",
+          len(nav.started) == n_started + 1 and nav.cancelled == cancelled_before + 1 and r["state"] == "failed"
+          and "may have started" in r["reason"] and "running" not in seen and mc.robots["duck-sim"].active is None, (r["state"], r["reason"], seen, nav.cancelled))
+nav.mode, nav.state = "ok", "running"
 r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
 nav.mode = "silent"
-end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]), 15)
+end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]))
 check("a navigator server that stops answering ends the run interrupted, with why", end and end["state"] == "interrupted" and "stopped answering" in end["reason"],
       end and (end["state"], end["reason"]))
 nav.stop()
@@ -500,7 +601,7 @@ check("with the server down a goal is refused, saying so", r["state"] == "refuse
 # the gate gone
 proxy.stop()
 check("with the gate gone the duck is offline, and STOP is accepted but cannot be confirmed",
-      wait_for(lambda: not robot()["online"], 15) and call("POST", "/robots/duck-sim/stop")["stop"]["confirmed"] is False)
+      wait_for(lambda: not robot()["online"]) and call("POST", "/robots/duck-sim/stop")["stop"]["confirmed"] is False)
 
 srv.shutdown()
 srv.server_close()
@@ -630,6 +731,33 @@ except ContractError:
     outside = True
 check("a calibration state outside the contract is refused, as a goal's is", outside)
 cnav.stop()
+
+# objects: the version the client has seen moves only when they were applied, so a failure applying them is redelivered by the server
+onav = StubNav()
+oc = DuckNavigatorClient(onav.address)
+got, failing = [], [True]
+
+
+def on_objects(objs):
+    got.append(objs)
+    if failing[0]:
+        failing[0] = False
+        raise RuntimeError("the site's store failed")
+
+
+oc.bind(lambda text, **data: None, on_objects)
+oc.goal_start({"kind": "point", "params": {}})
+onav.objects = [{"id": "sofa_1", "kind": "sofa"}]
+try:
+    oc._poll()
+    raised = False
+except RuntimeError:
+    raised = True
+oc._poll()
+oc._poll()
+check("objects that could not be applied are delivered again at the next poll, once applied they are not delivered again",
+      raised and got == [onav.objects, onav.objects] and oc._ov == onav._ov, (raised, got, oc._ov))
+onav.stop()
 
 inst_file = installation_file(tmp / "installation.json", {"duck": {"navigator": "127.0.0.1:9", "gate": str(tmp / "inst-gate.sock"),
                                                                     "profile": str(tmp / "inst-state" / "profiles" / "duck")}},

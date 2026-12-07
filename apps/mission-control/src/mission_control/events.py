@@ -39,8 +39,11 @@ class EventBus:
         return event
 
     def since(self, seq: int, limit: int = 1000) -> tuple:
-        """(events after `seq`, gap). `gap` is true when the ring no longer holds everything after it."""
+        """(events after `seq`, gap). `gap` is true when the ring no longer holds everything after it, or when `seq` is
+        ahead of the bus (a client that last saw a bus from before a restart): then the ring is replayed from its start."""
         with self._cond:
+            if seq > self._seq:
+                return list(self._events[:limit]), True
             if not self._events:
                 return [], seq < self._seq
             gap = self._events[0]["seq"] > seq + 1

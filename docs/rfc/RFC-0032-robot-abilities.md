@@ -2,7 +2,9 @@
 
 **Status:** Accepted (the operator, 2026-11-28: all six questions of section 8 as recommended).
 Built since: the read routes `GET /robots/{id}/facts` and `GET /robots/{id}/actions`
-(`apps/mission-control/src/mission_control/api.py:153,160`) and the gate's control-source checks;
+(`apps/mission-control/src/mission_control/api.py:168,175`), the gate's control-source checks, and
+the page's cards: Facts, "Driven by" and the read-only Actions tab (`web/app.js`;
+`tests/test_robot_page.py`);
 not built: the actions POST route, approvals, the record, `fire` under Mission Control.
 
 **Amended 2026-11-30 by [RFC-0025](RFC-0025-mvp1-to-mvp2.md) revision L1 (section 3.12), the
@@ -98,7 +100,7 @@ Every state frame is checked for who moved the robot last and whether its own au
   goal with the end `interrupted`, reason `driven_by <source>`, and an alarm. Resuming needs the
   operator. Outside a run the page shows "driven by pad" on the robot's card.
 - **Correction (2026-11-28, phase 1's first finding).** The rule is already built:
-  `Gate.observe_state` (`libs/gate/src/robotgate/__init__.py:272-315`, PHASE5-NEXT-PLAN B4,
+  `Gate.observe_state` (`libs/gate/src/robotgate/__init__.py:297-331`, PHASE5-NEXT-PLAN B4,
   2026-11-23) stops the robot, ends the lease and raises `someone_else_drives`. This RFC and the
   gap analysis said it was not; I did not read the gate before writing them. What is true: it
   never fires against Pollen's robotd. At the simulator's pin (microduck 094d4bb4,

@@ -13,17 +13,29 @@ Order of work as of 2026-11-14. Each item points at where it is designed. Dates 
 
 ## Next
 
-1. Robot brain phases 1–4 in simulation: navigator, exploring and rooms, perception, missions in
-   words ([RFC-0002](../rfc/RFC-0002-robot-brain.md), [RFC-0004](../rfc/RFC-0004-perception-and-planning.md)).
-2. **Mission control** from the start: the dev page, an MCP server, a Slack app, over the brain's
-   API ([RFC-0006](../rfc/RFC-0006-mission-control.md)).
-3. The robot interface (JSON-RPC) for the NXT, under `nxt-web` ([RFC-0003](../rfc/RFC-0003-robot-interface.md)).
+Checked against the code on 2026-12-07; the rest of this file keeps its 2026-11-14 order.
+
+1. Robot brain phases 1–4 in simulation: built are the navigator and exploring
+   (`robots/duck/src/duck_lab/nav/`), a simulated camera (`libs/runner/src/labrunner/camera.py`) and
+   missions in words, a phrase matcher with an optional LLM planner in Mission Control
+   (`apps/mission-control/src/mission_control/planning.py`)
+   ([RFC-0002](../rfc/RFC-0002-robot-brain.md), [RFC-0004](../rfc/RFC-0004-perception-and-planning.md)).
+   Open: a recogniser on the real camera, which waits for the real duck.
+2. **Mission control:** the page and the MCP server are built over the HTTP API
+   (`apps/mission-control/`, [RFC-0014](../rfc/RFC-0014-mission-control.md), which supersedes
+   [RFC-0006](../rfc/RFC-0006-mission-control.md) in part). Open: a Slack app (RFC-0014 step 7).
+3. The robot interface (JSON-RPC) for the NXT: built, under `nxt-web`'s gate socket
+   (`apps/nxt-web/src/nxt_lab/gate.py`, [RFC-0003](../rfc/RFC-0003-robot-interface.md)); Mission
+   Control's NXT adapter speaks it.
 4. Run records in MCAP; Foxglove ([ADR-0001](../adr/ADR-0001-ros-aligned-foxglove.md)).
 
 ## When the Microduck arrives
 
 1. Phase 5: the real duck over ssh-forwarded sockets; `mapd`'s CPU cost; the first simulator-vs-real
-   comparison (the 2 m sprint) ([RFC-0005](../rfc/RFC-0005-missions.md)).
+   comparison (the 2 m sprint) ([RFC-0005](../rfc/RFC-0005-missions.md)). Built before it arrives:
+   Mission Control's real-duck adapter, which refuses a run until the robot file sets
+   `allow_real_runs` (`duck_real.py`), and the link tooling. What waits for the robot is in
+   [REAL-DUCK-BACKLOG.md](REAL-DUCK-BACKLOG.md).
 
 ## The platform (RFC-0007)
 
