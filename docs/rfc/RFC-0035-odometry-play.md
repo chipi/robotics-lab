@@ -375,3 +375,18 @@ repeat (`baseline-floor-loaded/rep1`, before A1):
 - **Not covered:** one repeat; the baseline's other repeats (its second stopped after five runs);
   whether the inflated-gap detour recurs on other seeds; the ADR's target counts, which need the
   full baseline (decision 8).
+
+**ch30-s305's stall, traced, 2026-12-07.** Two causes, both from the run's records:
+
+- **The stall rule.** The detour plans had 2.18 m (t 73.5) and 2.39 m (t 76.5) left against a best
+  of 1.75 m; walking them brought the path left to 1.19 m, never 0.10 m under the best, and the rule
+  ended the run at t 90.6. `--nav-fix detour` (off by default) counts a longer reroute from its own
+  length. Over every recorded stall (`scripts/stabilize/detour_stalls.py`), its reset puts off all
+  148; what those runs would have done next is not in the records, and the 12 runs made with it on
+  the stretch set failed otherwise (3 refused, 1 timeout). It is measured on challenges 29 to 31
+  overnight, its rule fixed before the data ([the handover](../wip/HANDOVER-2026-12-07.md)).
+- **The gap looked narrower than it is.** 13 remembered points stood 2 to 9.4 cm outside dense12, in
+  the 0.461 m gap, and the margin cost sent the plan round. They were placed there when first seen
+  (t 71.3 and 73.5), not moved later: the position estimate was 8.4 and 8.8 cm off the truth then,
+  about 2 cm at t 54. With A1 the localisation error still grows enough in 20 s to narrow the gap;
+  whether every run drifts that much is not measured yet.

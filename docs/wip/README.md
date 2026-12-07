@@ -21,6 +21,8 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
   open items, the audit, the navigator's failures, contact and proximity.
 - [Handover: the learning arc, 2026-11-26](HANDOVER-TRAINING-2026-11-26.md) — where the
   learned-avoidance training and its evaluations stand; read it first when continuing them.
+- [Handover: the night A/B on challenges 29 to 31, 2026-12-07](HANDOVER-2026-12-07.md) — the
+  stall fix measured overnight on the gating scenes, why, how to read it, and what comes next.
 - [Research plan: learned avoidance](RESEARCH-LEARNED-AVOIDANCE.md), with
   [R1 and R2](RESEARCH-R1-R2.md), [S1 to S4](RESEARCH-S1-S4.md), [R4](RESEARCH-R4-OBS-PARITY.md)
   and [R6](RESEARCH-R6-PLAN.md); the guide to it is [Training the controller](../training/index.md).
