@@ -226,6 +226,18 @@ with tempfile.TemporaryDirectory() as tmp:
               and g["row"][2] - 0.5 <= g["v"][0] and g["v"][1] <= g["row"][3] + 0.5 and g["row"][3] <= g["panel"] + 0.5, g)
         check("... the key beside it is still whole and does not run under the value", g.get("k") and g["k"][1] <= g["v"][0] + 0.5 and g["k"][1] - g["k"][0] > 40, g)
         check("... and no console error", not lp.logs, lp.logs)
+
+        # ---- a name with markup characters: shown and copied as written (stage 3's open item: the copy escaped it twice) ---------------------
+        ODD = "box & <crate>"
+        lay3 = Path(tmp) / "layout-odd.json"
+        lay3.write_text(json.dumps({"geoms": [{**LAYOUT["geoms"][0], "name": ODD}, LAYOUT["geoms"][1]]}))
+        os.environ["OBSERVATORY_LAYOUT"] = str(lay3)
+        op = open_page(b, "far1")
+        at(op, 1.9)
+        odd = probe(op, """(() => { const r = [...document.querySelectorAll('#inspBody .kv')].find((e) => e.querySelector('.k').textContent === 'Nearest obstacle');
+          return r ? [r.querySelector('.v').textContent, r.querySelector('.cp').dataset.copy] : null; })()""")
+        check("must fail: an obstacle name with & and < is shown and copied as written, not escaped twice",
+              odd is not None and odd[0] == ODD and odd[1].strip() == f"Nearest obstacle: {ODD}", odd)
         os.environ["OBSERVATORY_LAYOUT"] = str(lay)
 
         # ---- above the scale -----------------------------------------------------------------------------------------------------------------

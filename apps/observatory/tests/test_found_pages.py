@@ -292,6 +292,13 @@ with tempfile.TemporaryDirectory() as tmp:
         faint = [e for e in edge_later if isinstance(e, list) and not like(e, warn_c) and sum(abs(a - g) for a, g in zip(e, ground or [0, 0, 0])) > 30]
         check("must fail: before the playhead reaches it the square is dimmed: its sides neither the full warn colour nor the ground, as they are once it is past",
               sum(like(e, warn_c) for e in edge_now) >= 2 and len(faint) >= 2, (edge_now, edge_later, ground))
+        # the line between them dims with them (stage 2's open item: the lines were drawn once, at full strength, whatever the playhead)
+        line_later = [px(aq, mid[0] + d, mid[1]) for d in (-1, 0, 1)] if mid else []
+        to_warn = lambda cs: min((sum(abs(a - w) for a, w in zip(c, warn_c)) for c in cs if isinstance(c, list)), default=None)  # noqa: E731
+        check("must fail: before the playhead reaches it the line is dimmed too: its nearest pixel to the warn colour is farther from it than once it is past",
+              to_warn(line) is not None and to_warn(line_later) is not None and to_warn(line_later) > to_warn(line) + 30, (line, line_later))
+        check("must fail: ... and still drawn, not gone: a pixel of it stands off the ground", any(
+            isinstance(c, list) and isinstance(off, list) and sum(abs(a - g) for a, g in zip(c, off)) > 20 for c in line_later), (line_later, off))
         ROW = "document.querySelector('#tree .row[data-id=\"anomalies\"]')"
         row = probe(aq, f"(() => {{ const r = {ROW}; return r && {{ missing: r.classList.contains('missing'), eye: !r.querySelector('.eye').disabled, meta: r.querySelector('.meta').textContent }}; }})()")
         check("must fail: the outliner's anomalies row is not `missing` while found pins are drawn: its switch works and it says what it holds (1 found)",

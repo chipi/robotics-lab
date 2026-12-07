@@ -578,6 +578,8 @@ const adapter = {
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // what the analysis found, as pinned in the frame being looked at: [{t, anomaly, detector, severity, belief, truth, past}] (for this repository's tests)
   found: () => (R() ? { pins: R().found, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
+  // the lines from a pin's belief to its truth: {events, found}: [{t, full, dimmed}] (for this repository's tests)
+  lines: () => (R() ? R().lines() : null),
   // what the renderer holds on the GPU (three's count of the geometries and textures uploaded and not freed), for this repository's tests
   gpu: () => ({ ...renderer.info.memory }),
   // the problems as drawn in the frame being looked at (for this repository's tests): a marker per contact [{t, part, obstacle, at: [x, y], from: 'pos'|'truth', hex, past}], the

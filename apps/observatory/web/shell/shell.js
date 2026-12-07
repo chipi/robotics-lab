@@ -1321,7 +1321,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   // ---- rendering: the inspector (right) -----------------------------------------------------------------
   // a value too long for the row's one line (about 24 characters at the panel's width) wraps inside it, the row growing with it, not over the next
   const kvLong = (v) => String(v).replace(/<[^>]+>/g, '').length > 24;
-  const kv = (k, v, u = '', cls = '') => `<div class="kv ${cls}${kvLong(v) && !/\bwrap\b/.test(cls) ? ' wrap' : ''}"><span class="k">${k}</span><span class="v">${v}</span><span class="u">${u}</span><button class="cp" title="Copy" data-copy="${esc(`${k}: ${v} ${u}`.replace(/<[^>]+>/g, ''))}">${svgI('copy', 11)}</button></div>`;
+  // a row's copy is its text as shown: the markup stripped and the value's own escapes undone before the attribute escapes it once
+  const plainText = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const kv = (k, v, u = '', cls = '') => `<div class="kv ${cls}${kvLong(v) && !/\bwrap\b/.test(cls) ? ' wrap' : ''}"><span class="k">${k}</span><span class="v">${v}</span><span class="u">${u}</span><button class="cp" title="Copy" data-copy="${esc(plainText(`${k}: ${v} ${u}`))}">${svgI('copy', 11)}</button></div>`;
   const isec = (key, title, dot, body, act = '') => `<div class="sec" data-open="${M.secOpen['i' + key] !== false}" data-sec="i${key}"><button class="shead"><span class="caret">${svgI('chev', 12)}</span>${dot ? `<span class="dot" style="background:${dot}"></span>` : ''}${title}<span class="act">${act}</span></button><div class="ibody">${body}</div></div>`;
   let momentJson = null;
   const MOMENT_ACTS = '<span class="mono" data-link="1" style="cursor:pointer" title="Copy a link to this moment, framed on the robot">copy link</span><span class="mono" data-json="1" style="cursor:pointer">copy JSON</span>';

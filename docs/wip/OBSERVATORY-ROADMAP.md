@@ -73,14 +73,22 @@ said) and 8. **Not done:**
   (the Problems count, the contacts listed and the clearance minimum against own counts, the
   `anomalies` command, the MCP tools) is still to check. Then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
-  a contact with neither a point nor a truth position has no cross, the anomaly pins' belief-to-truth
-  lines are not dimmed, a live run's open span is tested only reopened (stage 2); the minimum's label
-  covers about 4 s of the line, the real-run check is a script and not a gate, the 960 px layout not
-  looked at, a hole not found where half the steps or more are holes, the Moment row's copy button
-  escapes an obstacle's name twice (stage 3); the tightest point has no marker of its own on the
-  map, a live run's is not checked, runs with more than one epoch (stage 5); a contact made from the
-  evaluator's list or an exit alone is not in the stream lanes (stage 7); whether clicking a pin
-  selects it (the inventory).
+  a live run's open span is tested only reopened (stage 2); the minimum's label covers about 4 s of
+  the line, the real-run check is a script and not a gate, the 960 px layout not looked at, a hole
+  not found where half the steps or more are holes (stage 3); the tightest point has no marker of
+  its own on the map, a live run's is not checked, runs with more than one epoch (stage 5); a
+  contact made from the evaluator's list or an exit alone is not in the stream lanes (stage 7);
+  whether clicking a pin selects it (the inventory). The operator agreed the order on 2026-12-07:
+  the map, lanes and inspector agreeing (the contact without a point, the stream lanes, the pin's
+  click), then the live and epoch tests, then the clearance lane's four, then the tightest point's
+  marker; then a command palette.
+- **Fixed 2026-12-07, each with a check that fails without it and its mutants killed:** the
+  belief-to-truth lines of the anomaly and found pins dim with their pins before the playhead
+  (`build.js`; `test_found_pages` by pixels, `test_problems_pages` through the drawn objects, the
+  line there being under its pins; three mutants); a Moment row copies its value as shown, not
+  escaped twice (`shell.js` `kv`; `test_clearance_pages`, an obstacle named `box & <crate>`; one
+  mutant); a contact recorded with neither its point nor a truth position gets its cross at the truth
+  track at its time, `from: 'track'` (`build.js`; `test_problems_pages`; two mutants).
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
   patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's

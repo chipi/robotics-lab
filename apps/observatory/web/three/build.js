@@ -448,7 +448,7 @@ export function buildRun(run, fr, world) {
   L.anomalies = []; L.contacts = []; L.found = [];
   const isXY = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
   const pinIn = (m, shape, hex, p, t, entry) => { const k = shape + hex, g = m.get(k) || m.set(k, { shape, hex, items: [] }).get(k); g.items.push({ p, t, entry }); };
-  const joinIn = (m, hex, b, w) => { const j = m.get(hex) || m.set(hex, []).get(hex); j.push(b[0], b[1], 0.05, w[0], w[1], 0.05); };
+  const joinIn = (m, hex, b, w, t) => { const j = m.get(hex) || m.set(hex, []).get(hex); j.push({ t, seg: [b[0], b[1], 0.05, w[0], w[1], 0.05] }); };
   // a group's pins and joins freed (each pin draw has its own geometry and material; the pin textures are shared, kept)
   const clearPins = (g) => { for (const o of [...g.children]) { g.remove(o); o.geometry.dispose(); o.material.dispose(); } };
   // the truth at the tick at or before t: where a contact the checker listed without a point stands (its list has no truth position)
@@ -473,9 +473,15 @@ export function buildRun(run, fr, world) {
         into.add(p);
         return p;
       };
-      draws.push({ items, ts, now: draw(1), later: draw(DIM) });
+      draws.push({ items, ts, per: 1, now: draw(1), later: draw(DIM) });
     }
-    for (const [hex, pos] of joinsBy) { const l = segs(pos, hex); l.frustumCulled = false; l.renderOrder = 7; l.material.depthTest = false; into.add(l); }
+    // the line from a pin's belief to its truth dims with its pins: two draws again, two vertices a line
+    for (const [hex, js] of joinsBy) {
+      js.sort((x, y) => x.t - y.t);
+      const pos = new Float32Array(js.flatMap((j) => j.seg)), ts = js.map((j) => j.t);
+      const draw = (opacity) => { const l = segs(pos, hex); Object.assign(l.material, { opacity, depthTest: false }); l.frustumCulled = false; l.renderOrder = 7; into.add(l); return l; };
+      draws.push({ items: [], ts, per: 2, now: draw(1), later: draw(DIM) });
+    }
     return draws;
   };
   // the run's own pins (its anomaly, contact and evaluator events) and the alerts' ring: a live run records more as it goes, so setEvents draws them again in
@@ -491,8 +497,10 @@ export function buildRun(run, fr, world) {
       const a = e.anomaly, c = e.contact;       // a record's moment is its own `t` when the runner wrote it later (problems.js), else the record's time
       if (c && world && c.phase === 'enter') {
         const ct = Number.isFinite(c.t) ? c.t : e.t;
-        const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : null;
-        const from = isXY(c.pos) ? 'pos' : tr ? 'truth' : null;
+        // the contact point, else the trunk's truth position it recorded, else the truth track at its time (a record with neither: stage 2's open item)
+        const track = !isXY(c.truth) && !c.from_evaluated && !isXY(c.pos) ? truthAt(ct) : null;
+        const tr = isXY(c.truth) ? c.truth : c.from_evaluated ? truthAt(e.t) : track;
+        const from = isXY(c.pos) ? 'pos' : track ? 'track' : tr ? 'truth' : null;
         if (!from) continue;
         const at = from === 'pos' ? c.pos : tr, entry = { t: ct, part: c.part ?? null, obstacle: c.obstacle ?? null, at: [at[0], at[1]], from, hex: C.contact, past: false };
         L.contacts.push(entry); pinAt('cross', C.contact, at, ct, entry);
@@ -503,7 +511,7 @@ export function buildRun(run, fr, world) {
       const entry = { t: at, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
       if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, at, entry);
       if (w) pinAt('ring', hex, w, at, entry);
-      if (b && w) joinIn(joins, hex, b, w);
+      if (b && w) joinIn(joins, hex, b, w, at);
       L.anomalies.push(entry);
     }
     pinDraws = pinObjs(pinned.values(), joins, eventsG);
@@ -543,7 +551,7 @@ export function buildRun(run, fr, world) {
       const entry = { t: a.t, anomaly: a.anomaly, detector: a.detector, severity: a.severity, source: 'analysis', hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
       if (b) pinIn(fp, 'square', hex, b, a.t, entry);
       if (w) pinIn(fp, 'ring', hex, w, a.t, entry);
-      if (b && w) joinIn(fj, hex, b, w);
+      if (b && w) joinIn(fj, hex, b, w, a.t);
       L.found.push(entry);
     }
     foundDraws = pinObjs(fp.values(), fj, foundG);
@@ -553,11 +561,15 @@ export function buildRun(run, fr, world) {
   L.alertRing = noRing();
   // at the playhead (time t, tick i): which pins are past, and the ring. The span of an enter with no exit goes to the run's end, wherever a live run has got to; the
   // exit itself is outside (the trunk has left), the enter inside
+  // the belief-to-truth lines as drawn: per group (the run's own, the analysis'), each line's time and whether it is at full strength or dimmed
+  L.lines = () => Object.fromEntries([['events', pinDraws], ['found', foundDraws]].map(([k, ds]) => [k, ds.filter((d) => d.per === 2).flatMap((d) => d.ts.map((t, j) => ({
+    t, full: j * 2 < d.now.geometry.drawRange.count && d.now.material.opacity === 1, dimmed: j * 2 >= d.later.geometry.drawRange.start
+      && j * 2 < d.later.geometry.drawRange.start + d.later.geometry.drawRange.count && d.later.material.opacity < 1 })))]));
   const setPins = (i, t) => {
-    for (const { items, ts, now, later } of [...pinDraws, ...foundDraws]) {
+    for (const { items, ts, per, now, later } of [...pinDraws, ...foundDraws]) {
       let n = 0;
       while (n < ts.length && ts[n] <= t) n++;
-      now.geometry.setDrawRange(0, n); later.geometry.setDrawRange(n, ts.length - n);
+      now.geometry.setDrawRange(0, n * per); later.geometry.setDrawRange(n * per, (ts.length - n) * per);
       items.forEach((x, k) => { x.entry.past = k < n; });
     }
     if (!ringObj) return;

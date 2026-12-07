@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as tmp:
              started_at_ns=1_300_000_000 * 10**9)
     # a record from before the contact and alert events (2026-12-02): its evaluated event has only the text (STABILIZE-D, D4: the page said nothing of its touches)
     OLD_WHY = "contact at 2.000 s: head into door, 1.0 mm deep (the simulator, in 4 samples of 50 ms)"
+    # a contact recorded with neither its point nor the trunk's truth position (a body server without either): placed at the truth track at its time
+    make_run(data, "duck/empty-floor/bare1", records(contact(2.0, "enter", "foot_l", "box"), contact(2.3, "exit", "foot_l", "box")),
+             started_at_ns=1_450_000_000 * 10**9)
     make_run(data, "duck/empty-floor/old1", records((3.9, "event", {"kind": "evaluated", "text": f"judged {OLD_WHY}", "notable": True, "t_src": None,
                                                                     "raw": {"why": OLD_WHY}})), started_at_ns=1_200_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
@@ -220,6 +223,14 @@ with tempfile.TemporaryDirectory() as tmp:
         at(page, 2.2)
         by = {round(q["t"], 3): q.get("past") for q in probe(page, f"{HOOK}.anomalies()")["pins"]}
         check("... nor an anomaly's", by[2.2] is True and by[3.0] is False, by)
+        # the line from the jump's believed place to its true one dims with its pins (stage 2's open item); read from the drawn objects: the line is
+        # about 30 px long under its two pins and beside the path, so no pixel of it stands alone
+        at(page, 2.0)
+        before = (probe(page, f"{HOOK}.lines()") or {}).get("events")
+        at(page, 2.3)
+        after = (probe(page, f"{HOOK}.lines()") or {}).get("events")
+        check("must fail: the line from an anomaly's belief to its truth is drawn dimmed until the playhead reaches it, at full strength after, as its pins",
+              before == [{"t": 2.2, "full": False, "dimmed": True}] and after == [{"t": 2.2, "full": True, "dimmed": False}], (before, after))
 
         # the dimming is drawn, not only said: the marker's centre is further from the floor's colour when past
         LOOK = """([x, y]) => { const bg = window.miniview.internals.adapter.pixelAt(x + 40, y), d = [];
@@ -311,6 +322,12 @@ with tempfile.TemporaryDirectory() as tmp:
               and any("foot_r on box, from 1.30 s to 1.50 s" in x for x in lb) and len(lb) == 2 and not both.logs, (lb, both.logs))
 
         # ---- a run evaluated by the MuJoCo checker: its listed contacts --------------------------------------------------------------------
+        bare = open_page(b, "bare1")
+        at(bare, 3.0)
+        cb = cts(bare)
+        check("must fail: a contact with neither a point nor a truth position gets its cross at the truth track at its time, said to come from it",
+              len(cb) == 1 and close(cb[0]["at"], [1.0, 0.0]) and cb[0]["from"] == "track" and not bare.logs, (cb, bare.logs))
+
         mj = open_page(b, "mjc1")
         at(mj, 3.0)
         lm, cm = lanes(mj), cts(mj)
