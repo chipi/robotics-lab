@@ -389,4 +389,5 @@ repeat (`baseline-floor-loaded/rep1`, before A1):
   the 0.461 m gap, and the margin cost sent the plan round. They were placed there when first seen
   (t 71.3 and 73.5), not moved later: the position estimate was 8.4 and 8.8 cm off the truth then,
   about 2 cm at t 54. With A1 the localisation error still grows enough in 20 s to narrow the gap;
-  whether every run drifts that much is not measured yet.
+  every gating run drifts that much (`scripts/stabilize/drift.py`, floor-a1: the largest error per run
+  5.5 to 17.1 cm, median 8.9; s305 10.4), so s305 failed because the drift met its gap.
