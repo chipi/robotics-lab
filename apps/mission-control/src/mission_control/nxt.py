@@ -225,7 +225,7 @@ class NxtWatcher:
         if name in self._last and now - self._last[name] < self.GAP_S[name]:
             return []
         self._last[name] = now
-        return [{"anomaly": name, "severity": severity, "source": "robot", "module": module, "t": now, "summary": summary, "values": values}]
+        return [{"anomaly": name, "severity": severity, "source": "robot", "module": module, "summary": summary, "values": values}]
 
     def update(self, status: dict | None, online: bool, now: float) -> list:
         out = []

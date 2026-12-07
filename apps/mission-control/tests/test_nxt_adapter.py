@@ -175,7 +175,7 @@ w2.update(ok, True, 1.0)
 check("going offline after being online raises link_lost, major, once", names(w2.update(None, False, 2.0)) == [("link_lost", "major")] and w2.update(None, False, 3.0) == [])
 w2.update(ok, True, 4.0)
 check("a link lost again after the cooldown raises it again", names(w2.update(None, False, 40.0)) == [("link_lost", "major")])
-check("every alarm has the record's fields: source, module, summary, t", all({"anomaly", "severity", "source", "module", "summary", "t", "values"} <= set(a) for a in again), again)
+check("every alarm has the record's fields: source, module, summary; no `t`, the run's clock, for an alarm of no run (CONTRACT)", all({"anomaly", "severity", "source", "module", "summary", "values"} <= set(a) and "t" not in a for a in again), again)
 
 try:
     check("the NXT is online through nxt-web, free", wait(lambda: robot()["online"]) and robot()["lock"]["holder"] is None, robot())

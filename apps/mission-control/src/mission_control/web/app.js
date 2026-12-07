@@ -401,7 +401,7 @@ function robotCard(r) {
       h("span", {}, "lock ", h("b", { class: "lock" }, lockText(r))),
       drivenEl(r),
       h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
-      h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? st.battery_pct + "%" : "-")),
+      h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? Math.round(st.battery_pct) + "%" : "-")),
       h("span", {}, "pose ", h("b", { class: "mono " + dim }, p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}` : "-")),
       h("span", {}, "site ", h("b", {}, r.site || "none")),
       r.goal_run ? h("span", {}, "run ", h("b", {}, "#" + r.goal_run)) : null,
@@ -465,7 +465,9 @@ function applyTab(tab) {
 
 function paintPicker() {
   const sel = $("rp-picker"), sig = S.robots.map((x) => x.id + "\n" + x.label).join("\n");
-  if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; setKids(sel, S.robots.map((x) => h("option", { value: x.id }, `${x.label} (${x.id})`))); }
+  // the label alone when no two robots share it (the id is in the page's title and the STOP button): "Microduck (duck-1)" did not fit a phone's bar
+  const alone = new Set(S.robots.map((x) => x.label)).size === S.robots.length;
+  if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; setKids(sel, S.robots.map((x) => h("option", { value: x.id }, alone ? x.label : `${x.label} (${x.id})`))); }
   sel.value = routeId();
 }
 
@@ -478,7 +480,7 @@ function paintFacts(r) {
   $("rp-facts").classList.toggle("ui-stale", fr !== "fresh");
   syncKids($("rp-facts"),
     h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
-    h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? st.battery_pct + "%" : "-")),
+    h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? Math.round(st.battery_pct) + "%" : "-")),
     ...Object.entries(st.sensors || {}).map(([k, v]) => h("span", { "data-sensor": k }, k + " ", h("b", { class: dim }, sensorText(v)))),
     h("span", {}, "held by ", h("b", { id: "rp-holder" }, held === "free" ? "nobody" : held)),
     drivenEl(r),
@@ -1344,10 +1346,10 @@ const ALARM_KEEP = 200;
 S.alarms = [];      // oldest first: {robot, goal_run, watch, at (wall s), a (RFC-0019's record)}
 S.alarmSel = null;
 
-const alarmKey = (x) => [x.robot, x.goal_run, x.a.n, x.a.t, x.a.anomaly, x.a.severity].join("|");
+const alarmKey = (x) => [x.robot, x.goal_run, x.a.n, x.a.t ?? x.at, x.a.anomaly, x.a.severity].join("|");      // an alarm of no run has no a.t: its event's time
 
 // What the server kept of the last minute (the robot's `alarms`: the worst overall and the worst per joint) joins the feed once: the window
-// is the server's, and an alarm the feed already has, or brings later, is not counted twice (the same robot, run, number and record, not the same time).
+// is the server's, and an alarm the feed already has, or brings later, is not counted twice (the same robot, run, number and record, not the same time; an alarm of no run has no record time, so its event's).
 function seedAlarms(r) {
   const al = r.alarms;
   if (!al) return;
@@ -1420,7 +1422,7 @@ function renderAlarmInspector() {
     h("dl", {},
       row("robot", x.robot), row("goal run", x.goal_run != null ? "#" + x.goal_run : null),
       row("since", `${new Date(x.at * 1000).toLocaleTimeString()}${a.t != null ? `, ${a.t} s into the run` : ""}${a.duration_s ? `, for ${a.duration_s} s` : ""}`),
-      row("from", `${a.source || "robot"}: ${a.module || "?"} (${a.detector || "?"})`),
+      row("from", `${a.source || "robot"}: ${a.module || "?"}${a.detector ? ` (${a.detector})` : ""}`),
       row("margin", a.margin != null ? `${a.margin}${unit ? " " + unit : ""} past its limit` : null),
       row("where (belief)", where.belief ? where.belief.join(", ") + " m, " + (where.frame || "map") : null),
       row("where (truth)", a.truth ? a.truth.slice(0, 2).map((v) => Number(v).toFixed(2)).join(", ") + " m, the simulator's" : null),

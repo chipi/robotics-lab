@@ -68,6 +68,8 @@ v = mc_b.get_robot("fake-1")
 check("a fake robot at 15 %: the view says low, and one low_battery alarm (major, source robot) was raised",
       v["battery"] == {"pct": 15.0, "low": True, "low_pct": 20, "clear_pct": 25} and len(lows()) == 1 and lows()[0]["severity"] == "major" and lows()[0]["source"] == "robot", (v["battery"], lows()))
 check("the page's alarm view carries it", v["alarms"]["worst"] is not None and v["alarms"]["worst"]["anomaly"]["anomaly"] == "low_battery", v["alarms"])
+check("it belongs to no run, so its record has no `t` (the run's clock, CONTRACT); the event's own `t` is its time",
+      "t" not in lows()[0], lows()[0])
 n = len(lows())
 run_for(mc_b, clock_b, 5.0)
 check("held low, it is not raised on every poll (a 30 s gap)", len(lows()) == n, (n, len(lows())))

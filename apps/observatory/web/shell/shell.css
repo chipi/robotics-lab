@@ -33,7 +33,8 @@ svg.i { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-widt
 .pick-btn:disabled { opacity: .45; }
 .pick-btn:disabled:hover { border-color: var(--control-border); }
 .pick-btn .ui-badge { padding: 0 var(--sp-2); }
-.sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+.sep { width: 1px; height: 18px; background: var(--line); }
+.top .ui-brand { gap: var(--sp-1); }      /* with the sep's margin gone: 8 px back of the ~11 the name "Observatory" costs over "miniview", for the run info's 16 px reserve */
 .seg { display: inline-flex; height: var(--ctl-h); border: 1px solid var(--control-border); border-radius: var(--radius-2); overflow: hidden; background: var(--surface-field); }
 .seg button { padding: 0 var(--sp-2); display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-2); border-right: 1px solid var(--line); white-space: nowrap; }
 .seg button:last-child { border-right: 0; }

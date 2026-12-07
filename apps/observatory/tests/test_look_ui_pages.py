@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
               visible: cs.display !== 'none' && cs.visibility !== 'hidden' && stop.getBoundingClientRect().width > 0 && !stop.hidden && !stop.disabled,
               apps: Object.entries(m.APPS).map(([k, v]) => k + ':' + v.name + ':' + v.href)};
     })""")
-    check("mountTopBar fills the brand slot with the app's name and address", res["brand"] == "miniview" and res["href"] == "/", [res["brand"], res["href"]])
+    check("mountTopBar fills the brand slot with the app's name and address", res["brand"] == "Observatory" and res["href"] == "/", [res["brand"], res["href"]])
     check("... and the nav slot, the current page marked", res["nav"] == ["Runs:page", "Robots:"], res["nav"])
     check("... and leaves the [data-stop] node as it was: the same node, same markup, same place, not hidden",
           res["same"] and res["html"] == before[0] and res["index"] == before[1] and res["visible"], [res["same"], res["index"], before[1], res["visible"]])
@@ -213,7 +213,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
       history.replaceState(null, '', '/web/three/'); return out; })""")
     check("the brand link resolves in both deployments: Mission Control is '/' on its own port and '/control/' behind the Observatory; the Observatory is '/'",
           hrefs == ["/", "/control/", "/control/", "/", "/"], hrefs)
-    check("APPS is the contract's", res["apps"] == ["control:Mission Control:/control/", "observatory:miniview:/"], res["apps"])
+    check("APPS is the contract's", res["apps"] == ["control:Mission Control:/control/", "observatory:Observatory:/"], res["apps"])
     guard = page.evaluate("""import('/lib/brand.js').then((m) => {
       const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
       const run = (el, o) => { try { m.mountTopBar(el, o); return 'no error'; } catch (e) { return e.message; } };

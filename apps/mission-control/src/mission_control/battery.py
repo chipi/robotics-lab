@@ -24,7 +24,7 @@ class BatteryRule:
         values = {"battery_pct": pct}
         if "battery_mv" in status:
             values["battery_mv"] = status["battery_mv"]
-        return [{"anomaly": "low_battery", "severity": "major", "source": "robot", "module": self.module, "t": now,
+        return [{"anomaly": "low_battery", "severity": "major", "source": "robot", "module": self.module,
                  "summary": f"the battery is at {pct} %{self.hint}", "values": values}]
 
     def view(self, status: dict | None) -> dict | None:

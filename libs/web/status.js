@@ -2,12 +2,13 @@
 // a word, and the three colours tokens.css defines (--status-<name>, -soft, -on). ui.css draws the badge from [data-status].
 //
 // Glyphs (aria-hidden next to the word; every shape differs, so a colour-blind reader and a grey screenshot still tell them apart):
-//   ok      check mark       info    letter i       warn    triangle     alert   diamond      error   cross
+//   ok      check mark       info    circled i       warn    triangle     alert   diamond      error   cross
 //   unknown question mark    stale   quarter clock  neutral dash         live    filled dot (ui.css pulses it; it stops under reduced motion)
 //   offline circle with a slash (grey: it does not answer at all, which is not stale, a value that is old)
 export const STATUS = ['ok', 'info', 'warn', 'alert', 'error', 'unknown', 'stale', 'neutral', 'live', 'offline'];
 
-const GLYPH = { ok: '✓', info: 'ℹ', warn: '▲', alert: '◆', error: '✕', unknown: '?', stale: '◔', neutral: '–', live: '●', offline: '⊘' };
+// Never U+2139 (ℹ): Chromium draws it as a colour emoji; every glyph here is outside Extended_Pictographic.
+const GLYPH = { ok: '✓', info: 'ⓘ', warn: '▲', alert: '◆', error: '✕', unknown: '?', stale: '◔', neutral: '–', live: '●', offline: '⊘' };
 const LABEL = { ok: 'ok', info: 'info', warn: 'warning', alert: 'alert', error: 'error', unknown: 'unknown', stale: 'stale', neutral: 'neutral', live: 'live', offline: 'offline' };
 
 const table = (o) => {

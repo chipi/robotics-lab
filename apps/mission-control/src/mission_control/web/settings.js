@@ -439,8 +439,9 @@ function stRender() {
   stVersions();
   const keep = (id, d) => { const c = Number($(id).value); return nums.includes(c) ? c : d; };
   const a = keep("st-diff-a", nums[Math.max(0, nums.length - 2)]), b = keep("st-diff-b", nums[nums.length - 1]);
-  for (const [id, cur] of [["st-diff-a", a], ["st-diff-b", b]]) setKids($(id), nums.map((n) => h("option", { value: n, selected: n === cur }, `version ${n}`)));
+  for (const [id, cur] of [["st-diff-a", a], ["st-diff-b", b]]) setKids($(id), nums.length ? nums.map((n) => h("option", { value: n, selected: n === cur }, `version ${n}`)) : h("option", { value: "" }, "no versions"));
   $("st-diff-a").disabled = $("st-diff-b").disabled = nums.length < 2;
+  if (nums.length < 2) setKids($("st-diff-out"), h("div", { class: "dim" }, "Compare needs two versions: save a change to have a second one."));
   paintModules(S.robots.find((x) => x.id === ST.robot));
   paintCalibration(S.robots.find((x) => x.id === ST.robot));
 }

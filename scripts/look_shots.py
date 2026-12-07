@@ -18,11 +18,13 @@ import html
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -43,12 +45,22 @@ VIEWS = [
     ("observatory", "explore", (1440, 390)),
     ("control", "overview", (1440, 390)), ("control", "robot", (1440, 390)), ("control", "body", (1440, 390)),
     ("control", "drawer", (390,)),
+    ("control", "real", (1440, 390)), ("control", "realpage", (1440, 390)), ("control", "objects", (1440, 390)), ("control", "objectgoal", (1440, 390)),
+    ("control", "cancelling-staged", (1440, 390)), ("control", "stopfail-staged", (1440, 390)), ("control", "alarm", (1440, 390)),
 ]
 NOT_COVERED = [
     "observatory-3d: the camera is the page's own default orbit (the page has no camera setter); it is the same every run, not a pose of ours",
     "control-drawer at 1440: asked for on the phone only",
-    "a live (still recording) run, a real robot, the semantic-object layer and the video export: no fixture draws them here",
+    "a live (still recording) run, the semantic-object layer and the video export: no fixture draws them here",
+    "control-real, control-realpage: a robot file whose profile variant is real behind the fake adapter (allow_real_runs false), not a real robot; the badge and the armed "
+    "second press are the page's own, no second press is made",
+    "control-cancelling-staged: STAGED. The fake ends a run at once, so the page's GETs of the newest run are rewritten to running with cancel_requested_at set; the server's run is cancelled",
+    "control-stopfail-staged: STAGED. The STOP is answered with a 502 by the browser's route and never reaches the server; the banner is the page's own",
+    "control-alarm: not staged, but not a robot fault either: the fake's battery is run down under the server's low_battery rule, so the alarm is the real rule's",
+    "control-objects, control-objectgoal: the objects are merged into the site by the sites store as a run's survey would (no survey is run); the name is typed in the page",
 ]
+STAGED_VIEWS = ("real", "realpage", "objects", "objectgoal", "cancelling-staged", "stopfail-staged", "alarm")
+SHOTS_SITE = "Shots flat"                        # the site the staged views pick; take_all makes it when it takes the views (the guides make their own)
 
 
 # ---- the fixture run ------------------------------------------------------------------------------------------------------------------
@@ -164,6 +176,118 @@ def take_observatory(page, view, base, mc_base, desc):
             page.wait_for_function("(() => { const s = window.miniview.exploreState(); return !!s && s.shown !== false; })()", timeout=30000)
 
 
+# ---- Mission Control's staged states: one helper each, used by the views and by the guide's later steps --------------------------------------
+# What the fake cannot do on its own (a run that is mid-cancel, a STOP the network drops) is staged in the browser's own route, as the page tests do;
+# the rest goes through Mission Control's own API or sites store. STAGE holds the live MissionControl, filled by take_all.
+
+STAGE: dict = {}
+RUN_URL = re.compile(r".*/goal-runs(\?robot=[\w-]+|/\d+)$")
+OBJECTS = [{"id": "n1", "kind": "mug", "x": 1.5, "y": 0.6, "confidence": 0.9, "n": 3, "confirmed": True},
+           {"id": "n2", "kind": "chair", "x": 2.5, "y": -0.8, "confidence": 0.7, "n": 2}]
+OBJECT_NAME = "blue mug"
+STAGED_JSON = lambda status, msg: {"status": status, "content_type": "application/json", "body": json.dumps({"ok": False, "error": {"code": "x", "message": msg}})}  # noqa: E731
+
+
+def mc_call(mc_base, method, path, body=None):
+    req = urllib.request.Request(f"{mc_base}/api/v1{path}", data=None if body is None else json.dumps(body).encode(), method=method, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read())
+
+
+def mc_ready(page):
+    page.wait_for_function("window.__mc && window.__mc.ready", timeout=30000)
+
+
+def pick_robot(page, rid):
+    page.click(f"#robot-{rid}")
+    page.wait_for_function(f"window.__mc.S.robot === '{rid}'", timeout=10000)
+
+
+def stage_real(page, armed):
+    """The real-variant robot (a fake adapter behind a robot file whose profile variant is real): its REAL badge on its card, and with `armed` the
+    unrehearsed Run now pressed once, which arms it (the second press is never made: allow_real_runs is false here and nothing moves)."""
+    pick_robot(page, "duck-real")
+    page.wait_for_selector("#robot-duck-real .real-badge", timeout=10000)
+    if not armed:
+        return
+    page.select_option("#g-kind", "point")      # the guide arrives here from a go-to-object goal
+    page.wait_for_selector("#g-x", timeout=5000)
+    page.fill("#g-x", "1.0")           # typed, not a tap on the map: on a phone the map is far from the form
+    page.fill("#g-y", "0.5")
+    page.uncheck("#g-simfirst")
+    page.click("#g-run")
+    page.wait_for_selector("#g-run[data-armed]", timeout=5000)
+
+
+def stage_objects(page, goal):
+    """Objects at the selected site (merged by the sites store, as a run's survey would), one named by the operator in the Objects list; with `goal`,
+    that name put in a go-to-object goal by the row's own Use in a goal."""
+    site = page.evaluate("window.__mc.S.site")
+    assert site, "stage_objects: no site selected"
+    if not page.evaluate("window.__mc.S.objects.length"):
+        STAGE["mc"].sites.merge_run_objects(site, OBJECTS, "duck-1", {})
+        page.evaluate("window.__mc.loadSite()")
+    page.wait_for_function("document.querySelectorAll('#object-list [data-object]').length === 2", timeout=10000)
+    row = page.locator("#object-list [data-object]:has-text('mug')")
+    if not row.locator(".olabel").count():
+        row.locator("input").fill(OBJECT_NAME)
+        row.locator("[data-action=name]").click()
+        row.locator(".olabel").wait_for()
+    if goal:
+        row.locator("[data-action=use]").click()
+        page.wait_for_function(f"document.getElementById('g-kind').value === 'go_to_object' && document.getElementById('g-obj').value === '{OBJECT_NAME}'", timeout=5000)
+
+
+def pick_site(page, name):
+    value = page.evaluate("(n) => [...document.querySelectorAll('#site-sel option')].find((o) => o.textContent.includes(n))?.value", name)
+    page.select_option("#site-sel", value)
+    page.wait_for_function("window.__mc.S.site !== null", timeout=10000)
+    page.evaluate("window.__mc.loadSite()")
+
+
+def stage_cancelling(page, mc_base):
+    """The newest run shown as cancelling: the fake ends a run at once, so the page's own GETs are rewritten to a run still running whose cancel the
+    navigator took (cancel_requested_at set), as test_page_gaps.py does. The server's run is what it is; only the picture is staged."""
+    if not mc_call(mc_base, "GET", "/goal-runs?robot=duck-1")["runs"]:
+        mc_call(mc_base, "POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 0.3, "y": 0.1}, "must_not": [], "expect": "reach", "sim_first": True}, "robots": ["duck-1"]})
+        page.wait_for_timeout(100)
+
+    def route(r):
+        resp = r.fetch()
+        j = resp.json()
+        runs = j["runs"] if "runs" in j else [j["run"]]
+        newest = max(x["id"] for x in runs)
+        for x in runs:
+            if x["id"] == newest:
+                x["state"], x["cancel_requested_at"] = "running", 1234.5
+        r.fulfill(response=resp, json=j)
+    page.route(RUN_URL, route)
+    pick_robot(page, "duck-1")
+    page.wait_for_selector("#run-list .run", timeout=10000)
+    page.locator("#run-list .run").first.click()
+    page.wait_for_function("document.getElementById('run-state')?.textContent === 'cancelling'", timeout=10000)
+
+
+def stage_stop_failed(page):
+    """The STOP NOT SENT banner: a STOP the network drops (an intercepted 502); the robot's real STOP is not touched, nothing is sent to it."""
+    pick_robot(page, "duck-1")
+    page.route("**/api/v1/robots/duck-1/stop", lambda r: r.fulfill(**STAGED_JSON(502, "the robot's gate did not answer")))
+    page.click("#stop-robot")
+    page.wait_for_function("!document.getElementById('stop-fail').hidden", timeout=10000)
+    page.unroute("**/api/v1/robots/duck-1/stop")
+
+
+def stage_alarm(page):
+    """An alarm in the alarm list, raised by the fake itself: a battery run down (the fake loses charge with the distance it has moved) under the
+    server's own low_battery rule, so the alarm is the real one, not an emitted event."""
+    pick_robot(page, "duck-1")
+    STAGE["mc"].robots["duck-1"].adapter.robot._moved_m = 170          # 100 - 0.5 * 170 = 15 %, under the rule's 20
+    page.wait_for_function("window.__mc.S.alarms.length > 0", timeout=20000)
+    page.click("#alarm")
+    page.wait_for_selector("#alarm-list button", timeout=5000)
+    page.locator("#alarms").scroll_into_view_if_needed()
+
+
 def take_control(page, view, base, mc_base, desc):
     n_visuals = desc["n_visuals"] if desc else 0
     wait_ready = lambda: page.wait_for_function("window.__mc && window.__mc.ready", timeout=30000)  # noqa: E731
@@ -188,6 +312,26 @@ def take_control(page, view, base, mc_base, desc):
         page.click("#st-history-open")
         page.locator("#st-history").wait_for()
         page.wait_for_selector("#drawer-root .scrim:not([hidden])", timeout=10000)
+    elif view in STAGED_VIEWS:
+        page.goto(f"{base}/control/#robot/duck-real" if view == "realpage" else f"{base}/control/")
+        wait_ready()
+        page.wait_for_function("document.querySelector('#robot-fake-1')?.getAttribute('data-online') === 'true'", timeout=15000)
+        if view == "realpage":
+            page.wait_for_function("!document.getElementById('robot-page').hidden && !!document.querySelector('#rp-title .real-badge')", timeout=15000)
+        elif view == "real":
+            stage_real(page, armed=True)
+            page.locator("#g-run").scroll_into_view_if_needed()
+        elif view in ("objects", "objectgoal"):
+            pick_robot(page, "duck-1")
+            pick_site(page, SHOTS_SITE)
+            stage_objects(page, goal=view == "objectgoal")
+            page.locator("#object-list" if view == "objects" else "#g-run").scroll_into_view_if_needed()
+        elif view == "cancelling-staged":
+            stage_cancelling(page, mc_base)
+        elif view == "stopfail-staged":
+            stage_stop_failed(page)
+        elif view == "alarm":
+            stage_alarm(page)
 
 
 def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, errors: list) -> str:
@@ -199,7 +343,7 @@ def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, erro
     page.set_default_timeout(15000)
     page.on("pageerror", lambda e: errors.append(f"{name}: pageerror: {e}"))
     page.on("console", lambda m: errors.append(f"{name}: console: {m.text[:160]}") if m.type == "error" and "Failed to load resource" not in m.text else None)
-    page.on("response", lambda r: errors.append(f"{name}: http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url else None)
+    page.on("response", lambda r: errors.append(f"{name}: http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url and not (r.status == 502 and r.url.endswith("/stop")) else None)
     try:
         (take_observatory if app == "observatory" else take_control)(page, view, base, mc_base, desc)
         page.add_style_tag(content=FREEZE)
@@ -226,12 +370,14 @@ def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, erro
 
 GUIDE_SHOTS = {
     "mission-control": ["01-robot-list", "02-robot-readiness", "03-robot-body", "04-robot-modules", "05-robot-settings", "06-site-and-area", "07-goal-form",
-                        "08-run-under-way", "09-run-reached", "10-stop"],
+                        "08-run-under-way", "09-run-reached", "10-stop", "11-objects-named", "12-goal-to-object", "13-run-cancelling-staged", "14-stop-not-sent-staged",
+                        "15-real-robot", "16-real-second-press", "17-alarm"],
     "observatory": ["01-runs", "02-run-3d", "03-belief-truth", "04-timeline-scrub", "05-map-frame", "06-alarms-decisions", "07-eye", "08-signals", "09-watch",
                     "10-explore", "11-shared-address"],
 }
 GUIDE_LIMITS = [
     "mission-control 08-10: the fake robot writes no Observatory run (its run_key is None), so the run's Watch link is shown disabled; the link itself is not shown live",
+    "mission-control 13 and 14 are STAGED (the fake ends a run at once; the STOP is a 502 from the browser's route that never reaches the server); 15-16 are a robot file whose variant is real behind the fake adapter, no second press is made; 17 is the real low_battery rule on a run-down fake",
     "observatory: a live (still recording) run, a real robot's run, Export video (needs the render service) and comparing runs are not shown",
 ]
 
@@ -300,6 +446,24 @@ def guide_control(page, snap, mc_base, desc):
     page.wait_for_function("/cancelled|stopped|interrupted/.test(document.querySelector('#run-state')?.textContent || '')", timeout=15000)
     snap("10-stop")
 
+    # what came after the ten: the staged states have their own helpers (see STAGE above); a name ending -staged is a picture of a state the fake cannot reach by itself
+    stage_objects(page, goal=False)
+    snap("11-objects-named", before=lambda: page.locator("#object-list").scroll_into_view_if_needed())
+    stage_objects(page, goal=True)
+    snap("12-goal-to-object", before=lambda: page.locator("#g-run").scroll_into_view_if_needed())
+    stage_cancelling(page, mc_base)
+    snap("13-run-cancelling-staged", before=lambda: page.locator("#run-detail").scroll_into_view_if_needed())
+    page.unroute(RUN_URL)
+    stage_stop_failed(page)
+    snap("14-stop-not-sent-staged")
+    page.click("#stop-fail-x")
+    stage_real(page, armed=False)
+    snap("15-real-robot", before=lambda: page.locator("#robot-duck-real").scroll_into_view_if_needed())
+    stage_real(page, armed=True)
+    snap("16-real-second-press", quick=True, before=lambda: page.locator("#g-run").scroll_into_view_if_needed())
+    stage_alarm(page)
+    snap("17-alarm")
+
 
 def guide_observatory(page, snap, base, desc):
     # the page keeps its view, tab and frame across a change of the URL's hash, so each step starts from a blank document, as a reader opening the link would
@@ -355,7 +519,7 @@ def take_guides(browser, which, base, mc_base, desc, out: Path, only: str | None
         page.set_default_timeout(15000)
         page.on("pageerror", lambda e, a=app: errors.append(f"guide {a}: pageerror: {e}"))
         page.on("console", lambda m, a=app: errors.append(f"guide {a}: console: {m.text[:160]}") if m.type == "error" and "Failed to load resource" not in m.text else None)
-        page.on("response", lambda r, a=app: errors.append(f"guide {a}: http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url else None)
+        page.on("response", lambda r, a=app: errors.append(f"guide {a}: http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url and not (r.status == 502 and r.url.endswith("/stop")) else None)
 
         def snap(name, before=None, quick=False, a=app, folder=folder):
             if only and not any(o in f"{a}-{name}" for o in only.split(",")):
@@ -414,8 +578,13 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
 
     desc = None
     skipped, errors, taken = [], [], []
-    os.environ[installation.ENV] = str(installation_file(tmp / "installation.json", {"duck": {"variant": "sim"}}, state=str(tmp / "inst-state")))
-    mc = MissionControl([RobotConfig({"id": "duck-1", "robot": "duck", "variant": "sim", "adapter": {"type": "fake"}}), RobotConfig(FAKE_FILE)], state_dir=tmp / "state")
+    # a robot's variant is read from the installation as its RobotConfig is built (as tests/test_mcp.py builds duck-real): the real one first, then sim
+    inst = tmp / "installation.json"
+    os.environ[installation.ENV] = str(installation_file(inst, {"duck": {"variant": "real"}}, state=str(tmp / "inst-state")))
+    duck_real = RobotConfig({"id": "duck-real", "label": "Real duck", "robot": "duck", "variant": "real", "adapter": {"type": "fake"}})
+    installation_file(inst, {"duck": {"variant": "sim"}}, state=str(tmp / "inst-state"))
+    mc = MissionControl([RobotConfig({"id": "duck-1", "robot": "duck", "variant": "sim", "adapter": {"type": "fake"}}), RobotConfig(FAKE_FILE), duck_real], state_dir=tmp / "state")
+    STAGE["mc"] = mc
     control = obs = None
     try:
         control = serve(mc, "127.0.0.1", 0)
@@ -425,6 +594,8 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
         obs = make_server(Catalog(data, index=tmp / "catalog.sqlite"), "127.0.0.1", 0, follow=False)
         threading.Thread(target=obs.serve_forever, daemon=True).start()
         base, mc_base = f"http://127.0.0.1:{obs.server_address[1]}", os.environ["OBSERVATORY_CONTROL"]
+        if guides is None:
+            mc_call(mc_base, "POST", "/sites", {"name": SHOTS_SITE, "kind": "apartment"})
         print(f"observatory {base}  mission control {mc_base}  (temp {tmp})")
         if meshes_built:
             d = description.describe_folder(duck, "duck-1")

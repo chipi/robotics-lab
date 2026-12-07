@@ -122,7 +122,7 @@ with sync_playwright() as p:
               and BASE + "/control/api/v1/events" in "".join(u.split("?")[0] for u in requests), [u for u in requests if "control" in u][:6])
         links = page.evaluate("""() => ({brand: document.querySelector('header [data-slot=brand] a.ui-brand')?.getAttribute('href'),
             nav: [...document.querySelectorAll('header [data-slot=nav] a')].map((a) => [a.textContent, a.getAttribute('href')])})""")
-        check("behind the Observatory the brand link goes to /control/ and the nav's Observatory link to /", links["brand"] == "/control/" and ["miniview", "/"] in links["nav"], links)
+        check("behind the Observatory the brand link goes to /control/ and the nav's Observatory link to /", links["brand"] == "/control/" and ["Observatory", "/"] in links["nav"], links)
         check("the tokens of the one library reached the page (a coloured background, not the browser's white)",
               page.evaluate("getComputedStyle(document.body).backgroundColor") != "rgba(0, 0, 0, 0)")
         page.click("#stop-all")
