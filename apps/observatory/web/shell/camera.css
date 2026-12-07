@@ -10,7 +10,7 @@
 
 .view > svg.gizmo { pointer-events: auto; cursor: pointer; }
 
-@media (max-width: 960px) {
+@media (max-width: 1099px) {
   .camctl { max-width: calc(100% - 2 * var(--sp-3)); }
   .camctl .lab { display: none; }
 }
@@ -18,7 +18,7 @@
 /* the toggle is for a phone: on a wide screen the panel is the toolbar, always open */
 .camctl .camtoggle { display: none; }
 .camctl .campanel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-@media (max-width: 960px) {
+@media (max-width: 1099px) {
   .camctl { flex-direction: column; align-items: flex-start; }
   .camctl .camtoggle { display: inline-flex; align-items: center; min-height: var(--tap-min); min-width: var(--tap-min); padding: 0 var(--sp-3);
     background: var(--veil-2); border: 1px solid var(--control-border); border-radius: var(--radius-2); color: var(--text-1); }

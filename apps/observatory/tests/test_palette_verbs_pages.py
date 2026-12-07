@@ -139,6 +139,29 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.wait_for_function(f"Math.abs(window.miniview.state().t - {tight['t']}) < 1e-6")
     check("must fail: it goes there", abs(pg.evaluate("window.miniview.state().t") - tight["t"]) < 1e-6)
 
+    # ---- a time typed into the palette ---------------------------------------------------------------------------------------------------
+    CASES = ["2.5", "2.5s", "2.5 s", "t 2.5", "T=2.5", "0:02.5", "1:02", "ch30", "2.5.1", "1:75", ""]
+    got = pg.evaluate(f"import('/web/shell/verbs.js').then((m) => {json.dumps(CASES)}.map(m.typedTime))")
+    check("must fail: a typed time reads seconds, `s`, `t`, `t=` and minutes:seconds, and nothing else",
+          got == [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 62, None, None, None, None], list(zip(CASES, got)))
+    check("must fail: with nothing typed `Go to a time` is not listed", "time.go" not in listing())
+    at(1.0)
+    open_pal()
+    pg.keyboard.type("2.5")
+    first = pg.evaluate("(() => { const r = document.querySelector('.pal-row'); return r && [r.dataset.verb, r.querySelector('.pal-title').textContent]; })()")
+    check("must fail: typing `2.5` lists `Go to 2.50 s` first", first == ["time.go", "Go to 2.50 s"], first)
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("Math.abs(window.miniview.state().t - 2.5) < 1e-6")
+    check("must fail: Enter goes there", abs(pg.evaluate("window.miniview.state().t") - 2.5) < 1e-6, pg.evaluate("window.miniview.state().t"))
+    t0, t1 = pg.evaluate("window.miniview.state().t_range")
+    open_pal()
+    pg.keyboard.type("99")      # the span read before the palette opened (t0, t1 below)
+    first = pg.evaluate("(() => { const r = document.querySelector('.pal-row'); return r && r.querySelector('.pal-title').textContent; })()")
+    check("must fail: a time outside the run says so, with the run's span", first == f"99.00 s is not in this run ({t0:.2f} to {t1:.2f} s)", (first, t0, t1))
+    pg.keyboard.press("Enter")
+    pg.wait_for_function(f"({MSG} || '').includes('not in this run')")      # at once: the palette had ignored an Enter while the last verb still ran
+    check("... and Enter leaves the playhead where it was, with the message", abs(pg.evaluate("window.miniview.state().t") - 2.5) < 1e-6, pg.evaluate(MSG))
+
     # ---- the inspector ------------------------------------------------------------------------------------------------------------------
     v = listing()
     check("must fail: the inspector's other tabs are listed, not the one shown", "insp.sel" in v and "insp.decided" in v and "insp.moment" not in v, sorted(k for k in v if k.startswith("insp.")))
@@ -148,7 +171,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     pg.wait_for_function(f"({MSG} || '').includes('copied as JSON')")
     clip = json.loads(pg.evaluate("navigator.clipboard.readText()"))
     check("must fail: `Copy this moment as JSON` copies the Moment tab's JSON at the playhead, and shows that tab",
-          abs(clip.get("t") - tight["t"]) < 1e-6 and "belief" in clip and pg.evaluate("window.miniview.state().tab") == "moment", (clip, pg.evaluate("window.miniview.state().tab")))
+          abs(clip.get("t") - pg.evaluate("window.miniview.state().t")) < 1e-6 and "belief" in clip and pg.evaluate("window.miniview.state().tab") == "moment", (clip, pg.evaluate("window.miniview.state().tab")))
     check("with nothing selected, `Clear the selection` is not listed", "sel.clear" not in listing())
     pg.evaluate("window.miniview.select({kind: 'robot', index: 1})")
     check("must fail: with a selection it is, and clears it", "sel.clear" in listing())

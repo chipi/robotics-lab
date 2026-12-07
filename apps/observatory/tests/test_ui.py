@@ -628,8 +628,15 @@ def run_page(b, base, rid, other):
         check(f"{tag}: the playhead's time label stays inside the strip over a 21-point sweep of the run", not bad, bad)
 
     sweep_playhead("1600 px wide")
+    # the desktop layout from 1100 px (the operator's minimum, 2026-12-07): at 961 to 1044 px it scrolled sideways (1045 px wide), its top bar cut
+    page.set_viewport_size({"width": 1100, "height": 900})
+    settle()
+    sw = ev("[document.documentElement.scrollWidth, innerWidth]")
+    side = ev("(() => { const r = (i) => document.getElementById(i).getBoundingClientRect(); return [r('stage').left, r('tl').top, r('stage').bottom]; })()")
+    check("must fail: 1100 px wide is the desktop layout: no horizontal page scroll, the panels beside the viewport",
+          sw[0] <= sw[1] and side[0] > 100, (sw, side))
     # narrow windows: no horizontal page scroll, the viewport first, the timeline right under it
-    for w in (960, 700, 400):
+    for w in (1000, 960, 700, 400):
         page.set_viewport_size({"width": w, "height": 900})
         settle()
         sw = ev("[document.documentElement.scrollWidth, innerWidth]")

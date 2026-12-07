@@ -20,6 +20,14 @@ const OVERLAYS = [
 const CAM_VIEWS = [['iso', 'Iso'], ['top', 'Top'], ['front', 'Front'], ['side', 'Side']];
 const CAM_FOLLOW = [['off', 'Off'], ['position', 'Position'], ['heading', 'Heading'], ['pose', 'Pose']];
 const word = (k) => String(k).replace(/_/g, ' ');
+// a time typed into the palette, in the run's seconds as the page shows them: `44.06`, `44.06 s`, `t 44`, `t=44`, or minutes and seconds `1:02.5`; else null
+export function typedTime(q) {
+  const s = String(q).trim().toLowerCase().replace(/^t\s*=?\s*/, '').replace(/\s*s$/, '');
+  let m = /^(\d+(?:\.\d+)?)$/.exec(s);
+  if (m) return +m[1];
+  m = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(s);
+  return m ? 60 * +m[1] + +m[2] : null;
+}
 const OUTCOME = { pass: 'PASS', fail: 'FAIL', no_verdict: 'NO VERDICT' };
 const TABS = [['moment', 'tabMoment', 'Moment'], ['sel', 'tabSel', 'Selection'], ['explore', 'tabExplore', 'Explore'], ['decided', 'tabDecided', 'Decided']];
 
@@ -27,7 +35,7 @@ export function verbSpecs(app) {
   const out = [];
   const mv = window.miniview, M = app.M, run = M.run && M.runId ? M.run : null;
   // the palette closes before a verb runs, so an error has nowhere to show but the page's own message: console only would be a silent failure
-  const add = (spec, fn) => out.push({ keywords: [], danger: 'none', ...spec, run: async () => { try { await fn(); } catch (e) { app.say(e?.message || String(e), true); } } });
+  const add = (spec, fn) => out.push({ keywords: [], danger: 'none', ...spec, run: async (_ctx, arg) => { try { await fn(arg); } catch (e) { app.say(e?.message || String(e), true); } } });
   const press = (sel) => { const b = document.querySelector(sel); if (!b) throw new Error('That control is not on the page now.'); b.click(); };
 
   const views = app.views();
@@ -56,6 +64,13 @@ export function verbSpecs(app) {
   if (run) {
     add(M.play.on ? { id: 'time.pause', title: 'Pause', section: 'Time', keywords: ['stop playing'], hotkey: 'Space' } : { id: 'time.play', title: 'Play', section: 'Time', keywords: ['start', 'resume'], hotkey: 'Space' }, () => app.play(!M.play.on));
     if (app.canLive()) add({ id: 'time.live', title: 'Return to live', section: 'Time', keywords: ['follow', 'edge', 'now'] }, () => app.goLive());
+    // a time typed into the palette: its own row while what is typed reads as one (libs/web/palette `parse`)
+    add({ id: 'time.go', title: 'Go to a time', section: 'Time', parse: (q) => {
+      const t = typedTime(q);
+      if (t === null) return null;
+      const inside = t >= run.t0 - 1e-9 && t <= run.t1 + 1e-9;
+      return { title: inside ? `Go to ${t.toFixed(2)} s` : `${t.toFixed(2)} s is not in this run (${run.t0.toFixed(2)} to ${run.t1.toFixed(2)} s)`, arg: inside ? t : null };
+    } }, (t) => { if (t == null) throw new Error('That time is not in this run.'); return mv.setTime(t); });
     add({ id: 'time.start', title: 'Seek to the start', section: 'Time', keywords: ['beginning', 'first'], hotkey: 'Home' }, () => mv.setTime(run.t0));
     add({ id: 'time.end', title: 'Seek to the end', section: 'Time', keywords: ['last'], hotkey: 'End' }, () => mv.setTime(run.t1));
     add({ id: 'time.next', title: 'Next event', section: 'Time', keywords: ['jump', 'mark'], hotkey: '.' }, () => mv.jump(1, ''));

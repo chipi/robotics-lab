@@ -76,8 +76,11 @@ said) and 8. **Not done:**
   none left of the stages' own lists. **The 960 px layout, looked at 2026-12-07:** at 960 px
   and below the phone layout puts the transport, the timeline and every lane below an 800 px
   window; at 961 px the desktop layout is 1045 px wide (sideways scroll), its top bar cut, the map
-  about 400 px wide with the legend over it, the lanes clipped at the right. The breakpoints are the
-  operator's to choose; not changed. The operator agreed the order on 2026-12-07:
+  about 400 px wide with the legend over it, the lanes clipped at the right. The operator chose a
+  minimum (2026-12-07): the desktop layout from 1100 px, the narrow one below (`shell.css`,
+  `camera.css`, `shell.js`; `test_ui` checks 1100 px is the desktop layout with no sideways scroll,
+  and 1000 px the narrow one with none: it scrolled 60 px before). The operator agreed the order
+  on 2026-12-07:
   the map, lanes and inspector agreeing (the contact without a point, the stream lanes, the pin's
   click), then the live and epoch tests, then the clearance lane's four, then the tightest point's
   marker; then a command palette.
@@ -117,8 +120,12 @@ said) and 8. **Not done:**
   the tightest point, the inspector's tabs, the moment as JSON, clearing the selection, the scene's
   next newer and older run and the next older failed or no-verdict one, the verdict in each `Open
   run` title, the keyboard shortcuts, the detectors and the video export (`verbs.js`;
-  `test_palette_verbs_pages`, new, in the page suite; two mutants). Not done: a time typed into
-  the palette (the palette passes no text to a verb); one verb per detector.
+  `test_palette_verbs_pages`, new, in the page suite; two mutants). A time typed into the palette
+  (`44.06`, `44.06 s`, `t 44`, `t=44`, `1:02.5`): libs/web/palette's verbs may `parse` the query,
+  a row of its own while it parses; outside the run the row says so. Found on the way: the
+  palette ignored an Enter, with no word, while the last verb still ran (a seek, then the palette
+  again at once); one verb per opening now (`test_look_palette_pages`, `test_palette_verbs_pages`,
+  failing first; Mission Control's page passes; two mutants). Not done: one verb per detector.
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
   patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's

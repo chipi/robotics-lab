@@ -1476,7 +1476,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
   const renderLegend = () => { $('legend').innerHTML = legendHtml(); };
   // where the legend is hidden (narrow windows) the overlays popover carries the colour keys
-  const legendHidden = () => matchMedia('(max-width: 960px)').matches;
+  const legendHidden = () => matchMedia('(max-width: 1099px)').matches;
   // a scale bar the length of 1 m on the screen (a nicer length when zooming makes 1 m too long or too short)
   const SCALE_M = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
   function updateScale() {
@@ -1948,13 +1948,13 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   $('detBtn').onclick = (e) => M.found && popover(e.currentTarget, detRows(), detBind);
   // the button sits in the Found lane's label where the lanes have labels (the bar shares their column and has no room for it), in the bar where they do not
   const placeDet = () => {
-    const d = $('detBtn'), narrow = matchMedia('(max-width: 960px)').matches;
+    const d = $('detBtn'), narrow = matchMedia('(max-width: 1099px)').matches;
     if (popEl && popFrom === d) closePop();
     if (narrow && d.parentElement !== $('kindsBtn').parentElement) $('kindsBtn').before(d);
     else if (!narrow && d.parentElement !== $('flabel')) $('flabel').append(d);
   };
   placeDet();
-  matchMedia('(max-width: 960px)').addEventListener('change', placeDet);
+  matchMedia('(max-width: 1099px)').addEventListener('change', placeDet);
   $('jprev').onclick = () => stepEvent(-1);
   $('jnext').onclick = () => stepEvent(1);
   $('jkind').onclick = (e) => M.run && popover(e.currentTarget, '<h6>Jump to</h6>' + [['', 'any kind', M.run.events.length], ...Object.keys(M.kinds).map((k) => [k, k, M.run.events.filter((x) => x.kind === k).length])].map(([k, name, n]) =>

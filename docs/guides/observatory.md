@@ -169,12 +169,15 @@ fixture and serves it on a free port.
     ![Mission Control at /control/ of the same address](../assets/screenshots/guides/observatory/11-shared-address.png)
 
 13. **The command palette.** Ctrl+K (or the button in the view's header) lists what can be done
-    now, by typing part of its name: the views, camera and time; the next or previous problem,
+    now, by typing part of its name, or a time to go to (`44.06`, `t 44`, `1:02.5`): the views,
+    camera and time; the next or previous problem,
     finding of the analysis or event; *Go to the tightest point*; the inspector's tabs; *Copy this
     moment as JSON* or a link to it; the scene's next newer or older run, and the next older one the
     evaluator failed or gave no verdict; any run, its title ending with the evaluator's verdict
     (type `ch30 fail` for the failed runs of ch30: the letters match in order); the detectors; the
     video export; the keyboard shortcuts.
+14. **Window width.** From 1100 px wide the page has its desktop layout, the panels beside the
+    view; below that its narrow one, the timeline under the view (scroll to it in a short window).
 
 ## 6. Where to go next
 

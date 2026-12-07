@@ -214,6 +214,21 @@ with sync_playwright() as p:
     check("full motion: the animation uses --dur-base", d != "0s", d)
     page.keyboard.press("Escape")
 
+    # a verb that reads what is typed (2026-12-07: a time for the Observatory): `parse(query, ctx)` gives a row of its own, first, while the query parses
+    page.evaluate("""(() => { reg.register({ id: 'time.go', title: 'Go to a time', section: 'Time',
+      parse: (q) => (/^\\d+(\\.\\d+)?$/.test(q.trim()) ? { title: `Go to ${(+q).toFixed(2)} s`, arg: +q } : null), run: (c, arg) => { ran.push(`time.go:${arg}`); } }); })()""")      # a block body: an arrow returning unregister would have Playwright call it
+    page.keyboard.press("Control+k")
+    check("must fail: with nothing typed, a reading verb is not listed (it has nothing to do)", "time.go" not in page.evaluate(OPTIONS), page.evaluate(OPTIONS))
+    page.fill(".pal-input", "44.06")
+    rows = page.evaluate("[...document.querySelectorAll('.pal-row')].map((r) => [r.dataset.verb, r.querySelector('.pal-title').textContent])")
+    check("must fail: what parses gives the verb's row first, titled from what was typed", rows[:1] == [["time.go", "Go to 44.06 s"]], rows)
+    page.keyboard.press("Enter")
+    check("must fail: Enter runs it with the parsed value", page.evaluate("ran").count("time.go:44.06") == 1 and not page.evaluate(OPEN), page.evaluate("ran"))
+    page.keyboard.press("Control+k")
+    page.fill(".pal-input", "theme")
+    check("what does not parse lists no row of it, and the other verbs as before", page.evaluate(OPTIONS) == ["theme.toggle"], page.evaluate(OPTIONS))
+    page.keyboard.press("Escape")
+
     page.evaluate("pal.dispose()")
     page.focus("#opener")
     page.keyboard.press("Control+k")

@@ -42,7 +42,9 @@ export function createPalette({ host = document.body, registry = defaultRegistry
   const store = storage ?? (() => { try { return localStorage; } catch { return null; } })();
   const uid = 'pal' + Math.random().toString(36).slice(2, 7);
   let root = null, input = null, listbox = null, status = null;
-  let shown = [], cursor = 0, opener = null, wires = [], armedId = null, running = false;
+  // one verb runs per opening (an Enter and a click together run it once); a verb still running from the last opening does not block the next
+  // (2026-12-07: a palette opened again while a seek still ran ignored its Enter, with no word)
+  let shown = [], cursor = 0, opener = null, wires = [], armedId = null, opened = 0, ranIn = -1;
 
   const recent = () => { try { const r = JSON.parse(store?.getItem(RECENT_KEY) ?? '[]'); return Array.isArray(r) ? r.filter((x) => typeof x === 'string') : []; } catch { return []; } };
   const remember = (id) => {
@@ -72,7 +74,16 @@ export function createPalette({ host = document.body, registry = defaultRegistry
 
   function ordered(q) {
     const ctx = context();
-    const all = registry.list(ctx);
+    const listed = registry.list(ctx), all = listed.filter((v) => !v.parse);
+    // the verbs that read the query: a row each for what it takes, titled from it, after STOP and before the matches
+    const read = [];
+    if (q.trim()) {
+      for (const v of listed.filter((x) => x.parse)) {
+        let got = null;
+        try { got = v.parse(q, ctx); } catch { got = null; }
+        if (got && typeof got.title === 'string' && got.title) read.push({ ...v, title: got.title, run: (c) => v.run(c, got.arg) });
+      }
+    }
     if (!q.trim()) {
       const r = recent(), rank = (v) => { const i = r.indexOf(v.id); return i < 0 ? r.length : i; };
       const stops = all.filter((v) => v.danger === 'stop'), rest = all.filter((v) => v.danger !== 'stop');
@@ -80,7 +91,8 @@ export function createPalette({ host = document.body, registry = defaultRegistry
     }
     const scored = all.map((v, i) => ({ v, i, s: match(q, v) })).filter((x) => x.s >= 0);
     scored.sort((a, b) => (b.v.danger === 'stop') - (a.v.danger === 'stop') || b.s - a.s || a.i - b.i);
-    return scored.map((x) => x.v);
+    const ms = scored.map((x) => x.v), stops = ms.filter((v) => v.danger === 'stop');
+    return [...stops, ...read, ...ms.filter((v) => v.danger !== 'stop')];
   }
 
   function disarmAll() {
@@ -149,11 +161,11 @@ export function createPalette({ host = document.body, registry = defaultRegistry
   }
 
   async function runVerb(v) {
-    if (running) return;
-    running = true;
+    if (ranIn === opened) return;
+    ranIn = opened;
     close();
     if (v.danger !== 'stop') remember(v.id);
-    try { await v.run(context()); } catch (err) { console.error(`palette verb ${v.id} failed`, err); } finally { running = false; }
+    try { await v.run(context()); } catch (err) { console.error(`palette verb ${v.id} failed`, err); }
   }
 
   function activate() {
@@ -178,6 +190,7 @@ export function createPalette({ host = document.body, registry = defaultRegistry
   }
 
   function open() {
+    opened++;
     if (!root) build();
     if (!root.hidden) return;
     opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
