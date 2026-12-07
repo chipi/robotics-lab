@@ -113,6 +113,29 @@ so in the line's tooltip, and `test_clearance_route.py` asserts it. Those runs a
 footprint radius, if at all, so the line is a distance they never used; hiding it, or labelling it
 in the lane rather than the tooltip, reverses a tested decision.
 
+## The 3D, eye and chase views, 2026-12-07 (the operator: "check also 3d, eye and chase")
+
+`check_d.py --view 3d|chase|eye`: the page opened in that view, the same checks (the objects are
+the scene's; the view changes the camera), every tenth tick of the 16 runs, and the tick without
+truth (`ab-a1/rep3/cur/ch24-s6`) every second tick. With the fixes above, in all three views D1 to
+D8 hold, and each view's own:
+
+| Statement | Result | Evidence |
+| --- | --- | --- |
+| V3d the solid duck, where drawn, projects inside the window | HOLDS | 16 runs |
+| Vchase the chase camera 0.9 m behind the drawn duck, 0.55 m up, by the truth's heading; the duck on screen | HOLDS | 16 runs, within 3 mm of the camera from either truth row around the tick (the record's truth is one of the two, C1; 0.9 m behind, their headings' difference is millimetres) |
+| Veye the eye camera within 0.15 m of the duck | HOLDS | 16 runs |
+
+**The eye rides on the belief, as designed.** RFC-0013 places it at "the sensor's recorded pose",
+the robot's own. Measured: in the belief's frame the eye camera stays at 75 to 85 mm ahead and 22 mm
+left, wandering a median 11 to 18 mm (the raw frame's time against the tick's); in the truth's
+frame it wanders a median 15 to 38 mm and up to 150 mm, with the localisation error. So the eye
+view draws the known room from where the duck thought its sensor was: a wall can stand a few
+centimetres off where the sensor's returns put it, by the localisation error at that moment.
+
+Mutant: the chase camera 0.8 m behind instead of 0.9 m (`app.js`): Vchase BROKEN, 29 samples,
+"99.9 mm from 0.9 m behind the truth rows".
+
 ## Planted errors: each check can fail
 
 `mutate.py` on `floor-a1/ch30-s302`, which passes every check (exit 0); each mutant exit 1, for
@@ -127,8 +150,8 @@ its own reason:
 
 ## Not covered
 
-- The 3D, eye and chase views; only the top view's objects and the timeline were read. The map
-  frame (where no truth is drawn) was not checked.
+- The map frame (where no truth is drawn) was not checked; the three views were sampled every tenth
+  tick; whether the eye view's returns land where the cliff check put them (RFC-0013 step 4).
 - Whether what is drawn is visible: positions are read from the page's objects (`adapter.body()`,
   `bodies()`, `problems()`), not from pixels, except the bars and the playhead.
 - Live (still recording) runs, the NXT robot, the real duck.

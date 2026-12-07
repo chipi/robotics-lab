@@ -21,6 +21,13 @@ D6  the drawn colours: truth green, belief blue, the see-through duck in the bel
 D7  the drawn boxes are scene.xml's boxes the duck can meet; the truth path's centre is never inside one
 D8  each problems-lane bar starts and ends where the playhead stands at its episode's start and end: an alert's from the record's
     enter and exit, a touch's from truth.jsonl
+With --view 3d, eye or chase the page opens in that view and the same checks run (the objects are the scene's, the camera is the
+view's), with the view's own:
+V3d    the solid duck, where drawn, projects inside the window (the 3D view opens on the whole scene)
+Vchase the chase camera stands 0.9 m behind the drawn duck at 0.55 m, looking at a point 0.35 m ahead of it at 0.08 m, by the
+       truth's heading (truth.jsonl), and the solid duck projects inside the window
+Veye   the eye camera stands within 0.15 m of the duck; its distance to the truth's trunk and to the belief is reported (the page
+       places it from the recorded frame's pose, the belief, when the run has raw frames: RFC-0013)
 Exit 1 on any BROKEN.
 """
 import argparse
@@ -59,9 +66,10 @@ FIT_TOL_M = 0.002
 NEAR_TRUTH_NS = 100_000_000
 EDGE_M = 0.005
 
-JS_READ = """(() => { const a = window.miniview.internals.adapter, s = window.miniview.state();
+JS_READ = """((view) => { const a = window.miniview.internals.adapter, s = window.miniview.state(), b = a.body();
   return {state: {t: s.t, tick_t: s.tick_t, belief: s.belief, belief_map: s.belief_map, truth: s.truth, distance: s.distance},
-          body: a.body(), ghost: a.bodies().ghost, problems: a.problems()}; })()"""
+          body: b, ghost: a.bodies().ghost, problems: a.problems(), pane: a.pane(view),
+          px: b && b.pos ? a.project(b.pos) : null, win: [innerWidth, innerHeight]}; })"""
 
 
 def nav_ticks(run):
@@ -136,6 +144,7 @@ def main():
     ap.add_argument("--every", type=int, default=2, help="every Nth navigator tick")
     ap.add_argument("--only")
     ap.add_argument("--json")
+    ap.add_argument("--view", default="top", choices=["top", "3d", "eye", "chase"])
     a = ap.parse_args()
     from helpers import boot, catalog, serve
     from playwright.sync_api import sync_playwright
@@ -151,6 +160,9 @@ def main():
         ("D6", "truth green, belief blue, see-through duck in the belief colour, legend lists the drawn problem layers"),
         ("D7", "drawn boxes = scene.xml's boxes the duck can meet; the truth centre never inside one"),
         ("D8", "problems-lane bars start and end at the playhead of the episode's own times"),
+        ("V3d", "3d view: the solid duck projects inside the window"),
+        ("Vchase", "chase view: the camera 0.9 m behind the drawn duck at 0.55 m, aimed 0.35 m ahead by the truth's heading; the duck on screen"),
+        ("Veye", "eye view: the camera within 0.15 m of the duck (its distance to the truth and to the belief reported)"),
     )}
     info = []
     runs = [Run(DEFAULT_RAW / r, DEFAULT_RAW, DEFAULT_DATA) for r in SELECTED if not a.only or a.only in r]
@@ -163,7 +175,7 @@ def main():
             browser = launch(p)
             page = browser.new_page(viewport={"width": 1400, "height": 900})
             for run in runs:
-                check_run(run, page, base, boot, res, info, a.every)
+                check_run(run, page, base, boot, res, info, a.every, a.view)
             browser.close()
         httpd.shutdown()
     for line in info:
@@ -178,9 +190,9 @@ def set_time(page, t):
     page.wait_for_function("window.__ready === true", timeout=20000)
 
 
-def check_run(run, page, base, boot, res, info, every):
+def check_run(run, page, base, boot, res, info, every, view="top"):
     key, scene = run.result["run"], run.result["scene"]
-    boot(page, f"{base}/web/three/#scene={scene}&run={key}&view=top", reload=True, timeout=60000)
+    boot(page, f"{base}/web/three/#scene={scene}&run={key}&view={view}", reload=True, timeout=60000)
     page.wait_for_function("window.miniview.state().run !== null", timeout=60000)
     page.evaluate("window.miniview.whenLoaded()")
     ticks, truth = nav_ticks(run), truth_rows(run)
@@ -245,14 +257,18 @@ def check_run(run, page, base, boot, res, info, every):
         if cur is not None:
             spans.append((cur, None))
 
-    ghost_pairs, unpaired, n, no_truth, c1u = [], 0, 0, 0, 0
+    ghost_pairs, unpaired, n, no_truth, c1u, eye_d = [], 0, 0, 0, 0, []
     first = {"ring": False}
     contacts_seen = None
     for j in range(0, len(ticks) - 1, every):
         nt, nxt = ticks[j], ticks[j + 1]
         tp = nt["t"] + 0.25 * (nxt["t"] - nt["t"])
         set_time(page, tp)
-        s = page.evaluate(JS_READ)
+        if view == "eye":
+            # the eye waits for the raw frame at the playhead (the camera stays where it was while it is asked for): a draw after it comes
+            page.wait_for_timeout(300)
+            set_time(page, tp)
+        s = page.evaluate(f"{JS_READ}({json.dumps(view)})")
         st, body, ghost, prob = s["state"], s["body"], s["ghost"], s["problems"]
         if st["belief_map"] is None or math.hypot(st["belief_map"][0] - nt["pose"][0], st["belief_map"][1] - nt["pose"][1]) > POS_TOL_M:
             unpaired += 1
@@ -283,6 +299,28 @@ def check_run(run, page, base, boot, res, info, every):
                           f"the panel's truth {st['truth']} and belief {st['belief'][:2]}")
             continue
         tr = around[k]["pose"]
+        # the view's own
+        pane, px, win = s.get("pane"), s.get("px"), s.get("win")
+        onscreen = bool(px) and 0 <= px[0] <= win[0] and 0 <= px[1] <= win[1]
+        if view == "3d":
+            if not onscreen:
+                res["V3d"].bad(run, f"t {tp:.3f}: the solid duck at {bp} projects to {px}, outside the {win} window")
+        elif view == "chase":
+            # the record's truth is one of the two rows around the tick (C1); 0.9 m behind, their headings' difference moves the camera
+            # by millimetres, so either row's heading is accepted. A placed camera's controls target is not set by place(): not read
+            got_pos = (pane or {}).get("position")
+            wants = [[r["pose"][0] - 0.9 * math.cos(r["pose"][2]), r["pose"][1] - 0.9 * math.sin(r["pose"][2]), 0.55] for r in around]
+            miss = min(math.dist(got_pos, w) for w in wants) if got_pos else math.inf
+            if miss > 0.003 or not onscreen:
+                res["Vchase"].bad(run, f"t {tp:.3f}: chase camera at {got_pos}, {miss * 1000:.1f} mm from 0.9 m behind the truth rows around "
+                                  f"{[r['pose'] for r in around]}, duck on screen {onscreen}")
+        elif view == "eye":
+            ep = (pane or {}).get("position")
+            if ep and st.get("belief"):
+                eye_d.append((ep[:2], tr[:3], st["belief"][:3]))
+                dt, db = math.hypot(ep[0] - tr[0], ep[1] - tr[1]), math.hypot(ep[0] - st["belief"][0], ep[1] - st["belief"][1])
+                if dt > 0.15 and db > 0.15:
+                    res["Veye"].bad(run, f"t {tp:.3f}: the eye camera at {ep} is {dt:.3f} m from the truth and {db:.3f} m from the belief")
         # D1 see-through: pairs for the run's rigid fit
         if ghost and ghost.get("visible"):
             ghost_pairs.append((nt["pose"][:2], ghost["pos"][:2], tp))
@@ -344,6 +382,24 @@ def check_run(run, page, base, boot, res, info, every):
         info.append(f"  {run.rel}: {geo_miss} samples with the truth over {EDGE_M * 1000:.0f} mm inside alert_m and no alert in the record (B4's matter)")
     for sid in ("D1", "D5", "D6", "D7", "D8"):
         res[sid].applicable += 1
+    if view != "top":
+        res[{"3d": "V3d", "chase": "Vchase", "eye": "Veye"}[view]].applicable += 1
+    if len(eye_d) >= 3:
+        def spread(k):
+            # the eye's place in pose k's own frame (ahead, left), and how far it wanders from its median there
+            loc = []
+            for ep, tr_, be in eye_d:
+                P = tr_ if k == 0 else be
+                dx, dy, c, sn = ep[0] - P[0], ep[1] - P[1], math.cos(P[2]), math.sin(P[2])
+                loc.append((c * dx + sn * dy, -sn * dx + c * dy))
+            mx = sorted(v[0] for v in loc)[len(loc) // 2]
+            my = sorted(v[1] for v in loc)[len(loc) // 2]
+            w = sorted(math.hypot(v[0] - mx, v[1] - my) for v in loc)
+            return mx, my, w[len(w) // 2], w[-1]
+        st_, sb_ = spread(0), spread(1)
+        info.append(f"  {run.rel}: the eye camera in the truth's frame: {st_[0] * 1000:.0f} mm ahead, {st_[1] * 1000:.0f} mm left, wandering "
+                    f"median {st_[2] * 1000:.1f} max {st_[3] * 1000:.1f} mm; in the belief's frame: {sb_[0] * 1000:.0f} ahead, {sb_[1] * 1000:.0f} left, "
+                    f"wandering median {sb_[2] * 1000:.1f} max {sb_[3] * 1000:.1f} mm ({len(eye_d)} samples)")
     if alert_m is not None:
         res["D2"].applicable += 1
     else:
