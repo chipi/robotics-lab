@@ -162,13 +162,14 @@ with tempfile.TemporaryDirectory() as tmp:
 
         # ---- the minimum ------------------------------------------------------------------------------------------------------------------
         mn = (c or {}).get("min") or {}
-        check("must fail: the minimum is marked at its sample: 0.06 m from the wall at 2.40 s, labelled `min 0.060 m, wall, at 2.40 s`",
-              mn.get("t") == 2.4 and mn.get("value") == 0.06 and mn.get("obstacle") == "wall" and mn.get("label") == "min 0.060 m, wall, at 2.40 s", mn)
+        check("must fail: the minimum is marked at its sample: 0.06 m from the wall at 2.40 s, labelled with its value alone at any width, `min 0.060 m` "
+              "(the whole label covered the line at the minimum: stage 3's open item)",
+              mn.get("t") == 2.4 and mn.get("value") == 0.06 and mn.get("obstacle") == "wall" and mn.get("label") == "min 0.060 m", mn)
         at(page, 2.4)
         check("must fail: the marker is where the line is at that time and value (x of the playhead, y on the scale)",
               near(mn.get("x"), phx(page)) and ypx is not None and near(mn.get("y"), ypx(0.06)), (mn.get("x"), phx(page), mn.get("y")))
-        check("must fail: the minimum is a button in the tab order, named by its label", mn.get("role") == "button" and mn.get("tabindex") == "0"
-              and mn.get("aria") == mn.get("label"), mn)
+        check("must fail: the minimum is a button in the tab order, its name the whole label (obstacle and time too)", mn.get("role") == "button" and mn.get("tabindex") == "0"
+              and mn.get("aria") == "min 0.060 m, wall, at 2.40 s", mn)
         at(page, 0)
         try:
             page.click("#clane .cmin", timeout=3000)
@@ -284,26 +285,26 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: narrow, the lane's name sits at its left, at its top, backed (the line does not run through it; 900 px, 2026-12-04)",
               nm.get("shown") is True and 0 <= nm.get("dl", -1) <= 12 and nm.get("top", 99) <= 3 and nm.get("bg") not in (None, "rgba(0, 0, 0, 0)", "transparent"), nm)
         ph.set_viewport_size({"width": 1600, "height": 844})
-        until(ph, f"{HOOK}().min && {HOOK}().min.label.includes('wall')", 3000)
+        until(ph, f"{HOOK}().min && {HOOK}().min.labelRect.left >= {HOOK}().min.x", 3000)
         wide = (clr(ph) or {}).get("min") or {}
-        check("must fail: made wide, the lane places it again: the whole label, right of its marker, whole, on its row (nothing left over from the narrow placement)",
-              wide.get("label") == "min 0.060 m, wall, at 2.40 s" and wide.get("labelWhole") is True and (wide.get("labelRect") or {}).get("left", -1) >= wide.get("x", 1e9)
+        check("must fail: made wide, the lane places it again: right of its marker, whole, on its row (nothing left over from the narrow placement)",
+              wide.get("label") == "min 0.060 m" and wide.get("labelWhole") is True and (wide.get("labelRect") or {}).get("left", -1) >= wide.get("x", 1e9)
               and near(((wide.get("labelRect") or {}).get("top", -99) + (wide.get("labelRect") or {}).get("bottom", -99)) / 2, wide.get("y")), wide)
         ph.set_viewport_size({"width": 390, "height": 844})
-        until(ph, f"{HOOK}().min && {HOOK}().min.label === 'min 0.060 m'", 3000)
+        until(ph, f"{HOOK}().min && Math.abs({HOOK}().min.labelRect.left - {((pc.get('min') or {}).get('labelRect') or {}).get('left', -1)}) < 1", 3000)       # the label is placed again on the resize, after a frame
         pc2 = clr(ph) or {}
         check("must fail: and narrow again, back where it was, whole",
               (pc2.get("min") or {}).get("labelWhole") is True and near(((pc2.get("min") or {}).get("labelRect") or {}).get("left"), ((pc.get("min") or {}).get("labelRect") or {}).get("left")), pc2.get("min"))
         # the lane alone changes width (a side column grows): the label is placed again without the lane being drawn again
         ph.set_viewport_size({"width": 1600, "height": 844})
-        until(ph, f"{HOOK}().min && {HOOK}().min.label.includes('wall')", 3000)
+        until(ph, f"{HOOK}().min && {HOOK}().min.labelRect.left >= {HOOK}().min.x", 3000)
         drawn = ph.evaluate("(() => { const b = document.querySelector('#clane .cmin b'); b.dataset.mark = '1'; document.getElementById('clane').style.width = '320px'; return true; })()")
         until(ph, f"{HOOK}().min && {HOOK}().min.label === 'min 0.060 m'", 3000)
         ph.evaluate("document.getElementById('clane').style.width = ''")
-        until(ph, f"{HOOK}().min && {HOOK}().min.label.includes('wall')", 3000)
+        until(ph, f"{HOOK}().min && {HOOK}().min.labelRect.left >= {HOOK}().min.x", 3000)
         back = (clr(ph) or {}).get("min") or {}
-        check("must fail: when the lane alone narrows and widens again (not drawn again), its label goes to the value alone and back to the whole label, right of its marker, whole",
-              drawn is True and ph.evaluate("document.querySelector('#clane .cmin b').dataset.mark") == "1" and back.get("label") == "min 0.060 m, wall, at 2.40 s"
+        check("must fail: when the lane alone narrows and widens again (not drawn again), its label is placed again: right of its marker, whole",
+              drawn is True and ph.evaluate("document.querySelector('#clane .cmin b').dataset.mark") == "1" and back.get("label") == "min 0.060 m"
               and back.get("labelWhole") is True and (back.get("labelRect") or {}).get("left", -1) >= back.get("x", 1e9), back)
         check("... and no console error", not ph.logs, ph.logs)
 
@@ -323,16 +324,45 @@ with tempfile.TemporaryDirectory() as tmp:
         until(lp2, f"!!{HOOK} && {HOOK}().visible === true", 15000)
         npts = lambda pg_: sum(len(s) for s in (clr(pg_) or {}).get("segments") or [])        # noqa: E731
         n0 = npts(lp2)
+        # the run's minimum and its tightest point while it runs (stage 5's open item): at 1.9 s on the first ten ticks, the walk still nearing the wall
+        TP = "(() => { const b = document.querySelector('#inspBody .tp-go'); return b ? +b.dataset.seek : null; })()"
+        until(lp2, f"{TP} !== null && {HOOK}().min !== null", 30000)
+        min0, tp0 = (clr(lp2).get("min") or {}).get("t"), probe(lp2, TP)
         for r_ in every[10:20]:
             rec.add(*r_)
+            if r_[0] == 2.2:
+                rec.add(*alert(2.2, "enter"))
         until(lp2, f"({HOOK}().segments || []).reduce((n, s) => n + s.length, 0) >= 20", 15000)
         check("must fail: a live run's line grows with its ticks: 10 samples when it opened, 20 after ten more ticks (no page reload)", n0 == 10 and npts(lp2) == 20, (n0, npts(lp2)))
-        for r_ in every[20:]:
+        until(lp2, f"Math.abs({HOOK}().min.t - 2.4) < 1e-6", 15000)
+        # an alert entered while the run is live (stage 2's open item, tested only on a reopened run before): its bar runs to the run's end as it grows
+        BAR = """(() => { const l = document.getElementById('plane'), b = l.querySelector('.pb.alert'); if (!b) return null;
+          return { aria: b.getAttribute('aria-label'), right: b.getBoundingClientRect().right, lane: l.getBoundingClientRect().right }; })()"""
+        until(lp2, f"{BAR} !== null", 15000)
+        open1 = probe(lp2, BAR)
+        # the run goes on a tick at a time, as a live one does: the tightest point is asked again on the found anomalies' beat (every 10 s while the
+        # ticks grow), so each tick waits for it a little; ticks 3.0 to 3.5 s move away from the wall, the tightest point stays at 2.4 s
+        for r_ in every[20:26]:
             rec.add(*r_)
+            until(lp2, f"Math.abs({TP} - 2.4) < 1e-6", 2500)
+        until(lp2, f"({HOOK}().segments || []).reduce((n, s) => n + s.length, 0) >= 26 && ({BAR}).right > {open1['right'] + 5}", 15000)
+        open2 = probe(lp2, BAR)
+        check("must fail: a live run's minimum and its tightest point move to the closer tick as it arrives: 1.9 s, then 2.4 s (0.06 m from the wall)",
+              min0 == 1.9 and tp0 == 1.9 and clr(lp2)["min"]["t"] == 2.4 and probe(lp2, TP) == 2.4, (min0, tp0, clr(lp2).get("min"), probe(lp2, TP)))
+        check("must fail: an alert with no exit yet in a live run lasts to the run's end: it says so, and its bar grows as the run does",
+              open1["aria"].endswith("to the end of the run") and open2["aria"].endswith("to the end of the run") and open2["right"] > open1["right"] + 5, (open1, open2))
+        for r_ in every[26:]:
+            rec.add(*r_)
+            if r_[0] == 3.7:
+                rec.add(*alert(3.7, "exit"))
         rec.add(4.05, "end", {"verdict": "timeout"})
         rec.close()
         until(lp2, f"({HOOK}().segments || []).reduce((n, s) => n + s.length, 0) >= 30", 15000)
         check("must fail: and once more when the run has ended: all 30 samples", npts(lp2) == 30 and lp2.evaluate("window.miniview.state().status") != "live", (npts(lp2), lp2.evaluate("window.miniview.state().status")))
+        until(lp2, f"({BAR}).aria.includes('to 3.70 s')", 15000)
+        shut = probe(lp2, BAR)
+        check("must fail: when its exit arrives the bar closes there: it says so and ends short of the lane's end",
+              "to 3.70 s" in shut["aria"] and shut["right"] < shut["lane"] - 5, shut)
         check("... and no console error", not lp2.logs, lp2.logs)
         httpd2.shutdown()
 

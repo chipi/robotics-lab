@@ -243,7 +243,12 @@ with tempfile.TemporaryDirectory() as tmp:
             page.mouse.click(xy[0] + 5, xy[1])
         until(page, "Math.abs(window.miniview.state().t - 2.2) < 0.06")
         check("must fail: a click on the square seeks to the finding", abs(page.evaluate("window.miniview.state().t") - 2.2) < 0.06, (xy, page.evaluate("window.miniview.state().t")))
+        sel = probe(page, "(() => { const s = window.miniview.state().selection, el = document.getElementById('inspBody'); return { s, tab: window.miniview.state().panels?.tab ?? null, text: el ? el.textContent : '' }; })()") or {}
+        s = sel.get("s") or {}
+        check("must fail: the click selects the finding: a pin from the analysis, at its time, and the Selection tab names what was found",
+              s.get("kind") == "pin" and s.get("pin") == "found" and abs((s.get("t") or 0) - 2.2) < 1e-6 and "near_miss" in sel.get("text", ""), sel)
         lg = probe(page, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])")
+        page.click("#tabMoment")           # the click left the inspector on the Selection tab, as a click on a robot or a cell does
         call(page, "window.miniview.setTime(2.1)")
         prob = probe(page, "[...document.querySelectorAll('#inspBody .kv.problem')].map((r) => r.textContent)")
         check("must fail: inside the alert (entered at 2.0 s, no exit yet) the Moment section says so: the distance, the obstacle, from when",

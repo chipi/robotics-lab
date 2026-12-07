@@ -245,7 +245,16 @@ function describe(sel) {
   if (!sel || !fr || !RW) return null;
   const Rn = R(), i = M.i;
   let o;
-  if (sel.kind === 'robot') {
+  if (sel.kind === 'pin') {
+    const e = { contact: Rn.contacts, anomaly: Rn.anomalies, found: Rn.found }[sel.pin]?.[sel.index], q = e?.[sel.side];
+    if (!q) return null;
+    const rows = sel.pin === 'contact' ? [['Part', e.part], ['Obstacle', e.obstacle]]
+      : sel.pin === 'found' ? [['Found', e.anomaly], ['Detector', e.detector], ['Severity', e.severity]] : [['Anomaly', e.anomaly], ['Severity', e.severity], ['Source', e.source]];
+    const what = sel.pin === 'contact' ? `contact, ${e.part ?? 'a part'} on ${e.obstacle ?? 'an obstacle'}` : `${sel.pin === 'found' ? 'found' : 'anomaly'}: ${e.anomaly ?? 'unnamed'}`;
+    o = { stream: 'anomalies', pin: sel.pin, side: sel.side, detail: `${what} (${sel.side === 'at' ? 'where it touched' : `its ${sel.side}`})`, p: [q[0], q[1]], height: 0.05,
+      t: e.t, tick: S.tickAt(e.t), rows: [...rows, ['Shown at', sel.side === 'at' ? (e.from === 'pos' ? 'the contact point' : `the ${e.from}`) : `its ${sel.side}`]],
+      frame: sel.side === 'belief' ? M.frame : 'world' };
+  } else if (sel.kind === 'robot') {
     const tr = sel.index === 1;
     if (tr && (M.frame === 'map' || !fr.truth?.[i])) return null;      // the truth is not drawn in the map frame, nor at a tick without one
     const P = tr ? RW.tpose : Rn.pose;
@@ -452,12 +461,12 @@ const adapter = {
       rc.setFromCamera({ x, y }, s.camera);
       rc.layers.mask = views.layerMask(s.name);
       rc.params.Points.threshold = 7 * views.metresPerPx(s);
-      const rank = { anomaly: -1, contact: -1, depth: 0, robot: 1, cell: 2 };
+      const rank = { pin: -1, depth: 0, robot: 1, cell: 2 };
       const hits = rc.intersectObject(R().group, true)
         .map((h) => ({ h, sel: h.object.userData.pick?.(h) })).filter((x) => x.sel && x.sel.kind in rank)
         .sort((a, b) => rank[a.sel.kind] - rank[b.sel.kind] || (a.h.distanceToRay ?? a.h.distance) - (b.h.distanceToRay ?? b.h.distance));
-      if (hits[0]?.sel.kind === 'anomaly' || hits[0]?.sel.kind === 'contact') S.seek(hits[0].sel.t);      // a pin on the map: the playhead goes to its anomaly or contact
-      else S.pick(hits.length ? hits[0].sel : null);
+      if (hits[0]?.sel.kind === 'pin') S.seek(hits[0].sel.t);      // a pin on the map: the playhead goes to its anomaly or contact, and the pin is selected
+      S.pick(hits.length ? hits[0].sel : null);
     };
   },
 

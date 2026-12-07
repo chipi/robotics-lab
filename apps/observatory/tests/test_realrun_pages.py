@@ -4,7 +4,9 @@ are the route's `where`; in the map frame its square is the belief the robot rec
 real recorded touch, has a contact begun before the run file (its exit and no enter): the lane, the Moment and the map show it. No console errors.
 Run: cd apps/observatory && uv run python tests/test_realrun_pages.py"""
 
+import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -13,7 +15,12 @@ from playwright.sync_api import sync_playwright
 from helpers import Checks, boot, catalog, get, serve
 from observatory.shots import launch
 
+# the clearance checked against geometry with no Observatory code in it (STABILIZE's own point-to-box, its overhead rule)
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "stabilize"))
+import common as independent  # noqa: E402
+
 check = Checks("REALRUN PAGES")
+DIST_TOL_M = 0.0015            # the route rounds to 0.1 mm; the scene file's boxes are to 0.1 mm
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "realruns" / "data"
 RUNS = ["duck/ch24-s2/run-20261202-150710", "duck/ch3-s2/run-20261202-162935"]
 TOUCH = "duck/ch31-s304-probe-4d212a/run-20261204-172459"
@@ -130,6 +137,39 @@ with tempfile.TemporaryDirectory() as tmp:
               sum("no plan in force there" in r for r in plan) == 2, plan)
         check(f"... {name}: no console error", not logs, logs[:3])
         pg.context.close()
+
+        # ---- the clearance lane on real runs (stage 3's open item: this was a script, not a gate) ------------------------------------------------
+        for key in RUNS:
+            name = key.split("/")[1]
+            boxes = json.loads((FIXTURES / "scenes" / name / "scene.json").read_text())["boxes"]
+            obs = [{"name": x["name"], "cx": x["cx"], "cy": x["cy"], "hx": x["hx"], "hy": x["hy"], "yaw": x["yaw"]} for x in boxes if x["z0"] < independent.OVERHEAD_M]
+            route = get(base, f"/api/v1/runs/{key}/clearance")[1]
+            pg = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            logs = []
+            pg.on("pageerror", lambda e: logs.append(str(e)))
+            boot(pg, f"{base}/web/three/#scene={name}&run={key}&view=top", "window.miniview !== undefined", 30000)
+            pg.wait_for_function("window.miniview.state().run !== null && window.miniview.clearance().min !== null", timeout=60000)
+            truth = pg.evaluate("(() => { const fr = window.miniview.internals.M.fr; return fr.t.map((t, k) => fr.truth[k] ? [Math.round(t * 1000) / 1000, fr.truth[k][0], fr.truth[k][1]] : null).filter(Boolean); })()")
+            at = {tt: (x, y) for tt, x, y in truth}
+            bad, n = [], 0
+            for tt, c, k in zip(route.get("t", []), route.get("clearance_m", []), route.get("obstacle", [])):
+                if tt not in at:
+                    bad.append((tt, "no truth on the page"))
+                    continue
+                d, nm = independent.nearest_obstacle(*at[tt], independent.obstacles([{**o, "floor": False, "z0": 0.0} for o in obs]))
+                n += 1
+                second = sorted(independent.point_to_box(*at[tt], o["cx"], o["cy"], o["hx"], o["hy"], o["yaw"]) for o in obs)[1]
+                if abs(c - d) > DIST_TOL_M or (route["obstacles"][k] != nm and second - d > DIST_TOL_M):
+                    bad.append((tt, c, route["obstacles"][k], round(d, 4), nm))
+            check(f"must fail: {name}: every sample of the clearance route is the truth's distance to the nearest box of its scene, by independent geometry, "
+                  f"within {DIST_TOL_M * 1000} mm and the same obstacle (where no other is as near)",
+                  route.get("available") is not False and n == len(truth) > 100 and not bad, (n, len(truth), bad[:5]))
+            k = min(range(len(route["t"])), key=lambda j: route["clearance_m"][j])
+            mn = pg.evaluate("window.miniview.clearance().min")
+            check(f"must fail: {name}: the lane's minimum is the route's: {route['clearance_m'][k]:.3f} m to {route['obstacles'][route['obstacle'][k]]} at {route['t'][k]:.2f} s",
+                  mn["t"] == route["t"][k] and mn["value"] == route["clearance_m"][k] and mn["obstacle"] == route["obstacles"][route["obstacle"][k]], (mn, k))
+            check(f"... {name}: no console error", not logs, logs[:3])
+            pg.context.close()
         b.close()
     httpd.shutdown()
 

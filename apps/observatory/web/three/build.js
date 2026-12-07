@@ -460,16 +460,18 @@ export function buildRun(run, fr, world) {
   };
   const DIM = 0.35;
   // each shape and colour's pins as two draws, those up to the playhead and those after it (dimmed), and the joins, into a group; their draws for setPins
-  const pinObjs = (groups, joinsBy, into) => {
+  // a pin's pick names its list (the run's contacts or anomalies, or the analysis' found) and which of its places it is drawn at
+  const pinObjs = (groups, joinsBy, into, found = false) => {
     const draws = [];
     for (const { shape, hex, items } of groups) {
       items.sort((x, y) => x.t - y.t);
-      const pos = new Float32Array(items.length * 3), ts = items.map((x) => x.t), kind = shape === 'cross' ? 'contact' : 'anomaly';
+      const pos = new Float32Array(items.length * 3), ts = items.map((x) => x.t), pin = found ? 'found' : shape === 'cross' ? 'contact' : 'anomaly';
+      const side = shape === 'ring' ? 'truth' : shape === 'cross' ? 'at' : 'belief', list = () => ({ found: L.found, contact: L.contacts, anomaly: L.anomalies })[pin];
       items.forEach((x, k) => pos.set([x.p[0], x.p[1], 0.05], k * 3));
       const draw = (opacity) => {
         const p = pointsObj(pos, null, shape === 'ring' ? 20 : 22);        // px on screen: 14 and 12 were lost against the path and the body (2026-12-04)
         Object.assign(p.material, { map: pinTexture(shape), alphaTest: 0.3 * opacity, opacity, depthTest: false, color: col(hex) });
-        p.renderOrder = 7; p.userData.pick = (hit) => ({ kind, t: ts[hit.index] });
+        p.renderOrder = 7; p.userData.pick = (hit) => ({ kind: 'pin', pin, side, t: ts[hit.index], index: list().indexOf(items[hit.index].entry) });
         into.add(p);
         return p;
       };
@@ -508,7 +510,7 @@ export function buildRun(run, fr, world) {
       if (!a) continue;
       const at = Number.isFinite(a.values?.t) ? a.values.t : e.t;
       const hex = sevHex(a.severity), b = a.where?.belief ? tf(at)(a.where.belief[0], a.where.belief[1]) : null, w = world && a.truth ? a.truth : null;
-      const entry = { t: at, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
+      const entry = { t: at, anomaly: a.anomaly ?? null, severity: a.severity, source: a.source, hex, belief: b && [b[0], b[1]], truth: w && [w[0], w[1]], past: false };
       if (b) pinAt(a.source === 'harness' ? 'diamond' : 'dot', hex, b, at, entry);
       if (w) pinAt('ring', hex, w, at, entry);
       if (b && w) joinIn(joins, hex, b, w, at);
@@ -554,7 +556,7 @@ export function buildRun(run, fr, world) {
       if (b && w) joinIn(fj, hex, b, w, a.t);
       L.found.push(entry);
     }
-    foundDraws = pinObjs(fp.values(), fj, foundG);
+    foundDraws = pinObjs(fp.values(), fj, foundG, true);
   };
   L.setFound(run.found);
   const noRing = () => ({ visible: false, r: null, centre: null, from: null, to: null });

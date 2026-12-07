@@ -710,7 +710,10 @@ exploreSnapshot() -> the body as a PNG data URL
 - `setTime(t)` waits for the ticks up to `t` to be loaded. `select` takes a depth return (`{kind:
   "depth", index}`, the index being `tick * 100000` plus
   the point's place in its tick), a robot (`{kind: "robot", index: 0 belief | 1 truth}`) or a map cell
-  (`{kind: "cell", index, world}`); `select(null)` clears.
+  (`{kind: "cell", index, world}`) or a pin on the map (`{kind: "pin", pin: "contact" | "anomaly" |
+  "found", side: "at" | "belief" | "truth", index}`, the index in the run's contacts, its anomalies
+  or the analysis' findings; a click on a pin moves the playhead to it and selects it, and its
+  description has `pin`, `side` and `rows`, the fields the Selection tab lists); `select(null)` clears.
   `setVisible` takes a stream id, a group or a section (`g.belief`, `Senses`, `sec.mind`, ...).
 - `miniview.internals` (the model, the store and the renderer adapter) is **for this repository's
   tests only**; scripts use

@@ -175,6 +175,12 @@ with tempfile.TemporaryDirectory() as tmp:
             page.mouse.click(px[0], px[1])
         until(page, "Math.abs(window.miniview.state().t - 1.5) < 0.06")
         check("must fail: a click on a contact marker seeks to its time, dimmed or not", abs(page.evaluate("window.miniview.state().t") - 1.5) < 0.06, page.evaluate("window.miniview.state().t"))
+        # the inventory's open item: a click on a pin also selects it, as a click on a robot or a cell does; the Selection tab says what it is
+        sel = probe(page, "(() => { const s = window.miniview.state().selection, el = document.getElementById('inspBody'); return { s, tab: window.miniview.state().panels?.tab ?? null, text: el ? el.textContent : '' }; })()") or {}
+        s = sel.get("s") or {}
+        check("must fail: the click selects the contact: the selection is the pin, at its time and place, and the Selection tab names its part and obstacle",
+              s.get("kind") == "pin" and s.get("pin") == "contact" and abs((s.get("t") or 0) - 1.5) < 1e-6 and close(s.get("position"), [0.55, 0.6])
+              and "foot_l" in sel.get("text", "") and "sofa" in sel.get("text", ""), sel)
 
         at(page, 2.0)
         xy = probe(page, f"{HOOK}.project({[0.55, 0.6, 0.05]})")

@@ -8,6 +8,7 @@
 import { glyph, label, statusOf } from '/lib/status.js';
 import { jointLimits, NEAR } from './sigviz.js';
 import { prefs, savePrefs } from './layout.js';
+import { withEvaluatedContacts } from './problems.js';
 
 const TONE = { 'sec.world': 4, 'sec.body': 8, 'sec.senses': 5, 'sec.mind': 1 };     // --ramp-cat-N: told apart from the accent, the warn and the error colours in both themes
 const toneOf = (id) => (TONE[id] ? `var(--ramp-cat-${TONE[id]})` : 'var(--text-3)');
@@ -120,7 +121,8 @@ export function createLanes(ctx) {
   function build() {
     const T = ctx.tree(), pres = ctx.pres()?.streams || {}, sel = ctx.sel(), evs = ctx.events(), out = [];
     const keep = (id) => T.nodes[id].leaf && id !== 'events' && id !== 'anomalies' && (pres[id] || ctx.stream(id)?.missing) && (ctx.hasTicks() || !ctx.hasSignals() || !ctx.stream(id)?.missing);
-    const ev = evs.map((e, i) => ({ e, i, status: evStatus(e), pre: concerns(e, ctx.isStop) })).filter((x) => RANK[x.status]);
+    // the contacts as the map and the problems lane have them: those made from the evaluator's list or from an exit alone too (stage 7's open item)
+    const ev = withEvaluatedContacts(evs).map((e) => ({ e, status: evStatus(e), pre: concerns(e, ctx.isStop) })).filter((x) => RANK[x.status]);
     for (const n of T.tree) {
       if (!n.section) continue;
       const ids = T.leaves(n.id).filter(keep);

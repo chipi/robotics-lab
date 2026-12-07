@@ -73,12 +73,12 @@ said) and 8. **Not done:**
   (the Problems count, the contacts listed and the clearance minimum against own counts, the
   `anomalies` command, the MCP tools) is still to check. Then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
-  a live run's open span is tested only reopened (stage 2); the minimum's label covers about 4 s of
-  the line, the real-run check is a script and not a gate, the 960 px layout not looked at, a hole
-  not found where half the steps or more are holes (stage 3); the tightest point has no marker of
-  its own on the map, a live run's is not checked, runs with more than one epoch (stage 5); a
-  contact made from the evaluator's list or an exit alone is not in the stream lanes (stage 7);
-  whether clicking a pin selects it (the inventory). The operator agreed the order on 2026-12-07:
+  a hole not found where half the steps or more are holes (stage 3); the tightest point has no
+  marker of its own on the map (stage 5). **The 960 px layout, looked at 2026-12-07:** at 960 px
+  and below the phone layout puts the transport, the timeline and every lane below an 800 px
+  window; at 961 px the desktop layout is 1045 px wide (sideways scroll), its top bar cut, the map
+  about 400 px wide with the legend over it, the lanes clipped at the right. The breakpoints are the
+  operator's to choose; not changed. The operator agreed the order on 2026-12-07:
   the map, lanes and inspector agreeing (the contact without a point, the stream lanes, the pin's
   click), then the live and epoch tests, then the clearance lane's four, then the tightest point's
   marker; then a command palette.
@@ -88,7 +88,22 @@ said) and 8. **Not done:**
   line there being under its pins; three mutants); a Moment row copies its value as shown, not
   escaped twice (`shell.js` `kv`; `test_clearance_pages`, an obstacle named `box & <crate>`; one
   mutant); a contact recorded with neither its point nor a truth position gets its cross at the truth
-  track at its time, `from: 'track'` (`build.js`; `test_problems_pages`; two mutants).
+  track at its time, `from: 'track'` (`build.js`; `test_problems_pages`; two mutants); the stream
+  lanes take the contacts the map and the problems lane make from the evaluator's list or from an
+  exit alone (`lanes.js`; `test_event_lanes_pages`, failing first); a click on a pin selects it as
+  well as seeking: the Selection tab names the contact's part and obstacle, the anomaly or the
+  finding, and where the pin is drawn (`build.js`, `app.js`, `shell.js`; `test_problems_pages`,
+  `test_found_pages`; three mutants). It answered the inventory's question: before, a click only
+  moved the playhead, and the Moment tab's last event was another record when the runner wrote
+  the anomaly later, and none for a listed contact or a finding. Live and epochs, checks only (the
+  code was right; each check's mutant killed): a live run's minimum, tightest point and open alert
+  follow it as it grows (`test_clearance_pages`; two mutants); the tightest point after a second
+  epoch with another transform (`test_clearance`; one mutant). The minimum's label is its value
+  alone at every width; the obstacle and time are in its tooltip and name (`shell.js` `placeMin`;
+  it still covers the line where the label sits, about 80 px instead of about 190). The real-run
+  check is a gate: `test_realrun_pages` checks the clearance route on ch24-s2 and ch3-s2 against
+  `scripts/stabilize/common.py`'s geometry (586 of 586 and 484 of 484 samples within 1.5 mm, the
+  same obstacle) and the lane's minimum against the route's (two mutants).
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
   patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's

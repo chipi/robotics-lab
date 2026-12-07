@@ -879,6 +879,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   function normSel(sel) {
     if (!sel || sel.kind == null) return null;
     if (sel.kind === 'belief' || sel.kind === 'truth') return { kind: 'robot', index: sel.kind === 'truth' ? 1 : 0 };
+    if (sel.kind === 'pin') return { kind: 'pin', pin: sel.pin, side: sel.side, index: sel.index };
     return { kind: sel.kind, index: sel.index, ...(sel.kind === 'cell' && { world: sel.world ?? M.fr?.world_at[M.i] }) };
   }
   function select(sel, tab = true) {
@@ -1396,6 +1397,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         const sty = styleOf(d.stream), id = d.stream;
         el.innerHTML = isec('s', esc(cap(d.detail || d.kind)), sty.c, kv('x', fx(d.p[0]), 'm') + kv('y', fx(d.p[1]), 'm') + kv('Height z', fx(d.height), 'm')
           + (d.yaw != null ? kv('Yaw', fx(deg(d.yaw), 1), '°') : '') + (d.res ? kv('Cell size', fx(d.res, 4), 'm') : '') + kv('Frame tick', `${d.tick + 1} of ${M.run.ticks}`) + kv('Time', fx(d.t, 2), 's'), `<span class="fchip">${esc(d.frame)}</span>`)
+          + (d.rows || []).map(([k, v]) => kv(esc(k), v == null ? '—' : esc(String(v)), '', v == null ? 'na' : '')).join('')
           + `<div class="evnav" style="padding-top:8px"><button id="toRow" data-stream="${esc(id)}" title="${esc(id)}">${svgI('chev', 12)} Select the stream</button></div>`;
       }
     }
@@ -1608,7 +1610,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     placeMin();
   }
   // the minimum's label beside its marker, on a side with room that covers no other label in the lane (px: it depends on the lane's width, so a resize places it again);
-  // where the whole label fits on neither side, the value alone (the obstacle and time stay in its tooltip and name); where that does not fit either, above the marker
+  // where it fits on neither side, above the marker. It is the value alone at every width: the whole label (obstacle and time) covered about 4 s of the line at the
+  // minimum, the part of it most looked at (stage 3's open item, 2026-12-07); the obstacle and time stay in its tooltip and name
   function placeMin() {
     const lane = $('clane'), mk = lane.querySelector('.cmin'), b = mk?.querySelector('b');
     if (!b || lane.hidden) return;
@@ -1616,14 +1619,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const L = lane.getBoundingClientRect(), m = mk.getBoundingClientRect(), W = L.width, x = m.left + m.width / 2 - L.left, y = m.top + m.height / 2 - L.top;
     const tags = [...lane.querySelectorAll('.cl-tag, .cl-top, .cl-name')].map((t) => t.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [q.left - L.left, q.right - L.left, q.top - L.top, q.bottom - L.top]);
     const free = (a, z) => a >= 2 && z <= W - 2 && !tags.some(([l, r, t, bt]) => a < r && z > l && y - 7 < bt && y + 7 > t);
-    for (const text of [b.dataset.full, b.dataset.short]) {
-      b.textContent = text;
-      const w = b.offsetWidth;
-      if (free(x + 12, x + 12 + w)) { b.style.left = '18px'; return; }
-      if (free(x - 12 - w, x - 12)) { b.style.left = 'auto'; b.style.right = '18px'; return; }
-    }
-    b.textContent = b.dataset.full;
+    b.textContent = b.dataset.short;
     const w = b.offsetWidth;
+    if (free(x + 12, x + 12 + w)) { b.style.left = '18px'; return; }
+    if (free(x - 12 - w, x - 12)) { b.style.left = 'auto'; b.style.right = '18px'; return; }
     b.style.top = y - 24 >= 0 ? '-18px' : '18px'; b.style.transform = 'none'; b.style.left = `${Math.min(Math.max(x - w / 2, 2), W - w - 2) - (x - 6)}px`;
   }
   // the events that are anomalies (RFC-0019), with their place in the run's events

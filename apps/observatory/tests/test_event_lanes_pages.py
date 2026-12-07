@@ -43,6 +43,15 @@ with tempfile.TemporaryDirectory() as tmp:
     cat = catalog(data)
     cat.put_scene(scene("empty-floor"))
     make_run(data, "duck/empty-floor/events", records)
+    # stage 7's open item: contacts the map and the problems lane make from the evaluator's list, or from an exit whose enter was before the file
+    base_recs = [r for r in records if r[1] in ("epoch", "tick")] + [(12.0, "end", {"verdict": "ended"})]
+    listed = {"why": "contact", "pass": False, "failed": ["contact"], "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
+              "contacts": [{"t": 2.0, "part": "head", "obstacle": "door", "depth_m": 0.01}, {"t": 5.5, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002}]}
+    make_run(data, "duck/empty-floor/listed", sorted(base_recs + [(11.5, "event", {"kind": "evaluated", "text": "evaluated contact", "notable": True,
+                                                                                  "t_src": None, "raw": listed})], key=lambda r: r[0]))
+    make_run(data, "duck/empty-floor/orphan", sorted(base_recs + [(1.0, "event", {"kind": "contact", "text": "contact exit: jaw off box", "notable": True, "t_src": None,
+                                                                                  "raw": {**contact, "part": "jaw", "phase": "exit", "t": 0.5, "duration_s": 0.65}})],
+                                                     key=lambda r: r[0]))
     cat.scan()
     httpd, base = serve(cat, follow=False)
     with sync_playwright() as p:
@@ -73,6 +82,22 @@ with tempfile.TemporaryDirectory() as tmp:
               {k: colour.get(k) for k in [*WANT, "plan_kept"]})
         check("... no console error", not logs, logs[:3])
         pg.context.close()
+
+        def lane_contacts(run):
+            q = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            errs = []
+            q.on("pageerror", lambda e: errs.append(str(e)))
+            boot(q, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/{run}", "window.miniview !== undefined", 30000)
+            q.wait_for_function("window.miniview.state().run !== null && window.miniview.internals.lanes().length > 0", timeout=60000)
+            got = sorted({(round(e["t"], 3), e["status"]) for s in q.evaluate("window.miniview.internals.lanes()") for e in s["events"] if e["kind"] == "contact"})
+            q.context.close()
+            return got, errs
+        got, errs = lane_contacts("listed")
+        check("must fail: a run whose contacts are only the evaluator's list draws each in the lanes where it begins, an error, as the problems lane does",
+              got == [(2.0, "error"), (5.5, "error")] and not errs, (got, errs))
+        got, errs = lane_contacts("orphan")
+        check("must fail: a contact with an exit and no enter (begun before the file) is drawn where it began, its exit less its duration",
+              got == [(-0.15, "error")] and not errs, (got, errs))
         b.close()
     httpd.shutdown()
 

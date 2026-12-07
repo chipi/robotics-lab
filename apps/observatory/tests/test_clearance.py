@@ -93,6 +93,23 @@ check("a plan under two points: no cross-track error and no plan clearance, the 
       res["tightest"]["cross_track_m"] is None and res["tightest"]["split"]["plan_m"] is None
       and abs(res["tightest"]["split"]["localization_m"] - 0.05) < 1e-9, res["tightest"])
 
+# ---- a run re-anchored before its tightest point (stage 5's open item: no run of the 719 had a second epoch) -------------------------
+# The map moves 0.10 m along x at 0.45 s; a plan made after it. At the tightest tick (1.0 s) the belief and the plan, both in the map
+# frame, are exactly the truth once taken through the epoch in force: every error is 0. Through the first epoch they would be 0.10 m short.
+recs = [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]}), (0.45, "epoch", {"map_to_world": [0.1, 0.0, 0.0]}),
+        (0.5, "plan", {"path": [[-0.1, 0.30], [2.9, 0.30]]})]
+for i in range(20):
+    tt = round(0.1 * i, 3)
+    m2w_x = 0.1 if tt >= 0.45 else 0.0
+    tr = (tt, 0.30, 0.0) if i == 10 else (tt, 0.0, 0.0)
+    recs.append((tt, "tick", {"belief": [tr[0] - m2w_x, tr[1], 0.0], "truth": list(tr), "tilt": None, "cmd": [0.1, 0.0], "depth": None, "t_src": tt, "raw": {}}))
+recs.sort(key=lambda r: (r[0], r[1] != "epoch"))
+run2 = mcapio.new_run("duck/syn/run-2", {"name": "duck", "radius": 0.083, "height": 0.272}, "syn", "challenge", T0_NS, "writer")
+two = C.measure(A.Run([(0.0, "run", run2)] + recs), TRUTH)["tightest"]
+check("must fail: after a second epoch the tightest point's belief and plan go through the epoch in force: no error where there is none",
+      two["t"] == 1.0 and abs(two["longitudinal_m"]) < 1e-9 and abs(two["lateral_m"]) < 1e-9 and abs(two["cross_track_m"]) < 1e-9
+      and abs(two["split"]["plan_m"] - two["split"]["truth_m"]) < 1e-9 and abs(two["split"]["following_m"]) < 1e-9, two)
+
 # ---- a doorway: belief and truth either side of the middle; a plan from an earlier epoch; pooling --------------------------------
 
 POSTS = A.Truth.from_layouts([{"geoms": [
