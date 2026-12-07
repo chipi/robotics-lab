@@ -250,21 +250,31 @@ def main() -> None:
 
 def summary(out: Path, challenge: str, rows: list, minutes: float) -> dict:
     """Write and return `<out>/ch<N>-summary.json` over every run of the challenge in `out`, not only this call's `rows`: a batch
-    calls once a seed into one folder (STABILIZE-E, E1a). A run with no verdict is listed apart, and the rate is over the others."""
-    every = []
+    calls once a seed into one folder (STABILIZE-E, E1a). A run with no verdict is listed apart, and the rate is over the others. A probe
+    (one moment of a seed's run, `--start`/`--goal`; its scene is `chN-sM-probe-xxxxxx`) is not a run of the challenge: counted apart.
+    A result.json that cannot be read is listed by its folder (`unreadable`), so it does not vanish from the count."""
+    every, probes, unreadable = [], 0, []
     for p in sorted(out.glob("*/run-*/result.json")):
+        where = str(p.parent.relative_to(out))
         try:
             r = json.loads(p.read_text())
         except (OSError, ValueError):
+            unreadable.append(where)
             continue
-        if str(r.get("challenge")) == str(challenge):
-            every.append(r)
+        if str(r.get("challenge")) != str(challenge):
+            continue
+        if "-probe-" in str(r.get("scene") or p.parent.parent.name) or "probe" in r:
+            probes += 1
+            continue
+        r.setdefault("run", where)
+        every.append(r)
     judged = [r for r in every if r.get("pass") is not None]
     ok = sum(r["pass"] is True for r in judged)
     s = {"challenge": challenge, "runs": len(every), "passed": ok, "rate": round(ok / len(judged), 3) if judged else None,
          "failures": [(r["run"], r.get("failed")) for r in judged if r["pass"] is False],
          "no_verdict": [(r["run"], r.get("no_verdict")) for r in every if r.get("pass") is None],
-         "this_call": {"runs": len(rows), "passed": sum(r["pass"] is True for r in rows), "minutes": minutes}}
+         "probes": probes, "unreadable": unreadable,
+         "this_call": {"runs": len(rows), "passed": sum(r.get("pass") is True for r in rows), "minutes": minutes}}
     (out / f"ch{challenge}-summary.json").write_text(json.dumps({"summary": s, "runs": every}, indent=1))
     return s
 

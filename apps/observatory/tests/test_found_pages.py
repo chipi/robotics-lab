@@ -249,6 +249,10 @@ with tempfile.TemporaryDirectory() as tmp:
         # with no other on the map; the finding is in the Moment tab at that moment. A finding apart from it is selected by its click (apart1, below)
         check("must fail: where the finding sits on the tightest point, the click selects the tightest point, at the finding's time",
               s.get("kind") == "pin" and s.get("pin") == "tightest" and abs((s.get("t") or 0) - 2.2) < 1e-6, sel)
+        rows = probe(page, "(() => ({ loose: document.querySelectorAll('#inspBody > .kv').length, "
+                           "inside: [...document.querySelectorAll('#inspBody .sec .ibody .kv')].map((r) => r.textContent) }))()") or {}
+        check("must fail: the pin's own rows (clearance, obstacle) are in its Selection section, which folds them, not loose below it",
+              rows.get("loose") == 0 and any(r.startswith("Clearance") for r in rows.get("inside", [])), rows)
         lg = probe(page, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])")
         page.click("#tabMoment")           # the click left the inspector on the Selection tab, as a click on a robot or a cell does
         call(page, "window.miniview.setTime(2.1)")

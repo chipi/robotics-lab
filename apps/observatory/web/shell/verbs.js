@@ -25,10 +25,12 @@ export function typedTime(q) {
   const s = String(q).trim().toLowerCase().replace(/^t\s*=?\s*/, '').replace(/\s*s$/, '');
   let m = /^(\d+(?:\.\d+)?)$/.exec(s);
   if (m) return +m[1];
-  m = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(s);
+  m = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(s);
   return m ? 60 * +m[1] + +m[2] : null;
 }
 const OUTCOME = { pass: 'PASS', fail: 'FAIL', no_verdict: 'NO VERDICT' };
+// the palette lists its verbs on every key typed: the run's problem spans are worked out once per run and event count
+const spanMemo = { events: null, n: -1, from: [] };
 const TABS = [['moment', 'tabMoment', 'Moment'], ['sel', 'tabSel', 'Selection'], ['explore', 'tabExplore', 'Explore'], ['decided', 'tabDecided', 'Decided']];
 
 export function verbSpecs(app) {
@@ -69,7 +71,8 @@ export function verbSpecs(app) {
       const t = typedTime(q);
       if (t === null) return null;
       const inside = t >= run.t0 - 1e-9 && t <= run.t1 + 1e-9;
-      return { title: inside ? `Go to ${t.toFixed(2)} s` : `${t.toFixed(2)} s is not in this run (${run.t0.toFixed(2)} to ${run.t1.toFixed(2)} s)`, arg: inside ? t : null };
+      return inside ? { title: `Go to ${t.toFixed(2)} s`, arg: t }
+        : { title: `${t.toFixed(2)} s is not in this run (${run.t0.toFixed(2)} to ${run.t1.toFixed(2)} s)`, arg: null, after: true };
     } }, (t) => { if (t == null) throw new Error('That time is not in this run.'); return mv.setTime(t); });
     add({ id: 'time.start', title: 'Seek to the start', section: 'Time', keywords: ['beginning', 'first'], hotkey: 'Home' }, () => mv.setTime(run.t0));
     add({ id: 'time.end', title: 'Seek to the end', section: 'Time', keywords: ['last'], hotkey: 'End' }, () => mv.setTime(run.t1));
@@ -83,7 +86,9 @@ export function verbSpecs(app) {
     // or previous one from where it is
     const after = (ts, dir) => { const xs = [...new Set(ts)].sort((a, b) => a - b); return dir > 0 ? xs.find((x) => x > M.t + 1e-6) : xs.reverse().find((x) => x < M.t - 1e-6); };
     const go = (ts, dir, what) => { const x = after(ts, dir); if (x === undefined) throw new Error(`There is no ${what} ${dir > 0 ? 'after' : 'before'} the playhead.`); return mv.setTime(x); };
-    const spans = problemSpans(run.events || []).map((s) => s.from);
+    const evs = run.events || [];
+    if (spanMemo.events !== evs || spanMemo.n !== evs.length) Object.assign(spanMemo, { events: evs, n: evs.length, from: problemSpans(evs).map((s) => s.from) });
+    const spans = spanMemo.from;
     if (spans.length) {
       add({ id: 'problem.next', title: 'Next problem (contact or alert)', section: 'Time', keywords: ['jump', 'contact', 'touch', 'alert', 'proximity'] }, () => go(spans, 1, 'problem'));
       add({ id: 'problem.prev', title: 'Previous problem (contact or alert)', section: 'Time', keywords: ['jump', 'back', 'contact', 'touch', 'alert'] }, () => go(spans, -1, 'problem'));
@@ -94,7 +99,7 @@ export function verbSpecs(app) {
       add({ id: 'found.prev', title: 'Previous finding of the analysis', section: 'Time', keywords: ['jump', 'back', 'found', 'anomaly'] }, () => go(found, -1, 'finding'));
     }
     const tp = M.tight?.available !== false ? M.tight?.tightest : null;
-    if (tp) add({ id: 'tightest.go', title: `Go to the tightest point: ${tp.clearance_m.toFixed(3)} m to ${tp.obstacle} at ${tp.t.toFixed(2)} s`, section: 'Time',
+    if (tp && Number.isFinite(tp.clearance_m) && Number.isFinite(tp.t)) add({ id: 'tightest.go', title: `Go to the tightest point: ${tp.clearance_m.toFixed(3)} m to ${tp.obstacle} at ${tp.t.toFixed(2)} s`, section: 'Time',
       keywords: ['clearance', 'minimum', 'closest', 'nearest', 'obstacle'] }, () => mv.setTime(tp.t));
 
     // the inspector: its tabs, the moment as JSON (as its `copy JSON`), the selection

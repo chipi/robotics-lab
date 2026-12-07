@@ -61,12 +61,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     os.environ["OBSERVATORY_LAYOUT"] = str(lay)
     cat = catalog(data)
     cat.put_scene(SCENE)
+    cat.put_scene({**SCENE, "id": "hall99", "name": "A hall"})      # a scene whose name holds what a time outside the run reads as
     # newest first in the index: r4 (pass), r3 (the one looked at: an alert and a contact), r2 (no verdict), r1 (fail)
     make_run(data, "duck/room/r1", records(evaluated(3.9, "fail")), started_at_ns=1_700_000_000 * 10**9)
     make_run(data, "duck/room/r2", records(evaluated(3.9, "nv")), started_at_ns=1_710_000_000 * 10**9)
     make_run(data, "duck/room/r3", records(alert(1.6, "enter"), alert(2.0, "exit"), contact(2.6, "enter"), contact(2.8, "exit"), evaluated(3.9, "fail")),
              started_at_ns=1_720_000_000 * 10**9)
     make_run(data, "duck/room/r4", records(evaluated(3.9, "pass")), started_at_ns=1_730_000_000 * 10**9)
+    make_run(data, "duck/hall99/empty", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]}), (0.5, "end", {"verdict": "ended"})],
+             started_at_ns=1_690_000_000 * 10**9)      # another scene: a run that ended before any tick
     cat.scan()
     httpd, base = serve(cat, follow=False)
     found = get(base, "/api/v1/runs/duck/room/r3/anomalies")[1]
@@ -140,10 +143,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check("must fail: it goes there", abs(pg.evaluate("window.miniview.state().t") - tight["t"]) < 1e-6)
 
     # ---- a time typed into the palette ---------------------------------------------------------------------------------------------------
-    CASES = ["2.5", "2.5s", "2.5 s", "t 2.5", "T=2.5", "0:02.5", "1:02", "ch30", "2.5.1", "1:75", ""]
+    CASES = ["2.5", "2.5s", "2.5 s", "t 2.5", "T=2.5", "0:02.5", "1:02", "ch30", "2.5.1", "1:75", "", "1:5", "1:05"]
     got = pg.evaluate(f"import('/web/shell/verbs.js').then((m) => {json.dumps(CASES)}.map(m.typedTime))")
-    check("must fail: a typed time reads seconds, `s`, `t`, `t=` and minutes:seconds, and nothing else",
-          got == [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 62, None, None, None, None], list(zip(CASES, got)))
+    check("must fail: a typed time reads seconds, `s`, `t`, `t=` and minutes:seconds (two digits of seconds), and nothing else",
+          got == [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 62, None, None, None, None, None, 65], list(zip(CASES, got)))
     check("must fail: with nothing typed `Go to a time` is not listed", "time.go" not in listing())
     at(1.0)
     open_pal()
@@ -156,8 +159,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     t0, t1 = pg.evaluate("window.miniview.state().t_range")
     open_pal()
     pg.keyboard.type("99")      # the span read before the palette opened (t0, t1 below)
-    first = pg.evaluate("(() => { const r = document.querySelector('.pal-row'); return r && r.querySelector('.pal-title').textContent; })()")
-    check("must fail: a time outside the run says so, with the run's span", first == f"99.00 s is not in this run ({t0:.2f} to {t1:.2f} s)", (first, t0, t1))
+    rows = pg.evaluate("[...document.querySelectorAll('.pal-row')].map((r) => [r.dataset.verb, r.querySelector('.pal-title').textContent])")
+    check("must fail: a time outside the run comes after what the words match (`Open scene: hall99`), and says so, with the run's span",
+          len(rows) >= 2 and "hall99" in rows[0][0] and ["time.go", f"99.00 s is not in this run ({t0:.2f} to {t1:.2f} s)"] in rows[1:], (rows[:4], t0, t1))
+    pg.keyboard.press("Escape")
+    open_pal()
+    pg.keyboard.type("199")     # nothing else matches: the time's row is the only one
     pg.keyboard.press("Enter")
     pg.wait_for_function(f"({MSG} || '').includes('not in this run')")      # at once: the palette had ignored an Enter while the last verb still ran
     check("... and Enter leaves the playhead where it was, with the message", abs(pg.evaluate("window.miniview.state().t") - 2.5) < 1e-6, pg.evaluate(MSG))
@@ -172,6 +179,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     clip = json.loads(pg.evaluate("navigator.clipboard.readText()"))
     check("must fail: `Copy this moment as JSON` copies the Moment tab's JSON at the playhead, and shows that tab",
           abs(clip.get("t") - pg.evaluate("window.miniview.state().t")) < 1e-6 and "belief" in clip and pg.evaluate("window.miniview.state().tab") == "moment", (clip, pg.evaluate("window.miniview.state().tab")))
+    # a run with no ticks and no signals yet: its Moment has no JSON, and the verb says so instead of copying the last run's
+    pg.evaluate("navigator.clipboard.writeText('unchanged')")
+    pg.evaluate("window.miniview.load('hall99', 'duck/hall99/empty')")
+    pg.wait_for_function("window.miniview.state().run === 'duck/hall99/empty'")
+    pg.wait_for_function("(document.getElementById('inspBody')?.textContent || '').includes('no ticks yet') || window.miniview.state().tab !== 'moment'")
+    run_verb("moment.json")
+    pg.wait_for_function(f"!!({MSG})")
+    msg, clip2 = pg.evaluate(MSG), pg.evaluate("navigator.clipboard.readText()")
+    check("must fail: on a run with no ticks yet `Copy this moment as JSON` says there is none, and copies nothing (not the last run's moment)",
+          "no moment" in (msg or "").lower() and clip2 == "unchanged", (msg, clip2))
+    pg.evaluate("window.miniview.load('room', 'duck/room/r3')")
+    pg.wait_for_function("window.miniview.state().run === 'duck/room/r3'")
+    ready()
     check("with nothing selected, `Clear the selection` is not listed", "sel.clear" not in listing())
     pg.evaluate("window.miniview.select({kind: 'robot', index: 1})")
     check("must fail: with a selection it is, and clears it", "sel.clear" in listing())
@@ -211,6 +231,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     check("must fail: the detectors' two verbs are listed once the analysis has answered", "det.open" in v and "det.reset" in v, sorted(k for k in v if k.startswith("det.")))
     run_verb("det.open")
     check("must fail: `Detectors: choose` opens their popover", pg.evaluate("[...document.querySelectorAll('h6')].some((h) => h.textContent === 'Detectors' && h.offsetParent !== null)"))
+    pg.evaluate("window.miniview.internals.msgClear && window.miniview.internals.msgClear()")
+    run_verb("det.reset")       # with the popover still open: pressing its button again would close it, and the reset row with it
+    pg.wait_for_timeout(300)
+    check("`Detectors: back to the defaults` works after `choose` (opening the palette closes their popover)",
+          "not on the page" not in (pg.evaluate(MSG) or ""), pg.evaluate(MSG))
     pg.keyboard.press("Escape")
     dis = pg.evaluate("document.getElementById('exportBtn').disabled")
     check("`Export this run as a video` is listed exactly when its button is enabled", ("export.video" in listing()) == (not dis), dis)

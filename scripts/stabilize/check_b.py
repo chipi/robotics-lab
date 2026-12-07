@@ -18,6 +18,7 @@ from common import (DEFAULT_DATA, DEFAULT_RAW, Result, SceneXmlError, discover, 
 DIST_TOL_M = 0.0015      # distances in result.json and the record are rounded to 0.1 to 1 mm
 REPOSE_MIN_M = 0.001     # a re-posed penetration smaller than this is inside the pose's own error (0.1 mm rounding, backlash hinges at 0)
 T_TOL_S = 0.0025         # truth t is rounded to 1 ms
+POSE_ROUND_M = 0.0001    # truth.jsonl's pose is rounded to 0.1 mm, so a distance read from it is off by up to that much
 GAP_S = 0.5              # the evaluator's own debounce, read in evaluator.py/contact.py (ONSET_GAP_S): out this long ends an alert
 LAG_TOL_S = 0.15         # an event on the record's clock may trail the true crossing by this much (one and a half navigator ticks)
 
@@ -133,9 +134,16 @@ def check_b2_result(runs, prof) -> Result:
         if abs(alert - prof["alert_m"]) > 1e-9:
             res.bad(r, f"the run's alert_m is {alert} but the profile's footprint.alert_m is {prof['alert_m']}")
         inside = sum(e["n"] for e in eps)
+        # truth.jsonl rounds the pose to 0.1 mm: a sample that close to alert_m may sit on either side of it for the evaluator, which read it unrounded
+        edge = sum(1 for d, _ in trace(r) if abs(d - alert) <= POSE_ROUND_M)
         pr = r.result["proximity"]
-        if r.result.get("proximity_samples") != inside:
-            res.bad(r, f"proximity_samples {r.result.get('proximity_samples')} but {inside} truth samples are inside {alert} m (alert from {src})")
+        n = r.result.get("proximity_samples")
+        if n is None or not inside - edge <= n <= inside + edge:
+            res.bad(r, f"proximity_samples {n} but {inside} truth samples are inside {alert} m, {edge} of them or beside them within the file's "
+                       f"0.1 mm rounding (alert from {src})")
+        elif n != inside:
+            res.info["proximity_samples off by samples within the file's 0.1 mm rounding of alert_m"] = res.info.get(
+                "proximity_samples off by samples within the file's 0.1 mm rounding of alert_m", 0) + 1
         if not eps:
             if pr is not None:
                 res.bad(r, f"proximity {pr} but the true trunk never came within {alert} m")

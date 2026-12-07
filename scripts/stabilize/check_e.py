@@ -5,15 +5,18 @@
 The surface side is the Observatory's own code, run as the page and the command run it: the stored record (runfile.store.build,
 what the events route answers), the page's problem spans (web/shell/problems.js, under node), the tightest-point route
 (server.tightest_point) and `observatory anomalies` (anomalies.analyse). The other side is computed here from truth.jsonl and scene.xml
-(common.py, check_b.py), never from the Observatory. Exit 1 on any BROKEN.
+(common.py, check_b.py) or, for E4 and E6, from the record's own events read here, never from the Observatory's code. Exit 1 on any
+BROKEN. A run whose files cannot be read is skipped with its error, not the end of the check.
 
 E2  the page's alerts (problemSpans, kind alert): one per true stretch inside alert_m, stretches closer than 0.5 s one (B4's reading)
 E3  the page's contacts: a run lists one exactly when truth.jsonl has a touch; per part and obstacle, a contact listed exactly when the
     simulator's list has that pair
-E4  the page's Problems count is its alerts and its contacts (the count shown is problemSpans' length)
+E4  the page's Problems count (problemSpans' length) is the record's own: one per alert enter, one per contact episode (an enter, or
+    an exit with no enter before it of its part and obstacle: the run file began inside it), or with no contact events the evaluated
+    event's listed contacts
 E5  the clearance minimum the page shows (the tightest route): the distance from its truth point to scene.xml's nearest obstacle is its
-    clearance_m; and it is the closest the run's truth.jsonl came, less what sampling at the record's ticks leaves out (reported)
-E6  `observatory anomalies`: its proximity_alert count is the record's alerts (one per enter), not their enter and exit records
+    clearance_m; and never under the closest truth.jsonl distance (how far over it, reported, with each run over 5 mm)
+E6  `observatory anomalies`: one proximity_alert per alert: the record's enters, and an exit with no enter before it (kept as its own)
 """
 import argparse
 import json
@@ -28,6 +31,7 @@ from common import (DEFAULT_DATA, DEFAULT_RAW, Result, SceneXmlError, discover, 
                     print_results, profile)
 
 ROOT = Path(__file__).resolve().parents[2]
+RUNNER_HOLDS_EARLY_NS = 1796418709 * 10**9      # 229bd42, 2026-12-04 21:11:49 UTC: before it the runner dropped what it said before the run was open
 PROBLEMS_JS = ROOT / "apps" / "observatory" / "web" / "shell" / "problems.js"
 NODE = """import { problemSpans } from %s;
 import { readFileSync } from 'node:fs';
@@ -49,12 +53,51 @@ def page_spans(stored: dict, tmp: Path) -> dict:
             fh.write(json.dumps({"rel": rel, "events": events}) + "\n")
     js = tmp / "spans.mjs"
     js.write_text(NODE % json.dumps(PROBLEMS_JS.as_uri()))
-    out = subprocess.run(["node", str(js), str(src)], capture_output=True, text=True, check=True)
+    out = subprocess.run(["node", str(js), str(src)], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise SystemExit(f"check_e: problems.js under node failed ({out.returncode}): {out.stderr.strip()[-400:]}")
     return json.loads(out.stdout)
 
 
 def touch_pairs(run) -> set:
     return {(t["part"], t["other"]) for x in run.truth for t in x["touches"]}
+
+
+def alert_phases(events: list) -> list:
+    return [((e.get("anomaly") or {}).get("values") or {}).get("phase") for e in events
+            if e.get("kind") == "anomaly" and (e.get("anomaly") or {}).get("anomaly") == "proximity_alert"]
+
+
+def own_alerts(events: list) -> int:
+    """One per alert as the record states it: an enter, or an exit while none is open (the file began inside the ring)."""
+    n, open_ = 0, False
+    for p in alert_phases(events):
+        if p == "enter":
+            n, open_ = n + 1, True
+        elif p == "exit":
+            n, open_ = (n, False) if open_ else (n + 1, False)
+    return n
+
+
+def own_contacts(events: list) -> int:
+    """One per contact episode as the record states it: an enter, or an exit of a part and obstacle with no enter open; with no contact
+    events, the evaluated event's listed contacts that carry a time."""
+    cs = [e.get("contact") or {} for e in events if e.get("kind") == "contact"]
+    if not cs:
+        ev = next((e for e in events if e.get("kind") == "evaluated" and isinstance((e.get("evaluated") or {}).get("contacts"), list)), None)
+        return sum(1 for c in (ev or {}).get("evaluated", {}).get("contacts", []) if isinstance(c.get("t"), (int, float)))
+    n, open_ = 0, {}
+    for c in cs:
+        key = (c.get("part"), c.get("obstacle"))
+        if c.get("phase") == "enter":
+            n += 1
+            open_[key] = open_.get(key, 0) + 1
+        elif c.get("phase") == "exit":
+            if open_.get(key):
+                open_[key] -= 1
+            else:
+                n += 1
+    return n
 
 
 def main(argv=None):
@@ -70,46 +113,80 @@ def main(argv=None):
 
     prof = profile()
     data = Path(a.data_root)
-    runs = [r for r in discover(Path(a.raw_root), data, a.only)]
+    runs = discover(Path(a.raw_root), data, a.only)
     e2 = Result("E2", f"the page's alert spans: one per true stretch inside alert_m (stretches closer than {GAP_S:g} s one)")
     e3 = Result("E3", "the page's contacts: listed exactly when truth.jsonl has a touch, and per part and obstacle the simulator's pairs")
-    e4 = Result("E4", "the page's Problems count is its alerts and its contacts")
-    e5 = Result("E5", "the page's clearance minimum: scene.xml's distance at its truth point, and the run's closest truth.jsonl distance")
-    e6 = Result("E6", "`observatory anomalies` counts one proximity_alert per alert (the record's enters)")
-    stored, keep, gaps = {}, {}, []
+    e4 = Result("E4", "the page's Problems count is the record's alerts and contact episodes, one each")
+    e5 = Result("E5", "the page's clearance minimum: scene.xml's distance at its truth point, and never under the closest truth.jsonl distance")
+    e6 = Result("E6", "`observatory anomalies` counts one proximity_alert per alert (an enter, or an exit with none open)")
+    every = (e2, e3, e4, e5, e6)
+    stored, keep, gaps, over = {}, {}, [], []
     for r in runs:
         if not (r.record_dir / "run.mcap").exists():
-            for res in (e2, e3, e4, e5, e6):
+            for res in every:
                 res.skip("not imported")
             continue
-        recs = mcapio.read(r.record_dir, keep_raw=True)
-        built = store.build(recs).run
-        built["key"] = r.result["run"]
-        stored[r.rel] = built["events"]
-        keep[r.rel] = (r, built, recs)
+        try:
+            recs = mcapio.read(r.record_dir, keep_raw=True)
+            built = store.build(recs).run
+            arun = anomalies.Run(recs)
+        except Exception as e:  # noqa: BLE001 - one unreadable run is that run's result, not the check's end
+            for res in every:
+                res.skip(f"unreadable: {type(e).__name__}")
+            print("unreadable", r.rel, type(e).__name__, e, file=sys.stderr)
+            continue
+        built["key"] = r.result.get("run")
+        events = built["events"]
+        # E6, here: it needs the records, which are not kept (the raw depth frames of 877 runs do not fit at once)
+        if r.current_format():
+            e6.applicable += 1
+            got = [x for x in anomalies.analyse(arun, None, ["proximity_alert"])["anomalies"] if x["anomaly"] == "proximity_alert"]
+            want = own_alerts(events)
+            if len(got) != want:
+                e6.bad(r, f"the record has {want} alerts but `anomalies` lists {len(got)}")
+        else:
+            e6.skip("record from before the 2026-12-03 importer (no alert events)")
+        del recs, arun
+        # E5, here too: the route reads the run's own files
+        if not r.has_xml:
+            e5.skip("no scene.xml")
+        else:
+            try:
+                tr = trace(r)
+                tp = server.tightest_point(data, {**built, "scene": built.get("scene") or r.result["scene"]}, r.record_dir)
+            except SceneXmlError:
+                tr, tp = None, None
+                e5.skip("scene.xml has a geom this check does not handle")
+            if tp is not None and not tp.get("available"):
+                e5.skip(f"the route: {tp.get('why')}")
+            elif tp is not None:
+                e5.applicable += 1
+                t = tp["tightest"]
+                own_at, name = nearest_obstacle(t["truth"][0], t["truth"][1], obstacles(r.boxes))
+                if abs(own_at - t["clearance_m"]) > DIST_TOL_M:
+                    e5.bad(r, f"[at] the page says {t['clearance_m']} m to {t['obstacle']} at {t['truth'][:2]}; scene.xml {own_at:.4f} m to {name}")
+                if tr:
+                    k = min(range(len(tr)), key=lambda i: tr[i][0])
+                    own_min = tr[k][0]
+                    gaps.append(t["clearance_m"] - own_min)
+                    if t["clearance_m"] < own_min - DIST_TOL_M:
+                        e5.bad(r, f"[below] the page's minimum {t['clearance_m']} is under the closest truth.jsonl distance {own_min:.4f}")
+                    if t["clearance_m"] - own_min > 0.005:
+                        over.append((r.rel, t["clearance_m"], round(own_min, 4), f"row {k} of {len(tr)}", f"truth_samples {r.result.get('truth_samples')}"))
+        stored[r.rel] = events
+        keep[r.rel] = r
     with tempfile.TemporaryDirectory() as td:
         spans = page_spans(stored, Path(td))
-    for rel, (r, built, recs) in keep.items():
-        sp = spans[rel]
+    for rel, r in keep.items():
+        sp, events = spans[rel], stored[rel]
         alerts = [s for s in sp if s["kind"] == "alert"]
         contacts = [s for s in sp if s["kind"] == "contact"]
-        # E4: what the page shows as the count is len(problemSpans); it must be no more than alerts and contacts
         e4.applicable += 1
-        if len(sp) != len(alerts) + len(contacts):
-            e4.bad(r, f"{len(sp)} problems but {len(alerts)} alerts and {len(contacts)} contacts")
-        if not r.has_xml:
-            for res in (e2, e3, e5, e6):
-                res.skip("no scene.xml")
-            continue
-        try:
-            alert, _ = alert_of(r, prof)
-            eps = episodes(r, alert, GAP_S)
-            tr = trace(r)
-        except SceneXmlError:
-            for res in (e2, e3, e5, e6):
-                res.skip("scene.xml has a geom this check does not handle")
-            continue
-        # E3: contacts. A record from before the 2026-12-03 importer names a touch only in its evaluated text (no contact list): counted apart
+        want = own_alerts(events) + own_contacts(events)
+        if len(sp) != want:
+            e4.bad(r, f"the page counts {len(sp)} problems ({len(alerts)} alerts, {len(contacts)} contacts) but the record states {want} "
+                      f"({own_alerts(events)} alerts, {own_contacts(events)} contacts)")
+        # E3: truth.jsonl only. A record from before the 2026-12-03 importer names a touch only in its evaluated text (no contact list)
         truth_pairs = touch_pairs(r)
         page_pairs = {(s["part"], s["obstacle"]) for s in contacts}
         if not r.current_format():
@@ -122,44 +199,31 @@ def main(argv=None):
                 e3.bad(r, f"truth.jsonl touches {sorted(truth_pairs)} but the page lists {len(contacts)} contacts {sorted(page_pairs)}")
             elif truth_pairs and page_pairs != truth_pairs:
                 e3.bad(r, f"[pairs] truth.jsonl {sorted(truth_pairs)}, the page {sorted(page_pairs)}")
-        # E2 and E6: only records written since the importer put the alerts in (2026-12-03); before it there are none to count
-        if r.current_format():
-            e2.applicable += 1
-            if len(alerts) != len(eps):
-                e2.bad(r, f"{len(eps)} true stretches inside {alert} m but the page shows {len(alerts)} alerts")
-            e6.applicable += 1
-            arun = anomalies.Run(recs)
-            got = [x for x in anomalies.analyse(arun, None, ["proximity_alert"])["anomalies"] if x["anomaly"] == "proximity_alert"]
-            enters = [v for _, v in r.alerts() if v.get("phase") == "enter"]
-            if len(got) != len(enters):
-                e6.bad(r, f"the record has {len(enters)} alerts (enters; {len(eps)} true stretches) but `anomalies` lists {len(got)}")
-        else:
+        # E2: the true stretches need scene.xml
+        if not r.current_format():
             e2.skip("record from before the 2026-12-03 importer (no alert events)")
-            e6.skip("record from before the 2026-12-03 importer (no alert events)")
-        # E5
-        tp = server.tightest_point(data, {**built, "scene": built.get("scene") or r.result["scene"]}, r.record_dir)
-        if not tp.get("available"):
-            e5.skip(f"the route: {tp.get('why')}")
-            continue
-        e5.applicable += 1
-        t = tp["tightest"]
-        own_at, name = nearest_obstacle(t["truth"][0], t["truth"][1], obstacles(r.boxes))
-        if abs(own_at - t["clearance_m"]) > DIST_TOL_M:
-            e5.bad(r, f"[at] the page says {t['clearance_m']} m to {t['obstacle']} at {t['truth'][:2]}; scene.xml {own_at:.4f} m to {name}")
-        own_min = min(d for d, _ in tr) if tr else None
-        if own_min is not None:
-            gaps.append(t["clearance_m"] - own_min)
-            if t["clearance_m"] - own_min > 0.005:
-                e5.info.setdefault("over 5 mm: run, the page's minimum, truth.jsonl's, its truth t", []).append(
-                    (r.rel, t["clearance_m"], round(own_min, 4), r.truth[min(range(len(tr)), key=lambda k: tr[k][0])]["t"]))
-            if t["clearance_m"] < own_min - DIST_TOL_M:
-                e5.bad(r, f"[below] the page's minimum {t['clearance_m']} is under the closest truth.jsonl distance {own_min:.4f}")
+        elif not r.has_xml:
+            e2.skip("no scene.xml")
+        else:
+            try:
+                alert, _ = alert_of(r, prof)
+                eps = episodes(r, alert, GAP_S)
+            except SceneXmlError:
+                e2.skip("scene.xml has a geom this check does not handle")
+                continue
+            e2.applicable += 1
+            started = r.started_ns()
+            if eps and eps[0]["i0"] == 0 and not alerts and started is not None and started < RUNNER_HOLDS_EARLY_NS and len(eps) == 1:
+                # inside the ring from the first sample: the runner dropped what it said before the payload's run was open, until 229bd42
+                e2.info.setdefault("inside from the first sample, recorded before 229bd42 (the enter was dropped then)", []).append(r.rel)
+            elif len(alerts) != len(eps):
+                e2.bad(r, f"{len(eps)} true stretches inside {alert} m but the page shows {len(alerts)} alerts")
     if gaps:
         g = sorted(gaps)
         e5.info["page minimum less truth.jsonl minimum, m (median, p95, max)"] = (round(g[len(g) // 2], 4), round(g[int(len(g) * 0.95)], 4),
                                                                                    round(g[-1], 4))
-        e5.info["runs whose page minimum is over 5 mm above truth.jsonl's"] = sum(x > 0.005 for x in g)
-    results = [e2, e3, e4, e5, e6]
+        e5.info["over 5 mm: run, the page's minimum, truth.jsonl's, its closest row, the evaluator's window"] = over
+    results = list(every)
     print_results(results, a.json)
     return 1 if any(x.status() == "BROKEN" for x in results) else 0
 

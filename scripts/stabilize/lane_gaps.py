@@ -1,11 +1,11 @@
 """How often the timeline's stream lanes leave a real gap unmarked, over every run of an installation's data (read only).
 
-The lane (web/shell/lanes.js): a stream's sample times; `regular` when the mean absolute deviation of its steps from their median is under half the
-median; then a step over 2.5 times the median is hatched as a gap (the 6 px floor depends on the zoom and is left out here). A real gap here: a step over
+The lane (web/shell/lanes.js): a stream's sample times; `regular` when the median absolute deviation of its steps from their median is under half
+the median (the mean's, before 928a6d7: `--rule mean` measures that one), a text signal never; then a step over 2.5 times the median is hatched as a gap (the 6 px floor depends on the zoom and is left out here). A real gap here: a step over
 2.5 times the stream's 10th-percentile step (its own fastest regular step), so a stream with gaps on most steps still has a cadence to measure against.
 The tick streams as the presence route builds them (server.presence): belief, truth, tilt, the depth kinds, the raw frames, sightings, signals.
 
-    cd apps/observatory && nice .venv/bin/python ../../scripts/stabilize/lane_gaps.py /work/microduck-nav-runs/r6/scratch/data/runs
+    cd apps/observatory && nice .venv/bin/python ../../scripts/stabilize/lane_gaps.py /work/microduck-nav-runs/r6/scratch/data/runs [--rule mean]
 """
 import json
 import statistics
@@ -22,7 +22,8 @@ def stats(ts):
         return 0.0, False
     d = sorted(b - a for a, b in zip(ts, ts[1:]))
     med = d[len(d) >> 1]
-    dev = sum(abs(x - med) for x in d) / len(d)
+    ad = sorted(abs(x - med) for x in d)
+    dev = ad[len(ad) >> 1] if RULE == "median" else sum(ad) / len(ad)
     return med, med > 0 and dev < 0.5 * med
 
 
@@ -41,6 +42,7 @@ def streams(run):
 
 
 root = Path(sys.argv[1])
+RULE = "mean" if sys.argv[2:4] == ["--rule", "mean"] else "median"
 per = defaultdict(lambda: {"runs": 0, "with_gaps": 0, "gaps": 0, "hatched": 0, "missed_runs": 0, "irregular_with_gaps": 0, "median_is_gap": 0, "examples": []})
 n = bad = 0
 for mcap in sorted(root.glob("*/*/run-*/run.mcap")):
@@ -63,6 +65,8 @@ for mcap in sorted(root.glob("*/*/run-*/run.mcap")):
             continue
         real = [i for i, s in enumerate(steps) if s > 2.5 * p10]
         med, regular = stats(ts)
+        if RULE == "median" and sid.startswith("signals.") and (getattr(run.data, "sig_kinds", {}) or {}).get(sid[len("signals."):]) == "text":
+            regular = False
         hatched = [i for i, s in enumerate(steps) if regular and med and s > 2.5 * med]
         if not real:
             continue
@@ -74,7 +78,7 @@ for mcap in sorted(root.glob("*/*/run-*/run.mcap")):
             p["missed_runs"] += 1
             if not regular:
                 p["irregular_with_gaps"] += 1
-            elif med > 2.5 * p10 / 2.5 and len(real) * 2 >= len(steps):
+            elif med > p10 and len(real) * 2 >= len(steps):
                 p["median_is_gap"] += 1
             if len(p["examples"]) < 3:
                 p["examples"].append({"run": str(mcap.parent.relative_to(root)), "samples": len(ts), "real_gaps": len(real), "hatched": len(set(real) & set(hatched)),

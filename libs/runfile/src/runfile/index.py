@@ -70,13 +70,21 @@ class Index:
         """An index written before a column gains it. Its runs are final and unchanged, so a scan would never read them again to fill
         it: their file signature is forgotten, and the next scan reads each once. Adding, not rebuilding, keeps a service still running
         the code before the column working on the same index."""
-        have = {r[1] for r in self.db.execute("pragma table_info(runs)")}
-        added = [c for c in ("outcome",) if c not in have]           # outcome: the evaluator's verdict (STABILIZE-E, E1b)
-        if added:
-            with self.db:
-                for c in added:
-                    self.db.execute(f"alter table runs add column {c} text")
+        # the look, the add and the reset in one write transaction: another process opening the same old index (the service and a command)
+        # waits for it, then finds the column; sqlite3's own transactions would commit the ALTER apart from the look and the reset
+        self.db.commit()
+        self.db.execute("begin immediate")
+        try:
+            have = {r[1] for r in self.db.execute("pragma table_info(runs)")}
+            added = [c for c in ("outcome",) if c not in have]           # outcome: the evaluator's verdict (STABILIZE-E, E1b)
+            for c in added:
+                self.db.execute(f"alter table runs add column {c} text")
+            if added:
                 self.db.execute("update runs set size = null")
+            self.db.execute("commit")
+        except BaseException:
+            self.db.execute("rollback")
+            raise
 
     # ---- the service lock ------------------------------------------------------------------------------
     @property

@@ -687,6 +687,10 @@ def robot_records(run: Run) -> list:
             ring["t_end"] = round(max(e["t"], ring["t"]), 3)
             if (e.get("values") or {}).get("min_clearance_m") is not None:
                 ring["values"]["min_clearance_m"] = e["values"]["min_clearance_m"]
+            if e.get("margin") is not None:          # the exit's margin is from the tightest point; the enter's from where it began
+                ring["margin"] = e["margin"]
+            if e.get("summary"):
+                ring["summary"] = f"{ring['summary']}; {e['summary']}" if ring["summary"] else e["summary"]
             ring = None
             continue
         where = {"frame": "world"}

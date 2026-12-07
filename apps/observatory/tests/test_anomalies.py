@@ -300,7 +300,10 @@ check("must fail: the runner's proximity alert is read from the run as one recor
       "place, the margin and the tightest distance the exit names",
       [(a["source"], a["module"], a["severity"], a["t"], a["t_end"], a["margin"], a["where"].get("truth"), a["values"]["phase"],
         a["values"].get("min_clearance_m")) for a in got]
-      == [("harness", "runner", "minor", 3.1, 4.1, 0.012, [1.25, 2.5], "enter", 0.071)], got)
+      == [("harness", "runner", "minor", 3.1, 4.1, 0.059, [1.25, 2.5], "enter", 0.071)], got)
+check("must fail: ... its margin and summary say how deep it went (the exit's, from the tightest point), not only how it began",
+      got and got[0]["margin"] == 0.059 and "0.118 m from wall_n" in got[0]["summary"] and "tightest was 0.071" in got[0]["summary"],
+      got and (got[0]["margin"], got[0]["summary"]))
 check("... and the run's own enter event is left as it was (the record takes a copy of its values)",
       "min_clearance_m" not in [e for e in pa.events if e.get("kind") == "anomaly"][0].get("values", {}) and "min_clearance_m" not in ALERT["values"], [e for e in pa.events if e.get("kind") == "anomaly"][0])
 two = make(still(60, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", ALERT), (4.1, "anomaly", OUT), (5.0, "anomaly", {**ALERT, "values": {**ALERT["values"], "obstacle": "box_a"}})])
@@ -308,6 +311,11 @@ got = [a for a in A.analyse(two, None)["anomalies"] if a["anomaly"] == "proximit
 check("... a second alert with no exit yet (still inside at the end) is its own record, lasting to its own time",
       [(a["t"], a["t_end"], a["values"]["obstacle"]) for a in got] == [(3.1, 4.1, "wall_n"), (5.0, 5.0, "box_a")], got)
 orphan = [a for a in A.analyse(make(still(30, [1.0, 1.0, 0.0]), events=[(4.1, "anomaly", OUT)]), None)["anomalies"] if a["anomaly"] == "proximity_alert"]
+nested = make(still(60, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", ALERT), (3.5, "anomaly", {**ALERT, "values": {**ALERT["values"], "obstacle": "box_a"}}),
+                                                  (4.1, "anomaly", OUT)])
+got = [a for a in A.analyse(nested, None)["anomalies"] if a["anomaly"] == "proximity_alert"]
+check("... an enter while one is open (the evaluator keeps one ring, so a broken record): the first stays as it began, the exit closes the second",
+      [(a["t"], a["t_end"], a["values"]["obstacle"]) for a in got] == [(3.1, 3.1, "wall_n"), (3.5, 4.1, "box_a")], got)
 check("... an exit with no enter before it (the run file began inside the ring) is kept, as its own record",
       [(a["t"], a["values"]["phase"]) for a in orphan] == [(4.1, "exit")], orphan)
 check("... `--detector proximity_alert` asks for them, and another detector does not bring them",

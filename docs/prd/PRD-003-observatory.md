@@ -215,9 +215,11 @@ decides it), **Proposed** (in a Proposed RFC), **New** (this PRD proposes it).
 
 ### FR10: The agent's face
 
-- **FR10.1** [Built] A read-only MCP server, a client of a running Observatory, with twelve tools:
-  health, runs, one run, its events, state at t, presence, semantic records, comparing two runs,
-  scenes, one scene, robots, one robot (`mcp_server.py`; started by `observatory mcp`).
+- **FR10.1** [Built] A read-only MCP server, a client of a running Observatory, with fifteen tools:
+  health, runs (filtered by the evaluator's verdict, the newest 50 unless asked), one run, its
+  events, state at t, presence, semantic records, the clearance line, the tightest point, the found
+  anomalies, comparing two runs, scenes (counted by verdict), one scene, robots, one robot
+  (`mcp_server.py`; started by `observatory mcp`).
 - **FR10.2** [Built] Commands with pictures and text for what the page shows: events, anomalies,
   state, frame, film, sensor, video, scenes, runs (`cli.py`). The MCP server returns data only,
   not pictures.

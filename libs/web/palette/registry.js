@@ -2,7 +2,8 @@
 // here: that is the app's `run`. `api` and `mcp` are metadata (the route or tool a verb mirrors); the registry only keeps them.
 // register({id, title, section, keywords, when, hotkey, run, danger: 'none'|'confirm'|'stop', api, mcp, parse}) -> unregister
 // `parse(query, ctx)` makes a verb that reads what is typed (a time to go to): it returns {title, arg} when the query is one it takes, else null; the
-// palette then lists it under that title and runs run(ctx, arg). It is not listed when nothing it takes is typed.
+// palette then lists it under that title and runs run(ctx, arg), before the matches, or after them with `after: true` (it read the query but cannot do
+// it: a time outside the run). It is not listed when nothing it takes is typed.
 // list(ctx) -> the verbs whose when(ctx) holds, the STOP verbs first, then registration order.
 export const DANGER = ['none', 'confirm', 'stop'];
 

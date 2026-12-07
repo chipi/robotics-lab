@@ -227,6 +227,41 @@ with tempfile.TemporaryDirectory() as tmp:
     rows2 = {r["id"]: r.get("outcome") for r in cat2.list_runs()}
     check("must fail: an index from before the outcome gains it, and its runs are read again on the next scan",
           rows2 == {"won": "pass", "lost": "fail", "unsure": "no_verdict", "older": None}, rows2)
+    # two processes opening the same old index at once (the service and a command): the other adds the column while this one opens it.
+    # Checking for the column outside the write lock made this one add it too, and fail with "duplicate column name"
+    import threading
+    import time
+    del cat2
+    gc.collect()
+    db = sqlite3.connect(idx)
+    db.executescript("alter table runs drop column outcome;")
+    db.commit()
+    db.close()
+    holding = threading.Event()
+
+    def other():
+        o = sqlite3.connect(idx, isolation_level=None, timeout=5.0)
+        o.execute("begin immediate")
+        holding.set()
+        o.execute("alter table runs add column outcome text")
+        o.execute("update runs set size = null")
+        time.sleep(0.5)
+        o.execute("commit")
+        o.close()
+
+    th = threading.Thread(target=other)
+    th.start()
+    holding.wait()
+    try:
+        cat3, err = catalog(data, index=idx), None
+    except sqlite3.OperationalError as e:
+        cat3, err = None, e
+    th.join()
+    check("must fail: an old index another process is adding the column to opens (it waits, and finds the column there)", err is None, err)
+    if cat3 is not None:
+        cat3.scan()
+        rows3 = {r["id"]: r.get("outcome") for r in cat3.list_runs()}
+        check("... and its runs are read again, the other's reset kept", rows3 == {"won": "pass", "lost": "fail", "unsure": "no_verdict", "older": None}, rows3)
 
 # ---- the cache is bounded by memory; live runs and open streams stay --------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:

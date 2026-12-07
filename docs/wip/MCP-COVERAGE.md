@@ -182,13 +182,17 @@ against a scratch Observatory over 879 real runs:
   the pair once; STABILIZE-E, E1c and E6).
 - Not changed: 678 of the 879 runs (1 to 3 December) have no `outcome`, their records holding the
   verdict as text only; test runs, not re-imported (the operator, 2026-12-07). The heavy windows,
-  the meshes and the archive stay out.
+  the meshes and the archive stay out, by the rules above.
+- Mission Control's MCP, the same day: its API has the same 65 routes as the table above (none
+  added since 2026-11-24), and `apps/mission-control/tests/test_mcp.py` passes (41 allowed routes,
+  each one a tool uses).
 
 ## What this step did not check
 
 - The Observatory MCP was driven against test Observatories only
-  (`apps/observatory/tests/test_mcp.py`), not the deployed one. Anomalies and the archive dry
-  run are CLI only and not tools.
+  (`apps/observatory/tests/test_mcp.py`), not the deployed one (2026-11-24); on 2026-12-07 also
+  against a scratch Observatory over 879 real runs. The archive's dry run is CLI only and not a
+  tool; the found anomalies are (`get_run_found_anomalies`, 2026-12-07).
 - The tools were driven against the fake robot and the duck behind the fake adapter (a simulated
   duck and a duck whose variant is real): no real robot, no simulator host.
 - `use_profile_version`, `start_calibration` and `keep_calibration` decide "real" from the

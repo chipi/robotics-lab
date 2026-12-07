@@ -72,17 +72,24 @@ written since; 316 runs have no `scene.xml`.
 
 | # | Surface | The runs | Result |
 | --- | --- | --- | --- |
-| E2 | The page's alerts (Problems lane, ring) | 201: one per true stretch inside `alert_m` but one run | HOLDS but the probe below |
+| E2 | The page's alerts (Problems lane, ring) | 201: one per true stretch inside `alert_m`; one probe recorded before 229bd42, below | HOLDS |
 | E3 | The page's contacts | 201: listed exactly when the simulator listed a touch, the same part and obstacle pairs | HOLDS |
-| E4 | The page's Problems count | 877: its alerts and its contacts, nothing else | HOLDS |
+| E4 | The page's Problems count | 877: one per alert and contact episode the record states, counted here from its events | HOLDS |
 | E5 | The page's clearance minimum (tightest point) | 561: never under the true closest distance; over it by up to 11.2 mm, by more than 5 mm in 7 | HOLDS, see below |
 | E6 | `observatory anomalies` | 34 of 201 runs listed each alert twice (its enter and its exit) | BROKEN, fixed |
 | E7 | The MCP tools | the evaluator's verdict reaches `list_runs` and `get_run` (since E1b); three of the page's views were not tools | fixed, see the MCP review |
 | B3 | `result.json` `min_clearance_m` | 561: the true closest over the evaluator's window (B3-window, 0 violations); the 10 known rows after the verdict | HOLDS |
 
-- **E2, the one run:** `item6-touch/ch31-s304-probe-4d212a`, the probe placed touching a box. It
-  starts inside the ring, never enters it, so no alert is written; `result.json` has it inside for
-  all 201 samples. Not a summary's error: there is no alert to show.
+- **E2, the one run:** `item6-touch/ch31-s304-probe-4d212a`, the probe placed touching a box,
+  inside the ring from its first sample (`result.json`: 201 of 201 samples inside). Its record has
+  neither the alert's enter nor the contact's: both are said at the first sample, before the
+  payload's run is open, and the runner dropped what it said then. Fixed in 229bd42 the same
+  evening (the runner holds them until the run is open; `test_run_records`); this run was recorded
+  at 17:25, before it. Replayed on today's code with this run's own files, both enters are written.
+- **E4, the check itself (the review, 2026-12-07):** it first compared the page's count with the
+  page's own two kinds, which cannot differ. It now counts the record's alert enters and contact
+  episodes (an enter, or an exit with none open, or the evaluated list) from its events, apart from
+  `problems.js`; a mutant of `problems.js` that counts exits too makes it fail (11 of 32 runs).
 - **E3, the older records:** 8 runs from 2026-12-02 had a simulator touch that their records name
   only in the evaluated text; the page lists none for them. Test runs, not re-imported (the
   operator, 2026-12-07).
@@ -101,17 +108,34 @@ written since; 316 runs have no `scene.xml`.
   | `ab-a1/rep3/cur/ch24-s6` | 0.2959 | 0.2904 | 1093 of 1109, in a 0.85 s gap of the ticks |
 
   Four are B3's rows logged after the verdict (runs of 2026-12-02, before 207dbe9), outside what
-  the evaluator read too. Two are the run's last `truth.jsonl` row; whether the record had a tick
-  after it was not checked. In the last, the record has no tick from 54.32 to 55.17 s and the
-  page's line shows that hole (f71d2e8). The page never shows a closer approach than the truth had.
+  the evaluator read too. Two are the run's last `truth.jsonl` row: the record's tick before it is
+  0.04 to 0.06 s earlier, its next and last tick 0.65 to 0.86 s later with no truth left to pair
+  (`truth_copy`: verify-touch `after_truth` 1; minilab-contact, an older record, its one unpaired
+  tick), so no tick carries that row. In the last, the record has no tick from 54.32 to 55.17 s
+  and the page's line shows that hole (f71d2e8). The page never shows a closer approach than the
+  truth had.
   Not changed: the record holds the truth only at its ticks, so the page cannot find a closer one.
 - **B2r, 2 runs off by one sample:** a truth sample 0.02 to 0.03 mm under 0.13 m in each
-  (0.12997, 0.12998), under `truth.jsonl`'s 0.1 mm rounding: the check is stricter than the file.
+  (0.12997, 0.12998), under `truth.jsonl`'s 0.1 mm rounding: the check was stricter than the file.
+  `check_b.py` now allows the samples within 0.1 mm of `alert_m` either way and counts them as
+  info: B2r holds on `ab-a1/rep2` (32 runs, the 2 counted).
 - **E6, fixed:** `anomalies.robot_records` writes one record per alert, from its enter to its
-  exit, with the tightest distance its exit names; an enter with no exit is its own record, an exit
-  with no enter is kept. `test_anomalies` (failing first: one record, not two; a second alert still
-  open; the run's own event untouched); five mutants killed. Over the 201 runs: 34 runs listed
+  exit, with the tightest distance, the margin and the summary its exit gives (the review: at
+  first it kept the enter's margin, which understated how deep the alert went); an enter with no
+  exit is its own record, an exit with no enter is kept. `test_anomalies` (failing first: one
+  record, not two; the exit's margin and summary; a second alert still open; an enter while one is
+  open; the run's own event untouched); seven mutants killed. Over the 201 runs: 34 runs listed
   each alert twice, 0 now.
+- **E1a, again (the review):** the summary counted a probe (`--start`/`--goal`, one moment of a
+  seed's run) as a run of the challenge, ended with a KeyError on a `result.json` with no `run`,
+  and dropped one it could not read. Probes are counted apart now (`probes`), a missing `run` is
+  the folder's name, an unreadable file is listed (`unreadable`); `test_challenge_summary`, three
+  checks failing first, three mutants killed.
+- **E1b, again (the review):** the index's new column was added outside a write lock: two
+  processes opening the same old index at once (the service and a command) both added it, and the
+  second failed with `duplicate column name`. The look, the add and the reset are one `begin
+  immediate` transaction now; `test_index` (another connection adding the column while this one
+  opens: failing first with that error).
 - **E7, the MCP:** `test_mcp` checks that `list_runs` and `get_run` carry `outcome` (a mutant
   that drops the index's outcome is killed). The review of the MCP against the page, the same day,
   is in [MCP-COVERAGE.md](MCP-COVERAGE.md): the clearance line, the tightest point and the found

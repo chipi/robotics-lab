@@ -1364,6 +1364,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     $('tabExplore').setAttribute('aria-selected', M.tab === 'explore'); $('tabDecided').setAttribute('aria-selected', M.tab === 'decided');
     el.hidden = M.tab === 'explore'; $('explore').hidden = M.tab !== 'explore';
     if (M.tab === 'explore') { explore?.follow(); return; }
+    momentJson = null;               // drawn below for this run and moment only: never the last run's
     if (!M.run || (!hasTicks() && !hasSignals())) { el.innerHTML = `<div class="empty">${M.run ? 'The run has no ticks yet.' : 'No run open.'}</div>`; return; }
     if (M.tab === 'decided') {         // rebuilt on a live event or, with a selection, on a time step: a focused row keeps the focus (else Space plays)
       const rows = () => [...el.querySelectorAll('[tabindex="0"]')], at = el.contains(document.activeElement) ? rows().indexOf(document.activeElement) : -1;
@@ -1399,8 +1400,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       else {
         const sty = styleOf(d.stream), id = d.stream;
         el.innerHTML = isec('s', esc(cap(d.detail || d.kind)), sty.c, kv('x', fx(d.p[0]), 'm') + kv('y', fx(d.p[1]), 'm') + kv('Height z', fx(d.height), 'm')
-          + (d.yaw != null ? kv('Yaw', fx(deg(d.yaw), 1), '°') : '') + (d.res ? kv('Cell size', fx(d.res, 4), 'm') : '') + kv('Frame tick', `${d.tick + 1} of ${M.run.ticks}`) + kv('Time', fx(d.t, 2), 's'), `<span class="fchip">${esc(d.frame)}</span>`)
-          + (d.rows || []).map(([k, v]) => kv(esc(k), v == null ? '—' : esc(String(v)), '', v == null ? 'na' : '')).join('')
+          + (d.yaw != null ? kv('Yaw', fx(deg(d.yaw), 1), '°') : '') + (d.res ? kv('Cell size', fx(d.res, 4), 'm') : '') + kv('Frame tick', `${d.tick + 1} of ${M.run.ticks}`) + kv('Time', fx(d.t, 2), 's')
+          + (d.rows || []).map(([k, v]) => kv(esc(k), v == null ? '—' : esc(String(v)), '', v == null ? 'na' : '')).join(''), `<span class="fchip">${esc(d.frame)}</span>`)
           + `<div class="evnav" style="padding-top:8px"><button id="toRow" data-stream="${esc(id)}" title="${esc(id)}">${svgI('chev', 12)} Select the stream</button></div>`;
       }
     }
@@ -1470,7 +1471,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       ['Alert distance', 'data-ring', w && sh('anomalies') && sp.some((x) => x.kind === 'alert' && x.r > 0), 'ring'],
       // what the analysis found (the replay's stage 4): a hollow square, in its severity's colour on the map, so the key is the shape alone
       ['Found by the analysis', 'text-2', sh('anomalies') && (M.run.found || []).some((a) => a.where?.belief || (w && a.where?.truth)), 'sq'],
-      ['Tightest point', 'text-1', w && sh('anomalies') && !!M.run.tight?.tightest, 'tg']];
+      ['Tightest point', 'text-1', w && sh('anomalies') && (M.run.tight?.tightest?.truth || []).slice(0, 2).filter(Number.isFinite).length === 2, 'tg']];
     const shape = (ln) => (['x', 'ring', 'sq', 'tg'].includes(ln) ? ln : ln ? 'ln' : '');
     return L.filter((x) => x[2]).map(([n, c, , ln, faint]) => `<span><i class="${shape(ln)}" style="--c:var(--${c});background:var(--${c})${faint ? ';opacity:.4' : ''}"></i>${n}</span>`).join('');
   }
@@ -1609,7 +1610,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       + refs.map(([w, v, st]) => `<span class="cl-tag ${w}" style="top:${(yOf(v) - 1).toFixed(2)}px" title="${esc(`${w} ${v.toFixed(3)} m: ${c.source?.[w === 'alert' ? 'alert_m' : 'radius_m'] ?? 'unknown source'}`)}"><b aria-hidden="true">${glyph(st)}</b> ${w} ${v.toFixed(3)} m</span>`).join('')
       + (k < 0 ? '' : (() => {
         const text = `min ${c.clearance_m[k].toFixed(3)} m, ${name(k)}, at ${c.t[k].toFixed(2)} s`;
-        return `<span class="cmin" role="button" tabindex="0" data-t="${c.t[k]}" data-v="${c.clearance_m[k]}" data-obstacle="${esc(name(k))}" aria-label="${esc(text)}" title="${esc(text)}" style="left:${pct(c.t[k]).toFixed(3)}%;top:${yOf(c.clearance_m[k]).toFixed(2)}px"><i></i><b data-full="${esc(text)}" data-short="min ${c.clearance_m[k].toFixed(3)} m">${esc(text)}</b></span>`;
+        return `<span class="cmin" role="button" tabindex="0" data-t="${c.t[k]}" data-v="${c.clearance_m[k]}" data-obstacle="${esc(name(k))}" aria-label="${esc(text)}" title="${esc(text)}" style="left:${pct(c.t[k]).toFixed(3)}%;top:${yOf(c.clearance_m[k]).toFixed(2)}px"><i></i><b data-short="min ${c.clearance_m[k].toFixed(3)} m">${esc(text)}</b></span>`;
       })());
     placeMin();
   }
@@ -2102,7 +2103,11 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         views: () => [...$('layoutSeg').querySelectorAll('button')].map((b) => [b.dataset.view, b.textContent.trim()]),
         canLive: () => !$('tm-golive').hidden, goLive: () => setFollow(true), layout: layoutApi?.act ?? null,
         // the Moment tab's `copy JSON`: its JSON is made as the tab is drawn, so the tab is drawn first
-        copyMoment: () => { M.tab = 'moment'; renderInsp(); return copyText(JSON.stringify(momentJson, null, 1)); },
+        copyMoment: () => {
+          M.tab = 'moment'; renderInsp();
+          if (!momentJson) throw new Error('There is no moment to copy: the run has no ticks yet.');
+          return copyText(JSON.stringify(momentJson, null, 1));
+        },
       });
     }),
   });

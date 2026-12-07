@@ -13,10 +13,11 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from helpers import Checks, T0_NS, catalog, make_run, scene, serve, tick
+from helpers import Checks, T0_NS, catalog, make_run, run_record, scene, serve, tick
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
-from observatory.mcp_server import ALLOWED, Api, Refused, build_server
+from observatory.mcp_server import ALLOWED, LIMIT, Api, Refused, build_server
+from runfile import keys, mcapio, scenefile
 
 check = Checks("OBSERVATORY MCP")
 HEAD = [(0.0, "epoch", {"map_to_world": [1.0, 0.0, 0.0]})]
@@ -74,6 +75,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 "list_runs", "get_run", "get_run_events", "get_run_state", "get_run_presence", "get_run_semantic", "compare_runs",
                 "list_scenes", "get_scene", "list_robots", "get_robot", "get_health"} <= names, sorted(names))
             check("every tool says what it does", all(t.description for t in listed))
+            lr = next(t for t in listed if t.name == "list_runs").input_schema["properties"]["limit"]
+            check("list_runs shows the newest 50 unless asked for another number", lr.get("default") == LIMIT == 50, lr)
             check("no tool writes: nothing about video, index, archive, control, import, repair, compact",
                   not any(re.search(r"video|render|index|archive|control|import|repair|compact|delete|write|start|rebuild", n) for n in names), sorted(names))
             check("no tool is named for the archive: it has no read-only HTTP route", not any(re.search("archive", n) for n in names))
@@ -217,6 +220,34 @@ with tempfile.TemporaryDirectory() as tmp:
     except Refused:
         pass
     check("a refused call never reaches the network", Spy.seen == [], Spy.seen)
+    httpd.shutdown()
+
+# --- the page's clearance line and tightest point on a run that has them: a challenge scene, a truth that walks by a wall ------------------
+WALL = {"geoms": [{"name": "wall", "type": "box", "pos": [0.0, 0.5, 0.25], "size": [2.0, 0.05, 0.25], "yaw": 0.0, "collides": True}]}
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / "data"
+    cat = catalog(data)
+    path = data / "scenes" / "ch-syn" / "scene.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"id": "ch-syn", "kind": "challenge", "boxes": scenefile.boxes_from_layout(WALL)}))
+    rec = mcapio.Recorder(keys.run_dir(data, "duck/ch-syn/near"), {**run_record("duck/ch-syn/near"), "evaluator_scene": scenefile.describe(path)})
+    for r in HEAD + [tick(1.0 + 0.1 * i, 0.2 * i, truth=[0.2 * i, y, 0.0]) for i, y in enumerate((0.0, 0.1, 0.32, 0.15, 0.05))] + [(1.5, "end", {"verdict": "reached"})]:
+        rec.add(*r)
+    rec.close()
+    httpd, URL = serve(cat)
+
+    async def near():
+        async with Client(build_server(URL)) as c:
+            for name, route in (("get_run_clearance", "/clearance"), ("get_run_tightest", "/tightest")):
+                with urllib.request.urlopen(f"{URL}/api/v1/runs/duck/ch-syn/near{route}", timeout=60) as resp:
+                    page = json.loads(resp.read())
+                err, j = await tool(c, name, robot="duck", scene="ch-syn", run="near")
+                check(f"{name} on a run that has it: available, and what the page reads", not err and page.get("available") is True and j == page,
+                      (j, page))
+            err, j = await tool(c, "get_run_tightest", robot="duck", scene="ch-syn", run="near")
+            check("... the tightest point is the walk's nearest (0.45 - 0.32 = 0.13 m from the wall)",
+                  not err and j["tightest"]["obstacle"] == "wall" and abs(j["tightest"]["clearance_m"] - 0.13) < 1e-6, j)
+    asyncio.run(near())
     httpd.shutdown()
 
 check.done()

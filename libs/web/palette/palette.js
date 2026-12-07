@@ -81,7 +81,7 @@ export function createPalette({ host = document.body, registry = defaultRegistry
       for (const v of listed.filter((x) => x.parse)) {
         let got = null;
         try { got = v.parse(q, ctx); } catch { got = null; }
-        if (got && typeof got.title === 'string' && got.title) read.push({ ...v, title: got.title, run: (c) => v.run(c, got.arg) });
+        if (got && typeof got.title === 'string' && got.title) read.push({ ...v, title: got.title, after: !!got.after, run: (c) => v.run(c, got.arg) });
       }
     }
     if (!q.trim()) {
@@ -92,7 +92,8 @@ export function createPalette({ host = document.body, registry = defaultRegistry
     const scored = all.map((v, i) => ({ v, i, s: match(q, v) })).filter((x) => x.s >= 0);
     scored.sort((a, b) => (b.v.danger === 'stop') - (a.v.danger === 'stop') || b.s - a.s || a.i - b.i);
     const ms = scored.map((x) => x.v), stops = ms.filter((v) => v.danger === 'stop');
-    return [...stops, ...read, ...ms.filter((v) => v.danger !== 'stop')];
+    // a parse row that cannot do what it reads (`after`, a time outside the run) comes after the matches, so it does not take the first row from them
+    return [...stops, ...read.filter((v) => !v.after), ...ms.filter((v) => v.danger !== 'stop'), ...read.filter((v) => v.after)];
   }
 
   function disarmAll() {
@@ -190,9 +191,9 @@ export function createPalette({ host = document.body, registry = defaultRegistry
   }
 
   function open() {
-    opened++;
     if (!root) build();
     if (!root.hidden) return;
+    opened++;
     opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     input.value = ''; cursor = preselect ? 0 : -1;
     root.hidden = false;

@@ -65,14 +65,14 @@ said) and 8. **Not done:**
 - **The order's step 6, the assessment:** on that baseline's runs, after it.
 - **The sim terms after A1:** measured on baseline A, before A1 changed the odometry; to measure again
   on the new baseline (RFC-0034's status line; the floor moves with the plan loss).
-- **Stabilize** ([STABILIZE.md](STABILIZE.md)): A to D done; E in progress, three BROKEN so far
-  ([STABILIZE-E.md](STABILIZE-E.md)): every challenge run's badge in the list and the header says
-  `ended`, passed or failed (348 failed runs among 876); an alert counts twice in the Alarms count;
-  `lab-challenge`'s summary file covers only its last call. All three fixed the same day (the badge
-  is the evaluator's verdict, an alert counts once, the summary covers its folder). The rest of E,
-  checked later that day (`scripts/stabilize/check_e.py`): the Problems count, the contacts and
-  the clearance minimum hold; the `anomalies` command counted an alert twice (fixed); the MCP lacked
-  three of the page's views (added, [MCP-COVERAGE.md](MCP-COVERAGE.md)). Then the two reviews.
+- **Stabilize** ([STABILIZE.md](STABILIZE.md)): A to E done. E, 2026-12-07
+  ([STABILIZE-E.md](STABILIZE-E.md)), found four BROKEN and fixed each the same day: every
+  challenge run's badge said `ended`, passed or failed (it says the evaluator's verdict now); an
+  alert counted twice in the Alarms count and in the `anomalies` command (once now);
+  `lab-challenge`'s summary file covered only its last call (its folder now, probes apart). The
+  Problems count, the contacts and the clearance minimum hold (`scripts/stabilize/check_e.py`);
+  the MCP lacked three of the page's views (added, [MCP-COVERAGE.md](MCP-COVERAGE.md)). Next:
+  Mission Control (the operator, 2026-12-07), then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
   none left of the stages' own lists. **The 960 px layout, looked at 2026-12-07:** at 960 px
   and below the phone layout puts the transport, the timeline and every lane below an 800 px
@@ -135,7 +135,8 @@ said) and 8. **Not done:**
   failing first; Mission Control's page passes; two mutants). Not done: one verb per detector.
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
-  patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's
+  patch); stage 7's "the run's badge" carrying the evaluated verdict was wrong until E1b fixed it
+  (2026-12-07; it is right now); stage 4's
   "not covered: a real proximity alert" is covered by D (five real runs with alerts,
   [STABILIZE-D.md](STABILIZE-D.md)). A real contact that begins and ends during a run is still not
   seen (K52).
@@ -238,11 +239,12 @@ obstacle, the drawn line within 0.01 px of the route, the minimum and the Moment
 route's; three mutants (the Moment row one tick off, the line drawn 2 cm high, the maximum taken
 for the minimum) fail that check. Tests: `test_clearance_pages`, must-fail checks for each; seven
 mutants (the label's placement four ways, the dotted stretch's step, the round caps, the Moment row
-before the first tick) fail it. Not done here: the minimum's label covers about 4 s of the line
-beside the marker on those runs; the real-run check is a script, not a gate; the 960 px layout was
-not looked at; untested: the label below its marker at the lane's top, the scale's top at the
-right, a run with no ticks; open: a hole is not found where half the steps or more are holes, and
-the Moment row's copy button escapes an obstacle's name twice.
+before the first tick) fail it. Not done here (all done 2026-12-07, "What's left of the stage
+list" above): the minimum's label covers about 4 s of the line beside the marker on those runs;
+the real-run check is a script, not a gate; the 960 px layout was not looked at; untested: the
+label below its marker at the lane's top, the scale's top at the right, a run with no ticks; open:
+a hole is not found where half the steps or more are holes, and the Moment row's copy button
+escapes an obstacle's name twice.
 
 **Stage 4, built (2026-12-04):** `GET .../anomalies` runs the default track's
 detectors over a run
@@ -301,7 +303,8 @@ anomalies row read missing, with its switch disabled, while found pins were draw
 within half a millisecond of its tick picked the wrong frame (now exact); the server kept one
 answer per run, so a switch turned back, or two viewers with different switches, read the run
 again (now one per run and choice, 32 in all, the bound checked); an open popover kept its old
-counts after a switch, and hung where the button was when the window crossed 960 px. What an ask
+counts after a switch, and hung where the button was when the window crossed 960 px (the
+breakpoint then; 1100 px since 2026-12-07). What an ask
 costs: 0.6 to 1.0 s on the longest real run (122 s); on synthetic runs with no depth data, 0.11,
 0.21 and 0.47 s at 2, 5 and 10 minutes, so a real 10-minute live run, asked every 10 s, is likely
 3 to 5 s an ask (not measured). Not fixed: an `OBSERVATORY_LAYOUT` file rewritten at the same

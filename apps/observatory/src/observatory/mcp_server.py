@@ -81,7 +81,7 @@ def build_server(base_url: str | None = None) -> MCPServer:
     api = Api(base_url or os.environ.get("OBSERVATORY_URL", DEFAULT_URL))
     mcp = MCPServer("observatory", instructions=(
         "The Observatory: the lab's recorded runs, read only, as its replay page shows them. Find runs with list_scenes (each scene's "
-        "runs counted by verdict) or list_runs (the newest 50, filtered by robot, scene, status, kind, outcome or start time), then "
+        f"runs counted by verdict) or list_runs (the newest {LIMIT}, filtered by robot, scene, status, kind, outcome or start time), then "
         "get_run for a run's summary and get_run_events for what happened; get_run_clearance, get_run_tightest and get_run_found_anomalies "
         "for its clearance line, its tightest point and what the detectors found. A run is named by robot, scene and run name (its key is "
         "robot/scene/run). A challenge run's `verdict` is its navigator's last word (`ended`, pass or fail); its `outcome` is the evaluator's: "
