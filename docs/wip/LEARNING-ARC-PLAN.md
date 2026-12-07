@@ -34,6 +34,12 @@ is the obstacle memory (a clearing rule checked, not built); smaller margins pas
 21 (sign test by scene, p about 0.02) and touch in clutter; the narrow fallback gained nothing. Not
 started: A1, A2 (turn refusals), C' (the reflex along the heading).
 
+**Update, 2026-12-07:** milestone A gates on challenges 29 to 31 now (ADR-0030, below). A1 is built
+(RFC-0035: robotd scales its odometry by speed; 23 of 24 on 29 to 31, as before it); the one
+failure, ch30-s305, is a stall on a detour round a gap the drift narrowed; every run drifts 5 to 17
+cm. The baseline on 29 to 31 and the stall fix's A/B run on the night of 2026-12-07
+([the handover](HANDOVER-2026-12-07.md)); the targets are reviewed after it.
+
 ## Milestone A: done when (agreed with the operator 2026-12-02)
 
 The rules navigator in duck-sim, the depth impairment on as R5, one build. The targets are
@@ -44,6 +50,22 @@ provisional: **they are reviewed once, after the baseline** (the operator: "adju
 nothing alone). Confirmation: `avoidance_v2` (40) and `avoidance_v1` (30), three repeats each.
 Sealed: ch24, ch25 and ch28 at seeds 301 to 308 (24 scenes, three repeats), seeds no dataset uses
 (v2 has 1 to 8, `avoidance_val` 201 to 203); nobody runs them before the final round.
+
+**Changed by [ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md) (2026-12-03), read
+2026-12-07.** Decision 8: the development set and the sealed set above are under the floor (0.46 m
+passages) and no longer gate; their gating replacements are challenges 29 to 31 on seeds 301 to 308;
+the targets keep their fractions (90 % and 85 %, 0 contacts, v1 unchanged) and their counts are set
+after a baseline on 29 to 31. Challenges 24, 25 and 28 are the stretch set, run and reported, never
+gating. That baseline runs on 2026-12-07 ([the handover](HANDOVER-2026-12-07.md)). Two things the
+ADR leaves open, for the operator when the targets are reviewed:
+
+- **No sealed set is left.** Challenges 29 to 31 at seeds 301 to 308 replace the sealed set but have
+  been run since 2026-12-03 (the floor's checks, the baseline, A1's runs, the stall fix's A/B), so
+  they are a development set now. A sealed set would be challenges 29 to 31 at seeds no run has used
+  (none chosen).
+- **What criterion 1 runs on.** `avoidance_v2` (40 scenes) holds the 23 development scenes the ADR
+  takes out of gating; the ADR does not say whether criterion 1 keeps all 40, keeps the 17 above the
+  floor, or moves to challenges 29 to 31.
 
 | # | Criterion | Target (provisional) |
 | --- | --- | --- |

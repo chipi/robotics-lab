@@ -1,7 +1,11 @@
 # RFC-0034: Onboarding a robot (commissioning), calibration procedures that write its error budget into the profile
 
-**Status:** Accepted by the operator on 2026-12-03, as revised ("accepted revisited 034"); steps 1
-and 2 wait for the assessment on the challenges 29 to 31 baseline (`docs/wip/OBSERVATORY-ROADMAP.md`)
+**Status:** Accepted by the operator on 2026-12-03, as revised ("accepted revisited 034"). Steps 1,
+2, 4 and 5 done (2026-12-03, section 4); steps 3, 6 and 7 open. *Corrected 2026-12-07: this line
+said steps 1 and 2 waited for the assessment; they were built the same day (891a555, 1bb4c10).* The
+sim terms were measured on baseline A, before A1 changed the odometry (RFC-0035): by section 3.5 and
+ADR-0030 decision 7 the plan loss is measured again on the challenges 29 to 31 baseline (its run on
+2026-12-07, [the handover](../wip/HANDOVER-2026-12-07.md)), and the floor moves with it.
 **Date:** 2026-12-03
 **Revised:** 2026-12-03, after ADR-0030 and its floor were built; the operator's three decisions
 (the terms' shape, their names, the floor's basis) and what else changed are in section 9.

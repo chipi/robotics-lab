@@ -51,6 +51,40 @@ term made it fail?
 6. Course procedures from RFC-0034 run their analysis through the Observatory, so the profile's
    measured terms come from a command, not a scratchpad.
 
+### Where MVP v1 stands (2026-12-07)
+
+Read again against main and the runs on hand. **Done:** items 1 to 5 above; stages 1 to 7 (below);
+the order's steps 0 to 4, 7 (RFC-0034 steps 1 and 2, built 2026-12-03, not waiting as its status line
+said) and 8. **Not done:**
+
+- **Item 6:** RFC-0034's course procedures through the Observatory. `observatory clearance` measures
+  the plan loss and the localization terms; the characterization runner and the `traversability`
+  analysis (RFC-0034 step 3) and the rotation drift procedure (step 6) are not built.
+- **The order's step 5, the baseline on challenges 29 to 31:** runs on the night of 2026-12-07
+  ([the handover](HANDOVER-2026-12-07.md)).
+- **The order's step 6, the assessment:** on that baseline's runs, after it.
+- **The sim terms after A1:** measured on baseline A, before A1 changed the odometry; to measure again
+  on the new baseline (RFC-0034's status line; the floor moves with the plan loss).
+- **Stabilize** ([STABILIZE.md](STABILIZE.md)): A to D done; E in progress, three BROKEN so far
+  ([STABILIZE-E.md](STABILIZE-E.md)): every challenge run's badge in the list and the header says
+  `ended`, passed or failed (348 failed runs among 876); an alert counts twice in the Alarms count;
+  `lab-challenge`'s summary file covers only its last call. Then the two reviews.
+- **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
+  a contact with neither a point nor a truth position has no cross, the anomaly pins' belief-to-truth
+  lines are not dimmed, a live run's open span is tested only reopened (stage 2); the minimum's label
+  covers about 4 s of the line, the real-run check is a script and not a gate, the 960 px layout not
+  looked at, a hole not found where half the steps or more are holes, the Moment row's copy button
+  escapes an obstacle's name twice (stage 3); the tightest point has no marker of its own on the
+  map, a live run's is not checked, runs with more than one epoch (stage 5); a contact made from the
+  evaluator's list or an exit alone is not in the stream lanes (stage 7); whether clicking a pin
+  selects it (the inventory).
+- **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
+  body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
+  patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's
+  "not covered: a real proximity alert" is covered by D (five real runs with alerts,
+  [STABILIZE-D.md](STABILIZE-D.md)). A real contact that begins and ends during a run is still not
+  seen (K52).
+
 ### What the replay does not show yet (inventory, 2026-12-03)
 
 The operator: "I need complete observatory solution ... we need to close all the gaps". Items 3 to 5
