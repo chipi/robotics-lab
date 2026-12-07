@@ -1834,7 +1834,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   window.miniview.scenes = () => { scenesPage(); };
   window.miniview.setData = (d) => window.miniview.setFrame(d ? 'map' : 'world');
   // FOR THE TESTS OF THIS REPOSITORY ONLY: the model and the renderer's probes. Scripts use the functions above (load, state, config, ...).
-  window.miniview.internals = { M, adapter, store, raw, shell: () => shell, lanes: () => lanes.marks() };
+  window.miniview.internals = { M, adapter, store, raw, shell: () => shell, lanes: () => lanes.marks(), laneGaps: (id) => lanes.gaps(id) };
 
   // ---- wiring ---------------------------------------------------------------------------------------
   const shell = {

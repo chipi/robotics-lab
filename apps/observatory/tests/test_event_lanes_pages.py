@@ -43,6 +43,18 @@ with tempfile.TemporaryDirectory() as tmp:
     cat = catalog(data)
     cat.put_scene(scene("empty-floor"))
     make_run(data, "duck/empty-floor/events", records)
+    # a stream with a few long absences (as the floor returns of 575 of 856 real runs, 2026-12-07): every tick 0.1 s but for two stretches with no floor
+    # return; and a text signal that is only there while something happens (as move_limited_by)
+    HOLES = [(3.0, 6.0), (7.0, 11.0)]      # 7 s of 12 without: their steps make the mean deviation over half the median
+    gappy = [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})]
+    for k in range(N):
+        tt = round(0.1 * k, 3)
+        floor = not any(a <= tt < b for a, b in HOLES)
+        gappy.append(tick(tt, 0.02 * k, depth=[[0.02 * k + 0.4, 0.0, 0.0, "f"]] if floor else [[0.02 * k + 0.4, 0.0, 0.0, "o"]]))
+        lim = {"limited_by": "wall"} if 2.0 <= tt < 2.5 or 9.0 <= tt < 9.3 else {}
+        gappy.append((tt, "signals", {"values": {"speed": 0.3, **lim}, "t_src": tt}))
+    gappy.append((12.0, "end", {"verdict": "ended"}))
+    make_run(data, "duck/empty-floor/gappy", gappy, signals=[{"name": "speed", "kind": "number", "unit": "m/s"}, {"name": "limited_by", "kind": "text"}])
     # stage 7's open item: contacts the map and the problems lane make from the evaluator's list, or from an exit whose enter was before the file
     base_recs = [r for r in records if r[1] in ("epoch", "tick")] + [(12.0, "end", {"verdict": "ended"})]
     listed = {"why": "contact", "pass": False, "failed": ["contact"], "no_verdict": None, "contacts_checked": True, "contacts_by": "mujoco",
@@ -98,6 +110,19 @@ with tempfile.TemporaryDirectory() as tmp:
         got, errs = lane_contacts("orphan")
         check("must fail: a contact with an exit and no enter (begun before the file) is drawn where it began, its exit less its duration",
               got == [(-0.15, "error")] and not errs, (got, errs))
+        # ---- a few long absences do not hide every gap; a text signal's absence is not one ------------------------------------------------------
+        q = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+        boot(q, f"{base}/web/three/#scene=empty-floor&run=duck/empty-floor/gappy", "window.miniview !== undefined", 30000)
+        q.wait_for_function("window.miniview.state().run !== null && window.miniview.internals.lanes().length > 0", timeout=60000)
+        q.evaluate("window.miniview.whenLoaded && window.miniview.whenLoaded()")
+        GAPS = "(id) => (window.miniview.internals.laneGaps(id) || []).map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100])"
+        floor = q.evaluate(f"({GAPS})('sensors.depth.floor')")
+        check("must fail: a stream with a few long absences (floor returns, 0.1 s but for 3.0-6.0 and 7.0-11.0 s) has each hatched as a gap",
+              floor == [[2.95, 5.95], [6.95, 10.95]], floor)
+        check("a steady stream has none (the control: the speed signal)", q.evaluate(f"({GAPS})('signals.speed')") == [], q.evaluate(f"({GAPS})('signals.speed')"))
+        lim = q.evaluate(f"({GAPS})('signals.limited_by')")
+        check("must fail: a text signal there only while something happens has no gap hatched in its absence", lim == [], lim)
+        q.context.close()
         b.close()
     httpd.shutdown()
 

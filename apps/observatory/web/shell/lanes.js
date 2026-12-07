@@ -54,7 +54,9 @@ export function createLanes(ctx) {
     if (ts.length < 3) return { med: 0, regular: false };
     const d = []; for (let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i - 1]);
     d.sort((a, b) => a - b);
-    const med = d[d.length >> 1], dev = d.reduce((s, x) => s + Math.abs(x - med), 0) / d.length;
+    // regular: the steps' median absolute deviation under half the median. Their mean deviation let a few long absences (the floor returns of 575 of 856
+    // real runs, 2026-12-07) call the whole stream irregular, and then none of its gaps was hatched
+    const med = d[d.length >> 1], ad = d.map((x) => Math.abs(x - med)).sort((a, b) => a - b), dev = ad[ad.length >> 1];
     return { med, regular: med > 0 && dev < 0.5 * med };
   };
   function tickTimes(id, spans) {
@@ -87,7 +89,9 @@ export function createLanes(ctx) {
         let text = false;
         for (let i = 0; i < sg.t.length; i++) if (col[i] != null) { t.push(sg.t[i]); if (typeof col[i] === 'number') v.push(col[i]); else text = true; }
         // a signal that is not a number (a colour name) has no curve: its lane is the density of its samples
-        s = { type: text ? 'ticks' : 'signal', t, v, ...stats(t), spans: p.spans || [], solid: [] };
+        // a text signal (a limiter's name) is there only while something happens: its absence is not a gap
+        const st = stats(t);
+        s = { type: text ? 'ticks' : 'signal', t, v, ...st, regular: st.regular && !text, spans: p.spans || [], solid: [] };
       } else if (p.times) {
         s = { type: 'times', t: p.times, ...stats(p.times), spans: [] };
       } else if (p.spans && ctx.hasTicks() && ctx.fr().t.length) {
@@ -446,5 +450,7 @@ export function createLanes(ctx) {
 
   // for this repository's tests: each section's problem events as the lanes draw them
   const marks = () => (model || []).map((s) => ({ id: s.id, events: s.events.map((x) => ({ kind: x.e.anomaly?.anomaly ?? x.e.kind, t: x.e.t, status: x.status })) }));
-  return { render, paint, syncTime, clear, marks };
+  // for this repository's tests: the gaps a stream's lane hatches, [from, to] s (the 6 px floor left out: it depends on the zoom)
+  const gapsAt = (id) => { const s = sampleOf(id); return s ? gapsOf(s, 0) : null; };
+  return { render, paint, syncTime, clear, marks, gaps: gapsAt };
 }

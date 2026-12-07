@@ -109,7 +109,13 @@ said) and 8. **Not done:**
   steps or more are holes: the clearance route gives the run's tick step (`tick_s`, the median over
   all its ticks), and the lane breaks at a step over 2.5 of it (a run with truth on 6 of 14 ticks:
   5 pieces, one line before; `test_clearance`, `test_clearance_pages`; one mutant). The stream lanes
-  (`lanes.js`) still take their gaps from the samples' median: not changed. The tightest point on
+  (`lanes.js`) take their gaps from the samples' median; measured over the 877 scratch runs
+  (`scripts/stabilize/lane_gaps.py`, 2026-12-07): the median was itself a gap in 1 run, but a few
+  long absences made a stream "irregular" and hid all its gaps: the floor returns' in 575 of 856
+  runs (861 of 4256 gaps hatched), the obstacle returns' in 571, `block_m`'s in 207. Regular is now
+  the steps' median absolute deviation under half the median, and a text signal (there only while
+  something happens, as `move_limited_by`) has no gaps (`test_event_lanes_pages`, failing first;
+  one mutant). The tightest point on
   the map: a target at the truth there, in the world frame, keyed in the legend, hidden with the
   anomalies layer; a click goes to its moment and selects it. A finding is often drawn on the same
   spot (the near miss is at the closest approach): the nearer mark wins a click, the tightest point
