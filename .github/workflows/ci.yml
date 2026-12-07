@@ -6,7 +6,7 @@
 #   unit   → make check-boundaries ci-fast   package boundaries (RFC-0018), lint, every project's unit tests
 #   pages  → make test-observatory-pages test-control-page test-nxt-page   the Observatory's page, Mission Control's page and nxt-web's page in headless Chromium
 #   compat → make test-run-compat    a run opens in Rerun and the Observatory (Lichtblick's checks skipped)
-#   images → make test-integration test-observatory-image nxt-programs   the Docker images, the NXC programs
+#   images → make test-integration test-observatory-image test-control-image nxt-programs   the Docker images, the NXC programs
 
 name: ci
 
@@ -120,5 +120,7 @@ jobs:
         run: pip install "uv==${UV_VERSION}"
       - name: "make test-observatory-image (the Observatory's image: data read only, index on its own volume)"
         run: make observatory-sync && make test-observatory-image
+      - name: "make test-control-image (Mission Control's image: the fake robot, /health, the page, a clean stop)"
+        run: make test-control-image
       - name: make nxt-programs
         run: make nxt-programs

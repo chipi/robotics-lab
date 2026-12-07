@@ -143,6 +143,7 @@ function pressTwiceIf(button, needs, run, armedLabel = "Press again: this moves 
     saved = [...button.childNodes]; button.replaceChildren(armedLabel); button.setAttribute("data-armed", "");
     timer = setTimeout(disarm, 6000);
   }));
+  return button;
 }
 
 // STOP is one press and never confirmed, and its failure is the one error that must not fade: "STOP NOT SENT" stays until it is dismissed.
@@ -194,8 +195,10 @@ function badge(status, word, attrs, wordAttrs) {
 // a goal's or run's state: glyph, word and status colour; the id is on the word, so its text is the state alone
 function stateBadge(state, id) {
   if (!KIT.status) return h("span", { class: "state " + state, id }, state);
-  return badge(KIT.status.statusOf("goal_state", state), state, { class: "ui-badge state", "data-state": state }, { id });
+  return badge(state === "cancelling" ? "warn" : KIT.status.statusOf("goal_state", state), state, { class: "ui-badge state", "data-state": state }, { id });
 }
+// The navigator took the cancel but the run has not ended: it is still `running` with cancel_requested_at set. A server that does not send the field shows the state.
+const runState = (r) => (r.cancel_requested_at && !TERMINAL.includes(r.state) ? "cancelling" : r.state);
 
 // How old a robot's state is. A state event stamps it; a load of the robot stamps it with the age the server read it at (last_seen_age_s).
 const stamp = (r, prev) => { r.state_at = Math.max(prev || 0, r.last_seen_age_s == null ? 0 : Date.now() - r.last_seen_age_s * 1000) || null; };
@@ -334,7 +337,7 @@ async function loadSite() {
     if (S.site !== site) return;
     [S.objects, S.areas] = [objects, areas];
   } else { S.objects = []; S.areas = []; }
-  renderSites(); renderAreas(); renderGoalFields(); requestDraw();
+  renderSites(); renderAreas(); renderObjects(); renderGoalFields(); paintObjSuggest(); requestDraw();
 }
 
 async function loadGoals() { S.goals = (await api("GET", "/goals")).goals; renderLibrary(); }
@@ -859,6 +862,52 @@ function renderAreas() {
   })));
 }
 
+// The site's objects (RFC-0014 section 3.5.2). A name typed here is posted, and the answer puts it on the page at once; the `object-named` event brings
+// the same name to every other page. A name being typed survives a repaint (drafts), and an unchanged list is left alone (the focus stays in its field).
+const objDrafts = {};
+const objValues = (by) => [...new Set(S.objects.map((o) => (by === "label" ? o.label : by === "kind" ? o.kind : o.id)).filter(Boolean))].sort();
+// the goal form's "go to object" field suggests what the site has under the chosen way of finding it, so a name is where a goal can use it
+function paintObjSuggest() {
+  const dl = $("g-obj-list");
+  if (!dl) return;
+  const want = objValues($("g-objby").value), have = [...dl.children].map((o) => o.value);
+  if (JSON.stringify(want) !== JSON.stringify(have)) dl.replaceChildren(...want.map((v) => h("option", { value: v })));
+}
+async function nameObject(o, text) {
+  const site = S.site, j = await api("POST", `/sites/${site}/objects/${o.id}/label`, { label: text.trim() || null });
+  if (S.site !== site) return;
+  const cur = S.objects.find((x) => x.id === o.id);
+  if (cur) cur.label = j.object.label;
+  delete objDrafts[o.id];
+  renderObjects();
+}
+function useObject(o) {
+  $("g-kind").value = "go_to_object"; renderGoalFields();
+  $("g-objby").value = "label"; $("g-obj").value = o.label; paintObjSuggest();
+  $("g-fields").scrollIntoView({ block: "nearest" });
+}
+function renderObjects() {
+  const box = $("object-list"), areaName = (id) => (S.areas.find((a) => a.id === id) || {}).name || id;
+  const sig = JSON.stringify([S.site, S.objects.map((o) => [o.id, o.kind, o.label, o.confidence, o.area, o.confirmed]), S.areas.map((a) => [a.id, a.name])]);
+  paintObjSuggest();
+  if (box.dataset.sig === sig && box.firstChild) return;
+  box.dataset.sig = "";
+  if (!S.site) { box.replaceChildren(h("div", { class: "dim" }, "Pick a site for this robot to see its objects.")); return; }
+  if (!S.objects.length) { box.replaceChildren(h("div", { class: "dim" }, "No objects found here yet. A goal that looks around finds them.")); return; }
+  box.dataset.sig = sig;
+  keepFocus(box, () => box.replaceChildren(h("ul", { class: "list" }, S.objects.map((o) => {
+    const input = h("input", { class: "grow", value: objDrafts[o.id] ?? o.label ?? "", placeholder: "Name", "aria-label": `Name for ${o.id}`, "data-fk": "obj:" + o.id,
+      oninput: (ev) => { objDrafts[o.id] = ev.target.value; }, onkeydown: (ev) => { if (ev.key === "Enter") ev.target.nextSibling.click(); } });
+    return h("li", { "data-object": o.id },
+      h("div", {}, h("b", { class: "mono" }, o.id), " ", o.kind, o.label ? [" ", h("span", { class: "olabel" }, o.label)] : null),
+      h("div", { class: "faint", style: "font-size:12px" }, `confidence ${Number(o.confidence).toFixed(2)} · ${o.area ? areaName(o.area) : "no area"}${o.confirmed ? "" : " · unconfirmed"}`),
+      h("div", { class: "row" }, input,
+        h("button", { class: "btn sm", type: "button", "data-action": "name", onclick: guard(() => nameObject(o, input.value)) }, o.label ? "Rename" : "Name"),
+        o.label ? h("button", { class: "btn sm", type: "button", "data-action": "use", title: "Fill the goal form: go to this object by its name",
+          onclick: () => useObject(o) }, "Use in a goal") : null));
+  }))));
+}
+
 function setMode(mode) {
   if (mode === "draw" && S.mode !== "draw") S.draftSite = S.site;      // the corners belong to the site they are drawn in
   S.mode = mode;
@@ -936,8 +985,8 @@ function renderGoalFields() {
       h("span", { class: "dim", style: "font-size:12px" }, "metres, site frame; or tap the map")));
   } else if (kind === "go_to_object") {
     box.replaceChildren(h("div", { class: "row" },
-      h("select", { id: "g-objby", "aria-label": "Find the object by" }, h("option", { value: "kind" }, "kind"), h("option", { value: "label" }, "label"), h("option", { value: "id" }, "id")),
-      h("input", { id: "g-obj", class: "grow", placeholder: "fridge", "aria-label": "Object kind, label or id" }),
+      h("select", { id: "g-objby", "aria-label": "Find the object by", onchange: paintObjSuggest }, h("option", { value: "kind" }, "kind"), h("option", { value: "label" }, "label"), h("option", { value: "id" }, "id")),
+      h("input", { id: "g-obj", class: "grow", placeholder: "fridge", list: "g-obj-list", "aria-label": "Object kind, label or id" }), h("datalist", { id: "g-obj-list" }),
       h("select", { id: "g-objarea", "aria-label": "Only in this area" }, areaOptions("any area"))));
   } else if (kind === "go_to_area") {
     box.replaceChildren(h("select", { id: "g-area", "aria-label": "Area" }, areaOptions(null)));
@@ -1002,8 +1051,10 @@ function formGoal() {
   return goal;
 }
 
-// Run now: on a real robot it needs a second press unless the simulator rehearses first (the server then refuses what the rehearsal did not pass)
-pressTwiceIf($("g-run"), () => { const r = robot(); return !!(r && r.real) && !$("g-simfirst").checked; }, async () => {
+// A real run needs a second press unless the simulator rehearses it first (the server then refuses what the rehearsal did not pass). A goal without the flag is
+// rehearsed: that is the server's default. Run now, the library's Run and a plan proposal's Run all ask this.
+const needsSecondPress = (goal) => { const r = robot(); return !!(r && r.real) && goal.sim_first === false; };
+pressTwiceIf($("g-run"), () => needsSecondPress({ sim_first: $("g-simfirst").checked }), async () => {
   const r = robot();
   if (!r) throw new Error("No robot.");
   const j = await api("POST", "/goal-runs", { goal: formGoal(), robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
@@ -1021,13 +1072,13 @@ $("say-go").addEventListener("click", guard(async () => {
   setKids($("plan-out"),
     p.goals.map((x) => h("div", { class: "row", "data-plan": "1" },
       h("span", { class: "grow" }, x.read_back), h("span", { class: "faint", style: "font-size:12px" }, p.source),
-      h("button", { class: "btn sm primary", type: "button", "data-action": "run-plan", "data-needs-fresh": "1", onclick: guard(async () => {
+      pressTwiceIf(h("button", { class: "btn sm primary", type: "button", "data-action": "run-plan", "data-needs-fresh": "1" }, "Run"), () => needsSecondPress(x.goal), async () => {
         const now = robot();
         if (!now || now.id !== asked) throw new Error("This was planned for another robot: plan it again.");
         const j = await api("POST", "/goal-runs", { goal: x.goal, robots: [now.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
         S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(now.id)]);
         if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
-      }) }, "Run"))),
+      }))),
     p.goals.length ? null : h("div", { class: "dim", id: "plan-none" }, p.message),
     p.dropped.length ? h("div", { class: "faint", style: "font-size:12px" }, `${p.dropped.length} part(s) of the plan were not valid goals and were dropped.`) : null);
   applyFreshness();
@@ -1069,12 +1120,12 @@ function renderLibraryList() {
     h("ul", { class: "list" }, goals.map((g) => h("li", { "data-goal": g.id },
       h("div", { class: "row" },
         h("span", { class: "grow" }, h("b", {}, g.name), " ", h("span", { class: "dim" }, goalSummary(g))),
-        h("button", { class: "btn sm primary", type: "button", "data-action": "run", "data-needs-fresh": "1", onclick: guard(async () => {
+        pressTwiceIf(h("button", { class: "btn sm primary", type: "button", "data-action": "run", "data-needs-fresh": "1" }, "Run"), () => needsSecondPress(g), async () => {
           const r = robot();
           const j = await api("POST", `/goals/${g.id}/runs`, { robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
           S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(r.id)]);
           if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
-        }) }, "Run"),
+        }),
         dangerous(h("button", { class: "btn sm danger", type: "button", "data-action": "delete" }, "Delete"),
           async () => { await api("DELETE", `/goals/${g.id}`); await loadGoals(); }))))))));
 }
@@ -1083,7 +1134,7 @@ function renderLibraryList() {
 function renderRuns() {
   keepFocus($("run-list"), () => syncKids($("run-list"), ...(S.runs.length ? S.runs.map((r) => h("button", { class: "run", type: "button", "data-run": r.id, "data-fk": "run:" + r.id, "aria-pressed": String(r.id === S.run),
     onclick: guard(async () => { S.run = r.id; renderRuns(); await loadRunDetail(r.id); }) },
-    `#${r.id} ${r.goal.name} `, stateBadge(r.state))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
+    `#${r.id} ${r.goal.name} `, stateBadge(runState(r)))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
 }
 
 const startPoseText = (p) => `Started from a pose the operator placed: (${p.x}, ${p.y}) facing ${Math.round(p.yaw * 180 / Math.PI)} deg`;
@@ -1109,7 +1160,7 @@ function renderRunDetail() {
   const watch = h("a", { class: "watch", id: "watch", href: r.watch || "#", target: "_blank", rel: "noopener", "aria-disabled": String(!r.watch),
     title: r.watch ? "Open this run in the Observatory" : "This run has no Observatory run key: nothing to watch" }, "Watch");
   syncKids($("run-top"),
-    h("h3", {}, `Run #${r.id} `, stateBadge(r.state, "run-state"), " ", watch),
+    h("h3", {}, `Run #${r.id} `, stateBadge(runState(r), "run-state"), " ", watch),
     r.reason ? h("div", { class: "dim", id: "run-reason" }, r.reason) : null,
     (r.conditions || {}).start_pose ? h("div", { class: "dim", id: "run-placed" }, startPoseText(r.conditions.start_pose)) : null,
     (r.conditions || {}).rehearsal && r.conditions.rehearsal.flagged
@@ -1336,15 +1387,23 @@ function ago(at) {
   return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(at * 1000).toLocaleTimeString();
 }
 
+// Repainted in place (reconcile): the 5 s tick and every new alarm redraw the list, and a row the keyboard is on must stay the same element to keep the
+// focus. A row's index is read from the row when it is pressed, never closed over: a new alarm moves every row.
 function renderAlarms() {
   if ($("alarms").hidden) return;
-  setKids($("alarm-list"), S.alarms.length ? S.alarms.map((x, i) => ({ x, i })).reverse().map(({ x, i }) =>
-    h("button", { type: "button", "aria-pressed": S.alarmSel === i ? "true" : "false", onclick: () => { S.alarmSel = i; renderAlarms(); } },
+  const box = $("alarm-list"), next = S.alarms.length ? S.alarms.map((x, i) => ({ x, i })).reverse().map(({ x, i }) =>
+    h("button", { type: "button", "data-i": i, "aria-pressed": S.alarmSel === i ? "true" : "false" },
       h("span", { class: "sev sev-" + x.a.severity }, x.a.severity),
       h("span", { class: "what" }, `${x.robot}: ${x.a.anomaly}, ${x.a.summary || ""}`),
-      h("span", { class: "faint" }, ago(x.at)))) : h("div", { class: "dim" }, "No alarm since this page opened."));
+      h("span", { class: "faint" }, ago(x.at)))) : [h("div", { class: "dim" }, "No alarm since this page opened.")];
+  next.forEach((n, k) => { const old = box.children[k]; if (old) reconcile(old, n); else box.append(n); });
+  while (box.children.length > next.length) box.lastElementChild.remove();
   renderAlarmInspector();
 }
+$("alarm-list").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-i]");
+  if (b) { S.alarmSel = Number(b.dataset.i); renderAlarms(); }
+});
 
 function renderAlarmInspector() {
   const x = S.alarms[S.alarmSel];
@@ -1505,7 +1564,7 @@ function retryLoad() {
   }, backoffMs(S.loadTries++));
 }
 
-window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
+window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, refreshRobot, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
 async function start() {
   renderGoalFields();
   try { await loadAll(); } catch (e) { toast(e.message, true); retryLoad(); }

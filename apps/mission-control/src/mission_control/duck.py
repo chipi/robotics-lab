@@ -331,7 +331,7 @@ class DuckNavigatorClient:
             self._rpc("goal.cancel")
         except (OSError, RuntimeError, ValueError) as exc:     # not delivered: said, never a cancel that looks done while the goal runs on
             raise ConnectionError(f"the navigator server did not take the cancel: {exc}") from None
-        self.settle(10.0)
+        # taken, and no wait for the run's end: the navigator ends it at its next tick and `step` sees it; the caller's answer must not depend on that
 
     # --- calibration (contract 1.3): the navigator drives, its runner adds the truth's reference, Mission Control keeps the meaning ---
 

@@ -507,7 +507,9 @@ check("a robot another client holds: the server's refusal is the run's reason, t
 nav.mode = "ok"
 r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
 cancelled = call("POST", f"/goal-runs/{r['id']}/cancel")["run"]
-check("cancel goes to the server and waits for it to end the run", nav.cancelled == 1 and cancelled["state"] == "cancelled", cancelled)
+check("cancel goes to the server and answers at once: the run is the navigator's to end, and says when the cancel was requested",
+      nav.cancelled == 1 and cancelled["state"] in ("running", "cancelled") and (cancelled["state"] == "cancelled" or cancelled.get("cancel_requested_at")), cancelled)
+check("the run's end follows by the poll: cancelled", wait_for(lambda: run_of(r["id"])["state"] == "cancelled"), run_of(r["id"])["state"])
 # a start pose without a truth (phase 5 B7, contract 1.5): refused by a navigator that would ignore it, shown in the frame it sets
 START = {"x": 2.0, "y": 1.0, "yaw": math.pi / 2}
 POINT = {"kind": "point", "params": {"x": 2.0, "y": 0.0}}
@@ -519,6 +521,7 @@ check("must fail: a navigator below contract 1.5 would ignore a start pose and r
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
 check("... and the same goal with no start pose still starts on it (an older navigator keeps working)", r["state"] == "running" and "start_pose" not in nav.started[-1], r)
 call("POST", f"/goal-runs/{r['id']}/cancel")
+wait_for(lambda: run_of(r["id"])["state"] == "cancelled")      # the cancel's answer is not the run's end: the poll sees it
 nav.contract, nav.state, nav.reason = CONTRACT, "running", None
 cancelled_before = nav.cancelled
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
@@ -553,6 +556,7 @@ check("must fail: the robot's pose on the page is the navigator's, in the frame 
 check("must fail: Mission Control sent robotd's raw odometry, unscaled and unplaced, to the navigator",
       nav.site_calls and abs(nav.site_calls[-1]["odom"]["x"] - robotd.x) < 1e-9 and nav.site_calls[-1]["odom"]["y"] == 0.0 and nav.site_calls[-1]["odom"]["yaw"] == 0.0, nav.site_calls[-1:])
 call("POST", f"/goal-runs/{r['id']}/cancel")
+wait_for(lambda: run_of(r["id"])["state"] == "cancelled")
 nav.state, nav.reason = "running", None
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
 check("a goal with no start pose leaves the placed frame: the pose is odometry, scaled by the navigator",

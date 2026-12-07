@@ -332,9 +332,10 @@ try:
         reply = call("POST", f"/goal-runs/{run['id']}/cancel")
         if "run" not in reply:
             print("cancel answered", reply, "; the run was", run_of(run["id"]), flush=True)
-        end = reply["run"]
-        check("cancel: the run is cancelled, the navigator stopped, the lease given back", end["state"] == "cancelled" and robot()["lock"]["holder"] is None
-              and time.monotonic() - t < 12, (end["state"], end["reason"]))
+        check("cancel: the answer comes at once, before the run's end", time.monotonic() - t < 5, time.monotonic() - t)
+        end = finished(run["id"], 12)                  # the answer is the navigator having taken the cancel; the run's end follows by the tick
+        check("cancel: the run is cancelled, the navigator stopped, the lease given back", end is not None and end["state"] == "cancelled"
+              and robot()["lock"]["holder"] is None and time.monotonic() - t < 12, end and (end["state"], end["reason"]))
         check("the robot stands (truth)", stands_still())
         check("the Observatory run was closed", any((data / "runs" / end["run_key"]).glob("run.mcap")))
 

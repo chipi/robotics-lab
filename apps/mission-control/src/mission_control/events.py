@@ -49,6 +49,20 @@ class EventBus:
             gap = self._events[0]["seq"] > seq + 1
             return [e for e in self._events if e["seq"] > seq][:limit], gap
 
+    def recent(self, since: int | None = None, kinds=None, robot: str | None = None, limit: int = 100) -> tuple:
+        """(events, gap) for a client that reads the ring in one call. The filters apply before `limit`. With `since`: the first
+        `limit` after it, so a client pages forward; without: the newest `limit`. `gap` as in `since`, and without one it is true
+        once the ring has dropped anything: older events exist that this cannot show."""
+        with self._cond:
+            if since is not None and since > self._seq:
+                pool, gap = list(self._events), True
+            else:
+                after = 0 if since is None else since
+                pool = [e for e in self._events if e["seq"] > after]
+                gap = self._events[0]["seq"] > after + 1 if self._events else after < self._seq
+        pool = [e for e in pool if (kinds is None or e["kind"] in kinds) and (robot is None or e["robot"] == robot)]
+        return (pool[-limit:] if since is None else pool[:limit]), gap
+
     def wait(self, seq: int, timeout: float) -> bool:
         """Block until an event after `seq` exists or the timeout passes."""
         with self._cond:

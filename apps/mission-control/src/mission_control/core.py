@@ -62,6 +62,7 @@ class MissionControl:
             self.bus.listen(make_telemetry_hook(telemetry, lambda rid: self.robots[rid].cfg.adapter["type"]).listener)
         self.sites = Sites(self.store, wall)
         self.tokens = Tokens(self.store, wall)
+        self._cancel_requested: dict = {}      # run id -> wall time the navigator took its cancel, until the run ends (memory only: a restart ends the run)
         self.robots: dict = {}
         for cfg in robot_configs:
             rt = RobotRuntime(cfg, make_adapter(cfg, clock), clock=clock, wall=wall, bus=self.bus,
@@ -631,6 +632,7 @@ class MissionControl:
         return None
 
     def _end_run(self, run_id, rt, goal, state, reason, result, broken, progress) -> None:
+        self._cancel_requested.pop(run_id, None)
         as_expected = state in goals.SUCCESS if goal["expect"] == "reach" else state == "refused"
         if self._no_verdict(run_id):
             as_expected = None
@@ -692,7 +694,7 @@ class MissionControl:
         url = getattr(rt.adapter, "watch_url", None) if rt is not None else None
         return url(row["run_key"]) if url else None
 
-    def _run_view(self, row: dict, with_decisions: bool = False) -> dict:
+    def _run_view(self, row: dict, with_decisions: bool = False, decisions_since: int | None = None) -> dict:
         goal = loads(row["goal"])
         expected = goal["expect"]
         view = {
@@ -705,24 +707,33 @@ class MissionControl:
             "parent_id": row["parent_id"], "share": row["share"], "client": row["client"], "facts": loads(row["facts"]),
             "no_verdict": self._no_verdict(row["id"]) if row["ended_at"] is not None and row["as_expected"] is None else None,
         }
+        if row["ended_at"] is None and row["id"] in self._cancel_requested:
+            view["cancel_requested_at"] = self._cancel_requested[row["id"]]     # "cancelling": every read says so, not only the cancel's answer
         if row["share"]:
             view["robots"] = row["robot"].split(",")
             view["children"] = [self._run_view(k) for k in self.store.all("SELECT * FROM goal_runs WHERE parent_id = ? ORDER BY id", (row["id"],))]
         if with_decisions:
             view["decisions"] = [{"n": d["n"], "at": d["at"], "text": d["text"], **loads(d["data"])}
-                                 for d in self.store.all("SELECT * FROM decisions WHERE run_id = ? ORDER BY n", (row["id"],))]
+                                 for d in self.store.all("SELECT * FROM decisions WHERE run_id = ? AND n > ? ORDER BY n", (row["id"], decisions_since or 0))]
+            if decisions_since is not None:      # only when asked: the run's other answers stay as they were
+                view["decisions_n"] = self.store.one("SELECT COUNT(*) AS n FROM decisions WHERE run_id = ?", (row["id"],))["n"]
             view["anomalies"] = [{"n": d["n"], "at": d["at"], **loads(d["data"])}
                                  for d in self.store.all("SELECT * FROM anomalies WHERE run_id = ? ORDER BY n", (row["id"],))]
         return view
 
-    def get_run(self, run_id: int) -> dict:
+    def get_run(self, run_id: int, decisions_since: int | None = None) -> dict:
+        """With `decisions_since=k`, only the decisions after the k-th (a poller passes the `decisions_n` it last saw); `decisions_n` (given then only) counts them all."""
         row = self.store.one("SELECT * FROM goal_runs WHERE id = ?", (run_id,)) if isinstance(run_id, int) else None
         if row is None:
             raise not_found("goal run", run_id)
-        return self._run_view(row, with_decisions=True)
+        return self._run_view(row, with_decisions=True, decisions_since=decisions_since)
 
-    def list_runs(self, robot=None, state=None, goal_id=None, parent=None, limit: int = 100) -> list:
-        """Newest first. Without a robot or a parent, the children of a group are not listed on their own: the group is."""
+    def list_runs(self, robot=None, state=None, goal_id=None, parent=None, limit: int = 100, before: int | None = None) -> list:
+        return self.runs_page(robot, state, goal_id, parent, limit, before)[0]
+
+    def runs_page(self, robot=None, state=None, goal_id=None, parent=None, limit: int = 100, before: int | None = None) -> tuple:
+        """(runs, more): newest first, only those with an id under `before`; `more` is whether older ones match too. Without a robot or
+        a parent, the children of a group are not listed on their own: the group is."""
         where, args = [], []
         for col, val in (("robot", robot), ("state", state), ("goal_id", goal_id), ("parent_id", parent)):
             if val is not None:
@@ -730,8 +741,12 @@ class MissionControl:
                 args.append(val)
         if robot is None and parent is None:
             where.append("parent_id IS NULL")
+        if before is not None:
+            where.append("id < ?")
+            args.append(before)
         sql = "SELECT * FROM goal_runs" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
-        return [self._run_view(r) for r in self.store.all(sql, (*args, limit))]
+        rows = self.store.all(sql, (*args, limit + 1))         # one more than asked: whether it exists is `more`
+        return [self._run_view(r) for r in rows[:limit]], len(rows) > limit
 
     def cancel_run(self, run_id: int) -> dict:
         row = self.get_run(run_id)
@@ -753,6 +768,7 @@ class MissionControl:
                 except (OSError, GateError, ProtocolError) as exc:
                     raise ApiError(503, "cancel_not_sent", f"goal run {run_id} goes on: {exc}; STOP stops the robot",
                                    goal_run=run_id) from None
+                self._cancel_requested[run_id] = self.wall()
                 t2 = time.monotonic()
                 self._sync(rt, rt.active)
                 if time.monotonic() - t0 > SLOW_CANCEL_S:     # a cancel took over 30 s once on the simulator (2026-12-07) and never again: where the time went

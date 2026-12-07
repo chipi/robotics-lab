@@ -49,7 +49,7 @@ goal opts out of its rehearsal.
 | POST | `/robots/{id}/lock/takeover` | take a robot another client holds | none | excluded (R2) |
 | POST | `/robots/{id}/stop` | STOP one robot | `stop_robot` | covered |
 | POST | `/stop` | STOP every robot | `stop_all` | covered |
-| GET | `/robots/{id}/map` | the occupancy grid | `get_robot_map` | covered |
+| GET | `/robots/{id}/map` | the occupancy grid | `get_robot_map` | covered; `max_cells` (default 10,000 for the agent) bounds the answer, 2026-12-07 |
 | GET | `/robots/{id}/sighting` | the latest camera record | `get_sighting` | covered |
 | GET | `/robots/{id}/description` | the robot's body for the page | `get_robot_description` | added |
 | GET | `/robots/{id}/meshes/{file}` | one mesh, binary STL | none | excluded (binary file; the tools answer JSON; the page's asset) |
@@ -73,8 +73,8 @@ goal opts out of its rehearsal.
 | DELETE | `/goals/{id}` | retire a goal | none | excluded (same) |
 | POST | `/goals/{id}/runs` | run a library goal | `run_goal` | covered; `start_pose` added; target and robot by R4; a real run of a goal saved with `sim_first: false` refused (R8) |
 | POST | `/goal-runs` | run a goal that is not saved | `run_adhoc_goal` | covered; `start_pose` added; target and robot by R4; R8 |
-| GET | `/goal-runs` | the runs | `list_runs` | covered |
-| GET | `/goal-runs/{id}` | one run: state, decisions, `conditions.rehearsal` | `get_run` | covered |
+| GET | `/goal-runs` | the runs, paged (`limit`, `before`, `more`) | `list_runs` | covered; `limit`, `before_id`, 2026-12-07 |
+| GET | `/goal-runs/{id}` | one run: state, decisions, `conditions.rehearsal` | `get_run` | covered; `decisions_since`, 2026-12-07 |
 | POST | `/goal-runs/{id}/cancel` | cancel a run | `cancel_run` | covered |
 | POST | `/goal-runs/{id}/save` | put the run's goal in the library | `save_run` | covered |
 | POST | `/plan` | words in, goals out, nothing run | none | excluded (the agent is the planner; the phrase matcher and the LLM planner are the page's; a test has always held it out) |
@@ -99,9 +99,10 @@ goal opts out of its rehearsal.
 | GET | `/sites/{s}/guardrails` | the site's guardrails | `get_site_guardrails` | covered |
 | PUT | `/sites/{s}/guardrails` | set the site's guardrails | none | excluded (R3; a guardrail is a limit) |
 | GET | `/tokens` | the tokens, whether they are required | none | excluded (R6) |
-| POST | `/tokens` | make a token | none | excluded (R6) |
-| DELETE | `/tokens/{id}` | revoke a token | none | excluded (R6) |
+| POST | `/tokens` | make a token (over HTTP: for the caller's own client only, never a takeover name; 403 `forbidden_client`) | none | excluded (R6) |
+| DELETE | `/tokens/{id}` | revoke a token (over HTTP: the caller's own client's only) | none | excluded (R6) |
 | GET | `/events` | the live stream, server-sent events | none | excluded (a stream does not fit a call and its answer; the agent follows with `get_run` and `get_robot`) |
+| GET | `/events/recent` | the event ring as one JSON answer (`since`, `kinds`, `robot`, `limit`; `gap`) | `get_events` | added 2026-12-07 (operator-approved): read only, one call and one answer, so the reason for excluding the stream does not apply; R1 to R8 untouched |
 | GET | `/`, `/web/*`, `/lib/*` | the page's files | none | excluded (not the API) |
 
 `get_alarms` (the `alarms` of `GET /robots/{id}`) is a view of a covered route,
@@ -168,12 +169,10 @@ Mission Control's tools: 28 before this step, 40 at its end (12 new: `get_health
 `get_robot_description`, `get_alarms`, `get_area`, `get_profile`, `get_profile_version`,
 `diff_profile_versions`, `use_profile_version`, `get_calibration`, `start_calibration`,
 `cancel_calibration`, `keep_calibration`); the allow-list 29 routes before, 39 at its end.
-`run_goal`
-and `run_adhoc_goal` also take `start_pose`. Counted again on 2026-12-07: 42 tools (`grep -c
-'@mcp.tool()'`
-in `mcp_server.py`; `get_robot_facts` and `get_robot_actions` since), 41 allowed routes
-(`len(ALLOWED)`) and 65
-routes in `api.py` (`grep -c '@route'`).
+`run_goal` and `run_adhoc_goal` also take `start_pose`. Counted again on 2026-12-07: 42 tools (`grep
+-c '@mcp.tool()'` in `mcp_server.py`; `get_robot_facts` and `get_robot_actions` since), 41 allowed
+routes (`len(ALLOWED)`) and 65 routes in `api.py` (`grep -c '@route'`). Then `get_events` and `GET
+/events/recent` the same day: 43 tools, 42 allowed routes, 66 routes in `api.py`.
 
 ### The Observatory's MCP against its page, 2026-12-07
 

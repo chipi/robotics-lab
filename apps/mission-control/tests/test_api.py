@@ -5,6 +5,7 @@ the real clock, and sets a point goal over HTTP, watches it reach and STOPs it.
 Run: cd apps/mission-control && uv run python tests/test_api.py"""
 
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -12,8 +13,9 @@ import urllib.request
 
 from common import Clock, check, finish, make_mc, robot_file, run_for
 
-from mission_control.api import serve
+from mission_control.api import downsample_map, serve
 from mission_control.core import MissionControl
+from mission_control.events import EventBus
 from mission_control.goals import TERMINAL
 from mission_control.robots import RobotConfig
 
@@ -159,6 +161,29 @@ st, b = call("GET", "/robots/fake-1/map")
 check("GET /robots/{id}/map: a robot that has one", st == 200 and b["map"]["kind"] == "occupancy_grid" and b["map"]["frame"] == "site")
 st, b = call("GET", "/robots/blind/map")
 check("a robot with no map answers 404 no_map", st == 404 and b["error"]["code"] == "no_map")
+full_map = call("GET", "/robots/fake-1/map")[1]["map"]
+check("max_cells larger than the grid changes nothing: no `downsampled`", call("GET", "/robots/fake-1/map?max_cells=100000")[1]["map"] == full_map and "downsampled" not in full_map)
+st, b = call("GET", "/robots/fake-1/map?max_cells=50")
+cm = b["map"]
+check("max_cells under the grid's cells: a coarser grid by an integer factor, resolution, width, height and `downsampled` adjusted",
+      st == 200 and cm.get("downsampled") == 2 and cm["resolution_m"] == full_map["resolution_m"] * 2 and (cm["width"], cm["height"]) == (8, 6)
+      and len(cm["data"]) == 48 and cm["origin"] == full_map["origin"] and cm["frame"] == "site" and cm["kind"] == "occupancy_grid", (cm["width"], cm["height"], cm.get("downsampled")))
+check("... the coarse cell is the max over its block: any occupied beats free beats unknown",
+      all(cm["data"][j * 8 + i] == max((full_map["data"][(2 * j + dj) * 16 + 2 * i + di] for dj in (0, 1) for di in (0, 1)), default=-1)
+          for j in range(6) for i in range(8)))
+check("... and the page's own call (no max_cells) is still the full grid", call("GET", "/robots/fake-1/map")[1]["map"] == full_map)
+check("a max_cells that is not a whole number above 0 is 422 invalid", all(call("GET", f"/robots/fake-1/map?max_cells={v}")[0] == 422 for v in ("0", "-5", "abc", "2.5")))
+grid = {"kind": "occupancy_grid", "resolution_m": 0.5, "origin": [1.0, 2.0], "width": 5, "height": 3, "frame": "site", "version": 7,
+        "data": [-1, -1, 0, 0, 100,
+                 -1, -1, 0, 0, -1,
+                 0, -1, -1, -1, -1]}
+coarse = downsample_map(grid, 6)
+check("downsample_map: 5x3 under 6 cells is k=2, a 3x2 grid, edge blocks of the cells that exist",
+      coarse.get("downsampled") == 2 and (coarse["width"], coarse["height"], coarse["resolution_m"]) == (3, 2, 1.0)
+      and coarse["data"] == [-1, 0, 100, 0, -1, -1] and coarse["origin"] == [1.0, 2.0] and coarse["version"] == 7, coarse)
+check("... the input is not changed, and a grid within the budget is returned as it is", grid["width"] == 5 and downsample_map(grid, 15) is grid)
+ragged = [(w, h, m, downsample_map({**grid, "width": w, "height": h, "data": [0] * (w * h)}, m)) for w, h, m in ((7, 7, 10), (9, 2, 5), (100, 1, 3), (3, 3, 1))]
+check("... the budget is met even when the first factor leaves a ragged edge over it", all(g["width"] * g["height"] <= m and g["width"] == math.ceil(w / g["downsampled"]) for w, h, m, g in ragged), [(g["width"], g["height"]) for *_, g in ragged])
 st, b = call("GET", "/robots/fake-1/sighting")
 check("GET /robots/{id}/sighting: a robot with a recogniser", st == 200 and "hfov_deg" in b["sighting"])
 check("a robot with none answers 404 no_recogniser", call("GET", "/robots/blind/sighting")[1]["error"]["code"] == "no_recogniser")
@@ -296,6 +321,26 @@ ticks(1.0)
 st, b = call("POST", f"/goal-runs/{long_run}/cancel")
 check("POST /goal-runs/{id}/cancel: cancelled, robot stopped", st == 200 and b["run"]["state"] == "cancelled")
 check("cancelling an ended run is 409", call("POST", f"/goal-runs/{long_run}/cancel")[0] == 409)
+all_ids = [r["id"] for r in call("GET", "/goal-runs")[1]["runs"]]
+st, b = call("GET", "/goal-runs")
+check("GET /goal-runs says whether more exist: not here, three runs under the default 100", st == 200 and len(all_ids) == 3 and b["more"] is False, b.get("more"))
+st, b = call("GET", "/goal-runs?limit=2")
+check("limit=2: the newest two, and more: true", [r["id"] for r in b["runs"]] == all_ids[:2] and b["more"] is True)
+st, b = call("GET", f"/goal-runs?limit=2&before={all_ids[1]}")
+check("before=<id>: only runs with a lower id, and more: false when that is the end", [r["id"] for r in b["runs"]] == all_ids[2:] and b["more"] is False)
+check("limit=3 on three runs is not `more`", call("GET", "/goal-runs?limit=3")[1]["more"] is False and call("GET", f"/goal-runs?limit=1&before={all_ids[0]}")[1]["more"] is True)
+check("before composes with the filters", [r["id"] for r in call("GET", f"/goal-runs?robot=fake-1&before={all_ids[0]}")[1]["runs"]] == all_ids[1:])
+check("limit must be 1 to 500 and before a run id: 422 invalid otherwise", all(call("GET", f"/goal-runs?{q}")[0] == 422 for q in ("limit=0", "limit=501", "limit=x", "limit=1.5", "before=x")))
+check("limit=500 is allowed", call("GET", "/goal-runs?limit=500")[0] == 200)
+n_dec = len(run["decisions"])
+st, b = call("GET", f"/goal-runs/{rid}?decisions_since=1")
+check("GET /goal-runs/{id}?decisions_since=k: only the decisions after the k-th, and decisions_n counts them all",
+      st == 200 and b["run"]["decisions"] == run["decisions"][1:] and b["run"]["decisions_n"] == n_dec and n_dec > 1, (n_dec, len(b["run"]["decisions"])))
+st, b = call("GET", f"/goal-runs/{rid}?decisions_since={n_dec}")
+check("... decisions_since=decisions_n: none, which is how a poll learns nothing is new", b["run"]["decisions"] == [] and b["run"]["decisions_n"] == n_dec)
+check("... decisions_since=0 is all of them with the count: the first call of a poller", call("GET", f"/goal-runs/{rid}?decisions_since=0")[1]["run"]["decisions"] == run["decisions"])
+check("... without decisions_since: all of them and no decisions_n, the answer as it was", "decisions_n" not in run and run["decisions"] and call("GET", f"/goal-runs/{rid}")[1]["run"]["decisions"] == run["decisions"])
+check("... a decisions_since that is not a whole number from 0 is 422", all(call("GET", f"/goal-runs/{rid}?decisions_since={v}")[0] == 422 for v in ("x", "-1", "1.5")))
 check("a team that does not exist is a 404; share: split is 501 not_built (RFC-0014 step 10)",
       call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 0, "y": 0}}, "team": "all"})[0] == 404
       and call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 0, "y": 0}}, "robots": ["fake-1", "blind"], "share": "split"})[1]["error"]["code"] == "not_built")
@@ -445,6 +490,31 @@ check("the sequence is growing", seqs == sorted(seqs) and len(set(seqs)) == len(
 check("a STOP is an event with who sent it", any(e["kind"] == "stop" and e["client"] == "page" for e in kinds("fake")))
 st, b = call("GET", "/events?since=abc")
 check("a bad subscription is a 422", st == 422)
+
+# --- GET /events/recent: the ring as JSON, for a client that cannot hold a stream ------------------------------------------------------
+st, b = call("GET", "/events/recent?since=0&limit=1000")
+ring = b["events"]
+check("GET /events/recent?since=0: JSON {events, seq, gap}, the ring in order, seq the bus's own", st == 200 and b["ok"] and len(ring) > 5
+      and [e["seq"] for e in ring] == sorted({e["seq"] for e in ring}) and b["seq"] == mc.bus.seq and b["gap"] is False, (st, b.get("seq"), b.get("gap")))
+st, b = call("GET", "/events/recent?limit=3")
+check("without since: the newest `limit`, oldest first", [e["seq"] for e in b["events"]] == [e["seq"] for e in ring][-3:])
+mid = ring[len(ring) // 2]["seq"]
+check("since=<seq>: only what came after it", [e["seq"] for e in call("GET", f"/events/recent?since={mid}&limit=1000")[1]["events"]] == [e["seq"] for e in ring if e["seq"] > mid])
+st, b = call("GET", "/events/recent?since=0&kinds=stop,goal-run&limit=1000")
+check("kinds=a,b: those kinds only", b["events"] and {e["kind"] for e in b["events"]} <= {"stop", "goal-run"} and {"stop", "goal-run"} <= {e["kind"] for e in b["events"]}, {e["kind"] for e in b["events"]})
+check("the limit counts what passes the filter (a rare kind is not crowded out by state events)", len(call("GET", "/events/recent?since=0&kinds=stop&limit=1")[1]["events"]) == 1)
+st, b = call("GET", "/events/recent?since=0&robot=fake-1&limit=1000")
+check("robot=<id>: that robot's events only", b["events"] and {e["robot"] for e in b["events"]} == {"fake-1"})
+check("since at the head: nothing new, no gap", call("GET", f"/events/recent?since={mc.bus.seq}")[1] == {"ok": True, "events": [], "seq": mc.bus.seq, "gap": False})
+st, b = call("GET", f"/events/recent?since={mc.bus.seq + 1000}&limit=2")
+check("since ahead of the bus (a restart): gap true, the ring from its start, as the stream does", b["gap"] is True and [e["seq"] for e in b["events"]] == [e["seq"] for e in ring][:2])
+check("a bad since or limit is 422 invalid", all(call("GET", f"/events/recent?{q}")[0] == 422 for q in ("since=x", "since=-1", "limit=0", "limit=1001", "limit=x")))
+check("the stream is a different route and still a stream: /events/recent is not it", call("DELETE", "/events/recent")[0] == 405)
+small = EventBus(size=5)
+for i in range(10):
+    small.emit("k", robot="r", i=i)
+check("EventBus.recent: gap is true when the ring dropped what follows `since`, false when it holds all of it",
+      small.recent(since=2)[1] is True and small.recent(since=5)[1] is False and [e["seq"] for e in small.recent(since=5)[0]] == [6, 7, 8, 9, 10] and small.recent()[1] is True)
 
 # --- review findings: STOP takes any body; a bad number or text is a 4xx; a stream resumed across a restart says so --------------------
 

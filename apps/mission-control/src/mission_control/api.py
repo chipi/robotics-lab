@@ -65,6 +65,37 @@ def _int(text: str, what: str) -> int:
         raise not_found(what, text) from None
 
 
+def _whole(text, name: str, low: int, high: int | None = None) -> int | None:
+    """A query value as a whole number in [low, high]; absent is None. Out of range is refused, not clamped: the answer says what was asked."""
+    if text is None:
+        return None
+    try:
+        n = int(text)
+    except ValueError:
+        n = low - 1
+    if n < low or (high is not None and n > high):
+        raise invalid(f"{name} is a whole number from {low}" + (f" to {high}" if high is not None else ""))
+    return n
+
+
+def downsample_map(m: dict, max_cells: int) -> dict:
+    """The grid as it is when it fits `max_cells`, else a coarser one by the smallest whole factor k that fits: each coarse cell is the
+    maximum of its k x k block (occupied 100 over free 0 over unknown -1, so unknown only when the whole block is), the blocks at the
+    right and top edges the cells that exist. `resolution_m`, `width` and `height` follow; the origin stays; `downsampled` is k."""
+    w, h, data = m.get("width"), m.get("height"), m.get("data")
+    if not (isinstance(w, int) and isinstance(h, int) and isinstance(data, list)) or len(data) != w * h or w * h <= max_cells:
+        return m
+    k = max(2, math.ceil(math.sqrt(w * h / max_cells)))
+    while math.ceil(w / k) * math.ceil(h / k) > max_cells:      # the ragged edge can leave the first guess over
+        k += 1
+    cw, ch = math.ceil(w / k), math.ceil(h / k)
+    out = []
+    for j in range(ch):
+        rows = [data[y * w:(y + 1) * w] for y in range(j * k, min(h, (j + 1) * k))]
+        out.extend(max(max(r[i * k:(i + 1) * k]) for r in rows) for i in range(cw))
+    return {**m, "resolution_m": round(m["resolution_m"] * k, 6), "width": cw, "height": ch, "data": out, "downsampled": k}
+
+
 class Route:
     def __init__(self, method: str, pattern: str, fn):
         self.method, self.fn = method, fn
@@ -95,6 +126,10 @@ class Ctx:
             return self.identity
         name = self.body.get("client") if isinstance(self.body, dict) else None
         return str(name or self.headers.get("X-Client") or "api")
+
+    def own(self) -> str:
+        """The caller's own name, never the one a body asks for: the token's client, else X-Client, else 'api'."""
+        return self.identity or str(self.headers.get("X-Client") or "api")
 
     def q(self, key: str, default=None):
         return self.query.get(key, [default])[0]
@@ -162,7 +197,8 @@ def robot_map(c: Ctx):
     rt = c.mc.robot(c.args["id"])
     if not rt.cfg.capabilities.get("map"):
         raise ApiError(404, "no_map", f"{rt.cfg.id} has no map")
-    return {"ok": True, "map": rt.adapter.map()}
+    grid, budget = rt.adapter.map(), _whole(c.q("max_cells"), "max_cells", 1)
+    return {"ok": True, "map": grid if budget is None else downsample_map(grid, budget)}
 
 
 @route("GET", "/robots/{id}/facts")
@@ -329,14 +365,16 @@ def adhoc_run(c: Ctx):
 @route("GET", "/goal-runs")
 def runs_list(c: Ctx):
     goal, parent = c.q("goal"), c.q("parent")
-    return {"ok": True, "runs": c.mc.list_runs(robot=c.q("robot"), state=c.q("state"),
-                                               goal_id=_int(goal, "goal") if goal is not None else None,
-                                               parent=_int(parent, "goal run") if parent is not None else None)}
+    runs, more = c.mc.runs_page(robot=c.q("robot"), state=c.q("state"),
+                                goal_id=_int(goal, "goal") if goal is not None else None,
+                                parent=_int(parent, "goal run") if parent is not None else None,
+                                limit=_whole(c.q("limit", "100"), "limit", 1, 500), before=_whole(c.q("before"), "before", 0))
+    return {"ok": True, "runs": runs, "more": more}
 
 
 @route("GET", "/goal-runs/{id}")
 def run_get(c: Ctx):
-    return {"ok": True, "run": c.mc.get_run(_int(c.args["id"], "goal run"))}
+    return {"ok": True, "run": c.mc.get_run(_int(c.args["id"], "goal run"), decisions_since=_whole(c.q("decisions_since"), "decisions_since", 0))}
 
 
 @route("POST", "/goal-runs/{id}/cancel")
@@ -481,16 +519,33 @@ def tokens_list(c: Ctx):
     return {"ok": True, "tokens": c.mc.tokens.list(), "required": bool(scope), "scope": "actions" if scope == "actions" else "all" if scope else None}
 
 
+def _forbidden_client(name: str, what: str) -> ApiError:
+    return ApiError(403, "forbidden_client", f"over HTTP a client may {what} for its own name only, and never for a name on a robot's takeover list; "
+                    f"on the host run: mission-control token create --client {name}", client=name)
+
+
 @route("POST", "/tokens")
 def tokens_create(c: Ctx):
-    """A new token for a client. The token is in this reply and nowhere else: only its hash is kept."""
-    tid, token = c.mc.tokens.create(c.body.get("client"))
-    return 201, {"ok": True, "token": {"id": tid, "client": c.body["client"].strip(), "token": token}}
+    """A new token for the caller's own client, never for a name on any robot's takeover list (a token is the identity: a leaked or
+    careless one must not mint another's, or a takeover's). The token is in this reply and nowhere else: only its hash is kept."""
+    client = c.body.get("client")
+    if isinstance(client, str) and client.strip():
+        client = client.strip()
+        takeover = {n for rt in c.mc.robots.values() for n in rt.cfg.takeover}
+        if client != c.own() or client in takeover:
+            raise _forbidden_client(client, "make a token")
+    tid, token = c.mc.tokens.create(client)
+    return 201, {"ok": True, "token": {"id": tid, "client": client, "token": token}}
 
 
 @route("DELETE", "/tokens/{id}")
 def token_revoke(c: Ctx):
-    return {"ok": True, "token": c.mc.tokens.revoke(_int(c.args["id"], "token"))}
+    """The caller revokes its own client's tokens (itself included), not another's: that is `mission-control token revoke` on the host."""
+    tid = _int(c.args["id"], "token")
+    owner = c.mc.tokens.client_of(tid)
+    if owner is not None and owner != c.own():
+        raise _forbidden_client(owner, "revoke a token")
+    return {"ok": True, "token": c.mc.tokens.revoke(tid)}
 
 
 # --- the live stream ---------------------------------------------------------------------------------
@@ -498,6 +553,15 @@ def token_revoke(c: Ctx):
 @route("GET", "/events")
 def events(c: Ctx):
     return ("stream", c)
+
+
+@route("GET", "/events/recent")
+def events_recent(c: Ctx):
+    """GET /events/recent?since=&kinds=a,b&robot=&limit=: the ring as one JSON answer, for a client that cannot hold the stream. Read only."""
+    since, limit = _whole(c.q("since"), "since", 0), _whole(c.q("limit", "100"), "limit", 1, 1000)
+    kinds = set(c.q("kinds").split(",")) if c.q("kinds") else None
+    events, gap = c.mc.bus.recent(since, kinds, c.q("robot"), limit)
+    return {"ok": True, "events": events, "seq": c.mc.bus.seq, "gap": gap}
 
 
 def serve_events(h, c: Ctx) -> None:

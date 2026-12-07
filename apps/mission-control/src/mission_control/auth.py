@@ -42,6 +42,10 @@ class Tokens:
         return [{"id": r["id"], "client": r["client"], "created_at": r["created_at"], "revoked_at": r["revoked_at"]}
                 for r in self.store.all("SELECT id, client, created_at, revoked_at FROM tokens ORDER BY id")]
 
+    def client_of(self, tid) -> str | None:
+        row = self.store.one("SELECT client FROM tokens WHERE id = ?", (tid,)) if isinstance(tid, int) else None
+        return row["client"] if row else None
+
     def revoke(self, tid) -> dict:
         row = self.store.one("SELECT * FROM tokens WHERE id = ?", (tid,)) if isinstance(tid, int) else None
         if row is None:

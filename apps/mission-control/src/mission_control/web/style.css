@@ -347,3 +347,6 @@ fieldset.stgroup legend { padding: 0 6px; font-family: var(--font-mono); font-si
 .readyhead { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding-bottom: var(--sp-2); }
 .checks .ready-badge { flex: none; min-width: 6.5em; justify-content: flex-start; }
 li[data-status="error"] .val { color: var(--status-error-on); }
+.objlist { max-height: 280px; overflow-y: auto; }
+.objlist .olabel { font-weight: 600; }
+.objlist .row input { min-width: 0; }

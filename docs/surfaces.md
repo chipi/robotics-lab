@@ -15,7 +15,7 @@ The piece and layer of each view are an assignment, not a fact read from the cod
 | Surface | Job ([ADR-0025](adr/ADR-0025-three-surfaces.md)) | Code | PRD | UX spec | Contract | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
 | Mission Control (page) | Operate: robots, goals, sites, profiles, calibration, STOP | `apps/mission-control/src/mission_control/web/` | [PRD-002](prd/PRD-002-mission-control.md) | none | [`apps/mission-control/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) | [Mission Control](guides/mission-control.md) |
-| Mission Control (MCP) | The same API for an agent, simulator by default, no fire | `mission_control/mcp_server.py` (42 tools) | with PRD-002 | n/a | the same, "MCP" | none |
+| Mission Control (MCP) | The same API for an agent, simulator by default, no fire | `mission_control/mcp_server.py` (43 tools) | with PRD-002 | n/a | the same, "MCP" | none |
 | The Observatory (page) | Explain: every run, live or past | `apps/observatory/web/` (`shell/`, `three/`) | [PRD-003](prd/PRD-003-observatory.md) ([PRD-001](prd/PRD-001-miniview.md) for the miniview) | [UXS-001](uxs/UXS-001-miniview.md) | [`apps/observatory/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) | [The Observatory](guides/observatory.md) |
 | The Observatory (MCP) | Read runs, scenes and robots for an agent | `observatory/mcp_server.py` (15 tools, read only) | with PRD-003 | n/a | the same | none |
 | nxt-web | The NXT's own playground: drive, sensors, programs, setup | `apps/nxt-web/src/nxt_lab/` | none | none | none | [nxt-web](guides/nxt-web.md) |
@@ -63,19 +63,20 @@ behind the Observatory at `/control/`.
 ### Routes no page uses
 
 `POST /robots/{id}/drive` and the lock routes (`POST/DELETE /robots/{id}/lock`, `.../renew`,
-`.../takeover`): the page never drives; the MCP server and other clients do.
-`GET /robots/{id}/sighting`, `GET /sites/{s}`, `GET /sites/{s}/areas/at`, `GET .../areas/{a}`,
-`POST /sites/{s}/objects/{o}/label`, `GET /sites/{s}/inventory` and `GET /sites/{s}/guardrails`: the
-MCP server only (its allow-list, `mcp_server.py` `ALLOWED`). `PUT/DELETE /sites/{s}`,
-`PUT /sites/{s}/guardrails`, `POST .../areas/{a}/merge` and `.../split`: no client in this
-repository. `GET/POST/DELETE /tokens`: the `mission-control token` command. The page does
-not subscribe to the stream's `error` and `gap` events.
+`.../takeover`): the page never drives; the MCP server and other clients do. `GET
+/robots/{id}/sighting`, `GET /sites/{s}`, `GET /sites/{s}/areas/at`, `GET .../areas/{a}`, `POST
+/sites/{s}/objects/{o}/label`, `GET /sites/{s}/inventory` and `GET /sites/{s}/guardrails`: the MCP
+server only (its allow-list, `mcp_server.py` `ALLOWED`). `PUT/DELETE /sites/{s}`, `PUT
+/sites/{s}/guardrails`, `POST .../areas/{a}/merge` and `.../split`: no client in this repository.
+`GET/POST/DELETE /tokens`: the `mission-control token` command (over HTTP a client makes and revokes
+its own name's tokens only, `403 forbidden_client` otherwise). `GET /events/recent`: the MCP server
+only (`get_events`). The page does not subscribe to the stream's `error` and `gap` events.
 
 ### The MCP server
 
-An HTTP client of the same API, simulator by default (`MC_MCP_ALLOW_REAL=1` lifts it), with no
-fire tool. Its 42 tools by group: robots (list, get, map, sighting, facts, actions, description,
-alarms, health); profile (get, version, diff, use) and calibration (get, start, cancel, keep), the
+An HTTP client of the same API, simulator by default (`MC_MCP_ALLOW_REAL=1` lifts it), with no fire
+tool. Its 43 tools by group: robots (list, get, map, sighting, facts, actions, description, alarms,
+events, health); profile (get, version, diff, use) and calibration (get, start, cancel, keep), the
 robot profile; lock, renew, release, drive, stop, stop all, the gate and SAFE; goals and goal runs
 (list, get, create, run, run ad hoc, cancel, save), PLAN; sites, areas, objects, inventory,
 guardrails, export, label, the world model. Defined in RFC-0014 §3.2, §3.8 and §3.9.

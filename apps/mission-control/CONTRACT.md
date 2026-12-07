@@ -19,7 +19,7 @@ is `{"ok": false, "error": {"code", "message", ...data}}` with an honest status 
 | Status | Codes |
 | --- | --- |
 | 400 | `bad_json` (also a body with `NaN` or `Infinity`, or that is not UTF-8), `bad_length` (Content-Length is not a count of bytes), `unknown_method` (a gate's: a method the robot's gate does not have) |
-| 403 | `not_allowed` (takeover by a name not on the robot's list) |
+| 403 | `not_allowed` (takeover by a name not on the robot's list), `forbidden_client` (`client`: over HTTP, a token made or revoked for a name that is not the caller's own, or for a name on any robot's takeover list; the message names `mission-control token create --client NAME` on the host) |
 | 401 | `unauthorized` (tokens are required and the call has none, or one that is not valid) |
 | 404 | `not_found` (`what`, `id`), `no_route`, `no_map`, `no_recogniser`, `no_sighting` (the duck's camera runs with a goal), `no_profile` (the robot's file holds the robot itself: no versions), `no_calibration` (the navigator does not calibrate), `no_calibration_run`, `no_facts` and `no_actions` (RFC-0032: the robot's adapter reads no facts, or it reports no actions and its robot file names none) |
 | 405 | `method_not_allowed` |
@@ -43,7 +43,7 @@ A command to an offline robot is an error and nothing is queued. A goal that a r
 | `PUT /api/v1/robots/{id}/site` | `{site}` (an id, or null): a robot is at one site at a time; refused while a goal run holds it |
 | `GET /api/v1/robots/{id}/description` | `{description}`: the robot's body for the page (RFC-0024), as the Observatory's `/api/v1/robots/{robot}` gives it (`name`, `root`, `links` with their visuals, `joints` from the root out, `meshes_missing`); each visual's `url` is a path under the API. `description` is null for a robot whose file holds the robot itself (no registered robot) or whose registration has no `robot.urdf` |
 | `GET /api/v1/robots/{id}/meshes/{file}` | a mesh of that description, binary STL (`model/stl`); `{file}` is one URL-encoded path inside the robot's folder; `404 not_found` for anything else |
-| `GET /api/v1/robots/{id}/map` | the robot's map, `{kind: "occupancy_grid", resolution_m, origin, width, height, data, frame, version}` with data -1 unknown, 0 free, 100 occupied; `404 no_map` when its capabilities have none |
+| `GET /api/v1/robots/{id}/map[?max_cells=N]` | the robot's map, `{kind: "occupancy_grid", resolution_m, origin, width, height, data, frame, version}` with data -1 unknown, 0 free, 100 occupied; `404 no_map` when its capabilities have none. With `max_cells` and a grid of more cells, a coarser grid by the smallest whole factor k that fits: each coarse cell is the maximum of its k x k block (so occupied 100 wins over free 0, and unknown -1 only when every cell of the block is; the blocks at the right and top edges are the cells that exist), `resolution_m` is k times larger, `width` and `height` are `ceil(n / k)`, `origin` is the same, and `downsampled: k` is added (absent on a full grid). No `max_cells`: the full grid, as the page asks. `422 invalid` for a `max_cells` that is not a whole number from 1 |
 | `GET /api/v1/robots/{id}/sighting` | the latest camera record (ADR-0019): `pose`, `hfov_deg`, `range_m`, `seen[]` with x ahead and y left of the robot; `404 no_recogniser` |
 | `GET /api/v1/robots/{id}/facts[?refresh=1]` | what the robot is and runs (RFC-0032 section 3.1), read only, no lease: `{facts}` with `read_at` (wall clock, when it was read), `identity`, `software [{name, running, installed}]`, `interface`, `behaviours [{slot, artefact, ...}]`, `update`, `battery` where the robot gives them (a part it does not give is left out, never made up), `absent [{method or part, service?, reason}]` (what it could not be asked, with why) and, for the duck, `raw` (robotd's own replies, nothing lost). Read when the robot comes online, kept, and read again with `refresh=1` (`503 facts_unavailable` when that fails: the older facts stay). A run records the facts as read when it started (`facts` of a goal run). `404 no_facts` for a robot whose adapter reads none |
 | `GET /api/v1/robots/{id}/actions[?refresh=1]` | the action catalogue (RFC-0032 section 3.3), read only: `{robot, read_at, error, actions}`; an action is `{actionType, kind (motion, expression or effector, null when unknown), blockingTypes, actionScopes, pauseAllowed, cancelAllowed (VDA 5050's names), irreversible, duration_s, params, backed_by, source}`, `source` `robot` (it reported it) or `file` (only the robot file names it: `factsheet.protocolFeatures.mobileRobotActions` and `capabilities.skills`); the robot's fields win, the file fills what it cannot tell. `error` says why the robot's own report could not be read (the file's part is still there). Nothing here runs an action: running one is phase 2, through the gate. `404 no_actions` for a robot that reports none and whose file names none |
@@ -127,9 +127,9 @@ field or kind is a 422.
 | `POST /goals/{id}/runs` | `{robots: [id], target?: "sim" \| "real", site?, start_pose?}`: 201, a goal run (`start_pose`: below) |
 | `POST /goal-runs` | `{goal, robots, target?, site?, start_pose?}`: a goal that is not in the library; saves none |
 | `POST /goal-runs/{id}/save` | `{name, folder?}`: the run's goal goes in the library and the run links to it |
-| `GET /goal-runs?robot=&state=&goal=&parent=` | runs, newest first; the children of a group are listed on their own only with `robot` or `parent` |
-| `GET /goal-runs/{id}` | one run, with its `decisions` and `anomalies`; a group with its `children` |
-| `POST /goal-runs/{id}/cancel` | the navigator stops, the robot is stopped; a group's children are all cancelled. `503 cancel_not_sent` when the navigator did not take it (never a 200 with the run still going). A STOP ends the robot's run too, a run whose start was in flight when the STOP came included |
+| `GET /goal-runs?robot=&state=&goal=&parent=&limit=&before=` | `{runs, more}`: runs, newest first; the children of a group are listed on their own only with `robot` or `parent`. `limit` 1 to 500 (default 100), `before` a run id (only runs with a lower id); `more` is whether older runs match too, so the next page is `before=` the last id. `422 invalid` outside those ranges |
+| `GET /goal-runs/{id}[?decisions_since=K]` | one run, with its `decisions` and `anomalies`; a group with its `children`. `decisions_since=K` (a whole number from 0): only the decisions whose `n` is above K, plus `decisions_n` (how many it has; only given with `decisions_since`), so a poller starts with 0 and then passes the `decisions_n` it last saw |
+| `POST /goal-runs/{id}/cancel` | the navigator is sent `goal.cancel` and the answer comes as soon as it has taken it, not when the run has ended (the answer never waits on the navigator's timing): the run in the answer is `cancelled` when the navigator had ended it already, else still `running` with `cancel_requested_at` (wall time; "cancelling"), and its end follows by the tick and the event stream; a group's children are all cancelled. `503 cancel_not_sent` when the navigator did not take it (never a 200 with no cancel sent). A STOP ends the robot's run too, a run whose start was in flight when the STOP came included |
 | `POST /plan` | `{text, robot?, site?}`: words in, goals out, nothing run (below) |
 
 `robots` names one robot, or several, or `team` names a team (the robots whose files list it in
@@ -194,12 +194,13 @@ robot's. The planner module imports no robot code: it cannot drive, stop or fire
 guardrails, conditions, run_key, watch, expect, as_expected, created_at, started_at, ended_at,
 parent_id, share, client, facts, no_verdict}`. `client` is the name of the API client that started
 the run (the client name as for STOP: a token's, else `client` in the body, else `X-Client`, else
-`api`); `parent_id` is the group run a child belongs to (null for any other), and `share` is set
-on the group run itself and null otherwise (above); `no_verdict` is described below with the
-states. A group run also has `robots` and `children`. `facts` is what the robot was
-read to be when the run started (`GET /robots/{id}/facts`, read again at the start; the older
-reading if that read failed, with its `read_at`; null for a robot that reads none), so a run says
-what the robot ran.
+`api`); `parent_id` is the group run a child belongs to (null for any other), and `share` is set on
+the group run itself and null otherwise (above); `no_verdict` is described below with the states. A
+group run also has `robots` and `children`. A run whose cancel the navigator has taken and that has
+not ended yet has `cancel_requested_at` (wall time, "cancelling") in every read; kept in memory
+only, so a restart, which ends the run, drops it. `facts` is what the robot was read to be when the
+run started (`GET /robots/{id}/facts`, read again at the start; the older reading if that read
+failed, with its `read_at`; null for a robot that reads none), so a run says what the robot ran.
 
 States: `queued`, `running`, then one of the navigator contract's ends
 ([`libs/runner/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/libs/runner/CONTRACT.md)):
@@ -339,6 +340,16 @@ JSON `{seq, t, kind, robot, ...}`. Query:
 
 A comment line `: keepalive` comes every 15 s.
 
+`GET /api/v1/events/recent?since=SEQ&kinds=a,b&robot=ID&limit=N` is the ring as one JSON answer,
+`{ok, events, seq, gap}`, for a client that cannot hold a stream (the MCP server's `get_events`).
+Read only; it is not the stream and does not replace it. `events` are the same `{seq, t, kind,
+robot, ...}`, oldest first; `seq` is the bus's newest number. `kinds` and `robot` filter before
+`limit` (1 to 1000, default 100). With `since`: the first `limit` events after it (read on from the
+last `seq` you saw); without: the newest `limit`. `gap` is true when the ring no longer holds all of
+what follows `since` (or, without `since`, once it has dropped any), or `since` is ahead of the bus
+(a restart): the ring holds only the latest 5000 events, state events included, so older ones are
+gone. `422 invalid` for a `since` or `limit` out of range.
+
 ### Anomalies from a run: `robot_guard`, `rtf_low`
 
 Mission Control has no code of its own for any anomaly kind. Each one the navigator reports in
@@ -402,7 +413,7 @@ A severity the stack does not know is sent as `info`.
 `mission-control mcp [--url http://127.0.0.1:8060]` (stdio; env `MC_URL`) is the way in for an
 outside
 agent. It is a client of this API: every tool is one allowed call, and the server calls nothing else
-(`ALLOWED` in `mcp_server.py`, 41 routes; `tests/test_mcp.py` holds the count). It needs the `mcp`
+(`ALLOWED` in `mcp_server.py`, 42 routes; `tests/test_mcp.py` holds the count). It needs the `mcp`
 package,
 which only this command imports. [MCP-COVERAGE](../../docs/wip/MCP-COVERAGE.md) lists every route
 of this API against the tools, with the reason for each one that is not a tool.
@@ -412,10 +423,11 @@ of this API against the tools, with the reason for each one that is not a tool.
 | `list_robots`, `get_robot`, `get_robot_map`, `get_sighting`, `get_robot_description`, `get_health` | the robot reads (the description is the body the page draws; its meshes are binary and not served) |
 | `get_robot_facts`, `get_robot_actions` | what the robot is and runs and what it can be asked to do (RFC-0032), read only; `refresh` reads the robot again. No tool runs an action |
 | `get_alarms` | the robot's alarm feed of the last minute (`alarms` of `GET /robots/{id}`); there is no acknowledge: an alarm ages out |
+| `get_events` | `GET /events/recent`: the recent past from the event ring as one answer (`since`, `kinds`, `robot_id`, `limit`); `gap` true means older events were dropped. Not a stream, and no stream tool exists |
 | `acquire_lock`, `renew_lock`, `release_lock`, `drive` | the lock and manual driving, as the client `mcp-agent`; `drive` is refused for a real robot without the operator's switch |
 | `stop_robot`, `stop_all` | STOP: always accepted, never needs the lock |
 | `list_goals`, `get_goal`, `create_goal`, `run_goal`, `run_adhoc_goal` | the library and runs; `run_goal` and `run_adhoc_goal` take `start_pose` (a placed start; the first one a site sees is its dock, in `get_site`) |
-| `list_runs`, `get_run`, `cancel_run`, `save_run` | goal runs; a real run's `conditions.rehearsal` is the simulator-first state |
+| `list_runs`, `get_run`, `cancel_run`, `save_run` | goal runs; a real run's `conditions.rehearsal` is the simulator-first state. `list_runs` takes `limit` and `before_id` and says `more`; `get_run` takes `decisions_since`; `get_robot_map` takes `max_cells` (default 10000 for the agent: a larger grid comes back coarser, null for the full one) |
 | `list_sites`, `get_site`, `list_areas`, `get_area`, `area_at`, `list_objects`, `get_inventory`, `get_site_guardrails`, `export_site` | the sites, read only |
 | `label_object` | name an object (RFC-0014 §3.5.2) |
 | `get_profile`, `get_profile_version`, `diff_profile_versions` | the robot's profile versions, read |
@@ -457,13 +469,11 @@ may not do, and how:
 ## Per-client tokens
 
 `mission-control serve --require-tokens` (env `MC_REQUIRE_TOKENS=1`; `true`, `yes`, `on` and `all`
-in any case mean the same, `0`, `false`, `no`, `off` or empty mean none, and any other value
-refuses to start, so a typo never turns tokens off) makes every call carry a token
-that names its client: `Authorization: Bearer mc_...`, or `?token=` on the event stream, which a
-browser
-cannot give a header. It refuses to start while no token exists. Without the flag nothing changes:
-every
-call works and a client names itself in the body.
+in any case mean the same, `0`, `false`, `no`, `off` or empty mean none, and any other value refuses
+to start, so a typo never turns tokens off) makes every call carry a token that names its client:
+`Authorization: Bearer mc_...`, or `?token=` on the event stream, which a browser cannot give a
+header. It refuses to start while no token exists. Without the flag nothing changes: every call
+works and a client names itself in the body.
 
 - **A token for actions only** (RFC-0024 question 4): `--require-tokens actions` (env
   `MC_REQUIRE_TOKENS=actions`). Every read, `GET`, is open, the event stream included (reading and
@@ -474,13 +484,15 @@ call works and a client names itself in the body.
   there as no tokens at all: the deploy's smoke compares `scope` with what it asked.
 
 - **Make, list, revoke**: `mission-control token create --client NAME` prints the token once; only
-  its
-  sha256 is kept. `token list` shows id, client and state, never the token. `token revoke ID` ends
-  it.
-  Over the API (with a token): `GET /tokens` (`required`, `tokens`), `POST /tokens {client}` (201,
-  the
-  token shown once) and `DELETE /tokens/{id}` (a second revoke is 409, an unknown id 404). The MCP
-  server cannot reach these routes.
+  its sha256 is kept. `token list` shows id, client and state, never the token. `token revoke ID`
+  ends it. Over the API (with a token): `GET /tokens` (`required`, `tokens`: every client's, never a
+  secret), `POST /tokens {client}` (201, the token shown once) and `DELETE /tokens/{id}` (a second
+  revoke is 409, an unknown id 404). Over HTTP a client makes and revokes tokens of its **own** name
+  only: the name of the token the call carries or, when tokens are not required, its `X-Client`
+  (else `api`). A token for any other name, and for any name on any robot's takeover list (the
+  caller's own included), is `403 forbidden_client`, and so is revoking another client's token; that
+  is `mission-control token create --client NAME` / `token revoke ID` on the host, which can name
+  anyone. The MCP server cannot reach these routes.
 - **Always open, with no token or a wrong one**: STOP (`POST /robots/{id}/stop`, `POST /stop`),
   `GET /health` and the page's own files (it has to load to ask for a token). A STOP with a valid
   token is logged under the token's client, otherwise under the name it gave.

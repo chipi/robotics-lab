@@ -103,7 +103,7 @@ async def main():
             "get_health", "get_robot_description", "get_alarms", "get_area", "get_profile", "get_profile_version", "diff_profile_versions",
             "use_profile_version", "get_calibration", "start_calibration", "cancel_calibration", "keep_calibration"} <= names, sorted(names))
         check("there is no tool that saves or imports a profile, gives a calibration its tape, discards one, edits a goal, plans or touches a token",
-              not any(re.search(r"save_profile|import_profile|reference|discard|update_goal|delete_goal|retire|token|stream|events|mesh", n) for n in names), sorted(names))
+              not any(re.search(r"save_profile|import_profile|reference|discard|update_goal|delete_goal|retire|token|stream|subscribe|mesh", n) for n in names), sorted(names))
         check("every tool says what it does", all(t.description for t in listed))
         check("there is no tool that fires, takes over, draws or deletes an area, makes a site or imports one (O21, RFC-0017 §3.5.7, §3.5.3)",
               not any(re.search(r"fire|shoot|takeover|take_over|create_area|update_area|delete_area|merge|split|import|create_site|delete_site", n) for n in names), sorted(names))
@@ -192,6 +192,37 @@ async def main():
         check("save_run puts the run's goal in the library", not err and j["goal"]["name"] == "far corner")
         err, j = await tool(c, "list_runs", robot_id="fake-1", state="cancelled")
         check("list_runs filters", not err and [r["id"] for r in j["runs"]] == [long_id])
+        err, j = await tool(c, "list_runs", limit=1)
+        newest = j["runs"][0]["id"] if not err and j["runs"] else None
+        check("list_runs(limit): the newest run only, and `more` says older ones exist", not err and len(j["runs"]) == 1 and j["more"] is True and newest == max(r["id"] for r in http("GET", "/goal-runs")["runs"]), j)
+        err, j = await tool(c, "list_runs", limit=100, before_id=newest)
+        check("list_runs(before_id): the runs older than that one, none of it", not err and newest not in [r["id"] for r in j["runs"]] and j["runs"] and j["more"] is False, j)
+        err, j = await tool(c, "list_runs", limit=0)
+        check("list_runs(limit=0) is an error naming invalid", err and "invalid" in j, j)
+        err, j = await tool(c, "get_run", run_id=run_id)
+        err2, j2 = await tool(c, "get_run", run_id=run_id, decisions_since=1)
+        check("get_run(decisions_since): only the decisions after the k-th, with decisions_n", not err2 and j2["run"]["decisions"] == j["run"]["decisions"][1:] and j2["run"]["decisions_n"] == len(j["run"]["decisions"]) > 1, j2)
+        err, j = await tool(c, "get_robot_map", robot_id="fake-1", max_cells=50)
+        check("get_robot_map(max_cells): a coarser grid with `downsampled`", not err and j["map"]["downsampled"] == 2 and len(j["map"]["data"]) == j["map"]["width"] * j["map"]["height"] <= 50, j.get("map", j) if err else j["map"]["width"])
+        err, j = await tool(c, "get_robot_map", robot_id="fake-1", max_cells=None)
+        check("... and max_cells null asks for the full grid", not err and "downsampled" not in j["map"] and j["map"]["width"] == 16)
+        map_tool = next(t for t in listed if t.name == "get_robot_map")
+        check("get_robot_map bounds the agent's answer by default: max_cells defaults to 10000", map_tool.input_schema["properties"]["max_cells"]["default"] == 10000, map_tool.input_schema)
+
+        # --- get_events: the ring as one answer, never a stream ----------------------------------------------------------
+        err, j = await tool(c, "get_events", since=0, kinds=["goal-run", "decision"], robot_id="fake-1", limit=500)
+        check("get_events: events of the kinds asked for, the robot's, with seq and gap", not err and j["events"] and {e["kind"] for e in j["events"]} == {"goal-run", "decision"}
+              and {e["robot"] for e in j["events"]} == {"fake-1"} and j["seq"] >= j["events"][-1]["seq"] and j["gap"] is False, j)
+        err, j = await tool(c, "get_events", since=0, robot_id="no-such-robot")
+        check("get_events(robot_id) filters: a robot with no events has none", not err and j["events"] == [], j)
+        err, j = await tool(c, "get_events", limit=2)
+        check("get_events with no since: the newest `limit`", not err and len(j["events"]) == 2 and j["events"][-1]["seq"] <= j["seq"])
+        err, j = await tool(c, "get_events", since=j["seq"] + 10_000)
+        check("get_events: a since from before a restart is gap: true", not err and j["gap"] is True)
+        err, j = await tool(c, "get_events", limit=100000)
+        check("get_events(limit above the cap) is an error naming invalid", err and "invalid" in j, j)
+        ev_tool = next(t for t in listed if t.name == "get_events")
+        check("get_events says the ring holds only the recent past and what gap means", "ring" in ev_tool.description and "gap" in ev_tool.description and "older" in ev_tool.description, ev_tool.description)
 
         # --- the real robot is the operator's to allow -------------------------------------------------------
         before = len(http("GET", "/goal-runs")["runs"])
@@ -492,7 +523,7 @@ for method, path in (("POST", "/robots/fake-1/fire"), ("POST", "/robots/fake-1/l
         check(f"the guard refuses {method} {path}", False)
     except Refused as exc:
         check(f"the guard refuses {method} {path}", "refused" in str(exc))
-check("every allowed route is one a tool uses: 41 routes, none a write on areas, sites, imports, takeovers, fire, tokens or a profile save", len(ALLOWED) == 41
+check("every allowed route is one a tool uses: 42 routes, none a write on areas, sites, imports, takeovers, fire, tokens or a profile save", len(ALLOWED) == 42
       and not any(("area" in rx.pattern and m != "GET") or "takeover" in rx.pattern or "fire" in rx.pattern or "import" in rx.pattern or "tokens" in rx.pattern for m, rx in ALLOWED) and not any(m == "POST" and re.search(r"profile$|profile/import|reference", rx.pattern) for m, rx in ALLOWED), len(ALLOWED))
 
 srv.shutdown()

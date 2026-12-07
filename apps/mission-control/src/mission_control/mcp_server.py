@@ -7,7 +7,7 @@ exclusive lock, calibrate and choose among the profile versions of a simulated r
 same limits as the operator. What it may not do is not a tool here, and cannot be reached by one that is added
 carelessly: every call goes through `Api`, whose allow-list is the only set of routes this process will call. The tools:
 robots (list_robots, get_robot, get_robot_map, get_sighting, get_robot_facts, get_robot_actions, get_robot_description, get_alarms,
-get_health), the lock and
+get_events, get_health), the lock and
 driving (acquire_lock, renew_lock, release_lock, drive, stop_robot, stop_all), goals and runs (list_goals, get_goal,
 create_goal, run_goal, run_adhoc_goal, list_runs, get_run, cancel_run, save_run), sites (list_sites, get_site, list_areas,
 get_area, area_at, list_objects, get_inventory, get_site_guardrails, export_site, label_object), profile versions
@@ -54,7 +54,7 @@ TIMEOUT_S = 15.0
 _ID = r"[^/]+"
 # (method, path) of every call this server may make. Nothing else is called, whatever a tool asks.
 ALLOWED = [(m, re.compile("^" + p + "$")) for m, p in [
-    ("GET", "/health"), ("GET", "/robots"), ("GET", f"/robots/{_ID}"), ("GET", f"/robots/{_ID}/map"), ("GET", f"/robots/{_ID}/sighting"),
+    ("GET", "/health"), ("GET", "/events/recent"), ("GET", "/robots"), ("GET", f"/robots/{_ID}"), ("GET", f"/robots/{_ID}/map"), ("GET", f"/robots/{_ID}/sighting"),
     ("GET", f"/robots/{_ID}/facts"), ("GET", f"/robots/{_ID}/actions"),
     ("GET", f"/robots/{_ID}/description"), ("GET", f"/robots/{_ID}/profile"), ("GET", f"/robots/{_ID}/profile/export"),
     ("GET", f"/robots/{_ID}/profile/diff"), ("PUT", f"/robots/{_ID}/profile/current"),
@@ -155,11 +155,13 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
         return api.call("GET", f"/robots/{q(robot_id)}")
 
     @mcp.tool()
-    def get_robot_map(robot_id: str) -> dict:
+    def get_robot_map(robot_id: str, max_cells: int | None = 10000) -> dict:
         """The robot's occupancy grid in the site frame, if it has a map: `resolution_m`, `origin` [x, y] of cell 0, `width`,
-        `height`, and `data`, one int per cell, row by row from the origin (-1 unknown, 0 free, 100 occupied). Large: a 200 x 200
-        grid is 40,000 numbers; ask for it when the map itself is the question."""
-        return api.call("GET", f"/robots/{q(robot_id)}/map")
+        `height`, and `data`, one int per cell, row by row from the origin (-1 unknown, 0 free, 100 occupied). A grid with more than
+        `max_cells` cells (default 10,000) comes back coarser, by a whole factor `downsampled` (k): each cell is the maximum of its
+        k x k block, so occupied wins over free and a cell is unknown only when the whole block is; `resolution_m`, `width` and
+        `height` are the coarse ones. Pass null for the full grid: a 200 x 200 grid is 40,000 numbers."""
+        return api.call("GET", f"/robots/{q(robot_id)}/map", query={"max_cells": max_cells})
 
     @mcp.tool()
     def get_sighting(robot_id: str) -> dict:
@@ -189,6 +191,16 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
         """The robot's alarm feed for the last minute: the worst alarm, and the worst naming each joint. Read only; an alarm
         is not acknowledged, it ages out. Older alarms outside a run are not kept for an agent; a run's own are in get_run."""
         return {"ok": True, "alarms": api.call("GET", f"/robots/{q(robot_id)}")["robot"]["alarms"]}
+
+    @mcp.tool()
+    def get_events(since: int | None = None, kinds: list[str] | None = None, robot_id: str | None = None, limit: int = 100) -> dict:
+        """What happened lately, from Mission Control's event ring: `events` (each `seq`, `t`, `kind`, `robot`, and its data), oldest first,
+        and `seq`, the newest event's number. Kinds: state, map, goal-run, decision, anomaly, lock, stop, stop-all, robot-online, robot-offline,
+        objects, error. With `since` (a `seq`): the first `limit` after it, so pass the last `seq` you saw to read on; without: the newest
+        `limit`. `kinds` and `robot_id` filter before `limit` (1 to 1000, default 100). The ring holds only the recent past (the latest 5000
+        events, state events included, so minutes): `gap` true means older events were dropped, or `since` is from before a restart, and
+        what you have is from the start of the ring. Read only; a run's own record is in get_run."""
+        return api.call("GET", "/events/recent", query={"since": since, "kinds": ",".join(kinds) if kinds else None, "robot": robot_id, "limit": limit})
 
     @mcp.tool()
     def get_health() -> dict:
@@ -334,15 +346,17 @@ def build_server(base_url: str | None = None, client: str | None = None, allow_r
         return api.call("POST", "/goal-runs", body)
 
     @mcp.tool()
-    def list_runs(robot_id: str | None = None, state: str | None = None, goal_id: int | None = None) -> dict:
-        """Goal runs, newest first, at most the newest 100 (no paging: narrow by robot, state or goal), optionally of one robot, in one
-        state, or of one library goal."""
-        return api.call("GET", "/goal-runs", query={"robot": robot_id, "state": state, "goal": goal_id})
+    def list_runs(robot_id: str | None = None, state: str | None = None, goal_id: int | None = None, limit: int = 100,
+                  before_id: int | None = None) -> dict:
+        """Goal runs, newest first, optionally of one robot, in one state, or of one library goal. At most `limit` (1 to 500, default
+        100); `more` says whether older ones match too, and `before_id` (the oldest id of the last page) asks for the next page."""
+        return api.call("GET", "/goal-runs", query={"robot": robot_id, "state": state, "goal": goal_id, "limit": limit, "before": before_id})
 
     @mcp.tool()
-    def get_run(run_id: int) -> dict:
-        """One goal run: state, reason, progress, result, the guardrails it ran with, and the navigator's decisions."""
-        return api.call("GET", f"/goal-runs/{run_id}")
+    def get_run(run_id: int, decisions_since: int | None = None) -> dict:
+        """One goal run: state, reason, progress, result, the guardrails it ran with, and the navigator's decisions. A long run has many:
+        pass `decisions_since` (0 the first time, then the `decisions_n` of your last answer) to get only the newer ones; `decisions_n` counts them all."""
+        return api.call("GET", f"/goal-runs/{run_id}", query={"decisions_since": decisions_since})
 
     @mcp.tool()
     def cancel_run(run_id: int) -> dict:

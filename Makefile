@@ -2,7 +2,7 @@
 #
 # Layered tiers, as in the operator's other projects (flotilla, eval-harness):
 #   - lint / test-unit / test-duck / test-observatory / test-control / test-observatory-pages /
-#     test-integration / test-observatory-image  → atomic (one project, one kind of check)
+#     test-integration / test-observatory-image / test-control-image  → atomic (one project, one kind of check)
 #   - ci-fast                             → what every push must pass (fast feedback)
 #   - ci                                  → what every merge must pass (full gate)
 #   CI (.github/workflows/ci.yml) runs these same targets.
@@ -47,6 +47,7 @@ NXT_DATA       ?= nxt-web-data
 DUCK_DIR       := robots/duck
 OBSERVATORY_DIR     := apps/observatory
 OBSERVATORY_IMAGE   ?= observatory:ci
+CONTROL_IMAGE       ?= mission-control:ci
 CONTROL_DIR    := apps/mission-control
 # every simulator target runs under this (docs/wip/DUCK-SIM-FOR-AGENTS.md): one simulator job at a time, a human's or an agent's
 SIM_LOCK       := $(abspath scripts/sim-lock)
@@ -139,7 +140,7 @@ OBSERVATORY_TESTS       := tests/test_env.py tests/test_duck_adapter.py tests/te
 OBSERVATORY_PAGE_TESTS   := tests/test_live_page.py tests/test_store_page.py tests/test_ui.py tests/test_nxt_pages.py tests/test_replay_pages.py tests/test_export_pages.py tests/test_explore_pages.py tests/test_eye_pages.py tests/test_clearance_pages.py tests/test_found_pages.py tests/test_evaluated_pages.py tests/test_problems_pages.py tests/test_event_lanes_pages.py \
                        tests/test_semantic_pages.py tests/test_realrun_pages.py tests/test_palette_verbs_pages.py tests/test_anomaly_pages.py tests/test_body_pages.py tests/test_body_truth_pages.py tests/test_look_ui_pages.py tests/test_look_time_pages.py tests/test_look_shell_pages.py tests/test_look_confirm_pages.py tests/test_look_3d_pages.py tests/test_look_palette_pages.py tests/test_look_signals_pages.py tests/test_look_layout_pages.py tests/test_look_evidence_pages.py tests/test_look_verbs_pages.py tests/test_look_lanes_pages.py tests/test_boot_helper.py
 
-CONTROL_TESTS       := tests/test_geometry.py tests/test_goals.py tests/test_vocabulary.py tests/test_sites.py tests/test_fake.py tests/test_core.py tests/test_api.py tests/test_mcp.py tests/test_duck_adapter.py tests/test_teams.py tests/test_planner.py tests/test_planning.py tests/test_characterise_missions.py tests/test_tokens.py tests/test_nxt_adapter.py tests/test_adapter_contract.py tests/test_nxt_registered.py tests/test_robotfile.py tests/test_profile_api.py tests/test_calibration_api.py tests/test_sim_first.py tests/test_duck_real.py tests/test_telemetry.py tests/test_telemetry_hook.py tests/test_cancel_unsent.py
+CONTROL_TESTS       := tests/test_geometry.py tests/test_goals.py tests/test_vocabulary.py tests/test_sites.py tests/test_fake.py tests/test_core.py tests/test_api.py tests/test_mcp.py tests/test_duck_adapter.py tests/test_teams.py tests/test_planner.py tests/test_planning.py tests/test_characterise_missions.py tests/test_tokens.py tests/test_nxt_adapter.py tests/test_adapter_contract.py tests/test_nxt_registered.py tests/test_robotfile.py tests/test_profile_api.py tests/test_calibration_api.py tests/test_sim_first.py tests/test_duck_real.py tests/test_telemetry.py tests/test_telemetry_hook.py tests/test_cancel_unsent.py tests/test_cancel_bounded.py
 
 .PHONY: test-control test-duck test-observatory test-observatory-pages
 test-control: control-sync nxt-sync ## Mission Control against the fake robot: rules, store, core, the HTTP API and its event stream (no simulator, no robot)
@@ -170,7 +171,7 @@ test-observatory-pages: observatory-sync ## the Observatory's page in headless C
 
 .PHONY: test-control-page
 test-control-page: observatory-sync ## Mission Control's page in headless Chromium at phone and desktop width, light and dark (the Observatory's Playwright and OBSERVATORY_CHROMIUM; control has no browser dependency)
-	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review; do log=$$(mktemp); \
+	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps; do log=$$(mktemp); \
 	  if (cd $(OBSERVATORY_DIR) && PYTHONPATH=$(abspath $(CONTROL_DIR))/src:$(abspath libs/gate)/src:$(abspath libs/missions)/src uv run --frozen python $(abspath $(CONTROL_DIR))/tests/$$t.py) >$$log 2>&1; then if grep -q "^SKIP" $$log; then grep "^SKIP" $$log; else echo "PASS $(CONTROL_DIR)/tests/$$t.py"; fi; \
 	  else echo "FAIL $(CONTROL_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; exit 1; fi; rm -f $$log; done
 	@echo "test-control-page PASS"
@@ -280,6 +281,25 @@ test-observatory-image: ## the Observatory's image: build it, run it with the da
 	    || { echo "FAIL Observatory image"; cat /tmp/robotics-lab-observatory-health.json 2>/dev/null; docker logs $$cid; exit 1; }
 	@echo "test-observatory-image PASS"
 
+.PHONY: test-control-image
+test-control-image: ## Mission Control's image: build it, run it with the fake robot's folder read only and a writable state folder, check /health and the page, the store on the host, and a clean stop (RFC-0014 section 3.13)
+	@docker build -q -f $(CONTROL_DIR)/Dockerfile -t $(CONTROL_IMAGE) . >/dev/null
+	@state=$$(mktemp -d); log=$$(mktemp); page=$$(mktemp); \
+	  cid=$$(docker run -d --memory 512m -p 127.0.0.1::8060 -v $$PWD/$(CONTROL_DIR)/robots.example:/config/robots:ro -v $$state:/state \
+	    --user $$(id -u):$$(id -g) $(CONTROL_IMAGE)); \
+	  trap 'docker rm -f $$cid >/dev/null 2>&1; rm -rf $$state $$log $$page' EXIT; \
+	  port=$$(docker port $$cid 8060/tcp | head -1 | sed 's/.*://'); \
+	  for i in $$(seq 1 120); do curl -fs -m 2 http://127.0.0.1:$$port/api/v1/health >$$log && break; sleep 0.25; done; \
+	  grep -q '"ok": *true' $$log \
+	    && curl -fs -m 5 http://127.0.0.1:$$port/api/v1/robots | grep -q '"fake-1"' \
+	    && curl -fs -m 5 http://127.0.0.1:$$port/ >$$page && grep -qi '<html' $$page \
+	    && ! docker exec $$cid sh -c 'touch /config/robots/x' 2>/dev/null \
+	    && docker stop -t 15 $$cid >/dev/null \
+	    && test "$$(docker inspect -f '{{.State.ExitCode}}' $$cid)" = 0 \
+	    && echo "PASS Mission Control image answers /health and serves the page with the fake robot, the robot folder is read only, and it stopped with exit 0: $$(cat $$log)" \
+	    || { echo "FAIL Mission Control image"; cat $$log; docker logs $$cid; exit 1; }
+	@echo "test-control-image PASS"
+
 # ---- Composite tiers ---------------------------------------------------------
 
 .PHONY: ci-fast
@@ -287,7 +307,7 @@ ci-fast: lint test-sim-lock test-deploy test-libs test-web test-unit test-duck t
 	@echo "ci-fast PASS"
 
 .PHONY: ci
-ci: ci-fast test-observatory-pages test-control-page test-nxt-page test-run-compat test-integration test-observatory-image nxt-programs docs-lint docs-build ## What every merge must pass (full gate)
+ci: ci-fast test-observatory-pages test-control-page test-nxt-page test-run-compat test-integration test-observatory-image test-control-image nxt-programs docs-lint docs-build ## What every merge must pass (full gate)
 	@echo "ci PASS"
 
 # ---- NXT: run and package ----------------------------------------------------
