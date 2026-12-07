@@ -146,6 +146,9 @@ with tempfile.TemporaryDirectory() as tmp:
         contact_c, ring_c = (page.evaluate(f"({RGB})('{n}')") for n in ("data-contact", "data-ring"))     # the map's marks are data, never a status's colour (ADR-0021)
         t1 = page.evaluate("window.miniview.internals.shell().M.run.t1")
         check("the page opens with no errors", not page.logs, page.logs)
+        counts = page.evaluate("[document.getElementById('alarmsN').textContent, document.getElementById('problemsN').textContent]")
+        check("must fail: the Alarms count is the alarms, an alert counted once though it records its enter and its exit (STABILIZE-E, E1c): "
+              "two alerts and a jump are 3; the Problems count is the 3 contacts and 2 alerts", counts == ["3", "5"], counts)
 
         # ---- contacts on the map ---------------------------------------------------------------------------------------
         pr = problems(page)

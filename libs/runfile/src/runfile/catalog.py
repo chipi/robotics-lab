@@ -432,7 +432,7 @@ class Catalog:
                    "t0": r["t0"], "t1": r["t1"], "ticks": r["ticks"], "events": len(r["events"]),
                    "rejects": r["rejects"], "first_error": r["first_error"], "error": r["error"],
                    "rewritten": r["rewritten"], "epochs": json.dumps(r["epochs"]), "size": sig[2], "mtime_ns": sig[3],
-                   "inode": sig[1]}
+                   "inode": sig[1], "outcome": r.get("outcome")}
             events, segments, streams = list(r["events"]), list(r["segments"]), list(r["streams"])
             from_event, from_segment = ld.indexed_events, ld.indexed_segments
             if from_event > len(events) or from_segment > len(segments):
@@ -446,7 +446,7 @@ class Catalog:
         for r in self.index.runs(robot, scene, status):
             out.append({"id": r["key"].rsplit("/", 1)[-1], "key": r["key"], "robot": r["robot"], "scene": r["scene"],
                         "kind": r["kind"], "status": r["status"], "length_s": round((r["t1"] or 0) - (r["t0"] or 0), 1),
-                        "verdict": r["verdict"], "events": r["events"], "started_at_ns": r["started_at_ns"],
+                        "verdict": r["verdict"], "outcome": r["outcome"], "events": r["events"], "started_at_ns": r["started_at_ns"],
                         "rejects": r["rejects"], "first_error": r["first_error"], "error": r["error"],
                         "rewritten": r["rewritten"]})
         return out

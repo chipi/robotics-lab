@@ -63,6 +63,18 @@ check("a run with no evaluator_truth has none", "evaluator_truth" not in run2, r
 run3 = run_of("bare", [(9.0, "event", dict(EVALUATED, raw={})), (9.5, "end", {"verdict": "ended"})])
 check("an evaluated event with an empty raw has no `evaluated` key", "evaluated" not in run3["events"][0], run3["events"][0])
 
+# the run's outcome, the evaluator's verdict in one word for the run list and the run's badge (STABILIZE-E, E1b: every challenge
+# run's navigator ends `ended`, so its badge said `ended` whether it passed or failed)
+check("must fail: a run the evaluator failed has the outcome `fail`, beside the navigator's verdict",
+      (run.get("outcome"), run["verdict"]) == ("fail", "ended"), (run.get("outcome"), run["verdict"]))
+passed = run_of("passed", [(9.0, "event", dict(EVALUATED, raw={"pass": True, "failed": [], "no_verdict": None})), (9.5, "end", {"verdict": "ended"})])
+check("must fail: a run it passed, `pass`", passed.get("outcome") == "pass", passed.get("outcome"))
+nv = run_of("noverdict", [(9.0, "event", dict(EVALUATED, raw={"pass": None, "failed": ["timeout"], "no_verdict": "rtf_low"})),
+                          (9.5, "end", {"verdict": "ended"})])
+check("must fail: a run with no verdict, `no_verdict`, whatever it broke", nv.get("outcome") == "no_verdict", nv.get("outcome"))
+check("a run recorded before the verdict's fields, or with none, has no outcome", run2.get("outcome") is None and run3.get("outcome") is None,
+      (run2.get("outcome"), run3.get("outcome")))
+
 # ADR-0033: each touching episode as a `contact` event, every invariant with `first`, the evaluated event's minima and what was left out,
 # the truth copy's integrity in the end record
 ENTER = {"phase": "enter", "t": 4.2, "truth_t": 104.2, "part": "foot_l", "obstacle": "sofa", "depth_m": 0.002, "by": "simulator",

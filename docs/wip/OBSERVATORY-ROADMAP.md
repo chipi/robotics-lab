@@ -68,7 +68,10 @@ said) and 8. **Not done:**
 - **Stabilize** ([STABILIZE.md](STABILIZE.md)): A to D done; E in progress, three BROKEN so far
   ([STABILIZE-E.md](STABILIZE-E.md)): every challenge run's badge in the list and the header says
   `ended`, passed or failed (348 failed runs among 876); an alert counts twice in the Alarms count;
-  `lab-challenge`'s summary file covers only its last call. Then the two reviews.
+  `lab-challenge`'s summary file covers only its last call. All three fixed the same day (the badge
+  is the evaluator's verdict, an alert counts once, the summary covers its folder); the rest of E
+  (the Problems count, the contacts listed and the clearance minimum against own counts, the
+  `anomalies` command, the MCP tools) is still to check. Then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
   a contact with neither a point nor a truth position has no cross, the anomaly pins' belief-to-truth
   lines are not dimmed, a live run's open span is tested only reopened (stage 2); the minimum's label

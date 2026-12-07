@@ -698,7 +698,15 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     return null;
   }
   // a run's end as a badge: live is its own status (yellow, never the error colour), a file that would not read is an error, the rest is statusOf's
-  const runBadge = (r) => (r.status === 'live' ? badge('conn', 'live') : r.status === 'broken' ? badge('verdict', 'broken', 'error', r.error || '') : badge('verdict', r.verdict));
+  // a run the evaluator judged shows its verdict (PASS, FAIL, NO VERDICT), the navigator's own word in the tooltip: a challenge run's navigator
+  // ends `ended` whether the run passed or failed (STABILIZE-E, E1b); a run with no evaluated verdict shows the navigator's word as before
+  const OUTCOME = { pass: { pass: true }, fail: { pass: false }, no_verdict: { no_verdict: true } };
+  const runBadge = (r) => {
+    if (r.status === 'live' && !r.outcome) return badge('conn', 'live');
+    if (r.status === 'broken') return badge('verdict', 'broken', 'error', r.error || '');
+    if (OUTCOME[r.outcome]) { const [word, st] = evaluatedWord(OUTCOME[r.outcome]); return badge('evaluated', word, st, `evaluator's verdict; the navigator's: ${r.verdict}`); }
+    return badge('verdict', r.verdict);
+  };
 
   // ---- live (ADR-0005, ADR-0011): the store applies the records; the page follows what it gained, at most 4 times a second ----
   let growTimer = 0, presAt = 0;
@@ -1517,7 +1525,8 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     // an alarm carries its status glyph (never colour alone) and says its severity and its status to a screen reader; it is placed, said and sought at the
     // moment it is about (aboutT), as the problems lane and the map draw it
     $('alane').innerHTML = al.map(([e, i]) => { const a = e.anomaly, st = statusOf('severity', a.severity); return `<span class="mk al ${SEVERITY.includes(a.severity) ? a.severity : 'info'} ${a.source === 'harness' ? 'harness' : 'robot'}" style="left:${pct(aboutT(e))}%" data-ev="${i}" role="img" aria-label="${esc(`${a.severity ?? 'info'} alarm, ${label(st)}: ${a.anomaly ?? e.kind} at ${aboutT(e).toFixed(2)} s`)}"><i></i><b class="g" aria-hidden="true">${glyph(st)}</b></span>`; }).join('');
-    $('alarmsN').textContent = al.length;
+    // an alarm's exit record (a proximity alert writes its enter and its exit) ends an alarm already counted (STABILIZE-E, E1c)
+    $('alarmsN').textContent = al.filter(([e]) => e.anomaly.values?.phase !== 'exit').length;
     renderFound(); renderProblems(); renderClearance();
   }
   // the found lane: a mark per anomaly the analysis found, at its start (a bar to its end when it lasted), hollow so it is not taken for an alarm the run

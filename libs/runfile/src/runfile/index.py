@@ -37,7 +37,7 @@ SCHEMA = """
 create table if not exists scenes (id text primary key, name text, kind text, json text);
 create table if not exists runs (key text primary key, uuid text, robot text, scene text, kind text, status text,
   verdict text, started_at_ns integer, t0 real, t1 real, ticks integer, events integer, rejects integer,
-  first_error text, error text, rewritten integer, epochs text, size integer, mtime_ns integer, inode integer);
+  first_error text, error text, rewritten integer, epochs text, size integer, mtime_ns integer, inode integer, outcome text);
 create table if not exists streams (run text, id text, json text, primary key (run, id));
 create table if not exists events (run text, t real, kind text, text text);
 create table if not exists segments (run text, idx integer, goal text, outcome text, t_start real, t_end real,
@@ -46,7 +46,7 @@ create index if not exists events_kind on events (kind);
 create index if not exists events_run on events (run);
 """
 RUN_COLS = ("key", "uuid", "robot", "scene", "kind", "status", "verdict", "started_at_ns", "t0", "t1", "ticks", "events",
-            "rejects", "first_error", "error", "rewritten", "epochs", "size", "mtime_ns", "inode")
+            "rejects", "first_error", "error", "rewritten", "epochs", "size", "mtime_ns", "inode", "outcome")
 
 
 class IndexBusy(Exception):
@@ -62,8 +62,21 @@ class Index:
         self.db.execute("pragma busy_timeout = 5000")
         self.db.execute("pragma synchronous = normal")
         self.db.executescript(SCHEMA)
+        self._add_columns()
         self.mutex = threading.RLock()
         self._lock_fh = None
+
+    def _add_columns(self) -> None:
+        """An index written before a column gains it. Its runs are final and unchanged, so a scan would never read them again to fill
+        it: their file signature is forgotten, and the next scan reads each once. Adding, not rebuilding, keeps a service still running
+        the code before the column working on the same index."""
+        have = {r[1] for r in self.db.execute("pragma table_info(runs)")}
+        added = [c for c in ("outcome",) if c not in have]           # outcome: the evaluator's verdict (STABILIZE-E, E1b)
+        if added:
+            with self.db:
+                for c in added:
+                    self.db.execute(f"alter table runs add column {c} text")
+                self.db.execute("update runs set size = null")
 
     # ---- the service lock ------------------------------------------------------------------------------
     @property

@@ -83,7 +83,9 @@ The shots come from `make screenshots-guides GUIDE_APPS=observatory`, which writ
 fixture and serves it on a free port.
 
 1. **Find a run.** The first page lists scenes and their runs: kind, robot, length, verdict and
-   event count. Click a run to open it. The Scene and Run pickers in the bar do the same.
+   event count. The verdict is the evaluator's (PASS, FAIL or NO VERDICT) where the run was judged,
+   with the navigator's own end in its tooltip; a run never judged shows the navigator's end.
+   Click a run to open it. The Scene and Run pickers in the bar do the same.
 
     ![The runs list](../assets/screenshots/guides/observatory/01-runs.png)
 

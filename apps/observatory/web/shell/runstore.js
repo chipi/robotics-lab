@@ -38,6 +38,8 @@ export function eventOf(d) {
   return { t: d.t, kind: d.kind, text: d.text, ...(d.decision && { decision: d.decision }), ...(d.kind === 'room' && { room: d.room ?? null, votes: d.votes ?? {} }),
     ...(d.kind === 'area' && { area: d.area || {} }), ...(d.kind === 'site' && { site: d.site || {} }), ...(Object.keys(r).length && { [d.kind]: r }) };
 }
+// the evaluator's verdict in one word, as store.py's outcome_of: the run list's and the run badge's (STABILIZE-E, E1b)
+export const outcomeOf = (raw) => (raw.no_verdict || raw.pass == null ? 'no_verdict' : raw.pass ? 'pass' : 'fail');
 const idle = () => new Promise((r) => setTimeout(r, 0));
 
 // the first index in [a, b) whose time is >= x (strict: > x)
@@ -315,6 +317,7 @@ export class RunStore {
     } else if (kind === 'event') {
       this._span(d.t);
       r.events.push(eventOf(d));
+      if (d.kind === 'evaluated' && d.raw && 'pass' in d.raw) r.outcome = outcomeOf(d.raw);
       this._count('events');
       if (d.kind === 'anomaly') this._count('anomalies');
     } else if (kind === 'depth_frame') {

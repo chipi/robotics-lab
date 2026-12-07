@@ -32,7 +32,7 @@ class RunData:
     def _init(self):
         self.run = {"id": None, "key": None, "uuid": None, "scene": None, "kind": "run", "robot": {}, "status": "live",
                     "started_at_ns": None, "started_at_source": None, "t0": 0.0, "t1": 0.0, "ticks": 0,
-                    "verdict": "live", "epochs": [], "events": [], "segments": [], "streams": [],
+                    "verdict": "live", "outcome": None, "epochs": [], "events": [], "segments": [], "streams": [],
                     "rejects": 0, "first_error": None, "error": None, "rewritten": 0, "generation": self.generation,
                     "samples": 0}
         self.raw = []                 # the depth frames, raw (ADR-0014): {t, rows, cols, distance_mm, status, frame_t_ns, ...}, in time order
@@ -132,6 +132,8 @@ class RunData:
                                 **({"site": p.get("site") or {}} if p["kind"] == "site" else {}),
                                 **({"anomaly": a} if p["kind"] == "anomaly" and (a := anomaly_of(p.get("raw"))) else {}),
                                 **({p["kind"]: j} if p["kind"] in EVALUATOR_FIELDS and (j := picked(p.get("raw"), EVALUATOR_FIELDS[p["kind"]])) else {})})
+            if p["kind"] == "evaluated" and (o := outcome_of(p.get("raw"))):
+                r["outcome"] = o
         elif kind == "objects":
             self.sem["objects"].append({"t": t, "objects": p["objects"], "changes": p["changes"]})
             self.counts["objects"] += 1
@@ -215,6 +217,14 @@ def anomaly_of(raw: dict | None) -> dict:
     """The navigator's record of an anomaly (RFC-0019 §2.1) as an event carries it: the fields it has, `truth` (the simulator's, in the
     world frame) among them; `where.belief` is in the map frame."""
     return {k: raw[k] for k in ANOMALY_FIELDS if raw and k in raw}
+
+
+def outcome_of(raw: dict | None) -> str | None:
+    """The evaluator's verdict in one word, `pass`, `fail` or `no_verdict`, for the run list and the run's badge: a challenge run's
+    navigator ends `ended` whether the run passed or failed (STABILIZE-E, E1b). None for a record before the verdict's fields."""
+    if not raw or "pass" not in raw:
+        return None
+    return "no_verdict" if raw.get("no_verdict") or raw["pass"] is None else ("pass" if raw["pass"] else "fail")
 
 
 def verdict_of(events: list, evaluated: bool) -> str:

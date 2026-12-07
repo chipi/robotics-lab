@@ -241,12 +241,32 @@ def main() -> None:
         if not args.keep_up:
             simhost.down(host)
     n, ok = len(rows), sum(r["pass"] is True for r in rows)       # a run with no verdict (rtf_low) is neither
-    summary = {"challenge": args.challenge, "runs": n, "passed": ok, "rate": round(ok / n, 3) if n else None,
-               "minutes": round((time.monotonic() - started) / 60, 1), "failures": [(r["run"], r["failed"]) for r in rows if not r["pass"]]}
+    minutes = round((time.monotonic() - started) / 60, 1)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / f"ch{args.challenge}-summary.json").write_text(json.dumps({"summary": summary, "runs": rows}, indent=1))
-    print(f"CHALLENGE {args.challenge}: {ok} of {n} passed ({summary['rate']:.0%}) in {summary['minutes']} min" if n else "no runs", flush=True)
+    summary(args.out, args.challenge, rows, minutes)
+    print(f"CHALLENGE {args.challenge}: {ok} of {n} passed ({ok / n:.0%}) in {minutes} min" if n else "no runs", flush=True)
     sys.exit(0 if n and ok == n else 1)
+
+
+def summary(out: Path, challenge: str, rows: list, minutes: float) -> dict:
+    """Write and return `<out>/ch<N>-summary.json` over every run of the challenge in `out`, not only this call's `rows`: a batch
+    calls once a seed into one folder (STABILIZE-E, E1a). A run with no verdict is listed apart, and the rate is over the others."""
+    every = []
+    for p in sorted(out.glob("*/run-*/result.json")):
+        try:
+            r = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if str(r.get("challenge")) == str(challenge):
+            every.append(r)
+    judged = [r for r in every if r.get("pass") is not None]
+    ok = sum(r["pass"] is True for r in judged)
+    s = {"challenge": challenge, "runs": len(every), "passed": ok, "rate": round(ok / len(judged), 3) if judged else None,
+         "failures": [(r["run"], r.get("failed")) for r in judged if r["pass"] is False],
+         "no_verdict": [(r["run"], r.get("no_verdict")) for r in every if r.get("pass") is None],
+         "this_call": {"runs": len(rows), "passed": sum(r["pass"] is True for r in rows), "minutes": minutes}}
+    (out / f"ch{challenge}-summary.json").write_text(json.dumps({"summary": s, "runs": every}, indent=1))
+    return s
 
 
 if __name__ == "__main__":

@@ -216,7 +216,7 @@ are final until the file changes (size, mtime, inode). A restart opens only runs
 | `GET /api/v1/health` | `{"ok": true, "runs": n, "data": path, "cache_mb": n}` |
 | `GET /api/v1/scenes` | `{"format": 2, "scenes": [...]}` the scenes with their runs, newest first |
 | `GET /api/v1/scenes/{id}` | a scene (below) |
-| `GET /api/v1/runs?robot=&scene=&status=` | the runs, from the index |
+| `GET /api/v1/runs?robot=&scene=&status=` | the runs, from the index; each with `verdict` (the navigator's) and `outcome` (the evaluator's, below) |
 | `GET /api/v1/runs/{robot}/{scene}/{run}` | the run (below), with `status` and `seq` |
 | `.../frames?from=&to=` | the ticks in the window and only the plans and worlds they refer to (below) |
 | `.../signals?from=&to=` | the signals ticks in the window, columnar (below) |
@@ -340,6 +340,10 @@ fails when the two part).
 - `t0`, `t1`: the span of every record (poses, signals, plans, maps, events), not only the poses.
   While a run is live,
   `verdict` is `live`. `status` is `live`, `ended`, `stopped` or `broken`.
+- `outcome`: the evaluator's verdict in one word, `pass`, `fail` or `no_verdict`, from the run's
+  `evaluated` event; `null` for a run with none or recorded before its fields. `verdict` is the
+  navigator's own end, which a challenge run ends `ended` whether it passed or failed, so the page's
+  badge shows the outcome where there is one (STABILIZE-E, E1b).
 - `epochs`: the map to world transform from a time on (a reset simulator starts a new map; phase-1
   evaluations have one
   epoch per goal). The data view ignores epochs and draws the map frame as it is.

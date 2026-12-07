@@ -75,6 +75,8 @@ with tempfile.TemporaryDirectory() as tmp:
     make_run(data, "duck/empty-floor/item5", ITEM5_RUN, started_at_ns=1_500_000_000 * 10**9)
     make_run(data, "duck/empty-floor/truth1", records(), started_at_ns=1_400_000_000 * 10**9, evaluator_truth=TRUTH)      # truth, no evaluated event
     make_run(data, "duck/empty-floor/kinds1", KINDS_RUN, started_at_ns=1_300_000_000 * 10**9)
+    make_run(data, "duck/empty-floor/pass1", records(evaluated(3.9, {"pass": True, "failed": [], "no_verdict": None}, "reached the goal"),
+                                                     end={"verdict": "ended"}), started_at_ns=1_200_000_000 * 10**9)
     httpd, base = serve(cat, follow=False)
 
     def ready(page, t=60000):
@@ -202,6 +204,33 @@ with tempfile.TemporaryDirectory() as tmp:
         page.evaluate("window.miniview.setVisible('events', true)")
         check("must fail: a focused Decided row keeps the focus when the list is rebuilt", before >= 0 and page.evaluate(
             "[...document.querySelectorAll('#inspBody [tabindex=\"0\"]')].indexOf(document.activeElement)") == before, before)
+        # the run's badge is the evaluator's verdict where the run has one (STABILIZE-E, E1b: every challenge run's navigator ends
+        # `ended`, so the badge said `ended` for a run that failed); the navigator's word is in its tooltip, and stays the badge of a run
+        # recorded before the verdict's fields
+        BADGE = "(() => { const b = document.querySelector('#runVerdict .ui-badge'); return b ? [b.textContent.trim(), b.dataset.status, b.title] : null; })()"
+        seen = {}
+        for run in ("fail1", "low1", "pass1", "old1"):
+            q = open_page(b, run)
+            seen[run] = q.evaluate(BADGE)
+            q.context.close()
+        check("must fail: the run's badge says FAIL, NO VERDICT or PASS, in the evaluator's colours, with the navigator's word in its tooltip",
+              [seen[r][:2] for r in ("fail1", "low1", "pass1")] == [["✕FAIL", "error"], ["▲NO VERDICT", "warn"], ["✓PASS", "ok"]]
+              and "timeout" in seen["fail1"][2] and "ended" in seen["pass1"][2], seen)
+        check("a run recorded before the verdict's fields keeps the navigator's word", seen["old1"][0].endswith("timeout"), seen["old1"])
+        page.evaluate("window.miniview.scenes()")
+        page.wait_for_function("document.querySelectorAll('#scenespage tr[data-run]').length >= 7", timeout=20000)
+        listed = dict(page.evaluate("[...document.querySelectorAll('#scenespage tr[data-run]')].map((r) => [r.dataset.run.split('/').pop(), "
+                                    "r.querySelector('.ui-badge .ui-word').textContent])"))
+        check("must fail: the scenes page lists each run with the evaluator's verdict where it has one",
+              (listed["fail1"], listed["low1"], listed["pass1"], listed["old1"]) == ("FAIL", "NO VERDICT", "PASS", "timeout"), listed)
+        live_outcome = page.evaluate("""(recs) => import('/web/shell/runstore.js').then((m) => {
+            const s = new m.RunStore({ json: () => null, onRecord: () => {} });
+            s.run = { status: 'live', verdict: 'live', outcome: null, events: [], streams: [], t0: 0, t1: 0 }; s.fr = s._frames();
+            recs.forEach((d) => s._apply('event', d)); return s.run.outcome; })""",
+            [dict(d, t=t) for t, kind, d in mcapio.read(keys.run_dir(data, "duck/empty-floor/fail1")) if kind == "event"])
+        check("must fail: a live run gains its outcome when the evaluated event arrives, as the summary has it",
+              live_outcome == get(base, "/api/v1/runs/duck/empty-floor/fail1")[1].get("outcome") == "fail", live_outcome)
+
         b.close()
     httpd.shutdown()
 

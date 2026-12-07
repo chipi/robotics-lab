@@ -37,6 +37,30 @@ in the docs.
   failed list (`any`), not only the first; the inventory's reading that it took only the first was
   wrong.
 
+## Fixed, 2026-12-07
+
+Each with a check that fails without it, and mutants of the fix that the check kills.
+
+- **E1a, the summary file covers its folder** (`labrunner.challenge.summary`): `ch<N>-summary.json`
+  counts every `result.json` of challenge N under `--out`, the runs with no verdict listed apart
+  (`no_verdict`) and left out of the rate and the failures; this call's own count is kept as
+  `this_call`, and the printed line stays this call's. `libs/runner/tests/test_challenge_summary.py`
+  (in `make test-libs`); four mutants killed (only the last run, every challenge, no-verdict runs as
+  failures, the rate with no judged run), the fourth after a check was added for a folder of
+  no-verdict runs only. On copies of the real folders: `floor-a1` 8 of 8, 7 of 8 (s305), 8 of 8;
+  `sweep-gap` 48 of 48 (its file said 1 of 1). The files already on disk are not rewritten.
+- **E1b, the badge is the evaluator's** (`runfile.store.outcome_of`, the index's `outcome` column,
+  the list, `web/shell/shell.js` `runBadge`, `runstore.js` live): a run with an `evaluated` verdict
+  shows PASS, FAIL or NO VERDICT in the evaluator's colours on the scenes page, in the run picker and
+  in the run's header, the navigator's word in its tooltip; a run without one shows the navigator's
+  word as before. An index from before the column gains it and reads its runs once more (adding, not
+  rebuilding, so an older service on the same index keeps working). `test_store_evaluated`,
+  `test_index`, `test_evaluated_pages`; five mutants killed.
+- **E1c, an alert counts once** (`shell.js`, the Alarms count): an alarm's exit record is not
+  counted. `test_problems_pages` (two alerts, one with its exit, and a jump: 3, was 4; the Problems
+  count 5); one mutant killed. The Alarms lane still draws a mark per record, the exit's in the info
+  colour.
+
 ## Still to check
 
 The Problems count, the contacts listed and the clearance minimum on the page against own counts

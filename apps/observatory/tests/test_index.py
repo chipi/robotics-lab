@@ -199,6 +199,35 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         catalog_mod.Loaded = Loaded
 
+# ---- the evaluator's outcome in the list (STABILIZE-E, E1b), and an index from before it --------------------------------------
+EVAL = lambda passed, nv=None: (3.0, "event", {"kind": "evaluated", "text": "evaluated", "notable": True, "t_src": None,  # noqa: E731
+                                               "raw": {"pass": passed, "failed": [] if passed else ["stalled"], "no_verdict": nv}})
+with tempfile.TemporaryDirectory() as tmp:
+    data, idx = Path(tmp) / "data", Path(tmp) / "state" / "index.sqlite"
+    cat = catalog(data, index=idx)
+    cat.put_scene(scene())
+    for name, ev in (("won", [EVAL(True)]), ("lost", [EVAL(False)]), ("unsure", [EVAL(None, "rtf_low")]), ("older", [])):
+        make_run(data, f"duck/empty-floor/{name}", HEAD + [tick(1.0, 0.0)] + ev + [(4.0, "end", {"verdict": "ended"})])
+    cat.scan()
+    rows = {r["id"]: (r["verdict"], r.get("outcome")) for r in cat.list_runs()}
+    check("must fail: the list gives each run the evaluator's outcome beside the navigator's verdict",
+          rows == {"won": ("ended", "pass"), "lost": ("ended", "fail"), "unsure": ("ended", "no_verdict"), "older": ("ended", None)}, rows)
+    check("the index's outcome equals memory's",
+          cat.index.row("duck/empty-floor/lost")["outcome"] == cat.get("duck/empty-floor/lost").data.run["outcome"] == "fail")
+    # an index written before the column: its rows have none, and the runs are final and unchanged, so a scan would never read them
+    import sqlite3
+    del cat
+    gc.collect()
+    db = sqlite3.connect(idx)
+    db.executescript("alter table runs drop column outcome;")
+    db.commit()
+    db.close()
+    cat2 = catalog(data, index=idx)
+    cat2.scan()
+    rows2 = {r["id"]: r.get("outcome") for r in cat2.list_runs()}
+    check("must fail: an index from before the outcome gains it, and its runs are read again on the next scan",
+          rows2 == {"won": "pass", "lost": "fail", "unsure": "no_verdict", "older": None}, rows2)
+
 # ---- the cache is bounded by memory; live runs and open streams stay --------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
