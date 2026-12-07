@@ -69,9 +69,10 @@ said) and 8. **Not done:**
   ([STABILIZE-E.md](STABILIZE-E.md)): every challenge run's badge in the list and the header says
   `ended`, passed or failed (348 failed runs among 876); an alert counts twice in the Alarms count;
   `lab-challenge`'s summary file covers only its last call. All three fixed the same day (the badge
-  is the evaluator's verdict, an alert counts once, the summary covers its folder); the rest of E
-  (the Problems count, the contacts listed and the clearance minimum against own counts, the
-  `anomalies` command, the MCP tools) is still to check. Then the two reviews.
+  is the evaluator's verdict, an alert counts once, the summary covers its folder). The rest of E,
+  checked later that day (`scripts/stabilize/check_e.py`): the Problems count, the contacts and
+  the clearance minimum hold; the `anomalies` command counted an alert twice (fixed); the MCP lacked
+  three of the page's views (added, [MCP-COVERAGE.md](MCP-COVERAGE.md)). Then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
   none left of the stages' own lists. **The 960 px layout, looked at 2026-12-07:** at 960 px
   and below the phone layout puts the transport, the timeline and every lane below an 800 px

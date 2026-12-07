@@ -295,11 +295,23 @@ OUT = {**ALERT, "severity": "info", "summary": "out of the alert; the tightest w
        "values": {**ALERT["values"], "phase": "exit", "clearance_m": 0.14, "min_clearance_m": 0.071, "truth_t": 4.0}}
 pa = make(still(30, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", ALERT), (4.1, "anomaly", OUT)])
 got = [a for a in A.analyse(pa, None)["anomalies"] if a["anomaly"] == "proximity_alert"]
-check("the runner's proximity alerts are read from the run as records of the harness: enter then exit, with the truth place and the margin",
-      [(a["source"], a["module"], a["severity"], a["t"], a["margin"], a["where"].get("truth"), a["values"]["phase"]) for a in got]
-      == [("harness", "runner", "minor", 3.1, 0.012, [1.25, 2.5], "enter"), ("harness", "runner", "info", 4.1, 0.059, [1.25, 2.5], "exit")], got)
+# must fail: one alert is one record (STABILIZE-E, E6: the command listed every alert twice, its enter and its exit, in 11 of 32 runs of ab-a1 rep1)
+check("must fail: the runner's proximity alert is read from the run as one record of the harness, from its enter to its exit, with the truth "
+      "place, the margin and the tightest distance the exit names",
+      [(a["source"], a["module"], a["severity"], a["t"], a["t_end"], a["margin"], a["where"].get("truth"), a["values"]["phase"],
+        a["values"].get("min_clearance_m")) for a in got]
+      == [("harness", "runner", "minor", 3.1, 4.1, 0.012, [1.25, 2.5], "enter", 0.071)], got)
+check("... and the run's own enter event is left as it was (the record takes a copy of its values)",
+      "min_clearance_m" not in [e for e in pa.events if e.get("kind") == "anomaly"][0].get("values", {}) and "min_clearance_m" not in ALERT["values"], [e for e in pa.events if e.get("kind") == "anomaly"][0])
+two = make(still(60, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", ALERT), (4.1, "anomaly", OUT), (5.0, "anomaly", {**ALERT, "values": {**ALERT["values"], "obstacle": "box_a"}})])
+got = [a for a in A.analyse(two, None)["anomalies"] if a["anomaly"] == "proximity_alert"]
+check("... a second alert with no exit yet (still inside at the end) is its own record, lasting to its own time",
+      [(a["t"], a["t_end"], a["values"]["obstacle"]) for a in got] == [(3.1, 4.1, "wall_n"), (5.0, 5.0, "box_a")], got)
+orphan = [a for a in A.analyse(make(still(30, [1.0, 1.0, 0.0]), events=[(4.1, "anomaly", OUT)]), None)["anomalies"] if a["anomaly"] == "proximity_alert"]
+check("... an exit with no enter before it (the run file began inside the ring) is kept, as its own record",
+      [(a["t"], a["values"]["phase"]) for a in orphan] == [(4.1, "exit")], orphan)
 check("... `--detector proximity_alert` asks for them, and another detector does not bring them",
-      len(A.analyse(pa, None, ["proximity_alert"])["anomalies"]) == 2
+      len(A.analyse(pa, None, ["proximity_alert"])["anomalies"]) == 1
       and not [a for a in A.analyse(pa, None, ["stuck"])["anomalies"] if a["anomaly"] == "proximity_alert"])
 check("must fail: a proximity alert that does not say it is the harness's or the robot's is not read",
       not [a for a in A.analyse(make(still(30, [1.0, 1.0, 0.0]), events=[(3.1, "anomaly", {**ALERT, "source": "analysis"})]), None)["anomalies"]

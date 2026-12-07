@@ -423,25 +423,27 @@ With no `OBSERVATORY_CONTROL` the path is a 404. The Observatory's own routes ke
 an MCP server over stdio for an agent. It is a client of this API and has no path of its
 own: every call goes through an allow-list of `GET` routes (`/health`, `/scenes[/{id}]`,
 `/runs`, `/runs/{robot}/{scene}/{run}` and its `events`, `state`, `semantic`, `presence`,
-`/robots[/{robot}]`), so a `POST`, a video, the index, `/control/...` (Mission Control has
-its own MCP) and the heavy windows are not reachable by any tool. The names in a path are
-`[a-z0-9_-]+`; anything else is refused before a request is made. Results are objects
-(`{"runs": [...]}`, `{"events": [...]}`, `{"robots": [...]}`); errors carry the API's status and
-message.
+`clearance`, `tightest`, `anomalies`, `/robots[/{robot}]`), so a `POST`, a video, the index,
+`/control/...` (Mission Control has its own MCP) and the heavy windows are not reachable by
+any tool. The names in a path are `[a-z0-9_-]+`; anything else is refused before a request is
+made. Results are objects (`{"runs": [...], "total": n}`, `{"events": [...]}`,
+`{"robots": [...]}`); errors carry the API's status and message.
 
 | Tool | Route |
 | --- | --- |
 | `get_health` | `GET /health` |
-| `list_runs(robot?, scene?, status?, kind?, started_after_ns?, started_before_ns?)` | `GET /runs`; robot, scene, status are the API's, kind and start time are filtered by the server |
+| `list_runs(robot?, scene?, status?, kind?, outcome?, started_after_ns?, started_before_ns?, limit?)` | `GET /runs`; robot, scene, status are the API's; kind, outcome (`pass`, `fail`, `no_verdict`, or `none` for a run nobody judged) and start time are filtered by the server; the newest `limit` (default 50) with `total`, how many matched |
 | `get_run(robot, scene, run)` | `GET /runs/{robot}/{scene}/{run}` |
 | `get_run_events(…, kinds?)`, `get_run_state(…, t?)`, `get_run_presence(…)`, `get_run_semantic(…, t_from?, t_to?)` | `.../events`, `.../state`, `.../presence`, `.../semantic` |
-| `compare_runs(a, b)` | two `GET /runs/...`: both summaries side by side, with a note that the API has no compare route |
-| `list_scenes`, `get_scene(scene)` | `GET /scenes`, `GET /scenes/{id}` |
+| `get_run_clearance(…)`, `get_run_tightest(…)`, `get_run_found_anomalies(…, on?, off?)` | `.../clearance`, `.../tightest`, `.../anomalies?on=&off=`, as the replay page reads them |
+| `compare_runs(a, b)` | two `GET /runs/...`: both summaries side by side without their `streams` and `signals`, with a note that the API has no compare route |
+| `list_scenes(runs?)`, `get_scene(scene)` | `GET /scenes` (each scene's runs counted by outcome, with its newest run's key; `runs` true lists them), `GET /scenes/{id}` |
 | `list_robots`, `get_robot(robot)` | `GET /robots`, `GET /robots/{robot}` |
 
-Not covered: anomaly findings and detectors (`observatory anomalies`) and the archive's dry run
-(`observatory archive`) are CLI only, with no HTTP route, and the server does not shell out; a diff
-of two runs; `frames`, `signals`, `sensor` and `live`.
+Not covered: the archive's dry run (`observatory archive`) is CLI only, with no HTTP route, and the
+server does not shell out; the robot's own anomalies paired into one record each (`observatory
+anomalies`; through the MCP they are the run's `anomaly` events, an enter and an exit, as
+`get_run_events` says); a diff of two runs; `frames`, `signals`, `sensor` and `live`.
 
 ## The pages (ADR-0011)
 

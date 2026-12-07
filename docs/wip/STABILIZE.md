@@ -77,7 +77,7 @@ A and B first: the 72-run baseline and its assessment depend on them. Then C, th
 The operator, 2026-12-04: the Observatory roadmap's stages 3 to 7 come first, then C, D and E
 ([OBSERVATORY-ROADMAP.md](OBSERVATORY-ROADMAP.md)); stage 3, the clearance lane, is the first,
 as scheduled. A and B's results: [STABILIZE-AB.md](STABILIZE-AB.md); C's: [STABILIZE-C.md](STABILIZE-C.md);
-D's: [STABILIZE-D.md](STABILIZE-D.md); E's (in progress): [STABILIZE-E.md](STABILIZE-E.md).
+D's: [STABILIZE-D.md](STABILIZE-D.md); E's (checked and fixed 2026-12-07): [STABILIZE-E.md](STABILIZE-E.md).
 
 The operator, 2026-12-04 (later): after C, D and E, and only once everything planned before them is
 done, two reviews, each on its own: first how the data model and the application layer fit together;

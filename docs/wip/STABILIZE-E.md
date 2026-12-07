@@ -1,9 +1,10 @@
-# STABILIZE group E: the summaries against the runs (in progress)
+# STABILIZE group E: the summaries against the runs
 
-Started 2026-12-07. The statement is [STABILIZE.md](STABILIZE.md), E1: every count a summary shows
-(passes, touches, alerts, closest distances) equals the count taken from the runs themselves. Found
-so far, each measured over every run on hand (`/work/microduck-nav-runs`), not on examples; nothing
-fixed yet. The checks are scratch scripts so far; `scripts/stabilize/check_e.py` is to come.
+Started and checked 2026-12-07. The statement is [STABILIZE.md](STABILIZE.md), E1: every count a
+summary shows (passes, touches, alerts, closest distances) equals the count taken from the runs
+themselves. Each measured over every run on hand (`/work/microduck-nav-runs`), not on examples.
+E1a to E1c were found with scratch scripts; the rest is `scripts/stabilize/check_e.py` (E2 to E6)
+and `check_b.py` (B2r, B3, B4) over all 877 runs.
 
 ## Where summaries are
 
@@ -61,9 +62,57 @@ Each with a check that fails without it, and mutants of the fix that the check k
   count 5); one mutant killed. The Alarms lane still draws a mark per record, the exit's in the info
   colour.
 
-## Still to check
+## Checked, 2026-12-07 (later)
 
-The Problems count, the contacts listed and the clearance minimum on the page against own counts
-from `truth.jsonl` and `scene.xml`; `result.json`'s `min_clearance_m` against the same; the
-`anomalies` command's count (it counts an alert's enter and exit too); the MCP tools (they see the
-list's verdict only). Then the fixes, each with a check that fails without it.
+`check_e.py` runs the page's own code (the stored record as the events route answers it, the
+page's `problems.js` under node, the tightest-point route, `anomalies.analyse`) and compares it
+with counts from `truth.jsonl` and `scene.xml` (`common.py`, `check_b.py`). Records written
+before the 2026-12-03 importer have no alert or contact events, so E2, E3 and E6 judge the 201
+written since; 316 runs have no `scene.xml`.
+
+| # | Surface | The runs | Result |
+| --- | --- | --- | --- |
+| E2 | The page's alerts (Problems lane, ring) | 201: one per true stretch inside `alert_m` but one run | HOLDS but the probe below |
+| E3 | The page's contacts | 201: listed exactly when the simulator listed a touch, the same part and obstacle pairs | HOLDS |
+| E4 | The page's Problems count | 877: its alerts and its contacts, nothing else | HOLDS |
+| E5 | The page's clearance minimum (tightest point) | 561: never under the true closest distance; over it by up to 11.2 mm, by more than 5 mm in 7 | HOLDS, see below |
+| E6 | `observatory anomalies` | 34 of 201 runs listed each alert twice (its enter and its exit) | BROKEN, fixed |
+| E7 | The MCP tools | the evaluator's verdict reaches `list_runs` and `get_run` (since E1b); three of the page's views were not tools | fixed, see the MCP review |
+| B3 | `result.json` `min_clearance_m` | 561: the true closest over the evaluator's window (B3-window, 0 violations); the 10 known rows after the verdict | HOLDS |
+
+- **E2, the one run:** `item6-touch/ch31-s304-probe-4d212a`, the probe placed touching a box. It
+  starts inside the ring, never enters it, so no alert is written; `result.json` has it inside for
+  all 201 samples. Not a summary's error: there is no alert to show.
+- **E3, the older records:** 8 runs from 2026-12-02 had a simulator touch that their records name
+  only in the evaluated text; the page lists none for them. Test runs, not re-imported (the
+  operator, 2026-12-07).
+- **E5, the 7 runs over 5 mm:** the page's clearance line and tightest point read the truth at
+  the navigator's ticks (about one every 0.1 s, `tick_s`); `result.json` reads every `truth.jsonl`
+  row of the evaluator's window. Where each run's closest `truth.jsonl` row is:
+
+  | Run | Page, m | `truth.jsonl`, m | The closest row |
+  | --- | --- | --- | --- |
+  | `ab-regress-6/rep3/base/ch24-s5` | 0.386 | 0.3809 | 665, after the evaluator's 662 |
+  | `baseline-a/rep2/v2/ch24-s2` | 0.2843 | 0.2792 | 929, after the evaluator's 928 |
+  | `baseline-a/rep3/v2/ch24-s3` | 0.2896 | 0.2836 | 944, after the evaluator's 943 |
+  | `e2e-touch2/small/ch28-s1` | 0.2437 | 0.2325 | 919, after the evaluator's 918 |
+  | `minilab-contact/rep1/both/ch24-s4` | 0.3994 | 0.3923 | 804 of 805, the last |
+  | `verify-touch/ch24-s4` | 0.2086 | 0.2008 | 988 of 989, the last |
+  | `ab-a1/rep3/cur/ch24-s6` | 0.2959 | 0.2904 | 1093 of 1109, in a 0.85 s gap of the ticks |
+
+  Four are B3's rows logged after the verdict (runs of 2026-12-02, before 207dbe9), outside what
+  the evaluator read too. Two are the run's last `truth.jsonl` row; whether the record had a tick
+  after it was not checked. In the last, the record has no tick from 54.32 to 55.17 s and the
+  page's line shows that hole (f71d2e8). The page never shows a closer approach than the truth had.
+  Not changed: the record holds the truth only at its ticks, so the page cannot find a closer one.
+- **B2r, 2 runs off by one sample:** a truth sample 0.02 to 0.03 mm under 0.13 m in each
+  (0.12997, 0.12998), under `truth.jsonl`'s 0.1 mm rounding: the check is stricter than the file.
+- **E6, fixed:** `anomalies.robot_records` writes one record per alert, from its enter to its
+  exit, with the tightest distance its exit names; an enter with no exit is its own record, an exit
+  with no enter is kept. `test_anomalies` (failing first: one record, not two; a second alert still
+  open; the run's own event untouched); five mutants killed. Over the 201 runs: 34 runs listed
+  each alert twice, 0 now.
+- **E7, the MCP:** `test_mcp` checks that `list_runs` and `get_run` carry `outcome` (a mutant
+  that drops the index's outcome is killed). The review of the MCP against the page, the same day,
+  is in [MCP-COVERAGE.md](MCP-COVERAGE.md): the clearance line, the tightest point and the found
+  anomalies are tools; the run and scene lists are bounded.

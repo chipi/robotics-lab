@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import threading
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -52,7 +53,10 @@ with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
     cat = catalog(data)
     cat.put_scene(scene("empty-floor"))
+    # r1 was judged: the evaluator failed it (a challenge run's navigator ends with its own word, not the evaluator's; STABILIZE-E, E1b)
     make_run(data, "duck/empty-floor/r1", HEAD + [tick(1.0, 0.0), tick(1.1, 0.03), (1.5, "event", {"kind": "trapped", "text": "trapped"}),
+                                          (1.8, "event", {"kind": "evaluated", "text": "evaluated FAIL", "notable": True, "t_src": None,
+                                                          "raw": {"pass": False, "why": "never reached the goal"}}),
                                           (2.0, "end", {"verdict": "trapped"})], started_at_ns=T0_NS)
     make_run(data, "rover/empty-floor/r2", HEAD + [tick(1.0, 0.0), tick(1.1, 0.05), (2.0, "end", {"verdict": "done"})], started_at_ns=T0_NS + 100 * 10**9)
     httpd, URL = serve(cat)
@@ -72,12 +76,37 @@ with tempfile.TemporaryDirectory() as tmp:
             check("every tool says what it does", all(t.description for t in listed))
             check("no tool writes: nothing about video, index, archive, control, import, repair, compact",
                   not any(re.search(r"video|render|index|archive|control|import|repair|compact|delete|write|start|rebuild", n) for n in names), sorted(names))
-            check("no tool is named for anomalies or the archive: they have no read-only HTTP route", not any(re.search("anomal|detector|archive", n) for n in names))
+            check("no tool is named for the archive: it has no read-only HTTP route", not any(re.search("archive", n) for n in names))
+            # the MCP review, 2026-12-07: the page's clearance line, tightest point and found anomalies (stages 3 to 5) each have a GET route
+            check("must fail: the clearance line, the tightest point and the found anomalies are tools, as the page shows them",
+                  {"get_run_clearance", "get_run_tightest", "get_run_found_anomalies"} <= names, sorted(names))
+            desc = {t.name: t.description for t in listed}
+            said = build_server(URL).instructions
+            check("must fail: the server's instructions do not say the anomaly findings are not available (the found-anomalies route serves them since stage 4)",
+                  "get_run_found_anomalies" in said and not re.search(r"[Aa]nomaly findings[^.]*not available", said), said)
+            check("must fail: the instructions do not send an agent to the whole run list first", "Start with get_health and list_runs" not in said, said)
+            check("must fail: get_run_events says an alert or a contact is written as an enter and an exit (the page counts the pair once)",
+                  "enter" in desc.get("get_run_events", "") and "exit" in desc.get("get_run_events", ""), desc.get("get_run_events"))
 
             err, j = await tool(c, "get_health")
             check("get_health: the index status", not err and j["ok"] is True and j["runs"] == 2, j)
             err, j = await tool(c, "list_runs")
             check("list_runs: both runs", not err and {r["key"] for r in j["runs"]} == {"duck/empty-floor/r1", "rover/empty-floor/r2"}, j)
+            out = {r["key"]: r.get("outcome") for r in j["runs"]} if not err else j
+            check("list_runs carries the evaluator's verdict (outcome), not only the navigator's word; a run with none says none",
+                  out == {"duck/empty-floor/r1": "fail", "rover/empty-floor/r2": None}, out)
+            check("must fail: list_runs says how many runs matched, beside the ones it shows", not err and j.get("total") == 2, {k: v for k, v in j.items() if k != "runs"})
+            err, j = await tool(c, "list_runs", outcome="fail")
+            check("must fail: list_runs by the evaluator's verdict (outcome fail)", not err and [r["key"] for r in j["runs"]] == ["duck/empty-floor/r1"], j)
+            err, j = await tool(c, "list_runs", outcome="none")
+            check("must fail: list_runs, outcome none: the runs nobody judged", not err and [r["key"] for r in j["runs"]] == ["rover/empty-floor/r2"], j)
+            err, j = await tool(c, "list_runs", outcome="won")
+            check("list_runs: an outcome that is not one of pass, fail, no_verdict, none is an error naming them", err and "no_verdict" in str(j), j)
+            err, j = await tool(c, "list_runs", limit=1)
+            check("must fail: list_runs with a limit: the newest that many, and the number that matched",
+                  not err and [r["key"] for r in j["runs"]] == ["rover/empty-floor/r2"] and j["total"] == 2, j)
+            err, j = await tool(c, "list_runs", limit=0)
+            check("list_runs: a limit under 1 is an error", err, j)
             err, j = await tool(c, "list_runs", robot="duck")
             check("list_runs by robot", not err and [r["key"] for r in j["runs"]] == ["duck/empty-floor/r1"], j)
             err, j = await tool(c, "list_runs", scene="empty-floor", status="ended")
@@ -85,13 +114,14 @@ with tempfile.TemporaryDirectory() as tmp:
             err, j = await tool(c, "list_runs", kind="exploration")
             check("list_runs by kind", not err and len(j["runs"]) == 2, j)
             err, j = await tool(c, "list_runs", kind="nothing")
-            check("list_runs by a kind nobody has: none", not err and j in ({"runs": []}, {"events": []}), j)
+            check("list_runs by a kind nobody has: none", not err and j == {"runs": [], "total": 0}, j)
             err, j = await tool(c, "list_runs", started_after_ns=T0_NS + 50 * 10**9)
             check("list_runs by time (after)", not err and [r["key"] for r in j["runs"]] == ["rover/empty-floor/r2"], j)
             err, j = await tool(c, "list_runs", started_before_ns=T0_NS + 50 * 10**9)
             check("list_runs by time (before)", not err and [r["key"] for r in j["runs"]] == ["duck/empty-floor/r1"], j)
             err, j = await tool(c, "get_run", robot="duck", scene="empty-floor", run="r1")
             check("get_run: the summary with status", not err and j["status"] == "ended" and j["robot"]["name"] == "duck", j.get("status") if isinstance(j, dict) else j)
+            check("get_run carries the evaluator's verdict (outcome)", not err and j.get("outcome") == "fail", j.get("outcome") if isinstance(j, dict) else j)
             err, j = await tool(c, "get_run_events", robot="duck", scene="empty-floor", run="r1")
             check("get_run_events", not err and any(e.get("kind") == "trapped" for e in j["events"]), j)
             err, j = await tool(c, "get_run_events", robot="duck", scene="empty-floor", run="r1", kinds="nothing")
@@ -105,10 +135,27 @@ with tempfile.TemporaryDirectory() as tmp:
             err, j = await tool(c, "compare_runs", a="duck/empty-floor/r1", b="rover/empty-floor/r2")
             check("compare_runs: both summaries side by side, and it says there is no diff route",
                   not err and j["a"]["key"] == "duck/empty-floor/r1" and j["b"]["key"] == "rover/empty-floor/r2" and "no compare" in j["note"].lower(), j)
+            check("must fail: compare_runs leaves out the stream and signal lists (get_run has them; they were 30 of a real run's 48 KB)",
+                  not err and not ({"streams", "signals"} & (set(j["a"]) | set(j["b"]))) and j["a"]["outcome"] == "fail", sorted(j["a"]) if not err else j)
             err, j = await tool(c, "compare_runs", a="duck/empty-floor", b="rover/empty-floor/r2")
             check("compare_runs: a key that is not robot/scene/run is an error", err, j)
             err, j = await tool(c, "list_scenes")
             check("list_scenes", not err and j["scenes"][0]["id"] == "empty-floor", j)
+            s = j["scenes"][0] if not err else {}
+            check("must fail: list_scenes counts each scene's runs by the evaluator's verdict and names the newest, without listing them",
+                  s.get("runs") == 2 and s.get("outcomes") == {"pass": 0, "fail": 1, "no_verdict": 0, "none": 1}
+                  and s.get("newest") == "rover/empty-floor/r2", s)
+            err, j = await tool(c, "list_scenes", runs=True)
+            check("list_scenes with runs: each scene's runs, as the API lists them", not err and len(j["scenes"][0]["runs"]) == 2, j)
+            # the page's routes, passed through as they are: what the tool answers is what the page reads
+            run_url = f"{URL}/api/v1/runs/duck/empty-floor/r1"
+            for name, route, extra in [("get_run_clearance", "/clearance", {}), ("get_run_tightest", "/tightest", {}),
+                                       ("get_run_found_anomalies", "/anomalies", {}),
+                                       ("get_run_found_anomalies", "/anomalies?on=missed_obstacle&off=dithering", {"on": "missed_obstacle", "off": "dithering"})]:
+                with urllib.request.urlopen(run_url + route, timeout=60) as resp:
+                    page = json.loads(resp.read())
+                err, j = await tool(c, name, robot="duck", scene="empty-floor", run="r1", **extra)
+                check(f"must fail: {name}{' ' + str(extra) if extra else ''} answers what the page reads from {route}", not err and j == page, (j, page))
             err, j = await tool(c, "get_scene", scene="empty-floor")
             check("get_scene", not err and j["id"] == "empty-floor", j)
             err, j = await tool(c, "list_robots")
@@ -127,7 +174,8 @@ with tempfile.TemporaryDirectory() as tmp:
         # --- every tool, aimed at a spy: only GETs on listed routes ------------------------------------------
         async with Client(build_server(SPY)) as c:
             args = {"robot": "duck", "scene": "empty-floor", "run": "r1", "t": 1.0, "kinds": "a,b", "a": "duck/empty-floor/r1", "b": "rover/empty-floor/r2",
-                    "started_after_ns": 1, "started_before_ns": 2, "kind": "x", "status": "ended"}
+                    "started_after_ns": 1, "started_before_ns": 2, "kind": "x", "status": "ended", "on": "near_miss", "off": "dithering",
+                    "outcome": "fail", "limit": 1, "runs": True}
             for t in (await c.list_tools()).tools:
                 props = t.input_schema.get("properties", {})
                 await c.call_tool(t.name, {k: v for k, v in args.items() if k in props})

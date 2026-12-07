@@ -5,9 +5,13 @@ Read only is enforced where it cannot be forgotten: every call goes through `Api
 There is no way to start a video, rebuild the index or reach Mission Control's /control/ routes, whatever a tool asks, and a tool added
 carelessly cannot reach them either.
 
-Not covered, because the API has no read-only HTTP route for it: the anomaly findings and detectors (`observatory anomalies`, CLI only),
-the archive's dry run (`observatory archive`, CLI only; this server never shells out), a diff of two runs (compare_runs returns both
-summaries), and the heavy windows (frames, signals, the raw depth frame, the live stream)."""
+What the replay page shows of a run, an agent reads here too: the summary with the evaluator's verdict (`outcome`), the events, the
+moment, the clearance line, the tightest point and the found anomalies, each the route the page reads, passed through as it is.
+
+Not covered, because the API has no read-only HTTP route for it: the archive's dry run (`observatory archive`, CLI only; this server
+never shells out), the robot's own anomalies paired into one record each (`observatory anomalies`; here they are the run's `anomaly`
+events, an enter and an exit), a diff of two runs (compare_runs returns both summaries), and the heavy windows (frames, signals, the raw
+depth frame, the live stream)."""
 
 import json
 import os
@@ -26,7 +30,7 @@ _ID = r"[a-z0-9_-]+"        # a robot, scene or run name (runfile.keys.PART): no
 # (method, path under /api/v1) of every call this server may make. Nothing else is called, whatever a tool asks.
 ALLOWED = [(m, re.compile("^" + p + "$")) for m, p in [
     ("GET", "/health"), ("GET", "/scenes"), ("GET", f"/scenes/{_ID}"), ("GET", "/runs"), ("GET", f"/runs/{_ID}/{_ID}/{_ID}"),
-    ("GET", f"/runs/{_ID}/{_ID}/{_ID}/(events|state|semantic|presence)"),
+    ("GET", f"/runs/{_ID}/{_ID}/{_ID}/(events|state|semantic|presence|clearance|tightest|anomalies)"),
     ("GET", "/robots"), ("GET", f"/robots/{_ID}"),
 ]]
 
@@ -65,13 +69,24 @@ def _run_path(robot: str, scene: str, run: str) -> str:
     return f"/runs/{q(robot)}/{q(scene)}/{q(run)}"
 
 
+OUTCOMES = ("pass", "fail", "no_verdict", "none")      # the evaluator's verdict as the run list and the page's badge say it; none: not judged
+LIMIT = 50                                             # list_runs' default: the newest this many (879 runs were 374 KB, 2026-12-07)
+
+
+def _outcome(r: dict) -> str:
+    return r.get("outcome") or "none"
+
+
 def build_server(base_url: str | None = None) -> MCPServer:
     api = Api(base_url or os.environ.get("OBSERVATORY_URL", DEFAULT_URL))
     mcp = MCPServer("observatory", instructions=(
-        "The Observatory: the lab's recorded runs, read only. Start with get_health and list_runs, then get_run for a run's summary "
-        "(robot, scene, verdict, status) and get_run_events for what happened. A run is named by robot, scene and run name (its key is "
-        "robot/scene/run). You cannot start a video, rebuild the index, or control a robot. Anomaly findings and the archive are not "
-        "available here (the `observatory anomalies` and `observatory archive` commands)."))
+        "The Observatory: the lab's recorded runs, read only, as its replay page shows them. Find runs with list_scenes (each scene's "
+        "runs counted by verdict) or list_runs (the newest 50, filtered by robot, scene, status, kind, outcome or start time), then "
+        "get_run for a run's summary and get_run_events for what happened; get_run_clearance, get_run_tightest and get_run_found_anomalies "
+        "for its clearance line, its tightest point and what the detectors found. A run is named by robot, scene and run name (its key is "
+        "robot/scene/run). A challenge run's `verdict` is its navigator's last word (`ended`, pass or fail); its `outcome` is the evaluator's: "
+        "pass, fail, no_verdict, or null for a run nobody judged (and for a record from before 2026-12-03, which holds the verdict as text "
+        "only). You cannot start a video, rebuild the index, or control a robot. The archive is not here (the `observatory archive` command)."))
 
     @mcp.tool()
     def get_health() -> dict:
@@ -80,22 +95,33 @@ def build_server(base_url: str | None = None) -> MCPServer:
 
     @mcp.tool()
     def list_runs(robot: str | None = None, scene: str | None = None, status: str | None = None, kind: str | None = None,
-                  started_after_ns: int | None = None, started_before_ns: int | None = None) -> dict:
-        """The runs from the index: key, robot, scene, kind, status, length, verdict, event count, start time. Filters: robot, scene,
-        status (the API's); kind and the start time (nanoseconds since the epoch, after/before) are applied here."""
+                  outcome: str | None = None, started_after_ns: int | None = None, started_before_ns: int | None = None,
+                  limit: int = LIMIT) -> dict:
+        """The runs from the index, newest first: key, robot, scene, kind, status, length, verdict (the navigator's), outcome (the
+        evaluator's pass, fail or no_verdict; null if none judged it), event count, start time. Filters: robot, scene, status (the API's);
+        kind, outcome (pass, fail, no_verdict, or none for the runs nobody judged) and the start time (nanoseconds since the epoch,
+        after/before) are applied here. The newest `limit` (default 50) are shown; `total` is how many matched."""
+        if outcome is not None and outcome not in OUTCOMES:
+            raise ToolError(f"outcome {outcome!r}: one of " + ", ".join(OUTCOMES))
+        if limit < 1:
+            raise ToolError(f"limit {limit}: at least 1")
         runs = api.call("GET", "/runs", {"robot": robot, "scene": scene, "status": status})
-        return {"runs": [r for r in runs if (kind is None or r["kind"] == kind)
-                and (started_after_ns is None or (r["started_at_ns"] or 0) >= started_after_ns)
-                and (started_before_ns is None or (r["started_at_ns"] or 0) < started_before_ns)]}
+        got = [r for r in runs if (kind is None or r["kind"] == kind) and (outcome is None or _outcome(r) == outcome)
+               and (started_after_ns is None or (r["started_at_ns"] or 0) >= started_after_ns)
+               and (started_before_ns is None or (r["started_at_ns"] or 0) < started_before_ns)]
+        return {"runs": got[:limit], "total": len(got)}
 
     @mcp.tool()
     def get_run(robot: str, scene: str, run: str) -> dict:
-        """One run's summary: its record without the per-tick data (robot, scene, kind, times, verdict, epochs, segments, status)."""
+        """One run's summary: its record without the per-tick data (robot, scene, kind, times, verdict, outcome, epochs, segments, status)."""
         return api.call("GET", _run_path(robot, scene, run))
 
     @mcp.tool()
     def get_run_events(robot: str, scene: str, run: str, kinds: str | None = None) -> dict:
-        """What happened in a run, when; `kinds` is a comma-separated list to keep."""
+        """What happened in a run, when; `kinds` is a comma-separated list to keep. A proximity alert (an `anomaly` event, its
+        `anomaly.values.phase`) and a contact (`contact.phase`) are each written as an enter and an exit: the page counts the pair as one
+        problem, and an enter with no exit lasts to the run's end. The evaluator's verdict and the contacts it was judged by are the
+        `evaluated` event."""
         return {"events": api.call("GET", _run_path(robot, scene, run) + "/events", {"kinds": kinds})}
 
     @mcp.tool()
@@ -114,20 +140,51 @@ def build_server(base_url: str | None = None) -> MCPServer:
         return api.call("GET", _run_path(robot, scene, run) + "/semantic", {"from": t_from, "to": t_to})
 
     @mcp.tool()
+    def get_run_clearance(robot: str, scene: str, run: str) -> dict:
+        """The page's clearance line: the ground truth's clearance to the nearest obstacle at every tick with a truth (columns t,
+        clearance_m, obstacle as an index into obstacles), the alert ring the run used (alert_m), the robot's radius, and tick_s; or
+        {"available": false, "why"}."""
+        return api.call("GET", _run_path(robot, scene, run) + "/clearance")
+
+    @mcp.tool()
+    def get_run_tightest(robot: str, scene: str, run: str) -> dict:
+        """The page's tightest point (`observatory clearance` for the run): where the ground truth came nearest an obstacle, the
+        clearance there split into the plan, the following and the localization error, the errors there, and their 95th percentiles over
+        the ticks near obstacles; or {"available": false, "why"}."""
+        return api.call("GET", _run_path(robot, scene, run) + "/tightest")
+
+    @mcp.tool()
+    def get_run_found_anomalies(robot: str, scene: str, run: str, on: str | None = None, off: str | None = None) -> dict:
+        """What the detectors found in the run, as the page's found layer shows it: the default track, with the detectors named in `on`
+        (comma-separated) added and those in `off` left out; what ran, what did not apply and why. Computed by the Observatory on the
+        first ask and kept. The robot's own anomalies are the run's events (get_run_events), not these."""
+        return api.call("GET", _run_path(robot, scene, run) + "/anomalies", {"on": on, "off": off})
+
+    @mcp.tool()
     def compare_runs(a: str, b: str) -> dict:
-        """Two runs' summaries side by side, `a` and `b` being run keys (robot/scene/run). The Observatory has no compare or diff
-        route, so this does not compute a difference: it returns both summaries and says so."""
+        """Two runs' summaries side by side, `a` and `b` being run keys (robot/scene/run), each without its stream and signal lists
+        (get_run has them). The Observatory has no compare or diff route, so this does not compute a difference: it returns both
+        summaries and says so."""
         def one(key: str) -> dict:
             parts = key.split("/")
             if len(parts) != 3:
                 raise ToolError(f"{key!r} is not a run key (robot/scene/run)")
-            return api.call("GET", _run_path(*parts))
+            return {k: v for k, v in api.call("GET", _run_path(*parts)).items() if k not in ("streams", "signals")}
         return {"a": one(a), "b": one(b), "note": "No compare route in the Observatory's API: these are the two summaries side by side, not a diff."}
 
     @mcp.tool()
-    def list_scenes() -> dict:
-        """The scenes with their runs, newest first."""
-        return api.call("GET", "/scenes")
+    def list_scenes(runs: bool = False) -> dict:
+        """The scenes, each with how many runs it has, those counted by the evaluator's verdict (pass, fail, no_verdict, none) and its
+        newest run's key. With `runs` true, each scene's runs listed instead, newest first (879 runs made 458 KB)."""
+        out = api.call("GET", "/scenes")
+        if runs:
+            return out
+        def counted(s: dict) -> dict:
+            rs = s.get("runs") or []
+            newest = max(rs, key=lambda r: r.get("started_at_ns") or 0) if rs else None
+            return {**{k: v for k, v in s.items() if k != "runs"}, "runs": len(rs),
+                    "outcomes": {o: sum(1 for r in rs if _outcome(r) == o) for o in OUTCOMES}, "newest": newest["key"] if newest else None}
+        return {**{k: v for k, v in out.items() if k != "scenes"}, "scenes": [counted(s) for s in out.get("scenes", [])]}
 
     @mcp.tool()
     def get_scene(scene: str) -> dict:

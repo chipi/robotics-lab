@@ -677,9 +677,17 @@ def robot_records(run: Run) -> list:
     """The anomalies tagged while it ran (events of kind `anomaly`, source "robot" or "harness"), in the same record as the found ones:
     `t_end` is `t` plus the duration the raise point knew; `where` in the world frame, the belief placed there by the epoch in force
     and the truth from the event's own row (the simulator's, absent on a real robot). mapd's own place stays in the event."""
-    out = []
+    out, ring = [], None
     for e in run.events:
         if e.get("kind") != "anomaly" or e.get("source") not in TAGGED_SOURCES or "anomaly" not in e:
+            continue
+        # a proximity alert is written as its enter and its exit (one ring at a time): one alert, one record, ending at its exit
+        phase = (e.get("values") or {}).get("phase") if e["anomaly"] == "proximity_alert" else None
+        if phase == "exit" and ring is not None:
+            ring["t_end"] = round(max(e["t"], ring["t"]), 3)
+            if (e.get("values") or {}).get("min_clearance_m") is not None:
+                ring["values"]["min_clearance_m"] = e["values"]["min_clearance_m"]
+            ring = None
             continue
         where = {"frame": "world"}
         belief = (e.get("where") or {}).get("belief")
@@ -693,6 +701,9 @@ def robot_records(run: Run) -> list:
                     "t_end": round(e["t"] + (e.get("duration_s") or 0.0), 3), "where": where, "summary": e.get("summary") or "",
                     "values": e.get("values") or {}, "margin": e.get("margin"), "evidence": e.get("evidence") or {},
                     "related": e.get("related") or []})
+        if phase == "enter":
+            out[-1]["values"] = dict(out[-1]["values"])
+            ring = out[-1]
     return out
 
 

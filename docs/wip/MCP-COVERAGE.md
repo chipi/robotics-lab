@@ -117,8 +117,10 @@ is built here (a new route is a change to the contract, not to the tool list).
 
 The Observatory answers `GET` and `HEAD` and one `POST`; everything else is a 405. Its MCP is
 read-only, so a route that writes or starts work is excluded. The plan also names anomalies,
-compare and the archive's dry run for that MCP: they are commands and queries of the Observatory
-(`anomalies.py`, `query.py`, the CLI), not HTTP routes, so they are not in this table.
+compare and the archive's dry run for that MCP: on 2026-11-24 they were commands and queries of the
+Observatory (`anomalies.py`, `query.py`, the CLI), not HTTP routes. The found anomalies have had a
+route since the replay's stage 4, and a tool since 2026-12-07 (below); compare and the archive
+still have none.
 
 | Method | Path | What it does | Decision |
 | --- | --- | --- | --- |
@@ -134,6 +136,9 @@ compare and the archive's dry run for that MCP: they are commands and queries of
 | GET | `/api/v1/runs/.../events` | what happened, when | Observatory MCP (`get_run_events`) |
 | GET | `/api/v1/runs/.../semantic` | the semantic map in a window | Observatory MCP (`get_run_semantic`) |
 | GET | `/api/v1/runs/.../presence` | per stream, where there is data | Observatory MCP (`get_run_presence`) |
+| GET | `/api/v1/runs/.../clearance` | the truth's clearance at every tick (the replay's stage 3) | Observatory MCP (`get_run_clearance`), 2026-12-07 |
+| GET | `/api/v1/runs/.../tightest` | the tightest point and its split (stage 5) | Observatory MCP (`get_run_tightest`), 2026-12-07 |
+| GET | `/api/v1/runs/.../anomalies` | what the detectors found, `on`/`off` (stage 4) | Observatory MCP (`get_run_found_anomalies`), 2026-12-07 |
 | GET | `/api/v1/runs/.../live` | server-sent events of a run being written | excluded (a stream; the MCP reads windows with `events` and `state`) |
 | GET | `/api/v1/robots` | the robots with a description | Observatory MCP (`list_robots`) |
 | GET | `/api/v1/robots/{robot}` | one robot's description | Observatory MCP (`get_robot`) |
@@ -151,13 +156,33 @@ compare and the archive's dry run for that MCP: they are commands and queries of
 | | Rows | covered | added | excluded | Observatory MCP |
 | --- | --- | --- | --- | --- | --- |
 | Mission Control | 64 (63 routes and the page's files) | 28 | 11 | 25 | n/a |
-| Observatory | 23 (20 API routes, the watch page, the files, the proxy) | n/a | n/a | 12 | 11 |
+| Observatory | 26 (23 API routes, the watch page, the files, the proxy) | n/a | n/a | 12 | 14 |
 
 Mission Control's tools: 28 before this step, 40 now (12 new: `get_health`,
 `get_robot_description`, `get_alarms`, `get_area`, `get_profile`, `get_profile_version`,
 `diff_profile_versions`, `use_profile_version`, `get_calibration`, `start_calibration`,
 `cancel_calibration`, `keep_calibration`); the allow-list 29 routes before, 39 now. `run_goal`
 and `run_adhoc_goal` also take `start_pose`.
+
+### The Observatory's MCP against its page, 2026-12-07
+
+The replay page had gained three views since this table was drawn (the clearance line, the
+tightest point, the found anomalies; the Observatory roadmap's stages 3 to 5), each from a GET
+route, and the server still told an agent that anomaly findings were not available. Driven
+against a scratch Observatory over 879 real runs:
+
+- The three routes are tools now, passed through as the page reads them (`test_mcp`: each tool's
+  answer equals the route's).
+- `list_runs` was 374 KB (every run, no limit) and the instructions sent an agent there first: it
+  now shows the newest 50 with `total` (21 KB) and filters by the evaluator's verdict
+  (`outcome`). `list_scenes` was 458 KB (every scene's every run): it now counts each scene's runs
+  by outcome and names the newest (53 KB), `runs: true` lists them. `compare_runs` leaves out the
+  stream and signal lists (106 KB to 14 KB).
+- `get_run_events` says that an alert and a contact are each an enter and an exit (the page counts
+  the pair once; STABILIZE-E, E1c and E6).
+- Not changed: 678 of the 879 runs (1 to 3 December) have no `outcome`, their records holding the
+  verdict as text only; test runs, not re-imported (the operator, 2026-12-07). The heavy windows,
+  the meshes and the archive stay out.
 
 ## What this step did not check
 
