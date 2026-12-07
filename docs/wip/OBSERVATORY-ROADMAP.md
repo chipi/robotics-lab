@@ -73,8 +73,7 @@ said) and 8. **Not done:**
   (the Problems count, the contacts listed and the clearance minimum against own counts, the
   `anomalies` command, the MCP tools) is still to check. Then the two reviews.
 - **Each stage's "not done here", as the stage wrote it** (not re-checked one by one on 2026-12-07):
-  a hole not found where half the steps or more are holes (stage 3); the tightest point has no
-  marker of its own on the map (stage 5). **The 960 px layout, looked at 2026-12-07:** at 960 px
+  none left of the stages' own lists. **The 960 px layout, looked at 2026-12-07:** at 960 px
   and below the phone layout puts the transport, the timeline and every lane below an 800 px
   window; at 961 px the desktop layout is 1045 px wide (sideways scroll), its top bar cut, the map
   about 400 px wide with the legend over it, the lanes clipped at the right. The breakpoints are the
@@ -103,7 +102,16 @@ said) and 8. **Not done:**
   it still covers the line where the label sits, about 80 px instead of about 190). The real-run
   check is a gate: `test_realrun_pages` checks the clearance route on ch24-s2 and ch3-s2 against
   `scripts/stabilize/common.py`'s geometry (586 of 586 and 484 of 484 samples within 1.5 mm, the
-  same obstacle) and the lane's minimum against the route's (two mutants).
+  same obstacle) and the lane's minimum against the route's (two mutants). Holes where half the
+  steps or more are holes: the clearance route gives the run's tick step (`tick_s`, the median over
+  all its ticks), and the lane breaks at a step over 2.5 of it (a run with truth on 6 of 14 ticks:
+  5 pieces, one line before; `test_clearance`, `test_clearance_pages`; one mutant). The stream lanes
+  (`lanes.js`) still take their gaps from the samples' median: not changed. The tightest point on
+  the map: a target at the truth there, in the world frame, keyed in the legend, hidden with the
+  anomalies layer; a click goes to its moment and selects it. A finding is often drawn on the same
+  spot (the near miss is at the closest approach): the nearer mark wins a click, the tightest point
+  a tie within 2 px, and the finding stays in the Moment tab (`test_clearance_pages`,
+  `test_found_pages`; four mutants).
 - **Corrections to the stages' notes below:** stage 6's caveat that the operator's checkout has the
   body server's v1 patch is out of date (the 2026-12-04 runs' touches carry `first_pos`, the v2
   patch); stage 7's "the run's badge" carrying the evaluated verdict is wrong (E1b above); stage 4's

@@ -14,7 +14,7 @@ export function readPalette(el = document.documentElement) {
     object: v('data-object'), landmark: v('data-landmark'), seen: v('data-seen'), wedge: v('data-wedge'), area: v('data-area'),
     free: v('data-free'), contact: v('data-contact'), ring: v('data-ring'), x: v('axis-x'), y: v('axis-y'), z: v('axis-z'), box: v('data-box'), grid: t.grid, rel: t.rel, gap: v('data-gap'), fog: t.label,
     boxFill: [fill.color, fill.alpha], depth: { f: v('data-floor'), o: v('data-depth-obstacle'), v: v('data-depth-overhead'), b: v('data-depth-below') },
-    mask: v('text-on-solid'), error: v('status-error'), warn: v('status-warn'), dim: v('text-2'), label: t.label, pill: v('hud-bg'), pillText: v('hud-strong'),
+    mask: v('text-on-solid'), error: v('status-error'), warn: v('status-warn'), dim: v('text-2'), label: t.label, pill: v('hud-bg'), pillText: v('hud-strong'), tight: v('text-1'),
   });
   return t;
 }
@@ -289,6 +289,7 @@ function pinTexture(shape) {
   else if (shape === 'ring') { g.arc(32, 32, 24, 0, 7); g.stroke(); }
   else if (shape === 'cross') { g.lineWidth = 12; g.lineCap = 'round'; g.moveTo(10, 10); g.lineTo(54, 54); g.moveTo(54, 10); g.lineTo(10, 54); g.stroke(); }
   else if (shape === 'square') { g.lineWidth = 10; g.strokeRect(9, 9, 46, 46); }
+  else if (shape === 'target') { g.lineWidth = 7; g.arc(32, 32, 25, 0, 7); g.stroke(); g.beginPath(); g.arc(32, 32, 9, 0, 7); g.fill(); }
   else { g.arc(32, 32, 27, 0, 7); g.fill(); }
   return (pinTextures[shape] = new THREE.CanvasTexture(c));
 }
@@ -559,6 +560,23 @@ export function buildRun(run, fr, world) {
     foundDraws = pinObjs(fp.values(), fj, foundG, true);
   };
   L.setFound(run.found);
+  // the run's tightest point (the replay's stage 5, `.../tightest`): a target at the truth there, in the world frame only (the truth is not drawn in the map's);
+  // a click goes to its moment and selects it, as a pin's does. Not dimmed by the playhead: it is the run's, not a moment's
+  const tightG = new THREE.Group();
+  pinsG.add(tightG);
+  L.tightest = null;
+  L.setTightest = (x) => {
+    clearPins(tightG);
+    L.tightest = null;
+    const p = x?.available !== false ? x?.tightest : null;
+    if (!p || !world || !isXY(p.truth)) return;
+    L.tightest = { t: p.t, clearance_m: p.clearance_m, obstacle: p.obstacle, truth: [p.truth[0], p.truth[1]] };
+    const o = pointsObj(new Float32Array([p.truth[0], p.truth[1], 0.05]), null, 24);
+    Object.assign(o.material, { map: pinTexture('target'), alphaTest: 0.3, depthTest: false, color: col(C.tight) });
+    o.renderOrder = 8; o.userData.pick = () => ({ kind: 'pin', pin: 'tightest', side: 'truth', t: p.t, index: 0 });
+    tightG.add(o);
+  };
+  L.setTightest(run.tight);
   const noRing = () => ({ visible: false, r: null, centre: null, from: null, to: null });
   L.alertRing = noRing();
   // at the playhead (time t, tick i): which pins are past, and the ring. The span of an enter with no exit goes to the run's end, wherever a live run has got to; the

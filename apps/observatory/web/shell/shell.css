@@ -219,6 +219,7 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
 .lg i.x::before, .lg i.x::after { content: ''; position: absolute; left: -1px; top: 3.5px; width: 11px; height: 2px; background: var(--c); }
 .lg i.x::before { transform: rotate(45deg); } .lg i.x::after { transform: rotate(-45deg); }
 .lg i.ring { background: none !important; box-shadow: inset 0 0 0 2px var(--c); }
+.lg i.tg, .legend i.tg { background: radial-gradient(circle, var(--c) 0 1.6px, transparent 2.2px) !important; box-shadow: inset 0 0 0 1.6px var(--c); }
 .lg i.sq { background: none !important; border-radius: 0; box-shadow: inset 0 0 0 2px var(--c); }
 .legend span { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .legend i { width: 9px; height: 9px; border-radius: 50%; display: block; }

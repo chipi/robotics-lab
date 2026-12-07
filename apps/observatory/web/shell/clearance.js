@@ -18,12 +18,13 @@ export function clearanceAt(c, t, tickT) {
   return a > 0 && Math.abs(c.t[a - 1] - tickT) < TICK_EPS ? a - 1 : -1;
 }
 
-// [from, to) index ranges of the samples with no hole between them: a hole is a step over 2.5 times the median one (lanes.js draws its gaps the same way), so a
-// stretch with no truth is a break in the line and not a straight line across it
+// [from, to) index ranges of the samples with no hole between them: a hole is a step over 2.5 times the run's tick step (the route's `tick_s`, over all its ticks;
+// else the samples' median step, as lanes.js draws its gaps), so a stretch with no truth is a break in the line and not a straight line across it. The samples'
+// median alone missed the holes where half the steps or more are holes (stage 3's open item, 2026-12-07)
 export function segmentsOf(c) {
   const n = c.t.length, d = [];
   for (let i = 1; i < n; i++) d.push(c.t[i] - c.t[i - 1]);
-  const med = d.length ? d.slice().sort((x, y) => x - y)[d.length >> 1] : 0, out = [];
+  const med = c.tick_s > 0 ? c.tick_s : d.length ? d.slice().sort((x, y) => x - y)[d.length >> 1] : 0, out = [];
   let from = 0;
   for (let i = 1; i <= n; i++) if (i === n || (med > 0 && c.t[i] - c.t[i - 1] > 2.5 * med)) { out.push([from, i]); from = i; }
   return n ? out : [];

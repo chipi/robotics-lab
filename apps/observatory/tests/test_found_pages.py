@@ -245,8 +245,10 @@ with tempfile.TemporaryDirectory() as tmp:
         check("must fail: a click on the square seeks to the finding", abs(page.evaluate("window.miniview.state().t") - 2.2) < 0.06, (xy, page.evaluate("window.miniview.state().t")))
         sel = probe(page, "(() => { const s = window.miniview.state().selection, el = document.getElementById('inspBody'); return { s, tab: window.miniview.state().panels?.tab ?? null, text: el ? el.textContent : '' }; })()") or {}
         s = sel.get("s") or {}
-        check("must fail: the click selects the finding: a pin from the analysis, at its time, and the Selection tab names what was found",
-              s.get("kind") == "pin" and s.get("pin") == "found" and abs((s.get("t") or 0) - 2.2) < 1e-6 and "near_miss" in sel.get("text", ""), sel)
+        # near1's finding is drawn on the run's tightest point (belief = truth = the closest approach): the click selects the tightest point, the one mark
+        # with no other on the map; the finding is in the Moment tab at that moment. A finding apart from it is selected by its click (apart1, below)
+        check("must fail: where the finding sits on the tightest point, the click selects the tightest point, at the finding's time",
+              s.get("kind") == "pin" and s.get("pin") == "tightest" and abs((s.get("t") or 0) - 2.2) < 1e-6, sel)
         lg = probe(page, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])")
         page.click("#tabMoment")           # the click left the inspector on the Selection tab, as a click on a robot or a cell does
         call(page, "window.miniview.setTime(2.1)")
@@ -304,6 +306,14 @@ with tempfile.TemporaryDirectory() as tmp:
               to_warn(line) is not None and to_warn(line_later) is not None and to_warn(line_later) > to_warn(line) + 30, (line, line_later))
         check("must fail: ... and still drawn, not gone: a pixel of it stands off the ground", any(
             isinstance(c, list) and isinstance(off, list) and sum(abs(a - g) for a, g in zip(c, off)) > 20 for c in line_later), (line_later, off))
+        if isinstance(b_xy, list):
+            aq.mouse.click(b_xy[0] + 4, b_xy[1])
+        until(aq, "(window.miniview.state().selection || {}).pin === 'found'", 5000)
+        sel = probe(aq, "(() => ({ s: window.miniview.state().selection, text: document.getElementById('inspBody').textContent }))()") or {}
+        s = sel.get("s") or {}
+        check("must fail: a click on a finding's square apart from the tightest point selects the finding: the Selection tab names what was found",
+              s.get("kind") == "pin" and s.get("pin") == "found" and abs((s.get("t") or 0) - 2.2) < 1e-6 and "near_miss" in sel.get("text", ""), sel)
+        aq.click("#tabMoment")
         ROW = "document.querySelector('#tree .row[data-id=\"anomalies\"]')"
         row = probe(aq, f"(() => {{ const r = {ROW}; return r && {{ missing: r.classList.contains('missing'), eye: !r.querySelector('.eye').disabled, meta: r.querySelector('.meta').textContent }}; }})()")
         check("must fail: the outliner's anomalies row is not `missing` while found pins are drawn: its switch works and it says what it holds (1 found)",

@@ -800,6 +800,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     const x = await json(`${API}runs/${key}/tightest`).catch((e) => ({ available: false, why: `the tightest point did not load: ${e.message}` }));
     if (mine !== tpSeq || M.run !== run) return;
     M.tight = x; scheduleInsp();
+    run.tight = x;                                      // a run built later draws it (build.js); one built already has it drawn now
+    if (built && hasTicks()) { adapter.setTightest(x); adapter.draw(); }
+    renderLegend();
   }
   async function loadClearance() {
     const run = M.run, key = M.runId;
@@ -1466,8 +1469,9 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       ['Contact', 'data-contact', w && sh('anomalies') && sp.some((x) => x.kind === 'contact'), 'x'],
       ['Alert distance', 'data-ring', w && sh('anomalies') && sp.some((x) => x.kind === 'alert' && x.r > 0), 'ring'],
       // what the analysis found (the replay's stage 4): a hollow square, in its severity's colour on the map, so the key is the shape alone
-      ['Found by the analysis', 'text-2', sh('anomalies') && (M.run.found || []).some((a) => a.where?.belief || (w && a.where?.truth)), 'sq']];
-    const shape = (ln) => (ln === 'x' || ln === 'ring' || ln === 'sq' ? ln : ln ? 'ln' : '');
+      ['Found by the analysis', 'text-2', sh('anomalies') && (M.run.found || []).some((a) => a.where?.belief || (w && a.where?.truth)), 'sq'],
+      ['Tightest point', 'text-1', w && sh('anomalies') && !!M.run.tight?.tightest, 'tg']];
+    const shape = (ln) => (['x', 'ring', 'sq', 'tg'].includes(ln) ? ln : ln ? 'ln' : '');
     return L.filter((x) => x[2]).map(([n, c, , ln, faint]) => `<span><i class="${shape(ln)}" style="--c:var(--${c});background:var(--${c})${faint ? ';opacity:.4' : ''}"></i>${n}</span>`).join('');
   }
   const renderLegend = () => { $('legend').innerHTML = legendHtml(); };

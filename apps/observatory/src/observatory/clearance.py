@@ -121,10 +121,12 @@ def measure(run, truth, near_m: float = NEAR_M, keep: bool = False) -> dict:
 
 def series(run, truth) -> dict:
     """The ground-truth clearance at every tick that has a truth, as `measure` takes it at the tightest point: {t, clearance_m, obstacle}
-    as columns, `obstacle` an index into `obstacles` (the layout's solid geoms by name, in its order) of the one nearest the truth there.
+    as columns, `obstacle` an index into `obstacles` (the layout's solid geoms by name, in its order) of the one nearest the truth there,
+    and `tick_s`, the run's median step over all its ticks, so a reader can tell a hole however few ticks have a truth.
     A run with no truth or a layout with no obstacle has empty columns and says why."""
     names = [g["name"] for g in truth.obstacles]
-    out = {"t": [], "clearance_m": [], "obstacle": [], "obstacles": names}
+    steps = [b - a for a, b in zip(run.t, run.t[1:])]
+    out = {"t": [], "clearance_m": [], "obstacle": [], "obstacles": names, "tick_s": round(statistics.median(steps), 4) if steps else None}
     if not names or not any(run.truth):
         out["why"] = "no obstacle in the layout" if not names else "no truth"
         return out

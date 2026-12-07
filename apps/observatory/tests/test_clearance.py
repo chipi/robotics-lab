@@ -110,6 +110,12 @@ check("must fail: after a second epoch the tightest point's belief and plan go t
       two["t"] == 1.0 and abs(two["longitudinal_m"]) < 1e-9 and abs(two["lateral_m"]) < 1e-9 and abs(two["cross_track_m"]) < 1e-9
       and abs(two["split"]["plan_m"] - two["split"]["truth_m"]) < 1e-9 and abs(two["split"]["following_m"]) < 1e-9, two)
 
+# ---- the series carries the run's tick step: the lane's holes are steps over 2.5 of it, however few ticks have a truth -----------------
+sparse = [(round(0.1 * i, 3), (0.1 * i, 0.0, 0.0), (0.1 * i, 0.0, 0.0) if i in (0, 3, 6, 7, 10, 13) else None) for i in range(14)]
+ser = C.series(make(sparse, [(0.0, 0.0), (3.0, 0.0)]), TRUTH)
+check("must fail: the series has the run's median tick step (0.1 s over all 14 ticks), not its samples' (0.3 s over the 6 with a truth)",
+      ser.get("tick_s") == 0.1 and ser["t"] == [0.0, 0.3, 0.6, 0.7, 1.0, 1.3], (ser.get("tick_s"), ser["t"]))
+
 # ---- a doorway: belief and truth either side of the middle; a plan from an earlier epoch; pooling --------------------------------
 
 POSTS = A.Truth.from_layouts([{"geoms": [

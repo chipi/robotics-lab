@@ -246,11 +246,11 @@ function describe(sel) {
   const Rn = R(), i = M.i;
   let o;
   if (sel.kind === 'pin') {
-    const e = { contact: Rn.contacts, anomaly: Rn.anomalies, found: Rn.found }[sel.pin]?.[sel.index], q = e?.[sel.side];
+    const e = { contact: Rn.contacts, anomaly: Rn.anomalies, found: Rn.found, tightest: Rn.tightest ? [Rn.tightest] : [] }[sel.pin]?.[sel.index], q = e?.[sel.side];
     if (!q) return null;
-    const rows = sel.pin === 'contact' ? [['Part', e.part], ['Obstacle', e.obstacle]]
+    const rows = sel.pin === 'tightest' ? [['Clearance', `${e.clearance_m.toFixed(3)} m`], ['Obstacle', e.obstacle]] : sel.pin === 'contact' ? [['Part', e.part], ['Obstacle', e.obstacle]]
       : sel.pin === 'found' ? [['Found', e.anomaly], ['Detector', e.detector], ['Severity', e.severity]] : [['Anomaly', e.anomaly], ['Severity', e.severity], ['Source', e.source]];
-    const what = sel.pin === 'contact' ? `contact, ${e.part ?? 'a part'} on ${e.obstacle ?? 'an obstacle'}` : `${sel.pin === 'found' ? 'found' : 'anomaly'}: ${e.anomaly ?? 'unnamed'}`;
+    const what = sel.pin === 'tightest' ? `the run's tightest point, ${e.clearance_m.toFixed(3)} m to ${e.obstacle}` : sel.pin === 'contact' ? `contact, ${e.part ?? 'a part'} on ${e.obstacle ?? 'an obstacle'}` : `${sel.pin === 'found' ? 'found' : 'anomaly'}: ${e.anomaly ?? 'unnamed'}`;
     o = { stream: 'anomalies', pin: sel.pin, side: sel.side, detail: `${what} (${sel.side === 'at' ? 'where it touched' : `its ${sel.side}`})`, p: [q[0], q[1]], height: 0.05,
       t: e.t, tick: S.tickAt(e.t), rows: [...rows, ['Shown at', sel.side === 'at' ? (e.from === 'pos' ? 'the contact point' : `the ${e.from}`) : `its ${sel.side}`]],
       frame: sel.side === 'belief' ? M.frame : 'world' };
@@ -461,10 +461,11 @@ const adapter = {
       rc.setFromCamera({ x, y }, s.camera);
       rc.layers.mask = views.layerMask(s.name);
       rc.params.Points.threshold = 7 * views.metresPerPx(s);
-      const rank = { pin: -1, depth: 0, robot: 1, cell: 2 };
+      // the nearer mark wins; the tightest point wins only a tie within 2 px (a finding is often drawn on it: the near miss is at the closest approach)
+      const rank = { pin: -1, depth: 0, robot: 1, cell: 2 }, tie = 2 * views.metresPerPx(s), dist = (x) => (x.h.distanceToRay ?? x.h.distance) - (x.sel.pin === 'tightest' ? tie : 0);
       const hits = rc.intersectObject(R().group, true)
         .map((h) => ({ h, sel: h.object.userData.pick?.(h) })).filter((x) => x.sel && x.sel.kind in rank)
-        .sort((a, b) => rank[a.sel.kind] - rank[b.sel.kind] || (a.h.distanceToRay ?? a.h.distance) - (b.h.distanceToRay ?? b.h.distance));
+        .sort((a, b) => rank[a.sel.kind] - rank[b.sel.kind] || dist(a) - dist(b));
       if (hits[0]?.sel.kind === 'pin') S.seek(hits[0].sel.t);      // a pin on the map: the playhead goes to its anomaly or contact, and the pin is selected
       S.pick(hits.length ? hits[0].sel : null);
     };
@@ -486,6 +487,9 @@ const adapter = {
     for (const Rn of [RW, RM]) if (Rn) { Rn.setEvents(); setLayers(Rn.obj.anomalies, 'anomalies'); }
   },
   // what the analysis found came (or the detectors' switches changed it): only its pins are drawn again, not the run; the shell draws afterwards
+  setTightest(x) {
+    for (const Rn of [RW, RM]) if (Rn) { Rn.setTightest(x); setLayers(Rn.obj.anomalies, 'anomalies'); }
+  },
   setFound(found) {
     for (const Rn of [RW, RM]) if (Rn) { Rn.setFound(found); setLayers(Rn.obj.anomalies, 'anomalies'); }
   },
@@ -589,6 +593,8 @@ const adapter = {
   found: () => (R() ? { pins: R().found, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // the lines from a pin's belief to its truth: {events, found}: [{t, full, dimmed}] (for this repository's tests)
   lines: () => (R() ? R().lines() : null),
+  // the run's tightest point as marked on the map: {pin: {t, clearance_m, obstacle, truth} | null, visible} (for this repository's tests)
+  tightest: () => (R() ? { pin: R().tightest, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // what the renderer holds on the GPU (three's count of the geometries and textures uploaded and not freed), for this repository's tests
   gpu: () => ({ ...renderer.info.memory }),
   // the problems as drawn in the frame being looked at (for this repository's tests): a marker per contact [{t, part, obstacle, at: [x, y], from: 'pos'|'truth', hex, past}], the

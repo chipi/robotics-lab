@@ -23,6 +23,7 @@ LAYOUT = {"geoms": [{"name": "wall", "type": "box", "pos": [0.0, 0.5, 0.25], "si
                     {"name": "crate", "type": "box", "pos": [0.0, -0.6, 0.25], "size": [0.1, 0.1, 0.25], "yaw": 0.0, "collides": True}]}
 ALERT_M = 0.2                   # what the run recorded; the duck's profile says 0.13 now, so a line drawn from the profile is not this
 RADIUS_M = 0.08                 # the run record's robot.radius (helpers.run_record)
+HOLEY = {0, 3, 6, 7, 10, 13}     # the ticks with truth on holey1: every other step a hole and more
 NO_TRUTH = {0, 8, 9}            # ticks 1.0, 1.8 and 1.9 s have no truth: the first sample is at 1.1 s, then a hole in the line, and no row in the Moment tab at those ticks
 
 
@@ -59,6 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
     cat = catalog(data)
     cat.put_scene(SCENE)
     make_run(data, "duck/room/walk1", records(ticks_of(walk_y, skip=NO_TRUTH), alert(2.2, "enter"), alert(2.7, "exit")), started_at_ns=1_800_000_000 * 10**9)
+    # truth on 6 of 14 ticks: steps 0.3, 0.3, 0.1, 0.3, 0.3 s, so the median step is itself a hole
+    make_run(data, "duck/room/holey1", records(ticks_of(walk_y, n=14, skip=set(range(14)) - HOLEY)), started_at_ns=1_750_000_000 * 10**9)
     # a run far from both obstacles (x = 1.8, past the crate): its clearance reaches 1.45 m, above the lane's scale (4 times the alert distance)
     # a note before its first tick: the run starts before it, so the playhead can be where no tick is yet
     make_run(data, "duck/room/far1", records(ticks_of(lambda k: -1.0 + 0.14 * k, x=1.8, n=10), (0.5, "event", {"kind": "status", "text": "set up", "notable": True, "t_src": 0.5, "raw": {}}), alert(1.5, "enter"), alert(1.8, "exit")),
@@ -107,6 +110,7 @@ with tempfile.TemporaryDirectory() as tmp:
     clr = lambda page: probe(page, f"{HOOK}()")        # noqa: E731
     phx = lambda page: page.evaluate("(() => { const r = document.getElementById('ph').getBoundingClientRect(); return r.left + r.width / 2; })()")        # noqa: E731
     near = lambda a, b, tol=1.5: a is not None and b is not None and abs(a - b) <= tol        # noqa: E731
+    close = lambda a, b, tol=1e-3: a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))        # noqa: E731
     overlap = lambda a, b: bool(a) and bool(b) and a["left"] < b["right"] and b["left"] < a["right"] and a["top"] < b["bottom"] and b["top"] < a["bottom"]        # noqa: E731
 
     def moment(page):
@@ -209,6 +213,43 @@ with tempfile.TemporaryDirectory() as tmp:
         check("the problems lane (the alert's one bar) and the alarms lane are still there", page.evaluate("document.querySelectorAll('#plane .pb').length") == 1
               and page.evaluate("document.querySelectorAll('#alane .mk.al').length") == 2)
         check("no console error", not page.logs, page.logs)
+
+        # ---- the tightest point on the map (stage 5's open item: it had a button in the Moment tab, no mark of its own) -----------------------
+        tp = open_page(b, "walk1")
+        TPH = "window.miniview.internals.adapter.tightest()"
+        until(tp, f"!!({TPH} || {{}}).pin", 15000)
+        mark = probe(tp, TPH) or {}
+        pin = mark.get("pin") or {}
+        check("must fail: the map has the tightest point: at the truth there (0, 0.39), 2.40 s, 0.06 m from the wall, shown",
+              pin.get("t") == 2.4 and close(pin.get("truth"), [0.0, 0.39]) and pin.get("clearance_m") == 0.06 and pin.get("obstacle") == "wall"
+              and mark.get("visible") is True, mark)
+        lg = probe(tp, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])") or []
+        check("must fail: the legend keys it with its own shape", ["Tightest point", "tg"] in lg, lg)
+        xy = probe(tp, f"window.miniview.internals.adapter.project({[0.0, 0.39, 0.05]})")
+        call(tp, "window.miniview.setTime(1.0)")
+        if isinstance(xy, list):
+            tp.mouse.click(xy[0], xy[1])
+        until(tp, "Math.abs(window.miniview.state().t - 2.4) < 0.06", 5000)
+        sel = probe(tp, "(() => ({ s: window.miniview.state().selection, text: document.getElementById('inspBody').textContent }))()") or {}
+        s = sel.get("s") or {}
+        check("must fail: a click on it goes to its moment and selects it: the Selection tab names the obstacle and the clearance",
+              abs(probe(tp, "window.miniview.state().t") - 2.4) < 0.06 and s.get("kind") == "pin" and s.get("pin") == "tightest"
+              and "wall" in sel.get("text", "") and "0.060" in sel.get("text", ""), (xy, sel))
+        call(tp, "window.miniview.setVisible('anomalies', false)")
+        check("the anomalies layer's switch hides it with the other pins", (probe(tp, TPH) or {}).get("visible") is False, probe(tp, TPH))
+        call(tp, "window.miniview.setVisible('anomalies', true)")
+        call(tp, "window.miniview.setFrame('map')")
+        check("in the map frame it is not drawn, as the truth is not", not (probe(tp, TPH) or {}).get("pin"), probe(tp, TPH))
+        check("... and no console error", not tp.logs, tp.logs)
+
+        # ---- holes where most steps are holes -----------------------------------------------------------------------------------------------------
+        hp = open_page(b, "holey1")
+        until(hp, f"!!{HOOK} && {HOOK}().visible === true && ({HOOK}().segments || []).length > 0", 15000)
+        # a piece of one sample is drawn as that point twice (a dot with round caps); the piece of two has two distinct points
+        segs = [len({(round(q["x"], 2), round(q["y"], 2)) for q in s}) for s in (clr(hp) or {}).get("segments") or []]
+        check("must fail: where most steps are holes the line still breaks at each: 6 samples, 5 pieces (1, 1, 2, 1, 1 distinct points), not one line across them",
+              segs == [1, 1, 2, 1, 1], segs)
+        check("... and no console error", not hp.logs, hp.logs)
 
         # ---- a long obstacle name stays in its own row ------------------------------------------------------------------------------------------
         lay2 = Path(tmp) / "layout-long.json"
