@@ -54,7 +54,7 @@ check("with two obstacles, each row names the one it is nearest to, by its index
 skip = C.series(syn([at(1.0, 0.0, 0.0), tick(1.1, 0.1, truth=None), at(1.2, 0.2, 0.1)]), TRUTH)
 check("a tick with no truth has no row", skip["t"] == [1.0, 1.2], skip)
 check("must fail: a run with no truth has empty columns and says why", C.series(syn([tick(1.0, 0.0, truth=None)]), TRUTH)
-      == {"t": [], "clearance_m": [], "obstacle": [], "obstacles": ["wall"], "why": "no truth"})
+      == {"t": [], "clearance_m": [], "obstacle": [], "obstacles": ["wall"], "tick_s": None, "why": "no truth"})      # one tick: no step
 check("must fail: a layout with no obstacle has empty columns and says why", C.series(run, A.Truth.from_layouts([{"geoms": []}]))["why"] == "no obstacle in the layout")
 
 # ---- the route ---------------------------------------------------------------------------------------------------------------------
