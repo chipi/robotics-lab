@@ -9,7 +9,7 @@ import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PROFILE = Path("/work/robotics-lab/main/robots/duck/profile.json")
+PROFILE = Path(__file__).resolve().parents[2] / "robots" / "duck" / "profile.json"      # the repo's, wherever it is checked out (CI)
 DEFAULT_RAW = Path("/work/microduck-nav-runs/r6")
 DEFAULT_DATA = Path("/work/microduck-nav-runs/r6/scratch/data")
 
