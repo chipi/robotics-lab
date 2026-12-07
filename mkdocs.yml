@@ -121,6 +121,7 @@ nav:
     - RFC-0033 — Seams and standards: rfc/RFC-0033-seams-and-standards.md
     - RFC-0034 — Onboarding a robot: rfc/RFC-0034-onboarding-a-robot.md
     - RFC-0035 — The odometry's play: rfc/RFC-0035-odometry-play.md
+    - RFC-0036 — More than one robot: rfc/RFC-0036-multi-robot.md
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md

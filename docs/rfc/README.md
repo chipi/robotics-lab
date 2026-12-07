@@ -99,5 +99,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   profile](RFC-0034-onboarding-a-robot.md) (Accepted, 2026-12-03)
 - [RFC-0035 — The duck's odometry reads long because of its joints' play; correct it where it
   starts](RFC-0035-odometry-play.md) (Accepted in part: A1 built and A/B-tested, 2026-12-06)
+- [RFC-0036 — More than one robot: the NXT, the EV3 and a simulated TurtleBot 3 in Mission
+  Control](RFC-0036-multi-robot.md) (Proposed, 2026-12-08)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
