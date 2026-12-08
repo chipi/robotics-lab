@@ -170,6 +170,14 @@ start and is not used.
   at module level: `nav.run` imported `plugins.tof8x8`, and plugins imported the duck's
   `nav.runlog` (for `JOINTS`, now `duck_lab/joints.py`) and `nav.side_drops` (for `head_settled`,
   now in `plugins/duck_head.py`).
+- **Step 3:** `libs/navcore` (package `navcore`, depends on `runfile` only) holds `follow`, `grid`,
+  `frames`, `pace`, `stuck`, `sweep`, `explore`, `contract`, `decision`, moved by `git mv` with
+  one import changed (`pace` imports `navcore.grid`). `camera` stays: it imports the duck's
+  `nav.client`. The old `duck_lab.nav.<name>` paths are module aliases until step 8. The boundary
+  table has the unit `navcore` (it may import `runfile`, never a robot, the runner or the host
+  library, nor the installation readers); `libs/navcore/tests/test_import.py` imports each module
+  alone and fails on any robot package loaded. The moved modules' own tests stay in the duck's
+  suite for now and reach them through the aliases.
 
 ## 5. Not in this RFC
 

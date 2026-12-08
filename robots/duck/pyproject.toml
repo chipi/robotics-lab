@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "labrunner",
     "mcap>=1.2",
+    "navcore",
     "onnxruntime>=1.24.3",
     "robotgate",
     "runfile",
@@ -18,6 +19,7 @@ dependencies = [
 # itself never imports it (scripts/check_boundaries.py).
 [tool.uv.sources]
 labrunner = { path = "../../libs/runner", editable = true }
+navcore = { path = "../../libs/navcore", editable = true }
 robotgate = { path = "../../libs/gate", editable = true }
 runfile = { path = "../../libs/runfile", editable = true }
 simhost = { path = "../../libs/simhost", editable = true }

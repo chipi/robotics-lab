@@ -2,8 +2,8 @@
 cd robots/duck && uv run python tests/test_plugin_direction.py
 
 One way only: the navigator (duck_lab.nav.*) asks the plugins through the loader (`duck_lab.plugins`, `.interfaces`) and never imports a
-plugin module's own names; a plugin imports only the neutral nav modules (NEUTRAL: the ones step 3 moves to libs/navcore) and nothing that
-imports `nav.run`. Checked on the source (every import statement, nested ones too) and at run time (what importing the plugins loads).
+plugin module's own names; a plugin imports only the neutral nav modules (NEUTRAL; `client` aside, step 3 moved them to libs/navcore and
+their duck_lab.nav names are shims until step 8) or navcore itself, and nothing that imports `nav.run`. Checked on the source (every import statement, nested ones too) and at run time (what importing the plugins loads).
 """
 
 import ast

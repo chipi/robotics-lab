@@ -1,7 +1,7 @@
-"""A decision, for the log (ADR-0014): which rule fired, why, and the numbers it compared with its thresholds. Plugins and the
-navigator both say what they decided this way."""
+"""Moved to navcore.decision (RFC-0038 step 3); this name stays until step 8 removes the shims. The module itself is aliased, not
+re-exported, so underscore names and a test's monkeypatch reach the one module object."""
+import sys
 
+import navcore.decision
 
-def decision(rule: str, reason: str, **values) -> dict:
-    """A rule that fired, for the log (ADR-0014): which rule, why, and the numbers it compared with its thresholds."""
-    return {"rule": rule, "reason": reason, "values": values}
+sys.modules[__name__] = navcore.decision

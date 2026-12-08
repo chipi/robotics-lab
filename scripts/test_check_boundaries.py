@@ -150,6 +150,19 @@ check("the planning library with a path source to another library fails", len(go
 got = run(lambda r: (project(r, "apps/observatory", "observatory", {"a.py": "import missions\n"}), project(r, "libs/missions", "missions", {})))
 check("only Mission Control may import the planning library: the Observatory may not", len(got) == 1, got)
 
+# the navigator's core (RFC-0038): the duck's navigator imports it; it imports the run format only, never a robot or the runner
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"grid.py": "from runfile import navcontract\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {})))
+check("the navigator's core may import the run format and nothing else of the lab: not a robot, the runner nor the host library",
+      len(got) == 3 and all("libs/navcore/src/navcore/grid.py" in g for g in got), got)
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore import grid\n"},
+                             '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\n'),
+                     project(r, "libs/navcore", "navcore", {"grid.py": "import math\n"})))
+check("the duck's navigator may import the core and name it as a path source", got == [], got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
+check("the navigator's core never reads the machine's installation file", len(got) == 1, got)
+
 # a host kind's field is read only inside simhost (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",
                                                              "go.py": "def g(host):\n    return getattr(host, 'truth_port', None)\n",

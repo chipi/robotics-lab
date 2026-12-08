@@ -44,6 +44,7 @@ MODULES = {
     "runfile": "runfile",
     "robotgate": "robotgate",
     "missions": "missions",
+    "navcore": "navcore",
     "worldmodel": "worldmodel",
     "simhost": "simhost",
     "observatory": "observatory",
@@ -66,14 +67,16 @@ ALLOWED = {
     "runfile": set(),
     "robotgate": set(),
     "missions": set(),
+    # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library
+    "navcore": {"runfile"},
     "worldmodel": set(),
     "simhost": set(),
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},
     "observatory": {"runfile"},
     "mission_control": {"robotgate", "runfile", "missions"},
     "nxt_lab": {"runfile", "robotgate"},
-    "duck_nav": {"runfile", "robotgate", "worldmodel"},
-    "duck_lab": {"runfile", "robotgate", "worldmodel", "simhost", "labrunner", "duck_nav"},
+    "duck_nav": {"runfile", "robotgate", "worldmodel", "navcore"},
+    "duck_lab": {"runfile", "robotgate", "worldmodel", "simhost", "labrunner", "duck_nav", "navcore"},
 }
 
 # tests, probes and perf scripts of a project also drive neighbours: Chromium through the Observatory's shots, a run's writer
@@ -89,6 +92,7 @@ TESTS_EXTRA = {
 # and so do two functions that fall back to it (named as `from m import f` gives m.f; a call through `m.f` after `import m` is not seen)
 FORBIDDEN_MODULES = {
     "duck_nav": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
+    "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
     # Mission Control reads runs only through the Observatory's API, never the files (RFC-0024 question 5, the operator's rule of 2026-11-23):
     # nothing that opens the data folder, the index or a run's record. Its container mounts no data folder either (compose).
     "mission_control": ("runfile.catalog", "runfile.index", "runfile.mcapio", "runfile.store", "runfile.truthcopy", "runfile.signals"),
