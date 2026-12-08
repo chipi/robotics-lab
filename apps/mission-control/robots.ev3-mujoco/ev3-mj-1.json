@@ -1,0 +1,6 @@
+{
+  "id": "ev3-mj-1",
+  "label": "EV3 base (MuJoCo)",
+  "robot": "ev3-base",
+  "adapter": {"type": "ev3", "gate": "127.0.0.1:8101", "call_timeout_s": 5.0, "full_speed_mps": 0.497, "full_turn_rps": 4.2}
+}

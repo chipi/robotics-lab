@@ -23,6 +23,15 @@ host:port of nxt-web's gate socket, where Mission Control reaches the robot (RFC
 `takeover_names` is a file of client names (one per line) that may take the control lock from its holder, passed to nxt-web as
 `--takeover-names`; absent or null: nobody may.
 
+A fourth kind, `ev3-mujoco-sim` (LEGO-V1 step 2), is read into an Ev3Host: the EV3's gate run with --sim-mujoco, in nxt-web's venv:
+
+    {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-mj-1", "state": "~/.cache/ev3-sim",
+     "ev3_gate": {"gate": "127.0.0.1:8101", "project": "/work/robotics-lab/apps/nxt-web"},
+     "scene": "scenes/apartment/scene.json", "start": [0, 2, 1.5708]}
+
+`ev3_gate.gate` is where the gate listens and Mission Control reaches it; `project` is the nxt-web checkout whose venv runs it (MuJoCo,
+nxt_lab). The optional `program` and `model` (the gate's file, robots/ev3-base/robot.xml) default to the checkout's neighbours.
+
 Where it is read from: `--host` where a command takes one, else $ROBOTICS_LAB_HOST, else
 ~/.config/robotics-lab/host.json. A missing or wrong file is an error that says which file and why; there is no
 fallback to this workstation's paths."""
@@ -44,6 +53,7 @@ SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock", "map": "{robot}
 SOCKET_NAMES = tuple(SOCKETS)
 KEYS = {"host", "kind", "robot", "pollen", "state", "truth_port", "cargo_bin", "sockets"}
 NXT_KEYS = {"host", "kind", "robot", "state", "nxt_web", "scene", "start", "params", "takeover_names"}
+EV3_KEYS = {"host", "kind", "robot", "state", "ev3_gate", "scene", "start"}
 
 
 class HostError(ValueError):
@@ -114,6 +124,33 @@ class NxtHost:
                 "takeover_names": None if self.takeover_names is None else str(self.takeover_names)}
 
 
+@dataclass(frozen=True)
+class Ev3Host:
+    """The host of `ev3-mujoco-sim`: the EV3's gate with --sim-mujoco. Like NxtHost, none of the duck's fields."""
+    source: Path
+    kind: str
+    robot: str
+    state: Path             # where our restart keeps the gate's pid file and log
+    gate: str               # host:port the gate listens on: Mission Control's connection, and the truth (sim.truth)
+    project: Path           # apps/nxt-web: <project>/.venv/bin/python runs the gate (MuJoCo and nxt_lab are there)
+    program: Path           # apps/ev3-gate/ev3_gate.py
+    model: Path             # robots/ev3-base/robot.xml
+    scene: Path             # scene.json for --world
+    start: tuple            # x, y, yaw: metres, metres, radians
+
+    @property
+    def truth_port(self) -> int:
+        return int(self.gate.rpartition(":")[2])
+
+    def connections(self) -> dict:
+        return {"ev3-gate": self.gate}
+
+    def as_json(self) -> dict:
+        return {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
+                "ev3_gate": {"gate": self.gate, "project": str(self.project), "program": str(self.program), "model": str(self.model)},
+                "scene": str(self.scene), "start": list(self.start)}
+
+
 def where(path: str | Path | None = None) -> Path:
     """The host file this process reads: the one given, else $ROBOTICS_LAB_HOST, else the default."""
     if path:
@@ -182,6 +219,37 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
     return NxtHost(source, d["kind"], robot, _path(d["state"]), f"http://{url.hostname}:{port}", _path(web["project"]),
                    _path(d["scene"]), tuple(float(v) for v in start), None if params is None else _path(params),
                    None if names is None else _path(names), gate)
+
+
+def parse_ev3(d: dict, source: Path) -> Ev3Host:
+    def bad(why: str) -> HostError:
+        return HostError(f"{source}: {why}")
+
+    extra = set(d) - EV3_KEYS
+    if extra:
+        raise bad(f"unknown keys {sorted(extra)} for kind {d['kind']!r} (known: {sorted(EV3_KEYS)})")
+    robot = _robot(d, bad)
+    if not isinstance(d.get("state"), str) or not d["state"]:
+        raise bad("'state' must be a path")
+    gate = d.get("ev3_gate")
+    if not isinstance(gate, dict) or not {"gate", "project"} <= set(gate) <= {"gate", "project", "program", "model"} \
+            or not all(isinstance(v, str) and v for v in gate.values()):
+        raise bad("'ev3_gate' must be {\"gate\": host:port the gate listens on, \"project\": the apps/nxt-web checkout, and optionally "
+                  "\"program\": ev3_gate.py, \"model\": robot.xml}")
+    ghost, _, gport = gate["gate"].rpartition(":")
+    if not ghost or "/" in ghost or not gport.isdigit() or not 0 < int(gport) < 65536:
+        raise bad(f"'ev3_gate.gate' must be like 127.0.0.1:8101, not {gate['gate']!r}")
+    if not isinstance(d.get("scene"), str) or not d["scene"]:
+        raise bad("'scene' must be the path of the scene.json the gate's simulator drives in")
+    start = d.get("start")
+    if not isinstance(start, list) or len(start) != 3 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in start):
+        raise bad(f"'start' must be [x, y, yaw] in metres and radians, not {start!r}")
+    project = _path(gate["project"])
+    program = _path(gate["program"]) if "program" in gate else project.parent / "ev3-gate" / "ev3_gate.py"
+    model = _path(gate["model"]) if "model" in gate else project.parents[1] / "robots" / "ev3-base" / "robot.xml"
+    return Ev3Host(source, d["kind"], robot, _path(d["state"]), gate["gate"], project, program, model, _path(d["scene"]),
+                   tuple(float(v) for v in start))
 
 
 def parse_duck(d: dict, source: Path) -> Host:

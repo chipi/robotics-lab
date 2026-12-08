@@ -21,6 +21,7 @@ pass --host with the address of the USB or Wi-Fi link, on a network you trust.
 | `robot.state` | no | the two duty cycles, positions, gyro, range, battery, mode |
 | `robot.health` | no | `{ok, error, battery_mv, link, link_detail}` |
 | `fake.set {...}` | no | `{ok}`: with --fake only, sets the simulated sensors |
+| `sim.truth`, `sim.geometry` | no | with --sim-mujoco only (ev3_sim_mujoco.py): the chassis pose from the world; the wheel diameter and track width |
 
 Not served, unlike the NXT's: its recording and diagnostics methods (robot.record.*, robot.diagnostics).
 
@@ -32,6 +33,7 @@ import argparse
 import collections
 import glob
 import json
+import math
 import os
 import signal
 import socketserver
@@ -55,6 +57,7 @@ LEASE_S = 20.0              # robotgate.LEASE_SECONDS
 TICK_S = 0.02               # how often the watchdog looks; the deadman is late by at most this
 SENSOR_EVERY_S = 0.05
 FULL = 100
+SIM_METHODS = {"sim.truth": "sim_truth", "sim.geometry": "sim_geometry"}       # --sim-mujoco only: read-only, no lease
 
 
 class GateError(Exception):
@@ -362,6 +365,8 @@ class Gate(object):
                 self.hw.apply(params)
                 self.reading_at = 0.0       # the next tick reads it
                 return {"ok": True}
+        if method in SIM_METHODS and getattr(self.hw, "simulated", False):
+            return getattr(self.hw, SIM_METHODS[method])()      # outside the mutex: it commands nothing, and the world has its own lock
         raise UnknownMethod(method)
 
     def _gate(self, conn, method):
@@ -428,6 +433,7 @@ class Gate(object):
         moving = bool(self.duty[0] or self.duty[1])
         cm = r.get("range_cm")
         out = {"connected": self.read_error is None, "error": self.read_error, "name": NAME, "fake": bool(getattr(self.hw, "fake", False)),
+                "simulated": bool(getattr(self.hw, "simulated", False)),
                 "left": self.duty[0], "right": self.duty[1],
                 "positions": {"left": r["positions"][0], "right": r["positions"][1]} if r else None,
                 "gyro": r.get("gyro"),
@@ -512,11 +518,20 @@ def main(argv=None):
     ap.add_argument("--host", default="127.0.0.1", help="the address to listen on (default 127.0.0.1; there is no authentication)")
     ap.add_argument("--port", type=int, default=8001)
     ap.add_argument("--fake", action="store_true", help="in-memory hardware: nothing on the brick is touched")
+    ap.add_argument("--sim-mujoco", metavar="ROBOT_XML", help="workstation only: the hardware is a MuJoCo model (ev3_sim_mujoco.py, needs nxt-web's venv), e.g. robots/ev3-base/robot.xml")
+    ap.add_argument("--world", metavar="SCENE_JSON", help="with --sim-mujoco: the scene's boxes and bounds (default: a bare floor)")
+    ap.add_argument("--start", nargs=3, type=float, metavar=("X", "Y", "YAW_DEG"), default=(0.0, 0.0, 0.0), help="with --sim-mujoco: the start pose, metres and degrees")
     ap.add_argument("--left", default="outB", help="the motor port of the left track")
     ap.add_argument("--right", default="outC", help="the motor port of the right track")
     ap.add_argument("--takeover", action="append", default=[], metavar="NAME", help="a client name that may take the lease over (repeatable)")
     args = ap.parse_args(argv)
-    hardware = FakeHardware() if args.fake else Ev3devHardware(args.left, args.right)
+    if args.sim_mujoco:
+        if args.fake:
+            ap.error("--fake and --sim-mujoco are two different hardwares: pick one")
+        import ev3_sim_mujoco       # only here: it needs nxt-web's venv, which the brick does not have
+        hardware = ev3_sim_mujoco.MujocoHardware(args.sim_mujoco, args.world, (args.start[0], args.start[1], math.radians(args.start[2])))
+    else:
+        hardware = FakeHardware() if args.fake else Ev3devHardware(args.left, args.right)
     gate = Gate(hardware, args.takeover)
     server = Server(args.host, args.port, gate)
     stop = threading.Event()
@@ -527,7 +542,7 @@ def main(argv=None):
     except Exception as exc:        # noqa
         sys.stderr.write("could not brake at start: {}: {}\n".format(type(exc).__name__, exc))
     threading.Thread(target=watchdog, args=(gate, stop), name="watchdog", daemon=True).start()
-    sys.stdout.write("{} listening on {}:{}{}\n".format(NAME, args.host, server.server_address[1], " (fake hardware)" if args.fake else ""))
+    sys.stdout.write("{} listening on {}:{}{}\n".format(NAME, args.host, server.server_address[1], " (fake hardware)" if args.fake else " (MuJoCo simulation)" if args.sim_mujoco else ""))
     sys.stdout.flush()
     try:
         server.serve_forever()

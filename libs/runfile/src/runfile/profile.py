@@ -221,7 +221,7 @@ SENSOR_KINDS = {
     # messages (Range, LaserScan, Imu, Odometry, Image; docs/wip/SENSORS-VS-ROS.md): angles in degrees where ROS has radians, `noise`
     # a standard deviation in the message's units (ROS's covariance is its square), `frame` the message's frame_id, `mount` the
     # sensor's frame in the body's base_link (REP-103: x forward, y left, z up, roll/pitch/yaw about fixed axes).
-    "range": {**SENSOR_COMMON, "range_min_m": "pos"}, "colour": SENSOR_COMMON, "imu": {**SENSOR_COMMON, "orientation": "bool"},
+    "range": {**SENSOR_COMMON, "range_min_m": "pos"}, "colour": SENSOR_COMMON, "gyro": SENSOR_COMMON, "imu": {**SENSOR_COMMON, "orientation": "bool"},
     "odometry": {**SENSOR_COMMON, "child_frame": "str"},
     "scan2d": {**SENSOR_COMMON, "samples": "int", "range_min_m": "pos", "angle_min_deg": "num", "angle_max_deg": "num",
                "angle_increment_deg": "pos"},

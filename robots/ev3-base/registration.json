@@ -1,0 +1,6 @@
+{
+  "registration": 1,
+  "name": "ev3-base",
+  "profile": "profile.json",
+  "placements": ["workstation"]
+}

@@ -10,7 +10,7 @@ tooling while we are building MVP v2." Design: [RFC-0037](../rfc/RFC-0037-lego-i
 | Robot | Built from | Runs behind | State |
 | --- | --- | --- | --- |
 | NXT Shooterbot (tracked) | NXT 2.0 set, owned and modelled | nxt-web | in MuJoCo (1997f0e), in Mission Control, a run recorded |
-| EV3 two-wheel base | Rebrickable MOC-155950 (jbeisser) on 31313; ultrasonic forward, gyro on the back instead of the line follower (operator, 2026-12-08) | the EV3 gate | model being placed |
+| EV3 two-wheel base | Rebrickable MOC-155950 (jbeisser) on 31313; ultrasonic forward, gyro on the back instead of the line follower (operator, 2026-12-08) | the EV3 gate | in MuJoCo, behind the EV3 gate, in Mission Control, a run recorded |
 | NXT arm | a 3-motor arm (turntable, lift, claw); candidate: [nxtprograms.com Robot Arm](https://nxtprograms.com/robot_arm/index.html), parts against 9797 + 9648 not checked | nxt-web, the second NXT brick | not started |
 
 All physical numbers are assumptions until the operator weighs and measures the built robots
@@ -66,6 +66,56 @@ opened in the Observatory.
 2. **EV3 base:** the model (LDraw, URDF, MJCF, tests); then a simulated hardware for the EV3 gate
    on MuJoCo (the workstation only; the brick's file stays Python 3.5 stdlib), a host kind, a robot
    file, a run.
+
+   **Built (2026-12-08):** the model (LDraw placement, URDF, MJCF, `test_mj_ev3_base.py`) was
+   already in; the rest of this step:
+
+   - The sim hardware is `apps/ev3-gate/ev3_sim_mujoco.py`, not `ev3_gate.py`: the brick's file
+     stays Python 3.5 standard library, and `--sim-mujoco <robot.xml>` (with `--world`, `--start`)
+     imports the module lazily. It needs `nxt_lab` and MuJoCo, which only nxt-web's venv has
+     (the `mujoco` extra), so the gate runs under that interpreter; no new dependency. It is
+     FakeHardware's interface (`set_duty`, `brake`, `read`) over `MjWorld`, on a real-time clock
+     that advances the world lazily at each call. The gate's own deadman and 15 cm stop act on
+     what it reads. `robot.state` says `simulated: true, fake: false`; `sim.truth` and
+     `sim.geometry` are read-only methods with no lease.
+   - Sensors: positions are the wheel joints' degrees; the gyro is the chassis yaw accumulated
+     without wrapping, CLOCKWISE POSITIVE as ev3dev's is believed to be (not verified on a brick),
+     so a left turn reads negative, no drift or noise; the range is the ultrasonic site's ray fan
+     (255 is none); the battery is a fixed 7400 mV, marked simulated.
+   - Measured on the model: 0.497 m/s at power 100 (the wheel's 17.8 rad/s on 28 mm), 8.2 rad/s
+     turning at plus and minus 100 (the ideal 2v/track is 10.1), 4.2 rad/s at plus and minus 50,
+     which is the robot file's `full_turn_rps` (the adapter turns the wheels 50 apart for it);
+     effective track width 0.114 m against the wheels' 0.098 m apart; the model rocks 1.2 mm onto
+     its caster after a reset.
+   - A finding about the model: braked hard from 0.25 m/s (wheels held at zero speed at the
+     0.4 N.m stall torque) it pitches 20 degrees onto its nose and stays there; the ultrasonic
+     then reads the floor 7 cm ahead and the gate's forward stop refuses forward moves. The sim
+     hardware therefore slews a falling power at 250 per second (assumed; from full power a stop
+     takes 9.5 cm, level). With it the wall stop from 0.45 m/s leaves the sensor 6.5 cm from the
+     wall, the robot not touching. The real brake is unmeasured.
+   - The host kind `ev3-mujoco-sim` (`libs/simhost/src/simhost/ev3.py`, `host.py`'s `Ev3Host`):
+     reset restarts the gate under nxt-web's interpreter at the start pose; truth is `sim.truth`
+     on the gate's port; the engine is `mujoco`; parse refuses a project whose venv has no
+     MuJoCo. A profile and registration for the robot, `robots/ev3-base/profile.json` and
+     `registration.json`, give it the sim variant (so Mission Control does not call it a real
+     robot); `gyro` is now a sensor kind in the profile schema. The robot file is
+     `apps/mission-control/robots.ev3-mujoco/ev3-mj-1.json`, "EV3 base (MuJoCo)".
+   - Tests: `apps/ev3-gate/tests/test_sim_mujoco.py` (in `make test-ev3`; skips without meshes or
+     MuJoCo), 23 mutants in `make test-ev3-mutants` all killed (gyro sign, gyro wrapping, the
+     range stop in the move and in the watchdog, the deadman, an instant brake, reset),
+     `tests/sim_ev3.py` / `make sim-ev3` through Mission Control (21 checks; not in CI, as
+     `sim-nxt` is not). It has no replay scenario: nothing records the EV3 yet.
+   - Who records the EV3's runs: nothing. nxt-web's recorder is the NXT's sampler, Mission
+     Control's EV3 adapter reports `recording: None`, and the gate serves no `robot.record.*`.
+     `record_ev3_run.py` here is the stand-in: a sampler reading the gate's `robot.state` and
+     `sim.truth` every 100 ms and writing them with `runfile.adapters.nxt`'s run pieces under
+     `ev3/<scene>/<run>`. A real recorder (in the gate or in Mission Control) is not built.
+   - The recorded drive (scratch installation and data folder under `/tmp/lego-v1`): forward to
+     the wall stop, 1.57 s turn left at 1 rad/s asked, forward again. Run
+     `ev3/apartment/run-20261208-114820`, `ended`, 84 ticks over 8.3 s, truth on every tick,
+     engine `mujoco`; [screenshot](lego-v1/ev3-mujoco-run.png). The turn made 1.43 rad (81.7
+     degrees) against the 90 asked, and the gyro read -81.7; the last leg ended on the gate's
+     obstacle stop at 13 cm and the robot yawed 16 degrees while stopping (not diagnosed).
 3. **NXT arm:** choose and check the build against the sets; the model (a fixed base, three hinge
    joints, the claw); nxt-web drives single motors for it; a robot file whose profile is an arm
    (no pose, no goals; joint angles from the tachos), a run that moves each joint.

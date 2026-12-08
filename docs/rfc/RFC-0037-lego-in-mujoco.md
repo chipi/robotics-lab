@@ -189,3 +189,12 @@ ADR-0031); publishing it on its own is a later choice for the operator.
   world's 0.4 m: the apartment drive's belief sat 0.40 m (95th percentile, 54 degrees) from the
   truth; after, 0.024 m and 3.6 degrees. `test_mj_odometry.py`: 1 m straight within 1 cm, 90 degree
   turns within 2 degrees (7 at full power), a square within 1 cm.
+- 2026-12-08: the EV3 base runs in Mission Control on MuJoCo (LEGO-V1 step 2): `ev3_gate.py
+  --sim-mujoco` puts `MjWorld` behind the gate's own deadman and 15 cm stop
+  (`apps/ev3-gate/ev3_sim_mujoco.py`), host kind `ev3-mujoco-sim`, robot file
+  `robots.ev3-mujoco/ev3-mj-1.json`. Measured on the model: 0.497 m/s at power 100 and 8.2 rad/s at
+  plus and minus 100 (4.2 at plus and minus 50, which is what the adapter's `full_turn_rps` is). The
+  model's stop is hard: wheels held at zero speed at the 0.4 N.m stall torque pitch it 20 degrees
+  onto its nose from 0.25 m/s, where the ultrasonic then reads the floor 7 cm ahead and the gate's
+  forward stop holds it there. The sim hardware slews a falling power at 250 per second (an
+  assumption; level, 9.5 cm to stop from full power) until the brick's brake is measured.

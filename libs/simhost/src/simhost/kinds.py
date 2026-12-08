@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from simhost import host as H
-from simhost import contactsource, duckworld, nxt, simulator
+from simhost import contactsource, duckworld, ev3, nxt, simulator
 from simhost.truth import Body
 
 
@@ -49,6 +49,8 @@ KINDS = {
                               lambda host: None, lambda host, name: None, ("range",), nxt.ENGINES["nxt-kinematic-sim"]),
 }
 KINDS["nxt-mujoco-sim"] = dataclasses.replace(KINDS["nxt-kinematic-sim"], engine=nxt.ENGINES["nxt-mujoco-sim"])      # the same contract; only the engine differs
+KINDS["ev3-mujoco-sim"] = Kind(ev3.parse, ev3.world, ev3.reset, ev3.down, lambda host: True, ev3.address, ev3.Truth, ev3.contacts, lambda host: None,
+                               lambda host, name: None, ("range", "gyro"), ev3.ENGINE)
 
 
 def world(host, scene, out=None):

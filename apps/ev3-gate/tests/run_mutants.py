@@ -11,6 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCE = (HERE.parent / "ev3_gate.py").read_text()
+SIM = (HERE.parent / "ev3_sim_mujoco.py").read_text()      # the MuJoCo hardware, mutated by the tests that need MuJoCo (a 6th item "sim")
 
 # (name, the text in the program, what replaces it, the test that must fail, a fragment of the check that must be the one that fails)
 MUTANTS = [
@@ -35,6 +36,19 @@ MUTANTS = [
     ("an f-string creeps in", 'NAME = "ev3-gate"', 'NAME = "ev3-gate"\n_x = 1\n_y = f"{_x}"', "test_py35_syntax.py", "has nothing newer than Python 3.5"),
     ("a walrus creeps in", 'NAME = "ev3-gate"', 'NAME = "ev3-gate"\nif (_n := 1):\n    pass', "test_py35_syntax.py", "has nothing newer than Python 3.5"),
 ]
+MUTANTS += [        # the same rules on the MuJoCo path, and the simulator's own: the gyro's sign and accumulation, the positions, the reset
+    ("range stop removed from the move, on MuJoCo", "if left + right > 0 and self._too_close():", "if False:", "test_sim_mujoco.py", "a forward move close to the wall is refused"),
+    ("range stop removed from the watchdog, on MuJoCo", "elif self._forward() and self._too_close():", "elif False:", "test_sim_mujoco.py", "the watchdog stops a robot"),
+    ("deadman removed, on MuJoCo", "if (self.duty[0] or self.duty[1]) and now - self.last_move > DEADMAN_S:", "if False:", "test_sim_mujoco.py", "the deadman fires"),
+    ("gyro sign flipped: counter-clockwise reads positive", '"angle": -math.degrees(self._turned)', '"angle": math.degrees(self._turned)', "test_sim_mujoco.py",
+     "a counter-clockwise turn reads NEGATIVE", "sim"),
+    ("gyro angle wraps at a full turn", '"angle": -math.degrees(self._turned)', '"angle": -math.degrees(math.remainder(self._turned, math.tau))', "test_sim_mujoco.py",
+     "accumulated past 180", "sim"),
+    ("a position counts backwards", 'int(round(self.world.tacho_deg("left")))', '-int(round(self.world.tacho_deg("left")))', "test_sim_mujoco.py",
+     "its positions are in degrees", "sim"),
+    ("the brake is instant: the robot tips onto its nose", "BRAKE_SLEW_PER_S = 250.0", "BRAKE_SLEW_PER_S = 1e9", "test_sim_mujoco.py", "a brake from full power stops it level", "sim"),
+    ("reset leaves the gyro running", "self._turned = 0.0", "self._turned = getattr(self, '_turned', 0.0)", "test_sim_mujoco.py", "reset puts it back", "sim"),
+]
 
 
 def run(test: str, pythonpath: str) -> tuple:
@@ -47,6 +61,7 @@ def run(test: str, pythonpath: str) -> tuple:
 survivors = []
 with tempfile.TemporaryDirectory(prefix="ev3-mutants-") as tmp:
     (Path(tmp) / "ev3_gate.py").write_text(SOURCE)
+    (Path(tmp) / "ev3_sim_mujoco.py").write_text(SIM)
     loaded = subprocess.run([sys.executable, "-c", "import ev3test; print(ev3test.PROGRAM)"], env=dict(os.environ, PYTHONPATH=tmp), cwd=str(HERE),
                             stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
     assert loaded == str(Path(tmp) / "ev3_gate.py"), "the tests would not load the copy: " + loaded
@@ -54,12 +69,14 @@ with tempfile.TemporaryDirectory(prefix="ev3-mutants-") as tmp:
     print(("PASS" if code == 0 else "FAIL") + " the unmutated copy passes test_gate.py (the harness loads the copy)", failed if failed else "")
     if code:
         sys.exit(1)
-    for name, old, new, test, expect in MUTANTS:
-        if SOURCE.count(old) != 1:
-            print(f"BROKEN {name}: the text it mutates is in the program {SOURCE.count(old)} times, not once")
+    for name, old, new, test, expect, *which in MUTANTS:
+        text, target = (SIM, "ev3_sim_mujoco.py") if which else (SOURCE, "ev3_gate.py")
+        if text.count(old) != 1:
+            print(f"BROKEN {name}: the text it mutates is in the program {text.count(old)} times, not once")
             sys.exit(1)
-        (Path(tmp) / "ev3_gate.py").write_text(SOURCE.replace(old, new))
+        (Path(tmp) / target).write_text(text.replace(old, new))
         code, failed = run(test, tmp)
+        (Path(tmp) / target).write_text(text)
         hit = [f for f in failed if expect in f]
         if code != 0 and hit:
             print(f"KILLED   {name}: {test} fails '{hit[0]}'" + (f" (and {len(failed) - 1} more)" if len(failed) > 1 else ""))

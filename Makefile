@@ -228,8 +228,8 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	@echo "test-unit PASS"
 
 .PHONY: test-ev3
-test-ev3: nxt-sync ## The EV3's gate program (apps/ev3-gate) against its fake hardware: the lease, the 0.6 s deadman, the 15 cm stop, the Python 3.5 syntax, the constants against robotgate and runfile (no brick, loopback only; uses nxt-web's venv for robotgate and runfile)
-	@for t in test_py35_syntax test_constants test_gate; do log=$$(mktemp); \
+test-ev3: nxt-sync ## The EV3's gate program (apps/ev3-gate) against its fake hardware, and on MuJoCo hardware where the meshes are built (test_sim_mujoco.py): the lease, the 0.6 s deadman, the 15 cm stop, the Python 3.5 syntax, the constants against robotgate and runfile (no brick, loopback only; uses nxt-web's venv for robotgate and runfile)
+	@for t in test_py35_syntax test_constants test_gate test_sim_mujoco; do log=$$(mktemp); \
 	  if $(NXT_PY) $(EV3_DIR)/tests/$$t.py >$$log 2>&1; then echo "PASS $(EV3_DIR)/tests/$$t.py"; \
 	  else echo "FAIL $(EV3_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; echo "test-ev3 FAIL"; exit 1; fi; rm -f $$log; done
 	@echo "test-ev3 PASS"
@@ -372,6 +372,10 @@ sim-nxt: control-sync nxt-sync observatory-sync ## NOT in CI: Mission Control on
 .PHONY: sim-nxt-mujoco
 sim-nxt-mujoco: control-sync nxt-sync observatory-sync ## NOT in CI: sim-nxt on MuJoCo (RFC-0037 step 4): the host kind nxt-mujoco-sim starts nxt-web --sim --engine mujoco and robots.nxt-mujoco/nxt-mj-1.json is the robot; the same scenarios, and the run records its engine (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py --kind nxt-mujoco-sim $(ARGS)
+
+.PHONY: sim-ev3
+sim-ev3: control-sync nxt-sync ## NOT in CI: Mission Control on the EV3 base in MuJoCo (LEGO-V1 step 2): simhost starts the EV3 gate with --sim-mujoco (host kind ev3-mujoco-sim), robots.ev3-mujoco/ev3-mj-1.json is the robot; a client drives it by hand through the API, hits a wall, the deadman, a reset to the start pose (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
+	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_ev3.py $(ARGS)
 
 .PHONY: control-run
 control-run: control-sync ## Mission Control on 127.0.0.1:$(CONTROL_PORT) in the foreground with the fake robot (apps/mission-control/robots.example), state in $(CONTROL_STATE)

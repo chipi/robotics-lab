@@ -321,8 +321,8 @@ check("takeover_names is read as a path, kept through its json, and absent means
 check("an nxt host has no Pollen fields: a duck field is an AttributeError at once",
       not any(hasattr(nh, a) for a in ("microduck", "sockets", "cargo_bin", "scenarios", "scene_dir")))
 check("the duck's host is the same class and fields as before", isinstance(h, simhost.Host) and h.kind == "pollen-duck-sim")
-check("the table has the three kinds, each with the sensor kinds it simulates",
-      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim", "nxt-mujoco-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
+check("the table has the four kinds, each with the sensor kinds it simulates",
+      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
       and "tof8x8" in simhost.KINDS["pollen-duck-sim"].simulates)
 
 # what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
@@ -733,6 +733,92 @@ shown = io.StringIO()
 with contextlib.redirect_stdout(shown):
     code = cli.main(["--host", str(write(NXT, "nxt.json")), "show"])
 check("simhost show prints an nxt host", code == 0 and '"nxt_web"' in shown.getvalue(), shown.getvalue()[:200])
+
+# ---- the host kind ev3-mujoco-sim (LEGO-V1 step 2): the EV3's gate with --sim-mujoco, a restart, a truth over the gate's port ---------------
+from simhost import ev3  # noqa: E402
+
+eproj = tmp / "ev3-apps" / "apps" / "nxt-web"          # <repo>/apps/nxt-web: the gate program and the model are found beside it
+(eproj / ".venv" / "bin").mkdir(parents=True)
+(tmp / "ev3-apps" / "apps" / "ev3-gate").mkdir()
+program = tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_gate.py"
+program.write_text("""import json, math, socketserver, sys, time
+a = sys.argv
+host, port = a[a.index("--host") + 1], int(a[a.index("--port") + 1])
+start = [float(v) for v in a[a.index("--start") + 1:a.index("--start") + 4]]
+mode = open("%s/mode").read().strip()
+if mode == "die":
+    sys.exit(3)
+pose = [start[0], start[1], math.radians(start[2]) + (0.5 if mode == "drift" else 0.0)]
+class H(socketserver.StreamRequestHandler):
+    def handle(self):
+        for line in self.rfile:
+            req = json.loads(line)
+            res = {"wall_ns": time.time_ns(), "pose": pose} if req["method"] == "sim.truth" else {"ok": True}
+            self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": res}) + "\\n").encode())
+print(" ".join(a[1:]), flush=True)
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+socketserver.ThreadingTCPServer((host, port), H).serve_forever()
+""" % tmp)
+epy = eproj / ".venv" / "bin" / "python"             # the gate runs under nxt-web's interpreter; `-c` is the import check (fails at first), anything else runs the stand-in
+epy.write_text(f"#!/bin/sh\n[ \"$1\" = -c ] && exit 1\nexec {sys.executable} \"$@\"\n")
+epy.chmod(epy.stat().st_mode | stat.S_IXUSR)
+probe = socket.socket()
+probe.bind(("127.0.0.1", 0))
+efree = probe.getsockname()[1]
+probe.close()
+EV3 = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-mj-1", "state": str(tmp / "ev3-state"),
+       "ev3_gate": {"gate": f"127.0.0.1:{efree}", "project": str(eproj)}, "scene": str(tmp / "scene.json"), "start": [0.5, -1.0, 1.5]}
+msg = refused(EV3)
+check("an ev3 host is refused when nxt-web's venv cannot import MuJoCo, naming the sync that installs it", "MuJoCo" in msg and "uv sync --extra mujoco" in msg and str(eproj) in msg, msg)
+epy.write_text(f"#!/bin/sh\n[ \"$1\" = -c ] && exit 0\nexec {sys.executable} \"$@\"\n")
+eh = simhost.parse(EV3, tmp / "ev3.json")
+check("with MuJoCo importable it loads as an Ev3Host, the gate program and the model found beside the checkout, and reads back from its json",
+      isinstance(eh, simhost.Ev3Host) and eh.kind == "ev3-mujoco-sim" and eh.program == tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_gate.py"
+      and eh.model == tmp / "ev3-apps" / "robots" / "ev3-base" / "robot.xml" and simhost.parse(eh.as_json(), eh.source) == eh, eh)
+check("it has no Pollen fields and no HTTP url: a duck field is an AttributeError at once", not any(hasattr(eh, a) for a in ("microduck", "sockets", "url", "scenarios")))
+k = simhost.KINDS["ev3-mujoco-sim"]
+check("its kind has a truth at the gate's address, names the mujoco engine, and simulates the range and the gyro",
+      simhost.has_truth(eh) and simhost.truth_address(eh) == ("127.0.0.1", efree) and k.engine == "mujoco" and k.simulates == ("range", "gyro"), simhost.truth_address(eh))
+for what, d, fragment in (("a gate that is a URL", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "http://127.0.0.1:8101"}}, "ev3_gate.gate"),
+                          ("a gate with no port", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "127.0.0.1"}}, "ev3_gate.gate"),
+                          ("ev3_gate without its project", {**EV3, "ev3_gate": {"gate": "127.0.0.1:8101"}}, "ev3_gate"),
+                          ("a key of the NXT's", {**EV3, "nxt_web": {}}, "unknown keys"),
+                          ("a start of two numbers", {**EV3, "start": [0, 0]}, "start"),
+                          ("no scene", {k_: v for k_, v in EV3.items() if k_ != "scene"}, "scene")):
+    msg = refused(d)
+    check(f"the parse refuses {what}, naming it", fragment in msg and str(tmp / "mj.json") in msg, msg)
+cmd = ev3._command(eh, None)
+check("the command line is the gate program under nxt-web's interpreter with --sim-mujoco, the model, the scene, the gate's host and port, and the start (yaw in degrees)",
+      cmd[:3] == [str(epy), str(eh.program), "--sim-mujoco"] and cmd[3] == str(eh.model) and cmd[cmd.index("--world") + 1] == str(tmp / "scene.json")
+      and cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == str(efree)
+      and cmd[cmd.index("--start") + 1:] == ["0.5", "-1.0", str(math.degrees(1.5))], cmd)
+ev3.SETTLE_S = 5.0
+(tmp / "mode").write_text("ok")
+simhost.reset(eh)
+elog = (eh.state / "ev3-gate.log").read_text()
+first = int((eh.state / "ev3-gate.pid").read_text())
+check("reset starts the gate with the host's start and returns when its truth reads it; a truth reader of the kind reads the same",
+      "--sim-mujoco" in elog and ev3._at_start(eh) and (eh.state / "ev3-gate.pid").exists()
+      and abs(simhost.truth_reader(eh).read()[0][0] - 0.5) < 1e-9, elog)
+simhost.reset(eh, str(tmp / "other.json"))
+check("a second reset stops the first process, starts another, and takes the scene given instead of the host's",
+      not ev3.command_of(first) and int((eh.state / "ev3-gate.pid").read_text()) != first and f"--world {tmp / 'other.json'}" in (eh.state / "ev3-gate.log").read_text())
+simhost.down(eh)
+check("down stops it and removes the pid file", not (eh.state / "ev3-gate.pid").exists() and not ev3._answers(eh))
+(tmp / "mode").write_text("drift")
+try:
+    simhost.reset(eh)
+    msg = ""
+except RuntimeError as e:
+    msg = str(e)
+check("a start pose the truth does not read is not settled: the reset raises after its timeout", "did not settle" in msg, msg)
+(tmp / "mode").write_text("die")
+try:
+    simhost.reset(eh)
+    msg = ""
+except RuntimeError as e:
+    msg = str(e)
+check("a gate that exits on start is an error carrying its log", "exited (3)" in msg, msg)
 
 print()
 print("FAIL: " + ", ".join(failures) if failures else "all passed")
