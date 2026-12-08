@@ -103,6 +103,19 @@ stubs; sites and areas exist in Mission Control. Not built: `navcore.plugins` (R
 map source (6e), the navigator reading only the blocks a robot has (6d), a site's maps and the
 library view (RFC-0040).
 
+**The duck's shape still in the core (the advisor's review, 2026-12-08, m4 and B1).** Decision 1
+says no duck-specific code in the core; `libs/navcore` does not meet it yet. Left in it:
+`RobotKit.tof_cal` (`interfaces.py:282`) and the calibration row's `tof` key; reads of
+`sensors.tof8x8` (`navigator.py:233`, `:282-312`); mapd in the core's events and its unconditional
+`map` socket (`navigator.py:216-217`); the duck's profile blocks (`localisation.fix`,
+`error_budget`, `looking.*`) read by the core, which the NXT's and EV3's profiles do not carry.
+Step 6d removes it (RFC-0038 section 10, D14 and D21); until it is built, decision 1 is a target.
+
+**Notes, 2026-12-08.** [RFC-0040](../rfc/RFC-0040-locations-and-prior-maps.md), the design that
+decision 5 left to a separate RFC, is accepted (the operator, the same day); nothing in it is
+built. The advisor's second review is in ([the review](../wip/ADVISOR-REVIEW-2026-12-08.md);
+RFC-0038 section 10, D14 to D21): it changes the step order, not this ADR's decisions.
+
 ## Inventory
 
 RFC-0038-8, -9, -10, -11, -12 (amending -2 and -5); RFC-0016-5 ([the inventory](INVENTORY.md)).

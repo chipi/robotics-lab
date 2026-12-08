@@ -63,6 +63,15 @@ runs and five more NXT runs were recorded into the data folder (7 NXT, 3 EV3). T
 named a case too (the operator: "Add burger as case also"), designed for now and counted once a
 run is recorded.
 
+**Corrected 2026-12-08 (the advisor's review M2; the operator's answer, RFC-0038 D20):** "Met later
+that day" is true of decision 2.2 (recorded runs) and wrong of 2.1 (cases that differ on the
+axis). The count was of runs, not of axes. On sensing, localisation and locomotion the NXT and the
+EV3 share one plugin set (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`): there are two cases on
+those axes, the duck and the LEGO set, and 2.1 is not met. The Burger is the third, written now
+and counted when its first run is recorded. The split goes on by the operator's decision ("let's
+now separate nav from duck as a way to establish better seams in v1"), not because the gate is
+met.
+
 ## Consequences
 
 ### Positive
