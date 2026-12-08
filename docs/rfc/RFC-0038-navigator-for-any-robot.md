@@ -3,7 +3,9 @@
 **Status:** Accepted, revision 2, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
-a way to establish better seams in v1". Nothing is built yet.
+a way to establish better seams in v1". Nothing is built yet. **Revision 3, 2026-12-08:** the
+operator's principle that a LEGO robot is just a type of robot amends D2 and D5 (section 9: D8 to
+D11; steps 6d, 6e, 7a).
 **Date:** 2026-12-08
 **Builds on:** [RFC-0025](RFC-0025-mvp1-to-mvp2.md) section 3.7 and step 3 (this is the RFC that
 step names: "a new RFC, a navigator for any robot"), [RFC-0020](RFC-0020-robot-profiles-and-plugins.md)
@@ -137,7 +139,10 @@ goal makes one run.
 | 5 | Move the duck's spots out of `run.py` into its plugins, one slice per change: reflex and cliff; head and drops; pivot and rest; constants | behaviour risk | per slice, characterisation tests written before the move: today's inputs to that code, today's outputs pinned |
 | 5m | Milestone | proof | the duck's challenge batch against the baseline |
 | 6 | Split `Navigator`, `Explorer`, the server, guardrails, anomaly and recovery into the core and the duck's remainder | relocation and refactor | characterisation tests; `test_contract` |
+| 6d | The navigator reads only what a robot has (D10): `configure` takes each block the profile has, and a capability without its input is inert, not an error | refactor | the core configured on a LEGO profile; the duck's numbers pinned unchanged |
+| 6e | The map is the core's (D9): a map source Protocol (a prior map, a site's map, a live map from a SLAM-capable localisation such as mapd); localisation only places the robot on it | refactor and new code | the duck's planning unchanged (a batch); a prior map planned on before the robot moves |
 | 6m | Milestone | proof | the duck's challenge batch against the baseline |
+| 7a | The capability plugins move into the core (D8): `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none` and `rules@1` to `navcore.plugins`; `robots/lego` goes | relocation | the plugin-set tests for the duck, the NXT and the EV3 |
 | 7 | The registry resolves plugins through each robot's package, with today's `plugins` block; the navigator takes its sockets and plugin set from the profile and registration | loader | `test_plugins`, `test_registration_file`, `test_profile` |
 | 8 | Remove the shims and stale references | relocation | boundaries; a grep for old import paths |
 | 9 | The NXT's plugins (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) and its connector (3.4); the run writer decided | new code | the set passes step 1's contract test on stubs |
@@ -320,3 +325,37 @@ answers with a bounded grid (`EmptyMap`, `grid.py:143`); the connector's state i
 minimum, staleness beats per declared stream (`run.py:425`), and the gate's 15 cm stop is surfaced;
 one `diffdrive@1` with settings; `hello`'s layers left to RFC-0025 step 2; one writer per LEGO
 goal run; the NXT first, the EV3 when its run exists; section 2's line numbers corrected.
+
+## 9. Revision 3: a robot is a type of robot (the operator, 2026-12-08)
+
+The operator: "I don't need LEGO robot specific things. I need LEGO robot is just a type of a
+robot. Navigation should work the same for any kind of robot, and all the capabilities should be
+the same for everyone, just based on what kind of sensors robot have. Localization should be
+different, but the way how we load the map, do the planning and other stuff should be the same for
+all of them." And on planning ahead: a robot in a new apartment plans on a map it is given, before
+it has been there; not everything is SLAM. Decided the same day, with the plan of step 6 part b
+(`docs/wip/RFC38-STEP6B-PLAN.md` in its worktree):
+
+- **D8. Plugins by capability, not by robot.** A plugin is named for what it does (`diffdrive@1`
+  for any differential drive, `range1d@1` for any single-beam range sensor, `dead_reckoning@1` for
+  any odometry), and the robot-neutral ones live in the core, `navcore.plugins` (the operator's
+  choice over a separate library). A robot's folder holds its profile, its registration and only
+  the plugins that exist for that one robot (the duck's gait, head, mapd binding, learned
+  controller). Amends D5's placement and step 9's `robots/lego` (step 7a).
+- **D9. The map is the core's; localisation places the robot on it.** The core gets its grid from
+  a map source and plans, keeps out and guards on it the same way for every robot. Sources (the
+  operator chose all three): a prior map from a file (a floor plan, the iPhone's LiDAR scan, an
+  exported occupancy grid), a site's saved map (Mission Control already keeps a site's semantic
+  map, RFC-0016), and, for simulator runs, the scene as a deliberate known-map mode, separate from
+  the exploring runs, which never see the scene. A SLAM-capable localisation (mapd; SLAM Toolbox
+  for the Burger) is a live map source as well. Amends D2: `dead_reckoning@1` stops building its
+  own grid (step 6e).
+- **D10. Capabilities follow sensors.** One code path for every robot: a capability is present
+  when a sensor feeds it and inert when none does (the cliff guard with a range plugin that reports
+  no drops never fires). The navigator reads only the profile blocks a robot has (step 6d).
+- **D11. A library of locations** (the operator: "a library of locations supporting various formats
+  and ad hoc locations, and then we choose existing, repeaters or new ones"). A run is in a location
+  chosen from the library (one seen before, one revisited, or a new one to explore); a location
+  holds its maps in whatever format they came in, converted to the core's grid by the map source.
+  It grows from RFC-0016's sites and areas; its own design (formats, import, how a location is
+  chosen and kept) is a separate RFC, not this one's steps.

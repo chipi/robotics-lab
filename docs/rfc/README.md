@@ -105,7 +105,8 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   compared](RFC-0037-lego-in-mujoco.md) (Accepted, 2026-12-08)
 - [RFC-0038 — A navigator for any robot: the duck's navigator split into a core and
   plugins](RFC-0038-navigator-for-any-robot.md) (Accepted, 2026-12-08: D1 to D7 as
-  recommended; RFC-0025 step 3; nothing built)
+  recommended, revision 3 D8 to D11: a robot is a type of robot, the map is the core's, a library
+  of locations; RFC-0025 step 3; steps 0 to 5, 6 part a and 9 built)
 - [RFC-0039 — Sensor kits for the LEGO robots: one body, many sensor sets, the same in sim and on
   the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038 step 10)
 
