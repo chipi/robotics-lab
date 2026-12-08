@@ -1,15 +1,20 @@
 """A leg ends when the duck has stopped, not when it is told to (Navigator.come_to_rest; operator, 2026-12-03). No simulator: a stand-in
 odometry that slides on after the zero command, on a stand-in clock. Run: cd robots/duck && uv run python tests/test_rest.py"""
 
+import math
 import sys
 
 from duck_lab.nav import run as _run
 from duck_lab.nav.follow import Twist
-from duck_lab.nav.run import REST_MAX_S, Navigator
+from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
+from navcore import rest
 
 failures = []
+_r = load(None).locomotion.rest
+REST_MAX_S = _r.max_s
+rest_limits = rest.Limits(_r.window_s, _r.still_m, math.radians(_r.still_deg), _r.max_s)
 
 
 def check(name, cond, detail=""):
@@ -50,6 +55,7 @@ def nav_with(state, lease_lost_after=None):
     nav.state, nav.commands, nav.rows = state, [], []
     nav.record = lambda **e: nav.rows.append(e)
     nav.locomotion = DuckWalk(load(None))      # the rest is the locomotion plugin's now (RFC-0038 step 5c)
+    nav.rest_limits = rest_limits
 
     def move(tw):
         if lease_lost_after is not None and len(nav.commands) >= lease_lost_after:

@@ -72,11 +72,8 @@ SWEEP_HORIZON_S = 0.5
 STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer gap is a stop, not walking
 # A leg ends when the duck has stopped, not when it is told to (operator, 2026-12-03): after the last zero command the walk took
 # 0.4 to 0.7 s and 7 to 30 mm to stop by the simulator's truth, and the duck's own odometry stopped within 0.1 s of it (57 stops in
-# 20 ab-regress-6 runs, scratch odom_stop.py). Still: odometry moved under REST_STILL_M and REST_STILL_RAD over REST_WINDOW_S.
-REST_WINDOW_S = 0.2     # the rest numbers are the duck's; the navigator hands them to the locomotion plugin (navcore.rest.Limits)
-REST_STILL_M = 0.002
-REST_STILL_RAD = math.radians(1.0)
-REST_MAX_S = 2.0         # a duck still swaying after this ends the leg all the same, with still: false
+# 20 ab-regress-6 runs, scratch odom_stop.py). Still: odometry moved under the profile's locomotion.rest still_m and still_deg over window_s, at most max_s;
+# the numbers are the duck's, read by configure and handed to the locomotion plugin (navcore.rest.Limits).
 
 
 def goal_ring(fp, clearance_m=None) -> float:
@@ -160,7 +157,7 @@ FOLLOW_SPACING_M = 0.10
 # ... once seen in this many consecutive depth frames (15 Hz): a single frame read against a state a
 # few tens of ms apart, mid-turn, put a "drop" on flat corridor floor (run 7, goal 15). A staircase
 # does not vanish between frames; 3 frames is 0.2 s, ~6 cm of walking against the 45 cm stop distance.
-DROP_FRAMES = 3
+# (profile sensors.tof8x8.drop_frames 3)
 # (profile localisation.fix: jump_m 0.3, a mapd fix that would move the belief more than this is held (frames.Localizer); the 33
 # recorded exploring runs hold one such jump (explore-b10a-r1: 0.9 m in one tick, belief error 0.2 -> 0.7 m); record_m 0.1, every
 # fix that moves the belief more than this is recorded with its raw pose and paired odometry; loop_credit_s 3.0, a large fix this
@@ -173,7 +170,7 @@ SNAPSHOT_S, SNAPSHOT_MOVED_M = 2.0, 0.05    # the objects re-recorded every 2 s 
 # The obstacle layer: what the depth sensor sees this close, every tick, joins the memory, and a new
 # point near the remaining path replans at once. mapd maps only at stops, so a face first seen while
 # walking (the cabinet's side, passed while turning into the office: run 6's touches) was not on the map.
-LAYER_M = 0.6
+# (profile sensors.tof8x8.layer_m 0.6; LAYER_SPACING_M is the memory's own grid)
 LAYER_SPACING_M = 0.03
 # A turn on the spot shifts the duck (phase 0: 8 cm over a full turn; exploration trial 5: 26 cm over
 # 4.3 rad, toward the stairs; phase 1 run 12: a contact beside the office cabinet), and the duck does
@@ -419,6 +416,10 @@ class Navigator:
         self.confirm_m, self.hold_off_m, self.hold_detour = eb.confirm_m, eb.hold_off_m, eb.hold_detour
         self.glanced_m, self.absorb_m, self.beyond_m = eb.glanced_m, eb.absorb_m, tuple(eb.beyond_m)
         self.look_along_m, self.continue_m = look.along_m, look.continue_m
+        self.drop_frames, self.layer_m = tof.drop_frames, tof.layer_m
+        # radians() of the profile's degrees is the constant the rest used to be, to the last bit
+        r = loco.rest
+        self.rest_limits = rest.Limits(r.window_s, r.still_m, math.radians(r.still_deg), r.max_s)
         self.limits = Limits(walk_over_m=loco.step_over_m, overhead_m=fp.overhead_clear_m, stand_m=fp.standoff_m,
                              assoc_m=eb.assoc_m, unique_m=eb.unique_m)
         # the robot-tagged anomalies' numbers (RFC-0019 step 1); a profile without the block raises none that need them
@@ -864,10 +865,10 @@ class Navigator:
 
     def come_to_rest(self) -> dict:
         """The end of a leg: the locomotion plugin comes to rest (the duck's: explicit zeros every tick until its own odometry says it is
-        still, REST_*, at most REST_MAX_S; a robot that stops differently says so there). The `rest` event says how long it held, whether it
+        still, locomotion.rest, at most its max_s; a robot that stops differently says so there). The `rest` event says how long it held, whether it
         got still and how far the raw odometry moved meanwhile; a robot with no odometry to read is not held and records nothing."""
         out = self.locomotion.come_to_rest(lambda: self.move(Twist()), lambda: getattr(getattr(self, "state", None), "latest", None),
-                                           time, TICK_S, rest.Limits(REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD, REST_MAX_S))
+                                           time, TICK_S, self.rest_limits)
         if "held_s" in out:
             self.record(event="rest", **out)
         return out
@@ -995,12 +996,12 @@ class Navigator:
         return new
 
     def _remember_frame(self, fv, tick_pose: tuple) -> list:
-        """Remember a frame's obstacle points within LAYER_M, placed with the pose of the state the frame was paired with
+        """Remember a frame's obstacle points within the profile's sensors.tof8x8.layer_m, placed with the pose of the state the frame was paired with
         (fv.pose), the tick's only when the frame has none: frames come at 15 Hz and ticks at 10 Hz, and during a pivot at
         0.8 rad/s the tick's pose is up to 0.08 rad off, a point at 0.6 m some 5 cm (the review of 2026-11-16)."""
         pose = fv.pose or tick_pose
-        return self._remember(self.range.obstacle_points(fv.frame, fv.state, within_m=LAYER_M), pose) + \
-            self._remember_low(self.range.low_points(fv.frame, fv.state, within_m=LAYER_M), pose,
+        return self._remember(self.range.obstacle_points(fv.frame, fv.state, within_m=self.layer_m), pose) + \
+            self._remember_low(self.range.low_points(fv.frame, fv.state, within_m=self.layer_m), pose,
                                (fv.frame.get("seq"), fv.frame.get("t_ns")))
 
     def _remember_low(self, pts: list, pose: tuple, frame_key) -> list:
@@ -1417,7 +1418,7 @@ class Navigator:
                     self._block = fv.block
                     self._depth = fv.points
                     self._drop_streak = guards.next_streak(self._drop_streak, pts)
-                pts = guards.confirmed(pts, self._drop_streak, DROP_FRAMES)
+                pts = guards.confirmed(pts, self._drop_streak, self.drop_frames)
                 new = self._remember_frame(fv, pose)
                 ahead = path[st.target_index:] if path else []
                 if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
@@ -1426,7 +1427,7 @@ class Navigator:
                                                   points=len(new), margin_m=self.ring_m + 0.05))
                     path = None
                     continue
-            cliff = guards.cliff_stop(tw.vx, pts, self.cliff_stop_m, self._drop_streak, DROP_FRAMES)
+            cliff = guards.cliff_stop(tw.vx, pts, self.cliff_stop_m, self._drop_streak, self.drop_frames)
             if cliff:
                 self.move(Twist())
                 at = fv.pose or pose        # the drops were seen in that frame: placed with its state's pose

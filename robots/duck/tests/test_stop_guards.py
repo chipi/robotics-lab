@@ -115,7 +115,7 @@ def run(script, **kw):
     return nav
 
 
-CLIFF, AHEAD, EMERGENCY, FRAMES = REAL.error_budget.cliff_stop_m, REAL.sensors.tof8x8.reflex_ahead_m, REAL.sensors.tof8x8.emergency_mm, nav_run.DROP_FRAMES
+CLIFF, AHEAD, EMERGENCY, FRAMES = REAL.error_budget.cliff_stop_m, REAL.sensors.tof8x8.reflex_ahead_m, REAL.sensors.tof8x8.emergency_mm, REAL.sensors.tof8x8.drop_frames
 check("the numbers pinned below are the real profile's: cliff 0.6 m, reflex 0.3 m, emergency 150 mm, 3 frames",
       (CLIFF, AHEAD, EMERGENCY, FRAMES) == (0.6, 0.3, 150, 3), (CLIFF, AHEAD, EMERGENCY, FRAMES))
 

@@ -22,6 +22,7 @@ from duck_lab.nav.run import Navigator
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
+from navcore.rest import Limits
 
 failures = []
 
@@ -380,6 +381,7 @@ def rest_nav(state, lease_lost_after=None):
     nav.state, nav.commands, nav.rows = state, [], []
     nav.record = lambda **e: nav.rows.append(e)
     nav.locomotion = DuckWalk(REAL)
+    nav.rest_limits = rest_limits
 
     def move(tw):
         if lease_lost_after is not None and len(nav.commands) >= lease_lost_after:
@@ -396,7 +398,9 @@ def rest(state, **kw):
     return nav, nav.come_to_rest()
 
 
-REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD, REST_MAX_S = nav_run.REST_WINDOW_S, nav_run.REST_STILL_M, nav_run.REST_STILL_RAD, nav_run.REST_MAX_S
+_r = REAL.locomotion.rest
+REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD, REST_MAX_S = _r.window_s, _r.still_m, math.radians(_r.still_deg), _r.max_s
+rest_limits = Limits(REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD, REST_MAX_S)
 check("the rest's numbers: a window of 0.2 s, still under 2 mm and 1 deg over it, at most 2 s; a tick is 0.1 s",
       (REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD, REST_MAX_S, TICK) == (0.2, 0.002, math.radians(1.0), 2.0, 0.1))
 

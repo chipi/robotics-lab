@@ -70,6 +70,7 @@ for bad in (fp.radius_m, 0.05, fp.inflate_m + 0.01):
 nav = Navigator.__new__(Navigator)       # go_to's own part only: the leg itself (_go_to) says which ring it planned with
 nav.fp, nav.recover_refusals, nav.abort, nav.sense, events = fp, False, False, {}, []
 nav.locomotion = DuckWalk(load())      # go_to ends with the plugin's rest (RFC-0038 step 5c); no state stream: nothing to hold
+nav.rest_limits = None      # not read: no state stream to hold
 nav.record = lambda **e: events.append(e)
 nav._go_to = lambda goal, timeout_s: {"status": "reached", "ring": nav.ring_m}
 out = nav.go_to((1.0, 0.0), 10.0, clearance_m=0.10)

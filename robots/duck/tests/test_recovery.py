@@ -281,6 +281,7 @@ def leg_nav(results, flag=True):
     nav.abort, nav.sense, nav.recover_refusals = None, {}, flag
     nav.fp, nav.record = load().footprint, lambda **e: None
     nav.locomotion = DuckWalk(load())      # go_to ends with the plugin's rest (RFC-0038 step 5c); no state stream: nothing to hold
+    nav.rest_limits = None      # not read: no state stream to hold
     nav.calls, nav.recovered, nav.timeouts = 0, [], []
     queue = list(results)
 

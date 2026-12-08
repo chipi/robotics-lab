@@ -13,7 +13,6 @@ import sys
 
 sys.path.insert(0, "/work/robotics-lab/main/scripts/stabilize")
 from common import DEFAULT_DATA, DEFAULT_RAW, discover, nearest_obstacle, obstacles  # noqa: E402
-from duck_lab.nav.run import LAYER_M  # noqa: E402
 from duck_lab.plugins.tof8x8 import Tof8x8  # noqa: E402
 from duck_lab.profile import load  # noqa: E402
 from runfile import mcapio  # noqa: E402
@@ -21,6 +20,7 @@ from runfile import mcapio  # noqa: E402
 SCALES = [round(0.80 + 0.005 * i, 3) for i in range(81)]
 EVERY = 3                        # every third frame: 5 Hz is plenty for a wall seen over seconds
 PROFILE = load("sim")
+LAYER_M = PROFILE.sensors.tof8x8.layer_m
 SENSORS = {k: Tof8x8(PROFILE, mount={"pitch_offset_deg": PROFILE.sensors.tof8x8.mount.pitch_offset_deg, "range_kind": k})
            for k in ("radial", "axial")}
 

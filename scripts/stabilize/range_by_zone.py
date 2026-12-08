@@ -12,13 +12,13 @@ import sys
 
 sys.path.insert(0, "/work/robotics-lab/main/scripts/stabilize")
 from common import DEFAULT_DATA, DEFAULT_RAW, discover, nearest_obstacle, obstacles  # noqa: E402
-from duck_lab.nav.run import LAYER_M  # noqa: E402
 from duck_lab.plugins.tof8x8 import Tof8x8, rotate  # noqa: E402
 from duck_lab.profile import load  # noqa: E402
 from runfile import mcapio  # noqa: E402
 
 EVERY = 3
 PROFILE = load("sim")
+LAYER_M = PROFILE.sensors.tof8x8.layer_m
 SENSOR = Tof8x8(PROFILE, mount={"pitch_offset_deg": PROFILE.sensors.tof8x8.mount.pitch_offset_deg, "range_kind": "radial"})
 
 

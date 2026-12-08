@@ -118,6 +118,7 @@ OLD = {
         "arc": {"clear_mm": 300, "ahead_m": 0.25, "reach_m": 0.45,            # run.ARC_CLEAR_MM, ARC_AHEAD_M, ARC_REACH_M
                 "outer_deg": 20.0, "inner_deg": 120.0},                       # run.ARC_OUTER_DEG, ARC_INNER_DEG
         "stuck": {"window_s": 3.0, "moved_max_m": 0.05},                      # stuck.WINDOW_S, MOVED_MAX_M
+        "rest": {"window_s": 0.2, "still_m": 0.002, "still_deg": 1.0, "max_s": 2.0},    # run.REST_WINDOW_S, REST_STILL_M, REST_STILL_RAD = radians(1.0), REST_MAX_S (step 5d)
         "stand_turn": {"min_rad_s": 1.1},                                     # phase 5 item 4e unit E10: from a stand the duck starts no turn below this
         "pace": {"caution_mps": 0.2, "look_m": 0.7, "unknown_reach_m": 0.4},  # RFC-0012 section 3, as the profile's measured says
     },
@@ -130,6 +131,7 @@ OLD = {
             "low_margin_m": 0.035, "low_margin_per_m": 0.02,                                  # cliff.LOW_MARGIN_M, LOW_MARGIN_PER_M
             "emergency_mm": 150,                                       # run.EMERGENCY_MM
             "reflex_ahead_m": 0.30, "reflex_margin_m": 0.04,           # run.REFLEX_AHEAD_M; run.REFLEX_HALF_W_M = 0.083 + 0.04
+            "drop_frames": 3, "layer_m": 0.6,                         # run.DROP_FRAMES, LAYER_M (step 5d)
             "mount": {"pitch_offset_deg": SIM_JSON["tof"]["pitch_offset_deg"]},
             "floor_view": {"from_m": 0.20, "to_m": 0.40, "half_width_m": 0.10},                # step_check.FROM_M, TO_M, HALF_WIDTH_M
             "side_drops": {"below_slope": 0.035, "suspect_frames": 5,                          # side_drops.BELOW_SLOPE, SUSPECT_FRAMES
