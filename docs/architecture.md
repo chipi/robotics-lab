@@ -33,6 +33,7 @@ choices behind it, one line each:
 | [ADR-0028](adr/ADR-0028-the-learning-lifecycle.md) | The method moves between robots, a model is its checksums, the operator promotes |
 | [ADR-0029](adr/ADR-0029-contact-and-proximity.md) | Contact is the simulator's collision; the footprint circle is a proximity alert |
 | [ADR-0007](adr/ADR-0007-run-file-format-2.md) | Every run is recorded one way (format 2, MCAP) |
+| [ADR-0036](adr/ADR-0036-one-register-of-seams.md) | Every seam has an owner, a version, a shape and a test; one error table on every socket |
 
 Where the work stands is [the learning arc's plan](wip/LEARNING-ARC-PLAN.md): milestone A, the
 rules navigator through the hard scenes without contact, comes before the learned controller.

@@ -74,6 +74,8 @@ their time: miniview is now the Observatory (RFC-0018), and the run file's wire 
   once](ADR-0034-one-version-of-each-file-format.md) (Accepted)
 - [ADR-0035 — A robot is a type of robot: one navigator, plugins by capability, the map is the
   core's, locations are sites](ADR-0035-a-robot-is-a-type-of-robot.md) (Accepted)
+- [ADR-0036 — One register of seams: every contract between the lab's parts has an owner, a
+  version, a shape and a test](ADR-0036-one-register-of-seams.md) (Accepted)
 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;

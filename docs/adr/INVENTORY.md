@@ -293,7 +293,7 @@ status: Built
 | 1 | The monorepo is restructured into `apps/`, `libs/` and `robots/`, each unit with its own `pyproject.toml` and `uv.lock`, path-sourced, with no split into repositories yet | - | - | Yes | yes |
 | 2 | Package import rules between units are enforced by a boundary check that fails CI | - | - | Yes | yes |
 | 3 | The run format is its own library (`runfile`), cut from the viewer; robots depend on it, never on the Observatory | - | [ADR-0007](ADR-0007-run-file-format-2.md) | Yes | yes |
-| 4 | A contract changes only by adding; each carries a number; a reader accepts its own and earlier numbers and refuses a newer one | - | [ADR-0007](ADR-0007-run-file-format-2.md), [ADR-0010](ADR-0010-api-2.md) | Yes | yes |
+| 4 | A contract changes only by adding; each carries a number; a reader accepts its own and earlier numbers and refuses a newer one | [ADR-0036](ADR-0036-one-register-of-seams.md) | [ADR-0007](ADR-0007-run-file-format-2.md), [ADR-0010](ADR-0010-api-2.md) | Yes | yes |
 | 5 | The Observatory's robot adapters go to each robot, loaded by name; they stayed in `runfile` until RFC-0020's plugin loader | - | - | Partial | - |
 | 6 | The Observatory rename keeps old runs and fixtures byte-for-byte readable: the MCAP topics, schema names, the signals proto and storage keys keep `miniview` until format 3 | - | [ADR-0003](ADR-0003-miniview-drawing-three-js.md), [ADR-0005](ADR-0005-miniview-api-live-from-the-start.md), [ADR-0019](ADR-0019-semantic-map-records.md) | Unknown | - |
 
@@ -524,18 +524,18 @@ status: Accepted
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
-| 1 | A register of the seams: each has an owner, a version, one machine-readable shape and a test that runs both sides | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
-| 2 | JSON-RPC 2.0, one object per line, on every socket between our parts; HTTP only where a browser is the client; records in MCAP run format 2; names after ADR-0001 | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0007](ADR-0007-run-file-format-2.md) | Partial | - |
-| 3 | One error table: -32700 parse (id null), -32600 invalid, -32601 unknown method, -32603 an exception, -32000 a server's refusal with data; the request's id in every reply | - | - | Yes | - |
-| 4 | Every socket answers `hello` with its name, version and the number of the contract it speaks (`protocol` for the gate, `contract` for a navigator) | - | - | Partial | - |
-| 5 | Versions: a minor adds only; a reader accepts its major and refuses another; every seam carries a number | - | - | Partial | - |
-| 6 | A JSON Schema per method, kept by the seam's owner, the navigator API first; a seam's test runs the real client against the real server | - | - | Partial | - |
-| 7 | One vocabulary: the goal kinds and guardrail names in `runfile.navcontract`; `missions` keeps standard-library copies held equal by a test | - | - | Yes | - |
+| 1 | A register of the seams: each has an owner, a version, one machine-readable shape and a test that runs both sides | [ADR-0036](ADR-0036-one-register-of-seams.md) | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
+| 2 | JSON-RPC 2.0, one object per line, on every socket between our parts; HTTP only where a browser is the client; records in MCAP run format 2; names after ADR-0001 | [ADR-0036](ADR-0036-one-register-of-seams.md) | [ADR-0001](ADR-0001-ros-aligned-foxglove.md), [ADR-0007](ADR-0007-run-file-format-2.md), [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
+| 3 | One error table: -32700 parse (id null), -32600 invalid, -32601 unknown method, -32603 an exception, -32000 a server's refusal with data; the request's id in every reply | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Yes | - |
+| 4 | Every socket answers `hello` with its name, version and the number of the contract it speaks (`protocol` for the gate, `contract` for a navigator) | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Partial | - |
+| 5 | Versions: a minor adds only; a reader accepts its major and refuses another; every seam carries a number | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Partial | - |
+| 6 | A JSON Schema per method, kept by the seam's owner, the navigator API first; a seam's test runs the real client against the real server | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Partial | - |
+| 7 | One vocabulary: the goal kinds and guardrail names in `runfile.navcontract`; `missions` keeps standard-library copies held equal by a test | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Yes | - |
 | 8 | The host kind contract (RFC-0028): the scene writer and the contact source behind the kind, before Gazebo | [ADR-0027](ADR-0027-simulator-first.md) | - | Yes | - |
 | 9 | The model check: a model's expected sha256 is written in the profile's layer entry, and loading refuses a mismatch or another robot's or layer's model | [ADR-0028](ADR-0028-the-learning-lifecycle.md) | - | Yes | - |
 | 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | Yes | - |
 | 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | Yes | - |
-| 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | - | - | Yes | RFC-0028 §4 step 6 amended |
+| 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | [ADR-0036](ADR-0036-one-register-of-seams.md) | - | Yes | RFC-0028 §4 step 6 amended |
 
 ## RFC-0034
 
