@@ -203,6 +203,18 @@ start and is not used.
   `robots/duck/tests/test_drop_memory.py` (70 checks) passed on the unchanged code first and
   unchanged after; eleven mutants on the moved comparisons and numbers each fail it. Not
   covered: real frames and the real head, the depth thread's concurrent use of the suspects.
+- **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
+  gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
+  client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
+  gate's `{left, right}`, `robot.state`, `robot.subscribe`. The state: `t_ns`, `wall_ns`, `epoch`
+  (up by one when the gate comes back; odometry restarts), `odom` from the tachos, the gate's
+  15 cm stop and deadman as `safety`, `move.applied` and `limited_by`. Speeds from the robot file
+  and the profile, the wheel geometry from the adapter block or the command line, none built in.
+  nxt-web's gate state gained `tacho` (additive; the gate socket did not serve the counts). Tests:
+  the conversion and dead reckoning on numbers; nxt-web `--sim` (kinematic) behind the connector:
+  a turn, a straight within 3 cm of the truth, the deadman, the 15 cm stop, the lease, a restart;
+  five mutants killed. Not covered: MuJoCo end to end (its NXT geometry is in no robot file yet),
+  the EV3, a reset that keeps the connection, the range and battery keys, the plugins.
 
 ## 5. Not in this RFC
 

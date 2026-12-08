@@ -52,7 +52,7 @@ Burger too (RFC-0025 step 11), so one image path serves both.
 | microSD cards, 32 GB, two | the Pi's system; ev3dev for the EV3 (2 to 32 GB, SDHC) | not checked | yes |
 | A USB Wi-Fi dongle ev3dev supports | the EV3's network (it has no Wi-Fi) | not checked; which dongles ev3dev supports today is not checked | yes for the EV3, unless the USB cable is the link |
 | An IMU on the Pi (a BNO085 class board) | the NXT's heading (the EV3 has its gyro) | not checked | later: odometry first, measured |
-| RPLIDAR C1 | option B, a comparison with the Burger's mapping | USD 69 to 99 | optional |
+| RPLIDAR C1 | option B, a comparison with the Burger's mapping; SLAM Toolbox on the Pi (RFC-0039) | USD 69 to 99 (EUR 80 to 90 with VAT in the EU, 2026-12-08) | **ordered 2026-12-08** |
 
 Mounting the Pi, the battery and the sensor on Technic beams is not designed; a printed plate or
 Technic-hole brackets are both possible.
