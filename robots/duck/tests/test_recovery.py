@@ -5,6 +5,7 @@ import sys
 
 from duck_lab.nav import recovery
 from duck_lab.nav.explore_run import Explorer
+from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.profile import load
 
 P = load("sim")
@@ -70,6 +71,8 @@ check("it is not tied to a place: the same rule at another pose and heading",
 
 # --- the ladder: a refusal at the pose costs a recovery first -------------------------------------------------------------
 class _Nav:
+    kit = DUCK_KIT      # what the duck's navigator carries (the explorer reads its recovery from it)
+
     def __init__(self):
         self.recoveries = []
 
@@ -124,7 +127,8 @@ class _Frame:
 class _Walker:
     _walk = Navigator._walk
     abort = None
-    kit = Navigator.kit
+    kit = DUCK_KIT      # what the duck's navigator carries (the explorer reads its recovery from it)
+
 
     def __init__(self):
         self.pose, self.range, self._fv, self.sent, self.blocked = (0.0, 0.0, 0.0), _Tof(), None, [], []

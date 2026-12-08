@@ -251,6 +251,7 @@ class Recovery(Protocol):
     CREEP_FLOOR_MM: float      # the range sensor's reading at the end of a creep
     ARC_CLEAR_MM: float        # what the range sensor must show for an arc
     MAX_ATTEMPTS: int          # recoveries in a row before a refusal counts
+    START_MARGIN_M: float      # a run that starts with a remembered drop this near leaves it first (the explorer's first leg)
 
     def hazard(self, pose: tuple, drops: list, obstacles: list) -> tuple | None: ...
 
@@ -268,6 +269,8 @@ class Recovery(Protocol):
     def projected_room(self, pose: tuple, points: list, ahead_m: float) -> tuple: ...
 
     def turn_away(self, pose: tuple, point: tuple) -> float: ...
+
+    def away_target(self, pose: tuple, drops: list, ok) -> tuple | None: ...
 
 
 @dataclass(frozen=True)
