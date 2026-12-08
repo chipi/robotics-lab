@@ -37,6 +37,7 @@ DOCS_BIND      ?= 127.0.0.1
 
 NXT_DIR        := apps/nxt-web
 NXT_PY         := $(NXT_DIR)/.venv/bin/python
+EV3_DIR        := apps/ev3-gate
 NXT_HOST       ?= 127.0.0.1
 NXT_PORT       ?= 8000
 NXT_GATE_PORT  ?= 8001
@@ -105,7 +106,7 @@ observatory-sync: ## Create/refresh the Observatory's venv from its lock (uv, wi
 
 .PHONY: lint
 lint: ## Byte-compile every Python file of every project
-	@$(PYTHON) -m compileall -q $(NXT_DIR)/src $(NXT_DIR)/scripts $(NXT_DIR)/tests \
+	@$(PYTHON) -m compileall -q $(NXT_DIR)/src $(NXT_DIR)/scripts $(NXT_DIR)/tests $(EV3_DIR) \
 	  $(DUCK_DIR)/src $(DUCK_DIR)/tests $(DUCK_DIR)/sim $(OBSERVATORY_DIR)/src $(OBSERVATORY_DIR)/tests \
 	  $(CONTROL_DIR)/src $(CONTROL_DIR)/tests libs/runfile/src libs/gate/src libs/missions/src libs/missions/tests libs/worldmodel/src libs/runner/src libs/runner/tests libs/simhost/src libs/simhost/tests scripts >/dev/null \
 	  || { echo "lint FAIL: Python does not compile"; exit 1; }
@@ -140,7 +141,7 @@ OBSERVATORY_TESTS       := tests/test_env.py tests/test_duck_adapter.py tests/te
 OBSERVATORY_PAGE_TESTS   := tests/test_live_page.py tests/test_store_page.py tests/test_ui.py tests/test_nxt_pages.py tests/test_replay_pages.py tests/test_export_pages.py tests/test_explore_pages.py tests/test_eye_pages.py tests/test_clearance_pages.py tests/test_found_pages.py tests/test_evaluated_pages.py tests/test_problems_pages.py tests/test_event_lanes_pages.py \
                        tests/test_semantic_pages.py tests/test_realrun_pages.py tests/test_palette_verbs_pages.py tests/test_anomaly_pages.py tests/test_body_pages.py tests/test_body_truth_pages.py tests/test_look_ui_pages.py tests/test_look_time_pages.py tests/test_look_shell_pages.py tests/test_look_confirm_pages.py tests/test_look_3d_pages.py tests/test_look_palette_pages.py tests/test_look_signals_pages.py tests/test_look_layout_pages.py tests/test_look_evidence_pages.py tests/test_look_verbs_pages.py tests/test_look_lanes_pages.py tests/test_boot_helper.py
 
-CONTROL_TESTS       := tests/test_geometry.py tests/test_goals.py tests/test_vocabulary.py tests/test_sites.py tests/test_fake.py tests/test_core.py tests/test_api.py tests/test_mcp.py tests/test_duck_adapter.py tests/test_teams.py tests/test_planner.py tests/test_planning.py tests/test_characterise_missions.py tests/test_tokens.py tests/test_nxt_adapter.py tests/test_adapter_contract.py tests/test_nxt_registered.py tests/test_robotfile.py tests/test_profile_api.py tests/test_calibration_api.py tests/test_sim_first.py tests/test_duck_real.py tests/test_telemetry.py tests/test_telemetry_hook.py tests/test_cancel_unsent.py tests/test_cancel_bounded.py
+CONTROL_TESTS       := tests/test_geometry.py tests/test_goals.py tests/test_vocabulary.py tests/test_sites.py tests/test_fake.py tests/test_core.py tests/test_api.py tests/test_mcp.py tests/test_duck_adapter.py tests/test_teams.py tests/test_planner.py tests/test_planning.py tests/test_characterise_missions.py tests/test_tokens.py tests/test_nxt_adapter.py tests/test_ev3_adapter.py tests/test_adapter_contract.py tests/test_nxt_registered.py tests/test_robotfile.py tests/test_profile_api.py tests/test_calibration_api.py tests/test_sim_first.py tests/test_duck_real.py tests/test_telemetry.py tests/test_telemetry_hook.py tests/test_cancel_unsent.py tests/test_cancel_bounded.py
 
 .PHONY: test-control test-duck test-observatory test-observatory-pages
 test-control: control-sync nxt-sync ## Mission Control against the fake robot: rules, store, core, the HTTP API and its event stream (no simulator, no robot)
@@ -171,7 +172,7 @@ test-observatory-pages: observatory-sync ## the Observatory's page in headless C
 
 .PHONY: test-control-page
 test-control-page: observatory-sync ## Mission Control's page in headless Chromium at phone and desktop width, light and dark (the Observatory's Playwright and OBSERVATORY_CHROMIUM; control has no browser dependency)
-	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish; do log=$$(mktemp); \
+	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish test_page_fleet; do log=$$(mktemp); \
 	  if (cd $(OBSERVATORY_DIR) && PYTHONPATH=$(abspath $(CONTROL_DIR))/src:$(abspath libs/gate)/src:$(abspath libs/missions)/src uv run --frozen python $(abspath $(CONTROL_DIR))/tests/$$t.py) >$$log 2>&1; then if grep -q "^SKIP" $$log; then grep "^SKIP" $$log; else echo "PASS $(CONTROL_DIR)/tests/$$t.py"; fi; \
 	  else echo "FAIL $(CONTROL_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; exit 1; fi; rm -f $$log; done
 	@echo "test-control-page PASS"
@@ -210,6 +211,17 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_web_smoke.log || true; echo "PASS apps/nxt-web/tests/test_web_smoke.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }
 	@echo "test-unit PASS"
+
+.PHONY: test-ev3
+test-ev3: nxt-sync ## The EV3's gate program (apps/ev3-gate) against its fake hardware: the lease, the 0.6 s deadman, the 15 cm stop, the Python 3.5 syntax, the constants against robotgate and runfile (no brick, loopback only; uses nxt-web's venv for robotgate and runfile)
+	@for t in test_py35_syntax test_constants test_gate; do log=$$(mktemp); \
+	  if $(NXT_PY) $(EV3_DIR)/tests/$$t.py >$$log 2>&1; then echo "PASS $(EV3_DIR)/tests/$$t.py"; \
+	  else echo "FAIL $(EV3_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; echo "test-ev3 FAIL"; exit 1; fi; rm -f $$log; done
+	@echo "test-ev3 PASS"
+
+.PHONY: test-ev3-mutants
+test-ev3-mutants: nxt-sync ## NOT in CI (about 40 s): the EV3 gate's safety rules each removed in a copy of the program; every mutant must be killed by a test
+	@$(NXT_PY) $(EV3_DIR)/tests/run_mutants.py && echo "test-ev3-mutants PASS" || { echo "test-ev3-mutants FAIL"; exit 1; }
 
 .PHONY: nxt-programs
 nxt-programs: ## Compile every NXC program for the brick (nbc in Docker) into apps/nxt-web/build/
@@ -303,7 +315,7 @@ test-control-image: ## Mission Control's image: build it, run it with the fake r
 # ---- Composite tiers ---------------------------------------------------------
 
 .PHONY: ci-fast
-ci-fast: lint test-sim-lock test-deploy test-libs test-web test-unit test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
+ci-fast: lint test-sim-lock test-deploy test-libs test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
 	@echo "ci-fast PASS"
 
 .PHONY: ci

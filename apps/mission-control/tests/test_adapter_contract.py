@@ -1,9 +1,9 @@
-"""One contract, three adapters (RFC-0025 step 1, review 5.b): the fake, the duck behind its gate proxy, and the NXT behind nxt-web --fake
-answer the same assertions about robots.RobotAdapter: structural conformance, the poll and the view, the map and sighting refusals, the
+"""One contract, four adapters (RFC-0025 step 1, review 5.b): the fake, the duck behind its gate proxy, the NXT behind nxt-web --fake, and the
+EV3 behind its own gate program on fake hardware (RFC-0036 section 2.2) answer the same assertions about robots.RobotAdapter: structural conformance, the poll and the view, the map and sighting refusals, the
 navigator, the lease and the drive, STOP (confirmed or not, never raised to the caller), and a robot that does not answer. What differs
-by design (the NXT has no pose, no map, no navigator) is stated per adapter in EXPECT, so a difference that is not stated fails.
+by design (the NXT and the EV3 have no pose, no map, no navigator) is stated per adapter in EXPECT, so a difference that is not stated fails.
 Stand-ins only, as test_duck_adapter.py and test_nxt_adapter.py use them: a robotd and a navigator server for the duck (the real gate
-proxy between), nxt-web with a simulated brick. Never a real robot.
+proxy between), nxt-web with a simulated brick, apps/ev3-gate/ev3_gate.py with --fake. Never a real robot.
 Run: make test-control (needs apps/nxt-web/.venv: make nxt-sync)"""
 
 import atexit
@@ -162,6 +162,11 @@ proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str
                         env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
+EV3_GATE = ROOT / "apps" / "ev3-gate" / "ev3_gate.py"
+ev3_proc = subprocess.Popen([sys.executable, str(EV3_GATE), "--fake", "--port", "0", "--takeover", "operator-laptop"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+EV3_GATE_PORT = int(ev3_proc.stdout.readline().split("listening on ")[1].split()[0].rsplit(":", 1)[1])
+
+
 def nxt_up() -> bool:
     try:
         with urllib.request.urlopen(NXT_URL + "/api/status", timeout=2) as r:
@@ -177,12 +182,20 @@ def nxt_mc(answers: bool) -> MissionControl:
     return MissionControl([RobotConfig(raw)])
 
 
+def ev3_mc(answers: bool) -> MissionControl:
+    raw = json.loads((ROOT / "apps" / "mission-control" / "robots.ev3" / "ev3-1.json").read_text())
+    raw["adapter"]["gate"] = f"127.0.0.1:{EV3_GATE_PORT if answers else free_port()}"
+    raw["adapter"]["allow_real_runs"] = True        # a file that holds the EV3 itself is a real robot: a hand drive asks for the key (the gate is --fake)
+    return MissionControl([RobotConfig(raw)])
+
+
 # What differs by design, and nothing else: the pose, the map, the sighting, the navigator, the gate of its own, the Observatory's page, and what "online" measures
 # when the robot behind a live gate is silent (the duck's link is its gate's answer; robotd down shows in the missing state and the unconfirmed STOP).
 EXPECT = {
     "fake":  {"make": fake_mc, "id": "fake-1",   "gated": False, "pose": True,  "map": True,  "sighting": True,  "navigator": True,  "watch": False, "silent_online": False},
     "duck":  {"make": duck_mc, "id": "duck-sim", "gated": True,  "pose": True,  "map": True,  "sighting": False, "navigator": True,  "watch": True,  "silent_online": True},
     "nxt":   {"make": nxt_mc,  "id": "nxt-1",    "gated": True,  "pose": False, "map": False, "sighting": False, "navigator": False, "watch": True,  "silent_online": False},
+    "ev3":   {"make": ev3_mc,  "id": "ev3-1",    "gated": True,  "pose": False, "map": False, "sighting": False, "navigator": False, "watch": True,  "silent_online": False},
 }
 
 
@@ -280,6 +293,13 @@ try:
         check(f"{name}: the bus says not confirmed", [ev["confirmed"] for ev in mc.bus.since(0, 100000)[0] if ev["kind"] == "stop"] == [False])
         mc.close()
 finally:
+    if ev3_proc.poll() is None:
+        ev3_proc.terminate()
+        try:
+            ev3_proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            ev3_proc.kill()
+    ev3_proc.stdout.close()
     if proc.poll() is None:
         proc.send_signal(signal.SIGTERM)
         try:

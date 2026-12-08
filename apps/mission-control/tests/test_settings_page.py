@@ -219,6 +219,12 @@ with sync_playwright() as p:
         check("the toolbar says which version is shown, which variant runs, and has History, Import and Export", page.locator("#st-version").input_value() == "1"
               and "runs the sim variant" in page.locator("#st-runs").inner_text() and page.locator("#st-history-open").is_visible() and page.locator("#st-export").is_visible()
               and page.locator("label.stfile").inner_text() == "Import")
+        page.click("#st-history-open")
+        page.locator("#st-history").wait_for()
+        one = page.evaluate("""({ a: [...document.querySelectorAll('#st-diff-a option')].map((o) => o.textContent), dis: document.getElementById('st-diff-a').disabled
+            && document.getElementById('st-diff-b').disabled, out: document.getElementById('st-diff-out').textContent })""")
+        check("must fail: with one version, Compare lists it, is off, and says a second is needed", one["a"] == ["version 1"] and one["dis"] and "two versions" in one["out"], one)
+        close_drawer()
         tunable = page.eval_on_selector_all("#st-blocks [data-block]", "(els) => els.map((e) => e.dataset.block)")
         check("must fail: the block list has the tunable blocks, then the identity blocks (read only) after their own heading",
               {"locomotion", "joints", "sensors", "localisation"} <= set(tunable) and tunable[-5:] == ["factsheet", "control", "capabilities", "plugins", "subsystems"]

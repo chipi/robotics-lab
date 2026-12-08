@@ -95,7 +95,7 @@ class NxtGate:
         if wire is not None and wire.alive:
             return wire
         if conn.holding and not even_if_lease_lost:
-            raise GateError("lease_ended", "your lease ended: the connection to nxt-web closed; acquire again", reason="disconnected")
+            raise GateError("lease_ended", f"your lease ended: the connection to {self.adapter.peer} closed; acquire again", reason="disconnected")
         conn.wire = self.adapter.connect(conn.client)
         return conn.wire
 
@@ -257,6 +257,8 @@ class NxtAdapter:
     that names them, keeps its own. Else the factsheet's maximumSpeed and maximumAngularSpeed when the file has those; the NXT's
     speeds are not measured, so they are assumed values, and the factsheet's limits are left out."""
 
+    peer = "nxt-web"        # what error messages call the process behind the gate socket (the EV3's adapter says its own)
+
     def __init__(self, cfg, clock=time.monotonic):
         from .robots import ConfigError
 
@@ -319,7 +321,7 @@ class NxtAdapter:
         except ProtocolError:
             raise
         except OSError as exc:
-            raise ConnectionError(f"nxt-web does not answer at {self.address_text}: {exc}") from None
+            raise ConnectionError(f"{self.peer} does not answer at {self.address_text}: {exc}") from None
 
     def rpc(self, method: str, params: dict | None = None):
         """One call on the adapter's own connection (state, health, who, the recording, the diagnostics): it needs no lease. Opened
@@ -358,7 +360,7 @@ class NxtAdapter:
         except (ProtocolError, ConnectionError):
             raise
         except (OSError, RuntimeError, GateError) as exc:
-            raise ConnectionError(f"nxt-web does not answer at {self.address_text}: {exc}") from None
+            raise ConnectionError(f"{self.peer} does not answer at {self.address_text}: {exc}") from None
 
     def _status(self) -> dict:
         st = self._read("robot.state")

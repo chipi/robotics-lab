@@ -24,6 +24,7 @@ ROBOT_TABLE = {
     "duck-sim": ("legged", "pollen-duck-sim"),
     "duck-real": ("legged", "microduck"),
     "nxt-web": ("tracked", "nxt-brick"),
+    "ev3": ("tracked", "ev3-brick"),
     "fake": ("fake", "fake"),
 }
 UNKNOWN = ("unknown", "unknown")

@@ -1,0 +1,21 @@
+{
+  "id": "ev3-1",
+  "label": "EV3 Track3r",
+  "kind": "ev3-track3r",
+  "adapter": {"type": "ev3", "gate": "ev3dev.local:8001", "call_timeout_s": 5.0, "full_speed_mps": 0.3, "full_turn_rps": 1.5},
+  "factsheet": {
+    "typeSpecification": {"seriesName": "LEGO EV3 31313, Track3r", "mobileRobotKinematics": "DIFFERENTIAL"}
+  },
+  "control": {"deadman_s": 0.6, "lease_s": 20.0, "takeover": []},
+  "capabilities": {
+    "sensors": [
+      {"id": "range", "kind": "range", "source": "ev3-gate", "range_m": 2.55},
+      {"id": "gyro", "kind": "gyro", "source": "ev3-gate"}
+    ],
+    "recognisers": [],
+    "guardrails": [],
+    "skills": [],
+    "description": "LEGO EV3 on tracks (the Track3r), behind its own gate (apps/ev3-gate/ev3_gate.py on ev3dev; the brick's address is a guess, ev3dev's default hostname, so set it); no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: full_speed_mps and full_turn_rps are assumed values for a full track command. The range sensor (ultrasonic or IR) and the gyro are listed because the Track3r's set may carry them; the state leaves out one the brick does not have"
+  },
+  "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0}
+}

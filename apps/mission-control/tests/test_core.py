@@ -932,4 +932,27 @@ check("the loop kept ticking after a bug", len(calls) >= 4, len(calls))
 check("a bug in the tick is one error event and one traceback, not one per tick",
       len(errors_since(seq0)) == 1 and "KeyError" in errors_since(seq0)[0]["message"] and err.getvalue().count("Traceback") == 1, (errors_since(seq0), err.getvalue()[:200]))
 
+# --- the site's frame, per robot (RFC-0036 3.2, the fleet map): a robot's pose is in its site's frame when it set the site's dock, or when
+# its latest run there started from a pose the operator placed on the site; otherwise the frame is the robot's own and the map does not draw it
+mcf, clock_f = boot(robot_file("fake-1"), robot_file("fake-2"))
+frame = lambda rid: mcf.get_robot(rid)["site_frame"]
+check("a robot at no site has no site frame", frame("fake-1") is None, frame("fake-1"))
+mcf.sites.create("Flat", "apartment")
+mcf.assign_site("fake-1", "flat")
+mcf.assign_site("fake-2", "flat")
+check("at a site with no dock yet, the frame is not set (the first run sets it)", frame("fake-1") == "unset" and frame("fake-2") == "unset", (frame("fake-1"), frame("fake-2")))
+finish_run(mcf, clock_f, start(mcf, POINT, rid="fake-1")["id"])
+check("the robot whose first run set the dock is in the site's frame", frame("fake-1") == "dock", frame("fake-1"))
+check("the other robot, never placed, is in its own frame", frame("fake-2") == "own", frame("fake-2"))
+finish_run(mcf, clock_f, start(mcf, POINT, rid="fake-2", start_pose={"x": 1.0, "y": 1.0, "yaw": 0.0})["id"])
+check("placed on the site at its latest run, the other robot is in the site's frame", frame("fake-2") == "placed", frame("fake-2"))
+finish_run(mcf, clock_f, start(mcf, POINT, rid="fake-2")["id"])
+check("a later run with no placed pose leaves it in its own frame again (nothing says it kept the site's)", frame("fake-2") == "own", frame("fake-2"))
+mcf.sites.create_area("flat", "Pit", None, [[2.5, -1.0], [3.5, -1.0], [3.5, 1.0], [2.5, 1.0]])
+mcf.sites.set_guardrails("flat", [{"name": "no_go_area", "area": "Pit"}])
+r = start(mcf, {"kind": "point", "params": {"x": 3.0, "y": 0.0}}, rid="fake-2", start_pose={"x": 1.0, "y": 1.0, "yaw": 0.0})
+check("a placed run that was refused, so never started, does not count", r["state"] == "refused" and frame("fake-2") == "own", (r["state"], frame("fake-2")))
+mcf.sites.set_guardrails("flat", [])
+check("the dock robot stays in the frame after a run with no placed pose", frame("fake-1") == "dock", frame("fake-1"))
+
 finish("test_core")

@@ -104,6 +104,23 @@ class Sites:
         row = self.store.one("SELECT site_id FROM robot_sites WHERE robot_id = ?", (robot_id,))
         return row["site_id"] if row else None
 
+    def robot_frame(self, robot_id: str) -> str | None:
+        """Whether a robot's pose is in its site's frame (RFC-0036 3.2). "dock": its run set the site's dock; "placed": its latest
+        started run there began from a pose the operator placed on the site; "own": neither, so its pose is in a frame of its own
+        and nothing on the site's map may be drawn against it; "unset": the site has no dock yet; None: no site. A robot restarted
+        since cannot be seen from here: its frame is what its last run left."""
+        sid = self.robot_site(robot_id)
+        if sid is None:
+            return None
+        dock = loads(self._row(sid)["dock_pose"])
+        if dock is None:
+            return "unset"
+        if dock.get("robot") == robot_id:
+            return "dock"
+        last = self.store.one("SELECT conditions FROM goal_runs WHERE robot = ? AND site_id = ? AND started_at IS NOT NULL ORDER BY id DESC LIMIT 1",
+                              (robot_id, sid))
+        return "placed" if last and "start_pose" in (loads(last["conditions"]) or {}) else "own"
+
     def assign_robot(self, robot_id: str, sid: str | None) -> None:
         """A robot is at one site at a time (§3.1.1)."""
         if sid is None:

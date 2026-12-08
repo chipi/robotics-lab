@@ -75,6 +75,14 @@ stops skipping), and the robot on the fleet map (section 3.2).
   without a drive command, and the stop happens on the brick, so a dropped link stops the robot.
   The NXT's stop under 15 cm on the ultrasonic carries over where the EV3 has a range sensor.
 - **First step without the brick:** the gate against a fake motor layer, tested on this machine.
+  **Built (2026-12-08):** `apps/ev3-gate/ev3_gate.py` (one stdlib file, Python 3.5 syntax, ev3dev's
+  sysfs or `--fake`), Mission Control's `ev3` adapter (`ev3.py`, on the NXT adapter's gate client)
+  and a robot file (`robots.ev3/ev3-1.json`). The NXT's method names; the 0.6 s deadman and the
+  15 cm forward stop on the brick, and a range sensor that cannot be read stops forward motion too.
+  `make test-ev3` in CI, `make test-ev3-mutants` (15 mutants, all killed); the `ev3` adapter in the
+  adapter contract test. Never run on a brick or under Python 3.5; the sysfs paths are from ev3dev's
+  documentation; the speeds in the robot file are assumed. How to run it:
+  [apps/ev3-gate/README.md](https://github.com/chipi/robotics-lab/blob/main/apps/ev3-gate/README.md).
 
 Not chosen: Pybricks (its ev3dev build is frozen at 2.0, and its v4 EV3 firmware is in beta),
 LEGO's own firmware over Bluetooth direct commands (no program on the brick, so no brick-side stop
@@ -113,12 +121,22 @@ gate. It needs two things the bricks do not give well:
 ### 3.2 A fleet map
 
 All robots of a site on one map, each with its pose, its goal and its path; the selected robot
-highlighted. Today the map draws the selected robot only.
+highlighted.
+
+**Built (2026-12-08), poses only:** the map draws every robot of the selected robot's site whose pose
+is in the site's frame, and names under the map the ones it leaves off. The server says which per
+robot (`site_frame` in the robot view, CONTRACT.md): `dock`, its run set the site's dock; `placed`,
+its latest started run there began from a placed start pose; `own`, neither. A robot in a frame of
+its own is not drawn, since its pose would put it in the wrong place. Tests: `test_core.py` (the
+rule), `test_page_fleet.py` (the map); four mutants killed. Not built: the other robots' goals and
+paths. Not known from here: a robot restarted since its last run (its frame is what that run left).
 
 ### 3.3 A shared site frame
 
 The first run sets a site's frame. A second robot needs to be placed in it: a known dock per robot,
-or a placed start (the operator puts the robot on a marked spot and says which).
+or a placed start (the operator puts the robot on a marked spot and says which). The placed start
+exists already (a run's `start_pose`) and is what the fleet map counts (3.2); a known dock per robot
+is not built.
 
 ### 3.4 Split goals and reservation
 

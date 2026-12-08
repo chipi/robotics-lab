@@ -177,7 +177,7 @@ class MissionControl:
     def robot_view(self, rt: RobotRuntime) -> dict:
         return {**self.robot_brief(rt), "factsheet": rt.cfg.factsheet, "control": rt.cfg.control,
                 "capabilities": rt.cfg.capabilities, "status": rt.status,
-                "guardrails": rt.cfg.guardrails, "rates": rt.cfg.rates, "site": self.sites.robot_site(rt.cfg.id),
+                "guardrails": rt.cfg.guardrails, "rates": rt.cfg.rates, "site": self.sites.robot_site(rt.cfg.id), "site_frame": self.sites.robot_frame(rt.cfg.id),
                 "goal_run": rt.active.id if rt.active else None, "profile": self._profile_brief(rt.cfg),
                 "alarms": self.alarms.view(rt.cfg.id), "battery": rt.battery_rule.view(rt.status),
                 "reads": {"facts": rt.has_facts, "actions": rt.has_actions}}      # what GET facts and GET actions answer for it (RFC-0032): a client asks only for these

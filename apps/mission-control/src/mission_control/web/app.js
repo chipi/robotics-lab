@@ -1222,14 +1222,32 @@ function computeView(w, h2) {
   for (const a of S.areas) for (const p of a.outline) grow(p[0], p[1]);
   for (const o of S.objects) grow(o.x, o.y);
   for (const p of S.draft) grow(p[0], p[1]);
-  const r = robot();
-  if (r && r.status && r.status.pose) grow(r.status.pose.x, r.status.pose.y);
+  for (const r of siteRobots().on) grow(r.status.pose.x, r.status.pose.y);
   x0 -= 0.3; y0 -= 0.3; x1 += 0.3; y1 += 0.3;
   const pad = 6, scale = Math.min((w - 2 * pad) / (x1 - x0), (h2 - 2 * pad) / (y1 - y0));
   const ox = (w - scale * (x1 - x0)) / 2 - scale * x0, oy = (h2 + scale * (y1 - y0)) / 2 + scale * y0;
   return { scale, ox, oy, w, h: h2 };
 }
 const toScreen = (x, y) => [V.ox + x * V.scale, V.oy - y * V.scale];
+
+// The robots the map can draw (RFC-0036 3.2): those at the selected robot's site whose pose the server says is in the site's frame
+// (site_frame "dock" or "placed"). One in a frame of its own ("own") is left off, since its pose would put it in the wrong place,
+// and said under the map; before any dock ("unset") the selected robot's own frame is the only one there is, so it is drawn.
+function siteRobots() {
+  const on = [], off = [];
+  if (!S.site) return { on, off };
+  for (const r of S.robots) {
+    if (r.site !== S.site) continue;
+    const pose = r.status && r.status.pose;
+    if (r.site_frame === "dock" || r.site_frame === "placed" || (r.site_frame === "unset" && r.id === S.robot)) { if (pose) on.push(r); }
+    else off.push(r);
+  }
+  return { on, off };
+}
+function renderFleetHint(off) {
+  const text = off.length ? `Not on the map: ${off.map((r) => r.id).join(", ")}: ${off.length > 1 ? "their poses are" : "its pose is"} in a frame of ${off.length > 1 ? "their" : "its"} own. A run started from a pose placed on this site puts a robot in the site's frame.` : "";
+  if ($("fleethint").textContent !== text) $("fleethint").textContent = text;
+}
 const toWorld = (px, py) => [(px - V.ox) / V.scale, (V.oy - py) / V.scale];
 
 function draw() {
@@ -1300,8 +1318,17 @@ function draw() {
     ctx.strokeStyle = col("--status-warn"); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7);
     ctx.moveTo(sx, sy); ctx.lineTo(sx + rad * 1.8 * Math.cos(sp.yaw), sy - rad * 1.8 * Math.sin(sp.yaw)); ctx.stroke();
   }
-  const r = robot();
-  if (r && r.status && r.status.pose) {
+  const { on, off } = siteRobots();
+  renderFleetHint(off);
+  for (const r of on.filter((x) => x.id !== S.robot)) {      // the others first, so the selected robot is drawn over them
+    const p = r.status.pose, [sx, sy] = toScreen(p.x, p.y), rad = Math.max(5, 0.11 * V.scale);
+    ctx.fillStyle = r.online ? col("--text-2") : col("--text-3"); ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
+    ctx.strokeStyle = col("--text-1"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + rad * 1.8 * Math.cos(p.yaw), sy - rad * 1.8 * Math.sin(p.yaw)); ctx.stroke();
+    ctx.fillStyle = col("--text-1"); ctx.fillText(r.id, sx, sy + rad + 8);
+  }
+  const r = on.find((x) => x.id === S.robot);
+  if (r) {
     const p = r.status.pose, [sx, sy] = toScreen(p.x, p.y), rad = Math.max(6, 0.15 * V.scale);
     ctx.fillStyle = r.online ? col("--data-truth") : col("--text-3"); ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
     ctx.strokeStyle = col("--text-1"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy);
@@ -1566,7 +1593,7 @@ function retryLoad() {
   }, backoffMs(S.loadTries++));
 }
 
-window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, refreshRobot, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
+window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, refreshRobot, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, siteRobots, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
 async function start() {
   renderGoalFields();
   try { await loadAll(); } catch (e) { toast(e.message, true); retryLoad(); }

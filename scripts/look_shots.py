@@ -20,6 +20,7 @@ import math
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,7 @@ VIEWS = [
     ("control", "drawer", (390,)),
     ("control", "real", (1440, 390)), ("control", "realpage", (1440, 390)), ("control", "objects", (1440, 390)), ("control", "objectgoal", (1440, 390)),
     ("control", "cancelling-staged", (1440, 390)), ("control", "stopfail-staged", (1440, 390)), ("control", "alarm", (1440, 390)),
+    ("control", "nxt-overview", (1440, 390)), ("control", "nxt-robot", (1440, 390)), ("control", "nxt-body", (1440, 390)), ("control", "nxt-modules", (1440, 390)),
 ]
 NOT_COVERED = [
     "observatory-3d: the camera is the page's own default orbit (the page has no camera setter); it is the same every run, not a pose of ours",
@@ -57,9 +59,14 @@ NOT_COVERED = [
     "control-cancelling-staged: STAGED. The fake ends a run at once, so the page's GETs of the newest run are rewritten to running with cancel_requested_at set; the server's run is cancelled",
     "control-stopfail-staged: STAGED. The STOP is answered with a 502 by the browser's route and never reaches the server; the banner is the page's own",
     "control-alarm: not staged, but not a robot fault either: the fake's battery is run down under the server's low_battery rule, so the alarm is the real rule's",
+    "control-nxt-*: the registered NXT (robots/nxt-shooterbot, the pointer robots.nxt-registered/nxt-1.json) in the SIM variant only, behind nxt-web --sim in the apartment; the real variant "
+    "(nxt-web --fake, its colour sensor and robotd-lite part) is not shot; the NXT runs in a second Mission Control of its own (so the duck views keep their robot list), at its root, not behind the Observatory's /control/; "
+    "no drive, no STOP, no obstacle stop; skipped with a SKIP line when the NXT meshes (`make robots-lego`) or nxt-web's venv (`make nxt-sync`) are missing",
     "control-objects, control-objectgoal: the objects are merged into the site by the sites store as a run's survey would (no survey is run); the name is typed in the page",
 ]
 STAGED_VIEWS = ("real", "realpage", "objects", "objectgoal", "cancelling-staged", "stopfail-staged", "alarm")
+NXT_VIEWS = ("nxt-overview", "nxt-robot", "nxt-body", "nxt-modules")
+NXT_WEB = Path(os.environ.get("NXT_WEB", REPO / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
 SHOTS_SITE = "Shots flat"                        # the site the staged views pick; take_all makes it when it takes the views (the guides make their own)
 
 
@@ -334,6 +341,26 @@ def take_control(page, view, base, mc_base, desc):
             stage_alarm(page)
 
 
+def take_nxt(page, view, base, mc_base, desc):
+    """The NXT in its own Mission Control (STAGE['nxt']: base URL and the body's mesh count), at that server's root."""
+    nxt = STAGE["nxt"]
+    ready = lambda: page.wait_for_function("window.__mc && window.__mc.ready", timeout=30000)  # noqa: E731
+    if view == "nxt-overview":
+        page.goto(f"{nxt['base']}/")
+        ready()
+        page.wait_for_function("document.querySelector('#robot-nxt-1')?.getAttribute('data-online') === 'true'", timeout=30000)
+    else:
+        page.goto(f"{nxt['base']}/#robot/nxt-1" + ("" if view == "nxt-robot" else "/" + view.split("-", 1)[1]))
+        ready()
+        page.wait_for_function("!document.getElementById('robot-page').hidden", timeout=15000)
+        if view == "nxt-robot":
+            page.wait_for_function("document.querySelectorAll('#rp-parts [data-part]').length > 0 && document.querySelector('#readiness-checks [data-check=battery]')?.dataset.status === 'ok'", timeout=30000)
+        elif view == "nxt-body":
+            page.wait_for_function(f"window.__mc.body && window.__mc.body.state() && window.__mc.body.state().meshes === {nxt['n_visuals']}", timeout=60000)
+        elif view == "nxt-modules":
+            page.wait_for_selector("#rp-modules-body [data-plugin]", timeout=15000)
+
+
 def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, errors: list) -> str:
     name = f"{app}-{view}-{theme}-{width}.png"
     w, h = SIZES[width]
@@ -345,7 +372,7 @@ def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, erro
     page.on("console", lambda m: errors.append(f"{name}: console: {m.text[:160]}") if m.type == "error" and "Failed to load resource" not in m.text else None)
     page.on("response", lambda r: errors.append(f"{name}: http {r.status}: {r.url}") if r.status >= 400 and "favicon" not in r.url and not (r.status == 502 and r.url.endswith("/stop")) else None)
     try:
-        (take_observatory if app == "observatory" else take_control)(page, view, base, mc_base, desc)
+        (take_observatory if app == "observatory" else take_nxt if view in NXT_VIEWS else take_control)(page, view, base, mc_base, desc)
         page.add_style_tag(content=FREEZE)
         settle(page)
         # a picture is taken once the page has stopped changing under it (the fake robot's map fills in over a second or two)
@@ -371,12 +398,13 @@ def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, erro
 GUIDE_SHOTS = {
     "mission-control": ["01-robot-list", "02-robot-readiness", "03-robot-body", "04-robot-modules", "05-robot-settings", "06-site-and-area", "07-goal-form",
                         "08-run-under-way", "09-run-reached", "10-stop", "11-objects-named", "12-goal-to-object", "13-run-cancelling-staged", "14-stop-not-sent-staged",
-                        "15-real-robot", "16-real-second-press", "17-alarm"],
+                        "15-real-robot", "16-real-second-press", "17-alarm", "18-nxt-robot-page"],
     "observatory": ["01-runs", "02-run-3d", "03-belief-truth", "04-timeline-scrub", "05-map-frame", "06-alarms-decisions", "07-eye", "08-signals", "09-watch",
                     "10-explore", "11-shared-address"],
 }
 GUIDE_LIMITS = [
     "mission-control 08-10: the fake robot writes no Observatory run (its run_key is None), so the run's Watch link is shown disabled; the link itself is not shown live",
+    "mission-control 18: the registered NXT in the sim variant (nxt-web --sim) in a second Mission Control of its own; no drive, STOP or obstacle stop is shown",
     "mission-control 13 and 14 are STAGED (the fake ends a run at once; the STOP is a 502 from the browser's route that never reaches the server); 15-16 are a robot file whose variant is real behind the fake adapter, no second press is made; 17 is the real low_battery rule on a run-down fake",
     "observatory: a live (still recording) run, a real robot's run, Export video (needs the render service) and comparing runs are not shown",
 ]
@@ -463,6 +491,12 @@ def guide_control(page, snap, mc_base, desc):
     snap("16-real-second-press", quick=True, before=lambda: page.locator("#g-run").scroll_into_view_if_needed())
     stage_alarm(page)
     snap("17-alarm")
+    if STAGE.get("nxt"):
+        page.goto(f"{STAGE['nxt']['base']}/#robot/nxt-1")
+        ready()
+        page.wait_for_function("!document.getElementById('robot-page').hidden && document.querySelectorAll('#rp-parts [data-part]').length > 0 "
+                               "&& document.querySelector('#readiness-checks [data-check=battery]')?.dataset.status === 'ok'", timeout=30000)
+        snap("18-nxt-robot-page")
 
 
 def guide_observatory(page, snap, base, desc):
@@ -585,7 +619,8 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
     installation_file(inst, {"duck": {"variant": "sim"}}, state=str(tmp / "inst-state"))
     mc = MissionControl([RobotConfig({"id": "duck-1", "robot": "duck", "variant": "sim", "adapter": {"type": "fake"}}), RobotConfig(FAKE_FILE), duck_real], state_dir=tmp / "state")
     STAGE["mc"] = mc
-    control = obs = None
+    control = obs = control_nxt = mc_nxt = None
+    nxt_procs = []
     try:
         control = serve(mc, "127.0.0.1", 0)
         threading.Thread(target=control.serve_forever, daemon=True).start()
@@ -600,6 +635,34 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
         if meshes_built:
             d = description.describe_folder(duck, "duck-1")
             desc = None if d["meshes_missing"] else {"n_visuals": sum(len(l["visuals"]) for l in d["links"])}
+        nxt_folder = REPO / "robots" / "nxt-shooterbot"
+        nxt_desc = description.describe_folder(nxt_folder, "nxt-1") if (nxt_folder / "robot.urdf").is_file() and any((nxt_folder / "meshes").glob("*.stl")) else None
+        if nxt_desc is None or nxt_desc["meshes_missing"]:
+            print(f"SKIP the NXT views: no built NXT meshes in {nxt_folder / 'meshes'} (`make robots-lego`)", flush=True)
+            skipped.append("control-nxt-*: the NXT meshes are not built (robots/nxt-shooterbot/meshes; `make robots-lego`)")
+        elif not NXT_WEB.exists():
+            print(f"SKIP the NXT views: {NXT_WEB} is missing (`make nxt-sync`)", flush=True)
+            skipped.append("control-nxt-*: nxt-web is not installed (`make nxt-sync`)")
+        else:
+            ports = []
+            for _ in range(2):
+                with socket.socket() as sk:
+                    sk.bind(("127.0.0.1", 0))
+                    ports.append(sk.getsockname()[1])
+            nxt_dir = tmp / "nxt"
+            nxt_dir.mkdir()
+            nxt_procs.append(subprocess.Popen([str(NXT_WEB), "--sim", "--world", str(REPO / "scenes" / "apartment" / "scene.json"), "--start", "0", "2", "90", "--host", "127.0.0.1",
+                                               "--port", str(ports[0]), "--gate-port", str(ports[1]), "--config", str(nxt_dir / "config.json")],
+                                              env=dict(os.environ, NXT_LAB_DATA=str(nxt_dir), OBSERVATORY_DATA=str(nxt_dir / "obs"), MINIVIEW_DATA=str(nxt_dir / "obs")),
+                                              stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
+            installation_file(inst, {"duck": {"variant": "sim"}, "nxt-shooterbot": {"registration": str(nxt_folder / "registration.json"), "variant": "sim", "placement": "workstation",
+                                                                                  "connections": {"nxt-web": f"http://127.0.0.1:{ports[0]}", "nxt-gate": f"127.0.0.1:{ports[1]}"}}},
+                              state=str(tmp / "inst-state"))
+            mc_nxt = MissionControl([RobotConfig(json.loads((REPO / "apps/mission-control/robots.nxt-registered/nxt-1.json").read_text())), RobotConfig(FAKE_FILE)], state_dir=tmp / "state-nxt")
+            control_nxt = serve(mc_nxt, "127.0.0.1", 0)
+            threading.Thread(target=control_nxt.serve_forever, daemon=True).start()
+            mc_nxt.start()
+            STAGE["nxt"] = {"base": f"http://127.0.0.1:{control_nxt.server_address[1]}", "n_visuals": sum(len(l["visuals"]) for l in nxt_desc["links"])}
         if desc is None:
             skipped.append("control-body and observatory-explore: the duck's meshes are not built (robots/duck/meshes; `make robots`), so no body to draw")
 
@@ -619,16 +682,26 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
                                 continue
                             if desc is None and (view == "body" or view == "explore"):
                                 continue
+                            if view in NXT_VIEWS and not STAGE.get("nxt"):
+                                continue
                             taken.append(shoot(browser, app, view, width, theme, base, mc_base, desc, out, errors))
                             print("took", taken[-1], flush=True)
             finally:
                 browser.close()
     finally:
-        for srv in (obs, control):
+        for srv in (obs, control, control_nxt):
             if srv is not None:
                 srv.shutdown()
                 srv.server_close()
         mc.close()
+        if mc_nxt is not None:
+            mc_nxt.close()
+        for pr in nxt_procs:
+            pr.terminate()
+            try:
+                pr.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pr.kill()
     rev = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     if guides is not None:
         print(f"{len(taken)} guide shots in {out / 'guides'}; {len(errors)} page errors")
