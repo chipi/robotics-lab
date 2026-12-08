@@ -19,7 +19,7 @@ const API = '/api/v1/';
 export const WINDOW_S = 60;
 export const AHEAD_S = 30;
 const SIG_WINDOW_S = 1800;
-const RECORDS = ['tick', 'signals', 'plan', 'world', 'event', 'depth_frame', 'objects', 'sighting', 'epoch', 'segment', 'end'];
+const RECORDS = ['tick', 'signals', 'plan', 'world', 'event', 'depth_frame', 'range_frame', 'objects', 'sighting', 'epoch', 'segment', 'end'];
 export const SIGHTING_FRESH_S = 1.0;       // a sighting is "current" this long (the navigator looks every 0.5 s); the video's is the same
 const DEPTH_STREAM = { f: 'sensors.depth.floor', o: 'sensors.depth.obstacle', v: 'sensors.depth.overhead', b: 'sensors.depth.below' };
 const TICK_FIELDS = ['t', 'belief', 'truth', 'truth_3d', 'tilt', 'cmd', 'depth', 'plan_at', 'world_at'];
@@ -322,6 +322,8 @@ export class RunStore {
       if (d.kind === 'anomaly') this._count('anomalies');
     } else if (kind === 'depth_frame') {
       this._count('sensors.raw');
+    } else if (kind === 'range_frame') {
+      this._count('sensors.range');
     } else if (kind === 'epoch') {
       r.epochs.push({ from_t: d.t, map_to_world: d.map_to_world });
     } else if (kind === 'segment') {

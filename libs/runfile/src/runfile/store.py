@@ -2,7 +2,7 @@
 
 A record is (t, kind, payload). Kinds: `run` (who and where, once), `epoch` (the map -> world
 transform from t on), `tick` (belief, truth, command, tilt, depth), `signals` (a robot's named values at t,
-ADR-0013), `plan`, `world`, `event`, `objects` and `sighting` (the semantic map and the camera's sightings, ADR-0019), `segment` (a goal's span, ADR-0007), `end` (the verdict). Adapters produce records; the MCAP file stores them (`runfile.mcapio`); `RunData`
+ADR-0013), `plan`, `world`, `event`, `range_frame` (a 1-D range sensor's frame, RFC-0038 step 9c), `objects` and `sighting` (the semantic map and the camera's sightings, ADR-0019), `segment` (a goal's span, ADR-0007), `end` (the verdict). Adapters produce records; the MCAP file stores them (`runfile.mcapio`); `RunData`
 applies them one by one, so a finished run and a live one are built the same way.
 """
 
@@ -38,14 +38,15 @@ class RunData:
         self.raw = []                 # the depth frames, raw (ADR-0014): {t, rows, cols, distance_mm, status, frame_t_ns, ...}, in time order
         self.frames = {"t": [], "belief": [], "truth": [], "truth_3d": [], "tilt": [], "cmd": [], "depth": [], "plan_at": [],
                        "world_at": [], "plans": [], "worlds": []}
-        self.sem = {"objects": [], "sightings": []}      # the semantic map's snapshots and the camera's sightings (RFC-0016), each {t, ...}, in time order
+        self.ranges = []              # a 1-D range sensor's frames (RFC-0038 step 9c): {t, range_m, frame_t_ns, seq, ...}, in time order
+        self.sem = {"objects": [], "sightings": []}    # the semantic map's snapshots and the camera's sightings (RFC-0016), each {t, ...}, in time order
         self.sig = {"t": [], "v": {}}     # the signals ticks: times, and per declared signal its value at each (None: none then)
         self.sig_kinds = {}               # declared signal -> "number" | "text"
         self.sig_counts = {}              # per signal, how many ticks carried a value
         self.log = []                 # (seq, t, kind, payload): what live followers send
         self.seq = 0
         self.last_t = 0.0
-        self.counts = {"truth": 0, "depth": 0, "tilt": 0, "raw": 0, "objects": 0, "sightings": 0, "f": 0, "o": 0, "v": 0, "b": 0}   # stream counts, kept as records arrive
+        self.counts = {"truth": 0, "depth": 0, "tilt": 0, "raw": 0, "range": 0, "objects": 0, "sightings": 0, "f": 0, "o": 0, "v": 0, "b": 0}   # stream counts, kept as records arrive
         self.mem = 0                  # an estimate of the bytes this run holds in memory (the cache's measure)
         self._spanned = False
 
@@ -143,6 +144,9 @@ class RunData:
         elif kind == "depth_frame":
             self.raw.append(dict(p, t=t))
             self.counts["raw"] += 1
+        elif kind == "range_frame":
+            self.ranges.append(dict(p, t=t))
+            self.counts["range"] += 1
         elif kind == "segment":
             r["segments"].append(dict(p))
         elif kind == "end":
@@ -275,6 +279,7 @@ def streams(f: dict, events: list, counts: dict, run: dict | None = None, sig: d
     out += [
         s("sensors.tilt", "Sensors", "tilt", "robot", tilt),
         s("sensors.raw", "Sensors", "raw depth frame", "robot", counts["raw"]),
+        *([s("sensors.range", "Sensors", "range", "robot", counts["range"])] if counts.get("range") else []),    # only a run with a 1-D range sensor
         s("world.grid", "World model", "map grid", "map", len(f["worlds"])),
         s("world.obstacles", "World model", "obstacle memory", "map", len(last["obstacles"])),
         s("world.drops", "World model", "drops", "map", len(last["drops"]), why="no drop seen"),

@@ -51,6 +51,8 @@ MINIVIEW = {
                  seen={"type": "array", "items": _SEEN}, t_src=_NUM, raw=_RAW),
     "depth_frame": _obj(["rows", "cols", "frame_t_ns"], rows=_INT, cols=_INT, seq=_INT, frame_t_ns=_INT, state_t_ns=_INT,
                         pair_dt_ms=_NUM, t_src=_NUM, state=_STATE, pose=_ARR, derived=_DERIVED),
+    "range_frame": _obj(["range_m", "frame_t_ns"], range_m={"type": ["number", "null"]}, frame_t_ns=_INT, seq=_INT, state_t_ns=_INT,
+                        pair_dt_ms=_NUM, t_src=_NUM, pose=_ARR, derived=_DERIVED),
     "plan": _obj(["path"], path=_POINTS, t_src=_NUM, raw=_RAW),
     "command": _obj(["vx", "vyaw"], vx=_NUM, vyaw=_NUM),
     "tilt": _obj(["pitch_deg", "roll_deg"], pitch_deg=_NUM, roll_deg=_NUM),

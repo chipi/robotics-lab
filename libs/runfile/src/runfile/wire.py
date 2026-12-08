@@ -16,7 +16,7 @@ from runfile import schemas
 from runfile.navcontract import stop_before
 from runfile.signals import SignalSet
 
-KINDS = ("run", "epoch", "tick", "signals", "plan", "world", "event", "depth_frame", "objects", "sighting", "segment", "end")
+KINDS = ("run", "epoch", "tick", "signals", "plan", "world", "event", "depth_frame", "range_frame", "objects", "sighting", "segment", "end")
 
 CHANNELS = {                          # topic -> schema
     "/miniview/run": "miniview.run",
@@ -27,6 +27,7 @@ CHANNELS = {                          # topic -> schema
     "/depth/raw": "foxglove.RawImage",
     "/depth/status": "foxglove.RawImage",
     "/miniview/depth_frame": "miniview.depth_frame",
+    "/miniview/range_frame": "miniview.range_frame",
     "/miniview/command": "miniview.command",
     "/miniview/tilt": "miniview.tilt",
     "/miniview/tick_extra": "miniview.tick_extra",
@@ -113,6 +114,21 @@ def _depth_frame_meta(p: dict) -> dict:
     navigator derived (points as {x, y, z, k}, drops as {ahead, left, h}: Lichtblick reads no arrays of arrays)."""
     m = {k: p[k] for k in ("rows", "cols", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "t_src", "state", "pose")
          if p.get(k) is not None}
+    d = p.get("derived")
+    if d is not None:
+        m["derived"] = {"points": [{"x": x, "y": y, "z": z, "k": k} for x, y, z, k in d["points"]]}
+        if d.get("drop_points") is not None:
+            m["derived"]["drop_points"] = [{"ahead": a, "left": l_, "h": h} for a, l_, h in d["drop_points"]]
+        if d.get("block_m") is not None:
+            m["derived"]["block_m"] = d["block_m"]
+    return m
+
+
+def _range_frame_meta(p: dict) -> dict:
+    """The one JSON message of a 1-D range sensor's frame (an ultrasonic's: `range_m` is null for nothing in range), with the same
+    optional pairing, pose and derived points a depth frame has."""
+    m = {"range_m": p["range_m"], "frame_t_ns": p["frame_t_ns"]}
+    m.update({k: p[k] for k in ("seq", "state_t_ns", "pair_dt_ms", "t_src", "pose") if p.get(k) is not None})
     d = p.get("derived")
     if d is not None:
         m["derived"] = {"points": [{"x": x, "y": y, "z": z, "k": k} for x, y, z, k in d["points"]]}
@@ -244,6 +260,8 @@ def to_messages(t: float, kind: str, p: dict, base_ns: int, sigs: SignalSet | No
         return [m("/depth/raw", _raw_image(ns, rows, cols, "16UC1", cols * 2, dist)),
                 m("/depth/status", _raw_image(ns, rows, cols, "mono8", cols, bytes(p["status"]))),
                 m("/miniview/depth_frame", _depth_frame_meta(p))]
+    if kind == "range_frame":
+        return [m("/miniview/range_frame", _range_frame_meta(p))]
     if kind == "objects":
         return [m("/miniview/objects", _objects_msg(p))]
     if kind == "sighting":
@@ -388,6 +406,18 @@ class Assembler:
                     if "block_m" in der:
                         d["derived"]["block_m"] = der["block_m"]
             return [(pt, kind, d)]
+        if topic == "/miniview/range_frame":
+            d = {k: o[k] for k in ("range_m", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "pose") if k in o}
+            if self.keep_raw:
+                d.update({k: o[k] for k in ("t_src",) if k in o})
+                if "derived" in o:
+                    der = o["derived"]
+                    d["derived"] = {"points": [[q["x"], q["y"], q["z"], q["k"]] for q in der["points"]]}
+                    if "drop_points" in der:
+                        d["derived"]["drop_points"] = [[q["ahead"], q["left"], q["h"]] for q in der["drop_points"]]
+                    if "block_m" in der:
+                        d["derived"]["block_m"] = der["block_m"]
+            return [(t, "range_frame", d)]
         if topic in ("/truth/pose", "/depth", "/miniview/command", "/miniview/tilt"):
             if not self.pending or self.pending[1] != "tick":
                 raise ValueError(f"{topic} outside a tick")

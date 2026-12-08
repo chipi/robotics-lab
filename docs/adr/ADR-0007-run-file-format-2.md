@@ -79,6 +79,13 @@ reader checks:
    was derived, is a record of its own: `/depth/raw`, `/depth/status`, `/miniview/depth_frame` (last),
    nothing between, one flush. It is not part of a tick and may be written between two. An event may
    carry a `decision` (`{rule, reason, values}`).
+9. (Added by [RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) step 9c, 2026-12-08; built.) A
+   **range frame**, one distance of a 1-D range sensor (the LEGO robots' ultrasonic: `range_m`, null
+   for nothing in range) with its time, the state it was paired with and what was derived, is a
+   record of its own and one message: `/miniview/range_frame`. A new record kind, added the way item
+   7's signals were: no field of an existing record changed, so the format stays 2
+   ([ADR-0034](ADR-0034-one-version-of-each-file-format.md) decision 3); a run written before it has
+   none and reads as before.
 
 A reader emits a tick only when its last message has arrived. A tick or world that another message
 interrupts is dropped and counted as a reject with its reason. Frames are checked: `/belief/pose`,

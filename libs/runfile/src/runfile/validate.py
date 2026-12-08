@@ -133,6 +133,21 @@ def _depth_frame(p):
     return None
 
 
+def _range_frame(p):
+    if p.get("range_m") is not None and not (_num(p["range_m"]) and p["range_m"] >= 0):
+        return "range_m is not null or a finite number from 0"
+    if not (isinstance(p.get("frame_t_ns"), int) and not isinstance(p["frame_t_ns"], bool)):
+        return "frame_t_ns missing"
+    if p.get("seq") is not None and not (isinstance(p["seq"], int) and not isinstance(p["seq"], bool)):
+        return "seq is not a whole number"
+    for k in ("state_t_ns", "pair_dt_ms"):
+        if p.get(k) is not None and not _num(p[k]):
+            return f"{k} is not a finite number"
+    if p.get("pose") is not None and not _nums(p["pose"], 3):
+        return "pose is not three finite numbers"
+    return None
+
+
 def _object(o):
     if not isinstance(o, dict) or not (isinstance(o.get("id"), str) and isinstance(o.get("kind"), str)):
         return "an object has no id or kind"
@@ -186,7 +201,7 @@ def _end(p):
 
 
 CHECKS = {"run": _run, "epoch": _epoch, "tick": _tick, "signals": _signals, "plan": _plan, "world": _world, "event": _event,
-          "depth_frame": _depth_frame, "objects": _objects, "sighting": _sighting, "segment": _segment, "end": _end}
+          "depth_frame": _depth_frame, "range_frame": _range_frame, "objects": _objects, "sighting": _sighting, "segment": _segment, "end": _end}
 
 
 def check(t, kind: str, p, last_t: float) -> str | None:
