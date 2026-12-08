@@ -9,7 +9,8 @@ Checked by `isinstance` (the classes are runtime-checkable Protocols): tests/tes
 robot that cannot look (`capable = False`) to what the navigator then does.
 """
 
-from typing import Callable, Protocol, runtime_checkable
+from dataclasses import dataclass
+from typing import Any, Callable, Protocol, runtime_checkable
 
 from navcore.frames import Localizer
 
@@ -225,3 +226,57 @@ class LocalController(Protocol):
 
     def describe(self) -> dict:
         """What a run records of the controller: its identity and, for a model, its files' checksums and shapes."""
+
+
+RULES = "rules@1"      # the local controller a profile that names none gets; a run records no controller entry for it
+
+
+class RunWriter(Protocol):
+    """What the navigator asks of a run log (the duck's is `duck_lab.nav.runlog.RunLog`); a run with none passes None."""
+
+    def new_session(self) -> int: ...
+
+    def signals(self, session: int, t: float, values: dict) -> None: ...
+
+    def frame(self, session: int, t: float, payload: dict) -> None: ...
+
+    def row(self, session: int, row: dict) -> None: ...
+
+
+class Recovery(Protocol):
+    """A robot's recovery at a pose (navcore.recovery has the choices; the numbers are the robot's). The navigator reads the numbers and
+    calls the functions at each use, so a module of constants and wrappers satisfies it (duck_lab.nav.recovery)."""
+
+    CREEP_M: float             # how far a creep goes
+    CREEP_FLOOR_MM: float      # the range sensor's reading at the end of a creep
+    ARC_CLEAR_MM: float        # what the range sensor must show for an arc
+    MAX_ATTEMPTS: int          # recoveries in a row before a refusal counts
+
+    def hazard(self, pose: tuple, drops: list, obstacles: list) -> tuple | None: ...
+
+    def drop_ahead(self, pose: tuple, drops: list) -> bool: ...
+
+    def choose(self, attempt: int, clear_mm: float | None, drop_in_front: bool, haz: tuple | None, creep_ok: bool = True,
+               arc_ok: bool = True) -> str: ...
+
+    def arc_room_ok(self, room_now: float, footprint_m: float) -> bool: ...
+
+    def creep_gains_room(self, room_now: float, room_ahead: float, min_room_m: float) -> bool: ...
+
+    def pose_refusal(self, out: dict) -> bool: ...
+
+    def projected_room(self, pose: tuple, points: list, ahead_m: float) -> tuple: ...
+
+    def turn_away(self, pose: tuple, point: tuple) -> float: ...
+
+
+@dataclass(frozen=True)
+class RobotKit:
+    """What the navigator is given of a robot's own, as a class attribute of the navigator a robot builds (RFC-0038 step 6b): a class
+    attribute, not a constructor argument, so a navigator built without `__init__` (a test's) has it. Each callable is called at its use."""
+
+    load_plugins: Callable[[Any], dict]                                   # profile -> {interface: plugin} of the four capabilities
+    local_controller: Callable[[Any, dict | None, float], LocalController]    # (profile, a run's override, tick_s) -> the run's controller
+    joints: tuple                                                         # the names of a state's per-joint lists, () for a robot with none
+    recovery: Recovery
+    tof_cal: Callable[[Any], dict]                                        # profile -> the range sensor's mount as the calibration event records it

@@ -152,6 +152,18 @@ check("given a run log: a session is opened first, and the calibration and body_
       rows[:3] == [("runlog.new_session",), ("runlog.row", 7, "calibration"), ("runlog.row", 7, "body_watch")], rows)
 nav.close()
 
+from duck_lab import joints as duck_joints, plugins  # noqa: E402
+from duck_lab.nav import recovery as duck_recovery  # noqa: E402
+from duck_lab.nav.kit import DUCK_KIT  # noqa: E402
+from duck_lab.profile import load  # noqa: E402
+
+check("the duck's kit: its joints, its recovery module (the numbers read at each call), its plugin loader and controller (through the loader's "
+      "module at each call) and the sensor's mount as the calibration event records it",
+      DUCK_KIT.joints is duck_joints.JOINTS and DUCK_KIT.recovery is duck_recovery
+      and sorted(DUCK_KIT.load_plugins(load("sim"))) == ["local_controller", "localisation", "locomotion", "looking", "range_sensing"]
+      and DUCK_KIT.local_controller(load("sim"), None, 0.1).ident == plugins.RULES == "rules@1"
+      and DUCK_KIT.tof_cal(load("sim")) == {"pitch_offset_deg": 2.5, "range_kind": "radial"})
+
 check("the globals patched above are those of the module the navigator's code runs in (the patch acted: its stand-in Rpc was the one built)",
       HOME.Rpc is Rpc and Navigator.go_to.__module__ == HOME.__name__)
 for k, v in real.items():
