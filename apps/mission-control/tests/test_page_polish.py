@@ -97,7 +97,7 @@ with sync_playwright() as p:
     card = pg.locator("#robot-duck-1 .kv").inner_text()
     check("3: the overview card prints the battery as a whole percent", "battery 99%" in card.replace("\n", " ") and "98.7" not in card, card)
     pg.goto(BASE + "/#robot/duck-1")
-    wait(pg, "!document.getElementById('robot-page').hidden && !!document.querySelector('#rp-facts')")
+    wait(pg, "!document.getElementById('robot-page').hidden && /battery/.test((document.querySelector('#rp-facts') || {}).textContent || '')")      # filled, not only present: CI read it empty
     facts = pg.locator("#rp-facts").inner_text()
     check("3: the robot page's facts line prints it as a whole percent", "battery 99%" in facts.replace("\n", " ") and "98.7" not in facts, facts)
     wait(pg, "!!document.querySelector('#readiness-checks [data-check=battery]')")
@@ -125,6 +125,9 @@ with sync_playwright() as p:
         const t = s.selectedOptions[0].textContent, room = s.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
         return { t, text: c.measureText(t).width, room }; })()""")
     check("5: the robot picker's selected text fits its box at 390 px", fit["text"] <= fit["room"], fit)
+    texts = pg.evaluate("""(() => { const S = window.__mc.S, was = S.robots[1].label; S.robots[1].label = S.robots[0].label; window.__mc.renderRobotPage();
+        const t = [...document.querySelectorAll('#rp-picker option')].map((o) => o.textContent); S.robots[1].label = was; window.__mc.renderRobotPage(); return t; })()""")
+    check("5: when two robots share a label, the picker tells them apart by id", len(texts) == 2 and texts[0] != texts[1] and all("(" in t for t in texts), texts)
     pg.context.close()
 
     # --- 5b: the area draft's fields have labels that stay visible ------------------------------------------------------------------------------------------
