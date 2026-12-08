@@ -1,8 +1,15 @@
 # RFC-0002 — The robot brain: modes, navigator, safety and phases
 
-**Status:** Proposed, revision 3 (2026-11-14): two reviews ([round 1](../wip/REVIEW-2026-11-14-duck-rfcs.md),
-[round 2](../wip/REVIEW-2026-11-14-round2.md)) and the operator's decisions taken in. Phase 0
-approved by the operator.
+**Status:** Accepted in part, superseded in part (status set 2026-12-08 in the closure pass; the
+operator: "Yes, do it all"). Phase 0 was approved by the operator and the brain's safety rules and
+phases were built on. Replaced since: its mission-control part by
+[RFC-0014](RFC-0014-mission-control.md), its plugins by
+[RFC-0020](RFC-0020-robot-profiles-and-plugins.md), its layers by
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) 3.12, and its modes by [RFC-0030](RFC-0030-missions.md) 6.1.
+Not built: the navigator on the robot itself (a row of the
+[inventory](../adr/INVENTORY.md)). Was: Proposed, revision 3 (2026-11-14): two reviews
+([round 1](../wip/REVIEW-2026-11-14-duck-rfcs.md), [round 2](../wip/REVIEW-2026-11-14-round2.md))
+and the operator's decisions taken in.
 **Builds on:** [ECOSYSTEM.md](../wip/ECOSYSTEM.md), [MICRODUCK.md](../wip/MICRODUCK.md),
 [RFC-0001](RFC-0001-nxt-web-ui.md) (the NXT's safety lessons).
 **Part of a set:** [RFC-0003](RFC-0003-robot-interface.md) (the robot interface),

@@ -1,7 +1,10 @@
 # RFC-0001 — The NXT web UI: drive, watch, record and run programs from a browser
 
-**Status:** Proposed — describes what was built and checked on the robot on 2026-11-13/14, for the
-operator's review. On acceptance it becomes an ADR; the open questions in §7 become follow-ups.
+**Status:** Accepted in practice: `apps/nxt-web/` is built as this RFC describes, and
+[ADR-0024](../adr/ADR-0024-who-can-stop-or-act.md) cites it (status set 2026-12-08 in the closure
+pass; the operator: "Yes, do it all"). It never became an ADR; the open questions in §7 were not
+turned into follow-ups here. Was: Proposed, describing what was built and checked on the robot on
+2026-11-13/14, for the operator's review.
 **Builds on:** [IDEAS.md](../wip/IDEAS.md) (the NXT as the first robot project),
 [ECOSYSTEM.md](../wip/ECOSYSTEM.md) (one interface per robot).
 **Code:** [`apps/nxt-web/`](https://github.com/chipi/robotics-lab/tree/main/apps/nxt-web),

@@ -1,10 +1,13 @@
 # RFC-0005 — Missions: flotilla decides, the simulated duck rehearses, eval-harness measures
 
-**Status:** Proposed, revision 3 (2026-11-14). The combined mission loop is the operator's
-direction (2026-11-13); after the [review](../wip/REVIEW-2026-11-14-duck-rfcs.md) the operator
-agreed its form: **the simulated duck is a second host at `auto`, and every mission rehearses there
-before it runs on the real duck** — flotilla's "shadow" keeps its meaning. Changes to flotilla and
-eval-harness themselves go through those projects' own RFCs.
+**Status:** Proposed, revision 3 (2026-11-14); deferred by the operator on 2026-11-26 ("maybe",
+[RFC-0030](RFC-0030-missions.md) question 7): discussed after MVP 2, when mission planning starts,
+and nothing in RFC-0030 depends on it (note added 2026-12-08 in the closure pass). The combined
+mission loop is the operator's direction (2026-11-13); after the
+[review](../wip/REVIEW-2026-11-14-duck-rfcs.md) the operator agreed its form: **the simulated duck
+is a second host at `auto`, and every mission rehearses there before it runs on the real duck** —
+flotilla's "shadow" keeps its meaning. Changes to flotilla and eval-harness themselves go through
+those projects' own RFCs.
 **Builds on:** [STRETCH-EVAL-FLOTILLA.md](../wip/STRETCH-EVAL-FLOTILLA.md),
 [RFC-0002](RFC-0002-robot-brain.md), [RFC-0004](RFC-0004-perception-and-planning.md).
 **Other projects:** flotilla (`/work/flotilla/main`: ADR-0005 cases, ADR-0006 host agent, ADR-0008

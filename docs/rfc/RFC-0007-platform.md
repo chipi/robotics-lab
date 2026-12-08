@@ -1,6 +1,10 @@
 # RFC-0007 — The platform: an open alternative to Foxglove, assembled from our tools
 
-**Status:** Proposed (2026-11-14) — the operator's vision, for review. It amends
+**Status:** Accepted in practice: [ADR-0001](../adr/ADR-0001-ros-aligned-foxglove.md),
+[ADR-0002](../adr/ADR-0002-viewers-rerun-and-lichtblick.md) and
+[ADR-0004](../adr/ADR-0004-runs-in-mcap-with-derived-index.md) build on it (status set 2026-12-08
+in the closure pass; the operator: "Yes, do it all"). Was: Proposed (2026-11-14), the operator's
+vision, for review. It amends
 [ADR-0001](../adr/ADR-0001-ros-aligned-foxglove.md) decision 3 and
 [RFC-0006](RFC-0006-mission-control.md) §3.3 (see §6).
 **Builds on:** [RFC-0006](RFC-0006-mission-control.md) (mission control),

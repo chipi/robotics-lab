@@ -1,9 +1,14 @@
 # RFC-0003 — One robot interface: JSON-RPC for every robot, and a deadman on the NXT
 
-**Status:** Proposed, revision 2 (2026-11-14) after [review round 2](../wip/REVIEW-2026-11-14-round2.md).
-Direction agreed by the operator ("align the next LEGO on one
-JSON-RPC interface for everything"); where the NXT's interface lives is the operator's decision
-once the current pieces work.
+**Status:** Accepted in part, superseded in part (status set 2026-12-08 in the closure pass; the
+operator: "Yes, do it all"). The direction held and was built: the NXT's gate speaks JSON-RPC
+([RFC-0033](RFC-0033-seams-and-standards.md) gap 4, built). The interface as a numbered contract
+is [ADR-0020](../adr/ADR-0020-robots-behind-our-own-interfaces.md) and
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) 3.3 (its RFC-0026, never written); the LEGO connector
+([RFC-0038](RFC-0038-navigator-for-any-robot.md) 3.4) is the newest case. Was: Proposed, revision 2
+(2026-11-14) after [review round 2](../wip/REVIEW-2026-11-14-round2.md). Direction agreed by the
+operator ("align the next LEGO on one JSON-RPC interface for everything"); where the NXT's
+interface lives is the operator's decision once the current pieces work.
 **Builds on:** [RFC-0001](RFC-0001-nxt-web-ui.md), [RFC-0002](RFC-0002-robot-brain.md),
 [IDEAS.md](../wip/IDEAS.md) ("Wireless NXT").
 

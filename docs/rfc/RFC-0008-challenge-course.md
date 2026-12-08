@@ -1,7 +1,11 @@
 # RFC-0008 — The challenge course: one difficulty at a time, then all of them
 
-**Status:** Proposed (2026-11-15) — the operator's direction, for review; the second-opinion review
-of the navigator (Fable advisor) is folded in when it arrives.
+**Status:** Accepted in practice: the course is built and run
+([ADR-0015](../adr/ADR-0015-scenario-runner.md)); the gating of milestones moved to challenges 29 to
+31 by [ADR-0030](../adr/ADR-0030-scenes-from-the-error-budget.md), so "the course closes at
+challenge 23" no longer holds (status set 2026-12-08 in the closure pass; the operator: "Yes, do it
+all"). Was: Proposed (2026-11-15), the operator's direction, for review; the second-opinion review
+of the navigator (Fable advisor) was to be folded in when it arrived.
 **Amends:** [RFC-0002](RFC-0002-robot-brain.md) §3.4 — phase 2's bar (decided by the operator,
 2026-11-15: the challenges are the bar, the apartment is the final exam).
 **Evidence:** [PHASE1-RESULTS.md](../wip/PHASE1-RESULTS.md), [PHASE2-RESULTS.md](../wip/PHASE2-RESULTS.md).

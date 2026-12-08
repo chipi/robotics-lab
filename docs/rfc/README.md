@@ -15,8 +15,9 @@ Distinct from `docs/adr/` (architecture decisions that have been *accepted*). An
 
 Required sections:
 
-- **Status** (Proposed / Under review / Accepted / Parked / Built / Rejected; revisions after
-  acceptance named and dated)
+- **Status** (Proposed / Under review / Accepted / Parked / Built / Historic / Rejected;
+  revisions after acceptance named and dated). Historic: kept for its reasoning; what replaced
+  it is named in its status.
 - **Motivation** — what problem we're trying to solve
 - **Proposal** — what we're suggesting
 - **Open questions** — what's not yet resolved
@@ -27,24 +28,32 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 
 ## Index
 
-- [RFC-0001 — The NXT web UI](RFC-0001-nxt-web-ui.md) (Proposed; describes what was built,
-  2026-11-14)
+The statuses of RFC-0001 to RFC-0009, RFC-0015, RFC-0016 and RFC-0030 were set on 2026-12-08 in the
+closure pass (the operator: "Yes, do it all"); until then they read Proposed or "being built" while
+the work was in use.
+
+- [RFC-0001 — The NXT web UI](RFC-0001-nxt-web-ui.md) (Accepted in practice;
+  describes what was built, 2026-11-14)
 - [RFC-0002 — The robot brain: modes, navigator, safety and phases](RFC-0002-robot-brain.md)
-  (Proposed, revision 2 after review; phase 0 approved)
+  (Accepted in part, superseded in part by RFC-0014, 0020, 0025 and 0030; phase 0 approved)
 - [RFC-0003 — One robot interface: JSON-RPC for every robot, and a deadman on the
-  NXT](RFC-0003-robot-interface.md) (Proposed; direction agreed)
+  NXT](RFC-0003-robot-interface.md) (Accepted in part, superseded in part by ADR-0020 and
+  RFC-0025; JSON-RPC for the NXT built)
 - [RFC-0004 — Missions in words, perception and planning: the brain's models and
-  tools](RFC-0004-perception-and-planning.md) (Proposed, revision 2; phase-1 models live)
+  tools](RFC-0004-perception-and-planning.md) (Accepted in part, superseded in part by RFC-0016
+  and RFC-0030; phase-1 models live)
 - [RFC-0005 — Missions: flotilla decides, the simulated duck rehearses, eval-harness
-  measures](RFC-0005-missions.md) (Proposed, revision 3; the form agreed)
+  measures](RFC-0005-missions.md) (Proposed, revision 3; the form agreed;
+  deferred to after MVP 2, RFC-0030 question 7)
 - [RFC-0006 — Mission control: the robotics product, and where it ends and flotilla
-  begins](RFC-0006-mission-control.md) (Proposed; a vision)
+  begins](RFC-0006-mission-control.md) (Historic, superseded by RFC-0014)
 - [RFC-0007 — The platform: an open alternative to Foxglove, assembled from our
-  tools](RFC-0007-platform.md) (Proposed; the operator's vision)
+  tools](RFC-0007-platform.md) (Accepted in practice; ADR-0001, 0002 and 0004 build on it)
 - [RFC-0008 — The challenge course: one difficulty at a time, then all of
-  them](RFC-0008-challenge-course.md) (Proposed; phase 2's bar, by the operator's decision)
+  them](RFC-0008-challenge-course.md) (Accepted in practice; built, gating moved by ADR-0030)
 - [RFC-0009 — miniview: one run format, two faces, any
-  robot](RFC-0009-miniview.md) (Proposed; with PRD-001 and UXS-001)
+  robot](RFC-0009-miniview.md) (Historic: renamed the Observatory;
+  RFC-0010 and ADR-0003 to 0005 carry it)
 - [RFC-0010 — Runs, version 2: how they are stored, read, served and
   loaded](RFC-0010-run-store-v2.md) (Accepted, 2026-11-15; ADR-0006 to ADR-0012)
 - [RFC-0011 — Robots drawn as themselves: a link/joint description, moved by the recorded
@@ -58,9 +67,10 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   API, the fake robot, the simulated duck (`duck-sim`, behind its runner since RFC-0021 step 6),
   the NXT and the EV3)
 - [RFC-0015 — Nav2 on the simulated duck: learn how the standard stack works, and
-  compare](RFC-0015-nav2-comparison.md) (Accepted, 2026-11-18)
+  compare](RFC-0015-nav2-comparison.md) (Parked, 2026-11-19; Nav2 is now
+  planned behind the navigator contract, RFC-0025 step 7)
 - [RFC-0016 — Objects, landmarks and a semantic map: "this is the kitchen", "go to the
-  fridge"](RFC-0016-objects-and-semantic-map.md) (Accepted, 2026-11-18; MVP being built)
+  fridge"](RFC-0016-objects-and-semantic-map.md) (Accepted, 2026-11-18; the MVP is built)
 - [RFC-0017 — Robot access: who may watch, who may drive, and one driver at a
   time](RFC-0017-robot-access.md)
   (Accepted, revision 2, 2026-11-18; the gate library and the nxt-web lock built)
@@ -80,13 +90,14 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0024 — One platform: should Mission Control and the Observatory stay two
   apps?](RFC-0024-one-platform.md) (Accepted, 2026-11-23: B, reached in C's order; step 3 built)
 - [RFC-0025 — From MVP 1 to MVP 2: the platform's architecture and its
-  evolution](RFC-0025-mvp1-to-mvp2.md) (Accepted, 2026-11-23)
+  evolution](RFC-0025-mvp1-to-mvp2.md) (Accepted, 2026-11-23; step 3 is RFC-0038,
+  step 4 RFC-0028; the rest not built)
 - [RFC-0028 — The host kind contract: everything the runner asks of a
   simulator](RFC-0028-host-kind-contract.md) (Accepted, 2026-12-02: RFC-0033's gap 1, steps 1 to 6
   to build on `seams`; the questions as recommended)
 - [RFC-0030 — Missions: planning as a module, Mission Control as the executor; manual and auto
-  modes](RFC-0030-missions.md) (Proposed, revision 2, 2026-11-26, after the advisor's review;
-  modes and sequencing decided by the operator)
+  modes](RFC-0030-missions.md) (Accepted, revision 2, 2026-11-26, after the advisor's review;
+  modes, sequencing and questions 1 to 6 decided by the operator; question 7, flotilla, deferred)
 - [RFC-0031 — Learning in the lab: training as a run on another kind of
   resource](RFC-0031-learning-in-the-lab.md) (Accepted, 2026-11-26: option A, all eight questions as
   recommended, after the advisor's review; nothing built yet)
@@ -102,7 +113,8 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0035 — The duck's odometry reads long because of its joints' play; correct it where it
   starts](RFC-0035-odometry-play.md) (Accepted in part: A1 built and A/B-tested, 2026-12-06)
 - [RFC-0036 — More than one robot: the NXT, the EV3 and a simulated TurtleBot 3 in Mission
-  Control](RFC-0036-multi-robot.md) (Proposed, 2026-12-08)
+  Control](RFC-0036-multi-robot.md) (Proposed, 2026-12-08; the EV3 gate,
+  adapter and fleet-map poses built; waits for the operator's go)
 - [RFC-0037 — The LEGO robots in MuJoCo, beside our 2D simulator, and the two
   compared](RFC-0037-lego-in-mujoco.md) (Accepted, 2026-12-08)
 - [RFC-0038 — A navigator for any robot: the duck's navigator split into a core and
@@ -111,6 +123,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   of locations; D12 and D13: a location is a site, the navigator writes a LEGO goal run;
   RFC-0025 step 3; steps 0 to 5, 6 part a and 9 built)
 - [RFC-0039 — Sensor kits for the LEGO robots: one body, many sensor sets, the same in sim and on
-  the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038 step 10)
+  the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038
+  step 10; the lidar with SLAM Toolbox is the first map source, the 8x8 with mapd second)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

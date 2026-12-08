@@ -1,7 +1,9 @@
 # RFC-0006 — Mission control: the robotics product, and where it ends and flotilla begins
 
-**Status:** Proposed (2026-11-14) — a vision, for the operator's review;
-[RFC-0014](RFC-0014-mission-control.md) supersedes it in part (its §2.1). The operator's direction:
+**Status:** Historic, superseded by [RFC-0014](RFC-0014-mission-control.md) (Mission Control, built
+in `apps/mission-control/`; status set 2026-12-08 in the closure pass; the operator: "Yes, do it
+all"). Was: Proposed (2026-11-14), a vision, for the operator's review; RFC-0014 superseded it in
+part (its §2.1). The operator's direction:
 the brain's UI is planned from the start as MCP, Slack and a small dev page, "like mission
 control", that evolves later; everything robot-specific goes into it, growing from the NXT web UI
 we already have, toward an independent, open-source robotics product.

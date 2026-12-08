@@ -1,9 +1,11 @@
 # RFC-0030: Missions, planning as a module and Mission Control as the executor
 
-**Status:** Proposed, revision 2 (2026-11-26), after the advisor's
-[review](../wip/RFC-0030-REVIEW-2026-11-26.md), which the operator approved folding in. For the
-operator's decision. Built so far: row 1 of section 7, step 1 of 4.4 (the carve-out, 2026-11-26);
-nothing else. Findings are cited as (review C1) and so on.
+**Status:** Accepted (status set 2026-12-08 in the closure pass; the operator: "Yes, do it all"):
+the operator's decisions of 2026-11-26 below are the RFC's; question 7 (flotilla, RFC-0005) stays
+deferred to after MVP 2. Revision 2 (2026-11-26), after the advisor's
+[review](../wip/RFC-0030-REVIEW-2026-11-26.md), which the operator approved folding in. Built so
+far: row 1 of section 7, step 1 of 4.4 (the carve-out, 2026-11-26); nothing else. Findings are
+cited as (review C1) and so on.
 **Date:** 2026-11-26
 **Decided by the operator on 2026-11-26 (recorded here, not open):** the platform keeps two
 modes, named "manual" and "auto" (section 6.1); auto works as plan, review, then execute

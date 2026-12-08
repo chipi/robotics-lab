@@ -3,7 +3,12 @@
 > Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
 > this text keeps the names of its time.
 
-**Status:** Proposed (2026-11-15) — for the operator's review.
+**Status:** Historic: renamed the Observatory ([RFC-0018](RFC-0018-lab-projects-and-seams.md), built
+2026-11-19); its decisions were taken through [RFC-0010](RFC-0010-run-store-v2.md) and
+[ADR-0003](../adr/ADR-0003-miniview-drawing-three-js.md) to
+[ADR-0005](../adr/ADR-0005-miniview-api-live-from-the-start.md), and its views are
+[RFC-0023](RFC-0023-the-views.md)'s (status set 2026-12-08 in the closure pass; the operator: "Yes,
+do it all"). Was: Proposed (2026-11-15), for the operator's review.
 **Product and UX:** [PRD-001](../prd/PRD-001-miniview.md), [UXS-001](../uxs/UXS-001-miniview.md).
 **Builds on:** [RFC-0007](RFC-0007-platform.md) (the platform), [ADR-0002](../adr/ADR-0002-viewers-rerun-and-lichtblick.md)
 (Rerun and Lichtblick stay); serves [RFC-0008](RFC-0008-challenge-course.md) (the challenge course).

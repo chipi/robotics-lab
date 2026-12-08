@@ -1,7 +1,11 @@
 # RFC-0004 — Missions in words, perception and planning: the brain's models and tools
 
-**Status:** Proposed, revision 2 (2026-11-14): missions described in plain words with end options,
-and the [review](../wip/REVIEW-2026-11-14-duck-rfcs.md) taken in. Phase-1 models live.
+**Status:** Accepted in part, superseded in part (status set 2026-12-08 in the closure pass; the
+operator: "Yes, do it all"). The phase-1 models are live. Replaced since: the planner by
+[RFC-0030](RFC-0030-missions.md) (planning as a module), the object layer by
+[RFC-0016](RFC-0016-objects-and-semantic-map.md). Not run: the LLM planner on a real endpoint
+(KNOWN-ISSUES K20). Was: Proposed, revision 2 (2026-11-14): missions described in plain words with
+end options, and the [review](../wip/REVIEW-2026-11-14-duck-rfcs.md) taken in.
 **Builds on:** [RFC-0002](RFC-0002-robot-brain.md) (modes, layers),
 [MICRODUCK.md](../wip/MICRODUCK.md), [EVAL-HARNESS-ROBOTS.md](../wip/EVAL-HARNESS-ROBOTS.md).
 

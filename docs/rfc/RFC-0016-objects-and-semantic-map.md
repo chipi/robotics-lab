@@ -1,7 +1,10 @@
 # RFC-0016 — Objects, landmarks and a semantic map: "this is the kitchen", "go to the fridge"
 
 **Status:** Accepted, revision 3 (the operator, 2026-11-18: "let's fully implement this … at least
-an MVP and a good starting point"); being built.
+an MVP and a good starting point"). The MVP is built (checked 2026-12-08): the kinds catalogue and
+objects in `libs/worldmodel`, sites and areas in Mission Control (`sites.py`); what is not, row by
+row, is in [the inventory](../adr/inventory/RFC-0016.md). A site is also where RFC-0038 D12 puts the
+library of locations.
 **Builds on:** [RFC-0002](RFC-0002-robot-brain.md) (the robot brain),
 [RFC-0004](RFC-0004-perception-and-planning.md) (the world model: this is its object layer; a VLM
 would be one more recogniser), [RFC-0013](RFC-0013-robot-eye.md) (the robot's eye),
