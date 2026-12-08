@@ -364,6 +364,10 @@ nav.mode = "silent"
 exc = map_raises("unused")
 nav.mode = "ok"
 check("a navigator that closes the connection with no answer is link loss too, not a malformed reply", isinstance(exc, OSError), repr(exc))
+# the robot's own poll reads the same fake navigator: one that landed while map_raises had its error set met it too (on a loaded
+# machine, 2026-12-08: rt.said {'map': 'RuntimeError'}); the check below is about link loss, so it counts from a clean poll on
+check("the poll is clean again after the direct calls", wait_for(lambda: rt.said.get("map") is None or None), rt.said)
+errs_before = len([e for e in mc.bus.since(0, 100000)[0] if e["kind"] == "error"])
 nav.errors, n_err = {"map": "ConnectionRefusedError: [Errno 111] Connection refused"}, nav.error_calls
 check("the robot's poll asks again and says nothing: no traceback, no error event, still online",
       wait_for(lambda: nav.error_calls >= n_err + 2) and rt.said.get("map") is None and robot()["online"]
@@ -562,6 +566,7 @@ r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
 check("a goal with no start pose leaves the placed frame: the pose is odometry, scaled by the navigator",
       wait_for(lambda: shown_pose()[:2] == (round(robotd.x * nav.scale, 4), 0.0) or None), shown_pose())
 call("POST", f"/goal-runs/{r['id']}/cancel")
+wait_for(lambda: run_of(r["id"])["state"] == "cancelled")      # else the contract check's goal below can meet robot_busy (seen loaded, 2026-12-08)
 nav.site = False
 check("must fail: a navigator below 1.8 answers no site_pose: no pose is shown (Mission Control has no scale to make one), the reason is, and the robot stays online",
       wait_for(lambda: "pose" not in robot()["status"] and "site_pose" in (robot()["status"].get("pose_error") or "") or None) and robot()["online"], robot()["status"])

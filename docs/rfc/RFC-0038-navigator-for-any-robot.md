@@ -225,6 +225,13 @@ start and is not used.
   the profile values fail it. The keys are required, so a duck profile version stored before this
   lacks them and the navigator refuses it (ADR-0034: such a store is converted in the same change);
   the store on this machine was empty (checked 2026-12-08).
+- **Milestone 5m:** the baseline's batch again at 368ec93 (steps 0 to 5), from a worktree held at
+  that commit, in `/work/microduck-nav-runs/rfc38-m5/arm-m5`: 30 of 30 passed (the baseline 30 of
+  30), every run at RTF 1.0 with 0 unpaired truth, all 30 recording `brain@368ec939fc94` with
+  `dirty: false`, no sudo prompt in the journal, the lock free after. Over the 30 runs, baseline
+  against 5m: mean time 42.3 against 42.8 s, mean goal error 0.112 against 0.115 m, mean clearance
+  0.229 against 0.229 m, lowest clearance 0.143 against 0.146 m; differences within the batch's own
+  spread. The duck is unchanged by step 5 as far as this batch can show.
 - **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
   gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
   client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
@@ -237,6 +244,20 @@ start and is not used.
   a turn, a straight within 3 cm of the truth, the deadman, the 15 cm stop, the lease, a restart;
   five mutants killed. Not covered: MuJoCo end to end (its NXT geometry is in no robot file yet),
   the EV3, a reset that keeps the connection, the range and battery keys, the plugins.
+- **Step 9, the plugins:** the Protocols moved to `navcore.interfaces` (relocation; the old path an
+  alias until step 8), so a robot's plugins are checked without the duck's package. `robots/lego`
+  (`lego_lab`, may import `navcore` and `runfile`) holds the NXT's and the EV3's set:
+  `diffdrive@1` (`{vx, vyaw}` to the connector, which converts; a pivot or an arc, no kick; the
+  rest by `navcore.rest`), `range1d@1` (the ultrasonic: one point ahead at its mount, no drops, from
+  the connector's second socket, `range.stream` / `range.frame`), `dead_reckoning@1` (the
+  connector's odometry placed at the start; its grid the site's extent, all free, never
+  `EmptyMap`), `looking@none`. The numbers are the robots' profiles', added with `measured:
+  "assumed"` and where each comes from (the gates' 15 cm stop, the EV3's 9.5 cm brake, the
+  footprint, the duck's values); the schema's `range` kind gained the reflex keys. Both sets pass
+  the Protocol conformance in sim and real variants; nxt-web `--sim` behind the connector, driven
+  by the plugins: the belief within 3 cm of the truth, the range shrinking at the wall. Five mutants
+  killed. Not covered: no navigator has driven them (step 10), the EV3 end to end, the EV3's gyro,
+  every number unmeasured.
 
 ## 5. Not in this RFC
 
