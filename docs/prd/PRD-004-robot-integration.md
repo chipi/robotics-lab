@@ -1,6 +1,7 @@
 # PRD-004: robot integration, bringing a robot onto the platform
 
-- **Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs"); drafted 2026-11-30; its open questions decided by the operator the same day
+- **Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs");
+drafted 2026-11-30; its open questions decided by the operator the same day
 - **Authors:** Marko Dragoljevic (operator); drafted by an agent
 - **Related UX spec:** none yet (the Settings, Calibration and Layers tabs are covered by
   [RFC-0023](../rfc/RFC-0023-the-views.md); a UXS follows if the operator wants one)

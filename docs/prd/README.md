@@ -9,7 +9,8 @@ surface ([How we decide and document](../process.md), [the surface map](../surfa
 - [PRD-002 — Mission Control: operating the robots, one place for the operator and for
   agents](PRD-002-mission-control.md) (Accepted, 2026-12-08; drafted 2026-11-30)
 - [PRD-003 — The Observatory: explaining every run, live or past, for any
-  robot](PRD-003-observatory.md) (Accepted, 2026-12-08; drafted 2026-11-30; the whole Observatory, PRD-001 its base)
+  robot](PRD-003-observatory.md) (Accepted, 2026-12-08; drafted 2026-11-30; the whole Observatory,
+  PRD-001 its base)
 - [PRD-004 — Robot integration: bringing a robot onto the
   platform](PRD-004-robot-integration.md) (Accepted, 2026-12-08; drafted 2026-11-30)
 - [PRD-005 — Training and evaluation: making a plugin, evaluating it, adopting

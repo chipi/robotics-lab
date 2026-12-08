@@ -1,6 +1,7 @@
 # PRD-003: The Observatory — explaining every run, live or past, for any robot
 
-**Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs"); drafted 2026-11-30; its open questions decided by the operator the same day.
+**Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs");
+drafted 2026-11-30; its open questions decided by the operator the same day.
 
 - **Authors:** Marko Dragoljevic, drafted by an agent
 - **Related UX spec:** [UXS-001](../uxs/UXS-001-miniview.md) (written for the miniview days; a

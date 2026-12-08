@@ -1,6 +1,7 @@
 # PRD-002: Mission Control — operating the robots, one place for the operator and for agents
 
-**Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs"); drafted 2026-11-30; its open questions decided by the operator the same day.
+**Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs");
+drafted 2026-11-30; its open questions decided by the operator the same day.
 
 - **Authors**: Marko Dragoljevic, drafted by a Claude session
 - **Surface**: Mission Control, the page and its MCP server (the first two rows of
