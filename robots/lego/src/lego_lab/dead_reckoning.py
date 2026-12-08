@@ -49,6 +49,7 @@ class DeadReckoning:
         self.by_speed = []
         self.seen = None             # a source with no account of itself says nothing
         self.source = None           # no map service: the navigator binds no map socket for this source
+        self.landmarks = self.closure_agree_m = self.assoc_m = self.unique_m = None      # no landmark numbers: the objects are refused (no camera)
         self.frame = (0.0, 0.0, 0.0)  # the site <- odometry change `place` set; none until then
         self.rpc = None
 

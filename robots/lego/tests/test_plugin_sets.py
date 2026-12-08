@@ -21,7 +21,7 @@ LEAKS = {
     "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
-    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
 }
 
 # The robots' values as the navigator reads them: each derived or stated in the profile (robots/<robot>/profile.json, with where from).
@@ -129,6 +129,8 @@ for robot, variants in SETS.items():
                       emergency_mm=rs.emergency_mm, scale=loc.scale)
         check(f"{tag} pinned: the plugins' numbers (the profile's)", pinned == PINNED[robot], pinned)
         check(f"{tag} pinned: the localisation names no map service (the navigator binds no map socket for it)", loc.source is None, loc.source)
+        check(f"{tag} pinned: the localisation has no landmark numbers, closure tolerance or association numbers (no camera: no objects)",
+              (loc.landmarks, loc.closure_agree_m, loc.assoc_m, loc.unique_m) == (None, None, None, None))
         check(f"{tag} pinned: the ultrasonic reports no drop (NO_DROPS) and its obstacle memory reaches its own 0.8 m", rs.drops is NO_DROPS and rs.layer_m == 0.8,
               (rs.drops, rs.layer_m))
 

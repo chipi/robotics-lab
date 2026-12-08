@@ -176,6 +176,12 @@ class Localisation(Protocol):
     source: str | None      # the map service the source draws on (the duck's `mapd`), None for one that has none: the navigator binds a map socket only for the former
     seen: dict | None       # the source's last account of itself (lost, loops, relocalizations, islands); None before it says anything
     place: Callable | None  # place(pose) -> the frame change; None for a source that cannot be placed on the map
+    # What the navigator needs of a source to keep objects (a camera's, RFC-0016) and to check a loop closure against them; None for a source with
+    # no landmark numbers, which refuses the objects. The gate's own numbers (`belief.fix`: jump, parted, move) are the belief's.
+    landmarks: Any | None   # the relocaliser's numbers: match_m, range_m, anchor_*, window_s, min_n, spread_m, deadband_m, gain, max_step_m
+    closure_agree_m: float | None   # a held loop closure is taken when the landmarks put their anchors within this of where it puts them
+    assoc_m: float | None   # a detection this close to a tracked object of its kind is that object
+    unique_m: float | None  # ... for a kind the site has one of: drift between two sightings
 
     def bind(self, rpc) -> None:
         """The channel the source answers on: the map socket's, None for a source with no `source`."""

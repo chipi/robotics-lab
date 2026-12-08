@@ -285,8 +285,7 @@ class Navigator:
         """The robot's numbers, from its profile (RFC-0020): everything the navigator decides with that is the robot's and not its
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
         self.profile = profile
-        loco, fp, eb, look = profile.locomotion, profile.footprint, profile.error_budget, profile.looking
-        fix = profile.localisation.fix
+        loco, fp, look = profile.locomotion, profile.footprint, profile.looking
         self.loco, self.fp = loco, fp
         self.pace_cfg = loco.pace
         self.cal_fields = self.kit.calibration(profile)      # what the robot's kit adds to the calibration event: the duck's `tof`, none for a kit with none
@@ -317,7 +316,7 @@ class Navigator:
         r = loco.rest
         self.rest_limits = rest.Limits(r.window_s, r.still_m, math.radians(r.still_deg), r.max_s)
         self.limits = Limits(walk_over_m=loco.step_over_m, overhead_m=fp.overhead_clear_m, stand_m=fp.standoff_m,
-                             assoc_m=eb.assoc_m, unique_m=eb.unique_m)
+                             assoc_m=mp.assoc_m, unique_m=mp.unique_m)
         # the robot-tagged anomalies' numbers (RFC-0019 step 1); a profile without the block raises none that need them
         an = profile.get("anomalies")
         self.anomalies = profile.anomalies if an else None
@@ -430,7 +429,7 @@ class Navigator:
                             decision=decision("frames_parted", f"the belief's frame is {math.hypot(d[0], d[1]):.2f} m, "
                                               f"{math.degrees(d[2]):.1f} deg from mapd's", delta=shown))
                 held = (self.loc.last_fix or {}).get("status") == "held"
-                fx = self.profile.localisation.fix
+                fx = self.loc.fix       # the belief's own gate numbers (the source's fix block)
                 margin, unit = anom.over(math.hypot(d[0], d[1]), fx.parted_m, abs(d[2]), fx.parted_rad)
                 self.anomaly("frames_parted", f"the belief's frame is {math.hypot(d[0], d[1]):.2f} m, {math.degrees(d[2]):.1f} deg from "
                              f"mapd's" + ("; a held fix" if held else ""), "major" if held else None, margin=margin,
@@ -471,7 +470,7 @@ class Navigator:
         if h is None:
             self._closure_window = []
             return False
-        agree_m = self.profile.localisation.closure.agree_m
+        agree_m = self.localisation.closure_agree_m
         window = self.reloc.probe(found, compose(h, pose), now, self._closure_window)
         v = self.reloc.agreement(window, agree_m)
         self._closure_window = window if v is None else (window[-1:] if v["status"] == "refused" else [])
@@ -489,7 +488,7 @@ class Navigator:
         f = self.loc.last_fix
         if not f or f["status"] != "held":
             return
-        fx = self.profile.localisation.fix
+        fx = self.loc.fix
         turn = abs(wrap(f["after"][2] - f["before"][2])) if f.get("before") else 0.0
         margin, unit = anom.over(f["moved_m"], fx.jump_m, turn, fx.jump_rad)
         seen = self.localisation.seen or {}
@@ -1460,10 +1459,12 @@ class Navigator:
         changes (mapd's last grid decides what is in sight). costs: the confirmed objects' parts join the cost map too
         (semantic_points) — off by default: the depth sensor already sees them, and a drifted copy beside the fresh
         points closed passages and fed "no room to turn" (the advisor's review; RFC-0016 §5, to be measured)."""
+        if self.limits is None or self.localisation.landmarks is None:
+            raise ValueError("this robot's plugins give no limits or landmark numbers for objects: a robot with no camera keeps none")
         self.semantic = semantic if semantic is not None else SemanticMap(kinds, limits=self.limits)     # a site's map, or a fresh one
         self.object_costs = costs
         self.semantic.limits = self.limits       # a site's map was built before this navigator knew its robot
-        self.reloc = Relocaliser(self.semantic, numbers=self.profile.localisation.landmarks)
+        self.reloc = Relocaliser(self.semantic, numbers=self.localisation.landmarks)
         if semantic is not None:
             self.semantic.anchor_landmarks()      # a site's landmarks, where they were kept: the run's belief is checked against them
         period = camera.cfg["period_s"]
@@ -1509,7 +1510,7 @@ class Navigator:
                                               f"belief moved {fixed.get('step')}", **{k: v for k, v in fixed.items()
                                                                                       if k in ("n", "median", "spread_m")}))
                 if fixed["status"] == "refused":
-                    lm = self.profile.localisation.landmarks
+                    lm = self.localisation.landmarks
                     self.anomaly("reloc_refused", f"{fixed['n']} landmark sightings in {lm.window_s:g} s disagree by {fixed['spread_m']:.2f} m "
                                  f"(limit {lm.spread_m}); no correction", margin=fixed["spread_m"] - lm.spread_m,
                                  values={"n": fixed["n"], "spread_m": fixed["spread_m"], "median": fixed["median"], "landmarks": fixed["landmarks"],
