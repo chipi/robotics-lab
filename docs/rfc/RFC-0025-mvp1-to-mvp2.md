@@ -2345,6 +2345,11 @@ decided. NVIDIA's Isaac ROS documentation on its `main` branch says its packages
 and a Lyrical node interoperate over DDS (standard messages usually do). It matters only if an
 Isaac ROS node is ever added; question 28.
 
+Note (2026-12-08): the operator has a Jetson Orin Nano Super developer kit arriving, so an Isaac
+ROS node is now a real possibility and question 28 a live one. Jazzy stays decided for the lab;
+which JetPack, Ubuntu and ROS 2 the kit runs, and whether Isaac ROS fits a Jazzy lab, is checked
+when it arrives ([RFC-0039](RFC-0039-lego-sensor-kits.md) section 5).
+
 ### 8.11 Where Gazebo runs
 
 - **A.** The workstation. **B.** The workstation and the MacBook.

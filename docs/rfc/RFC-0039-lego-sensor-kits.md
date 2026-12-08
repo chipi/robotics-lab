@@ -164,3 +164,11 @@ recordings the operator mentioned (a separate idea).
 - Whether CI can render (2.3); if not, camera tests run on the workstation only.
 - The Pi's adapter plate (2.7): printed, cut, or improvised, depending on whether the operator has
   a 3D printer or access to one.
+- **The Jetson (added 2026-12-08):** the operator has a Jetson Orin Nano Super developer kit
+  coming. Where it serves: (a) on the desk, as the camera host: the D435f sends raw depth to its
+  host, which the Jetson's GPU handles easily and a Pi 5 only tightly; (b) Isaac ROS, which makes
+  RFC-0025 question 28 a live choice; (c) on a robot, only one that carries it: the developer kit
+  is several times a Pi 5's weight and power (not measured), which section 2.7's deck and tipping
+  check were not sized for. Recommendation: the Pi stays the LEGO robots' compute; the Jetson
+  starts at the desk as the cameras' host and the place to try Isaac ROS, and goes on a robot only
+  after a weight and tipping check in MuJoCo (2.7). The operator decides.

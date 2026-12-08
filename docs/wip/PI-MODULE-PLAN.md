@@ -33,6 +33,17 @@ mapd second (see "The depth sensor" and "Order"). The text below that says other
 - An NXT 2.0 (the Shooterbot set) and an NXT education set. The education set (9797) is believed to
   add an ultrasonic, a light, a sound and two touch sensors; not checked against the box.
 - An EV3 with a gyro sensor. Which set is not stated; the gyro is what matters for heading.
+- **The Pi, ordered 2026-12-08:** a Raspberry Pi 5 8 GB starter set (case, 32 GB microSD with Pi
+  OS, the 27 W supply, HDMI cable; EUR 212), with the Active Cooler (EUR 6.99) and a 64 GB microSD
+  (EUR 9.95). The 64 GB card is the Pi's; the set's 32 GB card is the EV3's ev3dev card (ev3dev
+  takes SDHC, up to 32 GB). The cooler because ROS 2 and SLAM Toolbox are a sustained load and the
+  Pi 5 throttles when hot. Not taken: the RTC battery (network time keeps the clocks together),
+  passive heatsinks, the 128 GB card.
+- **An NVIDIA Jetson Orin Nano Super developer kit, arriving in a few days (the operator,
+  2026-12-08).** 8 GB, a GPU, power modes of about 7 to 25 W, by NVIDIA's announcement (not
+  verified here; nor its weight, nor which JetPack and Ubuntu it ships with, which decides whether
+  ROS 2 Jazzy runs natively or in a container). What it is for is open: RFC-0039 question 5 and
+  RFC-0025 question 28.
 
 ## The depth sensor: three options
 
