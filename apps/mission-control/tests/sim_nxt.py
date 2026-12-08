@@ -1,9 +1,9 @@
 """Mission Control on the NXT simulator, end to end (phase 5 item 4d, unit D7): the NXT's `sim_duck`.
 
-    cd apps/mission-control && uv run python tests/sim_nxt.py [--only drive,wall,...]      # make sim-nxt
+    cd apps/mission-control && uv run python tests/sim_nxt.py [--kind nxt-mujoco-sim] [--only drive,wall,...]      # make sim-nxt, make sim-nxt-mujoco
 
-NOT in `make test-control`: it starts the kinematic simulator (nxt-web --sim, in the apartment) through simhost, the host kind
-`nxt-kinematic-sim`, and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
+NOT in `make test-control`: it starts the simulator (nxt-web --sim, in the apartment) through simhost, the host kind
+`nxt-kinematic-sim` (the 2D world; the default) or, with `--kind nxt-mujoco-sim`, MuJoCo (RFC-0037; robots.nxt-mujoco), and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
 nothing real. Everything it writes goes to a folder of its own in the system temp dir: nxt-web's data and config, the run recordings (a data
 folder with the Observatory's index), the test installation file, the host file, Mission Control's state.
 
@@ -34,6 +34,8 @@ from pathlib import Path
 
 from common import check, finish
 
+from runfile import keys, mcapio
+
 import simhost
 from simhost import nxt as simnxt
 from mission_control.api import serve
@@ -45,12 +47,17 @@ CONTROL = REPO / "apps" / "mission-control"
 OBSERVATORY = REPO / "apps" / "observatory" / ".venv" / "bin" / "observatory"
 SCENE = REPO / "scenes" / "apartment" / "scene.json"
 START = (0.0, 2.0, math.pi / 2)           # facing north, down the corridor to the north wall
+KINDS = {"nxt-kinematic-sim": ("robots.nxt-registered", "nxt-1"), "nxt-mujoco-sim": ("robots.nxt-mujoco", "nxt-mj-1")}      # kind -> (robot folder, robot id)
 SCENARIOS = ("drive", "wall", "stop", "takeover", "deadman", "replay")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", help="comma separated: " + ", ".join(SCENARIOS) + " (replay needs a run, so it drives once itself when no scenario before it did)")
+ap.add_argument("--kind", choices=sorted(KINDS), default="nxt-kinematic-sim", help="the host kind simhost starts nxt-web as: the 2D kinematic world or MuJoCo (RFC-0037)")
 ap.add_argument("--keep", action="store_true", help="keep the working folder (nxt-web's log, the runs, Mission Control's state) to read after a failure")
 ARGS = ap.parse_args()
+KIND = ARGS.kind
+ROBOTS, RID = KINDS[KIND]
+ENGINE = simnxt.ENGINES[KIND]
 only = set(ARGS.only.split(",")) if ARGS.only else None
 if only is not None and only - set(SCENARIOS):
     raise SystemExit(f"--only takes {', '.join(SCENARIOS)}; not {sorted(only - set(SCENARIOS))}")
@@ -102,7 +109,7 @@ os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {
     "registration": str(REPO / "robots" / "nxt-shooterbot" / "registration.json"), "variant": "sim", "placement": "workstation",
     "connections": {"nxt-web": NXT, "nxt-gate": f"127.0.0.1:{NXT_GATE_PORT}"}}}}))
-(tmp / "host.json").write_text(json.dumps({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "sim-state"),
+(tmp / "host.json").write_text(json.dumps({"host": 1, "kind": KIND, "robot": RID, "state": str(tmp / "sim-state"),
                                            "nxt_web": {"url": NXT, "project": str(REPO / "apps" / "nxt-web"), "gate": f"127.0.0.1:{NXT_GATE_PORT}"}, "scene": str(SCENE),
                                            "start": list(START), "params": None, "takeover_names": str(tmp / "takeover.txt")}))
 # nxt-web, started by simhost, inherits these: its config and data in the scratch folder, its recordings where the Observatory reads them
@@ -111,7 +118,7 @@ os.environ["OBSERVATORY_DATA"] = str(data)
 HOST = simhost.load(tmp / "host.json")
 own: list = []                            # the processes this test started itself (the Observatory)
 
-mc = MissionControl([RobotConfig(json.loads((CONTROL / "robots.nxt-registered" / "nxt-1.json").read_text()))], state_dir=tmp / "state")
+mc = MissionControl([RobotConfig(json.loads((CONTROL / ROBOTS / f"{RID}.json").read_text()))], state_dir=tmp / "state")
 srv = serve(mc, "127.0.0.1", 0)
 BASE = f"http://127.0.0.1:{srv.server_address[1]}/api/v1"
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -123,7 +130,7 @@ def call(method, path, body=None):
 
 
 def robot():
-    return call("GET", "/robots/nxt-1")[1]["robot"]
+    return call("GET", f"/robots/{RID}")[1]["robot"]
 
 
 def status():
@@ -165,18 +172,18 @@ def hold(session, vx, vyaw, seconds, until=None):
     """Drive as a client does: the command again every 200 ms (a command lasts the deadman's 0.6 s), for `seconds` or until `until()`."""
     end, code = time.monotonic() + seconds, 200
     while time.monotonic() < end and not (until and until()):
-        code = call("POST", "/robots/nxt-1/drive", {"session": session, "vx": vx, "vyaw": vyaw})[0]
+        code = call("POST", f"/robots/{RID}/drive", {"session": session, "vx": vx, "vyaw": vyaw})[0]
         time.sleep(0.2)
     return code
 
 
 def acquire(client):
-    st, b = call("POST", "/robots/nxt-1/lock", {"client": client})
+    st, b = call("POST", f"/robots/{RID}/lock", {"client": client})
     return b["lock"]["session"] if st == 200 else None
 
 
 def release(session):
-    call("DELETE", "/robots/nxt-1/lock", {"session": session})
+    call("DELETE", f"/robots/{RID}/lock", {"session": session})
 
 
 def recording_key():
@@ -203,6 +210,7 @@ try:
     print("\n--- the simulator, started by simhost", flush=True)
     st = nxt_status()
     check("simhost started nxt-web in the simulator, in the apartment's scene, and it answers connected", st.get("connected") is True and st.get("fake") is True, {k: st.get(k) for k in ("connected", "fake")})
+    check(f"nxt-web runs on the {ENGINE} engine the host kind names: its link detail says so", f"{ENGINE} simulator" in str(st.get("link_detail")), st.get("link_detail"))
     pose = truth()
     check("the truth reads the start pose (0, 2, facing north) within 1 mm and 1 mrad",
           abs(pose[0] - START[0]) < 1e-3 and abs(pose[1] - START[1]) < 1e-3 and abs(pose[2] - START[2]) < 1e-3, pose)
@@ -240,7 +248,7 @@ try:
         # the sim about 0.45 rad. Which is right is the brick's to say (D1, K16); this checks the direction and that it turns on the spot
         check("a turn in place to the left for 1 s at 1 rad/s: the heading grew counter-clockwise (0.3 to 1.2 rad, printed) and the robot stayed within 3 cm",
               0.3 < turned < 1.2 and math.dist(c[:2], b[:2]) < 0.03, (b, c, f"turned {turned:.2f} rad"))
-        check("a client that is not the holder is refused with the holder named", call("POST", "/robots/nxt-1/lock", {"client": "phone"})[1]["error"]["holder"] == "sim-nxt")
+        check("a client that is not the holder is refused with the holder named", call("POST", f"/robots/{RID}/lock", {"client": "phone"})[1]["error"]["holder"] == "sim-nxt")
         release(sess)
         check("releasing frees the robot and ends the recording: a finished run", wait_for(lambda: robot()["lock"]["holder"] is None and not status().get("recording"), 5), robot()["lock"])
         runs["drive"] = key
@@ -286,9 +294,9 @@ try:
         key = recording_key()
         hold(sess, 0.15, 0.0, 1.0)
         moving = not stands_still(0.4)
-        st, b = call("POST", "/robots/nxt-1/stop", {"client": "bystander"})
+        st, b = call("POST", f"/robots/{RID}/stop", {"client": "bystander"})
         halt = truth()
-        refused = call("POST", "/robots/nxt-1/drive", {"session": sess, "vx": 0.15, "vyaw": 0})
+        refused = call("POST", f"/robots/{RID}/drive", {"session": sess, "vx": 0.15, "vyaw": 0})
         check("the robot was moving; STOP from a client that holds nothing is confirmed", moving and st == 200 and b["stop"]["confirmed"] is True, (moving, st, b))
         # "lease_ended" with nxt-web's reason when the drive beats Mission Control's next poll, "no_lease" when the poll has already told the client it lost the lease
         check("the holder's lease ended with it: its next drive is refused, and nothing moves",
@@ -309,15 +317,15 @@ try:
         wait_for(lambda: (status().get("recording") or {}).get("ours") is True, 5)
         key = recording_key()
         hold(phone, 0.15, 0.0, 1.0)
-        st, b = call("POST", "/robots/nxt-1/lock/takeover", {"client": "script"})
+        st, b = call("POST", f"/robots/{RID}/lock/takeover", {"client": "script"})
         check("a name that is not on the list is refused, and the phone's drive still works", st == 403 and b["error"]["code"] == "not_allowed"
               and hold(phone, 0.15, 0.0, 0.4) == 200, (st, b))
-        st, b = call("POST", "/robots/nxt-1/lock/takeover", {"client": "operator-laptop"})
+        st, b = call("POST", f"/robots/{RID}/lock/takeover", {"client": "operator-laptop"})
         at_takeover = truth()
         check("operator-laptop is on it: the robot is stopped and the laptop holds the lock", st == 200 and wait_for(lambda: robot()["lock"]["holder"] == "operator-laptop", 5)
               and stands_still(), (st, b))
         laptop = b["lock"]["session"]
-        st, b = call("POST", "/robots/nxt-1/drive", {"session": phone, "vx": 0.15, "vyaw": 0})
+        st, b = call("POST", f"/robots/{RID}/drive", {"session": phone, "vx": 0.15, "vyaw": 0})
         check("the phone's next drive is refused and the robot has not moved", st == 409 and math.dist(truth()[:2], at_takeover[:2]) < 0.01, (st, b))
         hold(laptop, 0.15, 0.0, 1.0)
         check("the laptop drives it: the truth moved north", truth()[1] > at_takeover[1] + 0.1, (at_takeover, truth()))
@@ -371,6 +379,9 @@ try:
         st, run = raw("GET", f"{OBS}/runs/{key}")
         check("the run opens: nxt, the apartment, ended (not live, not broken)", st == 200 and run.get("status") == "ended" and run.get("scene") == "apartment",
               (st, {k: run.get(k) for k in ("status", "scene", "scene_changed")}))
+        recorded = mcapio.read(keys.run_dir(data, key))[0][2]
+        check(f"the run says which engine made it, in its record and in the Observatory's view of it: simulator.engine is {ENGINE}",
+              recorded.get("simulator") == {"engine": ENGINE} and run.get("simulator") == {"engine": ENGINE}, (recorded.get("simulator"), run.get("simulator")))
         st, fr = raw("GET", f"{OBS}/runs/{key}/frames")
         truths, beliefs = (fr.get("truth") or []), (fr.get("belief") or [])
         print("   frames:", sorted(fr), "ticks:", fr.get("ticks"), flush=True)

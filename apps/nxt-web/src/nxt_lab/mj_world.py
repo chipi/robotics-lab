@@ -55,10 +55,17 @@ class MjWorld:
         self._rows = {s: [a for a in range(self.model.nu)
                           if (n := mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, a)) == s or n.startswith(s + "_")] for s in SIDES}
         self._sprocket = {s: self.model.jnt_qposadr[self._jid(s)] for s in SIDES}
-        self._rad_s_at_100 = self.params.speed_m_s / radius
-        # The tachos count the sprocket's degrees. The motor-to-track ratio is not known: it is taken so that full power reads the 2D world's
-        # tacho_deg_s_per_power, which keeps one odometry geometry (WorldParams.track_geometry) right for both engines.
-        self._tacho_ratio = self.params.tacho_deg_s_per_power * 100.0 / math.degrees(self._rad_s_at_100)
+        no_load = [n for n in spec.numerics if n.name == "no_load_rad_s"]
+        if no_load:
+            # a wheeled base (robots/ev3-base): the wheel sits on the motor's shaft, so power 100 is the motor's no-load speed (the model's
+            # own number, not WorldParams.speed_m_s) and the tacho counts the wheel's degrees, the motor's own
+            self._rad_s_at_100 = float(no_load[0].data[0])
+            self._tacho_ratio = 1.0
+        else:
+            self._rad_s_at_100 = self.params.speed_m_s / radius
+            # The tachos count the sprocket's degrees. The motor-to-track ratio is not known: it is taken so that full power reads the 2D
+            # world's tacho_deg_s_per_power, which keeps one odometry geometry (WorldParams.track_geometry) right for both engines.
+            self._tacho_ratio = self.params.tacho_deg_s_per_power * 100.0 / math.degrees(self._rad_s_at_100)
         self._rest_z = None
         self.start = start
         self._place(start, self._stand_z + 0.004)
@@ -76,17 +83,20 @@ class MjWorld:
         return mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, 1)
 
     def _add_ultrasonic(self, spec: "mujoco.MjSpec") -> None:
-        """us_rays rangefinder rays across us_cone_deg, from a site us_forward_m ahead of the body's centre and us_height_m above the floor."""
+        """us_rays rangefinder rays across us_cone_deg, from a site us_forward_m ahead of the body's centre and us_height_m above the floor
+        (or, when the model has a site called "ultrasonic", from that: the sensor's own place on the built robot)."""
         p = self.params
         body = spec.worldbody.first_body()
         stand_z = next(n for n in spec.numerics if n.name == "stand_z_m").data[0]
+        there = next((s for s in spec.sites if s.name == "ultrasonic"), None)
+        origin = list(there.pos) if there is not None else [p.us_forward_m, 0.0, p.us_height_m - stand_z]
         half = math.radians(p.us_cone_deg) / 2.0
         to_x = [math.sqrt(0.5), 0.0, math.sqrt(0.5), 0.0]          # a site's ray runs along its z: turn z to x, then by the ray's angle about z
         for k in range(p.us_rays):
             offset = 0.0 if p.us_rays == 1 else -half + k * 2.0 * half / (p.us_rays - 1)
             quat = np.zeros(4)
             mujoco.mju_mulQuat(quat, np.array([math.cos(offset / 2), 0.0, 0.0, math.sin(offset / 2)]), np.array(to_x))
-            body.add_site(name=f"us{k}", pos=[p.us_forward_m, 0.0, p.us_height_m - stand_z], quat=quat, size=[0.002, 0.002, 0.002], group=4)
+            body.add_site(name=f"us{k}", pos=origin, quat=quat, size=[0.002, 0.002, 0.002], group=4)
             sensor = spec.add_sensor(name=f"us{k}", type=mujoco.mjtSensor.mjSENS_RANGEFINDER, objtype=mujoco.mjtObj.mjOBJ_SITE,
                                      objname=f"us{k}")
             sensor.intprm[0] = 1                                   # what <rangefinder> writes: one value, the distance

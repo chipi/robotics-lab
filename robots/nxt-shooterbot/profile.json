@@ -50,7 +50,7 @@
         "recognisers": [],
         "guardrails": [],
         "skills": [],
-        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a kinematic world read from scene.json); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No pose, no map, no navigator: status, drive and STOP only"
+        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a world read from scene.json, on the 2D kinematic engine or on MuJoCo, RFC-0037; the numbers of either are assumptions); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No pose, no map, no navigator: status, drive and STOP only"
       }
     },
     "real": {}

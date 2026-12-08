@@ -1,0 +1,9 @@
+{
+  "label": "EV3 two-wheel base (MOC-155950, approximation)",
+  "description": "APPROXIMATION of jbeisser's 31313 EV3 Base Robot (Rebrickable MOC-155950), placed by hand in base.ldr from steps 1-16 and 20 of its instructions PDF; the line-follower attachment (steps 17-19) is not built. Our additions (operator, 2026-12-08, not the MOC's): one EV3 ultrasonic sensor in front on a second 5x7 frame, one EV3 gyro sensor behind on the black 9-beam. The wheel is a 56 mm cylinder, an estimate. robot.urdf and robot.xml by robots/ldraw/from_ldraw.py; meshes by `make robots-lego`",
+  "backend": "ev3-gate",
+  "ports": {"B": "left", "C": "right", "2": "gyro", "4": "ultrasonic"},
+  "ports_why": "the motor letters are the EV3 education convention (B left, C right), not read from the MOC, whose pictures show no cables; the sensor ports are the operator's choice to wire as stated: gyro on 2, ultrasonic on 4",
+  "stand_z": 0.0618,
+  "stand_z_why": "the root link's bounding-box centre above the floor, from the model (the generator's summary line)"
+}

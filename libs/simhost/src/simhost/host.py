@@ -11,7 +11,8 @@ map, gate, camera; the camera is served by the runner, RFC-0021 step 6). `truth_
 body server's (the evaluator's only); null on a host with no truth (the real duck behind its forwarded sockets).
 
 The host file above is the duck's (`pollen-duck-sim`). Its `kind` picks the reader (kinds.KINDS); the other kind,
-`nxt-kinematic-sim` (nxt-web --sim, no Pollen keys), is read into an NxtHost (docs/wip/NXT-D0.md):
+`nxt-kinematic-sim` (nxt-web --sim, no Pollen keys), is read into an NxtHost (docs/wip/NXT-D0.md); a third kind, `nxt-mujoco-sim` (RFC-0037),
+is the same file and contract with `--engine mujoco` (its parse refuses it when MuJoCo does not import in nxt-web's venv):
 
     {"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": "~/.cache/nxt-sim",
      "nxt_web": {"url": "http://127.0.0.1:8000", "project": "/work/robotics-lab/apps/nxt-web"},

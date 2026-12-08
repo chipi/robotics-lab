@@ -62,6 +62,10 @@ kinematic`. The model turns by its own geometry, so `turn_rad_s` and `turn_slip`
 do not apply to it; the robot turns about 2.8 times faster than the kinematic world's. Every
 number of the model is an assumption until measured (RFC-0037, level 2).
 
+Under Mission Control, simhost's host kind `nxt-mujoco-sim` starts nxt-web with `--engine mujoco`
+(`nxt-kinematic-sim` with `--engine kinematic`), and a recording made in `--sim` says which in its
+run: `simulator.engine`, `kinematic` or `mujoco`, which the Observatory serves with the run.
+
 **Anywhere, in Docker** (`apps/nxt-web/Dockerfile`; config and recordings in the `nxt-web-data` volume):
 
 ```sh

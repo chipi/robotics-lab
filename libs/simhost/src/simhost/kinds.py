@@ -6,6 +6,7 @@ have in common)."""
 
 from __future__ import annotations
 
+import dataclasses
 import urllib.parse
 from dataclasses import dataclass
 from typing import Callable
@@ -28,6 +29,7 @@ class Kind:
     checkout: Callable       # (host) -> the simulator's source checkout (a run's build records its commit), or None
     socket: Callable         # (host, name) -> the Path of the robot's Unix socket of that name (robot, depth, map, gate, camera), or None: the kind has none
     simulates: tuple         # sensor kinds the simulator makes readings for (RFC-0025 §3.9); recorded, not yet enforced
+    engine: str | None = None   # the physics the simulator runs on, where a kind has a choice (the NXT's: kinematic or mujoco); None: one only
 
 
 def _duck_address(host):
@@ -43,9 +45,10 @@ KINDS = {
     "pollen-duck-sim": Kind(H.parse_duck, duckworld.world, simulator.reset, simulator.down, lambda host: host.truth_port is not None,
                             _duck_address, lambda host: Body(_duck_address(host)), contactsource.duck, lambda host: host.microduck_rl,
                             lambda host, name: host.sockets.get(name), ("tof8x8", "camera")),
-    "nxt-kinematic-sim": Kind(H.parse_nxt, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
-                              lambda host: None, lambda host, name: None, ("range",)),
+    "nxt-kinematic-sim": Kind(nxt.parse, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
+                              lambda host: None, lambda host, name: None, ("range",), nxt.ENGINES["nxt-kinematic-sim"]),
 }
+KINDS["nxt-mujoco-sim"] = dataclasses.replace(KINDS["nxt-kinematic-sim"], engine=nxt.ENGINES["nxt-mujoco-sim"])      # the same contract; only the engine differs
 
 
 def world(host, scene, out=None):

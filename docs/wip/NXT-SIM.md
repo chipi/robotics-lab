@@ -163,6 +163,12 @@ libs/simhost/.venv/bin/simhost --host ~/.config/robotics-lab/nxt-sim-host.json d
   `sockets`) is an error. `url` must be `http://host:port`. `params` is a path to a `--sim-params`
   file, or null. `takeover_names` is a path to nxt-web's `--takeover-names` file (one client name
   per line), or null or absent: then nobody may take the lock from its holder.
+- Its third kind, `nxt-mujoco-sim` (RFC-0037), is the same file with `"kind": "nxt-mujoco-sim"`:
+  `reset` starts nxt-web with `--engine mujoco` (`kinematic` is passed for the other kind). The
+  file is refused, with the `uv sync --extra mujoco` to run, when MuJoCo does not import in
+  nxt-web's venv. `make sim-nxt-mujoco` is `make sim-nxt` on it, with Mission Control's robot file
+  `robots.nxt-mujoco/nxt-mj-1.json`; a recording made in `--sim` says its engine as
+  `simulator.engine` in the run (`kinematic` or `mujoco`), which the Observatory serves with it.
 - `reset [SCENE]` takes a scene.json path that replaces the host's for that start.
 - `reset` starts `<project>/.venv/bin/nxt-web --sim --world ... --start ...` itself (so `make
   nxt-sync` first), keeps its pid and log in `state` (`nxt-web.pid`, `nxt-web.log`), and stops the

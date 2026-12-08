@@ -213,6 +213,9 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_world.py >/tmp/robotics-lab-test_mj_world.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_world.log || true; echo "PASS apps/nxt-web/tests/test_mj_world.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_mj_world.py"; cat /tmp/robotics-lab-test_mj_world.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_ev3_base.py >/tmp/robotics-lab-test_mj_ev3_base.log 2>&1 \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_ev3_base.log || true; echo "PASS apps/nxt-web/tests/test_mj_ev3_base.py"; } \
+	  || { echo "FAIL apps/nxt-web/tests/test_mj_ev3_base.py"; cat /tmp/robotics-lab-test_mj_ev3_base.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_sim_mujoco.py >/tmp/robotics-lab-test_sim_mujoco.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_sim_mujoco.log || true; echo "PASS apps/nxt-web/tests/test_sim_mujoco.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_sim_mujoco.py"; cat /tmp/robotics-lab-test_sim_mujoco.log; exit 1; }
@@ -363,6 +366,10 @@ sim-duck: control-sync duck-sync ## NOT in CI: Mission Control on the real simul
 sim-nxt: control-sync nxt-sync observatory-sync ## NOT in CI: Mission Control on the NXT simulator (phase 5 item 4d unit D7): simhost starts nxt-web --sim in the apartment, a client drives it by hand through the API, hits a wall, STOP, takeover, deadman, and the run it left opens in the Observatory with the truth (no Pollen, no brick, ~1 min); ARGS="--only wall,stop" picks scenarios
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py $(ARGS)
 
+.PHONY: sim-nxt-mujoco
+sim-nxt-mujoco: control-sync nxt-sync observatory-sync ## NOT in CI: sim-nxt on MuJoCo (RFC-0037 step 4): the host kind nxt-mujoco-sim starts nxt-web --sim --engine mujoco and robots.nxt-mujoco/nxt-mj-1.json is the robot; the same scenarios, and the run records its engine (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
+	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py --kind nxt-mujoco-sim $(ARGS)
+
 .PHONY: control-run
 control-run: control-sync ## Mission Control on 127.0.0.1:$(CONTROL_PORT) in the foreground with the fake robot (apps/mission-control/robots.example), state in $(CONTROL_STATE)
 	@mkdir -p $(CONTROL_STATE)
@@ -486,9 +493,9 @@ robots-duck: duck-model-fetch ## The duck's meshes without Pollen's venv (make r
 
 LDRAW_DIR ?= $(HOME)/opt/ldraw/ldraw
 .PHONY: robots-lego
-robots-lego: observatory-sync ## The LEGO robots' descriptions (RFC-0011): the EV3 Track3r and Spike3r (LDraw OMR 31313) and the NXT Shooterbot, URDF and meshes by robots/ldraw/from_ldraw.py; needs the LDraw parts library in $(LDRAW_DIR) (ldraw.org complete.zip, unpacked in ~/opt/ldraw)
+robots-lego: observatory-sync ## The LEGO robots' descriptions (RFC-0011): the EV3 Track3r and Spike3r (LDraw OMR 31313), the NXT Shooterbot and the EV3 two-wheel base (MOC-155950), URDF and meshes by robots/ldraw/from_ldraw.py; needs the LDraw parts library in $(LDRAW_DIR) (ldraw.org complete.zip, unpacked in ~/opt/ldraw)
 	@test -f $(LDRAW_DIR)/LDConfig.ldr || { echo "robots-lego: no LDraw library in $(LDRAW_DIR); unpack ldraw.org's complete.zip into ~/opt/ldraw or set LDRAW_DIR"; exit 2; }
-	LDRAW_DIR=$(LDRAW_DIR) $(OBSERVATORY_DIR)/.venv/bin/python robots/ldraw/from_ldraw.py ev3-track3r ev3-spike3r nxt-shooterbot
+	LDRAW_DIR=$(LDRAW_DIR) $(OBSERVATORY_DIR)/.venv/bin/python robots/ldraw/from_ldraw.py ev3-track3r ev3-spike3r nxt-shooterbot ev3-base
 
 # The parts library the LEGO meshes are built from, for a machine that has none (CI): ldraw.org's complete.zip, checked against the sha256 of the
 # release the committed robot.urdf files were built with (a newer release fails here, loudly, instead of changing the meshes), unpacked so that

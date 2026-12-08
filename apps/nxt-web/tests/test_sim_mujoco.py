@@ -16,6 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from runfile import keys, mcapio
 from runfile.adapters import nxt as nxt_run
 
 failures = []
@@ -194,6 +195,7 @@ try:
     code, truth = http(base, "/api/sim/truth")
     check("GET /api/sim/truth: the chassis' pose at the start given",
           code == 200 and abs(truth["pose"][1] - 2.0) < 1e-3 and abs(truth["pose"][2] - math.pi / 2) < 1e-3, truth)
+    rec = http(base, "/api/record/start", {})[1]["recording"][:-4]
     session = http(base, "/api/lock", {"action": "acquire", "client": "sim-test"})[1]["session"]
     deadline = time.monotonic() + 12.0
     flag = None
@@ -209,6 +211,9 @@ try:
     check("the live samples carry the world's ultrasonic", samples and samples[-1]["sensors"]["4"]["value"] is not None
           and samples[-1]["sensors"]["4"]["value"] <= 15, samples[-1]["sensors"] if samples else None)
     http(base, "/api/stop", {"session": session})
+    http(base, "/api/record/stop", {})
+    run = mcapio.read(keys.run_dir(tmp / "obs", f"nxt/apartment/{rec}"), keep_raw=True)[0][2]
+    check("the run it recorded says which engine made it: simulator.engine is mujoco", run.get("simulator") == {"engine": "mujoco"}, run.get("simulator"))
 finally:
     proc.terminate()
     try:

@@ -73,8 +73,9 @@ ADR-0031); publishing it on its own is a later choice for the operator.
    into a wall to the 15 cm stop, turns on the spot, a square. Compared: the truth path, the stop
    distance, the turn achieved against commanded, and odometry against truth. A script writes the
    table; nothing here decides which engine is right. Only the brick can (NXT-MVP1.md D1).
-5. **Later, not in this RFC's steps:** the EV3 Track3r the same way; courses with goals once the
-   NXT has our navigator (RFC-0025 step 6).
+5. **Later, not in this RFC's steps:** the EV3 two-wheel base (`robots/ev3-base`, see Discussion)
+   the same way, in place of the Track3r; courses with goals once the NXT has our navigator
+   (RFC-0025 step 6).
 
 ## 3. Steps, each with its test
 
@@ -171,3 +172,12 @@ ADR-0031); publishing it on its own is a later choice for the operator.
 - 2026-12-08: steps 1, 1b, 2 and 3 built as level 1 (section 3). The model's turn rate is 2.8 times
   the 2D world's: the 2D world's 1.5 rad/s is a guess for a body of 0.2 m, the model's wheel rows
   are 0.14 m apart. Step 5's comparison will show it; nothing here says which is nearer the brick.
+- 2026-12-08: the EV3 model is the two-wheel base of MOC-155950 (jbeisser's "31313 EV3 Base Robot",
+  the operator's choice), not the Track3r: `robots/ev3-base/base.ldr` is placed by hand from steps 1
+  to 16 of its PDF, with our additions, an ultrasonic sensor in front and a gyro sensor behind,
+  instead of its line-follower sensors. `from_ldraw.py` writes its robot.xml with two wheel joints and
+  a frictionless ball for the caster; `apps/nxt-web/tests/test_mj_ev3_base.py` runs it in
+  `MjWorld` (rests on its wheels and ball, drives at the motor speed times the tyre radius, turns
+  at 0.81 of 2v/track, reads a wall). The mass (0.85 kg), the motor's 17.8 rad/s and the 56 mm tyre
+  are assumptions until it is built and weighed; the EV3 itself runs behind the EV3 gate, and this
+  model is not wired into nxt-web or Mission Control.

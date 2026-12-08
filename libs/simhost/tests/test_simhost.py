@@ -321,8 +321,8 @@ check("takeover_names is read as a path, kept through its json, and absent means
 check("an nxt host has no Pollen fields: a duck field is an AttributeError at once",
       not any(hasattr(nh, a) for a in ("microduck", "sockets", "cargo_bin", "scenarios", "scene_dir")))
 check("the duck's host is the same class and fields as before", isinstance(h, simhost.Host) and h.kind == "pollen-duck-sim")
-check("the table has both kinds, each with the sensor kinds it simulates",
-      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
+check("the table has the three kinds, each with the sensor kinds it simulates",
+      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim", "nxt-mujoco-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
       and "tof8x8" in simhost.KINDS["pollen-duck-sim"].simulates)
 
 # what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
@@ -665,6 +665,49 @@ squatter.shutdown()
 squatter.server_close()
 simhost.down(rh)
 check("down stops it and removes the pid file", not nxt.command_of(second_pid) and not (rh.state / "nxt-web.pid").exists())
+
+# ---- the host kind nxt-mujoco-sim (RFC-0037 step 4): the same contract; nxt-web is started with --engine mujoco ---------------------
+import dataclasses  # noqa: E402
+
+kin, mj = simhost.KINDS["nxt-kinematic-sim"], simhost.KINDS["nxt-mujoco-sim"]
+check("the two NXT kinds differ only in the engine they name",
+      kin.engine == "kinematic" and mj.engine == "mujoco" and dataclasses.replace(kin, engine="mujoco") == mj
+      and simhost.KINDS["pollen-duck-sim"].engine is None)
+pyexe = proj / ".venv" / "bin" / "python"           # nxt-web's own interpreter: the parse asks it whether MuJoCo imports
+MJ = {**NXT, "kind": "nxt-mujoco-sim", "state": str(tmp / "mj-state"), "nxt_web": {"url": f"http://127.0.0.1:{free}", "project": str(proj)}}
+
+
+def refused(d):
+    try:
+        simhost.parse(d, tmp / "mj.json")
+    except simhost.HostError as e:
+        return str(e)
+    return ""
+
+
+msg = refused(MJ)
+check("a mujoco host is refused when nxt-web's venv has no interpreter, naming the sync that installs MuJoCo",
+      "MuJoCo" in msg and "uv sync --extra mujoco" in msg and str(proj) in msg, msg)
+pyexe.write_text("#!/bin/sh\nexit 1\n")             # `import mujoco` fails
+pyexe.chmod(pyexe.stat().st_mode | stat.S_IXUSR)
+msg = refused(MJ)
+check("a mujoco host is refused when MuJoCo does not import in nxt-web's venv", "MuJoCo" in msg and "uv sync --extra mujoco" in msg, msg)
+check("the kinematic kind is not asked: the same project parses as nxt-kinematic-sim",
+      simhost.parse({**MJ, "kind": "nxt-kinematic-sim"}, tmp / "k.json").kind == "nxt-kinematic-sim")
+pyexe.write_text("#!/bin/sh\nexit 0\n")             # `import mujoco` works
+mh = simhost.parse(MJ, tmp / "mj.json")
+check("with MuJoCo importable it loads as an NxtHost of that kind, reads back from its json, and names its engine",
+      isinstance(mh, simhost.NxtHost) and mh.kind == "nxt-mujoco-sim" and simhost.parse(mh.as_json(), mh.source) == mh
+      and nxt.engine_of(mh) == "mujoco" and nxt.engine_of(rh) == "kinematic")
+cmd_mj, cmd_kin = nxt._command(mh, None), nxt._command(rh, None)
+engine_flag = lambda c: c[c.index("--engine") + 1] if "--engine" in c else None        # noqa: E731
+check("the command line it builds is nxt-web --sim --engine mujoco, the kinematic kind's with --engine kinematic, and nothing else differs",
+      engine_flag(cmd_mj) == "mujoco" and engine_flag(cmd_kin) == "kinematic"
+      and [a for a in cmd_mj if a != "mujoco"] == [a for a in cmd_kin if a != "kinematic"], (cmd_mj, cmd_kin))
+simhost.reset(mh)
+check("reset of the mujoco kind starts nxt-web with --engine mujoco and settles at the start pose",
+      "--engine mujoco" in (mh.state / "nxt-web.log").read_text() and nxt._at_start(mh), (mh.state / "nxt-web.log").read_text())
+simhost.down(mh)
 (tmp / "mode").write_text("drift")
 try:
     simhost.reset(rh)

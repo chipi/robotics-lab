@@ -1,4 +1,6 @@
-"""The host kind `nxt-kinematic-sim` (RFC-0025 §3.4; docs/wip/NXT-D0.md): nxt-web run with --sim (apps/nxt-web). Its reset is
+"""The host kinds `nxt-kinematic-sim` (RFC-0025 §3.4; docs/wip/NXT-D0.md) and `nxt-mujoco-sim` (RFC-0037 step 4): nxt-web run with --sim
+(apps/nxt-web), on the 2D kinematic world or, with --engine mujoco, on MuJoCo. The two kinds are this one module; ENGINES is the only
+thing that tells them apart. Its reset is
 a restart of that process at the start pose; its truth is `GET /api/sim/truth` on nxt-web's own port, which carries no
 command and so needs no control lock. Standard library only.
 
@@ -18,11 +20,38 @@ import urllib.request
 from pathlib import Path
 
 from simhost.contactsource import Source
-from simhost.host import NxtHost
+from simhost.host import HostError, NxtHost, parse_nxt
 from simhost.simulator import command_of
 
+ENGINES = {"nxt-kinematic-sim": "kinematic", "nxt-mujoco-sim": "mujoco"}      # host kind -> nxt-web's --engine
 SETTLE_S = 15.0
 POSE_TOL = (1e-3, 1e-3, 1e-3)       # m, m, rad: the world's reset is exact; this is for the JSON round trip
+
+
+def engine_of(host: NxtHost) -> str:
+    return ENGINES[host.kind]
+
+
+def has_mujoco(project: Path) -> bool:
+    """Whether MuJoCo imports in nxt-web's own venv (an optional extra: `uv sync --extra mujoco`), asked of that interpreter and not
+    of this process, which is another environment."""
+    python = project / ".venv" / "bin" / "python"
+    if not python.exists():
+        return False
+    try:
+        return subprocess.run([str(python), "-c", "import mujoco"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def parse(d: dict, source: Path) -> NxtHost:
+    """The host file's reader for both kinds. A mujoco host is refused here, with the fix, when nxt-web's venv cannot import MuJoCo: the
+    alternative is a reset that fails 15 s later with nxt-web's log."""
+    host = parse_nxt(d, source)
+    if engine_of(host) == "mujoco" and not has_mujoco(host.project):
+        raise HostError(f"{source}: kind {host.kind!r} needs MuJoCo in nxt-web's venv, and {host.project / '.venv' / 'bin' / 'python'} "
+                        f"cannot import it: run `uv sync --extra mujoco` in {host.project} (make nxt-sync does)")
+    return host
 
 
 def _get(url: str, timeout: float = 2.0) -> dict:
@@ -101,7 +130,8 @@ def _command(host: NxtHost, scene) -> list:
     url = host.url.split("//", 1)[1].rsplit(":", 1)
     ghost, _, gport = host.gate.rpartition(":")
     cmd = [str(exe), "--sim", "--world", str(scene or host.scene), "--host", url[0], "--port", str(url[1]),
-           "--gate-host", ghost, "--gate-port", gport, "--start", str(x), str(y), str(math.degrees(yaw))]
+           "--gate-host", ghost, "--gate-port", gport, "--start", str(x), str(y), str(math.degrees(yaw)),
+           "--engine", engine_of(host)]
     return cmd + (["--sim-params", str(host.params)] if host.params else []) + \
         (["--takeover-names", str(host.takeover_names)] if host.takeover_names else [])
 

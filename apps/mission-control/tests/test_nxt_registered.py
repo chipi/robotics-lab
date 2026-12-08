@@ -84,6 +84,18 @@ install(variant="sim", connections={"nxt-gate": GATE})
 named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
 check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.5), (named.address_text, named.max_vx))
 
+# the MuJoCo robot file (RFC-0037 step 4): the same registered robot, its own id and label, the turn rate MuJoCo's model has
+install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
+mj_file = json.loads((CONTROL / "robots.nxt-mujoco" / "nxt-mj-1.json").read_text())
+mj = RobotConfig(mj_file)
+mja = NxtAdapter(mj)
+check("robots.nxt-mujoco/nxt-mj-1.json is the registered shooterbot in the sim variant, labelled MuJoCo, beside nxt-1 (a distinct id)",
+      mj.id == "nxt-mj-1" and mj.id != sim.id and "MuJoCo" in mj.label and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and mj.robot == "nxt-shooterbot", (mj.id, mj.label, mj.variant))
+check("it differs from nxt-1 only in the turn rate (MuJoCo's tracks turn 1.85 rad/s at 50 %, the 2D world's 0.675): speed and address are the profile's and the installation's",
+      (mja.max_vx, mja.max_vyaw, mja.address_text) == (0.3, 1.85, GATE) and mja.tracks(0.0, 1.85) == (-50, 50), (mja.max_vx, mja.max_vyaw, mja.address_text))
+check("the sim variant's description names both engines and says the numbers are assumptions",
+      "MuJoCo" in mj.capabilities["description"] and "assumptions" in mj.capabilities["description"], mj.capabilities["description"])
+
 # a profile of another number: the adapter reads the profile, not a constant of its own
 other = tmp / "nxt-other"
 other.mkdir()

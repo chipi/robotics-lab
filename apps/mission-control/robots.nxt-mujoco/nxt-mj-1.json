@@ -1,0 +1,6 @@
+{
+  "id": "nxt-mj-1",
+  "label": "NXT Shooterbot (MuJoCo)",
+  "robot": "nxt-shooterbot",
+  "adapter": {"type": "nxt-web", "call_timeout_s": 5.0, "full_turn_rps": 1.85}
+}

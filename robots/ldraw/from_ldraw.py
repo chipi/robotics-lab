@@ -32,6 +32,12 @@ An `mjcf` block makes robot.xml too (MuJoCo, RFC-0037, level 1: stand-in physics
            "motor": {"torque_nm": 0.5, "kv": 0.2, "armature": 0.0001}, "passive": {"stiffness": 0.2, "damping": 0.005},
            "drop_m": 0.004}                                    the root spawns this far above its resting height
   A joint that is no track wheel gets a spring to its zero pose (`passive`) so it holds its place: a frictionloss creeps under gravity.
+  A wheeled robot gives "wheels": ["left", "right"] (links, each also its joint's name) instead of tracks: the wheel is a cylinder as
+  wide and as round as the link's mesh, its hinge the joint's axle (which must be a tyre's radius above the floor), and
+  "caster": {"link": "caster", "radius_m": 0.0032}: that link (a fixed joint, its pivot the ball's centre) collides as a frictionless
+  sphere. "motor" may add "no_load_rad_s", the wheel's speed at power 100 (a numeric of robot.xml, as is the track between the wheels).
+  "sites": [{"name": "ultrasonic", "link": "chassis", "part": selector, "origin": [x, y, z], "dir": [x, y, z]}, ...] become sites of the
+  MJCF (a sensor's place, pointing along dir; the forms of an axis above), for a world to put its rangefinder or IMU on.
 
 A selector is {"submodel": name, "lines": [a, b], "part": regex, "colour": n}, every key optional, all must hold: the part
 sits (at any depth) in a submodel whose short name (its file name after the last " - ", without extension; * matches any
@@ -354,7 +360,8 @@ def unit(v: list) -> list:
     return [c / n for c in v]
 
 
-def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes: dict, visuals: dict, hulls: dict, stand_z: float) -> dict:
+def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes: dict, visuals: dict, hulls: dict, stand_z: float,
+               sites: list | None = None) -> dict:
     """robot.xml (RFC-0037): the MuJoCo description of the links and joints robot.urdf has. Level 1, so the physics is stand-ins:
     each link's meshes are visual only; its collision is the convex hull MuJoCo takes of `<link>_collision.stl` (the link's
     triangles but the `visual_only_colours`, the track links). Each track is a row of wheels as wide as the track and as high as
@@ -364,9 +371,17 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
     mj = cfg["mjcf"]
     root = cfg["root"]
     by_child = {j["child"]: j for j in cfg.get("joints", [])}
-    drive = {t["name"]: list(t["wheels"]) for t in mj["tracks"]}
-    radius = pivots[drive[next(iter(drive))][0]][2]             # the sprocket's centre height above the floor
-    width = mj.get("wheel_width_m", 0.02)
+    wheels = mj.get("wheels")
+    if wheels:                                                  # a wheeled robot: the named joints are the wheels, as the mesh has them
+        drive = {w: [w] for w in wheels}
+        pts = [p for w in wheels for t in hulls[w] for p in t]  # each wheel's triangles are about its own hinge
+        radius = max(math.hypot(p[0], p[2]) for p in pts)
+        width = max(p[1] for p in pts) - min(p[1] for p in pts)
+    else:
+        drive = {t["name"]: list(t["wheels"]) for t in mj["tracks"]}
+        radius = pivots[drive[next(iter(drive))][0]][2]         # the sprocket's centre height above the floor
+        width = mj.get("wheel_width_m", 0.02)
+    caster = mj.get("caster")
     motor, passive = mj.get("motor", {}), mj.get("passive", {})
     mu = mj.get("wheel_friction", 1.0)
     fmt = lambda v: " ".join(f"{x:.6f}".rstrip("0").rstrip(".") if x else "0" for x in v)
@@ -376,8 +391,9 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
         bodies[n]["pos"] = [pivots[n][i] - pivots[bodies[n]["parent"]][i] for i in range(3)]
     for track, ws in drive.items():
         for w in ws:
-            if abs(pivots[w][2] - radius) > 1e-6:
-                raise ValueError(f"mjcf: wheel {w} is not at the height of {ws[0]}: a track's wheels share one radius")
+            if abs(pivots[w][2] - radius) > (1e-3 if wheels else 1e-6):
+                raise ValueError(f"mjcf: wheel {w} is not at the height of {ws[0]}: a track's wheels share one radius" if not wheels else
+                                 f"mjcf: wheel {w}'s axle is at {pivots[w][2]:.4f} m but its tyre is {radius:.4f} m: it does not touch the floor")
             bodies[w]["wheel"] = bodies[w]["driven"] = True
         xs = sorted(pivots[w][0] for w in ws)
         first = pivots[ws[0]]
@@ -399,7 +415,8 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
             hi = [max(p[i] for p in pts) for i in range(3)]
             b["centre"], b["size"] = [(l + h) / 2 for l, h in zip(lo, hi)], [h - l for l, h in zip(lo, hi)]
             b["volume"] = b["size"][0] * b["size"][1] * b["size"][2]
-            write_stl(out / "meshes" / f"{n}_collision.stl", hulls[n])
+            if not (caster and n == caster["link"]):
+                write_stl(out / "meshes" / f"{n}_collision.stl", hulls[n])
     total_volume = sum(b["volume"] for b in bodies.values())
     for n, b in bodies.items():
         b["mass"] = mj["mass_kg"] * b["volume"] / total_volume
@@ -416,7 +433,7 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
     for n in order:
         for fn, _ in visuals.get(n, []):
             assets.append(f'    <mesh name="{Path(fn).stem}" file="{fn}" inertia="shell"/>\n')
-        if not bodies[n]["wheel"]:
+        if not bodies[n]["wheel"] and not (caster and n == caster["link"]):
             assets.append(f'    <mesh name="{n}_collision" file="meshes/{n}_collision.stl" inertia="convex"/>\n')
 
     def body(n: str, depth: int) -> str:
@@ -440,14 +457,27 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
         if b["wheel"]:
             head += (f'{pad}  <geom type="cylinder" fromto="0 {-width / 2:.6f} 0 0 {width / 2:.6f} 0" size="{radius:.6f}" friction="{mu} 0.005 0.0001" '
                      f'contype="2" conaffinity="1" group="3" density="0"/>\n')
+        elif caster and n == caster["link"]:                    # a ball rolls as well sideways as ahead: no friction, one contact point
+            head += (f'{pad}  <geom type="sphere" size="{caster["radius_m"]:.6f}" condim="1" priority="1" '
+                     f'contype="2" conaffinity="1" group="3" density="0"/>\n')
         else:
             head += f'{pad}  <geom type="mesh" mesh="{n}_collision" contype="2" conaffinity="1" group="3" density="0"/>\n'
+        for sn, link, pos, direction in sites or []:
+            if link == n:
+                z = f' zaxis="{fmt(direction)}"' if direction else ""
+                head += f'{pad}  <site name="{sn}" pos="{fmt([pos[i] - pivots[n][i] for i in range(3)])}"{z} size="0.002" group="4"/>\n'
         return head + "".join(pad + "  " + body(c, depth + 1).lstrip() for c in children.get(n, [])) + f'{pad}</body>\n'
 
     actuators = "".join(
         f'    <velocity name="{(by_child[n]["name"] if n in by_child else n)}" joint="{(by_child[n]["name"] if n in by_child else n)}" '
         f'kv="{motor.get("kv", 0.2)}" forcerange="-{motor.get("torque_nm", 0.5)} {motor.get("torque_nm", 0.5)}"/>\n'
         for n, b in bodies.items() if b["driven"])
+    wheeled = ""
+    if wheels:                                                  # what a test or a world needs of a wheeled base: its track, its motor's speed
+        track = math.dist(pivots[wheels[0]], pivots[wheels[1]]) if len(wheels) == 2 else 0.0
+        wheeled = f'    <numeric name="track_m" data="{track:.6f}"/>\n'
+        if "no_load_rad_s" in motor:
+            wheeled += f'    <numeric name="no_load_rad_s" data="{motor["no_load_rad_s"]}"/>\n'
     (out / "robot.xml").write_text(
         f'<mujoco model="{cfg.get("name", name)}">\n'
         f'  <!-- Generated by robots/ldraw/from_ldraw.py from {cfg["source"]}; do not edit. Level 1 (RFC-0037): stand-in physics.\n'
@@ -455,7 +485,7 @@ def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes:
         f'  <compiler angle="radian"/>\n'
         f'  <option timestep="0.002" integrator="implicitfast"/>\n'
         f'  <custom>\n    <numeric name="wheel_radius_m" data="{radius:.6f}"/>\n    <numeric name="mass_kg" data="{mj["mass_kg"]}"/>\n'
-        f'    <numeric name="stand_z_m" data="{stand_z:.6f}"/>\n  </custom>\n'
+        f'    <numeric name="stand_z_m" data="{stand_z:.6f}"/>\n{wheeled}  </custom>\n'
         f'  <asset>\n{"".join(assets)}  </asset>\n'
         f'  <worldbody>\n    {body(root, 0).lstrip()}  </worldbody>\n'
         f'  <actuator>\n{actuators}  </actuator>\n</mujoco>\n')
@@ -503,13 +533,8 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
     stand_z = root_origin[2] - zmin
     pivots = {root: (0.0, 0.0, stand_z)}
     axes = {}
-    for j in cfg.get("joints", []):
-        ax = j.get("axis")
-        if ax is None:
-            if j["type"] != "fixed":
-                raise ValueError(f"joint {j['name']}: a {j['type']} joint needs an axis")
-            pivots[j["child"]], axes[j["name"]] = None, [0.0, 0.0, 1.0]
-            continue
+    def place(ax: dict, what: str) -> tuple:
+        """(point in the robot frame, direction in the robot frame or None) of an axis / site spec (the forms in the docstring)."""
         if "part" in ax or "frame" in ax:
             if "part" in ax:
                 cand = [i for i in insts if matches(ax["part"], i)]
@@ -520,7 +545,7 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
                         and ("within" not in ax or matches(ax["within"], i))]
                 frame = (lambda i: i.frames[next(k for k, f in enumerate(i.files[:-1]) if fnmatch.fnmatchcase(stem(f), key))])
             if not cand:
-                raise ValueError(f"joint {j['name']}: nothing matches {ax.get('part') or ax['frame']}")
+                raise ValueError(f"{what}: nothing matches {ax.get('part') or ax['frame']}")
             fm = frame(cand[0])
             org = apply(fm, tuple(ax.get("origin", [0.0, 0.0, 0.0])))
             d = ax.get("dir")
@@ -528,13 +553,26 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
                                          fm[8] * d[0] + fm[9] * d[1] + fm[10] * d[2])
         else:
             org, dr = tuple(ax["ldraw_origin"]), tuple(ax["ldraw_dir"])
-        pivots[j["child"]] = world(apply(to_robot, org))
         if "robot_dir" in ax:
-            axes[j["name"]] = unit(ax["robot_dir"])
-        else:
-            axes[j["name"]] = unit([to_robot[0] * dr[0] + to_robot[1] * dr[1] + to_robot[2] * dr[2],
-                                    to_robot[4] * dr[0] + to_robot[5] * dr[1] + to_robot[6] * dr[2],
-                                    to_robot[8] * dr[0] + to_robot[9] * dr[1] + to_robot[10] * dr[2]])
+            return world(apply(to_robot, org)), unit(ax["robot_dir"])
+        if dr is None:
+            return world(apply(to_robot, org)), None
+        return world(apply(to_robot, org)), unit([to_robot[0] * dr[0] + to_robot[1] * dr[1] + to_robot[2] * dr[2],
+                                                  to_robot[4] * dr[0] + to_robot[5] * dr[1] + to_robot[6] * dr[2],
+                                                  to_robot[8] * dr[0] + to_robot[9] * dr[1] + to_robot[10] * dr[2]])
+
+    for j in cfg.get("joints", []):
+        ax = j.get("axis")
+        if ax is None:
+            if j["type"] != "fixed":
+                raise ValueError(f"joint {j['name']}: a {j['type']} joint needs an axis")
+            pivots[j["child"]], axes[j["name"]] = None, [0.0, 0.0, 1.0]
+            continue
+        pivots[j["child"]], axes[j["name"]] = place(ax, f"joint {j['name']}")
+        if axes[j["name"]] is None:
+            if j["type"] != "fixed":
+                raise ValueError(f"joint {j['name']}: a {j['type']} joint's axis needs a dir")
+            axes[j["name"]] = [0.0, 0.0, 1.0]
     for j in cfg.get("joints", []):                              # a fixed joint without a pivot of its own sits at its parent's
         if pivots[j["child"]] is None:
             pivots[j["child"]] = pivots[j["parent"]]
@@ -590,7 +628,8 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
     (out / "robot.urdf").write_text(f'<?xml version="1.0"?>\n<!-- Generated by robots/ldraw/from_ldraw.py from {cfg["source"]}; do not edit. -->\n'
                                     f'<robot name="{cfg.get("name", folder.name)}">\n{"".join(links_xml)}{"".join(joints_xml)}</robot>\n')
     if mj_cfg:
-        summary["mjcf"] = write_mjcf(cfg, folder.name, out, order, pivots, axes, mj_visuals, mj_hull, stand_z)
+        sites = [(t["name"], t.get("link", root), *place(t, f"site {t['name']}")) for t in mj_cfg.get("sites", [])]
+        summary["mjcf"] = write_mjcf(cfg, folder.name, out, order, pivots, axes, mj_visuals, mj_hull, stand_z, sites)
     summary["stand_z"] = round(stand_z, 4)
     summary["size_m"] = [round(max(p[i] for p in map(world, allpts)) - min(p[i] for p in map(world, allpts)), 4) for i in range(3)]
     return summary

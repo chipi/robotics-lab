@@ -1,0 +1,34 @@
+{
+  "source": "base.ldr",
+  "name": "ev3-base",
+  "yaw_deg": 0,
+  "drop": [],
+  "mjcf": {
+    "mass_kg": 0.85,
+    "mass_basis": "ASSUMED, not weighed, and not from a datasheet we read: figures from memory (EV3 brick about 0.28 kg, six AA cells 0.14, two large motors 0.08 each, ultrasonic and gyro 0.035 each, two wheels 0.05, frames, beams and the rest about 0.15); to be replaced by a kitchen-scale weighing of the built robot",
+    "wheels": ["left", "right"],
+    "caster": {"link": "caster", "radius_m": 0.0032},
+    "wheel_friction": 1.0,
+    "motor": {"torque_nm": 0.4, "kv": 0.05, "armature": 0.0001, "no_load_rad_s": 17.8},
+    "sites": [
+      {"name": "ultrasonic", "link": "chassis", "part": {"submodel": "base", "lines": [39, 39]}, "origin": [0, -40, -89.5], "dir": [0, 0, -1]},
+      {"name": "gyro", "link": "chassis", "part": {"submodel": "base", "lines": [46, 46]}, "origin": [0, -40, 0], "dir": [0, -1, 0]}
+    ],
+    "drop_m": 0.004
+  },
+  "root": "chassis",
+  "links": {
+    "chassis": {"rest": true},
+    "left": {"include": [{"submodel": "base", "lines": [24, 24]}]},
+    "right": {"include": [{"submodel": "base", "lines": [25, 25]}]},
+    "caster": {"include": [{"submodel": "base", "lines": [35, 35]}]}
+  },
+  "joints": [
+    {"name": "left", "type": "continuous", "parent": "chassis", "child": "left",
+     "axis": {"part": {"submodel": "base", "lines": [24, 24]}, "origin": [0, 0, 0], "robot_dir": [0, 1, 0]}},
+    {"name": "right", "type": "continuous", "parent": "chassis", "child": "right",
+     "axis": {"part": {"submodel": "base", "lines": [25, 25]}, "origin": [0, 0, 0], "robot_dir": [0, 1, 0]}},
+    {"name": "caster", "type": "fixed", "parent": "chassis", "child": "caster",
+     "axis": {"part": {"submodel": "base", "lines": [35, 35]}, "origin": [9, 0, 0], "robot_dir": [0, 1, 0]}}
+  ]
+}

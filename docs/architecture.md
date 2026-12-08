@@ -275,8 +275,10 @@ runner without the truth and the installation file).
   layers are approved, not built (RFC-0025 steps 2, 3, 5b, 7, 8). It is
   generic when a second robot's navigator (the TurtleBot3 in MVP 2,
   [RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)) runs it.
-- **Two simulator kinds exist** (`pollen-duck-sim`, and `nxt-kinematic-sim` for the NXT,
-  [NXT-D0](wip/NXT-D0.md)); the rule of §3.1 is tested again when Gazebo is the third.
+- **Two simulator hosts exist** (`pollen-duck-sim`, and the NXT's `nxt-kinematic-sim`, which
+  `nxt-mujoco-sim` repeats on MuJoCo's physics, [NXT-D0](wip/NXT-D0.md),
+  [RFC-0037](rfc/RFC-0037-lego-in-mujoco.md)); the rule of §3.1 is tested again when Gazebo is
+  the third.
 - **The runner reads its robot's numbers once, when it starts** (the evaluator's footprint and
   thresholds): with one robot registered that is it; a second robot needs its `--robot` read before
   the course's modules load ([RFC-0022](rfc/RFC-0022-platform-layout-and-names.md)).

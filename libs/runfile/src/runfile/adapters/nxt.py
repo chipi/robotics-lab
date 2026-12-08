@@ -143,13 +143,16 @@ class Odometry:
 # ---- the run ----------------------------------------------------------------------------------------------------
 def run_record(key: str, started_at_ns: int, started_at_source: str, columns: dict, geometry: Geometry | None,
                source: dict | None = None, run_uuid: str | None = None, writer: dict | None = None, scene: str = SCENE,
-               evaluator_scene: dict | None = None) -> dict:
-    """`scene` and `evaluator_scene` (scenefile.describe plus the file's sha256) are for a recording made in a simulator's scene."""
+               evaluator_scene: dict | None = None, simulator: dict | None = None) -> dict:
+    """`scene` and `evaluator_scene` (scenefile.describe plus the file's sha256) are for a recording made in a simulator's scene; `simulator`
+    says what ran it ({"engine": "kinematic" or "mujoco"}), so a reader can tell a run on one physics from a run on the other."""
     run = new_run(key, dict(FOOTPRINT, name=ROBOT), scene, KIND, started_at_ns, started_at_source, source, run_uuid,
                   signals=declare(columns), odometry=geometry.record() if geometry else None,
                   no_pose=None if geometry else NO_POSE, writer=writer)
     if evaluator_scene:
         run["evaluator_scene"] = evaluator_scene
+    if simulator:
+        run["simulator"] = simulator
     return run
 
 

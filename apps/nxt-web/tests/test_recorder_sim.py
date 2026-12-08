@@ -85,6 +85,7 @@ try:
     check("it records which scene file it was in: the id, the file's sha256 (D2's), and runfile's checksum and path",
           js.get("id") == "apartment" and js.get("sha256") == hashlib.sha256(raw).hexdigest() and js.get("checksum") == scenefile.describe(APARTMENT)["checksum"]
           and js.get("path") == str(APARTMENT.resolve()), js)
+    check("the run says which engine made it (the kinematic world's: nxt-web's default)", run.get("simulator") == {"engine": "kinematic"}, run.get("simulator"))
     check("with no geometry in the config the run still has a belief, from the sim's own numbers, and says so",
           run["odometry"]["source"] == "sim world" and not run.get("no_pose"), run.get("odometry"))
     ticks = [(t, p) for t, k, p in records if k == "tick"]
