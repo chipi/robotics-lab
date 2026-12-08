@@ -2,8 +2,10 @@
 with the LEGO plugin set, against a stub connector that serves only the robot socket and the depth socket. No map socket is given to it, none
 exists, and the navigator builds with no `mapd`; the watchdog and health threads never start, the profile having no `anomalies` and no `health`
 block; the calibration row carries no `tof` and no `sensor` key; a goal 0.6 m ahead is driven to and reached on the stub's kinematics. A profile
-that lacks a universal key is refused, naming it. The stub's states are its own odometry, its depth frames "nothing in range"; no simulator, no
-brick, no duck (this package imports none). Run: make test-lego, or `uv run python tests/test_core_nxt.py` in libs/navcore."""
+that lacks a universal key is refused, naming it. The stub's states are its own odometry, its depth frames "nothing in range" (`stub.range_m`
+sets a reading); no simulator, no brick, no duck (this package imports none). A goal run of the NXT is written by the navigator through navcore's
+RunWriter (step 9c) and read back by runfile's reader, validator and catalog, the Observatory's: the robot is nxt, the range frames are in it,
+no depth frame. Run: make test-lego, or `uv run python tests/test_core_nxt.py` in libs/navcore."""
 
 import json
 import math
@@ -16,12 +18,12 @@ import time
 import types
 from pathlib import Path
 
-from navcore import plugins
+from navcore import plugins, runlog
 from navcore.follow import Twist
 from navcore.interfaces import RULES, RobotKit
 from navcore.navigator import Navigator
 from navcore.universal import MissingUniversalKey
-from runfile import jsonrpc
+from runfile import jsonrpc, mcapio, validate
 from runfile.profile import Profile
 
 from support import check, finish, profile
@@ -42,6 +44,7 @@ class Stub:
         self.x = self.y = self.yaw = 0.0
         self.cmd, self.cmd_at, self.last = (0.0, 0.0), 0.0, time.monotonic()
         self.seq = 0
+        self.range_m = None             # what the depth socket's frames read: nothing in range, until a test sets a distance
         stub = self
 
         class Robot(socketserver.StreamRequestHandler):
@@ -75,7 +78,7 @@ class Stub:
                         self.wfile.write((json.dumps(jsonrpc.result(rid, {})) + "\n").encode())
                         while not stub.stop.is_set():
                             stub.seq += 1
-                            note = {"jsonrpc": "2.0", "method": "range.frame", "params": {"t_ns": time.monotonic_ns(), "range_m": None, "seq": stub.seq}}
+                            note = {"jsonrpc": "2.0", "method": "range.frame", "params": {"t_ns": time.monotonic_ns(), "range_m": stub.range_m, "seq": stub.seq}}
                             try:
                                 self.wfile.write((json.dumps(note) + "\n").encode())
                                 self.wfile.flush()
@@ -259,6 +262,63 @@ finally:
     nav.close()
     stub.close()
     time.sleep(0.1)
+
+# a goal run of the NXT written by the navigator (RFC-0038 step 9c): the core, given navcore's RunWriter with the NXT's robot record, its signals and
+# its sensor's frame kind, drives to a goal 0.6 m ahead with the ultrasonic reading 2.0 m; the run is a file the run format's reader, its validator and the
+# catalog the Observatory serves from read without a reject
+data = tmp / "observatory"
+prof = profile("nxt")
+rl = runlog.RunLog(data, runlog.robot_record("nxt", prof), "unmapped", "goal1", "goal-run", runlog.declared_signals(imu=False, body_state=False),
+                   {"program": "navcore-test", "version": "0"}, goal_run={"id": 9, "name": "0.6 m ahead", "kind": "point", "robot": "nxt"},
+                   frame_kind=runlog.RANGE_FRAME)
+stub = Stub("goal-run")
+stub.range_m = 2.0
+nav = Core({"robot": stub.robot_path, "depth": stub.depth_path}, lambda: prof, log=tmp / "goal-run.jsonl", runlog=rl, client="lego-core-test")
+try:
+    deadline = time.monotonic() + 5
+    while nav.state.latest is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    out = nav.go_to((0.6, 0.0), 30.0)
+finally:
+    nav.close()
+    stub.close()
+    time.sleep(0.1)
+final = rl.finish()
+recs = mcapio.read(final.parent, keep_raw=True) if final else []
+kinds = [r[1] for r in recs]
+ranges = [r for r in recs if r[1] == "range_frame"]
+check("a goal run of the NXT: the navigator reached the goal and the run is closed, in the data folder under nxt", out.get("status") == "reached"
+      and final is not None and rl.error is None and final.parent == data / "runs" / "nxt" / "unmapped" / "goal1", (out, final, rl.error))
+check("... the run record names the robot nxt, the goal run, the NXT's signals (no IMU, no body) and the writer; format 2",
+      recs and recs[0][2]["robot"]["name"] == "nxt" and recs[0][2]["goal_run"]["id"] == 9 and recs[0][2]["format"] == 2
+      and [s["name"] for s in recs[0][2]["signals"]] == ["nearest_mm", "block_m", "room_m", "turning"], recs and recs[0][2])
+check("... the ultrasonic's frames are range frames: many, in order of seq, with the reading and the time the connector gave, none a depth frame",
+      len(ranges) >= 10 and [r[2]["seq"] for r in ranges] == sorted({r[2]["seq"] for r in ranges}) and all(r[2]["range_m"] == 2.0 for r in ranges)
+      and all(r[2]["frame_t_ns"] > 0 for r in ranges) and "depth_frame" not in kinds, (len(ranges), ranges[:1]))
+placed = [r[2] for r in ranges if "pose" in r[2] and "state_t_ns" in r[2]]      # a frame that comes before the first state has neither
+check("... the frames paired with a state are placed at the pose, their derived return 2.1 m ahead of it (the 2.0 reading and the sensor's 0.1 m mount)",
+      placed and all(math.dist(p["derived"]["points"][0][:2], (p["pose"][0] + 2.1 * math.cos(p["pose"][2]), p["pose"][1] + 2.1 * math.sin(p["pose"][2]))) < 0.01
+                     for p in placed), placed[:1])
+check("... the run holds the navigator's rows as ticks, its signals, the reached event and a goal segment that ends reached, then the verdict (ended, as the duck's goal runs)",
+      kinds.count("tick") > 5 and kinds.count("signals") > 5 and any(r[1] == "event" and r[2]["kind"] == "reached" for r in recs)
+      and any(r[1] == "segment" and r[2].get("outcome") == "reached" for r in recs) and recs[-1][1] == "end" and recs[-1][2]["verdict"] == "ended", kinds[-5:])
+last_t, bad = 0.0, []
+for t, kind, p in recs:
+    err = validate.check(t, kind, p, last_t)
+    if err:
+        bad.append((kind, t, err))
+    last_t = max(last_t, t)
+check("... runfile's validator accepts every record of it", not bad, bad[:3])
+from runfile.catalog import Catalog      # here, not at the top: the catalog imports runfile.scenefile, which the checks above say the navigator never did
+
+cat = Catalog(data, index=tmp / "index.sqlite")
+loaded = cat.get("nxt/unmapped/goal1")
+check("... the catalog the Observatory serves from loads it with no reject, as a run of the robot nxt with a sensors.range stream of every range frame, ended",
+      loaded is not None and loaded.data.run["rejects"] == 0 and loaded.data.run["robot"]["name"] == "nxt" and loaded.data.run["status"] == "ended"
+      and next((s["count"] for s in loaded.data.run["streams"] if s["id"] == "sensors.range"), None) == len(ranges) == len(loaded.data.ranges),
+      loaded and (loaded.data.run["rejects"], loaded.data.run["first_error"]))
+check("... and the catalog lists it among the runs, under the robot nxt", any(r.get("key") == "nxt/unmapped/goal1" or r.get("id") == "goal1" for r in cat.list_runs(robot="nxt")),
+      cat.list_runs(robot="nxt")[:2])
 
 # a map socket handed to a navigator whose localisation names no map service is not opened: the declaration, not the socket, decides
 stub = Stub("handed-a-map")
