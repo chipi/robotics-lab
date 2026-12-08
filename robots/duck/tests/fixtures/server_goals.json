@@ -9,16 +9,13 @@
   ],
   "keepout": 0,
   "n_commands": 640,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -84,16 +81,13 @@
   ],
   "keepout": 0,
   "n_commands": 391,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -169,16 +163,13 @@
   ],
   "keepout": 0,
   "n_commands": 167,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -254,16 +245,13 @@
   ],
   "keepout": 0,
   "n_commands": 70,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -325,16 +313,13 @@
   ],
   "keepout": 0,
   "n_commands": 1,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -422,16 +407,13 @@
   ],
   "keepout": 0,
   "n_commands": 70,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -493,16 +475,13 @@
   ],
   "keepout": 86,
   "n_commands": 220,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -593,16 +572,13 @@
   ],
   "keepout": 0,
   "n_commands": 6,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
@@ -709,16 +685,13 @@
   ],
   "keepout": 0,
   "n_commands": 37,
-  "navigator_args": [
-   "calibration",
-   "client",
-   "depth_impairment",
-   "local_controller",
-   "log",
-   "profile_path",
-   "runlog",
-   "sockets"
-  ],
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "nav-test",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "reply": {
    "profile": {
     "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",

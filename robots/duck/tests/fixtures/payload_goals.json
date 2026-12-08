@@ -18,6 +18,13 @@
    "ok": true
   },
   "n_commands": 20,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -80,6 +87,13 @@
    }
   },
   "n_commands": 69,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -142,6 +156,13 @@
    "ok": true
   },
   "n_commands": 20,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -196,6 +217,13 @@
   ],
   "hook": null,
   "n_commands": 0,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -260,6 +288,13 @@
   ],
   "hook": null,
   "n_commands": 639,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -319,6 +354,13 @@
   ],
   "hook": null,
   "n_commands": 166,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -380,6 +422,13 @@
   ],
   "hook": null,
   "n_commands": 0,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "localise",
@@ -421,6 +470,13 @@
   ],
   "hook": null,
   "n_commands": 0,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "hello",
@@ -490,6 +546,13 @@
   ],
   "hook": null,
   "n_commands": 69,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -550,6 +613,13 @@
   ],
   "hook": null,
   "n_commands": 36,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -610,6 +680,13 @@
   ],
   "hook": null,
   "n_commands": 5,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "goal.start",
@@ -666,6 +743,13 @@
   ],
   "hook": null,
   "n_commands": 1,
+  "navigator_args": {
+   "calibration": "sim",
+   "client": "c1",
+   "depth_impairment": "None",
+   "local_controller": "None",
+   "profile_path": "None"
+  },
   "replies": [
    [
     "stop",

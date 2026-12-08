@@ -93,7 +93,9 @@ def goal(spec, pose=(1.0, 2.5, 0.0), known=None, walls=(), cancel=None, **kw):
     status = {k: v for k, v in status.items() if k != "objects_v"}      # a hash of strings: not the same from one process to the next
     if "progress" in status:
         status["progress"] = {k: v for k, v in status["progress"].items() if k != "elapsed_s"}
-    return {"reply": norm(reply), "status": norm(status), "navigator_args": sorted(k for k in built[0]) if built else None,
+    return {"reply": norm(reply), "status": norm(status),
+            "navigator_args": {k: str(v) for k, v in sorted(built[0].items()) if k in ("calibration", "client", "profile_path", "depth_impairment", "local_controller")}
+            if built else None,
             "runlog": norm(RunLog.log), "commands": hashlib.sha256(json.dumps(sim.commands).encode()).hexdigest()[:16], "n_commands": len(sim.commands),
             "digest": hashlib.sha256(json.dumps(norm(rows), sort_keys=True).encode()).hexdigest()[:16], "rows": len(rows),
             "end": [round(sim.x, 3), round(sim.y, 3), round(sim.yaw, 3)], "speed_cap": nav.speed_cap, "keepout": len(nav.keepout)}
@@ -137,6 +139,19 @@ for name in SCENARIOS:
     w, g = want.get(name, {}), got[name]
     for key in sorted(g):
         check(f"{name}: {key}", w.get(key) == g[key], f"want {json.dumps(w.get(key))[:300]} got {json.dumps(g[key])[:300]}")
+for with_camera in (False, True):
+    sockets = {"robot": Path("/x/r"), "depth": Path("/x/d"), "map": Path("/x/m"), **({"camera": Path("/x/c")} if with_camera else {})}
+    hello = server.NavServer(sockets, Path("/x/data"), Path("/x/out")).call("hello", {})
+    check(f"hello: the duck's server's name and version, camera {with_camera}", hello["name"] == "duck-nav-server" and hello["version"] == "0.2.0"
+          and hello["camera"] is with_camera and hello["contract"] == "1.9", hello)
+asked = []
+real_rpc = server.Rpc
+server.Rpc = lambda path, **k: types.SimpleNamespace(call=lambda m, p=None: (asked.append((m, p)), {"res_m": 0.05, "origin": [0.0, 0.0], "cells": ""})[1], close=lambda: None)
+try:
+    server.NavServer({"robot": Path("/x/r"), "depth": Path("/x/d"), "map": Path("/x/m")}, Path("/x/data"), Path("/x/out")).call("map", {})
+finally:
+    server.Rpc = real_rpc
+check("`map` asks mapd for its grid at 0.05 m on a connection of its own", asked == [("map.grid", {"res_m": 0.05})], asked)
 states = {n: g["status"].get("state") for n, g in got.items()}
 check("the goals end as they are meant to (the fixture pins the rest)",
       states["point"] == "reached" and states["go_to_area"] == "reached" and states["explore"] == "done" and states["point_refused"] == "refused"

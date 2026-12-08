@@ -69,11 +69,12 @@ def session(calls, pose=(1.0, 2.5, 0.0), known=None, walls=(), faults=None, hook
         at, hook_method, hook_params = hook_at
         nav.hook = lambda _nav, k: box.setdefault("reply", box["pl"].call(hook_method, hook_params)) if k == at else None
     real_nav, real_log = payload.Navigator, payload.RunLog
-    payload.Navigator, payload.RunLog = lambda *a, **k: nav, RunLog
+    built = []
+    payload.Navigator, payload.RunLog = lambda *a, **k: (built.append(k), nav)[1], RunLog
     out = Path(tempfile.mkdtemp(prefix="pl-out-"))
     try:
         pl = box["pl"] = payload.Payload({"robot": Path("/x/r"), "depth": Path("/x/d"), "map": Path("/x/m")}, out, Path(tempfile.mkdtemp(prefix="pl-data-")),
-                                         "apartment", "n1", "sim", faults=faults)
+                                         "apartment", "n1", "sim", faults=faults, client="c1")
         replies = []
         for method, params in calls:
             if method == "wait":
@@ -97,7 +98,8 @@ def session(calls, pose=(1.0, 2.5, 0.0), known=None, walls=(), faults=None, hook
             "commands": hashlib.sha256(json.dumps(sim.commands).encode()).hexdigest()[:16], "n_commands": len(sim.commands),
             "digest": hashlib.sha256(json.dumps(norm(rows), sort_keys=True).encode()).hexdigest()[:16], "rows": len(rows),
             "end": [round(sim.x, 3), round(sim.y, 3), round(sim.yaw, 3)], "files": sorted(p.name for p in out.iterdir()),
-            "flags": [nav.frames_on, nav.fault_grid, nav.fix_fault, nav.loc.max_jump_m], "told": norm(nav.told)}
+            "flags": [nav.frames_on, nav.fault_grid, nav.fix_fault, nav.loc.max_jump_m], "told": norm(nav.told),
+            "navigator_args": {k: str(v) for k, v in sorted(built[0].items()) if k in ("calibration", "client", "profile_path", "depth_impairment", "local_controller")}}
 
 
 POINT = ("goal.start", {"kind": "point", "params": {"x": 3.0, "y": 2.5}})

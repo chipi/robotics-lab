@@ -55,6 +55,9 @@ SCENARIOS = {
     "a_room_within": dict(minutes=2.5, pose=(1.0, 2.5, 0.0), known=BOX, within=lambda xy: xy[0] < 2.0),
     "a_room_short_budget": dict(minutes=0.3, pose=(1.0, 2.5, 0.0), known=BOX),
     "boxed_in": dict(minutes=2.0, pose=(1.0, 2.5, 0.0), known=BOX, walls=ROOM),
+    "beside_a_drop": dict(minutes=1.0, pose=(1.0, 2.5, 0.0), known=BOX, drops=[(1.2, 2.5)]),
+    "wall_across": dict(minutes=1.5, pose=(1.0, 2.5, 0.0), known=BOX, walls=[(2.0, 2.1, 1.5, 3.5)]),
+    "slow_robot": dict(minutes=2.0, pose=(1.0, 2.5, 0.0), known=BOX, speed=0.3),
     "cancelled": dict(minutes=2.5, pose=(1.0, 2.5, 0.0), known=BOX,
                       hook=lambda nav, n: nav.stop_goal("cancelled", "scripted cancel") if n == 40 else None),
 }
