@@ -57,6 +57,29 @@ Burger too (RFC-0025 step 11), so one image path serves both.
 Mounting the Pi, the battery and the sensor on Technic beams is not designed; a printed plate or
 Technic-hole brackets are both possible.
 
+### Power, with every planned sensor on board (2026-12-08)
+
+The operator plans a Pi 5 8 GB with ROS 2 and SLAM Toolbox on the robot, the lidar, a depth
+camera (option C) and a Camera Module 3.
+
+| Load | At 5 V | Source |
+| --- | --- | --- |
+| Pi 5 with the Active Cooler | up to about 10 W | an estimate, not measured |
+| OAK-D Lite class depth camera | 4 W typical, 4.5 W max, spikes of 2 W | Luxonis's datasheet |
+| RPLIDAR C1 | 1.15 W, 230 mA | SLAMTEC's datasheet |
+| Camera Module 3 | about 1 W | not checked |
+| VL53L8CX | small | |
+| Total | about 17 W, about 3.4 A | |
+
+- A Pi 5 on a 5 V/3 A supply limits its USB ports to 600 mA together: enough for the lidar, not
+  for the depth camera. On the official 27 W supply (5 V/5 A) the limit is 1.6 A.
+- On the robot: a power bank with two USB-C outputs of 5 V/3 A each, 20,000 mAh or more. One feeds
+  the Pi; the other feeds the depth camera through a USB Y-cable (power from the bank, data from
+  the Pi), as Luxonis recommends for Pi hosts. Whether a bank cuts out at a low load is not checked.
+- At the desk: the official 27 W supply; a 5 V/3 A charger works without the depth camera.
+- No Wi-Fi dongle for the EV3: the Pi on the robot reaches the brick over USB (ev3dev's USB
+  networking), and before the Pi, the workstation does.
+
 ## Order
 
 1. The EV3 on ev3dev (the microSD card and the dongle): the gate against a fake first (RFC-0036
