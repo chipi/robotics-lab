@@ -8,7 +8,7 @@ Newline JSON-RPC 2.0 on a unix socket (the robot's sockets' framing, duck_lab.na
   hello         -> {name, version, contract}    contract: runfile.navcontract.CAMERA_CONTRACT
   camera.info   -> {hfov_deg, range_m, period_s}
   camera.detect -> {wall_ns, detections: [{kind, x, y, radius, z0, z1, range_m, confidence, source}]}   relative to the duck
-The navigator's side is duck_lab.nav.camera.CameraClient."""
+The navigator's side is navcore.camera.CameraClient."""
 
 from __future__ import annotations
 
