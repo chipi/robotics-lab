@@ -214,6 +214,17 @@ start and is not used.
   the comparisons, the numbers and the rest's order each fail named checks, except a rest without
   its sleep, caught only by the test hanging. Not covered: a wheeled robot's rest, real odometry
   timing, the tick loop's call order beyond the scenarios.
+- **Step 5, slice 4 (constants):** `run.py`'s module constants were classed duck, neutral or
+  unclear. The duck's moved to its profile as new keys with today's values: `locomotion.rest`
+  (`window_s` 0.2, `still_m` 0.002, `still_deg` 1.0, `max_s` 2.0), `sensors.tof8x8.drop_frames` 3
+  and `layer_m` 0.6; `configure` reads them. The neutral ones (loop timing, the stall rule) stay the
+  core's; nine unclear ones stay in `run.py` for a later decision (`SWEEP_HORIZON_S`,
+  `STUCK_MAX_GAP_S`, `FOLLOW_SPACING_M`, `PARTED_REPORT_M`, `FLOOR_CELL_M`, `FLOOR_NEAR_M`,
+  `SURVEY_TIMEOUT_S`, `STATE_KEEP`, `RANGE_KEEP`). `robots/duck/tests/test_constants.py` pins the
+  values as the navigator uses them; it passed on the unchanged code and after; seven mutants of
+  the profile values fail it. The keys are required, so a duck profile version stored before this
+  lacks them and the navigator refuses it (ADR-0034: such a store is converted in the same change);
+  the store on this machine was empty (checked 2026-12-08).
 - **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
   gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
   client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
