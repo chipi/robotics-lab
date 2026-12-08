@@ -123,6 +123,12 @@ with sync_playwright() as p:
         pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
         return pg
 
+    def close(pg):
+        # a `real` route may still be fetching from the server when the page goes; its fetch then raises in Playwright's
+        # thread and the process exits non-zero with every check passed (CI, 493a086)
+        pg.unroute_all(behavior="ignoreErrors")
+        pg.context.close()
+
     def go(pg, hash_=""):
         boot(pg, BASE + "/" + hash_, "window.__mc && window.__mc.ready")
 
@@ -174,7 +180,7 @@ with sync_playwright() as p:
         pg.evaluate(f"document.querySelector(\"{btn(G_NOSIM)}\").click()")
         check("8A: on a simulator robot the library's Run is one press, rehearsal or not", until(pg, lambda: len(runs_posted(seen)) == before + 1)
               and not pg.evaluate(f"document.querySelector(\"{btn(G_NOSIM)}\").hasAttribute('data-armed')"), runs_posted(seen))
-        pg.context.close()
+        close(pg)
 
     # --- 9A: late answers do not overwrite the current site, run or robot ---------------------------------------------------------------------------------
     if want('late'):
@@ -254,7 +260,7 @@ with sync_playwright() as p:
         done = pg.evaluate("window.__p3.then(() => 'ok', (e) => 'rejected: ' + e.message)")
         check("late: refreshRobot: an answer for a robot no longer in the list is dropped, not an error, and does not bring it back",
               done == "ok" and pg.evaluate("window.__mc.S.robots.every((r) => r.id !== 'fake-2')"), done)
-        pg.context.close()
+        close(pg)
 
     # --- 9A: the alarm list is repainted in place: a focused row keeps its focus across the 5 s repaint ------------------------------------------------------
     if want('alarm'):
@@ -276,7 +282,7 @@ with sync_playwright() as p:
         check("alarm: Enter on it selects that alarm (the handler follows the row, not the render it was built in)",
               holds(pg, "document.querySelectorAll('#alarm-list button')[1].getAttribute('aria-pressed') === 'true'")
               and "left_knee at 121 mA" in pg.locator("#alarm-insp").inner_text(), pg.locator("#alarm-insp").inner_text()[:80])
-        pg.context.close()
+        close(pg)
 
     # --- a run whose cancel the navigator took is "cancelling", not running -------------------------------------------------------------------------------
     if want('cancel'):
@@ -305,7 +311,7 @@ with sync_playwright() as p:
             exp = "cancelling" if with_field else "running"
             check(f"cancel: a running run {'with' if with_field else 'without'} cancel_requested_at shows as {exp} in its detail", holds(pg, f"document.getElementById('run-state')?.textContent === '{exp}'"), word())
             check(f"cancel: and in the run list ({exp})", exp in listed(), listed())
-            pg.context.close()
+            close(pg)
 
     # --- 9A: a phone (400 px): the REAL badge, the STOP NOT SENT banner and an armed button are visible, not clipped, no sideways scroll --------------------------
     if want('phone'):
@@ -343,7 +349,7 @@ with sync_playwright() as p:
         wait(pg, "!document.getElementById('robot-page').hidden")
         wait(pg, "!!document.querySelector('#rp-title .real-badge')")
         fits("the REAL badge beside the robot page's name", "#rp-title .real-badge")
-        pg.context.close()
+        close(pg)
 
     browser.close()
 
