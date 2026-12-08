@@ -435,6 +435,16 @@ start and is not used.
   run (the 6m batch is what shows the duck's grid path unchanged in a run); the real NXT or EV3;
   `duck_nav` is not given the `scenefile` entry; the decision inventory (`docs/adr/INVENTORY.md`
   rows for D9, Q10 and the `MapSource`) still says No.
+- **Step 6m (the milestone), 2026-12-08:** the duck's challenge batch at 9dc4a94 (6c, 6d and 6e;
+  a worktree pinned at that commit, clean), the step 0 batch's method (challenges 4, 14, 15, 2, 3,
+  1 x seeds 1 to 5, depth impairment 1), in `/work/microduck-nav-runs/rfc38-6m/arm-6m`: 30 of 30
+  passed, every run at RTF 1.0 with 0 unpaired truth (the baseline: 30 of 30). Mean goal error per
+  challenge 90 to 133 mm (baseline 99 to 124). Challenge 4's lowest clearances were below the
+  baseline's (132, 157, 162 mm against a lowest of 192), so challenge 4 was run again on both
+  commits back to back (`recheck/`): the baseline 197 to 271 mm, 6m 212 to 305 mm, 5 of 5 each.
+  The batch's low ones are run-to-run spread, not a shift. Not covered: the duck's other
+  challenges and arms (the night A/B is the operator's), more than five seeds per challenge, the
+  LEGO robots (no navigator drives them before step 10).
 
 ## 5. Not in this RFC
 
