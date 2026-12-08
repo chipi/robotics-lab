@@ -4,9 +4,9 @@
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
-step 6 (parts a to c, 6d, 6e), 7a, 7, 9, 9b and 9c; not built: 6m, 8, 10 and 11. **Revision 3,
-2026-12-08:** the operator's principle that a LEGO robot is just
-a type of robot amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
+step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b and 9c; not built: 8, 10 and 11.
+**Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just a type of robot
+amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
 and the operator's eight answers (section 10: D14 to D21) add rows 6c, 9b and 9c, rewrite 6d, 7 and
 10, fix the order, and correct D7's count of cases.
