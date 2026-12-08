@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from duck_lab.nav.client import LeaseLost, Rpc, StateStream, odom_pose
-from duck_lab import plugins
+from navcore.interfaces import RULES
 from duck_lab.nav.follow import FollowState, Twist, step, wrap
 from duck_lab.nav import anomaly as anom, body, pace as pacing
 from duck_lab.nav.decision import decision
@@ -292,7 +292,7 @@ class Navigator:
         # itself with no store and a replay uses what the run used, not today's file
         self.record(event="calibration", ticks_version=TICKS_VERSION, tof=self.tof_cal, odom_scale=self.scale, odom_by_speed=self.localisation.by_speed,
                     pivot_vx_mps=self.locomotion.pivot_vx, depth_impairment=self.range.impairment.record(),
-                    **({"local_controller": self.controller.describe()} if self.controller.ident != plugins.RULES else {}),
+                    **({"local_controller": self.controller.describe()} if self.controller.ident != RULES else {}),
                     profile={"id": self.profile.id, "variant": self.profile.variant, "plugins": dict(self.profile.plugins.data),
                              **{k: v for k, v in (getattr(self.profile, "meta", None) or {}).items() if k in ("checksum", "version", "source")},
                              "data": self.profile.data})
@@ -311,12 +311,12 @@ class Navigator:
         self.corridor_m = eb.corridor_m
         self.tof_cal = {"pitch_offset_deg": float(tof.mount.pitch_offset_deg), "range_kind": tof.mount.range_kind}
         self.cliff_stop_m = eb.cliff_stop_m
-        self.plugins = plugins.load(profile)
+        self.plugins = self.kit.load_plugins(profile)
         self.locomotion = lw = self.plugins["locomotion"]
         self.range = rs = self.plugins["range_sensing"]
         self.localisation = mp = self.plugins["localisation"]
         self.looking = self.plugins["looking"]
-        self.controller = plugins.local_controller(profile, local_controller, TICK_S)      # the run's model, when the profile names one
+        self.controller = self.kit.local_controller(profile, local_controller, TICK_S)      # the run's model, when the profile names one
         lw.bind(getattr(self, "robot", None))
         self.looking.bind(getattr(self, "robot", None))
         self.loc = mp.belief          # the belief the localisation plugin owns: the frames logic below is shared
@@ -1110,7 +1110,7 @@ class Navigator:
 
     def _local_record(self, follower: Twist, local: Twist) -> dict:
         """What a tick records of a controller that is not rules@1 (its command, and the follower's as `requested`)."""
-        if self.controller.ident == plugins.RULES:
+        if self.controller.ident == RULES:
             return {}
         decision = getattr(self.controller, "decision", None)       # the learned controller says what it did: "pivot", "model", "idle", "brake"
         return {"requested": follower, "local": local, **({"decision": decision} if decision else {})}

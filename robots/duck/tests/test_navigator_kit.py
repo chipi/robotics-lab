@@ -136,5 +136,20 @@ out = Navigator.go_to(leg, (1.0, 1.0), 100.0)
 check("go_to retries a pose refusal as often as the kit's MAX_ATTEMPTS says (1, the duck's is 3) and asks the kit what a pose refusal is",
       legs == [0] and out["status"] == "refused" and "pose_refusal" in calls, (legs, calls))
 
+# ---- the plugins and the local controller -----------------------------------------------------------------------------------------------
+asked = []
+mine = types.SimpleNamespace(name="mine", version=1, ident="mine@1", lateral=False, reset=lambda: None, bind=lambda p: None,
+                             describe=lambda: {"ident": "mine@1"})
+Plug = other(load_plugins=lambda p: (asked.append(("load", p.id)), DUCK_KIT.load_plugins(p))[1],
+             local_controller=lambda p, setting, tick_s: (asked.append(("controller", setting, tick_s)), mine)[1])
+nav = Plug.__new__(Plug)
+nav.configure(REAL, {"name": "x"})
+check("configure builds its plugins and its local controller through the kit (the controller is handed the run's override and the tick)",
+      asked == [("load", "duck"), ("controller", {"name": "x"}, 0.1)] and nav.controller is mine and nav.locomotion is nav.plugins["locomotion"], asked)
+check("a controller that is not rules@1 is recorded with each tick (its decision, the follower's command as requested)",
+      set(nav._local_record(Twist(0.1, 0.2), Twist(0.3, 0.4))) == {"requested", "local"})
+mine.ident = "rules@1"
+check("... one that is rules@1 (the core's RULES) adds nothing", nav._local_record(Twist(0.1, 0.2), Twist(0.3, 0.4)) == {})
+
 print("FAIL" if failures else "PASS", len(failures))
 sys.exit(1 if failures else 0)
