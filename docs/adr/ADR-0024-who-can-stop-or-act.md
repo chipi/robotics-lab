@@ -71,4 +71,4 @@ actions read route exists (`GET /robots/{id}/actions`,
 ## Inventory
 
 RFC-0017-1 to -8; RFC-0014-5, -6, -7, -12; RFC-0025-37; RFC-0030-3; RFC-0019-4; RFC-0032-2, -3,
--4; RFC-0002-1, -7; RFC-0003-7; RFC-0001-3 ([the inventory](INVENTORY.md)).
+-4; RFC-0002-1, -7; RFC-0003-7; RFC-0001-3; RFC-0033-11 ([the inventory](INVENTORY.md)).

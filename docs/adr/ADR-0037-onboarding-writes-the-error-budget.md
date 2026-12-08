@@ -97,4 +97,4 @@ loss is to be measured again ([ADR-0030](ADR-0030-scenes-from-the-error-budget.m
 
 ## Inventory
 
-RFC-0034-1 to -3 and -5 to -10 ([the inventory](INVENTORY.md)).
+RFC-0034-1 to -3, -5 to -10 ([the inventory](INVENTORY.md)).

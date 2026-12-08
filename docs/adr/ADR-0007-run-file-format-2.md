@@ -166,3 +166,7 @@ reader imposes (no untyped arrays, no arrays of arrays) stay a unit test of our 
   messages are larger. Used first (checked 2026-11-15), then replaced by protobuf; every writer,
   including the robot, needs the `protobuf` and `foxglove-schemas-protobuf` packages.
 - **Keep format 1 and fix only the reader.** A migration later, with hundreds of runs.
+
+## Inventory
+
+RFC-0010-2 ([the inventory](INVENTORY.md)).

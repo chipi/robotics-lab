@@ -261,7 +261,7 @@ status: Accepted
 | 2 | The semantic map is the object layer over the occupancy grid: association, confirmation, rooms by weighted votes | - | [ADR-0019](ADR-0019-semantic-map-records.md) | Yes | - |
 | 3 | A recogniser feeds the map only through one `Detection` record (a kind, a disc relative to the duck, a height band, a range), with no name and no world coordinate | - | [ADR-0019](ADR-0019-semantic-map-records.md) | Yes | yes |
 | 4 | The semantic cost layer in the planner is off by default | - | - | Unknown | - |
-| 5 | A site is a named place of a kind with its own frame, and its semantic map is kept between runs; nothing is hard-coded to a home | - | - | Yes | yes |
+| 5 | A site is a named place of a kind with its own frame, and its semantic map is kept between runs; nothing is hard-coded to a home | - | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | Yes | yes |
 | 6 | Rooms have a name, not an extent | - | - | Unknown | - |
 | 7 | Forgetting: a confirmed object expected in view and not matched loses confidence; eight misses in a row mark it `gone`; operator-named objects are only flagged `missing` | - | - | Yes | - |
 | 8 | Relocalisation: a large mapd fix is held, never taken by agreement alone; landmarks (and only landmarks) can accept a mapd loop closure | - | - | Partial | - |
@@ -466,7 +466,7 @@ status: Accepted (set 2026-12-08)
 | 4 | The library raises its own `PlanError(code, message)` with no HTTP status; Mission Control maps it at one seam | - | - | Yes | - |
 | 5 | Mission Control and the planner meet at one versioned plan document with a full-digest checksum, provenance and a site stamp | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | - | No | - |
 | 6 | Step outcomes: `cancelled` and `interrupted` end the mission `stopped` and never replan; failure ends follow `on_failure` | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | - | No | - |
-| 7 | `sim_first` stays per goal; a replanned step is a new goal version and is refused on a real robot until rehearsed | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | - | Yes | - |
+| 7 | `sim_first` stays per goal; a replanned step is a new goal version and is refused on a real robot until rehearsed | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | [ADR-0027](ADR-0027-simulator-first.md) | Yes | - |
 | 8 | Plan state machine and approval live in Mission Control; an approval is a record made only by a named token identity, and auto mode needs tokens on | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | - | No | - |
 | 9 | Mission records (plans, reviews, approvals, decisions) live in Mission Control's store, not in the run file; the run gets only additive `goal_run` keys and one `why` event | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | [ADR-0007](ADR-0007-run-file-format-2.md) | No | - |
 | 10 | The platform has two modes, manual and auto; manual stays first-class and both end in Mission Control starting a run | [ADR-0026](ADR-0026-goals-are-the-unit-of-operation.md) | - | Partial | - |
@@ -583,7 +583,7 @@ status: Proposed
 | 2 | The EV3's gate is a stdlib-only Python 3.5 program speaking the NXT's JSON-RPC protocol; Mission Control gets an `ev3` adapter on the NXT adapter's shape | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Yes | - |
 | 3 | The EV3's safety is the NXT's: a 0.6 s deadman and the stop under 15 cm on the brick | - | - | Yes | - |
 | 4 | The TurtleBot 3 follows RFC-0025 and ADR-0020: our navigator drives it first through a ROS 2 connector, Nav2 later | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
-| 5 | A host-side navigator gives the NXT and the EV3 goals; it comes last | - | - | No | yes |
+| 5 | A host-side navigator gives the NXT and the EV3 goals; it comes last | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | No | yes |
 | 6 | A fleet map: every robot of a site on one map, with its pose, goal and path | - | - | Partial | - |
 | 7 | A shared site frame: a placed start or a known dock per robot | - | - | Partial | - |
 | 8 | `share` (a goal divided among robots) and an area or corridor reservation | - | - | No | - |
@@ -598,10 +598,10 @@ status: Accepted
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | The LEGO robots get MuJoCo models in two levels: level 1 a working model, level 2 Pollen's level with each term from a measurement | - | [ADR-0027](ADR-0027-simulator-first.md) | Partial | - |
-| 2 | The MuJoCo model is generated from LDraw by `from_ldraw.py` (an MJCF output), so any LEGO model with a `kinematics.json` becomes a MuJoCo robot | - | - | Yes | - |
+| 2 | The MuJoCo model is generated from LDraw by `from_ldraw.py` (an MJCF output), so any LEGO model with a `kinematics.json` becomes a MuJoCo robot | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Yes | - |
 | 3 | MuJoCo is an optional extra of nxt-web, pinned at the Makefile's `MUJOCO_VERSION`; the Pi never installs it | - | - | Yes | - |
 | 4 | A MuJoCo world with the 2D world's interface, so `SimRobot` runs either: `--engine mujoco`, the default stays `kinematic` | - | - | Yes | - |
-| 5 | A host kind `nxt-mujoco-sim` beside `nxt-kinematic-sim`, the engine named in the kind and recorded in the run | - | - | Yes | - |
+| 5 | A host kind `nxt-mujoco-sim` beside `nxt-kinematic-sim`, the engine named in the kind and recorded in the run | - | [ADR-0027](ADR-0027-simulator-first.md) | Yes | - |
 | 6 | The two engines are compared on the same scripted drives; a script writes the table; nothing decides which is right, only the brick can | - | - | Partial | - |
 | 7 | Level 2, one term at a time, each changing the model only with its measurement beside it | - | - | No | - |
 | 8 | The EV3 model is the two-wheel base of MOC-155950 with an ultrasonic in front and a gyro behind, not the Track3r | - | - | Yes | - |
@@ -615,12 +615,12 @@ status: Accepted
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | D1: split the navigator before profile v2, on today's `plugins` block | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Partial | - |
-| 2 | D2: the LEGO robots get no map from a sensor in this RFC; mapd for them moves to the Pi module | - | - | Partial | yes |
-| 3 | D3: a connector in front of each LEGO gate speaks the core's minimum, the navigator does not learn TCP | - | - | Partial | - |
+| 2 | D2: the LEGO robots get no map from a sensor in this RFC; mapd for them moves to the Pi module | - | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | Partial | yes |
+| 3 | D3: a connector in front of each LEGO gate speaks the core's minimum, the navigator does not learn TCP | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Partial | - |
 | 4 | D4: the core is a library, `libs/navcore` | - | - | Yes | - |
-| 5 | D5: the LEGO range plugin is the ultrasonic, `range1d@1`, first; a simulated 8x8 later | - | - | Yes | yes |
+| 5 | D5: the LEGO range plugin is the ultrasonic, `range1d@1`, first; a simulated 8x8 later | - | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | Yes | yes |
 | 6 | D6: the clock and epoch keys of RFC-0025 3.6 are in the LEGO states now | - | - | Yes | - |
-| 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | - | Partial | - |
+| 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Partial | - |
 | 8 | D8: plugins are named for the capability and the robot-neutral ones live in `navcore.plugins`; a robot's folder keeps only what exists for it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 9 | D9: the map is the core's, from a map source (a prior map, a site's map, a live map, the scene in a known-map mode); localisation only places the robot on it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 10 | D10: a capability is present when a sensor feeds it and inert when none does; the navigator reads only the profile blocks a robot has | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
@@ -637,7 +637,7 @@ status: Proposed
 | --- | --- | --- | --- | --- | --- |
 | 1 | A robot is a body plus a mount kit, a small file per sensor set placing sensors on the body | - | - | No | - |
 | 2 | Each sensor has its MuJoCo form and its navigator plugin: the 8x8 with `tof8x8@1` and mapd, the cameras as a virtual 8x8 or a scan, the RPLIDAR C1 as a 2D scan with SLAM Toolbox | - | - | No | - |
-| 3 | One camera adapter, one settings file per camera; a simulated camera produces exactly the messages its real driver does | - | - | No | - |
+| 3 | One camera adapter, one settings file per camera; a simulated camera produces exactly the messages its real driver does | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
 | 4 | The IMU is a BNO085 in UART-RVC mode on the Pi; the quaternion is computed from heading, pitch and roll | - | - | No | - |
 | 5 | The iPhone 15 Pro is truth for real runs (ARKit pose) and a scanner for the apartment as a MuJoCo scene | - | - | No | - |
 | 6 | A characterisation session records both cameras beside the lidar before any noise model is fitted | - | - | No | - |

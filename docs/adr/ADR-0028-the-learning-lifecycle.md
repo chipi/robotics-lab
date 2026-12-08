@@ -72,4 +72,4 @@ to build) are in [the learning arc's plan](../wip/LEARNING-ARC-PLAN.md) (2026-12
 
 ## Inventory
 
-RFC-0031-1 to -13; RFC-0025-11, -12, -13, -40; RFC-0032-6, -7, -9 ([the inventory](INVENTORY.md)).
+RFC-0031-1 to -13; RFC-0025-11, -12, -13, -40; RFC-0032-6, -7, -9; RFC-0033-9 ([the inventory](INVENTORY.md)).

@@ -61,5 +61,5 @@ the clock epoch, the proven reset sequence.
 
 ## Inventory
 
-RFC-0021-3, -4, -5; RFC-0025-17, -18, -19, -20, -21, -30; RFC-0014-13; RFC-0030-7
-([the inventory](INVENTORY.md)).
+RFC-0021-3, -4, -5; RFC-0025-17, -18, -19, -20, -21, -30; RFC-0014-13; RFC-0030-7; RFC-0028-1, -2,
+-4, -7, -9, -10; RFC-0033-8 ([the inventory](INVENTORY.md)).

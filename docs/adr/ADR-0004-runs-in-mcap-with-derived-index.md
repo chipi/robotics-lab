@@ -100,3 +100,7 @@ pages that day).
   poorly.
 - **A time-series database** (TimescaleDB, QuestDB, InfluxDB) — a service for bounded bundles.
 - **JSON lines** (today) — simple, but no schema, no index, largest, and against ADR-0002.
+
+## Inventory
+
+RFC-0009-4 ([the inventory](INVENTORY.md)).

@@ -161,3 +161,7 @@ Gazebo-scene half of RFC-0025 questions 9 and 21.
   duck's stack and the end of the plain-Python design. Rejected.
 - **A robotd stand-in for every robot** (the advisor's first framing): rejected by the operator. It
   makes one robot's daemon the platform's interface.
+
+## Inventory
+
+RFC-0025-1 to -8, -34; RFC-0033-10 ([the inventory](INVENTORY.md)).
