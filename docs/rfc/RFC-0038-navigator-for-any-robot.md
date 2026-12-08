@@ -156,6 +156,21 @@ one failure is not a regression. A deterministic replay of the tick loop would b
 needs a clock seam in `run.py` first; it is not in this RFC. The operator's night A/B is theirs to
 start and is not used.
 
+**Built (2026-12-08):**
+
+- **Step 0:** the baseline batch at 493a086, `avoidance_v1` (challenges 4, 14, 15, 2, 3, 1 x seeds
+  1 to 5, depth impairment 1), in `/work/microduck-nav-runs/rfc38-baseline/arm-baseline`: 30 of 30
+  passed, every run at RTF 1.0 with 0 unpaired truth. 17 runs record `493a086-dirty`: a doc
+  (`docs/wip/PI-MODULE-PLAN.md`) was edited in the checkout during the batch; the navigator code
+  was 493a086's in all 30. Good for the milestone comparisons here; eval-harness would refuse the
+  dirty ones. `scripts/golden.py` is not fixed: more than its import is stale (`make_run` builds a
+  navigator by the old fields), left for step 9.
+- **Step 1:** `robots/duck/tests/test_plugin_sets.py`, the seam's attributes with their lines.
+- **Step 2:** the import direction pinned by `test_plugin_direction.py`. There was no import loop
+  at module level: `nav.run` imported `plugins.tof8x8`, and plugins imported the duck's
+  `nav.runlog` (for `JOINTS`, now `duck_lab/joints.py`) and `nav.side_drops` (for `head_settled`,
+  now in `plugins/duck_head.py`).
+
 ## 5. Not in this RFC
 
 Profile v2, the `layers` rename and `hello` reporting the layers (RFC-0025 step 2, which migrates
