@@ -181,8 +181,8 @@ try:
 except SystemExit:
     unknown_taken = False
 check("must fail: a fix that does not exist is a usage error, not silently nothing", not unknown_taken)
-check("the runner's fixes are the navigator's (duck_lab.nav.run.NAV_FIXES)",
-      remote.NAV_FIXES == tuple(re.search(r'^NAV_FIXES = \(([^)]*)\)', (Path(__file__).resolve().parents[3] / "robots/duck/src/duck_lab/nav/run.py").read_text(), re.M).group(1)
+check("the runner's fixes are the navigator's (navcore.goals.NAV_FIXES, which duck_lab.nav.run re-exports)",
+      remote.NAV_FIXES == tuple(re.search(r'^NAV_FIXES = \(([^)]*)\)', (Path(__file__).resolve().parents[3] / "libs/navcore/src/navcore/goals.py").read_text(), re.M).group(1)
                                 .replace('"', "").replace(" ", "").strip(",").split(",")), remote.NAV_FIXES)
 seen = start()
 check("with none the payload is not handed it, and ctrl stays rules@1", "--local-controller" not in (seen.get("cmd") or []) and seen["run"]["build"]["ctrl"] == "rules@1")
