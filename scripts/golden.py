@@ -105,13 +105,16 @@ def make_run(data: Path) -> None:
     import collections
     import math
 
-    from duck_lab.nav.cliff import BEAMS, rotate, sensor_pose
     from duck_lab.nav.frames import Localizer
     from duck_lab.nav.run import Navigator
     from duck_lab.nav.runlog import RunLog
     from duck_lab.nav.side_drops import SuspectMemory
+    from duck_lab.plugins.tof8x8 import Tof8x8, rotate
+    from duck_lab.profile import load as load_profile
 
     ms = 1_000_000
+    profile = load_profile("sim")
+    sensor = Tof8x8(profile, mount={"pitch_offset_deg": 3.0, "range_kind": "axial"})      # the real duck's mount, as duck/tests/test_replay.py builds it
 
     def robot_state(t_ns, pitch_deg=25.0, height=0.118, trunk_pitch=0.0, x=0.0):
         p, h = math.radians(pitch_deg) / 2, math.radians(trunk_pitch) / 2
@@ -120,9 +123,9 @@ def make_run(data: Path) -> None:
                 "frames": {"tof": {"pos": [0.08, 0.0, 0.11], "quat": [math.cos(p), 0.0, math.sin(p), 0.0]}}}
 
     def frame_for(st, t_ns, seq, floor_until_m=None, drop_m=0.3):
-        height, q = sensor_pose(st)
+        height, q = sensor.sensor_pose(st)
         dist = []
-        for beam in BEAMS:
+        for beam in sensor.beams:
             d = rotate(q, beam)
             if d[2] >= -0.01:
                 dist.append(2000)
@@ -135,12 +138,17 @@ def make_run(data: Path) -> None:
 
     rl = RunLog(data, "apartment", "explore99", "exploration", None)
     nav = Navigator.__new__(Navigator)
-    nav.scale, nav.loc = 1.0, Localizer()
+    nav.configure(profile)
+    nav.scale, nav.loc = 1.0, Localizer(profile.localisation.fix)
+    nav.localisation.belief = nav.loc
+    nav.range = sensor
+    nav.range.nearest_mm = lambda: 380
     nav.loc.map_from_odom = (1.2345678901, 2.3456789012, 0.1234567890)
     nav._t0, nav.runlog, nav._sid = time.monotonic(), rl, rl.new_session()
     nav._states, nav._fv, nav.sense, nav._logging_failed = collections.deque(maxlen=40), None, {}, False
-    nav.tof = type("Tof", (), {"nearest_mm": 380})()
-    nav.floor_seen, nav.suspects, nav._low = set(), SuspectMemory(), {}
+    nav.floor_seen, nav._low = set(), {}
+    side = profile.sensors.tof8x8.side_drops
+    nav.suspects = SuspectMemory(side.suspect_frames, side.suspect_ratio, side.clear_m)
     nav.sense = {"room_m": 0.2, "turning": 1}
     for k in range(10):
         nav._on_state(robot_state(1_000_000_000 + k * 50 * ms, trunk_pitch=2.0 * k, x=0.01 * k))
