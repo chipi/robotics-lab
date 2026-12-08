@@ -4,7 +4,9 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. Nothing here is built.
+leave to a separate RFC. Nothing here is built. The advisor's review of the same day and the
+operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place (section 9, last
+part).
 **Date:** 2026-12-08
 **Builds on:** [RFC-0038](RFC-0038-navigator-for-any-robot.md) section 9 (D9 to D12, steps 6d and
 6e), [RFC-0016](RFC-0016-objects-and-semantic-map.md) (sites and areas),
@@ -50,7 +52,7 @@ map source interface, frames and alignment, and when the simulator's scene may b
 - **`start_pose` exists**: `{x, y, yaw}` in the site frame, belonging to the run, not the goal
   (`goals.py:62-75`). The navigator places the belief with it and records a `placed` event
   (`robots/duck/src/duck_lab/nav/server.py:216-232`). `place` is a member of the `Localisation`
-  Protocol, `None` for a source that cannot be placed (`libs/navcore/src/navcore/interfaces.py:144`);
+  Protocol, `None` for a source that cannot be placed (`libs/navcore/src/navcore/interfaces.py:145`);
   mapd's (`mapd.py:55-62`) and `dead_reckoning@1`'s (`dead_reckoning.py:71-76`) implement it.
 - **The site file today**: `export_site` writes `format: "mission-control-site"`, `version: 1`
   with areas, labelled objects and guardrails (`sites.py:336-353`; `CONTRACT.md:298`). There is a
@@ -66,9 +68,9 @@ map source interface, frames and alignment, and when the simulator's scene may b
 - **The seam is on main since step 6b (cb2841b)**: `Navigator.map_source = None` ("None is the
   localisation plugin's own map; anything with its `grid` call", `navcore/navigator.py:171`), and
   `mapd_grid()` asks `(self.map_source or self.localisation).grid(self.frames_on, self.fix_fault,
-  self.fault_grid, self._t0)` (`navigator.py:861-867`), read from `/work/robotics-lab/step6b` at
-  83f9e52. The plan wants a `MapSource` Protocol and a `live_map` flag on the localisation
-  (`docs/wip/RFC38-STEP6B-PLAN.md:174-175` in that worktree).
+  self.fault_grid, self._t0)` (`navigator.py:861-867`; first read in `/work/robotics-lab/step6b` at
+  83f9e52, re-read on main at fc6c4b4 on 2026-12-08). The plan wants a `MapSource` Protocol and a
+  `live_map` flag on the localisation (`docs/wip/RFC38-STEP6B-PLAN.md:174-175` in that worktree).
 - **How mapd's grid reaches the duck's navigator:** the navigator opens mapd's `map` socket
   (`duck_lab/nav/run.py:328`), the localisation plugin calls `map.grid {res_m}`, scales it like the
   odometry and moves it into the belief's frame (`mapd.py:173-187`); the planner asks for it at
@@ -80,13 +82,14 @@ map source interface, frames and alignment, and when the simulator's scene may b
 - **The scene already reaches one navigator plugin**: `dead_reckoning.bounds()` loads the scene's
   bounds when no extent is given (`dead_reckoning.py:94-95`), in every run, exploring or not. 6e
   removes it (the grid leaves that plugin).
-- **Import boundaries** (`scripts/check_boundaries.py:68-88`): `navcore` may import `runfile` and
-  `worldmodel`; `mission_control` may import `robotgate`, `runfile` and `missions`; `labrunner` may
-  import `runfile`, `robotgate`, `worldmodel` and `simhost`. Only `runfile` is common to all
-  three.
+- **Import boundaries** (`scripts/check_boundaries.py:75-85`): `navcore` may import `runfile`,
+  `worldmodel` and `robotgate`; `mission_control` may import `robotgate`, `runfile` and `missions`;
+  `labrunner` may import `runfile`, `robotgate`, `worldmodel` and `simhost`. Only `runfile` is
+  common to all three. (Corrected 2026-12-08, the advisor's m2: this said `navcore` imports
+  `runfile` and `worldmodel` only; `robotgate` came with step 6b, cb2841b.)
 - **Dependencies**: no `pyproject.toml` lists Pillow, NumPy or an image library; `navcore` depends
-  on `runfile` and `worldmodel` only (`libs/navcore/pyproject.toml:6`). PyYAML is imported by two
-  scripts, not by a library (`nav2/merge_params.py:8`, `scripts/check_workflows.py:8`).
+  on `runfile`, `worldmodel` and `robotgate` (`libs/navcore/pyproject.toml:6`). PyYAML is imported
+  by two scripts, not by a library (`nav2/merge_params.py:8`, `scripts/check_workflows.py:8`).
 
 ## 3. Proposal
 
@@ -145,9 +148,12 @@ of the existing ones (`CONTRACT.md:281-300`):
 optional `map` (an id; default the site's default map) and `map_mode`: `live` (today: no prior map),
 `prior` (plan on the named map), `scene` (the known-map mode, simulator only, 3.5). Both belong to
 the run, as `start_pose` does (`goals.py:62-65`): the same goal is run in another apartment
-tomorrow. Mission Control hands the navigator `map: {path, sha256, source}` in `goal.start`, an
-optional field of the navigator contract (1.9 at RFC-0038 section 2: a new minor, optional, no
-conversion of old runs). The run records `map {mode, source, id, sha256, anchor}` in its header.
+tomorrow. Mission Control hands the navigator `map: {path, sha256, source, anchor}` in
+`goal.start`, an optional field of the navigator contract (1.9 at RFC-0038 section 2: a new minor,
+optional, no conversion of old runs). *Amended 2026-12-08 (section 9, answer 5): the anchor is in
+the field; the stored file's sha256 is of the PGM+YAML pair and does not change with the
+placement, so a map placed twice is one file.* The run records `map {mode, source, id, sha256,
+anchor}` in its header.
 
 **What Mission Control shows and does:** the site selector exists (`web/index.html:55-70`); beside
 it a Map selector (the site's maps, "none: explore"); a Maps panel on the site (list, preview drawn
@@ -289,21 +295,26 @@ class MapSource(Protocol):
         """The grid dict (res_m, origin, width, height, cells) in the belief's frame."""
 ```
 
-`grid` keeps today's signature because the seam on `rfc38-step6b` already calls it that way
-(`navigator.py:867`) and `Localisation.grid` has it (`interfaces.py:156`); the fault arguments are
+`grid` keeps today's signature because the seam on main already calls it that way
+(`navigator.py:867`) and `Localisation.grid` has it (`interfaces.py:157`); the fault arguments are
 test injection and a prior map ignores them; they go when fault injection moves out of the
 plugin. `describe` is new and is what the run records. 6e makes `Localisation.grid` optional,
 flagged by `live_map` as `place` is optional (the step 6b plan's line 175).
 
-- **`PriorMap(path)`**: reads the PGM+YAML once, resamples once, returns the same dict every call
-  in the site frame; `live = False`. No `EmptyMap`: an image of unknown cells is a valid map.
+- **`PriorMap(path, anchor)`**: reads the PGM+YAML once, resamples once, places the grid in the
+  site frame by `anchor` (`{x, y, yaw}` of the map's origin; the same `anchor` the goal carries),
+  returns the same dict every call; `live = False`. No `EmptyMap`: an image of unknown cells is a
+  valid map. (Amended 2026-12-08, section 9, answer 5: it was `PriorMap(path)`, which cannot place
+  the grid in the site frame.)
 - **`LiveMap(localisation)`**: wraps a localisation's `grid` (mapd's today, unchanged, including
   its scale and `move_grid`); `live = True`. For SLAM Toolbox, a plugin that returns the
   connector's grid, with the fix and loop-closure policy as parameters (RFC-0038 section 2:
   `frames.py:1-23`).
 - **No map**: `map_source` stays None for a navigator with neither, as the seam has it. A robot
   with only odometry then plans on nothing and says so (it is refused at start, not given an
-  all-free box).
+  all-free box). *Amended 2026-12-08 by Q10 (section 9): the operator chose the all-free box
+  (`free_box@1`) over a refusal; the advisor's review then bounded it (answer 6: refused where
+  the host's scene has hazards the robot cannot sense).*
 
 **Per tick or once:** the navigator calls `grid` per replan; `describe` once. A prior map's
 `grid` is a cached dict.
@@ -391,7 +402,10 @@ must not blur:
   3. the **runner** converts the scene and hands the navigator a map file, as for any prior map:
      the navigator never reads `scenes/` (and 6e removes the one read there is,
      `dead_reckoning.py:94-95`); a boundary test pins that `navcore` does not call the scene
-     converter, which `runfile` hosts and the boundary table would allow (`check_boundaries.py:74`);
+     converter, which `runfile` hosts and the boundary table would allow (`check_boundaries.py:75`).
+     The test is RFC-0038 step 6e's: `runfile.scenefile` joins `FORBIDDEN_MODULES` for `navcore`
+     and `lego_lab` (`check_boundaries.py:102-105`), so it exists before S2 and before 7a (the
+     advisor's M1);
   4. the run records `map {mode: "scene", scene, scene_sha256}` in its header and the runner's
      evaluator record, so the evaluator, the Observatory and the batch tooling read it from the
      file; a `known_map` run is never pooled with exploring runs in a comparison (the challenge-batch
@@ -417,7 +431,10 @@ the scene mode saves the drawing and costs the label. Recommended: the named mod
 
 After RFC-0038 6b, 6c and 6d (the Navigator in `navcore`, the core reading only the blocks a robot
 has). Each leaves the duck's behaviour unchanged; the duck's proof is RFC-0038's (characterisation
-tests and the milestone batch).
+tests and the milestone batch). **S0 is RFC-0038's 6e and goes before 6m and 7a** (RFC-0038
+section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, 10, then S1 to S6. S0 before
+6m, so the batch covers the change to the duck's grid path; before 7a, so the scene read leaves
+`dead_reckoning` before that plugin moves into `navcore.plugins`.
 
 | # | Step | Gate | v1 |
 | --- | --- | --- | --- |
@@ -509,8 +526,9 @@ running (RFC-0039 section 5), and nvblox's output is not a grid (RFC-0025 sectio
 - Where Mission Control keeps its data folder, and whether the page's canvas re-encoding can be
   tested in its page tests.
 - `core.py:519`'s rehearsal against the scene mode (3.5).
-- `rfc38-step6b` was read at 83f9e52, a branch not on main; the seam's line numbers move when it
-  merges.
+- The seam was first read on `rfc38-step6b` at 83f9e52; it is on main since cb2841b and its line
+  numbers were re-read on main at fc6c4b4 (2026-12-08, the advisor's m2). The step 6b plan it cites
+  lives in the `step6b` worktree, not on main.
 - The existing site folder store's current use by the navigator (Q8).
 
 ## 9. Decisions (the operator, 2026-12-08, one by one)
@@ -523,7 +541,7 @@ running (RFC-0039 section 5), and nvblox's output is not a grid (RFC-0025 sectio
 | Q4 | **USDZ now**, beside OBJ and PLY; a USD reader is approved as a dependency | no |
 | Q5 | **Pillow** reads floor plan images on the server; approved as a dependency | no |
 | Q6 | A revisit's saved map is a new map; it becomes the default by the operator's click | yes |
-| Q7 | The converters live in `runfile` | yes |
+| Q7 | The converters live in `runfile`; refined 2026-12-08 to the `runfile[maps]` extra, below | yes |
 | Q8 | The older folder store (`worldmodel.site.Site`, `duck-site`) is retired in its own change, its sites converted into Mission Control once | yes |
 | Q9 | A site's `kind` is optional (default `"place"`), so an ad hoc site is a name and a file | yes |
 | Q10 | **A robot with no map source and no live map plans on an all-free box**, not refused | no |
@@ -544,8 +562,40 @@ What the four changes do to the design:
   come from the scene file (ADR-0022; today `dead_reckoning.bounds()` reads it,
   `dead_reckoning.py:94-95`): the site's extent when a site has one (its default map's, or its
   areas'), else a square around the start pose of a size the profile gives. The run records
-  `map {mode: "free_box", extent}` so it is never mistaken for a planned-on map. RFC-0038 step 10
-  can therefore go before S0 and S2: the NXT plans on the box as today.
+  `map {mode: "free_box", extent}` so it is never mistaken for a planned-on map.
+  *Corrected 2026-12-08: this bullet ended "RFC-0038 step 10 can therefore go before S0 and S2:
+  the NXT plans on the box as today." That contradicted the extent rule just above it (today's
+  box is the scene's bounds, which the rule forbids) and the free box's blind spot: see the
+  advisor's answers below (M1, M6). The sentence is withdrawn.*
+
+### The advisor's review and the operator's answers (2026-12-08)
+
+The advisor's review of RFC-0038 revision 3 and this RFC
+([the review](../wip/ADVISOR-REVIEW-2026-12-08.md)) gave the operator eight questions; he answered
+all as recommended (RFC-0038 section 10, D14 to D21). Four touch this RFC:
+
+- **Q7 refined (answer 4, RFC-0038 D17): the `runfile[maps]` extra.** The converters live in
+  `runfile` (Q7 stands), but what they need beyond the standard library is an optional extra,
+  `runfile[maps]` (Pillow for floor plan images, Q5; the USD reader for USDZ, Q4), installed by
+  Mission Control only. The converters import it lazily, inside the function that needs it. The
+  PGM+YAML reader, the one the navigator uses, is standard library only. A test fails if `PIL`
+  or `pxr` is imported in `navcore`'s venv, so the navigator, the duck, the connector, nxt-web,
+  the Pi and the Jetson never carry them (the advisor's M4). The approvals in Q4 and Q5 stand;
+  `usd-core`'s aarch64 wheels are still not verified, and with the extra Mission Control's host is
+  the only place that has to have them.
+- **`goal.start`'s `map` carries `anchor` (answer 5, D18).** `map: {path, sha256, source,
+  anchor}` and `PriorMap(path, anchor)`; 3.1 and 3.3 are amended in place. The anchor is
+  `{x, y, yaw}` of the map's origin in the site frame; placing is not baked into the file, so its
+  sha256 is stable (M5).
+- **The free box and step 10 (answer 6, D19; amends Q10).** The free box is refused where the host's
+  scene has hazards the robot cannot sense: a drop-blind robot (`range1d` reports no drops) in a
+  scene with stairs, where nothing keeps it off them and a goal reached on the box is luck (M6).
+  RFC-0038 step 10 is proved on the scene mode (S2) or on a prior map (S1), not on the box. (The
+  unknown cells beyond the grid cost 15, not infinity: `grid.py:43`, `:212-233`.) This replaces
+  the sentence Q10's note above withdraws.
+- **S0's place (answer 3, D16).** S0 is RFC-0038's 6e and goes before 6m and 7a; the order is in
+  section 4. S1 to S6 follow step 10 in that order, so step 10's proof, which needs S1 or S2, is
+  not yet placed (RFC-0038 section 4, "The order").
 
 ## Discussion
 
