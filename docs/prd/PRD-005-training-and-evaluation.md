@@ -1,6 +1,6 @@
 # PRD-005: training and evaluation, making a plugin, evaluating it, adopting it
 
-**Status:** Proposed (drafted 2026-11-30; its open questions decided by the operator the same day).
+**Status:** Accepted by the operator on 2026-12-08 ("Accept PRDs"); drafted 2026-11-30; its open questions decided by the operator the same day.
 
 - **Authors**: drafted by an agent for Marko Dragoljevic
 - **Surfaces**: the command line, Mission Control (requests, promotion), the Observatory (the

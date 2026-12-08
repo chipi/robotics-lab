@@ -3,7 +3,7 @@
 > Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
 > this text keeps the names of its time.
 
-- **Status**: Proposed (2026-11-15) — for the operator's review
+- **Status**: Accepted by the operator on 2026-12-08 ("Accept PRDs"); proposed 2026-11-15; the miniview is now the Observatory, whose whole PRD is PRD-003
 - **Authors**: Marko Dragoljevic
 - **Related UX spec**: [UXS-001](../uxs/UXS-001-miniview.md) (the two faces: the page and the commands)
 - **Related RFCs**: [RFC-0009](../rfc/RFC-0009-miniview.md) (architecture),
