@@ -7,7 +7,9 @@ a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 
 step 6 part a, and step 9 (the connector and the plugins); not built: the rest of step 6, 6d, 6e,
 7a, 7, 8, 10 and 11. **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just
 a type of robot amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
-day settle what D11 and step 9 left open.
+day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
+and the operator's eight answers (section 10: D14 to D21) add rows 6c, 9b and 9c, rewrite 6d, 7 and
+10, fix the order, and correct D7's count of cases.
 **Date:** 2026-12-08
 **Builds on:** [RFC-0025](RFC-0025-mvp1-to-mvp2.md) section 3.7 and step 3 (this is the RFC that
 step names: "a new RFC, a navigator for any robot"), [RFC-0020](RFC-0020-robot-profiles-and-plugins.md)
@@ -151,19 +153,30 @@ nxt-web's recorder stays for driving by hand.*
 | 5 | Move the duck's spots out of `run.py` into its plugins, one slice per change: reflex and cliff; head and drops; pivot and rest; constants | behaviour risk | per slice, characterisation tests written before the move: today's inputs to that code, today's outputs pinned |
 | 5m | Milestone | proof | the duck's challenge batch against the baseline |
 | 6 | Split `Navigator`, `Explorer`, the server, guardrails, anomaly and recovery into the core and the duck's remainder | relocation and refactor | characterisation tests; `test_contract` |
-| 6d | The navigator reads only what a robot has (D10): `configure` takes each block the profile has, and a capability without its input is inert, not an error | refactor | the core configured on a LEGO profile; the duck's numbers pinned unchanged |
-| 6e | The map is the core's (D9): a map source Protocol (a prior map, a site's map, a live map from a SLAM-capable localisation such as mapd); localisation only places the robot on it | refactor and new code | the duck's planning unchanged (a batch); a prior map planned on before the robot moves |
-| 6m | Milestone | proof | the duck's challenge batch against the baseline |
+| 6c | *(Added by D15, revision 4.)* The navigation server, the `Explorer` and the payload into the core, the duck's remainder; tests pinning 6b's three mutant survivors (the `_walking` threshold, `hold_detour`, the edges and suspects merge); `scripts/golden.py` fixed or deleted (M7) | relocation | characterisation tests; `test_contract`; the three survivors killed by named checks |
+| 6d | The navigator reads only what a robot has (D10), in four parts (B1, D14). (i) The universal keys (`footprint.lethal_m`, `inflate_m`, `locomotion.stuck`, `slow_clearance_m`, `pace.caution_mps`, the planner's cell, `rest` and the stall rule) are required in every profile, the NXT's and EV3's with assumed numbers marked `measured: "assumed"` and a why (D14). (ii) A capability's keys (`sensors.tof8x8`, `localisation.fix`, `error_budget`, `looking.*`, the head's `footprint` keys) are read only through the plugin that owns them. (iii) The `map` socket is optional, bound only when the localisation declares one. (iv) `RobotKit.tof_cal` and the calibration row's `tof` key are the duck's: the key is written by the duck's kit, a neutral `sensor` key only when a kit gives one (D21) | refactor | the core configured on the NXT profile against a stub connector, no map socket; the watchdog and health threads off without their `anomalies` and `health` blocks (m6); the duck's numbers pinned unchanged |
+| 6e | The map is the core's (D9): a map source Protocol (a prior map, a site's map, a live map from a SLAM-capable localisation such as mapd); localisation only places the robot on it. It is RFC-0040's S0 and goes before 6m (D16, M3). It also removes `dead_reckoning`'s scene read (`dead_reckoning.py:94-95`) and adds `runfile.scenefile` to `FORBIDDEN_MODULES` for `navcore` and `lego_lab` (`check_boundaries.py:102-105`) (M1) | refactor and new code | the duck's planning unchanged (a batch); a prior map planned on before the robot moves; the boundary check fails on a `scenefile` import in `navcore` |
+| 6m | Milestone | proof | the duck's challenge batch against the baseline, covering 6c, 6d and 6e |
 | 7a | The capability plugins move into the core (D8): `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none` and `rules@1` to `navcore.plugins`; `robots/lego` goes | relocation | the plugin-set tests for the duck, the NXT and the EV3 |
-| 7 | The registry resolves plugins through each robot's package, with today's `plugins` block; the navigator takes its sockets and plugin set from the profile and registration | loader | `test_plugins`, `test_registration_file`, `test_profile` |
+| 7 | The registry resolves plugins through each robot's package, with today's `plugins` block; the navigator takes its sockets and plugin set from the profile and registration. The LEGO profiles' `plugins` blocks are rewritten from `nxt-tracks@1`, `nxt-ultrasonic@1`, `ev3-wheels@1`, `ev3-ultrasonic@1` to the capability names `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`, `rules@1` (m3, D8) | loader | `test_plugins`, `test_registration_file`, `test_profile` |
 | 8 | Remove the shims and stale references | relocation | boundaries; a grep for old import paths |
 | 9 | The NXT's plugins (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) and its connector (3.4); the run writer decided: the navigator's (D13). *Amended by D8/D9 (revision 3): the plugins end in `navcore.plugins`, not `robots/lego` (step 7a), and `dead_reckoning@1`'s grid goes (step 6e)* | new code | the set passes step 1's contract test on stubs |
-| 10 | The NXT's registration and Mission Control: `make_navigator` stops answering 501 for it | new code | a goal reached by truth in MuJoCo; one run per goal |
+| 9b | *(Added by D15, revision 4.)* The NXT's MuJoCo host kind starts the connector and serves the `robot` and `depth` sockets (`simhost/host.py:97-109` has none and starts no connector); the runner's `lab-nav-server` takes the `map` socket as optional (`labrunner/navapi.py:251-252` requires depth and map) | new code | an NXT run in MuJoCo with the connector up, the runner's navigator server answering without a `map` socket |
+| 9c | *(Added by D15, revision 4.)* A robot-neutral `RunWriter` and the range-frame record, in `navcore` or `runfile` (`duck_lab/nav/runlog.py:25-28` is the duck's; `lego_lab/range1d.py:63-64` leaves the range record to step 10) | new code | a goal run of the NXT written by the navigator, readable by the Observatory; the duck's run file unchanged |
+| 10 | The NXT's registration and Mission Control: `make_navigator` stops answering 501 for it (`nxt.py:345-346`). Depends on 6c, 6d, 7, 9b and 9c | new code | a goal reached by truth on the scene mode or on a prior map (D19), one run per goal; not on the free box (D19) |
 | 11 | The EV3 the same way, once its MuJoCo run exists (LEGO-V1 step 2) | new code | the same, for the EV3 |
 
-Step 6 is larger than its row: part a (guardrails, anomaly, recovery and the body) is built; the
-`Navigator`, the `Explorer`, the server and the payload are still to move, planned in parts b and c
-(`docs/wip/RFC38-STEP6B-PLAN.md`, on the branch `rfc38-step6b`, not on main yet).
+Step 6 is larger than its row: part a (guardrails, anomaly, recovery and the body) and part b (the
+`Navigator`, cb2841b) are on main; the `Explorer`, the server and the payload are still to move
+(row 6c). *Corrected by revision 4 (m1): this paragraph said 6b was not on main.* The part plan,
+`docs/wip/RFC38-STEP6B-PLAN.md`, lives in the `step6b` worktree
+(`/work/robotics-lab/step6b`) and is not linked from here.
+
+**The order (revision 4, D16):** 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, then
+RFC-0040's S1 to S6, then 11, then 8. **Unresolved in this order:** step 10's proof is a goal
+reached on the scene mode (RFC-0040's S2) or on a prior map (S1), and both come after 10 in the
+order as the operator gave it. Step 10's code can be written at its place; its proof waits for S1
+or S2, whichever the operator takes first. Not decided here.
 
 Steps 2 to 6 touch the same files and are strictly in order. Step 9's connector touches
 `libs/simhost`, `apps/nxt-web` and `robots/`, none of the duck's, and can start beside step 2; its
@@ -185,7 +198,7 @@ start and is not used.
   (`docs/wip/PI-MODULE-PLAN.md`) was edited in the checkout during the batch; the navigator code
   was 493a086's in all 30. Good for the milestone comparisons here; eval-harness would refuse the
   dirty ones. `scripts/golden.py` is not fixed: more than its import is stale (`make_run` builds a
-  navigator by the old fields), left for step 9.
+  navigator by the old fields), left for step 9 (*revision 4: now row 6c, M7*).
 - **Step 1:** `robots/duck/tests/test_plugin_sets.py`, the seam's attributes with their lines.
 - **Step 2:** the import direction pinned by `test_plugin_direction.py`. There was no import loop
   at module level: `nav.run` imported `plugins.tof8x8`, and plugins imported the duck's
@@ -354,6 +367,14 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
   The Burger is a case as well (the operator, 2026-12-08: "Add burger as case also"): the fourth,
   the one with a 2D lidar and a robot-provided map (SLAM Toolbox), so the core is designed for
   it now; by ADR-0031 2.2 it counts toward the gate once its first run is recorded (MVP 2).
+  *Amended 2026-12-08, the advisor's review (M2), the operator's answer D20 (section 10): the two
+  notes above counted runs, not axes. ADR-0031 condition 1 asks for cases that differ on the axis
+  generalised. On sensing, localisation and locomotion the NXT and the EV3 share one plugin set
+  (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`), so they are one case there: two cases (the
+  duck and the LEGO set), not three. Condition 1 is not met on those axes. The Burger is the third,
+  written now, counted when its first run is recorded. The split goes on by the operator's
+  decision, not because the gate is met. The "Met the same day" note is right about runs and wrong
+  about the gate.*
 
 ## 7. Not verified
 
@@ -368,6 +389,8 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
 - 2026-12-08: written from a read-only survey of the code after the operator chose to split the
   navigator in v1 with the LEGO robots.
 - 2026-12-08, revision 2 (section 8): the advisor's review.
+- 2026-12-08, revision 4 (section 10): the advisor's second review and the operator's answers,
+  D14 to D21.
 
 ## 8. The advisor's review (2026-12-08)
 
@@ -414,7 +437,8 @@ it has been there; not everything is SLAM. Decided the same day, with the plan o
   chosen and kept) is a separate RFC, not this one's steps.
 
 Decided on 2026-12-08, after D11, with the operator's choices as recommended (the open register of
-that day, `docs/wip/OPEN-REGISTER-2026-12-08.md`, B3 and C1):
+that day, `docs/wip/OPEN-REGISTER-2026-12-08.md` in the `closure` worktree, not linked, B3 and
+C1):
 
 - **D12. A location is a site.** Asked whether D11's library is RFC-0016's site extended or a second
   store, the operator: "Yes, extend sites". A location is RFC-0016's site, extended with its maps
@@ -425,3 +449,76 @@ that day, `docs/wip/OPEN-REGISTER-2026-12-08.md`, B3 and C1):
   navigator, as the duck's are: the navigator writes its run and the runner adds the truth. nxt-web's
   recorder stays for driving by hand. This answers step 9's "the run writer decided" and section
   3.4's "who writes a LEGO goal run"; one writer per goal still holds.
+
+## 10. The advisor's review of revision 3 (2026-12-08)
+
+A second review, read-only, on main at fc6c4b4: this RFC at revision 3, ADR-0022, ADR-0031,
+ADR-0035 to ADR-0037, RFC-0040 and step 6b's code. The full findings, with file and line evidence,
+are in [the review note](../wip/ADVISOR-REVIEW-2026-12-08.md). Each line cited was re-read on main
+before it was relied on; they hold. In short:
+
+- **B1, 6d is undersized and mis-framed.** The core binds a `map` socket unconditionally
+  (`navcore/navigator.py:216-217`) and reads the duck's profile blocks (`sensors.tof8x8`,
+  `localisation.fix`, fifteen `error_budget` keys, `looking.*`, `footprint.*`, `locomotion.*`); the
+  NXT and EV3 profiles have none of `error_budget`, `looking`, `localisation`, `anomalies`,
+  `joints`, `health`. `RobotKit.tof_cal` is duck-named (`interfaces.py:282`). Step 6d's "a
+  capability without its input is inert" is wrong for `lethal_m`, `inflate_m`, `stuck`,
+  `slow_clearance_m`, `rest` and the planner's cell: every robot needs them.
+- **B2, step 10 had no path.** No navigator API server for a non-duck robot, the runner's
+  `lab-nav-server` requires depth and map sockets, the NXT host kind starts no connector, no run
+  writer for a LEGO robot, and Mission Control answers 501.
+- **M1 to M7.** The scene read in `dead_reckoning` against RFC-0040's extent rule, with no boundary
+  test (M1); ADR-0031 condition 1 counted runs, not axes (M2); 6m before 6e would not cover 6e
+  (M3); Pillow and a USD reader in every venv (M4); no anchor in `goal.start`'s `map` (M5); the
+  free box on a drop-blind robot (M6); 6b's three mutant survivors and `golden.py` with no row
+  (M7).
+- **m1 to m7.** Stale "not on main" and unlinked wip plans (m1, corrected in 4); RFC-0040's
+  dependency list and its seam note (m2); the LEGO profiles' plugin names (m3, step 7); ADR-0035's
+  "Not built" list (m4); the loop is 10 Hz, 15 Hz is the 8x8's frame rate (m5); without `anomalies`
+  or `health` the watchdog and health threads never start, the gate's 0.6 s deadman covers a stale
+  stream (m6, 6d's proof); `RunWriter` and `Recovery` are not `@runtime_checkable`, no gap today
+  (m7).
+
+One finding carries a correction for the other documents. M6 shows `dead_reckoning.py:9-10` wrong
+that the planner reads outside the grid as infinitely costly: `covering` grows unknown cells at
+cost 15 (`grid.py:212-233`, `UNKNOWN_COST` at `:43`). The docstring is wrong and the review is
+right; 6e deletes the grid and the sentence with it. (The runner's `navapi.py` is
+`libs/runner/src/labrunner/navapi.py`; the review's `labrunner/navapi.py:251-252` is that file.)
+
+The operator's eight answers, all as the advisor recommended:
+
+- **D14. Universal keys.** The keys any robot needs (`footprint.lethal_m`, `inflate_m`,
+  `locomotion.stuck`, `slow_clearance_m`, `pace.caution_mps`, the planner's cell, `rest`) are
+  required in every profile; the NXT's and EV3's carry assumed numbers marked `measured: "assumed"`
+  with a why. A capability's keys are read only through the plugin that owns them. Changes step
+  6d to its four parts (B1) and the LEGO profiles by their assumed numbers.
+- **D15. Rows 6c, 9b and 9c before step 10.** "Yes, all three": the navigation server, the
+  `Explorer` and the payload into the core with the three mutant survivors pinned and `golden.py`
+  fixed or deleted (6c); the NXT host kind serving `robot` and `depth` sockets and the runner's
+  `map` socket optional (9b); a robot-neutral `RunWriter` and the range-frame record (9c). Changes
+  the step table and step 10's dependencies (B2, M7).
+- **D16. The order.** 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, then RFC-0040's S1 to
+  S6, 11, 8. Changes M3: 6e moves before 6m, so the batch covers it. It also puts S0's scene-read
+  removal and the `FORBIDDEN_MODULES` entry for `runfile.scenefile` (navcore, lego_lab) before 7a,
+  so the read cannot move into `navcore.plugins` (M1). The order leaves S1 and S2 after step 10
+  though step 10's proof needs one of them (step table, "The order"): not settled by the answer.
+- **D17. Pillow and the USD reader.** A `runfile[maps]` extra, installed by Mission Control only;
+  the converters import lazily; the PGM+YAML reader is standard library; a test fails if PIL or
+  `pxr` loads in navcore's venv. "Yes" to the advisor's recommendation over M4. Changes RFC-0040's
+  Q4, Q5 and Q7 (its section 9). The `usd-core` aarch64 wheels are still not verified.
+- **D18. The anchor.** `goal.start`'s `map` is `{path, sha256, source, anchor}` and the navigator's
+  prior map is `PriorMap(path, anchor)`; the file's sha256 does not change with the placement.
+  Changes RFC-0040 3.1 and 3.3 (M5).
+- **D19. The free box on a drop-blind robot.** Step 10 is proved on the scene mode or on a prior
+  map, not on the free box; the free box is refused where the host's scene has hazards the robot
+  cannot sense. Amends RFC-0040's Q10 (M6) and step 10's proof.
+- **D20. ADR-0031 condition 1.** Corrected: two cases on sensing, localisation and locomotion (the
+  NXT and the EV3 share one plugin set); the Burger is the third, written now and counted when its
+  first run is recorded; the split goes on by the operator's decision. Amends D7 above and
+  ADR-0031's applied note (M2).
+- **D21. The calibration row's `tof` key.** Duck-only, written by the duck's kit; a neutral
+  `sensor` key only when a kit gives one. Settles 6d part (iv).
+
+**Not covered by the review** (its own words): `explore_run.py`, `server.py` beyond its imports and
+the placing and map methods, the connector's tests, the Mission Control page, RFC-0039, and
+RFC-0040 section 8's unverified format facts.
