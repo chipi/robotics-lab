@@ -232,6 +232,18 @@ start and is not used.
   against 5m: mean time 42.3 against 42.8 s, mean goal error 0.112 against 0.115 m, mean clearance
   0.229 against 0.229 m, lowest clearance 0.143 against 0.146 m; differences within the batch's own
   spread. The duck is unchanged by step 5 as far as this batch can show.
+- **Step 6, part a (guardrails, anomaly, recovery, body):** `anomaly` moved whole to
+  `navcore.anomaly` (an alias at the old path; its defaults tuned on duck recordings stay
+  constructor defaults, listed as unclear). `guardrails` is the core's (`navcore.guardrails`) but
+  for mapd's lost reasons: the duck's `RobotSide` passes `MAPD_BREAKS`. `recovery` is split: the
+  logic in `navcore.recovery` with its numbers as arguments, the duck's module keeping its numbers
+  (the 83 mm footprint, the 8x8's readings) in same-signature wrappers. `body` is split: reading
+  robotd's state with `.get` is the core's, the duck's joint list its default. **Boundary:** navcore
+  may import `worldmodel` (robot-neutral, standard library only; three fixtures). Proof:
+  `robots/duck/tests/test_small_modules.py` passed on the unchanged code first and after; 42
+  mutants killed; `make ci-fast` on main EXIT=0. Not covered: the real Navigator against the split
+  modules beyond the existing tests (the 6m batch), `body`'s flags being the duck's (the LEGO
+  connector's stops are not read there yet).
 - **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
   gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
   client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
