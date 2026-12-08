@@ -29,7 +29,8 @@ from duck_lab.nav.follow import FollowState, Twist, step, wrap
 from duck_lab.nav import anomaly as anom, body, pace as pacing, recovery
 from duck_lab.nav.decision import decision
 from duck_lab.nav.frames import compose, move_xy
-from duck_lab.nav.runlog import JOINTS, RunLog
+from duck_lab.nav.kit import DUCK_KIT
+from duck_lab.nav.runlog import RunLog
 from duck_lab.nav.stuck import StuckWatch
 from duck_lab.nav.sweep import sweep_hit
 from duck_lab.profile import load as load_profile
@@ -168,6 +169,7 @@ def load_pivot_vx(variant: str | None) -> float:
 
 
 class Navigator:
+    kit = DUCK_KIT           # what is the duck's own: its plugin loader, joints, recovery numbers (navcore.interfaces.RobotKit; read at each use)
     runlog = None            # a RunLog (ADR-0014) when the run is also written as an Observatory run
     watch = None             # a test's truth check (ADR-0015): called with each row that has truth; a row it returns is recorded
     speed_cap = None         # a goal's guardrails (RFC-0014 §3.4.8): see __init__; class defaults for a navigator built without it
@@ -343,7 +345,7 @@ class Navigator:
             now = time.monotonic()
             self._beat = {s: anom.Staleness(an[f"{s}_stale_s"], now) for s in streams}
         limits = profile.get("joints.limits")
-        self._body = body.BodyWatch(limits, JOINTS) if limits else None
+        self._body = body.BodyWatch(limits, self.kit.joints) if limits else None
         stops = profile.get("health")
         self._stops = body.StopWatch(limits, stops) if limits and stops else None
 
@@ -566,10 +568,10 @@ class Navigator:
     def _check_head(self, s: dict) -> None:
         """head_off_walk, on the state stream: the head joints against the walking pose while the last command was a walk."""
         joints = s.get("joints") or []
-        if self._head is None or len(joints) != len(JOINTS):
+        if self._head is None or len(joints) != len(self.kit.joints):
             return
         try:
-            ev = self._head.update(time.monotonic() - self._t0, self._walking, dict(zip(JOINTS, joints)))
+            ev = self._head.update(time.monotonic() - self._t0, self._walking, dict(zip(self.kit.joints, joints)))
         except Exception as e:  # noqa: BLE001 - an observer must not stop the state stream
             self._head = None
             print(f"head watch stopped: {type(e).__name__}: {e}", file=sys.stderr)
@@ -948,9 +950,9 @@ class Navigator:
                      roll_deg=math.degrees(math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))),
                      pitch_rate_dps=math.degrees(imu["gyro"][1]), qw=w, qx=x, qy=y, qz=z)
         joints = s.get("joints") or []           # the measured angles robotd reports, in its JOINT_NAMES order (ADR-0016)
-        if len(joints) == len(JOINTS):
-            v.update({f"joint_{n}": a for n, a in zip(JOINTS, joints)})
-        v.update(body.state_values(s, JOINTS))   # the commanded angles, velocities, currents; the loop, safety and limits
+        if len(joints) == len(self.kit.joints):
+            v.update({f"joint_{n}": a for n, a in zip(self.kit.joints, joints)})
+        v.update(body.state_values(s, self.kit.joints))   # the commanded angles, velocities, currents; the loop, safety and limits
         fv = self._fv
         v.update(nearest_mm=self.range.nearest_mm() if self.range else None, block_m=fv.block if fv else None, **self.sense)
         return {k: x for k, x in v.items() if isinstance(x, str) or (x is not None and math.isfinite(x))}
