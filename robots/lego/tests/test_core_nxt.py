@@ -1,0 +1,229 @@
+"""The core on the LEGO robots' profiles (RFC-0038 step 6d, the row's proof): navcore's Navigator, configured on the NXT's and the EV3's profile
+with the LEGO plugin set, against a stub connector that serves only the robot socket and the depth socket. No map socket is given to it, none
+exists, and the navigator builds with no `mapd`; the watchdog and health threads never start, the profile having no `anomalies` and no `health`
+block; the calibration row carries no `tof` and no `sensor` key; a goal 0.6 m ahead is driven to and reached on the stub's kinematics. A profile
+that lacks a universal key is refused, naming it. The stub's states are its own odometry, its depth frames "nothing in range"; no simulator, no
+brick, no duck (this package imports none). Run: make test-lego, or `uv run python tests/test_core_nxt.py` in robots/lego."""
+
+import json
+import math
+import shutil
+import socketserver
+import sys
+import tempfile
+import threading
+import time
+import types
+from pathlib import Path
+
+from navcore.follow import Twist
+from navcore.interfaces import RULES, RobotKit
+from navcore.navigator import Navigator
+from navcore.universal import MissingUniversalKey
+from runfile import jsonrpc
+from runfile.profile import Profile
+
+import lego_lab
+from support import check, finish, profile
+
+tmp = Path(tempfile.mkdtemp(prefix="lego-core-"))
+
+
+class Rules:
+    """rules@1, the follower's own command: the local controller a profile that names none gets (the registry's, step 7, is not built)."""
+    name, version, ident, lateral = "rules", 1, RULES, False
+
+    def bind(self, profile): pass
+    def reset(self): pass
+    def describe(self): return {"name": self.name, "ident": self.ident}
+    def command(self, requested, ranges, body, applied): return requested
+
+
+class Stub:
+    """A connector's two sockets: the robot's (hello, gate.acquire/release, robot.move, robot.subscribe) and the depth sensor's (range.stream).
+    The robot is a kinematic point: the last move, held for 0.6 s (a deadman), integrated into the odometry the states carry."""
+
+    def __init__(self, name: str):
+        self.dir = tmp / name
+        self.dir.mkdir()
+        self.robot_path, self.depth_path = self.dir / "robot.sock", self.dir / "depth.sock"
+        self.calls, self.lock, self.stop = [], threading.Lock(), threading.Event()
+        self.x = self.y = self.yaw = 0.0
+        self.cmd, self.cmd_at, self.last = (0.0, 0.0), 0.0, time.monotonic()
+        self.seq = 0
+        stub = self
+
+        class Robot(socketserver.StreamRequestHandler):
+            def handle(self):
+                for line in self.rfile:
+                    if stub.stop.is_set():
+                        return
+                    method, rid, params = jsonrpc.read_request(line)
+                    stub.calls.append(("robot", method))
+                    if method == "robot.subscribe":
+                        self.wfile.write((json.dumps(jsonrpc.result(rid, {})) + "\n").encode())
+                        self.wfile.flush()
+                        while not stub.stop.is_set():
+                            note = {"jsonrpc": "2.0", "method": "robot.state", "params": stub.state()}
+                            try:
+                                self.wfile.write((json.dumps(note) + "\n").encode())
+                                self.wfile.flush()
+                            except OSError:
+                                return
+                            time.sleep(0.05)
+                        return
+                    self.wfile.write((json.dumps(jsonrpc.answer(line, stub.call)) + "\n").encode())
+                    self.wfile.flush()
+
+        class Depth(socketserver.StreamRequestHandler):
+            def handle(self):
+                for line in self.rfile:
+                    method, rid, params = jsonrpc.read_request(line)
+                    stub.calls.append(("depth", method))
+                    if method == "range.stream":
+                        self.wfile.write((json.dumps(jsonrpc.result(rid, {})) + "\n").encode())
+                        while not stub.stop.is_set():
+                            stub.seq += 1
+                            note = {"jsonrpc": "2.0", "method": "range.frame", "params": {"t_ns": time.monotonic_ns(), "range_m": None, "seq": stub.seq}}
+                            try:
+                                self.wfile.write((json.dumps(note) + "\n").encode())
+                                self.wfile.flush()
+                            except OSError:
+                                return
+                            time.sleep(0.07)
+                        return
+                    self.wfile.write((json.dumps(jsonrpc.result(rid, {"name": "stub", "protocol": 1})) + "\n").encode())
+                    self.wfile.flush()
+
+        socketserver.ThreadingUnixStreamServer.daemon_threads = True
+        self.servers = [socketserver.ThreadingUnixStreamServer(str(self.robot_path), Robot),
+                        socketserver.ThreadingUnixStreamServer(str(self.depth_path), Depth)]
+        for s in self.servers:
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    def advance(self) -> None:
+        now = time.monotonic()
+        vx, vyaw = self.cmd if now - self.cmd_at < 0.6 else (0.0, 0.0)
+        dt, self.last = now - self.last, now
+        self.yaw += vyaw * dt
+        self.x += vx * math.cos(self.yaw) * dt
+        self.y += vx * math.sin(self.yaw) * dt
+
+    def state(self) -> dict:
+        with self.lock:
+            self.advance()
+            return {"t_ns": time.monotonic_ns(), "wall_ns": time.time_ns(), "epoch": 1, "odom": {"position": [self.x, self.y, 0.0], "yaw": self.yaw},
+                    "safety": {"obstacle_stop": False, "deadman_stop": False}}
+
+    def call(self, method: str, params: dict):
+        if method == "hello":
+            return {"name": "stub-connector", "version": "0", "protocol": 1}
+        if method in ("gate.acquire", "gate.release"):
+            return {}
+        if method == "robot.move":
+            with self.lock:
+                self.advance()
+                self.cmd, self.cmd_at = (float(params["vx"]), float(params["vyaw"])), time.monotonic()
+            return {}
+        if method == "robot.state":
+            return self.state()
+        raise jsonrpc.UnknownMethod(method)
+
+    def close(self) -> None:
+        self.stop.set()
+        for s in self.servers:
+            s.shutdown()
+            s.server_close()
+
+
+class Core(Navigator):
+    """The navigator a LEGO robot builds on: the LEGO plugin set (the registry's, step 7, is not built), no calibration keys of its own."""
+    kit = RobotKit(load_plugins=lambda p: lego_lab.plugin_set(p, extent=(-4.0, 4.0, -3.0, 3.0)), local_controller=lambda p, s, t: Rules(),
+                   joints=(), recovery=types.SimpleNamespace(CREEP_M=0.1, MAX_ATTEMPTS=0, pose_refusal=lambda out: False))
+
+
+for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
+    for variant in ("sim", "real"):
+        tag = f"{robot}/{variant}"
+        prof = profile(robot, variant)
+        stub = Stub(f"{robot}-{variant}")
+        log = tmp / f"{robot}-{variant}.jsonl"
+        sockets = {"robot": stub.robot_path, "depth": stub.depth_path}          # no `map`: the stub has none to give
+        try:
+            nav = Core(sockets, lambda: prof, log=log, client="lego-core-test")
+        except Exception as exc:                                              # noqa: BLE001 - said, with the rest of the checks skipped
+            check(f"{tag}: the core builds on the profile against the stub connector", False, f"{type(exc).__name__}: {exc}")
+            stub.close()
+            continue
+        try:
+            check(f"{tag}: the core builds on the profile against the stub connector, given no map socket", True)
+            check(f"{tag}: no map connection: the localisation names no map service, the navigator has no mapd and binds none",
+                  nav.localisation.source is None and nav.mapd is None and nav.localisation.rpc is None, (nav.localisation.source, nav.mapd))
+            check(f"{tag}: the watchdog and health threads never started (the profile has no anomalies and no health block, and no run log is written)",
+                  prof.get("anomalies") is None and prof.get("health") is None and nav.anomalies is None and nav._beat is None
+                  and getattr(nav, "_watchdog_thread", None) is None and getattr(nav, "_health_thread", None) is None and nav._body is None and nav._stops is None,
+                  (nav._beat, getattr(nav, "_watchdog_thread", None), getattr(nav, "_health_thread", None)))
+            first = json.loads(log.read_text().splitlines()[0])
+            check(f"{tag}: the calibration row has no tof and no sensor key: the kit gave none",
+                  first["event"] == "calibration" and "tof" not in first and "sensor" not in first and first["profile"]["id"] == prof.id
+                  and first["odom_scale"] == 1.0 and first["profile"]["plugins"]["localisation"] == "dead_reckoning@1", sorted(first))
+
+            p = prof
+            check(f"{tag}: the universal numbers are the profile's: rings, stuck, slow clearance, pace, rest, cell",
+                  (nav.fp.lethal_m, nav.fp.inflate_m) == (p.footprint.lethal_m, p.footprint.inflate_m)
+                  and (nav.loco.stuck.window_s, nav.loco.stuck.moved_max_m, nav.loco.slow_clearance_m) == (3.0, 0.05, p.locomotion.slow_clearance_m)
+                  and nav.pace_cfg.caution_mps == p.locomotion.pace.caution_mps == p.locomotion.slowest_mps
+                  and (nav.rest_limits.window_s, nav.rest_limits.still_m, nav.rest_limits.max_s) == (0.2, 0.002, 2.0)
+                  and nav.localisation.res_m == p.localisation.grid_res_m == 0.05)
+            check(f"{tag}: what a robot with no drop, no head and no camera gives the core: no drop numbers, no looking, no objects",
+                  (nav.cliff_stop_m, nav.drop_frames, nav.drop_lethal_m, nav.look_along_m, nav.continue_m) == (0.0, 0, 0.0, 0.0, 0.0)
+                  and nav.layer_m == 0.8 and nav.limits is None and nav.suspects.suspected == set() and nav.looking.survey_steps == 0)
+            try:
+                nav.enable_objects(types.SimpleNamespace(cfg={"period_s": 1e6}), {})
+                refused = None
+            except ValueError as exc:
+                refused = str(exc)
+            check(f"{tag}: objects are refused for it, saying why", refused is not None and "no camera" in refused, refused)
+
+            # a goal 0.6 m ahead, on the stub's kinematics: the core plans on dead_reckoning's free grid, follows, stops and comes to rest
+            deadline = time.monotonic() + 5
+            while nav.state.latest is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            out = nav.go_to((0.6, 0.0), 30.0)
+            with stub.lock:
+                stub.advance()
+                at = (stub.x, stub.y)
+            check(f"{tag}: a goal 0.6 m ahead is reached (the core's follower, the LEGO plugins, the stub's kinematics)",
+                  out.get("status") == "reached" and math.dist(at, (0.6, 0.0)) < 0.25, (out, at))
+            sent = [m for who, m in stub.calls if who == "robot"]
+            check(f"{tag}: the stub was asked hello, the lease, moves and a state stream, and nothing a LEGO connector does not serve (no robot.health)",
+                  {"hello", "gate.acquire", "robot.move", "robot.subscribe"} <= set(sent) and "robot.health" not in sent and not [w for w, _ in stub.calls if w == "map"],
+                  sorted(set(sent)))
+        finally:
+            nav.close()
+            stub.close()
+            time.sleep(0.1)
+        check(f"{tag}: closing sent the lease back", ("robot", "gate.release") in stub.calls)
+
+# a profile that lacks a universal key: refused when the navigator is built, naming the key, the robot's connection closed
+for path in ("footprint.lethal_m", "locomotion.pace.caution_mps", "locomotion.rest.max_s", "localisation.grid_res_m"):
+    stub = Stub("refused-" + path.replace(".", "-"))
+    data = json.loads(json.dumps(profile("nxt").data))
+    *parents, leaf = path.split(".")
+    node = data
+    for part in parents:
+        node = node[part]
+    del node[leaf]
+    try:
+        Core({"robot": stub.robot_path, "depth": stub.depth_path}, lambda: Profile(data, "sim"), client="lego-core-test")
+        said = None
+    except MissingUniversalKey as exc:
+        said = str(exc)
+    time.sleep(0.1)
+    check(f"a profile with no {path} is refused when the navigator is built, naming it and the robot", said is not None and path in said and "nxt-shooterbot" in said, said)
+    check(f"... it had taken the lease and closed the robot's connection before it opened a state or a depth stream",
+          ("robot", "gate.acquire") in stub.calls and ("robot", "robot.subscribe") not in stub.calls and ("depth", "range.stream") not in stub.calls, stub.calls)
+    stub.close()
+
+shutil.rmtree(tmp, ignore_errors=True)
+finish("CORE ON LEGO PROFILES")

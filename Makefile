@@ -228,7 +228,7 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }
 	@echo "test-unit PASS"
 
-LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_dead_reckoning.py tests/test_plugin_sets.py
+LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_dead_reckoning.py tests/test_plugin_sets.py tests/test_core_nxt.py
 
 .PHONY: lego-sync test-lego
 lego-sync: ## Create/refresh the LEGO plugins' venv from its lock (robots/lego: navcore and runfile, path sources)
