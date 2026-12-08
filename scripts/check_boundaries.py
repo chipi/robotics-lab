@@ -101,8 +101,10 @@ TESTS_EXTRA = {
 # and so do two functions that fall back to it (named as `from m import f` gives m.f; a call through `m.f` after `import m` is not seen)
 FORBIDDEN_MODULES = {
     "duck_nav": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
-    "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
-    "lego_lab": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
+    # runfile.scenefile (RFC-0038 step 6e, the advisor's M1, ADR-0022): the scene is the runner's and the evaluator's, never the navigator's or a
+    # robot's plugins' (dead_reckoning once read its bounds for a grid); a scene a navigator may plan on is a map a runner hands it (RFC-0040 S2)
+    "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile"),
+    "lego_lab": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile"),
     # Mission Control reads runs only through the Observatory's API, never the files (RFC-0024 question 5, the operator's rule of 2026-11-23):
     # nothing that opens the data folder, the index or a run's record. Its container mounts no data folder either (compose).
     "mission_control": ("runfile.catalog", "runfile.index", "runfile.mcapio", "runfile.store", "runfile.truthcopy", "runfile.signals"),

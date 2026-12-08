@@ -195,6 +195,16 @@ check("the LEGO plugins may import the core and the run format and nothing else:
       len(got) == 6 and all("robots/lego/src/lego_lab/a.py" in g for g in got), got)
 got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the LEGO plugins never read the machine's installation file", len(got) == 1, got)
+# RFC-0038 step 6e (the advisor's M1): the scene file is the runner's; the navigator's core and the LEGO plugins may not import it in any form
+for unit, where, package, nm in (("navcore", "libs/navcore", "navcore", "navcore/a.py"), ("lego_lab", "robots/lego", "lego_lab", "lego_lab/a.py")):
+    for form in ("from runfile import scenefile\n", "import runfile.scenefile\n", "from runfile.scenefile import load\n"):
+        got = run(lambda r: (project(r, where, package, {"a.py": form}), project(r, "libs/runfile", "runfile", {})))
+        check(f"{unit} may not import runfile.scenefile: {form.strip()!r} fails the check, naming it",
+              len(got) == 1 and "runfile.scenefile" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"{where}/src/{nm}" in got[0], got)
+    got = run(lambda r: (project(r, where, package, {"a.py": "from runfile import jsonrpc\n"}), project(r, "libs/runfile", "runfile", {})))
+    check(f"... and {unit} may still import the rest of runfile", got == [], got)
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenefile\n"}), project(r, "libs/runfile", "runfile", {})))
+check("the runner, which holds the scene, still imports it", got == [], got)
 got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "import navcore\n"}, '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\nlegoconnect = { path = "../../libs/legoconnect" }\n'),
                      project(r, "libs/navcore", "navcore", {}), project(r, "libs/legoconnect", "legoconnect", {})))
 check("the LEGO plugins' path sources are held to the same table: the connector is refused, the core is not", len(got) == 1 and "legoconnect" in got[0], got)
