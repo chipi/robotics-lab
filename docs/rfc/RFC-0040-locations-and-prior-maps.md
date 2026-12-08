@@ -1,6 +1,8 @@
 # RFC-0040: Locations and prior maps: a site that holds its maps, and a navigator that plans on one before it has been there
 
-**Status:** Proposed, 2026-12-08. The design [RFC-0038](RFC-0038-navigator-for-any-robot.md)
+**Status:** Accepted, 2026-12-08: the operator answered the ten questions one by one (section 9;
+four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
+[RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
 leave to a separate RFC. Nothing here is built.
 **Date:** 2026-12-08
@@ -510,6 +512,40 @@ running (RFC-0039 section 5), and nvblox's output is not a grid (RFC-0025 sectio
 - `rfc38-step6b` was read at 83f9e52, a branch not on main; the seam's line numbers move when it
   merges.
 - The existing site folder store's current use by the navigator (Q8).
+
+## 9. Decisions (the operator, 2026-12-08, one by one)
+
+| Q | Decision | As recommended |
+| --- | --- | --- |
+| Q1 | Many maps per site, one default | yes |
+| Q2 | A floor plan's free space by flood fill from a point the operator marks | yes |
+| Q3 | **Drops are in the map** in the scene mode: drop hazards and boxes below the floor become occupied cells | no |
+| Q4 | **USDZ now**, beside OBJ and PLY; a USD reader is approved as a dependency | no |
+| Q5 | **Pillow** reads floor plan images on the server; approved as a dependency | no |
+| Q6 | A revisit's saved map is a new map; it becomes the default by the operator's click | yes |
+| Q7 | The converters live in `runfile` | yes |
+| Q8 | The older folder store (`worldmodel.site.Site`, `duck-site`) is retired in its own change, its sites converted into Mission Control once | yes |
+| Q9 | A site's `kind` is optional (default `"place"`), so an ad hoc site is a name and a file | yes |
+| Q10 | **A robot with no map source and no live map plans on an all-free box**, not refused | no |
+
+What the four changes do to the design:
+
+- **Q3.** 3.2.4's converter marks drops occupied, so a scene-mode run plans around a stair it was
+  told about. The cliff guard and the side sensing are then rarely what stops the robot in that
+  mode; the exploring runs and the `prior` runs from files still test them. The table in 3.2
+  reads, for the scene: occupied are the boxes in the band and the drops.
+- **Q4.** Step S5 reads USDZ as well as OBJ and PLY; the reader (Pixar's `usd-core` is the usual
+  one; its size and platforms not checked) is pinned in `runfile`'s lock when S5 is built.
+- **Q5.** Step S4 reads JPEG, PNG and the other formats Pillow knows on the server; the page sends
+  the file as it is, and the sixty-line PNG reader of 3.2.2 is not written. PDF floor plans are
+  not covered by Pillow alone (not checked); a PDF is converted to an image before upload.
+- **Q10.** Step S0 keeps an all-free box as a map source of the core (`free_box@1`, `live =
+  False`), the fallback when a run names no map and the robot has no live map. Its extent must not
+  come from the scene file (ADR-0022; today `dead_reckoning.bounds()` reads it,
+  `dead_reckoning.py:94-95`): the site's extent when a site has one (its default map's, or its
+  areas'), else a square around the start pose of a size the profile gives. The run records
+  `map {mode: "free_box", extent}` so it is never mistaken for a planned-on map. RFC-0038 step 10
+  can therefore go before S0 and S2: the NXT plans on the box as today.
 
 ## Discussion
 

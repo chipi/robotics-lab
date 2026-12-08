@@ -126,7 +126,7 @@ the work was in use.
   the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038
   step 10; the lidar with SLAM Toolbox is the first map source, the 8x8 with mapd second)
 - [RFC-0040 — Locations and prior maps: a site that holds its maps, and a navigator that plans on
-  one before it has been there](RFC-0040-locations-and-prior-maps.md) (Proposed, 2026-12-08;
-  RFC-0038 D9 to D12, its step 6e; ten questions for the operator)
+  one before it has been there](RFC-0040-locations-and-prior-maps.md) (Accepted, 2026-12-08: the
+  ten questions answered one by one, four against the recommendation; RFC-0038 step 6e)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
