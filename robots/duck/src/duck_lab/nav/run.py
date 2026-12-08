@@ -33,10 +33,10 @@ from duck_lab.nav.frames import compose, move_xy
 from duck_lab.nav.runlog import JOINTS, RunLog
 from duck_lab.nav.stuck import StuckWatch
 from duck_lab.nav.sweep import sweep_hit
-from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, in_the_way,
-                                     look_targets)
 from duck_lab.profile import load as load_profile
-from navcore import guards
+from navcore import guards, memory
+from navcore.memory import LOW_CELL_M, LOW_FRAMES      # noqa: F401 - the tests read them here
+from navcore.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, in_the_way, look_targets)
 from runfile.navcontract import TICKS_VERSION
 from worldmodel.objects import Limits
 from worldmodel.relocalise import Relocaliser
@@ -168,7 +168,6 @@ DROP_FRAMES = 3
 # with it, localisation.closure, K26)
 PARTED_REPORT_M = 0.25   # a "frames_parted" is said again when the frames part this much further
 SNAPSHOT_S, SNAPSHOT_MOVED_M = 2.0, 0.05    # the objects re-recorded every 2 s while any moved more than 5 cm
-LOW_FRAMES, LOW_CELL_M = 3, 0.05    # a low-band cell is an obstacle once this many frames saw it (sim/probes/low_persistence.py)
 # After a cliff stop the duck looks along the edge, looking.along_m past each end of what it saw (side_drops.look_targets);
 # where the drop goes on there, or the look saw nothing, the hole is taken to go on looking.continue_m past the seen end.
 # The obstacle layer: what the depth sensor sees this close, every tick, joins the memory, and a new
@@ -494,11 +493,7 @@ class Navigator:
             return move_xy(d, p)
         self.blocked = [mv(p) for p in self.blocked]
         self._seen = {(round(q[0] / LAYER_SPACING_M), round(q[1] / LAYER_SPACING_M)) for q in self.blocked}
-        low = {}
-        for (cx, cy), frames in list(self._low.items()):
-            q = mv((cx * LOW_CELL_M, cy * LOW_CELL_M))
-            low.setdefault((round(q[0] / LOW_CELL_M), round(q[1] / LOW_CELL_M)), set()).update(frames)
-        self._low = low
+        self._low = memory.moved_low(self._low, mv)
         self.drops = [mv(p) for p in self.drops]
         self.edges = [mv(p) for p in self.edges]
         self.glanced = [mv(p) for p in self.glanced]
@@ -1031,15 +1026,7 @@ class Navigator:
         """Low-band points (cliff.low_points) join the memory once LOW_FRAMES different frames saw their LOW_CELL_M
         cell: one frame's low return is floor noise as often as not, a low box is there in every frame. frame_key tells
         frames apart (go_to calls this every tick, with the newest frame, often the same one)."""
-        c, s_ = math.cos(pose[2]), math.sin(pose[2])
-        keep = []
-        for ax, ay in pts:
-            q = (pose[0] + c * ax - s_ * ay, pose[1] + s_ * ax + c * ay)
-            frames = self._low.setdefault((round(q[0] / LOW_CELL_M), round(q[1] / LOW_CELL_M)), set())
-            frames.add(frame_key)
-            if len(frames) >= LOW_FRAMES:
-                keep.append((ax, ay))
-        return self._remember(keep, pose)
+        return self._remember(memory.persistent_low(self._low, pts, pose, frame_key), pose)
 
     def _on_state(self, s: dict) -> None:
         """Every robot state (the state stream's thread): odometry to the localizer, the state to the pairing history, the IMU and
@@ -1177,8 +1164,7 @@ class Navigator:
         gone = len(self.blocked) - len(keep)
         self.blocked = keep
         self._seen = {(round(b[0] / LAYER_SPACING_M), round(b[1] / LAYER_SPACING_M)) for b in keep}
-        self._low = {k: v for k, v in self._low.items()
-                     if math.dist((k[0] * LOW_CELL_M, k[1] * LOW_CELL_M), pose[:2]) >= radius_m}
+        self._low = memory.low_outside(self._low, pose[:2], radius_m)
         return gone
 
     _rec_lock = threading.RLock()   # rows come from the main loop and the camera thread (RFC-0016); re-entered by watch
@@ -1463,12 +1449,8 @@ class Navigator:
             if cliff:
                 self.move(Twist())
                 at = fv.pose or pose        # the drops were seen in that frame: placed with its state's pose
-                c, s_ = math.cos(at[2]), math.sin(at[2])
-                edge = [(at[0] + c * ax - s_ * ay, at[1] + s_ * ax + c * ay) for ax, ay, _ in pts]
-                for ax, ay, h in pts:
-                    for extra in (0.0,) + self.beyond_m:
-                        k = (h + extra) / h if h > 0 else 1.0
-                        self.drops.append((at[0] + k * (c * ax - s_ * ay), at[1] + k * (s_ * ax + c * ay)))
+                edge, placed = memory.place_drops(pts, at, self.beyond_m)
+                self.drops.extend(placed)
                 self.record(event="cliff_stop", drop_m=cliff.drop_m, zones=cliff.zones, pose=pose,
                             drops=[[round(v, 2) for v in d] for d in self.drops], decision=cliff.decision)
                 self.look_along(edge, at[2], pose)
