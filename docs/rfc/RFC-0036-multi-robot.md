@@ -1,12 +1,31 @@
 # RFC-0036: More than one robot: the NXT, the EV3 and a simulated TurtleBot 3 in Mission Control
 
-**Status:** Proposed (2026-12-08). Nothing in it is built. Code waits for the operator's go.
+**Status:** Proposed (2026-12-08), corrected the same day (section 0). Nothing in it is built. Code
+waits for the operator's go.
 
 **Builds on:** [RFC-0033](RFC-0033-seams-and-standards.md) (the seams; ROS stays inside the host
 that needs it), [RFC-0034](RFC-0034-onboarding-a-robot.md) (onboarding and the error budget in the
 profile), [RFC-0032](RFC-0032-robot-abilities.md) (abilities as data),
 [ADR-0020](../adr/ADR-0020-robots-behind-our-own-interfaces.md) (robots behind our own interfaces;
 image streams outside `run.mcap`).
+
+## 0. Correction (2026-12-08)
+
+The first version of this RFC (de4615f) was written without reading
+[ADR-0020](../adr/ADR-0020-robots-behind-our-own-interfaces.md) and
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) (accepted 2026-11-23), which already decide two of its
+points. It contradicted both:
+
+- **The TurtleBot 3.** It proposed Nav2 behind our navigator API first. ADR-0020 decision 1 and
+  RFC-0025 (question 6) put our navigator driving the Burger first, through a ROS 2 connector at
+  the robot interface (step 5a, then 5b); Nav2 behind the navigator contract is step 7. Section 2.3
+  now follows them.
+- **The depth camera.** Section 4 recommended no depth sensor on the LEGO robots. The operator
+  decided on 2026-11-24 that the NXT's Pi module carries a depth sensor and maps with mapd
+  (RFC-0025 question 16). Section 4 now follows that decision; the buy plan is
+  [PI-MODULE-PLAN.md](../wip/PI-MODULE-PLAN.md).
+- **Operations.** Section 3.5 listed a thread per robot, STOP ALL within 3 s and a per-robot
+  `allow_real_runs` as gaps; all three are built.
 
 ## 1. Context
 
@@ -29,9 +48,10 @@ What there is today (read in the code, 2026-12-07):
 
 The robots, as the operator stated them:
 
-- **NXT:** an NXT 2.0 Shooterbot with our gate (JSON-RPC over the web bridge).
-- **EV3:** arrived 2026-12-07; its firmware and which set it came from (home 31313 or education
-  45544) are not known yet.
+- **NXT:** an NXT 2.0 Shooterbot with our gate (JSON-RPC over the web bridge), and an NXT
+  education set (the operator, 2026-12-08).
+- **EV3:** arrived 2026-12-07, with a gyro sensor (the operator, 2026-12-08); its firmware and its
+  set are not known yet.
 - **TurtleBot 3:** simulation only for now. ROS 2 may run in a container (operator, 2026-12-07).
 
 ## 2. Per robot
@@ -60,21 +80,21 @@ Not chosen: Pybricks (its ev3dev build is frozen at 2.0, and its v4 EV3 firmware
 LEGO's own firmware over Bluetooth direct commands (no program on the brick, so no brick-side stop
 when the link drops).
 
-### 2.3 TurtleBot 3: a bridge in a container, ROS kept inside it
+### 2.3 TurtleBot 3: RFC-0025's MVP 2, as accepted
 
-RFC-0033 rejected ROS 2 topics on every seam and kept ROS inside the host that needs it. The
-TurtleBot 3 follows that:
+The Burger in Gazebo is RFC-0025's MVP 2 and ADR-0020's ROS 2 connector; this RFC adds nothing to
+that design. In short, from those documents:
 
-- One container: ROS 2 Jazzy, Gazebo, the TurtleBot 3 Burger model, Nav2.
-- In it, a bridge node that speaks our gate and navigator API outward (the duck's API: `goal.start`,
-  `goal.cancel`, the map, the pose) and Nav2's actions and topics inward.
-- Mission Control gains a `tb3` adapter that talks to the bridge like the duck adapter talks to the
-  duck. Mission Control takes no ROS dependency.
-- `docs/wip/SENSORS-VS-ROS.md` already maps our sensor kinds to the Burger's messages (`scan2d` to
-  `LaserScan`, `odometry`, `imu`).
-
-This is the first robot with a navigator that is not the duck's; it tests that the navigator API is
-really robot-neutral.
+- ROS 2 Jazzy, Gazebo Harmonic, `turtlebot3_gazebo` and SLAM Toolbox in a container (the versions:
+  ADR-0020; the spike: [MVP2-SPIKE.md](../wip/MVP2-SPIKE.md)), on this workstation first (RFC-0025
+  question 12).
+- A **ROS 2 connector** joins the Burger at our robot interface (the gate's `robot.*`), with the
+  last-hop watchdog and the `Twist` relay; ROS stays behind it (ADR-0020 decisions 1 and 2).
+- The `gazebo-turtlebot3` host kind under RFC-0028's host-kind contract.
+- **Our navigator drives it first** (step 5b, after the navigator split of step 3); Nav2 behind
+  the navigator contract comes later (step 7).
+- Step 5a (the Burger driven by hand from Mission Control, a run with truth, the reset sequence)
+  needs RFC-0025 steps 1 and 4 only.
 
 ## 3. What Mission Control must gain
 
@@ -107,46 +127,45 @@ an area or corridor reservation, held by one run at a time, keeps them apart.
 
 ### 3.5 Operations
 
-- One worker per robot, so a slow robot never holds another's commands.
-- STOP ALL answers within 3 s for every robot, and says which ones it could not reach.
-- `allow_real_runs` per robot, not per installation.
+Built already, which the first version listed as gaps (section 0):
 
-## 4. Depth cameras
+- A thread per robot (`core.py`, `robot-<id>`), so a slow robot never holds another's commands.
+- STOP ALL sends to every robot at once and answers within 3 s (`STOP_ALL_WAIT_S`), robot by robot.
+- `allow_real_runs` is per robot, in its robot file (`robots.py`, `real_run_refusal`).
+
+## 4. Depth sensors on the LEGO robots
 
 The operator asked (2026-12-08) whether navigation on the LEGO robots needs extensions for depth
 cameras.
 
-- **Not for a first navigation.** What blocks it is a pose and a navigator (section 3.1), not depth.
-- **The data model has the kind already:** `depth_image` (with `range_min_m`), and ADR-0020 decided
-  how image and depth streams are stored (lossless, outside `run.mcap`).
-- **What is missing is the step from depth to the map:** a depth image projected into occupancy on
-  the host. The duck's map comes from its own sensors on the duck; no host-side step does this today.
-- **The bricks cannot run a depth camera.** Neither the NXT nor the EV3 has the USB bandwidth or the
-  compute for one. A depth camera on a LEGO robot means a small computer riding on it (a Raspberry
-  Pi class board) beside the brick: in effect a second robot computer, with its own power and link.
-- **A fixed camera over the floor** gives more for less: it is the pose source of section 3.1 for
-  every robot at once, and it sees obstacles from above.
-
-Recommendation: no depth camera on the LEGO robots now. Use odometry, the gyro where there is one,
-and a swept range sensor; add an overhead tag camera when the pose drift is measured and found too
-large. The TurtleBot 3 Waffle has a depth camera in simulation; if depth is wanted, try the
-projection step there first, where it costs nothing.
+- **Decided already:** the NXT's Pi module carries a depth sensor and the NXT maps with mapd, the
+  duck's path (the operator, 2026-11-24; RFC-0025 question 16).
+- **The sensor:** the duck's own, a VL53L8CX 8x8 time-of-flight sensor, is the one mapd reads
+  today (RFC-0002), so on the Pi it needs no new mapping code. A depth camera would need a new step
+  from a depth image to mapd's grid, which does not exist. The options and the buy list are in
+  [PI-MODULE-PLAN.md](../wip/PI-MODULE-PLAN.md); the recommendation there is the VL53L8CX first.
+- **The bricks cannot run a depth sensor of their own** in our stack: the Pi does, beside the brick
+  (RFC-0025 section 3.10, the third robot shape).
+- **The data model has the kinds:** `depth_image` (with `range_min_m`), and ADR-0020 decided how
+  image and depth streams are stored (lossless, outside `run.mcap`).
+- **First navigation needs no depth:** the NXT drives and reaches goals with our navigator,
+  ultrasonic for stops, and no map, until the Pi module (RFC-0025 question 16, 2026-11-23).
 
 ## 5. Order
 
 1. NXT: meshes and the page test; the fleet map (3.2).
 2. EV3: the gate against a fake, then on the brick once the firmware is known.
-3. TurtleBot 3 in simulation through the container bridge.
+3. TurtleBot 3 in simulation: RFC-0025 steps 1, 4 and 5a (MVP 2; the operator keeps v1 first,
+   2026-12-08).
 4. Shared frame, `share` split, reservation (3.3, 3.4) with the duck and the TurtleBot 3, both of
    which have navigators.
 5. The host navigator for the NXT and the EV3 (3.1).
 
-Section 3.5 is built along the way, each part with the first step that needs it.
+Section 3.5 is built.
 
 ## 6. Open questions
 
-1. The EV3's firmware and its set (home 31313 or education 45544): the set decides whether there is
-   a gyro and an ultrasonic or only the IR sensor.
+1. The EV3's firmware (it has a gyro, the operator, 2026-12-08).
 2. A microSD card and a Wi-Fi dongle for the EV3: available?
 3. The go for code, step by step from section 5.
 4. The overhead camera: wanted, and where would it hang?
@@ -165,3 +184,5 @@ Section 3.5 is built along the way, each part with the first step that needs it.
 
 - 2026-12-08: written after the operator's answers: EV3 arrived, firmware unknown; TurtleBot 3 in
   simulation; ROS 2 in a container approved; the depth camera question (section 4).
+- 2026-12-08: corrected (section 0): sections 2.3 and 4 now follow ADR-0020, RFC-0025 and the
+  operator's decision of 2026-11-24; the NXT education set and the EV3's gyro recorded.
