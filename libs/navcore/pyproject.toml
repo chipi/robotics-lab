@@ -3,11 +3,12 @@ name = "navcore"
 version = "0.1.0"
 description = "The navigator's robot-neutral core (RFC-0038): path following, the cost grid and planner, frames, pace, stuck and sweep checks, exploration, the navigator contract's goal record; no robot"
 requires-python = ">=3.10"
-dependencies = ["runfile", "worldmodel"]
+dependencies = ["runfile", "worldmodel", "robotgate"]
 
 [tool.uv.sources]
 runfile = { path = "../runfile", editable = true }
 worldmodel = { path = "../worldmodel", editable = true }
+robotgate = { path = "../gate", editable = true }
 
 [build-system]
 requires = ["hatchling"]

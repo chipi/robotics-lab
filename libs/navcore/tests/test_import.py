@@ -23,7 +23,7 @@ for name in names:
         fails += 1
     else:
         print(f"PASS navcore.{name} imports alone")
-expected = {"follow", "grid", "frames", "pace", "stuck", "sweep", "explore", "contract", "decision", "guards", "memory", "side_drops", "pivot", "rest", "interfaces",
+expected = {"follow", "grid", "frames", "pace", "stuck", "sweep", "explore", "contract", "decision", "guards", "memory", "side_drops", "pivot", "rest", "interfaces", "client",
             "guardrails", "anomaly", "recovery", "body"}
 if not expected <= set(names):
     print(f"FAIL navcore lacks {sorted(expected - set(names))}")

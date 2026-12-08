@@ -295,12 +295,14 @@ name = "navcore"
 version = "0.1.0"
 source = { editable = "../../libs/navcore" }
 dependencies = [
+    { name = "robotgate" },
     { name = "runfile" },
     { name = "worldmodel" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "robotgate", editable = "../../libs/gate" },
     { name = "runfile", editable = "../../libs/runfile" },
     { name = "worldmodel", editable = "../../libs/worldmodel" },
 ]

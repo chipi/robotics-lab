@@ -169,8 +169,8 @@ got = run(lambda r: (project(r, "libs/navcore", "navcore", {"guardrails.py": "fr
 check("the navigator's core may import the world model and name it as a path source", got == [], got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "import missions\nimport robotgate\nimport worldmodel\n"}),
                      project(r, "libs/missions", "missions", {}), project(r, "libs/gate", "robotgate", {}), project(r, "libs/worldmodel", "worldmodel", {})))
-check("the world model is the one addition: the core still may not import the planning library or the gate's protocol",
-      len(got) == 2 and all("libs/navcore/src/navcore/a.py" in g for g in got), got)
+check("the world model and the gate's protocol (step 6b: the robot client) are the additions: the core still may not import the planning library",
+      len(got) == 1 and all("libs/navcore/src/navcore/a.py" in g for g in got), got)
 got = run(lambda r: (project(r, "libs/worldmodel", "worldmodel", {"a.py": "import navcore\n"}), project(r, "libs/navcore", "navcore", {})))
 check("the world model does not import the core back", len(got) == 1, got)
 
