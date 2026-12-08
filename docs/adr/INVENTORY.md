@@ -630,7 +630,7 @@ status: Accepted
 | 13 | D13: the navigator writes a LEGO goal run; nxt-web's recorder stays for driving by hand (the operator, 2026-12-08) | - | - | No | - |
 | 14 | D14: the keys any robot needs are required in every profile, the NXT's and EV3's with assumed numbers marked `measured: "assumed"`; a capability's keys are read only through its plugin (step 6d's four parts) | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 15 | D15: rows 6c, 9b and 9c (the server, `Explorer` and payload in the core; the NXT host's sockets; a neutral `RunWriter`) come before step 10 | - | - | No | - |
-| 16 | D16: the order is 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, RFC-0040 S1 to S6, 11, 8 | - | - | n/a | - |
+| 16 | D16: the order is 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, RFC-0040 S1 and S2, 10, S3 to S6, 11, 8 | - | - | n/a | - |
 | 17 | D17: Pillow and the USD reader are a `runfile[maps]` extra for Mission Control only; lazy imports; the PGM+YAML reader is standard library; a test fails if PIL or pxr loads in navcore's venv | - | - | No | - |
 | 18 | D18: `goal.start`'s `map` is `{path, sha256, source, anchor}` and the navigator's prior map is `PriorMap(path, anchor)` | - | - | No | - |
 | 19 | D19: step 10 is proved on the scene mode or a prior map; the free box is refused where the host's scene has hazards the robot cannot sense | - | - | No | - |

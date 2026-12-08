@@ -432,7 +432,8 @@ the scene mode saves the drawing and costs the label. Recommended: the named mod
 After RFC-0038 6b, 6c and 6d (the Navigator in `navcore`, the core reading only the blocks a robot
 has). Each leaves the duck's behaviour unchanged; the duck's proof is RFC-0038's (characterisation
 tests and the milestone batch). **S0 is RFC-0038's 6e and goes before 6m and 7a** (RFC-0038
-section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, 10, then S1 to S6. S0 before
+section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10, then S3 to S6
+(S1 and S2 before 10, settled the same day: step 10 is proved on one of them). S0 before
 6m, so the batch covers the change to the duck's grid path; before 7a, so the scene read leaves
 `dead_reckoning` before that plugin moves into `navcore.plugins`.
 
@@ -594,8 +595,8 @@ all as recommended (RFC-0038 section 10, D14 to D21). Four touch this RFC:
   unknown cells beyond the grid cost 15, not infinity: `grid.py:43`, `:212-233`.) This replaces
   the sentence Q10's note above withdraws.
 - **S0's place (answer 3, D16).** S0 is RFC-0038's 6e and goes before 6m and 7a; the order is in
-  section 4. S1 to S6 follow step 10 in that order, so step 10's proof, which needs S1 or S2, is
-  not yet placed (RFC-0038 section 4, "The order").
+  section 4. S1 and S2 go before step 10, whose proof needs one of them (the operator, the same
+  day: "S1 and S2 before step 10"); S3 to S6 follow it.
 
 ## Discussion
 

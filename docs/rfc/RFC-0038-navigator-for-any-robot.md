@@ -172,11 +172,10 @@ Step 6 is larger than its row: part a (guardrails, anomaly, recovery and the bod
 `docs/wip/RFC38-STEP6B-PLAN.md`, lives in the `step6b` worktree
 (`/work/robotics-lab/step6b`) and is not linked from here.
 
-**The order (revision 4, D16):** 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, then
-RFC-0040's S1 to S6, then 11, then 8. **Unresolved in this order:** step 10's proof is a goal
-reached on the scene mode (RFC-0040's S2) or on a prior map (S1), and both come after 10 in the
-order as the operator gave it. Step 10's code can be written at its place; its proof waits for S1
-or S2, whichever the operator takes first. Not decided here.
+**The order (revision 4, D16 as settled the same day):** 6c, 6d, 6e (= RFC-0040's S0), 6m,
+7a, 7, 9b, 9c, RFC-0040's S1 and S2, 10, then RFC-0040's S3 to S6, then 11, then 8. Step 10's
+proof is a goal reached on the scene mode (S2) or a prior map (S1), so both go before it (the
+operator, 2026-12-08: "S1 and S2 before step 10"); the first order given had them after it.
 
 Steps 2 to 6 touch the same files and are strictly in order. Step 9's connector touches
 `libs/simhost`, `apps/nxt-web` and `robots/`, none of the duck's, and can start beside step 2; its
@@ -500,8 +499,8 @@ The operator's eight answers, all as the advisor recommended:
 - **D16. The order.** 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, then RFC-0040's S1 to
   S6, 11, 8. Changes M3: 6e moves before 6m, so the batch covers it. It also puts S0's scene-read
   removal and the `FORBIDDEN_MODULES` entry for `runfile.scenefile` (navcore, lego_lab) before 7a,
-  so the read cannot move into `navcore.plugins` (M1). The order leaves S1 and S2 after step 10
-  though step 10's proof needs one of them (step table, "The order"): not settled by the answer.
+  so the read cannot move into `navcore.plugins` (M1). Settled the same day: S1 and S2 go before
+  step 10, whose proof needs one of them (the operator: "S1 and S2 before step 10").
 - **D17. Pillow and the USD reader.** A `runfile[maps]` extra, installed by Mission Control only;
   the converters import lazily; the PGM+YAML reader is standard library; a test fails if PIL or
   `pxr` loads in navcore's venv. "Yes" to the advisor's recommendation over M4. Changes RFC-0040's
