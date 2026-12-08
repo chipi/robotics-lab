@@ -329,6 +329,9 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
   (`/tmp/lego-v1/data/runs`), so it does not count until a run of the EV3 is recorded into the
   lab's data folder. That is the one thing missing before ADR-0031's gate is met in full; the
   split goes on meanwhile, as the operator decided it ("let's now separate nav from duck").
+  The Burger is a case as well (the operator, 2026-12-08: "Add burger as case also"): the fourth,
+  the one with a 2D lidar and a robot-provided map (SLAM Toolbox), so the core is designed for
+  it now; by ADR-0031 2.2 it counts toward the gate once its first run is recorded (MVP 2).
 
 ## 7. Not verified
 
