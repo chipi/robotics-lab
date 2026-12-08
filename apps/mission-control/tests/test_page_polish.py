@@ -120,6 +120,9 @@ with sync_playwright() as p:
     pg = newpage(390, 844)
     go(pg, "#robot/duck-1")
     wait(pg, "!document.getElementById('robot-page').hidden && document.querySelectorAll('#rp-picker option').length > 1")
+    # the bar's connection badge is wider while it says "connecting" (60 px of room for the picker against 103 px once live): the
+    # check is of the settled bar, so it waits for live, else it measures whichever moment the stream opened in (CI, b44fda6)
+    wait(pg, "document.getElementById('conn').textContent.trim() === 'live'")
     fit = pg.evaluate("""(() => { const s = document.getElementById('rp-picker'), cs = getComputedStyle(s), c = document.createElement('canvas').getContext('2d');
         c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         const t = s.selectedOptions[0].textContent, room = s.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
