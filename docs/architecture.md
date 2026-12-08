@@ -275,7 +275,8 @@ runner without the truth and the installation file).
 - **Only one robot has run on it.** The navigator takes its numbers from the profile, but it has run
   only on the duck, and its plugins are the duck's (mapd's grid, the 8×8 depth sensor). The split
   into a core and plugins is under way ([RFC-0038](rfc/RFC-0038-navigator-for-any-robot.md),
-  RFC-0025 step 3: `libs/navcore` exists, and the NXT's and EV3's plugins and connector are built
+  RFC-0025 step 3: `libs/navcore` holds the Navigator class since step 6b, and the NXT's and
+  EV3's plugins and connector are built
   and conform on stubs, but no navigator has driven them); the layers in the profile are approved,
   not built (RFC-0025 steps 2, 5b, 7, 8). It is generic when a second robot's navigator (the NXT
   in MuJoCo, RFC-0038 step 10, then the TurtleBot3 in MVP 2,

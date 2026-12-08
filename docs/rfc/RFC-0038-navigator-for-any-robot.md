@@ -265,6 +265,25 @@ start and is not used.
   mutants killed; `make ci-fast` on main EXIT=0. Not covered: the real Navigator against the split
   modules beyond the existing tests (the 6m batch), `body`'s flags being the duck's (the LEGO
   connector's stops are not read there yet).
+- **Step 6, part b (the Navigator class), 2026-12-08:** the loop, `go_to`, the goal rules and
+  `configure` are `navcore.navigator.Navigator`; the goal rules `navcore.goals`; the robot
+  protocol client `navcore.client` (3.4; `duck_lab.nav.client` an alias; navcore may now import
+  `robotgate`). What a robot gives the core is a kit (`navcore.interfaces.RobotKit`: its plugin
+  loader, local controller, joints, recovery numbers, sensor mount) and a profile source, read
+  lazily so the lease still comes first; `RunWriter` and `Recovery` are Protocols there. The
+  duck's `run.py` is 51 lines: `Navigator(CoreNavigator)` with `kit = DUCK_KIT`
+  (`duck_lab/nav/kit.py`), the old constructor, its profile loaders, `host_links` (the boundary
+  table lets only the duck read a host's sockets), and re-exports until step 8. The planner's grid
+  is asked of `map_source or localisation` (the 6e seam, the same call today). Eleven commits,
+  each gated. Proof: `robots/duck/tests/test_navigator_scenarios.py` (19 `go_to` scenarios on a
+  kinematic fake robot and a fake clock, pinning results, events with their decision rules,
+  commands and rpc calls) and `test_navigator_construction.py`, green on the unchanged code first
+  and unchanged after; `test_navigator_kit.py` for the wiring; mutants: 22 of 25 behaviour
+  mutants killed before and after, 13 of 13 move mutants after; `make ci-fast` EXIT=0. Survivors,
+  pinned by no test: the `_walking` threshold, `hold_detour` ignored, the edges and suspects
+  merge off. Not covered: no simulator run (the 6m batch), the core on a LEGO profile (6d), the
+  sweep guard firing, glances, the health and camera threads, the real stream threads and the
+  loop at 15 Hz.
 - **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
   gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
   client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
