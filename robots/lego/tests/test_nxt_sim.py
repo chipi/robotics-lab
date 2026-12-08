@@ -154,13 +154,18 @@ try:
     check("... and sent as it is, it turns the robot left", wrap(truth()[2] - yaw0) > 0.3 and wrap(loc.pose()[2] - h0) > 0.3)
 
     # ---- the wall: the gate's 15 cm stop, seen by range1d --------------------------------------------------------------------------------------
+    walk = lw.drive(math.radians(10), math.pi / 2, time.monotonic(), FollowState(), False, True, False)
+    check("diffdrive drive: 10 degrees off, under pivot_done_deg: the walk at cruise_mps, turning by yaw_gain times the error",
+          walk.vx == lw.cruise_mps and abs(walk.vyaw - lw.yaw_gain * math.radians(10)) < 1e-9, (walk, lw.cruise_mps, lw.yaw_gain))
+    # On the spot: with the walk's forward speed the robot reached the gate's stop 0.2 m ahead before its heading was in, on a slow runner
+    # (CI, 52be240: y 2.696 at this check, 0.137 rad off), so whether this passed depended on the machine's speed, not on drive().
     for _ in range(60):
         if abs(wrap(loc.pose()[2] - math.pi / 2)) < 0.1:
             break
         e = wrap(math.pi / 2 - loc.pose()[2])
         tw = lw.drive(e, loc.pose()[2], time.monotonic(), st, False, True, False)
-        drive(tw.vx, tw.vyaw, 0.2)
-    check("steered with drive() back to face the wall, within 0.1 rad", abs(wrap(loc.pose()[2] - math.pi / 2)) < 0.1, loc.pose())
+        drive(0.0, tw.vyaw, 0.2)
+    check("steered on the spot with drive()'s turn back to face the wall, within 0.1 rad", abs(wrap(loc.pose()[2] - math.pi / 2)) < 0.1, loc.pose())
     stopped, reflex = False, False
     end = time.monotonic() + 15
     while time.monotonic() < end and not stopped:
