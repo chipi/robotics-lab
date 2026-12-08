@@ -1,11 +1,13 @@
 # RFC-0038: A navigator for any robot: the duck's navigator split into a core and plugins
 
-**Status:** Accepted, revision 2, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
+**Status:** Accepted, revision 3, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
-a way to establish better seams in v1". Nothing is built yet. **Revision 3, 2026-12-08:** the
-operator's principle that a LEGO robot is just a type of robot amends D2 and D5 (section 9: D8 to
-D11; steps 6d, 6e, 7a).
+a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
+step 6 part a, and step 9 (the connector and the plugins); not built: the rest of step 6, 6d, 6e,
+7a, 7, 8, 10 and 11. **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just
+a type of robot amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
+day settle what D11 and step 9 left open.
 **Date:** 2026-12-08
 **Builds on:** [RFC-0025](RFC-0025-mvp1-to-mvp2.md) section 3.7 and step 3 (this is the RFC that
 step names: "a new RFC, a navigator for any robot"), [RFC-0020](RFC-0020-robot-profiles-and-plugins.md)
@@ -90,6 +92,8 @@ around a Protocol:
   becomes an optional capability; a new `dead_reckoning@1` gives a pose from odometry and, for the
   planner, a bounded grid: free or unknown inside the site's extent, never `EmptyMap`. Obstacles
   come from the navigator's existing remembered points (`run.py:1017`), fed by the range plugin.
+  *Amended by D9 (revision 3): `dead_reckoning@1` gives a pose only; the grid comes from the core's
+  map source (step 6e). Step 9 built it with a grid of its own, which 6e removes.*
 - **Locomotion:** the pivot and arc numbers move behind methods; the stop and rest move into the
   plugin (robotd's zero-move rule is the duck's). New: one `diffdrive@1` for tracks and wheels
   alike, `{vx, vyaw}` to the gate's `{left, right}`, its track width, speeds and turn scale as
@@ -113,6 +117,13 @@ RFC. A robot's own plugins live in its own package under `robots/`; the registry
 through it, with today's `plugins` block, instead of the fixed duck dictionary
 (`plugins/__init__.py:18`).
 
+*Amended by D8 and D10 (revision 3): the capability plugins (`diffdrive@1`, `range1d@1`,
+`dead_reckoning@1`, `looking@none`, `rules@1`) live in `navcore.plugins`, not in a robot's package;
+step 9 built them in `robots/lego` (`lego_lab`), which step 7a dissolves. A robot's own package
+keeps only plugins that exist for that one robot. The table's Localisation column for the LEGO rows
+is a pose only (D9). Which map source the hybrids get first is
+[RFC-0039](RFC-0039-lego-sensor-kits.md)'s (the RPLIDAR C1 with SLAM Toolbox, decided 2026-12-08).*
+
 ### 3.4 The robot side for the LEGO robots
 
 A small connector in front of each LEGO gate gives the navigator what it already speaks: Unix
@@ -125,7 +136,8 @@ robot's safety list names it. The clock and epoch keys of RFC-0025 3.6 are added
 **Who writes a LEGO goal run:** one writer. nxt-web's recorder already writes runs with truth and
 odometry (`apps/nxt-web/src/nxt_lab/recorder.py:197-271`); the navigator's `runlog` is the duck's
 (it imports `runfile.adapters.duck`). Step 10 decides which writes and the other does not, so a
-goal makes one run.
+goal makes one run. *Decided 2026-12-08 (D13, section 9): the navigator writes it, as the duck's;
+nxt-web's recorder stays for driving by hand.*
 
 ## 4. Steps, each leaving the duck's behaviour unchanged
 
@@ -145,9 +157,13 @@ goal makes one run.
 | 7a | The capability plugins move into the core (D8): `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none` and `rules@1` to `navcore.plugins`; `robots/lego` goes | relocation | the plugin-set tests for the duck, the NXT and the EV3 |
 | 7 | The registry resolves plugins through each robot's package, with today's `plugins` block; the navigator takes its sockets and plugin set from the profile and registration | loader | `test_plugins`, `test_registration_file`, `test_profile` |
 | 8 | Remove the shims and stale references | relocation | boundaries; a grep for old import paths |
-| 9 | The NXT's plugins (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) and its connector (3.4); the run writer decided | new code | the set passes step 1's contract test on stubs |
+| 9 | The NXT's plugins (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) and its connector (3.4); the run writer decided: the navigator's (D13). *Amended by D8/D9 (revision 3): the plugins end in `navcore.plugins`, not `robots/lego` (step 7a), and `dead_reckoning@1`'s grid goes (step 6e)* | new code | the set passes step 1's contract test on stubs |
 | 10 | The NXT's registration and Mission Control: `make_navigator` stops answering 501 for it | new code | a goal reached by truth in MuJoCo; one run per goal |
 | 11 | The EV3 the same way, once its MuJoCo run exists (LEGO-V1 step 2) | new code | the same, for the EV3 |
+
+Step 6 is larger than its row: part a (guardrails, anomaly, recovery and the body) is built; the
+`Navigator`, the `Explorer`, the server and the payload are still to move, planned in parts b and c
+(`docs/wip/RFC38-STEP6B-PLAN.md`, on the branch `rfc38-step6b`, not on main yet).
 
 Steps 2 to 6 touch the same files and are strictly in order. Step 9's connector touches
 `libs/simhost`, `apps/nxt-web` and `robots/`, none of the duck's, and can start beside step 2; its
@@ -291,12 +307,16 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
 - **D2. How do the LEGO robots get a map?** Recommended: no map from a sensor in this RFC:
   `dead_reckoning@1`'s bounded grid and the remembered points from the ultrasonic. mapd for them
   needs a fabricated IMU and an 8x8 stream (section 2), so it moves to the Pi module's work.
+  *Amended by D9 (revision 3): the grid is the core's map source's, not `dead_reckoning@1`'s.
+  Which sensor maps first on the hybrids: the RPLIDAR C1 with SLAM Toolbox, then the 8x8 with mapd
+  ([RFC-0039](RFC-0039-lego-sensor-kits.md), 2026-12-08).*
 - **D3. The connector.** Recommended: a connector in front of each LEGO gate speaking the core's
   minimum (3.4), not teaching the navigator TCP.
 - **D4. `navcore` a library, or inside the duck's package?** Recommended: a library (3.1).
 - **D5. The LEGO range plugin.** Recommended: `range1d@1`, the ultrasonic, first; a simulated 8x8
   sensor later with the Pi module. (Revision 1 recommended the 8x8 first; the advisor showed it
-  would test the range interface with one sensor shape only.)
+  would test the range interface with one sensor shape only.) *Amended by D8 and D10 (revision 3):
+  `range1d@1` lives in `navcore.plugins`, and any sensor's capability is present when it is fed.*
 - **D6. The clock and epoch keys** (RFC-0025 3.6) in the LEGO states now. Recommended: yes.
 - **D7. Scope.** Recommended: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run
   exists. ADR-0031's third case is met by the duck, the NXT and the Burger written as a case,
@@ -359,3 +379,16 @@ it has been there; not everything is SLAM. Decided the same day, with the plan o
   holds its maps in whatever format they came in, converted to the core's grid by the map source.
   It grows from RFC-0016's sites and areas; its own design (formats, import, how a location is
   chosen and kept) is a separate RFC, not this one's steps.
+
+Decided on 2026-12-08, after D11, with the operator's choices as recommended (the open register of
+that day, `docs/wip/OPEN-REGISTER-2026-12-08.md`, B3 and C1):
+
+- **D12. A location is a site.** Asked whether D11's library is RFC-0016's site extended or a second
+  store, the operator: "Yes, extend sites". A location is RFC-0016's site, extended with its maps
+  (prior grids, scans, scenes) and a library view; one concept, no second store. Settles D11's
+  overlap question; the design (formats, import, how a location is chosen and kept) is the
+  separate RFC D11 names, RFC-0040, in draft.
+- **D13. The navigator writes a LEGO goal run.** The LEGO robots' goal runs are recorded by the
+  navigator, as the duck's are: the navigator writes its run and the runner adds the truth. nxt-web's
+  recorder stays for driving by hand. This answers step 9's "the run writer decided" and section
+  3.4's "who writes a LEGO goal run"; one writer per goal still holds.

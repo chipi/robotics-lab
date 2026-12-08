@@ -4,7 +4,9 @@
 our env. Then later we can also compare our own 2D sim with MuJoCo by running same courses"), and its
 aim the same day: "MuJoCo with LEGO seems like a good effort for the LEGO community anyway, and trying
 to get it to Pollen level is a noble goal" (section 2.0). Steps 1, 1b, 2 and 3 are built (2026-12-08,
-section 3); steps 4 to 6 are not.
+section 3), and so are step 4, the host kinds `nxt-mujoco-sim` and `ev3-mujoco-sim` (LEGO-V1 steps 1
+and 2), and step 5 for the NXT (the EV3 base's half is not in the comparison); step 6, level 2,
+is not.
 **Date:** 2026-12-08
 **Builds on:** [NXT-MVP1.md](../wip/NXT-MVP1.md) "Options" (B, a MuJoCo model, was the alternative
 to the kinematic simulator chosen then: "if B is ever wanted, it can sit behind the same kind"),
@@ -75,7 +77,7 @@ ADR-0031); publishing it on its own is a later choice for the operator.
    table; nothing here decides which engine is right. Only the brick can (NXT-MVP1.md D1).
 5. **Later, not in this RFC's steps:** the EV3 two-wheel base (`robots/ev3-base`, see Discussion)
    the same way, in place of the Track3r; courses with goals once the NXT has our navigator
-   (RFC-0025 step 6).
+   (RFC-0025 step 6; now [RFC-0038](RFC-0038-navigator-for-any-robot.md), the navigator split).
 
 ## 3. Steps, each with its test
 
@@ -136,6 +138,10 @@ ADR-0031); publishing it on its own is a later choice for the operator.
      `test_sim_mujoco` skip, printing why, when the meshes are not built; CI builds them in its
      `pages` job only, not in the `unit` job that runs `make test-unit`.
 4. The host kind and a recorded run with truth, opened in the Observatory.
+   - **Built (2026-12-08):** `nxt-mujoco-sim` (`libs/simhost/src/simhost/nxt.py`, `kinds.py`) and,
+     for the EV3 base, `ev3-mujoco-sim` (`simhost/ev3.py`); a recorded drive of each, as
+     [LEGO-V1.md](../wip/LEGO-V1.md) steps 1 and 2 say. The EV3's drive is recorded by a stand-in
+     script; nothing records its runs in the product.
 5. The comparison script and its first table, in `docs/wip/`.
    - **Built for the NXT (2026-12-08):** [COMPARISON.md](../wip/lego-v1/COMPARISON.md) and its
      script `docs/wip/lego-v1/compare_engines.py`; the EV3 base is not in it.

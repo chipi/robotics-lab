@@ -2,7 +2,10 @@
 
 **Status:** Proposed, 2026-12-08. Written now so the decisions of the day are kept; the operator
 decided it is built after [RFC-0038](RFC-0038-navigator-for-any-robot.md) step 10 (the NXT to a
-goal in MuJoCo with its ultrasonic). Nothing is built.
+goal in MuJoCo with its ultrasonic). Nothing is built. **Decided 2026-12-08 (the operator, the
+recommended option):** the first map source on the LEGO and Pi robots is the RPLIDAR C1 with SLAM
+Toolbox, the Burger's path in MVP 2, built once for both; the 8x8 with mapd comes second (section 3,
+the note after the steps). The RFC itself stays Proposed until the operator accepts it.
 **Date:** 2026-12-08
 **Builds on:** [RFC-0037](RFC-0037-lego-in-mujoco.md) (the LEGO robots in MuJoCo),
 [RFC-0038](RFC-0038-navigator-for-any-robot.md) (the range interface, D2 and D5: the 8x8 and mapd
@@ -137,6 +140,13 @@ camera's view. The phone is not carried by the tracked NXT (narrow, top-heavy).
 7. The deck in MuJoCo (2.7): the payload's masses at their poses; the brake, tipping and
    acceleration checked; then the deck built in LEGO with its adapters.
 8. The hybrids on the floor: each kit on the real robot, the same challenges as in sim.
+
+**Order, amended 2026-12-08 (the operator):** step 5 (the lidar in MuJoCo, the scan plugin, SLAM
+Toolbox as the map source) comes before step 2 (the 8x8 with mapd). It supersedes
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) question 16's "depth, mapd" (2026-11-24) as to order only; both
+sensors stay allowed, each by what feeds it ([RFC-0038](RFC-0038-navigator-for-any-robot.md) D10),
+and the Pi module's buy order follows ([PI-MODULE-PLAN.md](../wip/PI-MODULE-PLAN.md)). The RPLIDAR
+C1 was ordered 2026-12-08. The step numbers above are kept, so references to them hold.
 
 ## 4. Not in this RFC
 

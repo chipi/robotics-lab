@@ -29,8 +29,12 @@ for twelve of §3.1's thirteen: `fix_jump_held`, `reloc_refused`, `stuck`, `fram
 tagged: `mapd_lost` (the `mapd_status` event of 28c5cc9 says it). The thresholds that are the duck's
 are in its profile's `anomalies` block, each with the recordings it was read from; what was
 measured, the replay and the simulator check are in PHASE3-PREP "Results of B1", and what was not
-verified in KNOWN-ISSUES K36 and K37. Not built: the derived index, the pages, Mission Control, the
-video (§5 steps 3–5).
+verified in KNOWN-ISSUES K36 and K37. Not built (2026-11-19): the derived index, the pages, Mission
+Control, the video (§5 steps 3–5). **Since (read in
+[OBSERVATORY-ROADMAP](../wip/OBSERVATORY-ROADMAP.md), 2026-12-08; not re-checked in code):** the
+replay page draws the found and the recorded anomalies (stage 4, 2026-12-04, `GET .../anomalies`);
+the derived index of §4.1 is not built, by the operator's choice of 2026-12-03 (the route keeps one
+answer per run in the server's memory); Mission Control's anomalies and the video: not checked.
 **Builds on:** [RFC-0010](RFC-0010-run-store-v2.md) (the run store), [RFC-0013](RFC-0013-robot-eye.md)
 (the Eye, the watch page), [RFC-0014](RFC-0014-mission-control.md) (Mission Control's live side),
 [RFC-0016](RFC-0016-objects-and-semantic-map.md) (relocalisation and the fix gate),

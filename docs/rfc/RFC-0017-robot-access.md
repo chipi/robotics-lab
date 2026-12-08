@@ -18,7 +18,8 @@ scenarios, which `make sim-gate-scenarios` runs on the real simulator: all pass,
 The real duck's gate on its computer is the same `lab-gate` in front of the forwarded `robotd`
 socket
 (`apps/mission-control/src/mission_control/duck_real.py`, RFC-0014 step 8; not yet used on a real
-robot). Not built: the EV3, pairing.
+robot). Built since (2026-12-08): the EV3's gate (`apps/ev3-gate`, with the lease and the deadman;
+[RFC-0036](RFC-0036-multi-robot.md) 2.2), never run on a brick. Not built: pairing.
 **Builds on:** [RFC-0014](RFC-0014-mission-control.md) (§3.3.3 the exclusive control lock, §3.8
 safety, §3.9 access, §3.10 swarm),
 [RFC-0003](RFC-0003-robot-interface.md) (one robot interface, the deadman),

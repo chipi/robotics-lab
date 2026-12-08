@@ -18,10 +18,12 @@ All physical numbers are assumptions until the operator weighs and measures the 
 
 ## What "a sim run" means in this pass
 
-Mission Control has no navigator for the LEGO robots (`nxt.py`: "the NXT has no navigator"); goal
-runs come with the robot-generic navigator of MVP v2 (RFC-0025 step 5b). Here a run is driven by
-hand from Mission Control or by a script (the RFC-0037 comparison drives), recorded with truth, and
-opened in the Observatory.
+Mission Control has no navigator for the LEGO robots yet (`nxt.py`: "the NXT has no navigator");
+goal runs come with the navigator split ([RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md),
+decided for v1 on 2026-12-08: the NXT first, step 10; the EV3 at step 11), not with MVP v2's step 5b
+as first written. Here a run is driven by hand from Mission Control or by a script (the RFC-0037
+comparison drives), recorded with truth, and opened in the Observatory. A goal run is recorded by
+the navigator (RFC-0038 D13); nxt-web's recorder stays for driving by hand.
 
 ## Steps
 
@@ -109,7 +111,8 @@ opened in the Observatory.
      Control's EV3 adapter reports `recording: None`, and the gate serves no `robot.record.*`.
      `record_ev3_run.py` here is the stand-in: a sampler reading the gate's `robot.state` and
      `sim.truth` every 100 ms and writing them with `runfile.adapters.nxt`'s run pieces under
-     `ev3/<scene>/<run>`. A real recorder (in the gate or in Mission Control) is not built.
+     `ev3/<scene>/<run>`. A real recorder (in the gate or in Mission Control) is not built; the goal
+runs will be the navigator's own (RFC-0038 D13), the hand-driven ones need a recorder still.
    - The recorded drive (scratch installation and data folder under `/tmp/lego-v1`): forward to
      the wall stop, 1.57 s turn left at 1 rad/s asked, forward again. Run
      `ev3/apartment/run-20261208-114820`, `ended`, 84 ticks over 8.3 s, truth on every tick,

@@ -32,7 +32,9 @@ file's format of §3.3.1, decided 2026-11-18). Built since: step 8's real duck (
 `tests/test_duck_real.py`, a run refused unless the robot file sets `allow_real_runs`; the adapter
 has not been used on a real robot) and step 12's rename (the Observatory; `apps/observatory/`). The
 NXT adapter now speaks JSON-RPC to nxt-web's gate socket (RFC-0033 gap 4), not to its `/api/lock`.
-Not built: step 8's EV3, step 12's flotilla integration, and `share: split` (a 501, CONTRACT.md).
+Built since (2026-12-08): step 8's EV3, as the `ev3` adapter (`ev3.py`) in front of the EV3's gate
+(`apps/ev3-gate`; [RFC-0036](RFC-0036-multi-robot.md) 2.2), never run on a brick. Not built: step
+12's flotilla integration, and `share: split` (a 501, CONTRACT.md).
 Steps 10 and 11 were not re-checked on 2026-12-07; the explore runner has a relocalisation switch
 (`--no-relocalise`, `labrunner/explore_run.py`).
 **Builds on:** [RFC-0006](RFC-0006-mission-control.md) (the vision, superseded in part, §2.1),

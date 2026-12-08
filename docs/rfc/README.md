@@ -54,8 +54,9 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0013 — The robot's eye: what it sees, what it builds, and a page to watch
   it](RFC-0013-robot-eye.md) (Accepted, 2026-11-17)
 - [RFC-0014 — Mission Control: one API for every robot, goals in words, places and
-  objects](RFC-0014-mission-control.md) (Accepted, revision 2, 2026-11-18; built: the core and the API,
-  the fake robot, the simulated duck (`duck-sim`, behind its runner since RFC-0021 step 6) and the NXT)
+  objects](RFC-0014-mission-control.md) (Accepted, revision 2, 2026-11-18; built: the core and the
+  API, the fake robot, the simulated duck (`duck-sim`, behind its runner since RFC-0021 step 6),
+  the NXT and the EV3)
 - [RFC-0015 — Nav2 on the simulated duck: learn how the standard stack works, and
   compare](RFC-0015-nav2-comparison.md) (Accepted, 2026-11-18)
 - [RFC-0016 — Objects, landmarks and a semantic map: "this is the kitchen", "go to the
@@ -90,8 +91,9 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   resource](RFC-0031-learning-in-the-lab.md) (Accepted, 2026-11-26: option A, all eight questions as
   recommended, after the advisor's review; nothing built yet)
 - [RFC-0032 — Robot abilities: a generic model for what a robot can do and who drives
-  it](RFC-0032-robot-abilities.md) (Accepted, 2026-11-28: all six questions as recommended;
-  nothing built)
+  it](RFC-0032-robot-abilities.md) (Accepted, 2026-11-28: all six questions as recommended; the
+  read routes, the "Driven by" card and the read-only Actions tab built; the actions route,
+  approvals, the record and `fire` not)
 - [RFC-0033 — Seams and standards: one register of the contracts between the lab's
   parts](RFC-0033-seams-and-standards.md) (Accepted, 2026-12-02: every gap to build now, the
   questions as recommended; the error table and the shared names built on branch `seams`)
@@ -106,7 +108,8 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0038 — A navigator for any robot: the duck's navigator split into a core and
   plugins](RFC-0038-navigator-for-any-robot.md) (Accepted, 2026-12-08: D1 to D7 as
   recommended, revision 3 D8 to D11: a robot is a type of robot, the map is the core's, a library
-  of locations; RFC-0025 step 3; steps 0 to 5, 6 part a and 9 built)
+  of locations; D12 and D13: a location is a site, the navigator writes a LEGO goal run;
+  RFC-0025 step 3; steps 0 to 5, 6 part a and 9 built)
 - [RFC-0039 — Sensor kits for the LEGO robots: one body, many sensor sets, the same in sim and on
   the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038 step 10)
 

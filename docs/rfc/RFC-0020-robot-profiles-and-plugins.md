@@ -16,7 +16,13 @@ locomotion, error budget, localisation gate and look numbers from the profile
 (`robots/duck/src/duck_lab/plugins/interfaces.py`) and the duck's plugins behind them
 (`duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`), loaded by the names the profile gives;
 the navigator calls them, and a run's `calibration` event records the profile and plugin
-versions. What is left in code is listed in KNOWN-ISSUES K32. Steps 4 and 5: not started.
+versions. What is left in code is listed in KNOWN-ISSUES K32. Steps 4 and 5: not started then.
+**Since (checked 2026-12-08):** step 4's Modules tab exists in Mission Control (`web/settings.js`);
+the rest of the views were not re-checked. Step 5 went to
+[RFC-0038](RFC-0038-navigator-for-any-robot.md), not the EV3 with tracks: the NXT's and the EV3
+base's profiles (`robots/nxt-shooterbot/profile.json`, `robots/ev3-base/profile.json`) and plugins
+(`robots/lego`: `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) are built, and no
+navigator has driven them yet. RFC-0038 D8 moves such plugins into `navcore.plugins`.
 **Amended 2026-11-30 by [RFC-0025](RFC-0025-mvp1-to-mvp2.md) revision L1 (section 3.12), the
 operator's decision:** the plugins are grouped by the layer of the navigation stack they fill.
 Six layers, the same for every robot: sensing (this RFC's range sensing and looking), localisation

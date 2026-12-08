@@ -94,9 +94,9 @@ layer view, the Burger's `robot` providers and the Observatory's shares (RFC-002
 
 | Piece | Its job | Knows | Never knows | Where | Its contract |
 | --- | --- | --- | --- | --- | --- |
-| **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/`, `robots/lego` (`lego_lab`, the LEGO robots'; the interfaces are `navcore.interfaces`) (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
+| **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/`, `robots/lego` (`lego_lab`, the LEGO robots'; the interfaces are `navcore.interfaces`; RFC-0038 D8 moves these capability plugins into `navcore.plugins` at step 7a) (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
 | **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth (the pose, the joints and, with our patch to Pollen's body server, the touches of every physics step), the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
-| **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `libs/navcore` (the robot-neutral core, RFC-0038), `libs/legoconnect` (the LEGO robots' robot side, RFC-0038 section 3.4), `robots/lego` (their plugins, step 9), `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
+| **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `libs/navcore` (the robot-neutral core, RFC-0038), `libs/legoconnect` (the LEGO robots' robot side, RFC-0038 section 3.4), `robots/lego` (their plugins, step 9; to `navcore.plugins` at step 7a, D8), `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
 | **Runner** | The evaluator: starts the navigator, gives it goals, reads the truth, evaluates (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
 | **Gate** | The one lock in front of a robot: one driver at a time, a STOP that always works, takeover by name | Who holds the robot | What they do with it | `libs/gate` (`robotgate`, the rules), `libs/runner` (`lab-gate`, the proxy) | [RFC-0017](rfc/RFC-0017-robot-access.md) |
 | **Run format and the Observatory** | Every run recorded one way (format 2, MCAP); the viewer and its API, live and replay | Runs | Robots, hosts | `libs/runfile`, `apps/observatory` | [ADR-0007](adr/ADR-0007-run-file-format-2.md), [the Observatory's contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) |
@@ -263,7 +263,7 @@ runner without the truth and the installation file).
 | The host file | another machine (the workstation, the MacBook, a clean container) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | The payload contract (`hello`, `localise`, `goal.start`, `goal.status`, `goal.cancel`, `goal.break`, `stop`; `runfile.navcontract`, 1.9) | another navigator: `robots/duck/payloads/straight.py` is a second one | `duck_lab/payload.py` |
 | The navigator API | another robot's navigator, behind Mission Control | [Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) |
-| Mission Control's adapters (`fake`, `duck-sim`, `duck-real`, `nxt-web`) | another robot in the control panel | [RFC-0014](rfc/RFC-0014-mission-control.md) |
+| Mission Control's adapters (`fake`, `duck-sim`, `duck-real`, `nxt-web`, `ev3`) | another robot in the control panel | [RFC-0014](rfc/RFC-0014-mission-control.md) |
 | The gate's protocol | another robot's lock | [RFC-0017](rfc/RFC-0017-robot-access.md) |
 | The run format | another recorder; the Observatory reads only the format | [ADR-0007](adr/ADR-0007-run-file-format-2.md) |
 | The camera socket (Detections relative to the robot) | a real camera's detector (designed: none exists yet, and the camera service needs the simulator's truth) | RFC-0021 step 6 |
@@ -271,12 +271,15 @@ runner without the truth and the installation file).
 ## Not yet generic
 
 - **Only one robot has run on it.** The navigator takes its numbers from the profile, but it has run
-  only on the duck, and its plugins are the duck's (mapd's grid, the 8×8 depth sensor). The
-  layers are approved, not built (RFC-0025 steps 2, 3, 5b, 7, 8). It is
-  generic when a second robot's navigator (the TurtleBot3 in MVP 2,
+  only on the duck, and its plugins are the duck's (mapd's grid, the 8×8 depth sensor). The split
+  into a core and plugins is under way ([RFC-0038](rfc/RFC-0038-navigator-for-any-robot.md),
+  RFC-0025 step 3: `libs/navcore` exists, and the NXT's and EV3's plugins and connector are built
+  and conform on stubs, but no navigator has driven them); the layers in the profile are approved,
+  not built (RFC-0025 steps 2, 5b, 7, 8). It is generic when a second robot's navigator (the NXT
+  in MuJoCo, RFC-0038 step 10, then the TurtleBot3 in MVP 2,
   [RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)) runs it.
 - **Two simulator hosts exist** (`pollen-duck-sim`, and the NXT's `nxt-kinematic-sim`, which
-  `nxt-mujoco-sim` repeats on MuJoCo's physics, [NXT-D0](wip/NXT-D0.md),
+  `nxt-mujoco-sim` repeats on MuJoCo's physics, and the EV3's `ev3-mujoco-sim` joins, [NXT-D0](wip/NXT-D0.md),
   [RFC-0037](rfc/RFC-0037-lego-in-mujoco.md)); the rule of §3.1 is tested again when Gazebo is
   the third.
 - **The runner reads its robot's numbers once, when it starts** (the evaluator's footprint and

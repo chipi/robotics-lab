@@ -6,7 +6,14 @@ is bought or built.
 
 **Builds on:** [RFC-0025](../rfc/RFC-0025-mvp1-to-mvp2.md) section 3.10 (the NXT with a Pi module,
 the third robot shape) and question 16, [RFC-0036](../rfc/RFC-0036-multi-robot.md) (more than one
-robot), [NXT-MVP1.md](NXT-MVP1.md) (the link: USB, then Bluetooth, then the Pi).
+robot), [NXT-MVP1.md](NXT-MVP1.md) (the link: USB, then Bluetooth, then the Pi),
+[RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) (the navigator for any robot; it carries the
+NXT's goals and the capability plugins) and [RFC-0039](../rfc/RFC-0039-lego-sensor-kits.md) (the
+sensor kits, in sim and on the floor).
+
+**Updated 2026-12-08, later the same day:** the lidar is ordered, and the operator chose the
+recommended option for the first map source: the RPLIDAR C1 with SLAM Toolbox first, the 8x8 with
+mapd second (see "The depth sensor" and "Order"). The text below that says otherwise is marked.
 
 ## What is decided already
 
@@ -15,7 +22,9 @@ robot), [NXT-MVP1.md](NXT-MVP1.md) (the link: USB, then Bluetooth, then the Pi).
 - **The Pi carries a depth sensor and the NXT maps with mapd, the duck's path** (the operator,
   2026-11-24, RFC-0025 question 16). The recommendation then was a 2D lidar and SLAM Toolbox; the
   operator chose depth. The sensor model, its price and the Pi's CPU headroom for mapd were left
-  unchecked.
+  unchecked. **Order amended 2026-12-08:** the C1 with SLAM Toolbox first, then the 8x8 with mapd
+  (RFC-0025 question 16 carries the dated note); both stay allowed, by sensor
+  ([RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) D10, [RFC-0039](../rfc/RFC-0039-lego-sensor-kits.md)).
 - Left to the operator when the module is designed: its hardware, its sensors, its link to the
   brick, and where the connector runs (RFC-0025 section 3.10, "Not covered").
 
@@ -33,7 +42,11 @@ robot), [NXT-MVP1.md](NXT-MVP1.md) (the link: USB, then Bluetooth, then the Pi).
 | New code for mapping | none beyond the Pi's driver and the connector (mapd's input is this sensor's) | the Burger's mapper path, which MVP 2 builds anyway | the projection step, plus the camera's own stack |
 | Price seen 2026-12-08 | USD 24.95 (Pololu 3419); ST's SATEL-VL53L8 GBP 17.99 | USD 69 to 99 (DFRobot, Waveshare, RobotShop, Yahboom) | not checked |
 | Weight and power | grams, 3.3 V on I2C | about 110 g by the makers' pages (not verified), USB | heavier, USB 3; the Pi 5's load not measured |
-| Fits the decision | yes: a depth sensor, mapd | no: the recommendation the operator did not take | yes, at the most cost |
+| Fits the decision | yes: a depth sensor, mapd | was "no: the recommendation the operator did not take"; since 2026-12-08 it is the first map source | yes, at the most cost |
+
+**Superseded 2026-12-08: B first, then A.** The operator ordered the C1 and chose the recommended
+option: SLAM Toolbox is the Burger's path, built once for both robots (RFC-0039; RFC-0025 question
+16). The recommendation as written that morning:
 
 **Recommendation: A first.** It is the cheapest, it is the decision as recorded (depth, mapd), and
 it reuses the duck's whole mapping path, so the NXT tests the navigator split (RFC-0025 step 3) on a
@@ -52,7 +65,7 @@ Burger too (RFC-0025 step 11), so one image path serves both.
 | microSD cards, 32 GB, two | the Pi's system; ev3dev for the EV3 (2 to 32 GB, SDHC) | not checked | yes |
 | A USB Wi-Fi dongle ev3dev supports | the EV3's network (it has no Wi-Fi) | not checked; which dongles ev3dev supports today is not checked | yes for the EV3, unless the USB cable is the link |
 | An IMU on the Pi (a BNO085 class board) | the NXT's heading (the EV3 has its gyro) | not checked | later: odometry first, measured |
-| RPLIDAR C1 | option B, a comparison with the Burger's mapping; SLAM Toolbox on the Pi (RFC-0039) | USD 69 to 99 (EUR 80 to 90 with VAT in the EU, 2026-12-08) | **ordered 2026-12-08** |
+| RPLIDAR C1 | option B, now the first map source: SLAM Toolbox on the Pi, the Burger's path (RFC-0039) | USD 69 to 99 (EUR 80 to 90 with VAT in the EU, 2026-12-08) | **ordered 2026-12-08** |
 
 Mounting the Pi, the battery and the sensor on Technic beams is not designed; a printed plate or
 Technic-hole brackets are both possible.
@@ -84,11 +97,13 @@ camera (option C) and a Camera Module 3.
 
 1. The EV3 on ev3dev (the microSD card and the dongle): the gate against a fake first (RFC-0036
    section 2.2), then on the brick.
-2. The Pi with the VL53L8CX on the bench: frames at the rate mapd expects, checked against the
-   duck's sensor model (KNOWN-ISSUES K34 is about that model).
+2. The Pi with the RPLIDAR C1 on the bench: SLAM Toolbox's map from its scan (RFC-0039 step 5;
+   decided first, 2026-12-08), then the VL53L8CX: frames at the rate mapd expects, checked against
+   the duck's sensor model (KNOWN-ISSUES K34 is about that model).
 3. The Pi on the NXT: nxt-web on the Pi over USB, the connector reachable by address (RFC-0025
    section 3.8), the sensors declared per source in the profile.
-4. The NXT with our navigator: RFC-0025 step 6, after the navigator split (step 3).
+4. The NXT with our navigator: [RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) step 10 (in
+   MuJoCo, with the ultrasonic) before the Pi, which supersedes RFC-0025 step 6 for the LEGO robots.
 
 ## Not checked
 

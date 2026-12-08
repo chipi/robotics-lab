@@ -1,7 +1,13 @@
 # RFC-0025: From MVP 1 to MVP 2, the platform's architecture and its evolution
 
-**Status:** Accepted (2026-11-23), at Draft 3: the spike's results folded in. Nothing
-in it is built. The operator's answers to section 9 are recorded there and in section 8
+**Status:** Accepted (2026-11-23), at Draft 3: the spike's results folded in. **Built since
+(checked 2026-12-08):** step 4 as [RFC-0028](RFC-0028-host-kind-contract.md); step 3 in part as
+[RFC-0038](RFC-0038-navigator-for-any-robot.md) (`libs/navcore`; its steps 0 to 5, 6 part a and 9
+built, no navigator has yet driven the NXT's plugins), which also takes step 6 for the LEGO robots
+(its steps 10 and 11); step 1's NXT half as [RFC-0033](RFC-0033-seams-and-standards.md) gap 4 (the
+NXT's gate speaks JSON-RPC). Not built: step 2 (the profile still has `plugins`, not `layers`),
+5a, 5b and 7 to 13, the Burger. RFC-0026, 0027 and 0029 were named here and never written. The
+operator's answers to section 9 are recorded there and in section 8
 ("Decided:"). The spike ([MVP2-SPIKE.md](../wip/MVP2-SPIKE.md), cited as "spike §N") settled the
 clock rule and the versions; one problem it found (the connector's tf state across a reset, section
 3.6) has three causes, diagnosed from code and logs and confirmed by a re-run (spike §21). An
@@ -2447,6 +2453,11 @@ New questions the answers raised:
   Answered (2026-11-24): the Pi module gets a depth camera and the NXT maps with mapd, the
   duck's depth path (the recommendation was a 2D LiDAR and SLAM Toolbox, the Burger's path).
   The camera model, its price and the Pi's CPU headroom for mapd are not checked.
+  Order amended (2026-12-08, the operator, accepting the recommended option): the LEGO and Pi
+  robots' first map source is the RPLIDAR C1 with SLAM Toolbox, the Burger's path in MVP 2, built
+  once for both; the 8x8 with mapd comes second. This supersedes "depth, mapd" as to order only:
+  both stay allowed, by sensor (RFC-0038 D10). See [RFC-0039](RFC-0039-lego-sensor-kits.md) and
+  [PI-MODULE-PLAN.md](../wip/PI-MODULE-PLAN.md).
 - **17. What is the Burger's mapper under our navigator?** SLAM Toolbox as a ROS component under
   our navigator, with the connector handing the map and pose across, or a mapper of ours?
   The first uses ready-made SLAM, which ADR-0001's trigger asks for, but our navigator then

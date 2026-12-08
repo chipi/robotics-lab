@@ -5,6 +5,19 @@ Started 2026-11-24. The operator moved the cut point: the session was cleared **
 here. A fresh session reads this first ("Last state" at the end is the pick-up point), then
 the documents it names. Keep this file the living status; finalize it at the end of step 5.
 
+**Stale since 2026-11-24 as a living status (noted 2026-12-08).** Its last real change was
+2026-11-26 (the state brought to 54defc1); the pick-up point below is 2026-11-24, and "step 5" was
+never finalised here. No single file replaced it. Where the current state is, by subject:
+the learning arc, [LEARNING-ARC-PLAN.md](LEARNING-ARC-PLAN.md) (the plan of record; paused since
+2026-12-01); the night A/B on challenges 29 to 31 and the odometry,
+[HANDOVER-2026-12-07.md](HANDOVER-2026-12-07.md) and
+[RFC-0035](../rfc/RFC-0035-odometry-play.md); the navigator split and the LEGO robots,
+[RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) (its "Built" notes),
+[LEGO-V1.md](LEGO-V1.md) and [RFC-0039](../rfc/RFC-0039-lego-sensor-kits.md); open defects,
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md); what waits for the operator,
+[PARKED-FOR-OPERATOR.md](PARKED-FOR-OPERATOR.md); the real duck,
+[REAL-DUCK-BACKLOG.md](REAL-DUCK-BACKLOG.md).
+
 **The learning arc (R1-R7, M1, M2, R5), 2026-11-26:** its own pick-up point is
 [HANDOVER-TRAINING-2026-11-26.md](HANDOVER-TRAINING-2026-11-26.md); read it first when continuing
 the training or the evaluations.

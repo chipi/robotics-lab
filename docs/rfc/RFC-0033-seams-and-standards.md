@@ -76,6 +76,12 @@ means a machine-readable description of the messages. "Test" means one that runs
 | 14 | Learned model | training ↔ the learned layer | `learned.py`, `duck-model` | the declared robot and layer | ONNX in/out shape | `test_model_check.py` |
 | 15 | NXT | Mission Control ↔ the NXT | JSON-RPC through the gate (nxt-web `nxt_lab/gate.py`, `mission_control/nxt.py`) | `hello` protocol 1 | none | `test_gate_socket.py`, `test_nxt_adapter.py` |
 | 16 | Profile | the robot file ↔ every part | `runfile` profile | `profile_version` 1 and checksum | schema rules | `test_profile_schema.py` |
+| 17 | EV3 | Mission Control ↔ the EV3 | the NXT's JSON-RPC through the gate (`apps/ev3-gate/ev3_gate.py`, `mission_control/ev3.py`) | `hello` protocol 1 | none | `test_ev3_adapter.py`, `apps/ev3-gate/tests/test_gate.py` |
+| 18 | LEGO connector | the navigator ↔ a LEGO gate | `libs/legoconnect` (RFC-0038 3.4): `hello`, `gate.*`, `robot.move {vx, vyaw}`, `robot.state`, `robot.subscribe` on one Unix socket, `range.stream` / `range.frame` on a second | `hello` protocol 1 (the gate's); the robot methods have no number | none | `test_nxt_sim.py` (nxt-web `--sim` behind it), `test_state.py`, `test_convert.py`; no test for the EV3 |
+
+*Rows 17 and 18 added 2026-12-08: the register's sixteen rows predate the EV3's gate and the
+connector (RFC-0036 2.2, RFC-0038 step 9). Row 18's robot methods are the one seam here with no
+version and no shape; RFC-0025 named a contract for them (RFC-0026, never written).*
 
 ## 3. Standards
 

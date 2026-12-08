@@ -1,7 +1,10 @@
 # RFC-0036: More than one robot: the NXT, the EV3 and a simulated TurtleBot 3 in Mission Control
 
-**Status:** Proposed (2026-12-08), corrected the same day (section 0). Nothing in it is built. Code
-waits for the operator's go.
+**Status:** Proposed (2026-12-08), corrected the same day (section 0). Built since, the same day:
+the EV3's gate, its adapter and robot file (2.2), the fleet map's poses (3.2) and section 3.5; the
+rest is not built and waits for the operator's go. Its navigator part, 3.1 and the last item of
+section 5, is overtaken by [RFC-0038](RFC-0038-navigator-for-any-robot.md) (see the note after
+section 5).
 
 **Builds on:** [RFC-0033](RFC-0033-seams-and-standards.md) (the seams; ROS stays inside the host
 that needs it), [RFC-0034](RFC-0034-onboarding-a-robot.md) (onboarding and the error budget in the
@@ -180,6 +183,16 @@ cameras.
 5. The host navigator for the NXT and the EV3 (3.1).
 
 Section 3.5 is built.
+
+**Overtaken (2026-12-08, later the same day):** item 5 ("the host navigator for the NXT and the
+EV3, last") and 3.1 are replaced by [RFC-0038](RFC-0038-navigator-for-any-robot.md), accepted after
+this RFC: the operator chose to split the duck's navigator into a core and plugins now, in v1, and
+the NXT goes first (the EV3 at its step 11), through a connector in front of each gate, not a
+navigator written for the bricks. Section 4's "the NXT maps with mapd" is overtaken by RFC-0038 D2
+and D9 (the map is the core's; localisation places the robot on it) and
+[RFC-0039](RFC-0039-lego-sensor-kits.md): the first map source on the Pi hybrids is the RPLIDAR C1
+with SLAM Toolbox, the 8x8 with mapd second (the operator, 2026-12-08). The first navigation without
+depth (section 4's last point) stands: the ultrasonic, and a prior map when one is given (D9).
 
 ## 6. Open questions
 
