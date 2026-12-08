@@ -96,7 +96,7 @@
     "description": "LEGO NXT 2.0 on tracks, behind nxt-web; no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full track command"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
-  "plugins": {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1", "localisation": "dead_reckoning@1"},
+  "plugins": {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none", "local_controller": "rules@1"},
   "subsystems": [
     {"name": "nxt-web", "what": "the connector: the only process on the brick's link; its lock, STOP and deadman are the robot's", "check": {"kind": "none"}},
     {"name": "robotd-lite", "what": "the program on the brick: the motors, the sensors, the stop when commands stop and the stop at 15 cm", "check": {"kind": "none"}}

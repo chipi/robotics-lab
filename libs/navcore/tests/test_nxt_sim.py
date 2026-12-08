@@ -86,7 +86,7 @@ try:
     start([LEGO_CONNECT, "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(ROBOT), "--depth-socket", str(DEPTH),
            "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"])
 
-    plugins = capability_plugins.plugin_set(prof)
+    plugins = capability_plugins.load(prof)
     lw, rs, loc = plugins["locomotion"], plugins["range_sensing"], plugins["localisation"]
     rpc = jsonrpc.Client(ROBOT, hello={"client": "navigator"})
     lw.bind(rpc)

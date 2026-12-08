@@ -2,8 +2,9 @@
 
     plugins.load(profile)      -> {"locomotion": DuckWalk(profile), "range_sensing": Tof8x8(profile), ...}
 
-The profile's `plugins` block maps each interface to `name@version`; `REGISTRY` maps those to this package's classes. A name or a
-version this package does not have is an error naming it (a profile that asks for `duck-walk@2` is not the duck of this checkout).
+The profile's `plugins` block maps each interface to `name@version`; `REGISTRY` maps those to this package's classes, and
+navcore.plugins.load resolves them through it (then through the core's capability plugins). A name or a version neither has is an error
+naming it (a profile that asks for `duck-walk@2` is not the duck of this checkout).
 Plugins are Python classes only (RFC-0020 §7, question 3); a process boundary is for a robot driven by another runtime.
 """
 
@@ -11,30 +12,20 @@ from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.plugins.duck_head import DuckHead
 from duck_lab.plugins.mapd import Mapd
 from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
+from duck_lab.plugins.interfaces import LocalController
+from navcore import plugins as core
+from navcore.plugins import INTERFACES
 from navcore.plugins.rules import Rules
 from navcore.interfaces import RULES        # the string is the core's (a profile that names no local controller gets it)
 
 REGISTRY = {"duck-walk@1": DuckWalk, "tof8x8@1": Tof8x8, "mapd@1": Mapd, "duck-head@1": DuckHead, "rules@1": Rules}
-INTERFACES = {"locomotion": Locomotion, "range_sensing": RangeSensing, "localisation": Localisation, "looking": Looking,
-              "local_controller": LocalController}
 
 
 def load(profile) -> dict:
     """One instance of each interface's plugin the profile names, built from the profile (no I/O: sockets are opened by the
-    navigator when it binds them). A learned local controller is left to `local_controller`: it needs the run's model file."""
-    out = {}
-    for interface, spec in profile.plugins.data.items():
-        if interface == "local_controller" and spec.startswith("learned@"):
-            continue
-        cls = REGISTRY.get(spec)
-        if cls is None:
-            raise LookupError(f"plugins.{interface}: no plugin {spec!r} (this package has {sorted(REGISTRY)})")
-        plugin = cls(profile)
-        if not isinstance(plugin, INTERFACES[interface]):
-            raise TypeError(f"plugins.{interface}: {spec} is not a {INTERFACES[interface].__name__}")
-        out[interface] = plugin
-    return out
+    navigator when it binds them). A learned local controller is left to `local_controller`: it needs the run's model file.
+    The core's loader does the work (navcore.plugins.load); this package gives it its own registry, looked in before the core's."""
+    return core.load(profile, REGISTRY)
 
 
 def local_controller(profile, setting: dict | None = None, tick_s: float = 0.1):

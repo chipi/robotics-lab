@@ -205,6 +205,8 @@ class Navigator:
             self.configure(profile_source(), local_controller, streams(sockets))
             if self.localisation.source and not sockets.get("map"):
                 raise ValueError(f"the localisation draws on a map service ({self.localisation.source}) and the navigator was given no `map` socket")
+            if not sockets.get("depth"):
+                raise ValueError(f"the range sensor ({self.range.ident}) reads a depth socket and the navigator was given none")
             if depth_impairment is not None:
                 self.range.set_impairment(self.profile, depth_impairment)
         except Exception:

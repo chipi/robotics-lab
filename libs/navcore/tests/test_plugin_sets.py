@@ -1,6 +1,6 @@
 """The plugin-set contract for the LEGO robots (RFC-0038 step 9; no robot, no simulator): the NXT's set and the EV3's each held to the same
 list the duck's set is (robots/duck/tests/test_plugin_sets.py, step 1 and 4), against navcore's Protocols (`navcore.interfaces`), with no
-duck_lab loaded. The local controller (`rules@1`) is the registry's (step 7), not in these sets. Run: make test-lego, or
+duck_lab loaded. The set is the one the profile's `plugins` block names, loaded by the core's loader (step 7), the local controller `rules@1` in it. Run: make test-lego, or
 `uv run python tests/test_plugin_sets.py` in libs/navcore.
 
 Parametrised over robots and their profiles' variants: a robot's set joins SETS and is held to the same list."""
@@ -8,14 +8,15 @@ Parametrised over robots and their profiles' variants: a robot's set joins SETS 
 import sys
 
 from navcore.grid import CostGrid, EmptyMap
-from navcore.interfaces import NO_DROPS, Localisation, Locomotion, Looking, MapSource, RangeSensing
+from navcore.interfaces import NO_DROPS, LocalController, Localisation, Locomotion, Looking, MapSource, RangeSensing
 from navcore.mapsource import free_box_of
 
 from navcore import plugins
 from support import StubRobot, check, finish, profile
 
 SETS = {"nxt": ["sim", "real"], "ev3": ["sim", "real"]}
-NAMES = {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none"}
+NAMES = {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none",
+         "local_controller": "rules@1"}
 
 # What each Protocol declares beyond its methods that the navigator reads (the duck's list): every one is a Protocol member and is on the plugin.
 LEAKS = {
@@ -56,13 +57,13 @@ for robot, variants in SETS.items():
     for variant in variants:
         tag = f"{robot}/{variant}"
         prof = profile(robot, variant)
-        loaded = plugins.plugin_set(prof)
+        loaded = plugins.load(prof)
         got = {i: p.ident for i, p in loaded.items()}
         check(f"{tag}: the set's idents", got == NAMES, got)
         lw, rs, loc, lk = loaded["locomotion"], loaded["range_sensing"], loaded["localisation"], loaded["looking"]
         check(f"{tag}: each is held to its Protocol (isinstance, navcore.interfaces)",
-              isinstance(lw, Locomotion) and isinstance(rs, RangeSensing) and isinstance(loc, Localisation) and isinstance(lk, Looking),
-              [type(p).__name__ for p in loaded.values()])
+              isinstance(lw, Locomotion) and isinstance(rs, RangeSensing) and isinstance(loc, Localisation) and isinstance(lk, Looking)
+              and isinstance(loaded["local_controller"], LocalController), [type(p).__name__ for p in loaded.values()])
         check(f"{tag}: each has name, version and ident, and the ident is name@version (looking@none excepted)",
               all(isinstance(p.name, str) and isinstance(p.version, int) and (p.ident == f"{p.name}@{p.version}" or p.ident == "looking@none")
                   for p in loaded.values()))

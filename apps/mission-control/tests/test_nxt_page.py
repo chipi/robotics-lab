@@ -200,13 +200,13 @@ with sync_playwright() as p:
                       [j[0] for j in joints] == [j["name"] for j in desc["joints"]] and all(j[1] == "ok" and j[2] == "-" for j in joints), joints)
                 page.screenshot(path=str(SHOTS / f"d4-body-phone-dark-{variant}.png"), full_page=True)
 
-                # --- Modules: the two plugins, labels (the sensors block needs range_sensing, E4), locomotion's two numbers --------------
+                # --- Modules: the five plugins, labels by capability (the sensors block needs range_sensing, E4), locomotion's two numbers --------------
                 tab("modules")
                 wait("document.querySelectorAll('#rp-modules-body [data-plugin]').length > 1")
                 mods = page.eval_on_selector_all("#rp-modules-body [data-plugin]", "(els) => els.map((e) => [e.dataset.plugin, e.innerText])")
-                check(f"[{variant}] Modules lists nxt-tracks@1 for locomotion, nxt-ultrasonic@1 for range sensing and dead_reckoning@1 for localisation (the planner's cell)",
-                      [m[0] for m in mods] == ["locomotion", "range_sensing", "localisation"] and "nxt-tracks@1" in mods[0][1]
-                      and "nxt-ultrasonic@1" in mods[1][1] and "dead_reckoning@1" in mods[2][1], mods)
+                check(f"[{variant}] Modules lists diffdrive@1 for locomotion, range1d@1 for range sensing, dead_reckoning@1 for localisation (the planner's cell), looking@none and rules@1 (the capability names, RFC-0038 D8)",
+                      [m[0] for m in mods] == ["locomotion", "range_sensing", "localisation", "looking", "local_controller"] and "diffdrive@1" in mods[0][1]
+                      and "range1d@1" in mods[1][1] and "dead_reckoning@1" in mods[2][1] and "looking@none" in mods[3][1] and "rules@1" in mods[4][1], mods)
                 check(f"[{variant}] it shows the two speeds from the profile", all(s in mods[0][1] for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.5")), mods[0][1])
                 page.screenshot(path=str(SHOTS / f"d4-modules-phone-dark-{variant}.png"), full_page=True)
 

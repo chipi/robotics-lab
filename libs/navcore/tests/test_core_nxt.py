@@ -16,6 +16,7 @@ import time
 import types
 from pathlib import Path
 
+from navcore import plugins
 from navcore.follow import Twist
 from navcore.interfaces import RULES, RobotKit
 from navcore.navigator import Navigator
@@ -23,20 +24,9 @@ from navcore.universal import MissingUniversalKey
 from runfile import jsonrpc
 from runfile.profile import Profile
 
-from navcore import plugins
 from support import check, finish, profile
 
 tmp = Path(tempfile.mkdtemp(prefix="lego-core-"))
-
-
-class Rules:
-    """rules@1, the follower's own command: the local controller a profile that names none gets (the registry's, step 7, is not built)."""
-    name, version, ident, lateral = "rules", 1, RULES, False
-
-    def bind(self, profile): pass
-    def reset(self): pass
-    def describe(self): return {"name": self.name, "ident": self.ident}
-    def command(self, requested, ranges, body, applied): return requested
 
 
 class Stub:
@@ -143,8 +133,8 @@ class Stub:
 
 
 class Core(Navigator):
-    """The navigator a LEGO robot builds on: the LEGO plugin set (the registry's, step 7, is not built), no calibration keys of its own."""
-    kit = RobotKit(load_plugins=lambda p: plugins.plugin_set(p), local_controller=lambda p, s, t: Rules(),
+    """The navigator a LEGO robot builds on: the plugin set its profile names, through the core's loader (step 7), no calibration keys of its own."""
+    kit = RobotKit(load_plugins=lambda p: plugins.load(p), local_controller=lambda p, s, t: plugins.local_controller(p, s, t),
                    joints=(), recovery=types.SimpleNamespace(CREEP_M=0.1, MAX_ATTEMPTS=0, pose_refusal=lambda out: False))
 
 
@@ -170,6 +160,10 @@ for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
                   and getattr(nav, "_watchdog_thread", None) is None and getattr(nav, "_health_thread", None) is None and nav._body is None and nav._stops is None,
                   (nav._beat, getattr(nav, "_watchdog_thread", None), getattr(nav, "_health_thread", None)))
             first = json.loads(log.read_text().splitlines()[0])
+            check(f"{tag}: the plugin set is the profile's, resolved by the core: the five capability names, rules@1 the local controller",
+                  {i: p.ident for i, p in nav.plugins.items()} == {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1",
+                                                                  "looking": "looking@none", "local_controller": RULES}
+                  and nav.controller.ident == RULES, {i: p.ident for i, p in nav.plugins.items()})
             check(f"{tag}: the calibration row has no tof and no sensor key: the kit gave none",
                   first["event"] == "calibration" and "tof" not in first and "sensor" not in first and first["profile"]["id"] == prof.id
                   and first["odom_scale"] == 1.0 and first["profile"]["plugins"]["localisation"] == "dead_reckoning@1", sorted(first))
@@ -294,6 +288,18 @@ for path in ("footprint.lethal_m", "locomotion.pace.caution_mps", "locomotion.re
     check(f"... it had taken the lease and closed the robot's connection before it opened a state or a depth stream",
           ("robot", "gate.acquire") in stub.calls and ("robot", "robot.subscribe") not in stub.calls and ("depth", "range.stream") not in stub.calls, stub.calls)
     stub.close()
+
+# a robot whose range sensor reads a depth socket and is given none: refused by name when the navigator is built (not a KeyError at range.open)
+stub = Stub("no-depth")
+try:
+    Core({"robot": stub.robot_path}, lambda: profile("nxt"), client="lego-core-test")
+    said = None
+except ValueError as exc:
+    said = str(exc)
+time.sleep(0.1)
+check("a navigator given no depth socket is refused, naming the range sensor, and its robot connection is closed again",
+      said is not None and "range1d@1" in said and "depth socket" in said and ("robot", "robot.subscribe") not in stub.calls and ("depth", "range.stream") not in stub.calls, (said, stub.calls))
+stub.close()
 
 shutil.rmtree(tmp, ignore_errors=True)
 finish("CORE ON LEGO PROFILES")

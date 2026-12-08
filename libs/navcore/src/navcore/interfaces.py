@@ -1,7 +1,7 @@
 """The five interfaces a robot's plugins implement (RFC-0020 §4, and the local controller of RFC-0025 section 3.7). The navigator decides; the plugins only answer.
 
-A robot's profile names one implementation of each (`plugins`: `duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`), loaded by name
-(`duck_lab.plugins.load`). A plugin is built from the profile and holds the robot's numbers as instance state, so two robots
+A robot's profile names one implementation of each (`plugins`: `duck-walk@1`, `tof8x8@1`, `mapd@1`, `duck-head@1`, or the capabilities
+`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`), loaded by name (`navcore.plugins.load`, through the robot's own registry first). A plugin is built from the profile and holds the robot's numbers as instance state, so two robots
 can run in one process. Hazard memory (edges, drops, suspected drops, what the floor showed) is the navigator's, not a plugin's:
 a plugin is handed the hazards it must evaluate a motion against and returns classified frames, never remembers them.
 

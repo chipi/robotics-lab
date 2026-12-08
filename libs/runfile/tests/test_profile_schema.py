@@ -132,8 +132,12 @@ def with_sensors(sensors, plugin="range@1", variants=None):
 
 
 check("the duck's shape is unchanged: tof8x8 by its own name, no kind, validates", validate_profile(with_sensors({"tof8x8": TOF})) is not None)
+check("looking@none is a plugin name (a robot that cannot look, RFC-0038 step 7), with no version",
+      validate_profile({**BASE, "plugins": {**BASE["plugins"], "looking": "looking@none"}}) is not None)
+check("must fail: @none is looking's alone: another plugin with no version is refused",
+      refused({**BASE, "plugins": {**BASE["plugins"], "locomotion": "wheels@none"}}, "plugins.locomotion")[0])
 check("must fail: the NXT's two sensors (a range, a colour) are a sensors block, each with its id, kind, port and source",
-      validate_profile(with_sensors(NXT, "nxt-ultrasonic@1"))["sensors"]["ultrasonic"]["range_m"] == 2.55)
+      validate_profile(with_sensors(NXT, "range1d@1"))["sensors"]["ultrasonic"]["range_m"] == 2.55)
 check("must fail: a TurtleBot3 Burger's lidar, IMU and odometry fit with no rename: ids of the robot's own, kinds the schema names",
       sorted(validate_profile(with_sensors(TURTLE, "scan2d@1"))["sensors"]) == ["imu", "lidar", "odom"])
 check("must fail: a scan carries ROS's angle_min, angle_max, angle_increment and range_min, so a 0..359 degree scan is not a 360 fov",
@@ -169,7 +173,7 @@ noisy["sim"]["sensors"]["lidar"].update(measured="spike 2026-11", why="the Gazeb
 check("... and with them it validates, and the merged sim lidar has the variant's noise",
       P.merge_variant(validate_profile(with_sensors(TURTLE, "scan2d@1", noisy)), "sim")["sensors"]["lidar"]["noise"] == {"range_m": 0.0})
 gone = {"sim": {"sensors": {"colour": None}}, "real": {}}
-v = validate_profile(with_sensors(NXT, "nxt-ultrasonic@1", gone))
+v = validate_profile(with_sensors(NXT, "range1d@1", gone))
 check("must fail: a variant says a sensor does not exist there with null: the sim has no colour sensor, the real one has both",
       sorted(P.merge_variant(v, "sim")["sensors"]) == ["ultrasonic"] and sorted(P.merge_variant(v, "real")["sensors"]) == ["colour", "ultrasonic"])
 check("must fail: null is for a variant only: the base cannot say a sensor is null", refused(with_sensors({"colour": None}), "colour")[0])
