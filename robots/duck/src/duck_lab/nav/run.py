@@ -36,6 +36,7 @@ from duck_lab.nav.sweep import sweep_hit
 from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, in_the_way,
                                      look_targets)
 from duck_lab.profile import load as load_profile
+from navcore import guards
 from runfile.navcontract import TICKS_VERSION
 from worldmodel.objects import Limits
 from worldmodel.relocalise import Relocaliser
@@ -855,7 +856,7 @@ class Navigator:
                 if fv.block is not None and fv.block < need_mm / 1000.0:
                     why = "obstacle"
                     break
-                if fv.drops and min(p[2] for p in fv.drops) < self.cliff_stop_m:
+                if guards.drop_within(fv.drops, self.cliff_stop_m):
                     why = "drop"
                     break
             if min((math.dist(pose[:2], b[:2]) for b in self.blocked), default=math.inf) < room0 - 0.01:
@@ -1448,9 +1449,8 @@ class Navigator:
                     self._drop_frame = fv
                     self._block = fv.block
                     self._depth = fv.points
-                    self._drop_streak = self._drop_streak + 1 if pts else 0
-                if self._drop_streak < DROP_FRAMES:
-                    pts = []
+                    self._drop_streak = guards.next_streak(self._drop_streak, pts)
+                pts = guards.confirmed(pts, self._drop_streak, DROP_FRAMES)
                 new = self._remember_frame(fv, pose)
                 ahead = path[st.target_index:] if path else []
                 if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
@@ -1459,7 +1459,8 @@ class Navigator:
                                                   points=len(new), margin_m=self.ring_m + 0.05))
                     path = None
                     continue
-            if tw.vx > 0 and pts and min(p[2] for p in pts) < self.cliff_stop_m:
+            cliff = guards.cliff_stop(tw.vx, pts, self.cliff_stop_m, self._drop_streak, DROP_FRAMES)
+            if cliff:
                 self.move(Twist())
                 at = fv.pose or pose        # the drops were seen in that frame: placed with its state's pose
                 c, s_ = math.cos(at[2]), math.sin(at[2])
@@ -1468,11 +1469,8 @@ class Navigator:
                     for extra in (0.0,) + self.beyond_m:
                         k = (h + extra) / h if h > 0 else 1.0
                         self.drops.append((at[0] + k * (c * ax - s_ * ay), at[1] + k * (s_ * ax + c * ay)))
-                self.record(event="cliff_stop", drop_m=round(min(p[2] for p in pts), 3), zones=len(pts), pose=pose,
-                            drops=[[round(v, 2) for v in d] for d in self.drops],
-                            decision=decision("cliff_stop", f"a drop ahead seen in {self._drop_streak} frames in a row",
-                                              drop_m=round(min(p[2] for p in pts), 3), stop_m=self.cliff_stop_m, zones=len(pts),
-                                              streak=self._drop_streak, frames_needed=DROP_FRAMES, vx=tw.vx))
+                self.record(event="cliff_stop", drop_m=cliff.drop_m, zones=cliff.zones, pose=pose,
+                            drops=[[round(v, 2) for v in d] for d in self.drops], decision=cliff.decision)
                 self.look_along(edge, at[2], pose)
                 self.survey()
                 path = None
@@ -1533,8 +1531,8 @@ class Navigator:
                         self.blocked.append(tuple(spot))    # still not seen as floor: not walked on (an obstacle point)
                     path = None
                     continue
-            blocked_ahead = self._block is not None and self._block < self.reflex_ahead_m
-            if tw.vx > 0 and (blocked_ahead or (near is not None and near < self.emergency_mm)):
+            reflex = guards.reflex_stop(tw.vx, self._block, near, self.reflex_ahead_m, self.emergency_mm, self.reflex_half_w_m)
+            if reflex:
                 reflex_stops += 1
                 self.move(Twist())
                 seen = self.range.obstacle_points(fv.frame, fv.state) if fv is not None and fv.ok else []
@@ -1542,12 +1540,7 @@ class Navigator:
                 if not seen:   # no geometry (no state yet): the nearest return straight ahead
                     ahead = near / 1000.0
                     self.blocked.append((pose[0] + ahead * math.cos(pose[2]), pose[1] + ahead * math.sin(pose[2])))
-                emergency = near is not None and near < self.emergency_mm
-                self.record(event="reflex_stop", nearest_mm=near, block_m=self._block, pose=pose,
-                            decision=decision("reflex_stop", f"a return within {self.emergency_mm} mm" if emergency and not blocked_ahead
-                                              else f"an obstacle in the corridor within {self.reflex_ahead_m} m",
-                                              block_m=self._block, ahead_limit_m=self.reflex_ahead_m, nearest_mm=near,
-                                              emergency_mm=self.emergency_mm, corridor_half_m=self.reflex_half_w_m))
+                self.record(event="reflex_stop", nearest_mm=near, block_m=self._block, pose=pose, decision=reflex)
                 self.survey()
                 # Face the path before walking again: the reflex watches straight ahead, the path may bend past what
                 # stopped it (exploring b3 r2: the cabinet's corner 0.11 m to the side of the heading, the path clear
