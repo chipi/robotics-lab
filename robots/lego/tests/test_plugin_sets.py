@@ -21,7 +21,7 @@ LEAKS = {
     "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead")),
-    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source")),
 }
 
 # The robots' values as the navigator reads them: each derived or stated in the profile (robots/<robot>/profile.json, with where from).
@@ -128,6 +128,7 @@ for robot, variants in SETS.items():
         pinned.update(arc_clear_mm=lw.arc.clear_mm, reflex_ahead_m=rs.reflex_ahead_m, reflex_half_w_m=rs.reflex_half_w_m,
                       emergency_mm=rs.emergency_mm, scale=loc.scale)
         check(f"{tag} pinned: the plugins' numbers (the profile's)", pinned == PINNED[robot], pinned)
+        check(f"{tag} pinned: the localisation names no map service (the navigator binds no map socket for it)", loc.source is None, loc.source)
 
 check("no duck_lab, and no runner, host library or gate, was loaded by importing the plugins and running the set",
       not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "legoconnect", "nxt_lab")],

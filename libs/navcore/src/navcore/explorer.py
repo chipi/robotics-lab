@@ -14,7 +14,7 @@ from navcore.frames import move_xy
 from navcore.grid import LETHAL_COST, CostGrid, EmptyMap, clearance, plan
 from navcore import anomaly as anom
 from navcore.decision import decision
-from navcore.navigator import FLOOR_CELL_M, Navigator
+from navcore.navigator import FLOOR_CELL_M, NO_MAP, Navigator
 
 # the events that end an exploration before its time (its runner reads them): a stop is named by what stopped it
 ENDS = ("trapped", "no_frontier_left", "stopped_by_guardrail", "cancelled")
@@ -320,8 +320,7 @@ class Explorer:
             # stand still for mapd at the frontier just reached: mapd maps only at stops, and without one the frontier
             # stayed on its map, next to a target never picked again (b8: "no frontier left" at 3.3 and 3.7 min)
             self.nav.survey()
-        grid = self.nav.mapd.call("map.grid", {"res_m": 0.05})
-        (self.out / "map_grid.json").write_text(json.dumps(grid))
+        no_grid = self.write_grid()
         if self.find:
             # the goal's outcome in the run itself, not only by its absence (RFC-0016 rev. 3; RFC-0014 `not_found`)
             with self.nav._sem_lock:
@@ -329,4 +328,13 @@ class Explorer:
             why = "known but never reached" if known is not None else "never seen"
             self.note(event="found", kind=self.find, status="not_found", why=why,
                       decision=decision("found", f"no {self.find}: {why}", legs=legs))
-        return {"legs": legs, "minutes": round((time.monotonic() - (end - minutes * 60)) / 60, 1)}
+        return {"legs": legs, "minutes": round((time.monotonic() - (end - minutes * 60)) / 60, 1), **no_grid}
+
+    def write_grid(self) -> dict:
+        """map_grid.json, the map service's grid at the end of the run. A localisation with no map service (no `mapd` on the navigator) has
+        none to write: nothing is written and what the result adds says so, {"map_grid": NO_MAP}; otherwise it adds nothing."""
+        if self.nav.mapd is None:
+            return {"map_grid": NO_MAP}
+        grid = self.nav.mapd.call("map.grid", {"res_m": 0.05})
+        (self.out / "map_grid.json").write_text(json.dumps(grid))
+        return {}

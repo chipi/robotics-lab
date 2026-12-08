@@ -81,7 +81,7 @@ LEAKS = {
     "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead")),
-    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source")),
     "local_controller": (LocalController, ("lateral",)),
 }
 
@@ -186,6 +186,7 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} pinned: the plugins' numbers", pinned == DUCK_PINNED, pinned)
         check(f"{tag} pinned: pivot_vx, tight_spots, by_speed, seen", lw.pivot_vx == DUCK_PIVOT_VX[variant] and lw.tight_spots == []
               and loc.by_speed == [] and loc.seen is None, (lw.pivot_vx, lw.tight_spots, loc.by_speed, loc.seen))
+        check(f"{tag} pinned: the localisation names its map service, mapd (the navigator binds a map socket for it)", loc.source == "mapd", loc.source)
         check(f"{tag} pinned: the impairment record is the disabled one", rs.impairment.record() == {"enabled": False, "seed": 0}, rs.impairment.record())
         check(f"{tag} pinned: the local controller is rules@1 and has no lateral, or an off one", getattr(ctl, "lateral", False) is False and ctl.ident == "rules@1")
         fvp = rs.derive(FRAME, STATE, 5.0, (0.0, 0.0, 0.0))

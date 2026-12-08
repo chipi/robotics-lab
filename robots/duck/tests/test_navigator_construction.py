@@ -145,6 +145,17 @@ check("a profile that cannot be read, after the lease was taken: the error reach
 
 LOG.clear()
 Rpc.n = 0
+try:
+    Navigator({k: v for k, v in SOCKS.items() if k != "map"}, calibration="sim", client="lab-go")
+    failed = None
+except ValueError as e:
+    failed = str(e)
+check("the duck's localisation names mapd: a navigator given no map socket is refused, naming it, and the robot's connection is closed",
+      failed is not None and "mapd" in failed and "`map` socket" in failed
+      and LOG == [("Rpc", 1, "robot.sock", "lab-go"), ("call", 1, "gate.acquire"), ("Rpc.close", 1)], (failed, LOG))
+
+LOG.clear()
+Rpc.n = 0
 rl = RunLog()
 nav = Navigator(SOCKS, calibration="sim", runlog=rl)
 rows = [e for e in LOG if e[0].startswith("runlog")]

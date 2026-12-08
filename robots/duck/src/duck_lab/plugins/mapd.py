@@ -42,6 +42,7 @@ class Mapd:
         self._last = None            # the previous odometry sample (robotd's) and its corrected pose, for the next step
         self._corrected = {}         # raw odometry pose -> corrected pose, the newest ones: to_map is asked with a raw pose
         self.grid_res_m = loc.grid_res_m
+        self.source = loc.get("source", "mapd")      # the map service it draws on: the navigator binds its map socket because of this
         self.stops_to_map = loc.maps_only_at_stops
         self.rpc = None
         self.seen = None             # mapd's last account of itself (lost, loops, relocalizations, islands)

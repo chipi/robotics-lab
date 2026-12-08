@@ -48,6 +48,7 @@ class DeadReckoning:
         self.scale = 1.0
         self.by_speed = []
         self.seen = None             # a source with no account of itself says nothing
+        self.source = None           # no map service: the navigator binds no map socket for this source
         self.frame = (0.0, 0.0, 0.0)  # the site <- odometry change `place` set; none until then
         self.rpc = None
 

@@ -131,6 +131,7 @@ RANGE_KEEP = 32          # depth frames held for the local controller: about two
 WATCHDOG_S = 0.5         # how often the streams' watchdog looks (the limits are the profile's anomalies.state_stale_s, depth_stale_s)
 STREAMS = ("state", "depth")     # the streams a navigator watches by default; `streams` narrows them to the robot's sockets
 HEALTH_S = 10.0          # how often a run asks robotd's health (the operator's decision, 2026-11-23: Mission Control's rate)
+NO_MAP = "none: the robot's localisation names no map service"      # what a result says in place of a grid or a coverage count the navigator has no map to give
 
 
 
@@ -169,6 +170,7 @@ class Navigator:
     goal_clearance_m = None   # the goal's own lethal ring (go_to's clearance_m), None: the profile's
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
     map_source = None         # where the planner's grid comes from: None is the localisation plugin's own map (mapd's); anything with its `grid` call
+    mapd = None               # the map service's connection, when the localisation names one (__init__); none for a source that knows its pose and no map
 
     def __init__(self, sockets: dict, profile_source, log: Path | None = None, runlog: RunWriter | None = None, client: str | None = None,
                  depth_impairment: dict | None = None, local_controller: dict | None = None):
@@ -199,6 +201,8 @@ class Navigator:
         # `profile_path`: the profile version its runner hands it (phase 5 step 1), else the robot's own file
         try:
             self.configure(profile_source(), local_controller, streams(sockets))
+            if self.localisation.source and not sockets.get("map"):
+                raise ValueError(f"the localisation draws on a map service ({self.localisation.source}) and the navigator was given no `map` socket")
             if depth_impairment is not None:
                 self.range.set_impairment(self.profile, depth_impairment)
         except Exception:
@@ -213,7 +217,10 @@ class Navigator:
         self.sense = {}          # what go_to decides on this tick (room_m, turning), for the signals; empty outside go_to
         self._logging_failed = False
 
-        self.mapd = Rpc(Path(sockets["map"]))
+        # the map socket is the localisation's: bound only when the source names a map service (`Localisation.source`, the profile's
+        # `localisation.source` for the duck, which is also what its runner reads to hand the navigator one); a source that knows
+        # its pose and no map is bound to None and the navigator has no `mapd`
+        self.mapd = Rpc(Path(sockets["map"])) if self.localisation.source else None
         self.localisation.bind(self.mapd)
         self.state = StateStream(self.robot_sock, hz=20, on_state=self._on_state, client=client)
 

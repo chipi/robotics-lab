@@ -59,6 +59,7 @@ from navcore.decision import decision
 from navcore.explorer import Explorer
 from navcore.frames import compose, move_grid
 from navcore.guardrails import ROBOT_SIDE, Guard, RobotSide
+from navcore.navigator import NO_MAP
 from runfile import jsonrpc
 from runfile.jsonrpc import UnknownMethod
 from runfile.navcontract import CALIBRATION_METHODS, ENDS, GOAL_KINDS, HARNESS_ANOMALIES
@@ -442,9 +443,12 @@ class GoalRun:
         return "budget"
 
     def _coverage(self, ex: Explorer, ended_by: str) -> dict:
+        objects = len(self.nav.semantic.objects) if self.nav.semantic else 0
+        if self.nav.mapd is None:           # no map service to count cells on: said, not zero (a count of nothing known would read as no coverage)
+            return {"cells_explored": None, "objects_found": objects, "ended_by": ended_by, "map": NO_MAP}
         grid = self.nav.mapd.call("map.grid", {"res_m": 0.05})
         known = sum(1 for c in grid.get("cells", "") if c != "?")
-        return {"cells_explored": known, "objects_found": len(self.nav.semantic.objects) if self.nav.semantic else 0, "ended_by": ended_by}
+        return {"cells_explored": known, "objects_found": objects, "ended_by": ended_by}
 
     def _do_go_to_object(self) -> tuple:
         p = self.params

@@ -141,11 +141,12 @@ class Localisation(Protocol):
     belief: Localizer       # the shared localizer the plugin owns: the frames logic is the navigator's
     scale: float            # the odometry scale: map and pose are in true metres
     by_speed: list          # [(speed, scale)] sorted; empty when the scale is one number
+    source: str | None      # the map service the source draws on (the duck's `mapd`), None for one that has none: the navigator binds a map socket only for the former
     seen: dict | None       # the source's last account of itself (lost, loops, relocalizations, islands); None before it says anything
     place: Callable | None  # place(pose) -> the frame change; None for a source that cannot be placed on the map
 
     def bind(self, rpc) -> None:
-        """The channel the source answers on."""
+        """The channel the source answers on: the map socket's, None for a source with no `source`."""
 
     def pose(self) -> tuple | None:
         """The belief's pose (x, y, yaw) on the map, None before it has one."""
