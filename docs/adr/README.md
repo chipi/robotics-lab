@@ -29,7 +29,7 @@ Required sections:
   accepted. They are never renumbered or deleted; a later decision supersedes them.
 
 The decisions the RFCs made, architecture or not, are rows of
-[the decision inventory](INVENTORY.md) (243 rows, 2026-11-30), with why, how, whether it is built,
+[the decision inventory](INVENTORY.md) (325 rows, 2026-12-08), with why, how, whether it is built,
 and what changed it later. It was extracted by reviewers reading the RFCs and checked by existence
 checks; its own "Not covered" says what it can miss.
 

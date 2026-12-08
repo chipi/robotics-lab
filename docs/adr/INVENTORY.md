@@ -1,7 +1,9 @@
 # The decision inventory
 
-Every decision the RFCs made, one row each: 255 rows from 29 RFCs, extracted on 2026-11-30
-(RFC-0033's and RFC-0028's added on 2026-12-02).
+Every decision the RFCs made, one row each: 325 rows from 36 RFCs, extracted on 2026-11-30
+(RFC-0033's and RFC-0028's added on 2026-12-02, RFC-0034 to RFC-0039's on 2026-12-08). Built, by
+row: Yes 149, Partial 82, No 76, Unknown 10, n/a 8. (The header of 2026-12-02 said 255 rows from
+29 RFCs; the file had 265 rows from 30 sections, counted on 2026-12-08.)
 An RFC is a long read and carries several decisions; this is the list of them, with where each
 is recorded as an architecture decision, whether it is built, and whether a later RFC changed it.
 
@@ -23,10 +25,17 @@ change that does not cite the RFC can be missing. The RFC-0025 section 3.12 rows
 describe an uncommitted revision whose advisor second review is pending. Code checks were
 existence checks only.
 
+**Not re-extracted on 2026-12-08.** RFC-0034 to RFC-0039's rows were written then, by one agent
+reading each RFC and checking each row's Built by a file or symbol. The older RFCs' rows were not
+re-read: the RFC-0003 rows marked No, the RFC-0025 section (mostly No) and the RFC-0033 rows
+marked Partial predate the builds of RFC-0028, RFC-0033 gap 4 and RFC-0038 (the NXT's
+JSON-RPC link, `libs/navcore`, the LEGO connector), so some read lower than the code. The
+statuses of RFC-0001 to RFC-0009 and RFC-0030 were updated to the RFCs' own.
+
 ## RFC-0001
 
 [The RFC](../rfc/RFC-0001-nxt-web-ui.md) · [its rows in full](inventory/RFC-0001.md)
-status: Proposed
+status: Accepted in practice (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +48,7 @@ status: Proposed
 ## RFC-0002
 
 [The RFC](../rfc/RFC-0002-robot-brain.md) · [its rows in full](inventory/RFC-0002.md)
-status: Proposed
+status: Accepted in part, superseded in part (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -55,7 +64,7 @@ status: Proposed
 ## RFC-0003
 
 [The RFC](../rfc/RFC-0003-robot-interface.md) · [its rows in full](inventory/RFC-0003.md)
-status: Proposed
+status: Accepted in part, superseded in part (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -70,7 +79,7 @@ status: Proposed
 ## RFC-0004
 
 [The RFC](../rfc/RFC-0004-perception-and-planning.md) · [its rows in full](inventory/RFC-0004.md)
-status: Proposed
+status: Accepted in part, superseded in part (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -94,7 +103,7 @@ status: Proposed
 ## RFC-0006
 
 [The RFC](../rfc/RFC-0006-mission-control.md) · [its rows in full](inventory/RFC-0006.md)
-status: Proposed
+status: Historic, superseded by RFC-0014 (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -106,7 +115,7 @@ status: Proposed
 ## RFC-0007
 
 [The RFC](../rfc/RFC-0007-platform.md) · [its rows in full](inventory/RFC-0007.md)
-status: Proposed
+status: Accepted in practice (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -118,7 +127,7 @@ status: Proposed
 ## RFC-0008
 
 [The RFC](../rfc/RFC-0008-challenge-course.md) · [its rows in full](inventory/RFC-0008.md)
-status: Proposed
+status: Accepted in practice (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -132,7 +141,7 @@ status: Proposed
 ## RFC-0009
 
 [The RFC](../rfc/RFC-0009-miniview.md) · [its rows in full](inventory/RFC-0009.md)
-status: Proposed
+status: Historic (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -447,7 +456,7 @@ status: Accepted
 ## RFC-0030
 
 [The RFC](../rfc/RFC-0030-missions.md) · [its rows in full](inventory/RFC-0030.md)
-status: Proposed
+status: Accepted (set 2026-12-08)
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
@@ -527,3 +536,111 @@ status: Accepted
 | 10 | The NXT reaches Mission Control over JSON-RPC in the gate protocol; nxt-web's HTTP stays for its own page | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | - | Yes | - |
 | 11 | The gate's open (read) methods come from the robot's profile, not from the gate's code | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | - | Yes | - |
 | 12 | The two SE2 implementations stay; the three RPC clients become one in runfile after the host kind contract | - | - | Yes | RFC-0028 §4 step 6 amended |
+
+## RFC-0034
+
+[The RFC](../rfc/RFC-0034-onboarding-a-robot.md) · [its rows in full](inventory/RFC-0034.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The measured terms live in `error_budget.terms`, one record shape per term (value, stat, n, procedure, measured, why); the 14 derived margins stay | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Yes | - |
+| 2 | Terms are named after the statistic computed: `plan_loss_m`, `normal_error_m`, `cross_track_m` measured; `map_discretization_m` and `rotation_drift_m` not yet | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Partial | - |
+| 3 | The floor `min_passage_width_m` is derived (twice the reach plus the plan loss, 0.46 m) and becomes measured only when a sweep finds a failing gap | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Partial | - |
+| 4 | A profile file is read in one version only; a stored version-1 block is converted once, with no migration code | - | [ADR-0034](ADR-0034-one-version-of-each-file-format.md) | Yes | yes |
+| 5 | Two kinds of procedure: calibration motions (one scripted motion, one number) and characterization tests (a batch of runs, an analysis, one term) | - | - | Partial | - |
+| 6 | The commissioning ladder: body, odometry scale, rotation drift, sensor mount, map discretization, plan loss and localization error, cross-track error, traversability | - | - | Partial | - |
+| 7 | Two rounds: the ladder runs in the simulator into `variants.sim`, then on the physical robot into `variants.real` | - | [ADR-0027](ADR-0027-simulator-first.md) | Partial | - |
+| 8 | A term is re-measured when what it depends on changes; each term's `measured` names the commit it ran at | - | - | Partial | - |
+| 9 | The scene generator reads the floor from the profile and challenges 29 to 31 are drawn from it | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Yes | - |
+| 10 | A kept value goes to the committed `profile.json` for the simulator; the physical robot's store, and its reference for steps 3 to 8, stay open | - | - | Partial | - |
+
+## RFC-0035
+
+[The RFC](../rfc/RFC-0035-odometry-play.md) · [its rows in full](inventory/RFC-0035.md)
+status: Accepted in part
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The odometry's length error (10 to 15 percent long, from the joints' play) is corrected where it starts, in robotd, not downstream in the navigator | - | - | Yes | - |
+| 2 | A2 first (the play taken from the loaded side), A1 as the fallback; A2 was tried and cannot be built from what robotd has in the simulator | - | - | No | yes |
+| 3 | A1: robotd scales its odometry by the commanded speed, from a table, before mapd builds from it | - | - | Yes | - |
+| 4 | The fix is our patch to robotd, applied by `scripts/host-setup`; for Pollen only a draft, sent on the operator's explicit approval | - | - | Partial | - |
+| 5 | The navigator's after-the-fact odometry scale goes (`odometry.scale` 1.0, no `by_speed`) | - | - | Yes | - |
+| 6 | E: the grid each plan used is logged at a refusal, so every refusal can be replayed | - | - | Unknown | - |
+| 7 | The A/B of A1 on challenges 24 and 28 runs on the operator's word | - | - | Yes | - |
+| 8 | Challenge 24's narrow doors stay as the stretch set; challenge 29 draws a wider door from the same seed; A1 is measured on challenges 29 to 31 | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Yes | - |
+| 9 | `--nav-fix detour` stays off by default until measured on challenges 29 to 31 overnight, its rule fixed before the data | - | - | Partial | - |
+
+## RFC-0036
+
+[The RFC](../rfc/RFC-0036-multi-robot.md) · [its rows in full](inventory/RFC-0036.md)
+status: Proposed
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The EV3 runs ev3dev from a microSD card (the LEGO firmware stays untouched); not Pybricks, not LEGO's Bluetooth direct commands | - | - | Partial | - |
+| 2 | The EV3's gate is a stdlib-only Python 3.5 program speaking the NXT's JSON-RPC protocol; Mission Control gets an `ev3` adapter on the NXT adapter's shape | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | Yes | - |
+| 3 | The EV3's safety is the NXT's: a 0.6 s deadman and the stop under 15 cm on the brick | - | - | Yes | - |
+| 4 | The TurtleBot 3 follows RFC-0025 and ADR-0020: our navigator drives it first through a ROS 2 connector, Nav2 later | - | [ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) | No | - |
+| 5 | A host-side navigator gives the NXT and the EV3 goals; it comes last | - | - | No | yes |
+| 6 | A fleet map: every robot of a site on one map, with its pose, goal and path | - | - | Partial | - |
+| 7 | A shared site frame: a placed start or a known dock per robot | - | - | Partial | - |
+| 8 | `share` (a goal divided among robots) and an area or corridor reservation | - | - | No | - |
+| 9 | Operations: a thread per robot, STOP ALL within 3 s, `allow_real_runs` per robot | - | [ADR-0024](ADR-0024-who-can-stop-or-act.md) | Yes | - |
+| 10 | The NXT's Pi module carries a depth sensor and maps with mapd (the operator, 2026-11-24, as RFC-0025 question 16) | - | - | No | yes |
+
+## RFC-0037
+
+[The RFC](../rfc/RFC-0037-lego-in-mujoco.md) · [its rows in full](inventory/RFC-0037.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The LEGO robots get MuJoCo models in two levels: level 1 a working model, level 2 Pollen's level with each term from a measurement | - | [ADR-0027](ADR-0027-simulator-first.md) | Partial | - |
+| 2 | The MuJoCo model is generated from LDraw by `from_ldraw.py` (an MJCF output), so any LEGO model with a `kinematics.json` becomes a MuJoCo robot | - | - | Yes | - |
+| 3 | MuJoCo is an optional extra of nxt-web, pinned at the Makefile's `MUJOCO_VERSION`; the Pi never installs it | - | - | Yes | - |
+| 4 | A MuJoCo world with the 2D world's interface, so `SimRobot` runs either: `--engine mujoco`, the default stays `kinematic` | - | - | Yes | - |
+| 5 | A host kind `nxt-mujoco-sim` beside `nxt-kinematic-sim`, the engine named in the kind and recorded in the run | - | - | Yes | - |
+| 6 | The two engines are compared on the same scripted drives; a script writes the table; nothing decides which is right, only the brick can | - | - | Partial | - |
+| 7 | Level 2, one term at a time, each changing the model only with its measurement beside it | - | - | No | - |
+| 8 | The EV3 model is the two-wheel base of MOC-155950 with an ultrasonic in front and a gyro behind, not the Track3r | - | - | Yes | - |
+| 9 | Rejected: the LEGO robot inside Pollen's duck world, and two simulators side by side | - | - | n/a | - |
+
+## RFC-0038
+
+[The RFC](../rfc/RFC-0038-navigator-for-any-robot.md) · [its rows in full](inventory/RFC-0038.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | D1: split the navigator before profile v2, on today's `plugins` block | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Partial | - |
+| 2 | D2: the LEGO robots get no map from a sensor in this RFC; mapd for them moves to the Pi module | - | - | Partial | yes |
+| 3 | D3: a connector in front of each LEGO gate speaks the core's minimum, the navigator does not learn TCP | - | - | Partial | - |
+| 4 | D4: the core is a library, `libs/navcore` | - | - | Yes | - |
+| 5 | D5: the LEGO range plugin is the ultrasonic, `range1d@1`, first; a simulated 8x8 later | - | - | Yes | yes |
+| 6 | D6: the clock and epoch keys of RFC-0025 3.6 are in the LEGO states now | - | - | Yes | - |
+| 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | - | Partial | - |
+| 8 | D8: plugins are named for the capability and the robot-neutral ones live in `navcore.plugins`; a robot's folder keeps only what exists for it | - | - | No | - |
+| 9 | D9: the map is the core's, from a map source (a prior map, a site's map, a live map, the scene in a known-map mode); localisation only places the robot on it | - | - | No | - |
+| 10 | D10: a capability is present when a sensor feeds it and inert when none does; the navigator reads only the profile blocks a robot has | - | - | No | - |
+| 11 | D11: a library of locations, each holding its maps in the format they came in, converted to the core's grid by the map source | - | - | No | - |
+| 12 | D12: a location is RFC-0016's site, extended with its maps and a library view; no second store (the operator, 2026-12-08) | - | - | No | - |
+| 13 | D13: the navigator writes a LEGO goal run; nxt-web's recorder stays for driving by hand (the operator, 2026-12-08) | - | - | No | - |
+
+## RFC-0039
+
+[The RFC](../rfc/RFC-0039-lego-sensor-kits.md) · [its rows in full](inventory/RFC-0039.md)
+status: Proposed
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A robot is a body plus a mount kit, a small file per sensor set placing sensors on the body | - | - | No | - |
+| 2 | Each sensor has its MuJoCo form and its navigator plugin: the 8x8 with `tof8x8@1` and mapd, the cameras as a virtual 8x8 or a scan, the RPLIDAR C1 as a 2D scan with SLAM Toolbox | - | - | No | - |
+| 3 | One camera adapter, one settings file per camera; a simulated camera produces exactly the messages its real driver does | - | - | No | - |
+| 4 | The IMU is a BNO085 in UART-RVC mode on the Pi; the quaternion is computed from heading, pitch and roll | - | - | No | - |
+| 5 | The iPhone 15 Pro is truth for real runs (ARKit pose) and a scanner for the apartment as a MuJoCo scene | - | - | No | - |
+| 6 | A characterisation session records both cameras beside the lidar before any noise model is fitted | - | - | No | - |
+| 7 | A LEGO sensor deck carries the Pi, bank and sensors, modelled in MuJoCo before it is built | - | - | No | - |
+| 8 | The first map source on the LEGO and Pi robots is the RPLIDAR C1 with SLAM Toolbox, the 8x8 with mapd second (the operator, 2026-12-08) | - | - | No | - |
+| 9 | The RFC is built after RFC-0038 step 10 (the operator, 2026-12-08) | - | - | n/a | - |
