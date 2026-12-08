@@ -77,6 +77,13 @@ def gate_socket(host, name: str | None = None) -> Path:
     return r.gate if r is not None and r.gate is not None else simhost.require_socket(host, "gate")
 
 
+def declares_map(variant: str, name: str | None = None) -> bool:
+    """Whether the robot's localisation names a map source, so its navigator is given a `map` socket (RFC-0038 step 9b, 6d part iii): the
+    profile this process evaluates it by, in `variant`, has `localisation.source` (the duck's is mapd). A robot with no such key knows its
+    pose and no map (the LEGO robots', by dead reckoning): it is given none. Read from the profile alone; no robot's package is imported."""
+    return bool(load_profile(profile_file(name), variant).get("localisation.source"))
+
+
 def variant(host, name: str | None = None) -> str:
     """The profile variant this machine runs the robot in, for its navigator and its evaluator alike: the installation's
     `robots.<name>.variant`, else `sim` on a host with a truth and `real`, the base profile, on one with none."""

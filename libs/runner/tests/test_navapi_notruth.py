@@ -11,6 +11,7 @@ import tempfile
 import types
 from pathlib import Path
 
+import simhost
 from labrunner import navapi, robots
 from runfile import installation, registry
 from runfile.navcontract import CONTRACT
@@ -32,9 +33,14 @@ profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
            "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3},
-           "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
+           "localisation": {"source": "mapd"},       # a map source: the navigator is given the map socket (RFC-0038 6d iii, step 9b)
+           "plugins": {"locomotion": "wheels@1", "localisation": "mapd@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
 own.write_text(json.dumps(profile))
+bare = {k: v for k, v in profile.items() if k != "localisation"}       # a pose only (the NXT's): no localisation block
+bare["plugins"] = {"locomotion": "wheels@1"}
+bare_file = tmp / "bare.json"
+bare_file.write_text(json.dumps(bare))
 fake = types.SimpleNamespace(NAME="rover", PAYLOAD=["/bin/false"], NAVIGATOR_API=["rover-nav"], SIM=tmp, PROFILE=own)
 
 made = {"camera": [], "popen": [], "sampler": [], "guard": [], "copy": [], "connections": [], "api": []}
@@ -145,19 +151,19 @@ def with_variant(value):
     os.environ[installation.ENV] = str(f)
 
 
-def host(truth, camera=True):
+def host(truth, camera=True, without=()):
     socks = {"depth": tmp / "d.sock", "map": tmp / "m.sock", "camera": tmp / "c.sock", "gate": tmp / "g.sock"}
-    if not camera:
-        del socks["camera"]
+    for name in ("camera",) * (not camera) + tuple(without):
+        del socks[name]
     return types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=7000 if truth else None, microduck_rl=None,
                                  sockets=socks)
 
 
-def runner(truth, name, camera=True):
+def runner(truth, name, camera=True, on=None, **kw):
     for k in made:
         made[k].clear()
     try:
-        r = navapi.NavRunner(host(truth, camera), tmp / "data", tmp / name)
+        r = navapi.NavRunner(on or host(truth, camera), tmp / "data", tmp / name, **kw)
     except Exception as e:      # noqa: BLE001 - said by the check, not a crash of the script
         return None, f"{type(e).__name__}: {e}"
     return r, None
@@ -248,6 +254,56 @@ try:
     check("a goal with no truth guardrail has nothing not enforced", g is not None and getattr(g, "not_enforced", None) == [], g and getattr(g, "not_enforced", None))
     if r:
         r.close()
+
+    # --- the map socket: given when the robot's profile names a map source (localisation.source), required then, else not asked ---------
+    r, err = runner(True, "map-declared")
+    cmd = made["popen"][0].cmd if made["popen"] else []
+    check("a profile that names a localisation source: the navigator is given --map, and it is the host's map socket",
+          r is not None and "--map" in cmd and cmd[cmd.index("--map") + 1] == str(tmp / "m.sock"), err or cmd)
+    if r:
+        r.close()
+    r, err = runner(True, "map-declared-none", on=host(True, without=("map",)))
+    check("must fail: a profile that names a localisation source on a host with no map socket is refused naming the socket, as the duck's was",
+          r is None and "no 'map' socket" in (err or "") and made["popen"] == [], err)
+    robots.get().PROFILE = bare_file
+    robots._resolved.clear()
+    try:
+        r, err = runner(True, "map-bare", on=host(True, without=("map",)))
+        cmd = made["popen"][0].cmd if made["popen"] else []
+        check("a profile with no localisation source on a host with no map socket starts, and the navigator is given no --map",
+              r is not None and "--map" not in cmd and "--depth" in cmd and cmd[cmd.index("--depth") + 1] == str(tmp / "d.sock"), err or cmd)
+        if r:
+            r.close()
+        r, err = runner(True, "map-bare-has", on=host(True))
+        cmd = made["popen"][0].cmd if made["popen"] else []
+        check("a profile with no localisation source on a host that has a map socket is given none: the profile decides, not the host",
+              r is not None and "--map" not in cmd, err or cmd)
+        if r:
+            r.close()
+        r, err = runner(True, "map-bare-nodepth", on=host(True, without=("map", "depth")))
+        check("must fail: the depth socket stays required without a map: a host with none is refused naming it",
+              r is None and "no 'depth' socket" in (err or "") and made["popen"] == [], err)
+        # the NXT's host kind, with the connector's two sockets and no map socket (step 9b): a real NxtHost, the robot socket given as its gate's
+        nxt_host = simhost.parse({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
+                                  "nxt_web": {"url": "http://127.0.0.1:1", "project": str(tmp / "a" / "b")}, "scene": str(tmp / "scene.json"),
+                                  "start": [0, 0, 0], "connector": {"sprocket_diameter_m": 0.04, "track_width_m": 0.4}}, tmp / "nxt.json")
+        r, err = runner(True, "map-nxt", on=nxt_host, robot_socket=simhost.socket(nxt_host, "robot"))
+        cmd = made["popen"][0].cmd if made["popen"] else []
+        check("an NXT host with its connector's sockets: the navigator server starts with --robot and --depth from them and no --map, no camera",
+              r is not None and cmd[cmd.index("--robot") + 1] == str(nxt_host.state / "nxt-1.sock") and cmd[cmd.index("--depth") + 1] == str(nxt_host.state / "nxt-1-tof.sock")
+              and "--map" not in cmd and "--camera" not in cmd and made["camera"] == [], err or cmd)
+        if r:
+            r.close()
+        # the rule's inputs are what the real profiles have: the duck's names mapd, the NXT's and the EV3's name no localisation source
+        repo = Path(__file__).resolve().parents[3]
+        for robot, sim, real in (("duck", True, True), ("nxt-shooterbot", False, False), ("ev3-base", False, False)):
+            robots.get().PROFILE = repo / "robots" / robot / "profile.json"
+            robots._resolved.clear()
+            got = (robots.declares_map("sim"), robots.declares_map("real"))
+            check(f"the real {robot} profile: the navigator is given a map socket {'in sim and real' if sim else 'in neither'}", got == (sim, real), got)
+    finally:
+        robots.get().PROFILE = own
+        robots._resolved.clear()
 
     # --- the variant: the installation's, else sim with truth and the base (real) profile without -----------------------------------
     robots.read_profile, navapi.robots.read_profile = read_profile, read_profile
