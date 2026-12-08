@@ -45,6 +45,7 @@ MODULES = {
     "robotgate": "robotgate",
     "missions": "missions",
     "navcore": "navcore",
+    "legoconnect": "legoconnect",
     "worldmodel": "worldmodel",
     "simhost": "simhost",
     "observatory": "observatory",
@@ -69,6 +70,8 @@ ALLOWED = {
     "missions": set(),
     # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library
     "navcore": {"runfile"},
+    # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
+    "legoconnect": {"runfile", "robotgate"},
     "worldmodel": set(),
     "simhost": set(),
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},

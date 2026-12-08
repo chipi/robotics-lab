@@ -148,6 +148,11 @@ class Recorder:
             last = self.samples[-1]
         return last["sensors"], round(time.monotonic() - self._t0 - last["t"], 2)
 
+    def latest_tacho(self) -> dict | None:
+        """The newest sample's tacho counts by motor port (degrees); None before the first sample."""
+        with self._lock:
+            return dict(self.samples[-1]["tacho"]) if self.samples else None
+
     def _world(self):
         return getattr(self.controller, "world", None)
 

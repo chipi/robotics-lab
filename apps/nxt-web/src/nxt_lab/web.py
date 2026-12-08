@@ -253,6 +253,8 @@ class Controller:
         readings, age = self.recorder.latest_sensors()
         out["sensors"] = {port: {"kind": self.config.sensors.get(port), **reading} for port, reading in readings.items()}
         out["sensors_age_s"] = age
+        # the tracks' counts of that same sample, for a client that dead-reckons (the LEGO connector, RFC-0038 section 3.4)
+        out["tacho"] = self.recorder.latest_tacho()
         out["stops"] = dict(self.stops)
         out["deadman"] = {
             "mode": self.config.drive_mode,

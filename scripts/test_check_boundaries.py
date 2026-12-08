@@ -163,6 +163,17 @@ check("the duck's navigator may import the core and name it as a path source", g
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the navigator's core never reads the machine's installation file", len(got) == 1, got)
 
+# the LEGO connector (RFC-0038 section 3.4): it imports the run format and the gate's protocol; no robot, no runner, no host library,
+# not the navigator's core; and the gate's own program (nxt-web) never imports the connector in front of it
+got = run(lambda r: (project(r, "libs/legoconnect", "legoconnect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport labrunner\nimport simhost\nimport navcore\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+                     project(r, "apps/nxt-web", "nxt_lab", {}), project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}),
+                     project(r, "libs/navcore", "navcore", {})))
+check("the LEGO connector may import the run format and the gate and nothing else: not a robot, the runner, the host library nor the core",
+      len(got) == 5 and all("libs/legoconnect/src/legoconnect/a.py" in g for g in got), got)
+got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"gate.py": "import legoconnect\n"}), project(r, "libs/legoconnect", "legoconnect", {})))
+check("the NXT's gate program never imports the connector in front of it", len(got) == 1, got)
+
 # a host kind's field is read only inside simhost (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",
                                                              "go.py": "def g(host):\n    return getattr(host, 'truth_port', None)\n",

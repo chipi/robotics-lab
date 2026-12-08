@@ -277,6 +277,9 @@ try:
           status["stops"] == {"deadman_stop": False, "obstacle_stop": True} and status["sensors"]["4"]["kind"] == "ultrasonic"
           and status["sensors"]["4"]["value"] <= 15 and status["sensors"]["3"]["kind"] == "color" and status["sensors"]["3"]["value"] is None
           and 0 <= status["sensors_age_s"] < 2, (status["stops"], status["sensors"], status["sensors_age_s"]))
+    # RFC-0038 section 3.4: the tracks' counts of the same sample, for the LEGO connector's dead reckoning (the world drove the tracks: they counted)
+    check("status: the tacho counts by motor port, moving with the tracks", set(status["tacho"]) == {"A", "B", "C"}
+          and status["tacho"]["B"] > 100 and status["tacho"]["C"] > 100, status["tacho"])
     http(base, "/api/stop", {"session": session})
     time.sleep(0.5)     # a sample in flight when STOP came may still note the old answer; the next one reads the brick's cleared flag
     check("STOP clears what was held", http(base, "/api/status")[1]["stops"] == {"deadman_stop": False, "obstacle_stop": False})
