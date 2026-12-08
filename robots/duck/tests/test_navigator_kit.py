@@ -160,5 +160,18 @@ nav = Navigator.__new__(Navigator)
 nav.configure(REAL)
 check("... and the duck's is the profile's sensors.tof8x8.mount", nav.tof_cal == {"pitch_offset_deg": 3.0, "range_kind": "axial"}, nav.tof_cal)
 
+# ---- the map's source ---------------------------------------------------------------------------------------------------------------------
+args = []
+loc = types.SimpleNamespace(grid=lambda *a: (args.append(("localisation", a)), {"from": "localisation"})[1])
+src = types.SimpleNamespace(grid=lambda *a: (args.append(("source", a)), {"from": "source"})[1])
+base = dict(sync_memory=lambda: None, localisation=loc, frames_on=True, fix_fault=(1.0, 0.1, 0.2), fault_grid=True, _t0=5.0)
+check("with no map source the planner's grid is the localisation plugin's, asked with the frames flag, the fix fault, the grid fault and t0",
+      Navigator.mapd_grid(types.SimpleNamespace(map_source=None, **base)) == {"from": "localisation"}
+      and args == [("localisation", (True, (1.0, 0.1, 0.2), True, 5.0))], args)
+args.clear()
+check("with one it is that source's, asked the same, and the localisation is not asked",
+      Navigator.mapd_grid(types.SimpleNamespace(map_source=src, **base)) == {"from": "source"} and args == [("source", (True, (1.0, 0.1, 0.2), True, 5.0))], args)
+check("the navigator class has no map source of its own (the default is the localisation plugin's)", Navigator.map_source is None)
+
 print("FAIL" if failures else "PASS", len(failures))
 sys.exit(1 if failures else 0)

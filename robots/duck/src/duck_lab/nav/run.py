@@ -195,6 +195,7 @@ class CoreNavigator:
     nav_fixes = frozenset()   # the fixes under test (NAV_FIXES), none by default
     goal_clearance_m = None   # the goal's own lethal ring (go_to's clearance_m), None: the profile's
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
+    map_source = None         # where the planner's grid comes from: None is the localisation plugin's own map (mapd's); anything with its `grid` call
 
     def __init__(self, sockets: dict, profile_source, log: Path | None = None, runlog: RunLog | None = None, client: str | None = None,
                  depth_impairment: dict | None = None, local_controller: dict | None = None):
@@ -887,9 +888,10 @@ class CoreNavigator:
     def mapd_grid(self) -> dict:
         """The localisation source's grid as the navigator uses it: scaled like the odometry, and in the belief's frame (the
         pose, the memory and the grid are then one frame, whatever the belief took from the source: after a held jump or a
-        landmarks' nudge the walls sat displaced against the duck)."""
+        landmarks' nudge the walls sat displaced against the duck). The map is asked of `map_source`, which is the localisation plugin
+        itself unless a run gives another (RFC-0038 revision 3, step 6e: a prior map for a robot whose localisation maps nothing)."""
         self.sync_memory()
-        return self.localisation.grid(self.frames_on, self.fix_fault, self.fault_grid, self._t0)
+        return (self.map_source or self.localisation).grid(self.frames_on, self.fix_fault, self.fault_grid, self._t0)
 
     def grid(self) -> CostGrid:
         g = self._map_raw = self.mapd_grid()
