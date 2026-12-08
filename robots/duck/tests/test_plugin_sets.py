@@ -26,13 +26,22 @@ This is the executable list of the seam step 4 turns into Protocols. The first p
   local_controller lateral                                       nav/run.py:441 (a getattr with a default: only `learned` has it)
   looking         capable                                        nav/run.py:906 (declared)
 
+RFC-0038 step 4: the leaks above are declared Protocol members (interfaces.py), the duck's VALUES of each are pinned below as the
+navigator reads them (through `Navigator.configure` and the plugins), and the staleness watchdog beats only for the streams the robot
+has (`run.streams`).
+
 Parametrised over plugin sets: add a robot's set to PLUGIN_SETS and it is held to the same list.
 """
 
 import math
 import sys
+import threading
+import time
+import types
 
 from duck_lab import plugins
+from duck_lab.nav import run as nav_run
+from duck_lab.nav.run import Navigator
 from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
 from duck_lab.profile import load
 
@@ -64,6 +73,22 @@ PLUGIN_SETS = {
                        "local_controller": "rules@1"},
              "profiles": {"sim": lambda: load("sim"), "real": lambda: load("real")}},
 }
+
+# What each Protocol declares beyond its methods, which the navigator reads (RFC-0038 step 4); every one must be a Protocol member.
+LEAKS = {
+    "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
+    "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
+                                     "obstacle_points", "low_points", "unseen_ahead")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place")),
+    "local_controller": (LocalController, ("lateral",)),
+}
+
+# The duck's values as the navigator reads them today (both profiles carry the same ones); a plugin change that moves one fails here.
+DUCK_PINNED = {
+    "pivot_drop_m": 0.3, "pivot_edge_m": 0.26, "pivot_obstacle_m": 0.16999999999999998, "tight_pivot_m": 0.15, "arc_clear_mm": 300,
+    "reflex_ahead_m": 0.3, "reflex_half_w_m": 0.123, "emergency_mm": 150, "scale": 1.0,
+}
+DUCK_PIVOT_VX = {"sim": -0.06, "real": 0.0}
 
 STATE = {"t_ns": 1, "odom": {"position": [0.0, 0.0, 0.116], "yaw": 0.0}, "imu": {"quat": [1.0, 0.0, 0.0, 0.0], "gyro": [0.0, 0.0, 0.0]},
          "frames": {"tof": {"pos": [0.08, 0.0, 0.11], "quat": [math.cos(0.1), 0.0, math.sin(0.1), 0.0]}}}
@@ -147,6 +172,37 @@ for label, spec in PLUGIN_SETS.items():
         bad = not_callable(loc, "bind", "pose", "fix", "grid", "needs_stationary", "settle", "on_odom", "commanded", "to_map", "frame_delta", "nudge")
         check(f"{tag} localisation: the Protocol's calls are there", not bad, bad)
 
+        # ---- RFC-0038 step 4: every leak is a Protocol member, and the duck's values are pinned -------------------------------------
+        plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc, "local_controller": ctl}
+        for iface, (proto, names) in LEAKS.items():
+            absent = [n for n in names if n not in proto.__protocol_attrs__]
+            check(f"{tag} {iface}: the navigator's reads are declared members of {proto.__name__}", not absent, absent)
+            check(f"{tag} {iface}: each is on the duck's plugin", not missing(plug[iface], *names), missing(plug[iface], *names))
+        pinned = {k: getattr(lw, k) for k in ("pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m")}
+        pinned.update(arc_clear_mm=lw.arc.clear_mm, reflex_ahead_m=rs.reflex_ahead_m, reflex_half_w_m=rs.reflex_half_w_m,
+                      emergency_mm=rs.emergency_mm, scale=loc.scale)
+        check(f"{tag} pinned: the plugins' numbers", pinned == DUCK_PINNED, pinned)
+        check(f"{tag} pinned: pivot_vx, tight_spots, by_speed, seen", lw.pivot_vx == DUCK_PIVOT_VX[variant] and lw.tight_spots == []
+              and loc.by_speed == [] and loc.seen is None, (lw.pivot_vx, lw.tight_spots, loc.by_speed, loc.seen))
+        check(f"{tag} pinned: the impairment record is the disabled one", rs.impairment.record() == {"enabled": False, "seed": 0}, rs.impairment.record())
+        check(f"{tag} pinned: the local controller is rules@1 and has no lateral, or an off one", getattr(ctl, "lateral", False) is False and ctl.ident == "rules@1")
+        fvp = rs.derive(FRAME, STATE, 5.0, (0.0, 0.0, 0.0))
+        shape = (fvp.ok, round(fvp.block, 6), len(fvp.rel), len(fvp.points), len(fvp.drops), fvp.dt_ms, fvp.pose, fvp.frame is FRAME, fvp.state is STATE)
+        want_block = {"sim": 0.471887, "real": 0.509473}[variant]
+        check(f"{tag} pinned: the derived view of the test frame", shape == (True, want_block, 64, 64, 16, 5.0, (0.0, 0.0, 0.0), True, True), shape)
+        answers = (len(rs.obstacle_points(FRAME, STATE, within_m=0.8)), len(rs.low_points(FRAME, STATE, within_m=0.8)),
+                   rs.below_counts(-0.5, 0.5), rs.below_counts(0.05, 0.5), rs.below_counts(-0.06, 0.0), rs.below_counts(-0.06, 1.0),
+                   rs.unseen_ahead([(0.5, 0.0), (1.0, 0.0)], (0.0, 0.0, 0.0), lambda p: False, skip=()))
+        check(f"{tag} pinned: obstacle_points 32, low_points 8, below_counts and unseen_ahead answers",
+              answers == (32, 8, True, False, True, False, (0.2, 0.0)), answers)
+        nav = Navigator.__new__(Navigator)
+        nav.configure(profile)
+        read = {k: getattr(nav, k) for k in ("pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc_clear_mm",
+                                             "reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "scale")}
+        check(f"{tag} pinned: Navigator.configure reads the same numbers off the plugins", read == DUCK_PINNED, read)
+        check(f"{tag} pinned: the duck's watchdog beats are state and depth, 3 s each",
+              {k: b.limit_s for k, b in nav._beat.items()} == {"state": 3.0, "depth": 3.0}, nav._beat)
+
         # ---- looking: a stub robot that refuses the look gets a failed look, not a raise ---------------------------------------------
         check(f"{tag} looking: capable is a bool (run.py:906)", isinstance(lk.capable, bool))
         if lk.capable:
@@ -161,6 +217,50 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} controller: lateral is read with a default (run.py:441): absent or a bool", isinstance(getattr(ctl, "lateral", False), bool))
         req = object()
         check(f"{tag} controller: rules@1 hands the follower's command back unchanged", ctl.ident != "rules@1" or ctl.command(req, [], None, None) is req)
+
+# ---- the staleness watchdog beats per stream the robot has (RFC-0038 section 8; run.py `streams`) ----------------------------------
+# The streams are the sockets the navigator is given: nothing in the profile or the registration declares them (the profile holds a
+# limit per stream, `anomalies.state_stale_s` / `depth_stale_s`, not which streams a robot has).
+check("streams: sockets with a depth socket give state and depth", nav_run.streams({"robot": "r", "depth": "d", "map": "m"}) == ("state", "depth"))
+check("streams: sockets with no depth socket give state only", nav_run.streams({"robot": "r", "map": "m"}) == ("state",))
+
+
+def watched(profile, **kw):
+    """Run the real `_watchdog` loop over a navigator configured with `kw`, every stream already past its limit; which streams it says."""
+    nav = Navigator.__new__(Navigator)
+    nav.configure(profile, **kw)
+    said, stopped = [], []
+    nav.anomaly = lambda kind, why, **extra: said.append(extra["values"]["stream"])
+    nav.health_stop = lambda kind, why: stopped.append(kind)
+    nav.state, nav.range = types.SimpleNamespace(_thread=None), types.SimpleNamespace(_thread=None)
+    nav._closing = threading.Event()
+    for beat in nav._beat.values():
+        beat.limit_s, beat.last = 0.0, time.monotonic() - 10.0
+    real_period, nav_run.WATCHDOG_S = nav_run.WATCHDOG_S, 0.01
+    thread = threading.Thread(target=nav._watchdog, daemon=True)
+    try:
+        thread.start()
+        time.sleep(0.2)
+        alive = thread.is_alive()
+    finally:
+        nav._closing.set()
+        thread.join(2.0)
+        nav_run.WATCHDOG_S = real_period
+    return nav, said, stopped, alive
+
+
+for variant in ("sim", "real"):
+    nav, said, stopped, alive = watched(load(variant))
+    check(f"watchdog {variant}: the duck has both streams: both are beaten, both are said when silent",
+          set(nav._beat) == {"state", "depth"} and said == ["state", "depth"] and stopped == ["stale_stream", "stale_stream"] and alive,
+          (list(nav._beat), said))
+try:
+    nav, said, stopped, alive = watched(load("sim"), streams=("state",))
+    check("watchdog stub robot with no depth socket: only the state stream has a beat", set(nav._beat) == {"state"}, list(nav._beat))
+    check("watchdog stub robot with no depth socket: only the state stream is said when silent, and the thread keeps running",
+          said == ["state"] and stopped == ["stale_stream"] and alive, (said, stopped, alive))
+except Exception as exc:
+    check("watchdog stub robot with no depth socket: only the state stream has a beat", False, repr(exc))
 
 print("PLUGIN SETS", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

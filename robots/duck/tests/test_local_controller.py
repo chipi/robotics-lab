@@ -135,7 +135,7 @@ def sent(nav):
 
 class Push:
     """A controller that pushes forward whatever it is told, and notes what it was handed."""
-    name, version, ident = "push", 1, "push@1"
+    name, version, ident, lateral = "push", 1, "push@1", False
 
     def __init__(self, vx=0.3, vyaw=0.0):
         self.out, self.seen = Twist(vx, vyaw), []
@@ -501,6 +501,9 @@ check("--lateral goes into the setting as {\"lateral\": True}, and a setting wit
 check("a setting's lateral reaches Learned through plugins.local_controller, off when absent",
       plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10, "lateral": True}).lateral is True
       and plugins.local_controller(SIM, {"name": "learned", "model": str(bare), "model_rate": 10}).lateral is False)
+check("learned and rules are LocalControllers, `lateral` declared (RFC-0038 step 4)",
+      isinstance(Learned(SIM, bare, model_rate=10), interfaces.LocalController) and "lateral" in interfaces.LocalController.__protocol_attrs__
+      and Rules().lateral is False)
 fl = controller_args.setting(ap.parse_args(["--local-controller", "learned", "--model", str(RANDOM), "--floor"]), ap)
 check("--floor goes into the setting as {\"floor\": True}, none has no such key, and it reaches Learned through plugins.local_controller",
       fl == {"name": "learned", "model": str(RANDOM), "floor": True} and "floor" not in on

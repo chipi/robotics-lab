@@ -222,6 +222,7 @@ SURVEY_TIMEOUT_S = 8.0
 STATE_KEEP = 40          # robot states held to pair depth frames with: two seconds at 20 Hz (autod holds the last second)
 RANGE_KEEP = 32          # depth frames held for the local controller: about two seconds at 15 Hz (RFC-0025 section 3.7)
 WATCHDOG_S = 0.5         # how often the streams' watchdog looks (the limits are the profile's anomalies.state_stale_s, depth_stale_s)
+STREAMS = ("state", "depth")     # the streams a navigator watches by default; `streams` narrows them to the robot's sockets
 HEALTH_S = 10.0          # how often a run asks robotd's health (the operator's decision, 2026-11-23: Mission Control's rate)
 
 
@@ -231,6 +232,12 @@ def host_links(host, robot: str = "robot") -> dict:
     """Navigator(**host_links(host), ...): a host's sockets (RFC-0021: `simhost.load()`), the robot's own or, with
     robot="gate", its gate's. Never the truth: that is the runner's (simhost.truth, RFC-0021 step 6)."""
     return {"sockets": {"robot": host.sockets[robot], "depth": host.sockets["depth"], "map": host.sockets["map"]}}
+
+
+def streams(sockets: dict) -> tuple:
+    """The streams the watchdog beats for: the robot's state always, and depth when it is given a depth socket (nothing in the profile
+    or the registration declares a robot's streams; its sockets are the navigator's own record of them)."""
+    return tuple(s for s in STREAMS if s != "depth" or sockets.get("depth"))
 
 
 def load_scale(variant: str | None) -> float:
@@ -306,7 +313,7 @@ class Navigator:
         # first stop, so scaling about it keeps the duck where it is.
         # `profile_path`: the profile version its runner hands it (phase 5 step 1), else the robot's own file
         try:
-            self.configure(profile if profile is not None else load_profile(calibration, profile_path), local_controller)
+            self.configure(profile if profile is not None else load_profile(calibration, profile_path), local_controller, streams(sockets))
             if depth_impairment is not None:
                 self.range.set_impairment(self.profile, depth_impairment)
         except Exception:
@@ -382,7 +389,7 @@ class Navigator:
             self.record(event="body_watch", **self._body.checked())     # the body's limits in force, and what is not checked
         self._start_health()           # after the calibration event: a run's first event says what it ran on
 
-    def configure(self, profile, local_controller: dict | None = None) -> None:
+    def configure(self, profile, local_controller: dict | None = None, streams: tuple = STREAMS) -> None:
         """The robot's numbers, from its profile (RFC-0020): everything the navigator decides with that is the robot's and not its
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
         self.profile = profile
@@ -421,7 +428,7 @@ class Navigator:
             self._head = anom.HeadWatch(an["head_walk_pose"], an["head_off_walk_rad"], an["head_off_walk_s"])
             self._returns = anom.Returns(an["room_disagrees_window_s"])
             now = time.monotonic()
-            self._beat = {"state": anom.Staleness(an["state_stale_s"], now), "depth": anom.Staleness(an["depth_stale_s"], now)}
+            self._beat = {s: anom.Staleness(an[f"{s}_stale_s"], now) for s in streams}
         limits = profile.get("joints.limits")
         self._body = body.BodyWatch(limits, JOINTS) if limits else None
         stops = profile.get("health")
@@ -437,7 +444,7 @@ class Navigator:
         self.sync_memory()
         vx =tw.vx if self.speed_cap is None else max(-self.speed_cap, min(self.speed_cap, tw.vx))
         self._walking = tw.vx > 0.05
-        lateral = bool(getattr(self.controller, "lateral", False))
+        lateral = bool(self.controller.lateral)
         vy = tw.vy if lateral else 0.0       # sideways reaches the walker only from a local controller with `lateral` on
         self.localisation.commanded(vx, tw.vyaw, vy)
         try:
@@ -678,6 +685,8 @@ class Navigator:
         while not self._closing.wait(WATCHDOG_S):
             now = time.monotonic()
             for name, stream in (("state", self.state), ("depth", self.range)):
+                if name not in self._beat:
+                    continue
                 age = self._beat[name].check(now)
                 if age is None:
                     continue

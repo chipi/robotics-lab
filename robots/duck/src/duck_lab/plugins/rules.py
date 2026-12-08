@@ -6,6 +6,7 @@ class Rules:
     name = "rules"
     version = 1
     ident = "rules@1"
+    lateral = False
 
     def __init__(self, profile=None):
         self.bind(profile)

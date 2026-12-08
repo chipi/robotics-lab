@@ -11,6 +11,7 @@ import time
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
+from duck_lab.plugins.rules import Rules
 from duck_lab.profile import load
 
 failures = []
@@ -56,6 +57,7 @@ def navigator(pose):
     nav.localisation = nav.loc
     nav.locomotion = DuckWalk(load("sim"))
     nav.locomotion.bind(nav.robot)
+    nav.controller = Rules()
     nav._log, nav._t0, nav._depth = io.StringIO(), time.monotonic(), None
     return nav
 

@@ -11,6 +11,41 @@ robot that cannot look (`capable = False`) to what the navigator then does.
 
 from typing import Callable, Protocol, runtime_checkable
 
+from navcore.frames import Localizer
+
+# The members that are data, not calls, are what the navigator reads around the calls (RFC-0038 section 3.2, step 4): a plugin that
+# lacks one is not that interface. The two the navigator reads with a default (`Localisation.place`, `LocalController.lateral`) are
+# declared with that default's value, which a plugin states: `place = None`, `lateral = False`.
+
+
+class ArcLimits(Protocol):
+    """The arc a turn while walking sweeps."""
+
+    clear_mm: float            # the nearest the range sensor may read ahead for the arc to be taken
+
+
+class Impairment(Protocol):
+    """What a range sensor was made to get wrong (the simulator's depth impairments), as a run records it."""
+
+    def record(self) -> dict: ...
+
+
+class DerivedView(Protocol):
+    """One frame as the navigator reads it, derived once (`RangeSensing.derive`)."""
+
+    frame: dict
+    state: dict | None
+    dt_ms: float | None
+    pose: tuple | None         # the pose of the paired state
+    ok: bool                   # the frame and state could be read
+    rel: list | None           # the returns in the robot's frame
+    drops: list | None         # where the floor is not there
+    points: list | None        # the returns in the map frame
+    block: float | None        # how far ahead an obstacle sits in the corridor
+
+    def payload(self) -> dict:
+        """The depth_frame record: the raw frame, its times, the paired state's replay fields, the pose and what was derived."""
+
 
 @runtime_checkable
 class Locomotion(Protocol):
@@ -19,6 +54,12 @@ class Locomotion(Protocol):
     name: str
     version: int
     pivot_vx: float            # the forward speed a turn on the spot is sent with, against the robot's own creep
+    pivot_drop_m: float        # a turn on the spot needs this much room from a remembered drop,
+    pivot_edge_m: float        # ... from a measured edge,
+    pivot_obstacle_m: float    # ... and from an obstacle
+    tight_pivot_m: float       # the least room a tight pivot is still allowed in
+    arc: ArcLimits
+    tight_spots: list          # [(x, y), last tick] of each tight pivot, one per spot (tight_pivot_ok)
 
     def bind(self, robot) -> None:
         """The channel commands go over (a robot RPC with `call(method, params)`)."""
@@ -50,13 +91,32 @@ class RangeSensing(Protocol):
     name: str
     version: int
     on_frame: Callable | None      # called with each frame as it arrives (the navigator derives and logs it)
+    reflex_ahead_m: float          # the reflex: an obstacle return inside the corridor, within this ahead, stops the robot
+    reflex_half_w_m: float         # ... the corridor's half width
+    emergency_mm: float            # ... and any return at all within this stops it
+    impairment: Impairment         # what the sensor was made to get wrong; a run records it
 
     def open(self, path) -> None:
         """Start reading the sensor's stream."""
 
-    def derive(self, frame: dict, state: dict | None, dt_ms: float | None, pose: tuple | None):
+    def derive(self, frame: dict, state: dict | None, dt_ms: float | None, pose: tuple | None) -> DerivedView:
         """A frame, the robot state it was paired with and the pose of that state, as what the navigator makes of it: points in
         the map frame, drop points, how far ahead an obstacle sits in the corridor (a perception, derived once)."""
+
+    def set_impairment(self, profile, override: dict | None = None) -> None:
+        """This run's impairment of the sensor, over the profile's (the simulator only)."""
+
+    def below_counts(self, height_m: float, range_m: float) -> bool:
+        """A below-floor return (height above the floor, negative) deep enough for its range to count toward a suspicion."""
+
+    def obstacle_points(self, frame: dict, state: dict, within_m: float = 0.8) -> list:
+        """The frame's obstacle returns within `within_m`, as (x, y) in the map frame of the state's pose."""
+
+    def low_points(self, frame: dict, state: dict, within_m: float = 0.8) -> list:
+        """The returns of the low band: things a few cm tall that the floor margin reads as floor."""
+
+    def unseen_ahead(self, path_ahead: list, pose: tuple, seen: Callable, skip=()) -> tuple | None:
+        """The first spot along the path the sensor has not seen the floor of (a spot in `skip` aside), None when all is seen."""
 
     def nearest_mm(self) -> float | None:
         """The nearest valid return straight ahead, None when there is none."""
@@ -71,6 +131,11 @@ class Localisation(Protocol):
 
     name: str
     version: int
+    belief: Localizer       # the shared localizer the plugin owns: the frames logic is the navigator's
+    scale: float            # the odometry scale: map and pose are in true metres
+    by_speed: list          # [(speed, scale)] sorted; empty when the scale is one number
+    seen: dict | None       # the source's last account of itself (lost, loops, relocalizations, islands); None before it says anything
+    place: Callable | None  # place(pose) -> the frame change; None for a source that cannot be placed on the map
 
     def bind(self, rpc) -> None:
         """The channel the source answers on."""
@@ -139,6 +204,7 @@ class LocalController(Protocol):
     name: str
     version: int
     ident: str          # `rules@1` or `learned@<8 of the model's sha256>`: the build identity's ctrl part
+    lateral: bool       # its sideways part reaches the walker; False for a controller that sends none
 
     def bind(self, profile) -> None:
         """The robot's numbers, from its profile."""

@@ -422,7 +422,7 @@ check("the payload takes no start pose: it ignores the field, runs the goal and 
 class NoPlace(FakeNav):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.localisation = types.SimpleNamespace(seen=None, pose=lambda: (0.0, 0.0, 0.0), name="other")
+        self.localisation = types.SimpleNamespace(seen=None, pose=lambda: (0.0, 0.0, 0.0), name="other", place=None)
 
 
 unplaceable = api()

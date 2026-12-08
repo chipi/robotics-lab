@@ -219,7 +219,7 @@ class GoalRun:
         sp = self.spec.get("start_pose")
         if sp is None:
             return None
-        place = getattr(self.nav.localisation, "place", None)
+        place = self.nav.localisation.place
         if place is None:
             raise RuntimeError(f"the {self.nav.localisation.name} localisation of this robot cannot be placed on the map")
         pose = (float(sp["x"]), float(sp["y"]), float(sp["yaw"]))
