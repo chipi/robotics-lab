@@ -32,6 +32,9 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 - The 2026-11-26 reviews: [technical review](TECH-REVIEW-2026-11-26.md), and the advisor's reviews of
   [RFC-0024](RFC-0024-REVIEW-2026-11-26.md), [RFC-0030](RFC-0030-REVIEW-2026-11-26.md) and
   [RFC-0031](RFC-0031-REVIEW-2026-11-26.md).
+- [The advisor's review of RFC-0038 revision 3, RFC-0040 and step 6b](ADVISOR-REVIEW-2026-12-08.md)
+  (2026-12-08) — two blockers, seven majors, the operator's eight answers; applied in RFC-0038
+  section 10.
 - [Phase 5: the plan after step 1](PHASE5-NEXT-PLAN.md) — the items, the wrap-up order, what
   each built.
 - [Known issues](KNOWN-ISSUES.md), [parked for the operator](PARKED-FOR-OPERATOR.md).
