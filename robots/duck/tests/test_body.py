@@ -69,6 +69,7 @@ import threading  # noqa: E402
 import types  # noqa: E402
 
 from duck_lab.nav import run as navrun  # noqa: E402
+HOME = __import__("sys").modules[navrun.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 
 answers = [health, health, {**health, "healthy": False, "degraded": True, "reason": "bus: servo 3 missing"}, OSError("gone"),
            OSError("gone"), {**health, "healthy": False, "degraded": True, "reason": "bus: servo 3 missing"}]
@@ -96,11 +97,11 @@ fake = types.SimpleNamespace(robot_sock="/nowhere", client="lab-go", _sid=1, _t0
                              runlog=types.SimpleNamespace(signals=lambda sid, t, v: sigs.append(v)),
                              record=lambda **row: rows.append(row))
 fake._closing.wait = lambda s: len(asked) >= len(answers)      # one ask per tick, closed after the last answer
-real_rpc, navrun.Rpc = navrun.Rpc, FakeRpc
+real_rpc, HOME.Rpc = HOME.Rpc, FakeRpc
 try:
     navrun.Navigator._health(fake)
 finally:
-    navrun.Rpc = real_rpc
+    HOME.Rpc = real_rpc
 events = [(r["healthy"], r["degraded"], r["reason"]) for r in rows]
 check("health is asked on its own connection, named after the run's client", opened[0] == "lab-go-health" and set(asked) == {"robot.health"},
       opened)
@@ -225,11 +226,11 @@ rows.clear()
 raised.clear()
 fake._body, fake.anomaly = body.BodyWatch(LIM, JOINTS), lambda kind, summary, **f: raised.append(kind)
 fake._closing.wait = lambda s: len(asked) >= len(answers)
-real_rpc, navrun.Rpc = navrun.Rpc, FakeRpc
+real_rpc, HOME.Rpc = HOME.Rpc, FakeRpc
 try:
     navrun.Navigator._health(fake)
 finally:
-    navrun.Rpc = real_rpc
+    HOME.Rpc = real_rpc
 check("must fail: the health thread raises robot_unhealthy beside its robot_health event", raised == ["robot_unhealthy"]
       and [r.get("healthy") for r in rows] == [False], (raised, rows))
 handed = []
@@ -238,11 +239,11 @@ asked.clear()
 rows.clear()
 fake._stop_on_health = handed.append
 fake._closing.wait = lambda s: len(asked) >= len(answers)
-real_rpc, navrun.Rpc = navrun.Rpc, FakeRpc
+real_rpc, HOME.Rpc = HOME.Rpc, FakeRpc
 try:
     navrun.Navigator._health(fake)
 finally:
-    navrun.Rpc = real_rpc
+    HOME.Rpc = real_rpc
 check("must fail: the health thread hands each answer to the stop check, after the anomalies", handed == [sick], handed)
 
 # the navigator API serves them live (contract 1.1): the navigator's own record hands each anomaly row, once written, to on_anomaly

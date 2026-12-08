@@ -26,6 +26,7 @@ import numpy as np
 
 from duck_lab import payload, plugins
 from duck_lab.nav import run as nav_run
+HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav import server
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator
@@ -555,11 +556,11 @@ check("a learned run's ticks carry requested, local and applied", tick and all({
 
 # ---- selection and the refusal on a real robot ----------------------------------------------------------------------------------------
 STUB = {"robot": "/nonexistent/robot.sock", "depth": "/nonexistent/tof.sock", "map": "/nonexistent/map.sock"}
-real = {k: getattr(nav_run, k) for k in ("Rpc", "StateStream")}
+real = {k: getattr(HOME, k) for k in ("Rpc", "StateStream")}
 real_open = Tof8x8.open
 Tof8x8.open = lambda self, path: None
 for k in real:
-    setattr(nav_run, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None, "latest": None})())
+    setattr(HOME, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None, "latest": None})())
 SETTING = {"name": "learned", "model": str(RANDOM), "model_rate": 50}
 try:
     nav = Navigator(STUB, log=tmp / "ticks.jsonl", calibration="sim", local_controller=SETTING)
@@ -613,7 +614,7 @@ try:
     check("... and in the simulator keeps it for every goal's navigator", srv.local_controller == SETTING, srv.local_controller)
 finally:
     for k, v in real.items():
-        setattr(nav_run, k, v)
+        setattr(HOME, k, v)
     Tof8x8.open = real_open
 
 # ---- R5b defect 1: the policy's depth is training's, not the navigator's (the diagnosis, docs/wip/HANDOVER-TRAINING-2026-11-26.md) ----------------

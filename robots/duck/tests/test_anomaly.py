@@ -629,7 +629,7 @@ import inspect  # noqa: E402
 check("the explorer's run loop hands each leg's outcome to the burst watch (a source check: the loop itself needs the simulator)",
       "self.watch_burst(out, pose, legs)" in inspect.getsource(explore_run.Explorer._run))
 check("the navigator starts its watchdog when it is built (a source check: its constructor opens the sockets)",
-      "self._start_watchdog()" in inspect.getsource(Navigator.__init__))
+      "self._start_watchdog()" in inspect.getsource(next(c for c in Navigator.__mro__ if "_start_watchdog" in vars(c)).__init__))
 ex = explore_run.Explorer(fake, None)
 log.clear()
 for k in range(6):

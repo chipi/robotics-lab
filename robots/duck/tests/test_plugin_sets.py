@@ -42,6 +42,7 @@ import types
 
 from duck_lab import plugins
 from duck_lab.nav import run as nav_run
+HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
 from duck_lab.profile import load
@@ -237,7 +238,7 @@ def watched(profile, **kw):
     nav._closing = threading.Event()
     for beat in nav._beat.values():
         beat.limit_s, beat.last = 0.0, time.monotonic() - 10.0
-    real_period, nav_run.WATCHDOG_S = nav_run.WATCHDOG_S, 0.01
+    real_period, HOME.WATCHDOG_S = HOME.WATCHDOG_S, 0.01
     thread = threading.Thread(target=nav._watchdog, daemon=True)
     try:
         thread.start()
@@ -246,7 +247,7 @@ def watched(profile, **kw):
     finally:
         nav._closing.set()
         thread.join(2.0)
-        nav_run.WATCHDOG_S = real_period
+        HOME.WATCHDOG_S = real_period
     return nav, said, stopped, alive
 
 

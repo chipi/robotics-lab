@@ -14,6 +14,7 @@ from runfile.mcapio import Follower
 
 from duck_lab import payload
 from duck_lab.nav import run as nav_run
+HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav import server
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator
@@ -31,11 +32,11 @@ def check(name, cond, detail=""):
 
 tmp = Path(tempfile.mkdtemp(prefix="run-identity-"))
 STUB = {"robot": "/nonexistent/robot.sock", "depth": "/nonexistent/tof.sock", "map": "/nonexistent/map.sock"}
-real = {k: getattr(nav_run, k) for k in ("Rpc", "StateStream")}
+real = {k: getattr(HOME, k) for k in ("Rpc", "StateStream")}
 real_open = Tof8x8.open
 Tof8x8.open = lambda self, path: None
 for k in real:
-    setattr(nav_run, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None, "latest": None})())
+    setattr(HOME, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None, "latest": None})())
 
 
 def sim_payload(name, **kw):
@@ -134,7 +135,7 @@ try:
 finally:
     Tof8x8.open = real_open
     for k, v in real.items():
-        setattr(nav_run, k, v)
+        setattr(HOME, k, v)
 
 # ---- in the format 2 run: additive, beside the tick's own `cmd` -----------------------------------------------------------------
 rl = RunLog(tmp / "obs", "apartment", "cmd1", "exploration", None)

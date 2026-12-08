@@ -300,11 +300,12 @@ with tempfile.TemporaryDirectory() as tmp:
           load_tof(None) == {"pitch_offset_deg": 3.0, "range_kind": "axial"}, load_tof(None))
     # A navigator applies its robot's mounting when it starts (its sockets stubbed: no simulator here).
     from duck_lab.nav import run as nav_run
-    real = {k: getattr(nav_run, k) for k in ("Rpc", "StateStream")}
+    HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
+    real = {k: getattr(HOME, k) for k in ("Rpc", "StateStream")}
     real_open = Tof8x8.open
     Tof8x8.open = lambda self, path: None
     for k in real:
-        setattr(nav_run, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None})())
+        setattr(HOME, k, lambda *a, **kw: type("Stub", (), {"close": lambda self: None})())
     try:
         stub = {"robot": "/nonexistent/robot.sock", "depth": "/nonexistent/tof.sock", "map": "/nonexistent/map.sock"}
         sim_nav = Navigator(stub, calibration="sim")
@@ -330,7 +331,7 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         Tof8x8.open = real_open
         for k, v in real.items():
-            setattr(nav_run, k, v)
+            setattr(HOME, k, v)
     check("a navigator configures the cliff check with its robot's mounting when it starts (and the real duck's without one)",
           sim_applied and default_applied, (sim_applied, default_applied))
     check("a navigator pivots with its robot's calibrated speed: the simulator steps back (-0.06), the real duck stands (0)",

@@ -358,7 +358,8 @@ class Clock:
 
 
 clock = Clock()
-nav_run.time = clock
+HOME = __import__("sys").modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
+HOME.time = clock
 TICK = nav_run.TICK_S
 
 

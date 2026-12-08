@@ -35,7 +35,8 @@ class Clock:
 
 
 clock = Clock()
-_run.time = clock
+HOME = __import__("sys").modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
+HOME.time = clock
 
 
 class Odometry:
@@ -101,7 +102,7 @@ check("a lease lost while holding ends the rest (the gate has the robot)", out["
 nav = nav_with(Odometry(0.02, 0.6))
 nav.abort, nav.sense, nav.recover_refusals = None, {}, False
 nav.fp, nav.calls = type("Fp", (), {"lethal_m": 0.2})(), []
-_run.goal_ring = lambda fp, clearance_m=None: 0.2
+HOME.goal_ring = lambda fp, clearance_m=None: 0.2
 nav._go_to = lambda goal, timeout_s: nav.calls.append(clock.t) or {"status": "reached"}
 clock.t = 0.0
 out = nav.go_to((1.0, 0.0), 60.0)
