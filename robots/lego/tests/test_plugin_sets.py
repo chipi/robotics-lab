@@ -8,7 +8,7 @@ Parametrised over robots and their profiles' variants: a robot's set joins SETS 
 import sys
 
 from navcore.grid import CostGrid, EmptyMap
-from navcore.interfaces import Localisation, Locomotion, Looking, RangeSensing
+from navcore.interfaces import NO_DROPS, Localisation, Locomotion, Looking, RangeSensing
 
 import lego_lab
 from support import StubRobot, check, finish, profile
@@ -20,7 +20,7 @@ NAMES = {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisatio
 LEAKS = {
     "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
-                                     "obstacle_points", "low_points", "unseen_ahead")),
+                                     "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
     "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source")),
 }
 
@@ -129,6 +129,8 @@ for robot, variants in SETS.items():
                       emergency_mm=rs.emergency_mm, scale=loc.scale)
         check(f"{tag} pinned: the plugins' numbers (the profile's)", pinned == PINNED[robot], pinned)
         check(f"{tag} pinned: the localisation names no map service (the navigator binds no map socket for it)", loc.source is None, loc.source)
+        check(f"{tag} pinned: the ultrasonic reports no drop (NO_DROPS) and its obstacle memory reaches its own 0.8 m", rs.drops is NO_DROPS and rs.layer_m == 0.8,
+              (rs.drops, rs.layer_m))
 
 check("no duck_lab, and no runner, host library or gate, was loaded by importing the plugins and running the set",
       not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "legoconnect", "nxt_lab")],

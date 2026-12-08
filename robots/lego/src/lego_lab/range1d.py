@@ -18,6 +18,7 @@ Numbers: the profile's `sensors.<id>` of the one sensor of kind `range` (`mount`
 import math
 import threading
 
+from navcore.interfaces import NO_DROPS
 from runfile import jsonrpc
 
 from .diffdrive import number
@@ -84,6 +85,8 @@ class Range1d:
         self.reflex_ahead_m, self.emergency_mm = req("reflex_ahead_m"), req("emergency_mm")
         self.reflex_half_w_m = number(profile, "footprint.radius_m") + req("reflex_margin_m")
         self.impairment = NoImpairment()
+        self.layer_m = WITHIN_M          # what it sees this close joins the obstacle memory: its own reach for `obstacle_points`
+        self.drops = NO_DROPS            # an ultrasonic cannot tell a floor from a drop: nothing feeds the cliff stop or the drops' rings
         self.on_frame = None             # called with each frame (the navigator derives, logs and remembers it)
         self.last, self.frames = None, 0
         self._nearest_mm = None

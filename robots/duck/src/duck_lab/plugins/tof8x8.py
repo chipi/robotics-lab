@@ -38,6 +38,7 @@ import socket
 import threading
 
 from duck_lab.plugins.depth_impair import DepthImpairment
+from navcore.interfaces import DropRules
 
 STEP_M = 0.05       # the floor-view probe spacing, along and across: the floor cells are 5 cm (run.FLOOR_CELL_M)
 
@@ -147,6 +148,15 @@ class Tof8x8:
         self.reflex_half_w_m = profile.footprint.radius_m + t.reflex_margin_m
         self.below_slope = t.side_drops.below_slope
         self.view = t.floor_view
+        # what the navigator acts on a drop with: this sensor's own numbers (sensors.tof8x8) and the budget of the error round a drop
+        # (error_budget); the core reads them here (RFC-0038 step 6d), not from the profile
+        eb, sd = profile.error_budget, t.side_drops
+        self.layer_m = t.layer_m
+        self.drops = DropRules(frames=t.drop_frames, cliff_stop_m=eb.cliff_stop_m, lethal_m=eb.drop_lethal_m, inflate_m=eb.drop_inflate_m,
+                               edge_lethal_m=eb.edge_lethal_m, edge_inflate_m=eb.edge_inflate_m, confirm_m=eb.confirm_m,
+                               hold_off_m=eb.hold_off_m, hold_detour=eb.hold_detour, glanced_m=eb.glanced_m, absorb_m=eb.absorb_m,
+                               beyond_m=tuple(eb.beyond_m), corridor_m=eb.corridor_m, suspect_frames=sd.suspect_frames,
+                               suspect_ratio=sd.suspect_ratio, suspect_clear_m=sd.clear_m)
         self.set_impairment(profile)
         self.beams = self._beams()
         self.on_frame = None             # called with each frame (the navigator derives, logs and remembers it)

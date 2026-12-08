@@ -237,8 +237,8 @@ class Navigator:
         self.floor_seen = set()
         # Drops beside the way (docs/wip/SIDE-DROPS.md): suspected from the forward sensor's below-floor returns, then
         # confirmed (into drops) or cleared by a glance; the places already looked at.
-        sd = self.profile.sensors.tof8x8.side_drops
-        self.suspects = SuspectMemory(sd.suspect_frames, sd.suspect_ratio, sd.clear_m)
+        d = self.range.drops
+        self.suspects = SuspectMemory(d.suspect_frames, d.suspect_ratio, d.suspect_clear_m)
         self.glanced = []
         self.step_looked = []    # spots looked at before stepping on them (step_check), not looked at again
         self._map_raw = None     # mapd's last grid (scaled), for the world record
@@ -286,12 +286,10 @@ class Navigator:
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
         self.profile = profile
         loco, fp, eb, look = profile.locomotion, profile.footprint, profile.error_budget, profile.looking
-        tof, fix = profile.sensors.tof8x8, profile.localisation.fix
+        fix = profile.localisation.fix
         self.loco, self.fp = loco, fp
         self.pace_cfg = loco.pace
-        self.corridor_m = eb.corridor_m
         self.cal_fields = self.kit.calibration(profile)      # what the robot's kit adds to the calibration event: the duck's `tof`, none for a kit with none
-        self.cliff_stop_m = eb.cliff_stop_m
         self.plugins = self.kit.load_plugins(profile)
         self.locomotion = lw = self.plugins["locomotion"]
         self.range = rs = self.plugins["range_sensing"]
@@ -306,12 +304,15 @@ class Navigator:
         # what the navigator itself decides with, and records, of the locomotion plugin's gates
         self.pivot_drop_m, self.pivot_edge_m, self.pivot_obstacle_m = lw.pivot_drop_m, lw.pivot_edge_m, lw.pivot_obstacle_m
         self.tight_pivot_m, self.arc_clear_mm = lw.tight_pivot_m, lw.arc.clear_mm
-        self.drop_lethal_m, self.drop_inflate_m = eb.drop_lethal_m, eb.drop_inflate_m
-        self.edge_lethal_m, self.edge_inflate_m = eb.edge_lethal_m, eb.edge_inflate_m
-        self.confirm_m, self.hold_off_m, self.hold_detour = eb.confirm_m, eb.hold_off_m, eb.hold_detour
-        self.glanced_m, self.absorb_m, self.beyond_m = eb.glanced_m, eb.absorb_m, tuple(eb.beyond_m)
+        # ... and of the range sensor's: what it takes to act on a drop it sees (inert for a sensor that cannot see one, NO_DROPS)
+        d = rs.drops
+        self.corridor_m, self.cliff_stop_m = d.corridor_m, d.cliff_stop_m
+        self.drop_lethal_m, self.drop_inflate_m = d.lethal_m, d.inflate_m
+        self.edge_lethal_m, self.edge_inflate_m = d.edge_lethal_m, d.edge_inflate_m
+        self.confirm_m, self.hold_off_m, self.hold_detour = d.confirm_m, d.hold_off_m, d.hold_detour
+        self.glanced_m, self.absorb_m, self.beyond_m = d.glanced_m, d.absorb_m, d.beyond_m
+        self.drop_frames, self.layer_m = d.frames, rs.layer_m
         self.look_along_m, self.continue_m = look.along_m, look.continue_m
-        self.drop_frames, self.layer_m = tof.drop_frames, tof.layer_m
         # radians() of the profile's degrees is the constant the rest used to be, to the last bit
         r = loco.rest
         self.rest_limits = rest.Limits(r.window_s, r.still_m, math.radians(r.still_deg), r.max_s)
@@ -892,7 +893,7 @@ class Navigator:
         return new
 
     def _remember_frame(self, fv, tick_pose: tuple) -> list:
-        """Remember a frame's obstacle points within the profile's sensors.tof8x8.layer_m, placed with the pose of the state the frame was paired with
+        """Remember a frame's obstacle points within the range sensor's layer_m, placed with the pose of the state the frame was paired with
         (fv.pose), the tick's only when the frame has none: frames come at 15 Hz and ticks at 10 Hz, and during a pivot at
         0.8 rad/s the tick's pose is up to 0.08 rad off, a point at 0.6 m some 5 cm (the review of 2026-11-16)."""
         pose = fv.pose or tick_pose

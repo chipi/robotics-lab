@@ -31,6 +31,36 @@ class Impairment(Protocol):
     def record(self) -> dict: ...
 
 
+@dataclass(frozen=True)
+class DropRules:
+    """What a range sensor that can see a drop gives the navigator to act on one: the numbers of the cliff stop, of the rings round a
+    remembered drop and a measured edge, of the glance that measures one, and of the memory that suspects one from the sides (the duck's
+    `sensors.tof8x8.drop_frames` and `side_drops`, and its `error_budget`; RFC-0038 step 6d: the core reads them here, not from the
+    profile). A sensor that reports no drop gives NO_DROPS: nothing feeds any of them."""
+
+    frames: int                # a drop is real once seen in this many frames in a row
+    cliff_stop_m: float        # a drop this close ahead stops the robot
+    lethal_m: float            # the ring round a remembered drop that is lethal, and the one beyond it that is inflated
+    inflate_m: float
+    edge_lethal_m: float       # the same two rings round a drop's edge a glance measured (and round a suspected drop)
+    edge_inflate_m: float
+    confirm_m: float           # a suspected drop this near is looked at
+    hold_off_m: float          # a goal inside a drop's ring is held off at the nearest place out of it this near
+    hold_detour: float         # ... and only when the way is no longer than this times the straight line, + 0.3 m
+    glanced_m: float           # a suspicion this near one already looked at is not looked at again
+    absorb_m: float            # a suspicion this near a measured edge is that drop going on
+    beyond_m: tuple            # a drop's hole goes on behind its edge: remembered again at each of these further along the ray
+    corridor_m: float          # a hazard this much closer to the path than lethal_m + inflate_m is near the way (the pace's)
+    suspect_frames: int        # the suspect memory: frames that put a below-floor return in a cell before it is suspected
+    suspect_ratio: float       # ... how much more often below than floor
+    suspect_clear_m: float     # ... and how far a glance's floor clears a suspicion
+
+
+NO_DROPS = DropRules(frames=0, cliff_stop_m=0.0, lethal_m=0.0, inflate_m=0.0, edge_lethal_m=0.0, edge_inflate_m=0.0, confirm_m=0.0, hold_off_m=0.0,
+                     hold_detour=0.0, glanced_m=0.0, absorb_m=0.0, beyond_m=(), corridor_m=0.0, suspect_frames=0, suspect_ratio=0.0,
+                     suspect_clear_m=0.0)
+
+
 class DerivedView(Protocol):
     """One frame as the navigator reads it, derived once (`RangeSensing.derive`)."""
 
@@ -102,6 +132,8 @@ class RangeSensing(Protocol):
     reflex_half_w_m: float         # ... the corridor's half width
     emergency_mm: float            # ... and any return at all within this stops it
     impairment: Impairment         # what the sensor was made to get wrong; a run records it
+    layer_m: float                 # the obstacle memory: what the sensor sees this close joins it every tick
+    drops: DropRules               # what it takes to act on a drop it sees; NO_DROPS for a sensor that cannot tell one from the floor
 
     def open(self, path) -> None:
         """Start reading the sensor's stream."""

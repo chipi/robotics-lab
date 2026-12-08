@@ -46,6 +46,7 @@ HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the 
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
 from duck_lab.profile import load
+from navcore.interfaces import DropRules
 
 failures = []
 
@@ -80,7 +81,7 @@ PLUGIN_SETS = {
 LEAKS = {
     "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
-                                     "obstacle_points", "low_points", "unseen_ahead")),
+                                     "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
     "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source")),
     "local_controller": (LocalController, ("lateral",)),
 }
@@ -187,6 +188,10 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} pinned: pivot_vx, tight_spots, by_speed, seen", lw.pivot_vx == DUCK_PIVOT_VX[variant] and lw.tight_spots == []
               and loc.by_speed == [] and loc.seen is None, (lw.pivot_vx, lw.tight_spots, loc.by_speed, loc.seen))
         check(f"{tag} pinned: the localisation names its map service, mapd (the navigator binds a map socket for it)", loc.source == "mapd", loc.source)
+        check(f"{tag} pinned: the range sensor's layer and the drop rules (sensors.tof8x8 and error_budget)", rs.layer_m == 0.6 and rs.drops == DropRules(
+            frames=3, cliff_stop_m=0.6, lethal_m=0.35, inflate_m=0.55, edge_lethal_m=0.32, edge_inflate_m=0.5, confirm_m=0.9, hold_off_m=0.2,
+            hold_detour=1.25, glanced_m=0.4, absorb_m=0.15, beyond_m=(0.1, 0.2, 0.3, 0.4), corridor_m=0.25, suspect_frames=5, suspect_ratio=3.0,
+            suspect_clear_m=0.10), rs.drops)
         check(f"{tag} pinned: the impairment record is the disabled one", rs.impairment.record() == {"enabled": False, "seed": 0}, rs.impairment.record())
         check(f"{tag} pinned: the local controller is rules@1 and has no lateral, or an off one", getattr(ctl, "lateral", False) is False and ctl.ident == "rules@1")
         fvp = rs.derive(FRAME, STATE, 5.0, (0.0, 0.0, 0.0))
