@@ -203,6 +203,17 @@ start and is not used.
   `robots/duck/tests/test_drop_memory.py` (70 checks) passed on the unchanged code first and
   unchanged after; eleven mutants on the moved comparisons and numbers each fail it. Not
   covered: real frames and the real head, the depth thread's concurrent use of the suspects.
+- **Step 5, slice 3 (pivot and rest):** the pivot and kick rules were already in `duck_walk`; their
+  decisions are now `navcore.pivot` (`can_pivot`, `tight_pivot_ok`, `arc_clear`, the tight-spot
+  ledger passed in), which `duck_walk` calls with the duck's numbers. The rest, robotd's zero-move
+  rule, left the tick loop: `Locomotion.come_to_rest` (declared on the Protocol; the duck's sends a
+  zero each tick until the odometry is still), judged by `navcore.rest`. The `REST_*` numbers stay
+  in `run.py` for the constants slice; `drive` (the kick, hold, restep, deadband) stays the duck's
+  gait. `robots/duck/tests/test_pivot_rest.py` (89 checks) passed on the unchanged code first and
+  unchanged after; three navigator tests built by `__new__` gained a `locomotion` line. Mutants on
+  the comparisons, the numbers and the rest's order each fail named checks, except a rest without
+  its sleep, caught only by the test hanging. Not covered: a wheeled robot's rest, real odometry
+  timing, the tick loop's call order beyond the scenarios.
 - **Step 9, the connector (NXT first):** `libs/legoconnect` (`lego-connect`) in front of nxt-web's
   gate serves the navigator's robot protocol on a Unix socket: `hello`, `gate.*` relayed (each
   client its own gate connection, so the lease is the client's), `robot.move {vx, vyaw}` to the
