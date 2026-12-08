@@ -71,7 +71,9 @@ the operator wants it compared with the rules on the same robot, everything else
 Partly. The profile, five plugin interfaces including `local_controller`, `rules@1` and
 `learned@<sha8>`, and `ctrl@`/`walker@` in the build identity exist. Not built: the `layers`
 block, the robot-free navigator core, the decider, the layers in `hello` (RFC-0025 steps 2, 3, 5b,
-7, 8).
+7, 8). *Update 2026-12-08: the robot-free core now exists in part as `libs/navcore`
+([RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md), steps 0 to 5 and 6 part a built); its
+shape for every robot is [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md).*
 
 ## Inventory
 

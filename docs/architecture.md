@@ -24,6 +24,7 @@ choices behind it, one line each:
 | --- | --- |
 | [ADR-0022](adr/ADR-0022-the-truth-rule.md) | The navigator sees only what a real robot gives it; the truth is the runner's |
 | [ADR-0023](adr/ADR-0023-the-layer-model.md) | A robot fills fixed layers with its own named, versioned plugins |
+| [ADR-0035](adr/ADR-0035-a-robot-is-a-type-of-robot.md) | One navigator for every robot: plugins by capability, the map is the core's, a location is a site |
 | [ADR-0020](adr/ADR-0020-robots-behind-our-own-interfaces.md) | Robots sit behind our own interfaces; robotd and ROS 2 are peer backends |
 | [ADR-0024](adr/ADR-0024-who-can-stop-or-act.md) | One gate per robot, STOP always works, irreversible acts are the operator's |
 | [ADR-0025](adr/ADR-0025-three-surfaces.md) | Mission Control operates, the Observatory explains, the operator's stack keeps |

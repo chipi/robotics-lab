@@ -621,11 +621,11 @@ status: Accepted
 | 5 | D5: the LEGO range plugin is the ultrasonic, `range1d@1`, first; a simulated 8x8 later | - | - | Yes | yes |
 | 6 | D6: the clock and epoch keys of RFC-0025 3.6 are in the LEGO states now | - | - | Yes | - |
 | 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | - | Partial | - |
-| 8 | D8: plugins are named for the capability and the robot-neutral ones live in `navcore.plugins`; a robot's folder keeps only what exists for it | - | - | No | - |
-| 9 | D9: the map is the core's, from a map source (a prior map, a site's map, a live map, the scene in a known-map mode); localisation only places the robot on it | - | - | No | - |
-| 10 | D10: a capability is present when a sensor feeds it and inert when none does; the navigator reads only the profile blocks a robot has | - | - | No | - |
-| 11 | D11: a library of locations, each holding its maps in the format they came in, converted to the core's grid by the map source | - | - | No | - |
-| 12 | D12: a location is RFC-0016's site, extended with its maps and a library view; no second store (the operator, 2026-12-08) | - | - | No | - |
+| 8 | D8: plugins are named for the capability and the robot-neutral ones live in `navcore.plugins`; a robot's folder keeps only what exists for it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 9 | D9: the map is the core's, from a map source (a prior map, a site's map, a live map, the scene in a known-map mode); localisation only places the robot on it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 10 | D10: a capability is present when a sensor feeds it and inert when none does; the navigator reads only the profile blocks a robot has | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 11 | D11: a library of locations, each holding its maps in the format they came in, converted to the core's grid by the map source | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 12 | D12: a location is RFC-0016's site, extended with its maps and a library view; no second store (the operator, 2026-12-08) | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 13 | D13: the navigator writes a LEGO goal run; nxt-web's recorder stays for driving by hand (the operator, 2026-12-08) | - | - | No | - |
 
 ## RFC-0039
