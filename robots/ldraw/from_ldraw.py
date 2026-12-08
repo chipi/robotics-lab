@@ -23,6 +23,16 @@ A `fixed` joint needs no axis (the child sits at its parent's frame) or gives on
 `yaw_deg` and `pitch_deg` turn the whole model into the robot frame (a model posed nose-down, or facing another way).
 `detail: "low"` takes LDraw's low-resolution primitives (p/8/) where there are, `studs: false` leaves studs out.
 
+An `mjcf` block makes robot.xml too (MuJoCo, RFC-0037, level 1: stand-in physics, every number an assumption until measured):
+  "mjcf": {"mass_kg": 0.7, "mass_basis": "text saying where the mass is from",         the total, spread over the bodies by volume
+           "visual_only_colours": [256],                       colours kept out of the collision hull (the track links)
+           "tracks": [{"name": "left", "wheels": ["left_idler", "left"]}, ...],   the joints that are a track's wheels; they and
+           "road_wheels": 2,                                   this many more between them are driven cylinders, `wheel_width_m` wide,
+           "wheel_width_m": 0.02, "wheel_friction": 1.0,       as high as the first wheel's pivot; a hull per other link
+           "motor": {"torque_nm": 0.5, "kv": 0.2, "armature": 0.0001}, "passive": {"stiffness": 0.2, "damping": 0.005},
+           "drop_m": 0.004}                                    the root spawns this far above its resting height
+  A joint that is no track wheel gets a spring to its zero pose (`passive`) so it holds its place: a frictionloss creeps under gravity.
+
 A selector is {"submodel": name, "lines": [a, b], "part": regex, "colour": n}, every key optional, all must hold: the part
 sits (at any depth) in a submodel whose short name (its file name after the last " - ", without extension; * matches any
 run, case-insensitive) is `name`, at a line of that file numbered a..b (as --tree prints them: 1 is the line after
@@ -344,6 +354,115 @@ def unit(v: list) -> list:
     return [c / n for c in v]
 
 
+def write_mjcf(cfg: dict, name: str, out: Path, order: list, pivots: dict, axes: dict, visuals: dict, hulls: dict, stand_z: float) -> dict:
+    """robot.xml (RFC-0037): the MuJoCo description of the links and joints robot.urdf has. Level 1, so the physics is stand-ins:
+    each link's meshes are visual only; its collision is the convex hull MuJoCo takes of `<link>_collision.stl` (the link's
+    triangles but the `visual_only_colours`, the track links). Each track is a row of wheels as wide as the track and as high as
+    its sprocket's centre: the URDF's own wheel joints (`tracks[].wheels`) plus `road_wheels` between them, each velocity
+    driven, all collision cylinders. The mass `mass_kg` is an assumption spread over the bodies by the volume of their bounding
+    shape. The keys of the `mjcf` block are in this file's docstring."""
+    mj = cfg["mjcf"]
+    root = cfg["root"]
+    by_child = {j["child"]: j for j in cfg.get("joints", [])}
+    drive = {t["name"]: list(t["wheels"]) for t in mj["tracks"]}
+    radius = pivots[drive[next(iter(drive))][0]][2]             # the sprocket's centre height above the floor
+    width = mj.get("wheel_width_m", 0.02)
+    motor, passive = mj.get("motor", {}), mj.get("passive", {})
+    mu = mj.get("wheel_friction", 1.0)
+    fmt = lambda v: " ".join(f"{x:.6f}".rstrip("0").rstrip(".") if x else "0" for x in v)
+    # every body: parent, offset from its parent, joint, what is driven, what it collides as
+    bodies = {n: {"parent": by_child[n]["parent"] if n in by_child else None, "pos": None, "wheel": False, "driven": False} for n in order}
+    for n in order[1:]:
+        bodies[n]["pos"] = [pivots[n][i] - pivots[bodies[n]["parent"]][i] for i in range(3)]
+    for track, ws in drive.items():
+        for w in ws:
+            if abs(pivots[w][2] - radius) > 1e-6:
+                raise ValueError(f"mjcf: wheel {w} is not at the height of {ws[0]}: a track's wheels share one radius")
+            bodies[w]["wheel"] = bodies[w]["driven"] = True
+        xs = sorted(pivots[w][0] for w in ws)
+        first = pivots[ws[0]]
+        for k in range(1, mj.get("road_wheels", 0) + 1):
+            x = xs[0] + (xs[-1] - xs[0]) * k / (mj.get("road_wheels", 0) + 1)
+            parent = bodies[ws[0]]["parent"]
+            bodies[f"{track}_w{k}"] = {"parent": parent, "wheel": True, "driven": True,
+                                       "pos": [x - pivots[parent][0], first[1] - pivots[parent][1], first[2] - pivots[parent][2]]}
+    # a collision shape for each body: its bounds (centre, size) in its own frame, and the volume of the shape that bounds it
+    for n, b in bodies.items():
+        if b["wheel"]:
+            b["centre"], b["size"] = [0.0, 0.0, 0.0], [2 * radius, width, 2 * radius]
+            b["volume"] = math.pi * radius * radius * width
+        else:
+            pts = [p for t in hulls.get(n) or [] for p in t]
+            if not pts:
+                raise ValueError(f"mjcf: link {n} has no collision triangles (all its colours are visual_only_colours?)")
+            lo = [min(p[i] for p in pts) for i in range(3)]
+            hi = [max(p[i] for p in pts) for i in range(3)]
+            b["centre"], b["size"] = [(l + h) / 2 for l, h in zip(lo, hi)], [h - l for l, h in zip(lo, hi)]
+            b["volume"] = b["size"][0] * b["size"][1] * b["size"][2]
+            write_stl(out / "meshes" / f"{n}_collision.stl", hulls[n])
+    total_volume = sum(b["volume"] for b in bodies.values())
+    for n, b in bodies.items():
+        b["mass"] = mj["mass_kg"] * b["volume"] / total_volume
+        m, (dx, dy, dz) = b["mass"], b["size"]
+        if b["wheel"]:                                          # a solid cylinder about the hinge axis (y)
+            b["inertia"] = [m * (3 * radius * radius + width * width) / 12, m * radius * radius / 2, m * (3 * radius * radius + width * width) / 12]
+        else:                                                   # a solid box of the link's bounds
+            b["inertia"] = [m * (dy * dy + dz * dz) / 12, m * (dx * dx + dz * dz) / 12, m * (dx * dx + dy * dy) / 12]
+    children = {}
+    for n in bodies:
+        children.setdefault(bodies[n]["parent"], []).append(n)
+
+    assets = []
+    for n in order:
+        for fn, _ in visuals.get(n, []):
+            assets.append(f'    <mesh name="{Path(fn).stem}" file="{fn}" inertia="shell"/>\n')
+        if not bodies[n]["wheel"]:
+            assets.append(f'    <mesh name="{n}_collision" file="meshes/{n}_collision.stl" inertia="convex"/>\n')
+
+    def body(n: str, depth: int) -> str:
+        b, pad = bodies[n], "  " * (depth + 2)
+        if n == root:
+            head = f'<body name="{n}" pos="0 0 {stand_z + mj.get("drop_m", 0.004):.6f}">\n{pad}  <freejoint name="{n}_free"/>\n'
+        else:
+            head = f'<body name="{n}" pos="{fmt(b["pos"])}">\n'
+            j = by_child.get(n)
+            if j is None or j["type"] != "fixed":
+                ax = axes[j["name"]] if j else [0.0, 1.0, 0.0]
+                lim = f' range="{j["limit"][0]:.6f} {j["limit"][1]:.6f}"' if j and j["type"] == "revolute" else ""
+                dyn = f' armature="{motor.get("armature", 1e-4)}"' if b["driven"] else \
+                    f' stiffness="{passive.get("stiffness", 0.2)}" damping="{passive.get("damping", 0.005)}"'
+                head += f'{pad}  <joint name="{j["name"] if j else n}" type="hinge" axis="{fmt(ax)}"{lim}{dyn}/>\n'
+        head += f'{pad}  <inertial pos="{fmt(b["centre"])}" mass="{b["mass"]:.9g}" diaginertia="{" ".join(f"{x:.9g}" for x in b["inertia"])}"/>\n'
+        for fn, (r, g, bl, a) in visuals.get(n, []):
+            head += (f'{pad}  <geom type="mesh" mesh="{Path(fn).stem}" rgba="{r:.3f} {g:.3f} {bl:.3f} {a:.3f}" '
+                     f'contype="0" conaffinity="0" group="2" density="0"/>\n')
+        # contype 2 against conaffinity 1: the robot's bodies collide with the scene (contype 1, conaffinity 1) and not with each other
+        if b["wheel"]:
+            head += (f'{pad}  <geom type="cylinder" fromto="0 {-width / 2:.6f} 0 0 {width / 2:.6f} 0" size="{radius:.6f}" friction="{mu} 0.005 0.0001" '
+                     f'contype="2" conaffinity="1" group="3" density="0"/>\n')
+        else:
+            head += f'{pad}  <geom type="mesh" mesh="{n}_collision" contype="2" conaffinity="1" group="3" density="0"/>\n'
+        return head + "".join(pad + "  " + body(c, depth + 1).lstrip() for c in children.get(n, [])) + f'{pad}</body>\n'
+
+    actuators = "".join(
+        f'    <velocity name="{(by_child[n]["name"] if n in by_child else n)}" joint="{(by_child[n]["name"] if n in by_child else n)}" '
+        f'kv="{motor.get("kv", 0.2)}" forcerange="-{motor.get("torque_nm", 0.5)} {motor.get("torque_nm", 0.5)}"/>\n'
+        for n, b in bodies.items() if b["driven"])
+    (out / "robot.xml").write_text(
+        f'<mujoco model="{cfg.get("name", name)}">\n'
+        f'  <!-- Generated by robots/ldraw/from_ldraw.py from {cfg["source"]}; do not edit. Level 1 (RFC-0037): stand-in physics.\n'
+        f'       Mass {mj["mass_kg"]} kg: {mj["mass_basis"]} -->\n'
+        f'  <compiler angle="radian"/>\n'
+        f'  <option timestep="0.002" integrator="implicitfast"/>\n'
+        f'  <custom>\n    <numeric name="wheel_radius_m" data="{radius:.6f}"/>\n    <numeric name="mass_kg" data="{mj["mass_kg"]}"/>\n'
+        f'    <numeric name="stand_z_m" data="{stand_z:.6f}"/>\n  </custom>\n'
+        f'  <asset>\n{"".join(assets)}  </asset>\n'
+        f'  <worldbody>\n    {body(root, 0).lstrip()}  </worldbody>\n'
+        f'  <actuator>\n{actuators}  </actuator>\n</mujoco>\n')
+    return {"mass_kg": mj["mass_kg"], "bodies": len(bodies), "wheel_radius_m": round(radius, 4),
+            "wheels": sorted(n for n, b in bodies.items() if b["wheel"])}
+
+
 def build(folder: Path, library: Library | None = None, out: Path | None = None, log=print) -> dict:
     """robots/<robot>/kinematics.json and its model to robot.urdf and meshes/. Returns a summary."""
     folder = Path(folder)
@@ -427,6 +546,8 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
         old.unlink()
     links_xml, summary = [], {"links": {}, "parts": len(insts), "dropped": sum(1 for i in insts if not i.link), "missing": sorted(src.missing)}
     order = [root] + [n for n in cfg["links"] if n != root]
+    mj_cfg = cfg.get("mjcf")
+    mj_visuals, mj_hull = {}, {}                                # link -> [(mesh file, rgba)], link -> triangles that make its collision hull
     for name in order:
         vis = []
         cols = geom.get(name, {})
@@ -446,6 +567,10 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
             fn = f"meshes/{name}_c{col}.stl"
             write_stl(out / fn, local)
             total += len(local)
+            if len(local) >= 4:                                 # MuJoCo takes every mesh's convex hull, which needs a volume (a lone triangle fails)
+                mj_visuals.setdefault(name, []).append((fn, (r, g, b, a)))
+            if not mj_cfg or col not in mj_cfg.get("visual_only_colours", []):
+                mj_hull.setdefault(name, []).extend(local)
             vis.append(f'    <visual>\n      <origin xyz="0 0 0" rpy="0 0 0"/>\n      <geometry><mesh filename="{fn}"/></geometry>\n'
                        f'      <material name="{name}_c{col}"><color rgba="{r:.3f} {g:.3f} {b:.3f} {a:.3f}"/></material>\n    </visual>\n')
         links_xml.append(f'  <link name="{name}">\n{"".join(vis)}  </link>\n')
@@ -464,6 +589,8 @@ def build(folder: Path, library: Library | None = None, out: Path | None = None,
                           f'    <origin xyz="{o[0]:.6f} {o[1]:.6f} {o[2]:.6f}" rpy="0 0 0"/>\n    <axis xyz="{ax[0]:.6f} {ax[1]:.6f} {ax[2]:.6f}"/>{lim}\n  </joint>\n')
     (out / "robot.urdf").write_text(f'<?xml version="1.0"?>\n<!-- Generated by robots/ldraw/from_ldraw.py from {cfg["source"]}; do not edit. -->\n'
                                     f'<robot name="{cfg.get("name", folder.name)}">\n{"".join(links_xml)}{"".join(joints_xml)}</robot>\n')
+    if mj_cfg:
+        summary["mjcf"] = write_mjcf(cfg, folder.name, out, order, pivots, axes, mj_visuals, mj_hull, stand_z)
     summary["stand_z"] = round(stand_z, 4)
     summary["size_m"] = [round(max(p[i] for p in map(world, allpts)) - min(p[i] for p in map(world, allpts)), 4) for i in range(3)]
     return summary

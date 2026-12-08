@@ -435,7 +435,10 @@ class SimRobot(FakeRobot):
     The brick program and the world run on one clock, `clock`, in steps of the world's step_s: the deadman and the obstacle
     stop are tested at that grain, and a test that injects a clock needs no sleep. Tachos count what the motors were told;
     they keep counting while the robot is held by a wall (the tracks spin), and they know nothing of the turn slip. That is
-    the odometry's belief; `truth()` is the model's pose."""
+    the odometry's belief; `truth()` is the model's pose.
+
+    A world that has `tacho_deg(side)` (the MuJoCo world: the driven wheels' joint angles) gives the tachos instead: they count what
+    the wheels turn, so a track that slips on the floor or spins against a wall shows in them and not in the pose."""
 
     link = "sim"
     link_detail = "kinematic simulator"
@@ -446,7 +449,7 @@ class SimRobot(FakeRobot):
         self._sim_lock = threading.RLock()
         self._t = clock()
         super().__init__(config, link)
-        self.link_detail = f"kinematic simulator, world {world.scene_id or 'unnamed'}"
+        self.link_detail = f"{getattr(world, 'engine', 'kinematic')} simulator, world {world.scene_id or 'unnamed'}"
 
     def set_deadman(self, on: bool) -> None:
         if on == self.deadman:
@@ -505,10 +508,15 @@ class SimRobot(FakeRobot):
             port_l, port_r = self._brick_program.left, self._brick_program.right   # already signed for the inversions
         else:
             port_l, port_r = sign_l * self.left, sign_r * self.right
-        rate = self.world.params.tacho_deg_s_per_power
-        self._tacho[config.left] += port_l * rate * dt
-        self._tacho[config.right] += port_r * rate * dt
+        wheel_tacho = getattr(self.world, "tacho_deg", None)
+        if wheel_tacho is None:
+            rate = self.world.params.tacho_deg_s_per_power
+            self._tacho[config.left] += port_l * rate * dt
+            self._tacho[config.right] += port_r * rate * dt
         self.world.step(sign_l * port_l, sign_r * port_r, dt)
+        if wheel_tacho is not None:                   # a port's motor turns the other way when it is inverted
+            self._tacho[config.left] = sign_l * wheel_tacho("left")
+            self._tacho[config.right] = sign_r * wheel_tacho("right")
 
     def read_sensors(self) -> dict:
         """The ultrasonic from the world. Colour, touch, light and sound are not modelled (scene.json has no floor colour and

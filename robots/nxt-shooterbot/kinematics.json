@@ -3,6 +3,21 @@
   "name": "nxt-shooterbot",
   "yaw_deg": 0,
   "drop": [],
+  "mjcf": {
+    "mass_kg": 0.7,
+    "mass_basis": "ASSUMED, not measured: about what an NXT 2.0 Shooterbot weighs (brick with six AA cells, three motors, sensors), from memory; to be weighed (RFC-0037 level 2)",
+    "visual_only_colours": [256],
+    "tracks": [
+      {"name": "left", "wheels": ["left_idler", "left"]},
+      {"name": "right", "wheels": ["right_idler", "right"]}
+    ],
+    "road_wheels": 2,
+    "wheel_width_m": 0.02,
+    "wheel_friction": 1.0,
+    "motor": {"torque_nm": 0.5, "kv": 0.2, "armature": 0.0001},
+    "passive": {"stiffness": 0.2, "damping": 0.005},
+    "drop_m": 0.004
+  },
   "root": "chassis",
   "links": {
     "chassis": {"rest": true},

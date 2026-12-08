@@ -67,7 +67,7 @@ help: ## Show this help (default target)
 
 .PHONY: nxt-sync
 nxt-sync: ## Create/refresh the NXT project's venv from its lock (uv)
-	@cd $(NXT_DIR) && uv sync --frozen && echo "nxt-sync PASS"
+	@cd $(NXT_DIR) && uv sync --frozen --extra mujoco && echo "nxt-sync PASS"
 
 .PHONY: control-sync
 control-sync: ## Create/refresh Mission Control's venv from its lock (uv; the gate and the run format are path sources, no robot's package)
@@ -207,6 +207,15 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	@$(NXT_PY) $(NXT_DIR)/tests/test_sim.py >/tmp/robotics-lab-test_sim.log 2>&1 \
 	  && echo "PASS apps/nxt-web/tests/test_sim.py" \
 	  || { echo "FAIL apps/nxt-web/tests/test_sim.py"; cat /tmp/robotics-lab-test_sim.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_scene.py >/tmp/robotics-lab-test_mj_scene.log 2>&1 \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_scene.log || true; echo "PASS apps/nxt-web/tests/test_mj_scene.py"; } \
+	  || { echo "FAIL apps/nxt-web/tests/test_mj_scene.py"; cat /tmp/robotics-lab-test_mj_scene.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_world.py >/tmp/robotics-lab-test_mj_world.log 2>&1 \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_world.log || true; echo "PASS apps/nxt-web/tests/test_mj_world.py"; } \
+	  || { echo "FAIL apps/nxt-web/tests/test_mj_world.py"; cat /tmp/robotics-lab-test_mj_world.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_sim_mujoco.py >/tmp/robotics-lab-test_sim_mujoco.log 2>&1 \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_sim_mujoco.log || true; echo "PASS apps/nxt-web/tests/test_sim_mujoco.py"; } \
+	  || { echo "FAIL apps/nxt-web/tests/test_sim_mujoco.py"; cat /tmp/robotics-lab-test_sim_mujoco.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_web_smoke.py >/tmp/robotics-lab-test_web_smoke.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_web_smoke.log || true; echo "PASS apps/nxt-web/tests/test_web_smoke.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }

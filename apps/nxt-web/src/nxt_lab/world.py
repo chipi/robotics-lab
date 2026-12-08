@@ -110,11 +110,23 @@ def ray_box_distance(ox: float, oy: float, angle: float, box: Box, max_m: float)
     return t0
 
 
+def load_scene(path) -> tuple:
+    """(boxes, bounds, the scene identity World's constructor takes) of a scene.json: shared with the MuJoCo world (mj_world)."""
+    raw = Path(path).read_bytes()
+    scene = json.loads(raw)
+    scenefile.check_version(scene, str(path))
+    boxes = [Box(**{k: b[k] for k in ("name", "cx", "cy", "z0", "z1", "hx", "hy")}, yaw=b.get("yaw", 0.0)) for b in scene["boxes"]]
+    return boxes, scene.get("bounds"), {"scene_id": scene.get("id", ""), "scene_sha256": hashlib.sha256(raw).hexdigest(),
+                                        "scene_path": str(Path(path).resolve()), "scene_checksum": scenefile.checksum(scene)}
+
+
 def _wrap(angle: float) -> float:
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
 class World:
+    engine = "kinematic"
+
     def __init__(self, boxes: list, bounds: list | None, params: WorldParams | None = None,
                  start: tuple = (0.0, 0.0, 0.0), scene_id: str = "", scene_sha256: str = "",
                  scene_path: str = "", scene_checksum: str = ""):
@@ -133,13 +145,8 @@ class World:
 
     @classmethod
     def from_scene(cls, path, params: WorldParams | None = None, start: tuple = (0.0, 0.0, 0.0)) -> "World":
-        raw = Path(path).read_bytes()
-        scene = json.loads(raw)
-        scenefile.check_version(scene, str(path))
-        boxes = [Box(**{k: b[k] for k in ("name", "cx", "cy", "z0", "z1", "hx", "hy")}, yaw=b.get("yaw", 0.0))
-                 for b in scene["boxes"]]
-        return cls(boxes, scene.get("bounds"), params, start, scene.get("id", ""), hashlib.sha256(raw).hexdigest(),
-                   str(Path(path).resolve()), scenefile.checksum(scene))
+        boxes, bounds, meta = load_scene(path)
+        return cls(boxes, bounds, params, start, **meta)
 
     def reset(self, start: tuple | None = None) -> None:
         """Back to the start pose; the model is settled the moment it returns (no simulator to wait for)."""

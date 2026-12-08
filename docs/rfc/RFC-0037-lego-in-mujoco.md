@@ -3,7 +3,8 @@
 **Status:** Accepted by the operator on 2026-12-08 ("2 is what I am after. I am ok to add mujoco to
 our env. Then later we can also compare our own 2D sim with MuJoCo by running same courses"), and its
 aim the same day: "MuJoCo with LEGO seems like a good effort for the LEGO community anyway, and trying
-to get it to Pollen level is a noble goal" (section 2.0). Nothing in it is built yet.
+to get it to Pollen level is a noble goal" (section 2.0). Steps 1, 1b, 2 and 3 are built (2026-12-08,
+section 3); steps 4 to 6 are not.
 **Date:** 2026-12-08
 **Builds on:** [NXT-MVP1.md](../wip/NXT-MVP1.md) "Options" (B, a MuJoCo model, was the alternative
 to the kinematic simulator chosen then: "if B is ever wanted, it can sit behind the same kind"),
@@ -79,13 +80,59 @@ ADR-0031); publishing it on its own is a later choice for the operator.
 
 1. The dependency and the MJCF scene writer: `scene.json` to MJCF, loaded by MuJoCo, every box
    present at its pose.
+   - **Built (2026-12-08):** `mujoco==3.10.0` is the optional extra `mujoco` of apps/nxt-web (the
+     Makefile's `MUJOCO_VERSION`; `uv.lock` updated; `make nxt-sync` installs it; its other new
+     packages are numpy, glfw, pyopengl, etils's importlib-resources, fsspec, zipp and
+     typing-extensions). `nxt_lab/mj_scene.py` writes the floor and the boxes as static geoms (a box
+     geom of half-sizes (hx, hy, (z1-z0)/2) at the box's centre, turned by yaw). Test
+     `test_mj_scene.py`: all 61 boxes of the apartment are there, at their pose, size and yaw, a ray
+     hits a yawed box, the pin equals the Makefile's.
 1b. `from_ldraw.py`'s MJCF output for the Shooterbot: it loads, its links and joints match the
    URDF's, its total mass is the stated one, its collision hulls sit inside the visual meshes'
    bounds.
+   - **Built (2026-12-08):** `robots/nxt-shooterbot/robot.xml`, committed, written by
+     `from_ldraw.py` from an `mjcf` block of `kinematics.json`. Every URDF link is a body and every
+     URDF joint a hinge at the same offset and axis. The assumptions, all in that block and the
+     file's header: a total mass of 0.7 kg ("assumed, not measured"), spread over the bodies by the
+     volume of their bounding shape (chassis 0.6135 kg, 9.6 g a wheel); a convex hull of the
+     chassis' (and the shooter's) meshes for collision, the track links left out so the hull rides
+     10 mm above the floor; meshes visual only (those under 4 triangles left out, MuJoCo needs a
+     volume); the tracks as two rows of four wheels each, 22 mm radius (the sprocket's height in
+     the URDF) and 20 mm wide, the URDF's `left`, `left_idler`, `right`, `right_idler` plus two road
+     wheels a side, all velocity-driven (kv 0.2, torque limit 0.5 N m a wheel, both assumed), wheel
+     friction 1.0; the shooter's hinge held by a spring. Timestep 0.002 s, `implicitfast`. At rest
+     it falls 5.7 mm in a bounce and sits 0.1 mm into the floor, six of the eight wheels bearing
+     (the hull reaches 5 cm ahead of the wheels, so the centre of mass is ahead of the wheel rows
+     and the rear idlers carry nothing). `test_mj_scene.py` also checks that the committed file is
+     what the generator writes, and that robot.urdf is unchanged (skipped without the LDraw
+     library).
 2. The MuJoCo world: straight drive reaches about the commanded speed; a wall stops the robot; the
    rangefinder reads the wall's distance within the 2D world's resolution; reset is exact.
+   - **Built (2026-12-08):** `nxt_lab/mj_world.py`, `MjWorld`, the 2D world's interface plus
+     `tacho_deg(side)`. Measured here (`test_mj_world.py`): full power reaches 0.299 m/s over the
+     second second (2D: 0.300); the turn on the spot at -100/+100 is 3.7 rad/s (ideal for rows
+     0.14 m apart: 4.3; the 2D world: 1.35, which is 1.5 times its slip of 0.9), so `turn_rad_s`
+     and `turn_slip` do not apply to MuJoCo; driven into a wall at full power it stops with its
+     hull at the face (x = 0.9086 for a face at 1.0, expected 0.9085) and hops by about a
+     millimetre while stalled;
+     the rangefinder fan reads walls at 0.4, 1.2345 and 2.0 m to the centimetre (40, 123, 200; the
+     2D world reads the same on the apartment's north wall, 84 cm); `reset(start)` leaves the pose
+     exactly the start, no velocity, wheels at zero. The tachos are the sprocket angle times 1.152,
+     an assumed motor-to-track ratio that makes full power read the 2D world's 900 deg/s, so one
+     odometry geometry fits both engines. Real-time factor on this workstation: about 70 (10 s of
+     simulated driving and a range read every 20 ms in 0.14 s) in the apartment.
 3. `SimRobot` on it: nxt-web `--sim --engine mujoco`; the 15 cm stop fires on a wall; nxt-web's
    tests pass on both engines.
+   - **Built (2026-12-08):** `nxt-web --sim --engine mujoco` (`--engine kinematic` is the default and
+     unchanged). `SimRobot` takes the tachos from a world that has `tacho_deg`; its other code is
+     unchanged. `test_sim_mujoco.py` repeats the key tests of `test_sim.py` on MuJoCo: the wall in
+     direct mode, the 15 cm stop (the robot rests 1 cm past the 15 cm point, 0.7604 m for 0.7500 m,
+     because it brakes over about a centimetre), STOP, the deadman, inverted ports, reset, and over
+     HTTP the stop in the apartment. The tachos keep counting against a wall (8937 degrees after a
+     10 s drive) and odometry on the 2D world's track width reads 0.59 rad for a turn the truth made
+     as 1.53 rad. Level 1 numbers all; no run of the brick backs any of them. `test_mj_*` and
+     `test_sim_mujoco` skip, printing why, when the meshes are not built; CI builds them in its
+     `pages` job only, not in the `unit` job that runs `make test-unit`.
 4. The host kind and a recorded run with truth, opened in the Observatory.
 5. The comparison script and its first table, in `docs/wip/`.
 6. Level 2, one term at a time, each from a measurement of the brick: masses, the motor model, the
@@ -105,11 +152,12 @@ ADR-0031); publishing it on its own is a later choice for the operator.
 
 ## 5. Not verified
 
-- That a skid-steer wheel-row model at MuJoCo's default contact settings gives a stable, real-time
-  NXT on this workstation.
+- ~~That a skid-steer wheel-row model at MuJoCo's default contact settings gives a stable, real-time
+  NXT on this workstation.~~ Checked on this workstation 2026-12-08 (section 3, step 2): stable,
+  about 70 times real time. Not checked on CI's machine.
 - The NXT's mass, its centre of mass and the tracks' friction: assumed until measured.
-- MuJoCo 3.10.0's wheels for this machine's Python and CI's (believed, since the side venv installs
-  them).
+- ~~MuJoCo 3.10.0's wheels for this machine's Python and CI's~~ Installs and runs here (Python
+  3.12, `uv sync --extra mujoco`); CI's run has not happened yet.
 - Whether LDraw meshes are watertight enough for MuJoCo's volume-based inertia (level 2), and the
   density of LEGO's ABS (about 1.05 g/cm3 is the usual figure, not checked here).
 - Published NXT motor measurements: their source and numbers are not read here.
@@ -120,3 +168,6 @@ ADR-0031); publishing it on its own is a later choice for the operator.
   question; the course comparison is scripted drives until the NXT has a navigator.
 - 2026-12-08: the operator's aim, Pollen's level and a tool for the LEGO community, added (2.0):
   the model is generated from LDraw, not drawn by hand, in two levels.
+- 2026-12-08: steps 1, 1b, 2 and 3 built as level 1 (section 3). The model's turn rate is 2.8 times
+  the 2D world's: the 2D world's 1.5 rad/s is a guess for a body of 0.2 m, the model's wheel rows
+  are 0.14 m apart. Step 5's comparison will show it; nothing here says which is nearer the brick.

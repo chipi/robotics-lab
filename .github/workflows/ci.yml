@@ -39,6 +39,15 @@ jobs:
         run: pip install "uv==${UV_VERSION}"
       - name: "make check-boundaries (RFC-0018: which package may import which)"
         run: make check-boundaries
+      - name: The LDraw library's pinned hash
+        id: ldraw
+        run: echo "sha=$(make -s ldraw-sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/opt/ldraw
+          key: ldraw-${{ steps.ldraw.outputs.sha }}
+      - name: "The LEGO meshes (make ldraw-fetch robots-lego): the MuJoCo robot tests skip without them (RFC-0037)"
+        run: make ldraw-fetch robots-lego
       - name: make ci-fast
         run: make ci-fast
 

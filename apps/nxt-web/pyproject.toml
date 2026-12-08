@@ -9,6 +9,11 @@ dependencies = [
     "nxt-python>=3.5.1",
 ]
 
+# --engine mujoco (RFC-0037): the physics world beside the kinematic one. Optional: the Pi on a real robot never installs it.
+# Pinned at the Makefile's MUJOCO_VERSION (Pollen's); test_mj_scene checks the two agree.
+[project.optional-dependencies]
+mujoco = ["mujoco==3.10.0"]
+
 # nxt-web writes its recordings as Observatory runs (ADR-0013): the run format is a path source (libs/runfile), not a release. The gate
 # socket (RFC-0033 gap 4) answers in the gate's protocol (libs/gate), also a path source.
 [tool.uv.sources]

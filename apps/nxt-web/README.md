@@ -43,12 +43,24 @@ make nxt-web NXT_LINK=bluetooth    # or usb / auto; NXT_HOST, NXT_PORT too
 make nxt-web-fake                  # simulated brick with made-up readings, nothing moves
 uv run nxt-web --help              # the same, from apps/nxt-web/
 uv run nxt-web --sim --world ../../scenes/apartment/scene.json --start 0 2 90   # a simulated brick driving in a world
+uv run nxt-web --sim --engine mujoco --world ../../scenes/apartment/scene.json --start 0 2 90   # the same on MuJoCo's physics
 ```
 
 `--sim` (nxt_lab/world.py) integrates the two track powers into a pose, stops at the scene's boxes,
 and reads the ultrasonic from the world, so the 15 cm obstacle stop fires on a real distance. Its
 numbers (speeds, turn slip, the sensor's cone) are assumptions until measured; `--sim-params` takes
 a JSON file that overrides them. Colour is not simulated.
+
+`--engine mujoco` (RFC-0037, `nxt_lab/mj_world.py`) runs the same `--sim` on MuJoCo instead of the
+kinematic world: the Shooterbot model `robots/nxt-shooterbot/robot.xml` (made from its LDraw model
+by `robots/ldraw/from_ldraw.py`; level 1, tracks as rows of driven wheels, an assumed 0.7 kg)
+drives on the scene's floor and boxes, the pose is the chassis', the tachos are the wheels'
+angles, and the ultrasonic is nine rangefinder rays. It needs MuJoCo, an optional extra (`make
+nxt-sync` installs it; elsewhere `uv sync --extra mujoco` in this folder), and the model's meshes
+(`make ldraw-fetch robots-lego`). The Pi never needs either. The default stays `--engine
+kinematic`. The model turns by its own geometry, so `turn_rad_s` and `turn_slip` of `--sim-params`
+do not apply to it; the robot turns about 2.8 times faster than the kinematic world's. Every
+number of the model is an assumption until measured (RFC-0037, level 2).
 
 **Anywhere, in Docker** (`apps/nxt-web/Dockerfile`; config and recordings in the `nxt-web-data` volume):
 
