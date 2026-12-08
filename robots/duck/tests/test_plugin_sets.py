@@ -84,7 +84,7 @@ LEAKS = {
     "looking": (Looking, ("along_m", "continue_m", "survey_steps", "survey_step_deg", "overhead_clear_m", "standoff_m")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
-    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "live_map", "grid", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
     "local_controller": (LocalController, ("lateral",)),
 }
 
@@ -176,6 +176,8 @@ for label, spec in PLUGIN_SETS.items():
               not hasattr(loc, "place") or callable(loc.place))
         bad = not_callable(loc, "bind", "pose", "fix", "grid", "needs_stationary", "settle", "on_odom", "commanded", "to_map", "frame_delta", "nudge")
         check(f"{tag} localisation: the Protocol's calls are there", not bad, bad)
+        check(f"{tag} localisation: mapd draws a map (RFC-0038 step 6e): live_map is True and grid is the call the core's LiveMap plans on",
+              loc.live_map is True and callable(loc.grid))
 
         # ---- RFC-0038 step 4: every leak is a Protocol member, and the duck's values are pinned -------------------------------------
         plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc, "local_controller": ctl, "looking": lk}

@@ -16,8 +16,7 @@ SET = {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation"
 
 
 def plugin_set(profile, **localisation) -> dict:
-    """One instance of each interface's plugin for a robot with this profile; `localisation` is dead_reckoning's settings (extent,
-    scene, res_m, fix)."""
+    """One instance of each interface's plugin for a robot with this profile; `localisation` is dead_reckoning's settings (fix)."""
     out = {interface: PLUGINS[ident](profile) for interface, ident in SET.items() if interface != "localisation"}
     out["localisation"] = PLUGINS[SET["localisation"]](profile, **localisation)
     return out

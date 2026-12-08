@@ -86,7 +86,7 @@ try:
     start([LEGO_CONNECT, "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(ROBOT), "--depth-socket", str(DEPTH),
            "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"])
 
-    plugins = lego_lab.plugin_set(prof, extent=(-4.0, 4.0, -3.0, 3.0))
+    plugins = lego_lab.plugin_set(prof)
     lw, rs, loc = plugins["locomotion"], plugins["range_sensing"], plugins["localisation"]
     rpc = jsonrpc.Client(ROBOT, hello={"client": "navigator"})
     lw.bind(rpc)
@@ -102,9 +102,8 @@ try:
     check("states arrive and feed dead_reckoning; frames arrive and feed range1d", wait(lambda: len(states) >= 5 and len(seen_frames) >= 5, 10),
           (len(states), len(seen_frames)))
     rpc.call("gate.acquire")
-    check("placed at the start the pose is the placement, and the planner's grid is the apartment's extent",
-          loc.place(START) is not None and loc.fix(lambda **kw: None) and all(abs(a - b) < 0.02 for a, b in zip(loc.pose(), START))
-          and loc.grid()["width"] == 160, loc.pose())
+    check("placed at the start the pose is the placement",
+          loc.place(START) is not None and loc.fix(lambda **kw: None) and all(abs(a - b) < 0.02 for a, b in zip(loc.pose(), START)), loc.pose())
 
     # ---- range1d at rest: the north wall's inner face is at y 2.94, the sensor 0.10 ahead of the centre ---------------------------------
     fv = rs.derive(seen_frames[-1], states[-1], 0.0, loc.pose())

@@ -33,6 +33,7 @@ from navcore.frames import compose, move_xy
 from navcore.goals import STALLED_WHY, NO_PROGRESS_S, PROGRESS_M, Progress, goal_ring, goal_rings, plan_narrowing
 from navcore.grid import FREE_COST, LETHAL_COST, CostGrid, EmptyMap, clearance, keep_current, nearest_free, path_length, plan, thin
 from navcore.interfaces import RULES, RunWriter
+from navcore.mapsource import LiveMap, free_box_of
 from navcore.memory import LOW_CELL_M, LOW_FRAMES      # noqa: F401 - the old name's users read them from the navigator's module
 from navcore.side_drops import SuspectMemory, continuation, continues, edge_from_glance, in_the_way, look_targets
 from navcore.stuck import StuckWatch
@@ -169,7 +170,8 @@ class Navigator:
     nav_fixes = frozenset()   # the fixes under test (NAV_FIXES), none by default
     goal_clearance_m = None   # the goal's own lethal ring (go_to's clearance_m), None: the profile's
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
-    map_source = None         # where the planner's grid comes from: None is the localisation plugin's own map (mapd's); anything with its `grid` call
+    map_source = None         # where the planner's grid comes from (navcore.interfaces.MapSource): the localisation's live map, else the free box (configure); a run may set another
+    _map_told = False         # the run has been told the map source's `describe` (_go_to)
     mapd = None               # the map service's connection, when the localisation names one (__init__); none for a source that knows its pose and no map
 
     def __init__(self, sockets: dict, profile_source, log: Path | None = None, runlog: RunWriter | None = None, client: str | None = None,
@@ -295,6 +297,10 @@ class Navigator:
         self.range = rs = self.plugins["range_sensing"]
         self.localisation = mp = self.plugins["localisation"]
         self.looking = self.plugins["looking"]
+        if self.map_source is None:
+            # the planner plans on its map source only; the localisation places the robot. No prior map or site exists in the core yet
+            # (RFC-0040 S1), so a localisation that draws a map is planned on (LiveMap) and one that does not gets the free box
+            self.map_source = LiveMap(mp) if mp.live_map else free_box_of(profile, mp.pose)
         self.controller = self.kit.local_controller(profile, local_controller, TICK_S)      # the run's model, when the profile names one
         lw.bind(getattr(self, "robot", None))
         self.looking.bind(getattr(self, "robot", None))
@@ -870,10 +876,18 @@ class Navigator:
     def mapd_grid(self) -> dict:
         """The localisation source's grid as the navigator uses it: scaled like the odometry, and in the belief's frame (the
         pose, the memory and the grid are then one frame, whatever the belief took from the source: after a held jump or a
-        landmarks' nudge the walls sat displaced against the duck). The map is asked of `map_source`, which is the localisation plugin
-        itself unless a run gives another (RFC-0038 revision 3, step 6e: a prior map for a robot whose localisation maps nothing)."""
+        landmarks' nudge the walls sat displaced against the duck). The map is asked of `map_source` alone (RFC-0038 step 6e, D9): the
+        localisation's live map for a robot whose localisation maps, else the free box or the map a run gives."""
         self.sync_memory()
-        return (self.map_source or self.localisation).grid(self.frames_on, self.fix_fault, self.fault_grid, self._t0)
+        return self.map_source.grid(self.frames_on, self.fix_fault, self.fault_grid, self._t0)
+
+    def _tell_map(self) -> None:
+        """Once per navigator: what the run records of its map source (`map {mode, extent, ...}`), so a run planned on a free box is
+        never read as one planned on a map. The localisation's own live map is not told: the duck's run is as it was."""
+        if self._map_told or isinstance(self.map_source, LiveMap):
+            return
+        self._map_told = True
+        self.record(event="map", **self.map_source.describe())
 
     def grid(self) -> CostGrid:
         g = self._map_raw = self.mapd_grid()
@@ -1142,6 +1156,7 @@ class Navigator:
             self.survey()
         if self.localisation.pose() is None:
             return {"status": "refused", "why": "no pose on the map yet"}
+        self._tell_map()
         path, planned_at, st = None, 0.0, FollowState()
         stuck = StuckWatch(self.loco.stuck.window_s, self.loco.stuck.moved_max_m,
                            max_gap_s=STUCK_MAX_GAP_S if "stuck-gap" in self.nav_fixes else None)

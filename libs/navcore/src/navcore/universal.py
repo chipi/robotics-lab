@@ -8,6 +8,7 @@ Not keys of the profile: the stall rule's own numbers (`navcore.goals.PROGRESS_M
 
 # the footprint's circle and its two planning rings; the follower's reach and tolerance; the slowest speed and turn rate the recovery walks by; the
 # squeeze that slows a turn and the stuck watch; the pace; the rest after a leg; the planner's cell
+CELL = "localisation.grid_res_m"
 UNIVERSAL = (
     "footprint.radius_m", "footprint.lethal_m", "footprint.inflate_m",
     "locomotion.slowest_mps", "locomotion.yaw_max_rad_s", "locomotion.lookahead_m", "locomotion.lookahead_near_m", "locomotion.goal_tol_m",
@@ -15,7 +16,7 @@ UNIVERSAL = (
     "locomotion.stuck.window_s", "locomotion.stuck.moved_max_m",
     "locomotion.pace.caution_mps", "locomotion.pace.look_m", "locomotion.pace.unknown_reach_m",
     "locomotion.rest.window_s", "locomotion.rest.still_m", "locomotion.rest.still_deg", "locomotion.rest.max_s",
-    "localisation.grid_res_m",
+    CELL,
 )
 
 

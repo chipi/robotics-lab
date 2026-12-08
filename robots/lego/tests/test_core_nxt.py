@@ -144,7 +144,7 @@ class Stub:
 
 class Core(Navigator):
     """The navigator a LEGO robot builds on: the LEGO plugin set (the registry's, step 7, is not built), no calibration keys of its own."""
-    kit = RobotKit(load_plugins=lambda p: lego_lab.plugin_set(p, extent=(-4.0, 4.0, -3.0, 3.0)), local_controller=lambda p, s, t: Rules(),
+    kit = RobotKit(load_plugins=lambda p: lego_lab.plugin_set(p), local_controller=lambda p, s, t: Rules(),
                    joints=(), recovery=types.SimpleNamespace(CREEP_M=0.1, MAX_ATTEMPTS=0, pose_refusal=lambda out: False))
 
 
@@ -180,7 +180,11 @@ for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
                   and (nav.loco.stuck.window_s, nav.loco.stuck.moved_max_m, nav.loco.slow_clearance_m) == (3.0, 0.05, p.locomotion.slow_clearance_m)
                   and nav.pace_cfg.caution_mps == p.locomotion.pace.caution_mps == p.locomotion.slowest_mps
                   and (nav.rest_limits.window_s, nav.rest_limits.still_m, nav.rest_limits.max_s) == (0.2, 0.002, 2.0)
-                  and nav.localisation.res_m == p.localisation.grid_res_m == 0.05)
+                  and p.localisation.grid_res_m == 0.05)
+            check(f"{tag}: the localisation draws no map, so the planner's map source is the core's free box, in the profile's cell and side",
+                  nav.localisation.live_map is False and nav.localisation.grid is None and nav.map_source.ident == "free_box@1"
+                  and nav.map_source.live is False and nav.map_source.res_m == p.localisation.grid_res_m
+                  and nav.map_source.side_m == p.localisation.free_box_m == 8.0, (nav.map_source.ident, nav.map_source.side_m))
             check(f"{tag}: what a robot with no drop, no head and no camera gives the core: no drop numbers, no looking, no objects",
                   (nav.cliff_stop_m, nav.drop_frames, nav.drop_lethal_m, nav.look_along_m, nav.continue_m) == (0.0, 0, 0.0, 0.0, 0.0)
                   and nav.layer_m == 0.8 and nav.limits is None and nav.suspects.suspected == set() and nav.looking.survey_steps == 0)
@@ -195,10 +199,17 @@ for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
             deadline = time.monotonic() + 5
             while nav.state.latest is None and time.monotonic() < deadline:
                 time.sleep(0.05)
-            out = nav.go_to((0.6, 0.0), 30.0)
+            # placed at (1.5, -0.5), nowhere near the scene's centre: the box is the square round that, not the scene's (-4, 4, -3, 3)
+            nav.localisation.place((1.5, -0.5, 0.0))
+            out = nav.go_to((2.1, -0.5), 30.0)
             with stub.lock:
                 stub.advance()
                 at = (stub.x, stub.y)
+            maps = [r for r in map(json.loads, log.read_text().splitlines()) if r.get("event") == "map"]
+            check(f"{tag}: the run records its map once, as free_box with the extent round the start pose, which is not the scene's bounds",
+                  len(maps) == 1 and maps[0]["mode"] == "free_box" and maps[0]["source"] == "free_box@1"
+                  and maps[0]["extent"] == [-2.5, 5.5, -4.5, 3.5] and maps[0]["extent"] != [-4.0, 4.0, -3.0, 3.0], maps)
+            check(f"{tag}: no scene file was read: runfile.scenefile was never imported", "runfile.scenefile" not in sys.modules)
             check(f"{tag}: a goal 0.6 m ahead is reached (the core's follower, the LEGO plugins, the stub's kinematics)",
                   out.get("status") == "reached" and math.dist(at, (0.6, 0.0)) < 0.25, (out, at))
             sent = [m for who, m in stub.calls if who == "robot"]
@@ -210,6 +221,50 @@ for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
             stub.close()
             time.sleep(0.1)
         check(f"{tag}: closing sent the lease back", ("robot", "gate.release") in stub.calls)
+
+# a prior map (a MapSource a run gives; the file's reader is RFC-0040 S1) is planned on before the robot moves: a wall across the way with a gap at
+# its north end, known to the stub source and to no sensor. The first plan goes round it from the start pose; the free box would have gone straight.
+class PriorStub:
+    ident, live = "prior_map@1", False
+    res, org, size = 0.05, -1.5, 60
+
+    def __init__(self):
+        self.asked = 0
+
+    def describe(self):
+        return {"mode": "prior", "source": "stub", "extent": [-1.5, 1.5, -1.5, 1.5]}
+
+    def grid(self, frames_on=True, fault=None, fault_grid=False, t0=0.0):
+        self.asked += 1
+        cells = ["."] * (self.size * self.size)
+        for cy in range(0, 50):                    # y from -1.5 to 1.0
+            for cx in range(39, 42):               # x from 0.45 to 0.60
+                cells[cy * self.size + cx] = "#"
+        return {"res_m": self.res, "origin": [self.org, self.org], "width": self.size, "height": self.size, "cells": "".join(cells)}
+
+
+stub = Stub("prior")
+log = tmp / "prior.jsonl"
+nav = Core({"robot": stub.robot_path, "depth": stub.depth_path}, lambda: profile("nxt"), log=log, client="lego-core-test")
+prior = PriorStub()
+nav.map_source = prior
+try:
+    deadline = time.monotonic() + 5
+    while nav.state.latest is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    nav.go_to((1.0, 0.0), 3.0)
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    first = next((r for r in rows if r.get("event") == "plan"), None)
+    told = [r for r in rows if r.get("event") == "map"]
+    check("a prior map planned on before the robot moves: the first plan is made from the start pose, round the wall only the source knew",
+          first is not None and prior.asked >= 1 and math.dist(first["pose"][:2], (0.0, 0.0)) < 0.03 and max(p[1] for p in first["path"]) > 1.0,
+          (first and first["pose"], first and max(p[1] for p in first["path"])))
+    check("... and the run records that map as the source describes it, once, not as a free box",
+          len(told) == 1 and told[0]["mode"] == "prior" and told[0]["source"] == "stub", told)
+finally:
+    nav.close()
+    stub.close()
+    time.sleep(0.1)
 
 # a map socket handed to a navigator whose localisation names no map service is not opened: the declaration, not the socket, decides
 stub = Stub("handed-a-map")

@@ -43,6 +43,7 @@ class Mapd:
         self._corrected = {}         # raw odometry pose -> corrected pose, the newest ones: to_map is asked with a raw pose
         self.grid_res_m = loc.grid_res_m
         self.source = loc.get("source", "mapd")      # the map service it draws on: the navigator binds its map socket because of this
+        self.live_map = True         # it draws a map as it goes: the core's LiveMap plans on `grid` (RFC-0038 step 6e)
         # what the navigator keeps objects and checks a loop closure by (RFC-0038 step 6d: it reads them here, not from the profile)
         self.landmarks, self.closure_agree_m = loc.landmarks, loc.closure.agree_m
         self.assoc_m, self.unique_m = profile.error_budget.assoc_m, profile.error_budget.unique_m

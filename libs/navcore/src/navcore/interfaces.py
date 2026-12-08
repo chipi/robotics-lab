@@ -169,8 +169,25 @@ class RangeSensing(Protocol):
 
 
 @runtime_checkable
+class MapSource(Protocol):
+    """Where the planner's grid comes from (RFC-0040 section 3.3, RFC-0038 D9): a prior map, a site's map, a live map (`LiveMap` over
+    a localisation that maps) or the all-free box (`FreeBox`). The navigator plans on its map source only; the localisation only
+    places the robot on it. The navigator asks `grid` at each replan, so a source answers from memory."""
+
+    ident: str      # "live_map@1", "free_box@1", "prior_map@1"
+    live: bool      # True: the grid grows while the robot moves, so frontiers mean something
+
+    def describe(self) -> dict:
+        """Once, at the start of a run: what the run records of the map (`mode`, the `extent`, and for a file its id and sha256)."""
+
+    def grid(self, frames_on: bool = True, fault=None, fault_grid: bool = False, t0: float = 0.0) -> dict:
+        """The grid dict (res_m, origin, width, height, cells) in the belief's frame. The fault arguments are the simulator's test
+        injection into a live map; a source that is not one ignores them."""
+
+
+@runtime_checkable
 class Localisation(Protocol):
-    """Where the robot is, the map it has, and how sure."""
+    """Where the robot is, how sure, and the map it draws if it draws one (`live_map`), which the core's `LiveMap` adapts."""
 
     name: str
     version: int
@@ -180,6 +197,8 @@ class Localisation(Protocol):
     source: str | None      # the map service the source draws on (the duck's `mapd`), None for one that has none: the navigator binds a map socket only for the former
     seen: dict | None       # the source's last account of itself (lost, loops, relocalizations, islands); None before it says anything
     place: Callable | None  # place(pose) -> the frame change; None for a source that cannot be placed on the map
+    live_map: bool          # True: the source draws a map as it goes (mapd's) and `grid` answers; False: it only places the robot, `grid` is None and the navigator plans on another map source
+    grid: Callable | None   # grid(frames_on, fault, fault_grid, t0) -> the map as a grid dict (res_m, origin, width, height, cells), in the belief's frame and the robot's true metres; None unless `live_map`
     # What the navigator needs of a source to keep objects (a camera's, RFC-0016) and to check a loop closure against them; None for a source with
     # no landmark numbers, which refuses the objects. The gate's own numbers (`belief.fix`: jump, parted, move) are the belief's.
     landmarks: Any | None   # the relocaliser's numbers: match_m, range_m, anchor_*, window_s, min_n, spread_m, deadband_m, gain, max_step_m
@@ -196,9 +215,6 @@ class Localisation(Protocol):
     def fix(self, record, frames_on: bool = True, fault=None, t0: float = 0.0) -> bool:
         """Ask the source for a fix and apply it (the gate holds a jump too large to believe); what it says about itself it says
         through `record`. False when there was none."""
-
-    def grid(self, frames_on: bool = True, fault=None, fault_grid: bool = False, t0: float = 0.0) -> dict:
-        """The map as a grid dict (res_m, origin, width, height, cells), in the belief's frame and the robot's true metres."""
 
     def needs_stationary(self) -> bool:
         """Does the source map only when the robot stands still (so the navigator stops to let it)."""

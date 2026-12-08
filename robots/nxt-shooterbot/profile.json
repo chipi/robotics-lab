@@ -85,8 +85,9 @@
   },
   "localisation": {
     "grid_res_m": 0.05,
-    "measured": "assumed, not measured: grid_res_m is the duck's (robots/duck/profile.json localisation.grid_res_m), the cell the planner's rings and shadows were tuned on, and dead_reckoning@1's own default (RES_M)",
-    "why": "the planner's cell (RFC-0038 D14): the size of one cell of the grid the navigator plans on, whatever draws it. No `source` key: this robot's localisation (dead_reckoning@1) names no map service, so no map socket is given to its navigator"
+    "free_box_m": 8.0,
+    "measured": "assumed, not measured: grid_res_m is the duck's (robots/duck/profile.json localisation.grid_res_m), the cell the planner's rings and shadows were tuned on; free_box_m is the apartment scene's longer side (8 m, scenes/apartment/scene.json bounds -4 to 4), a guess at a room-sized place, not a measure of anywhere this robot has been",
+    "why": "the planner's cell (RFC-0038 D14): the size of one cell of the grid the navigator plans on, whatever draws it. free_box_m: the side of the all-free square round the start pose that the navigator plans on when a run names no map (RFC-0040 Q10, free_box@1), outside which nothing is passable; the core never takes this extent from a scene file. No `source` key: this robot's localisation (dead_reckoning@1) names no map service, so no map socket is given to its navigator"
   },
   "capabilities": {
     "recognisers": [],

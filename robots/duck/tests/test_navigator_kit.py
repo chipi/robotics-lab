@@ -13,6 +13,7 @@ from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.nav.run import Navigator
 from duck_lab.profile import load
 from navcore.interfaces import no_calibration
+from navcore.mapsource import LiveMap
 
 failures = []
 
@@ -168,16 +169,26 @@ check("... a kit that gives none adds none: no `tof` and no `sensor`", nav.cal_f
 
 # ---- the map's source ---------------------------------------------------------------------------------------------------------------------
 args = []
-loc = types.SimpleNamespace(grid=lambda *a: (args.append(("localisation", a)), {"from": "localisation"})[1])
+loc = types.SimpleNamespace(name="stub", live_map=True, grid=lambda *a: (args.append(("localisation", a)), {"from": "localisation"})[1])
 src = types.SimpleNamespace(grid=lambda *a: (args.append(("source", a)), {"from": "source"})[1])
 base = dict(sync_memory=lambda: None, localisation=loc, frames_on=True, fix_fault=(1.0, 0.1, 0.2), fault_grid=True, _t0=5.0)
-check("with no map source the planner's grid is the localisation plugin's, asked with the frames flag, the fix fault, the grid fault and t0",
-      Navigator.mapd_grid(types.SimpleNamespace(map_source=None, **base)) == {"from": "localisation"}
+check("the planner's grid is its map source's alone (RFC-0038 step 6e): with the localisation's LiveMap, the localisation plugin's, asked with the frames flag, the fix fault, the grid fault and t0",
+      Navigator.mapd_grid(types.SimpleNamespace(map_source=LiveMap(loc), **base)) == {"from": "localisation"}
       and args == [("localisation", (True, (1.0, 0.1, 0.2), True, 5.0))], args)
+nav = Navigator.__new__(Navigator)
+nav.configure(REAL)
+check("the duck's map source, once configured, is the core's LiveMap over its own mapd localisation, and it is live",
+      isinstance(nav.map_source, LiveMap) and nav.map_source.localisation is nav.localisation and nav.map_source.live is True
+      and nav.localisation.live_map is True and nav.map_source.ident == "live_map@1", nav.map_source)
+nav = Navigator.__new__(Navigator)
+mine = types.SimpleNamespace(grid=lambda *a: {})
+nav.map_source = mine
+nav.configure(REAL)
+check("a map source a run gave before configure is kept, not replaced by the localisation's", nav.map_source is mine)
 args.clear()
 check("with one it is that source's, asked the same, and the localisation is not asked",
       Navigator.mapd_grid(types.SimpleNamespace(map_source=src, **base)) == {"from": "source"} and args == [("source", (True, (1.0, 0.1, 0.2), True, 5.0))], args)
-check("the navigator class has no map source of its own (the default is the localisation plugin's)", Navigator.map_source is None)
+check("the navigator class has no map source of its own (configure gives one)", Navigator.map_source is None)
 
 print("FAIL" if failures else "PASS", len(failures))
 sys.exit(1 if failures else 0)

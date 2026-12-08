@@ -8,7 +8,8 @@ Parametrised over robots and their profiles' variants: a robot's set joins SETS 
 import sys
 
 from navcore.grid import CostGrid, EmptyMap
-from navcore.interfaces import NO_DROPS, Localisation, Locomotion, Looking, RangeSensing
+from navcore.interfaces import NO_DROPS, Localisation, Locomotion, Looking, MapSource, RangeSensing
+from navcore.mapsource import free_box_of
 
 import lego_lab
 from support import StubRobot, check, finish, profile
@@ -23,7 +24,8 @@ LEAKS = {
     "looking": (Looking, ("along_m", "continue_m", "survey_steps", "survey_step_deg", "overhead_clear_m", "standoff_m")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
-    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
+    "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "live_map", "grid", "landmarks", "closure_agree_m", "assoc_m",
+                                  "unique_m")),
 }
 
 # The robots' values as the navigator reads them: each derived or stated in the profile (robots/<robot>/profile.json, with where from).
@@ -54,7 +56,7 @@ for robot, variants in SETS.items():
     for variant in variants:
         tag = f"{robot}/{variant}"
         prof = profile(robot, variant)
-        loaded = lego_lab.plugin_set(prof, extent=(-4.0, 4.0, -3.0, 3.0))
+        loaded = lego_lab.plugin_set(prof)
         got = {i: p.ident for i, p in loaded.items()}
         check(f"{tag}: the set's idents", got == NAMES, got)
         lw, rs, loc, lk = loaded["locomotion"], loaded["range_sensing"], loaded["localisation"], loaded["looking"]
@@ -104,17 +106,22 @@ for robot, variants in SETS.items():
         check(f"{tag} localisation: belief is the shared Localizer", not bad, bad)
         check(f"{tag} localisation: scale is a number, by_speed a list, seen exists and is None, place is callable",
               not not_numbers(loc, "scale") and isinstance(loc.by_speed, list) and loc.seen is None and callable(loc.place))
-        bad = not_callable(loc, "bind", "pose", "fix", "grid", "needs_stationary", "settle", "on_odom", "commanded", "to_map", "frame_delta", "nudge")
+        bad = not_callable(loc, "bind", "pose", "fix", "needs_stationary", "settle", "on_odom", "commanded", "to_map", "frame_delta", "nudge")
         check(f"{tag} localisation: the Protocol's calls are there", not bad, bad)
+        check(f"{tag} localisation: it draws no map (RFC-0038 D9, step 6e): live_map is False and grid is None, not a method",
+              loc.live_map is False and loc.grid is None, (loc.live_map, loc.grid))
+        # what the navigator plans on instead: the core's free box from the profile's number, a grid the planner can build on
         try:
-            g = loc.grid()
+            box = free_box_of(prof, lambda: (1.0, 2.0, 0.0))
+            g = box.grid()
             CostGrid.from_map_grid(g, lethal_m=0.12, inflate_m=0.25)
             built = True
         except EmptyMap:
             built = False
-        check(f"{tag} localisation: grid is a map.grid dict the planner can build on, never EmptyMap",
-              built and {"res_m", "origin", "width", "height", "cells"} <= set(g) and g["width"] > 0 and g["height"] > 0
-              and len(g["cells"]) == g["width"] * g["height"])
+        check(f"{tag} map source: the profile's free_box_m gives a MapSource whose grid is a map.grid dict the planner can build on, never EmptyMap",
+              built and isinstance(box, MapSource) and box.live is False and {"res_m", "origin", "width", "height", "cells"} <= set(g)
+              and g["width"] > 0 and g["height"] > 0 and len(g["cells"]) == g["width"] * g["height"] and set(g["cells"]) == {"."}
+              and g["origin"] == [1.0 - prof.localisation.free_box_m / 2, 2.0 - prof.localisation.free_box_m / 2], (g["origin"], g["width"]))
 
         # ---- looking ----------------------------------------------------------------------------------------------------------------
         check(f"{tag} looking: capable is False, and a look is refused as {{'failed': why}}, not raised",

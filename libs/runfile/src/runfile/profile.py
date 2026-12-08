@@ -302,7 +302,7 @@ SCHEMA = {
                 "max_s": "pos", "collect_s": "pos", "back_s": "pos", "along_m": "pos", "continue_m": "pos", "survey_steps": "int",
                 "survey_step_deg": "pos"},
     "localisation": {
-        "source": "str", "maps_only_at_stops": "bool", "grid_res_m": "pos",
+        "source": "str", "maps_only_at_stops": "bool", "grid_res_m": "pos", "free_box_m": "pos",
         "odometry": {"scale": "pos", "at_speed_mps": "pos", "by_speed": "pos_map", "straight_rad_s": "pos"},
         "fix": {"jump_m": "pos", "jump_rad": "pos", "record_m": "pos", "loop_credit_s": "pos", "hold_n": "int", "hold_agree_m": "pos",
                 "hold_agree_rad": "pos", "offset_max_m": "pos", "offset_half_s": "pos", "move_m": "pos", "move_rad": "pos",
