@@ -124,6 +124,7 @@ nav:
     - RFC-0036 — More than one robot: rfc/RFC-0036-multi-robot.md
     - RFC-0037 — The LEGO robots in MuJoCo: rfc/RFC-0037-lego-in-mujoco.md
     - RFC-0038 — A navigator for any robot: rfc/RFC-0038-navigator-for-any-robot.md
+    - RFC-0039 — Sensor kits for the LEGO robots: rfc/RFC-0039-lego-sensor-kits.md
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md

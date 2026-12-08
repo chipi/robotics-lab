@@ -106,5 +106,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
 - [RFC-0038 — A navigator for any robot: the duck's navigator split into a core and
   plugins](RFC-0038-navigator-for-any-robot.md) (Accepted, 2026-12-08: D1 to D7 as
   recommended; RFC-0025 step 3; nothing built)
+- [RFC-0039 — Sensor kits for the LEGO robots: one body, many sensor sets, the same in sim and on
+  the floor](RFC-0039-lego-sensor-kits.md) (Proposed, 2026-12-08; built after RFC-0038 step 10)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

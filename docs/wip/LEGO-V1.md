@@ -126,4 +126,6 @@ opened in the Observatory.
 
 The Pi hybrids, level-2 physics, the legged robot. Goal runs for the LEGO robots come from the
 navigator split, decided for v1 on 2026-12-08: [RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md)
-(the NXT to a goal in MuJoCo first, then the EV3).
+(the NXT to a goal in MuJoCo first, then the EV3). The sensors on the hybrids (the 8x8, the
+OAK-D Lite and D435f with their sim adapters, the lidar, the IMU, the iPhone 15 Pro as truth and
+as an apartment scanner) come after that: [RFC-0039](../rfc/RFC-0039-lego-sensor-kits.md).
