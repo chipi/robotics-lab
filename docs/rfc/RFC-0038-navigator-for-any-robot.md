@@ -194,6 +194,15 @@ start and is not used.
   under and over) passed on the unchanged code first and unchanged after; three mutants (`<` to
   `<=` on the drop and the block, the streak check dropped) fail it. Not covered: real 15 Hz
   frames, `_arc_clear` and the pivot gate, the sweep guard, what follows a stop.
+- **Step 5, slice 2 (head and drops):** the head was already behind the Looking plugin
+  (`duck_head.look_at`, `restore`); `glance_at` and `look_along` only read frames and stay in
+  `run.py`. `side_drops` turned out to be geometry, not the duck's: it moved whole to
+  `navcore.side_drops` (one import changed; the old path an alias until step 8), its numbers still
+  tuned for the 8x8 (parameters when a second sensor needs them). The low-band memory and the
+  placing of a cliff stop's drops are `navcore.memory`; the navigator keeps the state.
+  `robots/duck/tests/test_drop_memory.py` (70 checks) passed on the unchanged code first and
+  unchanged after; eleven mutants on the moved comparisons and numbers each fail it. Not
+  covered: real frames and the real head, the depth thread's concurrent use of the suspects.
 
 ## 5. Not in this RFC
 

@@ -87,6 +87,44 @@ Before the noise models: the OAK-D Lite and the D435f recorded side by side in t
 the RPLIDAR C1 (and the iPhone's pose) as the reference, over the cases that matter: plain walls,
 edges, glossy floor, dark corners, sunlight. The recording is kept and the models are fitted to it.
 
+### 2.7 The mechanical side: a deck on top, and the phone
+
+**A sensor deck.** One LEGO Technic deck per robot, pinned to the body at fixed points, carries
+the Pi, the power bank and the sensors; it comes off with the pins, so the robot stays a LEGO
+robot. Technic holes are on an 8 mm grid; the Pi 5's mounting holes (58 x 49 mm, M2.5) are not
+(58 / 8 is 7.25), so the Pi needs an adapter between the two: a 3D-printed or laser-cut plate
+with Technic pin holes on one side and the Pi's holes on the other, or, without a printer, a flat
+plate with Technic pins glued in, or the Pi in its case strapped to a Technic frame. The
+non-LEGO sensors take the same adapter: the BNO085 and the 8x8 breakouts on M2.5 standoffs, the
+cameras on their 1/4-inch tripod thread, the lidar on its own holes.
+
+**Where each part goes:**
+
+| Part | Place | Why |
+| --- | --- | --- |
+| RPLIDAR C1 | the highest point, nothing around it | it scans a flat 360-degree plane; anything at its height is a blind sector |
+| OAK-D Lite or D435f | the front, tilted down a little | it must see the floor ahead for drops as well as obstacles |
+| VL53L8CX | the front, low, as on the duck | its 45-degree cone covers the floor just ahead |
+| BNO085 | near the centre between the wheels, screwed down | an IMU reads the frame it sits on: wobble is noise |
+| Power bank | low and centred | it is the heaviest part |
+| Pi 5 | where the cooler has air and the cables are short | the cooler blows up and out |
+
+**Weight and balance.** The payload is heavy for a LEGO robot. Weights below are from memory and
+not checked: a 20 000 mAh bank about 350 to 450 g, the lidar about 110 g, a camera 60 to 75 g, the
+Pi with its cooler about 50 g, the phone about 187 g. A full deck can match the EV3 base's own
+0.85 kg (an assumption itself). The model already shows the danger: braked hard, the bare EV3 base
+pitches 20 degrees onto its nose (LEGO-V1 step 2). So the deck is modelled before it is built: in
+MuJoCo each part is a body with its mass at its mount pose (the mount kit of 2.1 carries both), and
+the sim says whether the robot tips on a brake, how much slower it accelerates, and where the
+centre of mass must stay. A smaller bank (10 000 mAh) is the first answer if it tips.
+
+**The iPhone.** A phone clamp with a 1/4-inch thread (or a cradle of Technic frames with rubber
+pads) on the deck, low and at the front of the EV3 base, facing forward. Two rules: it is rigid to
+the chassis, because ARKit's pose is truth for the robot only when the phone cannot move on it; and
+the offset from the phone to the robot's base frame is measured once and kept with the kit (a pose
+in the mount file), so its pose converts to the robot's. It must not block the lidar's plane or a
+camera's view. The phone is not carried by the tracked NXT (narrow, top-heavy).
+
 ## 3. Steps
 
 1. Mount kits: the file, its loader, one kit per robot with today's ultrasonic (no behaviour
@@ -96,7 +134,9 @@ edges, glossy floor, dark corners, sunlight. The recording is kept and the model
 4. The camera adapter with the two settings files, fitted to step 3.
 5. The lidar in MuJoCo and the scan plugin.
 6. The iPhone: the truth recording on a real run, and an apartment scene from a scan.
-7. The hybrids on the floor: each kit on the real robot, the same challenges as in sim.
+7. The deck in MuJoCo (2.7): the payload's masses at their poses; the brake, tipping and
+   acceleration checked; then the deck built in LEGO with its adapters.
+8. The hybrids on the floor: each kit on the real robot, the same challenges as in sim.
 
 ## 4. Not in this RFC
 
@@ -112,3 +152,5 @@ recordings the operator mentioned (a separate idea).
 - Whether the virtual 8x8 from a depth image is good enough for mapd, or the cameras need their
   own grid step.
 - Whether CI can render (2.3); if not, camera tests run on the workstation only.
+- The Pi's adapter plate (2.7): printed, cut, or improvised, depending on whether the operator has
+  a 3D printer or access to one.
