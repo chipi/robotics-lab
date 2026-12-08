@@ -46,7 +46,8 @@ class Stub:
     def __init__(self, name: str):
         self.dir = tmp / name
         self.dir.mkdir()
-        self.robot_path, self.depth_path = self.dir / "robot.sock", self.dir / "depth.sock"
+        self.robot_path, self.depth_path, self.map_path = self.dir / "robot.sock", self.dir / "depth.sock", self.dir / "map.sock"
+        self.map_connections = 0       # a connector has no map socket; this one exists only to see whether a navigator opens one it was handed
         self.calls, self.lock, self.stop = [], threading.Lock(), threading.Event()
         self.x = self.y = self.yaw = 0.0
         self.cmd, self.cmd_at, self.last = (0.0, 0.0), 0.0, time.monotonic()
@@ -95,9 +96,14 @@ class Stub:
                     self.wfile.write((json.dumps(jsonrpc.result(rid, {"name": "stub", "protocol": 1})) + "\n").encode())
                     self.wfile.flush()
 
+        class Map(socketserver.StreamRequestHandler):
+            def handle(self):
+                stub.map_connections += 1
+
         socketserver.ThreadingUnixStreamServer.daemon_threads = True
         self.servers = [socketserver.ThreadingUnixStreamServer(str(self.robot_path), Robot),
-                        socketserver.ThreadingUnixStreamServer(str(self.depth_path), Depth)]
+                        socketserver.ThreadingUnixStreamServer(str(self.depth_path), Depth),
+                        socketserver.ThreadingUnixStreamServer(str(self.map_path), Map)]
         for s in self.servers:
             threading.Thread(target=s.serve_forever, daemon=True).start()
 
@@ -204,6 +210,15 @@ for robot, speed in (("nxt", 0.3), ("ev3", 0.497)):
             stub.close()
             time.sleep(0.1)
         check(f"{tag}: closing sent the lease back", ("robot", "gate.release") in stub.calls)
+
+# a map socket handed to a navigator whose localisation names no map service is not opened: the declaration, not the socket, decides
+stub = Stub("handed-a-map")
+nav = Core({"robot": stub.robot_path, "depth": stub.depth_path, "map": stub.map_path}, lambda: profile("nxt"), client="lego-core-test")
+time.sleep(0.2)
+check("a map socket given to a navigator whose localisation names no map service is never connected to, and the navigator has no mapd",
+      nav.mapd is None and stub.map_connections == 0, (nav.mapd, stub.map_connections))
+nav.close()
+stub.close()
 
 # a profile that lacks a universal key: refused when the navigator is built, naming the key, the robot's connection closed
 for path in ("footprint.lethal_m", "locomotion.pace.caution_mps", "locomotion.rest.max_s", "localisation.grid_res_m"):

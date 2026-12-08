@@ -15,6 +15,14 @@ ROBOTS = {"duck": REPO / "robots" / "duck" / "profile.json", "nxt": REPO / "robo
 
 failures = []
 
+# the list as RFC-0038 D14 and step 6d part i name it, with what the core reads besides (the follower's reach and tolerance, the slowest speed and turn
+# rate the recovery walks by, the pace's distances, the footprint's radius): a key dropped from `universal.UNIVERSAL` is not asked of any profile
+EXPECTED = {"footprint.radius_m", "footprint.lethal_m", "footprint.inflate_m", "locomotion.slowest_mps", "locomotion.yaw_max_rad_s",
+            "locomotion.lookahead_m", "locomotion.lookahead_near_m", "locomotion.goal_tol_m", "locomotion.slow_clearance_m",
+            "locomotion.stuck.window_s", "locomotion.stuck.moved_max_m", "locomotion.pace.caution_mps", "locomotion.pace.look_m",
+            "locomotion.pace.unknown_reach_m", "locomotion.rest.window_s", "locomotion.rest.still_m", "locomotion.rest.still_deg",
+            "locomotion.rest.max_s", "localisation.grid_res_m"}
+
 
 def check(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + (f"  [{str(detail)[:400]}]" if detail else ""))
@@ -39,6 +47,9 @@ def refused(data: dict) -> str | None:
         return str(exc)
     return None
 
+
+check("the universal keys are those of D14 and step 6d, no more and no fewer", set(universal.UNIVERSAL) == EXPECTED and len(universal.UNIVERSAL) == len(EXPECTED),
+      set(universal.UNIVERSAL) ^ EXPECTED)
 
 for robot, path in ROBOTS.items():
     for variant in ("sim", "real"):

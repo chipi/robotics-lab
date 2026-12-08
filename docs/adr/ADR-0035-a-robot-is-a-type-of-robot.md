@@ -101,16 +101,14 @@ Neutral:
 Partly (2026-12-08). `libs/navcore` holds the robot-neutral modules; the LEGO connector
 (`libs/legoconnect`) and the NXT's and EV3's plugins exist in `robots/lego` and pass conformance on
 stubs; sites and areas exist in Mission Control. Not built: `navcore.plugins` (RFC-0038 step 7a), the
-map source (6e), the navigator reading only the blocks a robot has (6d), a site's maps and the
-library view (RFC-0040).
+map source (6e), a site's maps and the library view (RFC-0040).
 
-**The duck's shape still in the core (the advisor's review, 2026-12-08, m4 and B1).** Decision 1
-says no duck-specific code in the core; `libs/navcore` does not meet it yet. Left in it:
-`RobotKit.tof_cal` (`interfaces.py:282`) and the calibration row's `tof` key; reads of
-`sensors.tof8x8` (`navigator.py:233`, `:282-312`); mapd in the core's events and its unconditional
-`map` socket (`navigator.py:216-217`); the duck's profile blocks (`localisation.fix`,
-`error_budget`, `looking.*`) read by the core, which the NXT's and EV3's profiles do not carry.
-Step 6d removes it (RFC-0038 section 10, D14 and D21); until it is built, decision 1 is a target.
+**The duck's shape in the core (the advisor's review, 2026-12-08, m4 and B1).** Step 6d (RFC-0038
+section 10, D14 and D21) took out of the core what it had of the duck's blocks: it reads the
+universal keys (`navcore.universal`) and asks the plugins for the rest, the calibration row's `tof`
+key is the duck's kit's, and the `map` socket is bound only when the localisation names a map
+service; the core runs on the NXT's and EV3's profiles against a stub connector. Left: the name
+`mapd` in the core's events, fields and `mapd_grid` (6e's), and the duck's `--map` arguments.
 
 **Notes, 2026-12-08.** [RFC-0040](../rfc/RFC-0040-locations-and-prior-maps.md), the design that
 decision 5 left to a separate RFC, is accepted (the operator, the same day); nothing in it is

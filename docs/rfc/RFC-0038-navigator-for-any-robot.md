@@ -357,6 +357,44 @@ start and is not used.
   `remote.py:272-273` still requires `map`, the navigator's own `--map` (6d part iii), the MuJoCo
   geometry (no measured sprocket diameter), the EV3 (step 11: its gate has no `tacho` and the
   connector no gyro path).
+- **Step 6d (the navigator reads only what a robot has), 2026-12-08:** (i) `navcore.universal`
+  lists the keys the core reads for any robot (D14's, and the follower's lookahead, tolerance and
+  turn rate, the pace's two distances and `footprint.radius_m`, which the core also reads); `configure`
+  refuses a profile without one, naming it. The NXT's and EV3's profiles carry the missing ones as
+  assumed numbers (the duck's, or the duck's margins over each radius), and a `localisation` block
+  with only `grid_res_m` (the planner's cell), so their `plugins` name `dead_reckoning@1`, which reads
+  the cell. The stall rule's own numbers (`goals.PROGRESS_M`, `NO_PROGRESS_S`) stay the core's policy,
+  not keys. (ii) The core reads no capability's keys: the range plugin gives `drops` (`DropRules`,
+  `NO_DROPS` for the ultrasonic) and `layer_m`; the localisation `source`, `landmarks`,
+  `closure_agree_m`, `assoc_m`, `unique_m` (and the belief's own `fix` numbers); looking `along_m`,
+  `continue_m`, `survey_steps`, `survey_step_deg` and the head's `overhead_clear_m`, `standoff_m`;
+  locomotion `step_over_m` and `stand_turn_rate` (the explorer's survey turn no longer reads the
+  duck's kick). The objects' limits are `None`, and `enable_objects` refuses, for a robot whose
+  plugins give none. `libs/navcore/tests/test_capability_keys.py` reads every navcore module with
+  `ast` and fails on one of those keys. (iii) The navigator binds the map socket when its
+  localisation's `source` is set (the duck's mapd reads `localisation.source`, the key the runner's
+  `declares_map` reads), is refused when `source` is set and no socket is given, and has `mapd = None`
+  otherwise; the explorer's last grid and a goal's coverage then say `none` in the result
+  (`map_grid`, `map`; `cells_explored` null) instead of asking mapd. (iv) `RobotKit.tof_cal` is
+  `RobotKit.calibration`, the keys a kit adds to the calibration row (default none); the duck's kit
+  writes `tof`. Proof: `robots/duck/tests/test_resolved_numbers.py` (the duck's resolved numbers as
+  literals) passed on the unchanged code first and unchanged after, the scenario fixtures byte for
+  byte (sha256 of the 19 files before and after) and the duck's profile untouched;
+  `robots/lego/tests/test_core_nxt.py` builds the core on the NXT's and EV3's profiles, both
+  variants, against a stub connector with a robot and a depth socket: no `mapd` (a map socket handed
+  to it is never connected to), no watchdog or health thread, no `tof` or `sensor` key in the
+  calibration row, a goal 0.6 m ahead reached on the stub's kinematics, and a profile without a
+  universal key refused naming it; 46 mutants of the core, the plugins and the profiles in scratch
+  copies, all killed (two weaknesses found by reading, the universal list unpinned and a map socket
+  bound when given rather than declared, were pinned before they were run). `make ci-fast` EXIT=0.
+  Not covered: no simulator run (the 6m batch); the real NXT or EV3; the health thread still starts
+  for any robot given a run log, health block or not (it asks `robot.health`, which the LEGO
+  connector does not serve: said once, not an error); `remote.py:272-273` and the duck's own
+  `--map` arguments still require `map` (the duck's); the explorer on a LEGO robot beyond its
+  survey and grid; Mission Control's NXT page tests were edited for the third plugin and not run
+  (headless Chromium); stored profile versions of the NXT and EV3 (ADR-0034) were not looked for;
+  every LEGO number is assumed; a profile is not refused at load for a missing universal key, only
+  when a navigator is configured on it.
 
 ## 5. Not in this RFC
 
