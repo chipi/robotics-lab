@@ -16,8 +16,9 @@ Numbers: the profile's `locomotion` block and the footprint's lethal ring (robot
 
 import math
 
+from duck_lab.nav.client import LeaseLost, odom_pose
 from duck_lab.nav.follow import Twist, wrap
-from duck_lab.nav.grid import LETHAL_COST
+from navcore import pivot, rest
 
 
 class DuckWalk:
@@ -86,50 +87,48 @@ class DuckWalk:
 
     def pivot_clear_of_drops(self, xy: tuple, drops: list, edges: list) -> bool:
         """Room to turn on the spot, as far as drops go: pivot.drop_clear_m from a cliff stop's points, pivot.edge_clear_m from a
-        measured edge (each its ring less the following's and belief's error, so the duck can turn wherever the planner may
-        put it)."""
-        return all(math.dist(xy, d) >= self.pivot_drop_m for d in drops) and \
-            all(math.dist(xy, d) >= self.pivot_edge_m for d in edges)
+        measured edge (navcore.pivot has the rule; these are the duck's numbers)."""
+        return pivot.clear_of_drops(xy, drops, edges, self.pivot_drop_m, self.pivot_edge_m)
 
     def can_pivot(self, room_m: float, xy: tuple, drops: list, edges: list) -> bool:
-        return room_m >= self.pivot_obstacle_m and self.pivot_clear_of_drops(xy, drops, edges)
+        return pivot.can_pivot(room_m, xy, drops, edges, self.pivot_obstacle_m, self.pivot_drop_m, self.pivot_edge_m)
 
     def _tight_allowed(self, xy: tuple, now: float) -> bool:
-        """One tight pivot per spot (the operator, 2026-11-18): a turn on the spot creeps 3-4 cm the odometry does not see,
-        so the belief's room is no longer the room after one (b7 r2: four tight pivots beside lm_office took it from
-        0.206 to 0.034 m while it believed 0.16). A pivot going on (a tick within tight_gap_s of the last) continues;
-        a new one within tight_spot_m of an earlier one is refused, and the leg then is "no room to turn"."""
-        for spot in self.tight_spots:
-            if math.dist(spot[0], xy) <= self.tight_spot_m:
-                if now - spot[1] <= self.tight_gap_s:
-                    spot[1] = now
-                    return True
-                return False
-        self.tight_spots.append([tuple(xy), now])
-        return True
+        """One tight pivot per spot (the ledger is this plugin's: tight_spots, which the navigator moves with the belief)."""
+        return pivot.spot_allowed(self.tight_spots, xy, now, self.tight_spot_m, self.tight_gap_s)
 
     def tight_pivot_ok(self, room_m: float, xy: tuple, drops: list, edges: list, now: float) -> bool:
-        return room_m >= self.tight_pivot_m and self.pivot_clear_of_drops(xy, drops, edges) and self._tight_allowed(xy, now)
+        return pivot.tight_pivot_ok(room_m, xy, drops, edges, now, self.tight_pivot_m, self.pivot_drop_m, self.pivot_edge_m,
+                                    self.tight_spots, self.tight_spot_m, self.tight_gap_s)
 
     def arc_clear(self, costs, pose: tuple, turn: float, nearest_mm, drops: list, edges: list, suspected: list) -> bool:
-        """Clear floor for a slow turn while walking, turn > 0 to the left: the depth sensor, the grid ahead (for walls:
-        a cell lethal only for a drop's ring is left to the drop check) and the drop memory, where the arc sweeps: within
-        arc.reach_m, from arc.outer_deg on the outer side to arc.inner_deg on the inner side. A drop anywhere ahead vetoed
-        every turn before (challenge 11 seed 1: a turn away from a pit at the side was refused)."""
-        near = nearest_mm
-        if near is None or near < self.arc.clear_mm:
-            return False
-        hazards = drops + edges + suspected
-        ahead = (pose[0] + self.arc.ahead_m * math.cos(pose[2]), pose[1] + self.arc.ahead_m * math.sin(pose[2]))
-        c = costs.cell(*ahead)
-        if costs.inside(*c) and costs.at(*c) >= LETHAL_COST and \
-                all(math.dist(ahead, d) > self.drop_lethal_m for d in hazards):
-            return False
-        side = 1.0 if turn >= 0 else -1.0
-        for d in hazards:
-            if math.dist(pose[:2], d) >= self.arc.reach_m:
-                continue
-            b = math.degrees(wrap(math.atan2(d[1] - pose[1], d[0] - pose[0]) - pose[2])) * side
-            if -self.arc.outer_deg <= b <= self.arc.inner_deg:
-                return False
-        return True
+        """Clear floor for a slow turn while walking, turn > 0 to the left (navcore.pivot has the rule; the arc's numbers are the
+        profile's locomotion.arc): the depth sensor, the grid ahead and the drop memory, where the arc sweeps."""
+        a = self.arc
+        return pivot.arc_clear(costs, pose, turn, nearest_mm, drops + edges + suspected, a.clear_mm, a.ahead_m, a.reach_m,
+                               a.outer_deg, a.inner_deg, self.drop_lethal_m)
+
+    def come_to_rest(self, hold, latest, clock, tick_s: float, limits) -> dict:
+        """The end of a leg, robotd's zero-move rule: an explicit zero every tick (the gate keeps walking the last command it was
+        given until it is told otherwise) until the duck's own odometry says it is still (navcore.rest), at most limits.max_s. Without
+        it a leg ended at its zero command and the run's end, the truth's last pose and the evaluator's verdict came while the walk was
+        still stopping. `hold` sends one zero, `latest` reads the newest state, `clock` has monotonic() and sleep(). A state with no
+        odometry gives {"still": None} at once, nothing sent; else held_s, still and how far the raw odometry moved meanwhile."""
+        st = latest()
+        if not (st and st.get("odom")):
+            return {"still": None}
+        t0, seen, still = clock.monotonic(), [], False
+        try:
+            while clock.monotonic() - t0 < limits.max_s:
+                hold()
+                st = latest()
+                if st and st.get("odom") and rest.fresh(seen, st.get("t_ns")):
+                    seen.append((st.get("t_ns"), clock.monotonic(), odom_pose(st)))
+                now = clock.monotonic()
+                if rest.is_still(seen, now, t0, limits):
+                    still = True
+                    break
+                clock.sleep(tick_s)
+        except LeaseLost:
+            pass
+        return {"held_s": round(clock.monotonic() - t0, 3), "still": still, "odom_moved_m": rest.moved_m(seen)}

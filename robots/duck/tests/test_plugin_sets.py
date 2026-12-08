@@ -23,6 +23,7 @@ This is the executable list of the seam step 4 turns into Protocols. The first p
   locomotion      pivot_drop_m, pivot_edge_m, pivot_obstacle_m   nav/run.py:409; nav/explore_run.py:76-160 (via nav.pivot_*)
                   tight_pivot_m, arc.clear_mm                    nav/run.py:410
                   tight_spots                                    nav/run.py:499
+                  come_to_rest(hold, latest, clock, tick_s, limits)   nav/run.py:come_to_rest (RFC-0038 step 5c)
   local_controller lateral                                       nav/run.py:441 (a getattr with a default: only `learned` has it)
   looking         capable                                        nav/run.py:906 (declared)
 
@@ -133,8 +134,8 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} locomotion: pivot_vx and the pivot gates (run.py:377, 409-410) are numbers", not bad, bad)
         check(f"{tag} locomotion: arc.clear_mm (run.py:410) is a number", not not_numbers(getattr(lw, "arc", None) or object(), "clear_mm"))
         check(f"{tag} locomotion: tight_spots (run.py:499) is a list the core iterates", isinstance(getattr(lw, "tight_spots", None), list))
-        bad = not_callable(lw, "can_pivot", "tight_pivot_ok", "arc_clear", "drive")
-        check(f"{tag} locomotion: the pivot, arc and drive gates are callable", not bad, bad)
+        bad = not_callable(lw, "can_pivot", "tight_pivot_ok", "arc_clear", "drive", "come_to_rest")
+        check(f"{tag} locomotion: the pivot, arc and drive gates and come_to_rest are callable", not bad, bad)
 
         # ---- range sensing -----------------------------------------------------------------------------------------------------------
         bad = not_numbers(rs, "reflex_ahead_m", "reflex_half_w_m", "emergency_mm")

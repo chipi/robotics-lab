@@ -83,6 +83,12 @@ class Locomotion(Protocol):
     def arc_clear(self, costs, pose: tuple, turn: float, nearest_mm, drops: list, edges: list, suspected: list) -> bool:
         """Is the floor a turn while walking sweeps clear (turn > 0 to the left)."""
 
+    def come_to_rest(self, hold: Callable[[], None], latest: Callable[[], dict | None], clock, tick_s: float, limits) -> dict:
+        """The end of a leg: how this robot comes to rest, and how it says it did. `hold` sends one zero motion, `latest` reads the
+        newest state, `clock` has monotonic() and sleep(s), `limits` is navcore.rest.Limits (the navigator's numbers; a robot that
+        stops differently may ignore them). Returns {"still": None} when there was nothing to wait on (nothing is recorded), else
+        {"held_s", "still", "odom_moved_m"}."""
+
 
 @runtime_checkable
 class RangeSensing(Protocol):

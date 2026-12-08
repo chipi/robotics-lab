@@ -6,6 +6,8 @@ import sys
 from duck_lab.nav import run as _run
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import REST_MAX_S, Navigator
+from duck_lab.plugins.duck_walk import DuckWalk
+from duck_lab.profile import load
 
 failures = []
 
@@ -47,6 +49,7 @@ def nav_with(state, lease_lost_after=None):
     nav = Navigator.__new__(Navigator)
     nav.state, nav.commands, nav.rows = state, [], []
     nav.record = lambda **e: nav.rows.append(e)
+    nav.locomotion = DuckWalk(load(None))      # the rest is the locomotion plugin's now (RFC-0038 step 5c)
 
     def move(tw):
         if lease_lost_after is not None and len(nav.commands) >= lease_lost_after:

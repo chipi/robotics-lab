@@ -106,6 +106,7 @@ check("a reached leg gives the recoveries back", ex.recovered(no_room) and ex.na
 # --- the motions (Navigator._walk, on a stand-in whose pose follows the commands at 10 Hz) --------------------------------
 from duck_lab.nav.follow import Twist  # noqa: E402
 from duck_lab.nav.run import Navigator  # noqa: E402
+from duck_lab.plugins.duck_walk import DuckWalk  # noqa: E402
 
 
 class _Tof:
@@ -279,6 +280,7 @@ def leg_nav(results, flag=True):
     nav = Navigator.__new__(Navigator)
     nav.abort, nav.sense, nav.recover_refusals = None, {}, flag
     nav.fp, nav.record = load().footprint, lambda **e: None
+    nav.locomotion = DuckWalk(load())      # go_to ends with the plugin's rest (RFC-0038 step 5c); no state stream: nothing to hold
     nav.calls, nav.recovered, nav.timeouts = 0, [], []
     queue = list(results)
 
