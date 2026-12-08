@@ -1,0 +1,518 @@
+# RFC-0040: Locations and prior maps: a site that holds its maps, and a navigator that plans on one before it has been there
+
+**Status:** Proposed, 2026-12-08. The design [RFC-0038](RFC-0038-navigator-for-any-robot.md)
+revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
+leave to a separate RFC. Nothing here is built.
+**Date:** 2026-12-08
+**Builds on:** [RFC-0038](RFC-0038-navigator-for-any-robot.md) section 9 (D9 to D12, steps 6d and
+6e), [RFC-0016](RFC-0016-objects-and-semantic-map.md) (sites and areas),
+[ADR-0022](../adr/ADR-0022-the-truth-rule.md) (the truth rule, amended 2026-12-08),
+[ADR-0034](../adr/ADR-0034-one-version-of-each-file-format.md) (one version of each file format),
+[RFC-0036](RFC-0036-multi-robot.md) (the shared site frame),
+[RFC-0039](RFC-0039-lego-sensor-kits.md) (the RPLIDAR C1, the iPhone, the Jetson),
+[RFC-0025](RFC-0025-mvp1-to-mvp2.md) (SLAM Toolbox for the Burger; photogrammetry as a separate
+project).
+
+## 1. Motivation
+
+The operator, 2026-12-08: "I go to a new apartment and make a plan without robot ever before being
+there." Today that cannot be done. A site holds a name, a kind, a dock pose, areas, objects and
+guardrails and no map (`apps/mission-control/src/mission_control/store.py:29-43`). The only grid a
+navigator plans on is the one its localisation builds from its own sensors: mapd's for the duck
+(`robots/duck/src/duck_lab/plugins/mapd.py:173-187`), or, for the LEGO robots, an all-free box of
+the scene's size (`robots/lego/src/lego_lab/dead_reckoning.py:94-101`). A robot that has not been
+somewhere has no map of it.
+
+RFC-0038 revision 3 settled the shape: the map is the core's, localisation places the robot on it
+(D9); a location is a site, extended with its maps and a library view (D11, D12). The operator on
+D11: "a library of locations supporting various formats and ad hoc locations, and then we choose
+existing, repeaters or new ones". On D12: "Yes, extend sites". This RFC designs what those
+decisions left open: what a site gains, which map formats and how they become the core's grid, the
+map source interface, frames and alignment, and when the simulator's scene may be a map.
+
+## 2. What there is (read 2026-12-08, on main)
+
+- **A site in Mission Control** is a row (`id`, `name`, `kind`, `frame`, `dock_pose`, `guardrails`,
+  `retired`: `store.py:29-32`), with areas, objects and the robot's assignment in three more tables
+  (`store.py:33-43`). `Sites.get` returns the row and three counts (`sites.py:65-76`). `kind` is
+  required free text (`sites.py:40-42`).
+- **The site frame is the first run's dock.** `set_dock_if_unset` stores the pose a run starts at
+  (`sites.py:96-99`); `core.py:548-551` calls it for a robot whose localisation is `dock`, with the
+  placed start pose if the run had one. `robot_frame` says whether a robot's pose is in that frame:
+  `dock`, `placed` (its latest started run began from a `start_pose`), `own`, `unset`
+  (`sites.py:107-122`). RFC-0036 section 3.2 draws on the fleet map only robots whose frame is the
+  site's.
+- **A run names its site** by `body.site`, else the robot's assigned site (`core.py:315-319`); the
+  run's row has `site_id` (`store.py:49`); the navigator is seeded with the site's confirmed
+  objects and area outlines, not a map (`sites.py:416-420`, `core.py:547`, `:553`).
+- **`start_pose` exists**: `{x, y, yaw}` in the site frame, belonging to the run, not the goal
+  (`goals.py:62-75`). The navigator places the belief with it and records a `placed` event
+  (`robots/duck/src/duck_lab/nav/server.py:216-232`). `place` is a member of the `Localisation`
+  Protocol, `None` for a source that cannot be placed (`libs/navcore/src/navcore/interfaces.py:144`);
+  mapd's (`mapd.py:55-62`) and `dead_reckoning@1`'s (`dead_reckoning.py:71-76`) implement it.
+- **The site file today**: `export_site` writes `format: "mission-control-site"`, `version: 1`
+  with areas, labelled objects and guardrails (`sites.py:336-353`; `CONTRACT.md:298`). There is a
+  second, older site store: `worldmodel.site.Site`, a folder with `site.json` and
+  `semantic_map.json` "until Mission Control stores sites" (`libs/worldmodel/src/worldmodel/site.py:1-7`,
+  `:95-99`), used by the duck's `duck-site` command (`robots/duck/src/duck_lab/site_cli.py:1-3`).
+- **The grid** the planner reads is a dict: `res_m`, `origin` (the low corner of cell (0, 0)),
+  `width`, `height`, `cells` a string of `?` unknown, `.` free, `#` occupied, row-major from the
+  lowest y (`libs/navcore/src/navcore/grid.py:1-5`). Unknown costs 15, free 1 (`grid.py:43`,
+  `:49`); an empty grid raises `EmptyMap` (`grid.py:142-143`); a goal outside the grid is covered
+  with unknown cells (`grid.py:212-233`). The navigator adds its remembered obstacle points on top
+  (`with_blocked`, `with_points`: `grid.py:190-210`), whatever the grid's source.
+- **The seam is on main since step 6b (cb2841b)**: `Navigator.map_source = None` ("None is the
+  localisation plugin's own map; anything with its `grid` call", `navcore/navigator.py:171`), and
+  `mapd_grid()` asks `(self.map_source or self.localisation).grid(self.frames_on, self.fix_fault,
+  self.fault_grid, self._t0)` (`navigator.py:861-867`), read from `/work/robotics-lab/step6b` at
+  83f9e52. The plan wants a `MapSource` Protocol and a `live_map` flag on the localisation
+  (`docs/wip/RFC38-STEP6B-PLAN.md:174-175` in that worktree).
+- **How mapd's grid reaches the duck's navigator:** the navigator opens mapd's `map` socket
+  (`duck_lab/nav/run.py:328`), the localisation plugin calls `map.grid {res_m}`, scales it like the
+  odometry and moves it into the belief's frame (`mapd.py:173-187`); the planner asks for it at
+  each replan (`run.py:788`, `:981`). The navigator also serves it as `map`, in the placed frame,
+  between goals (`server.py:587-592`).
+- **The scene file** is `scenes/<id>/scene.json`: `bounds`, `rooms`, `hazards` (drops) and `boxes`
+  with `cx, cy, z0, z1, hx, hy, yaw`; walls are boxes 1.6 m tall (`scenes/apartment/scene.json:18-34`);
+  `scenefile.checksum` is its identity (`libs/runfile/src/runfile/scenefile.py:76`). One scene exists.
+- **The scene already reaches one navigator plugin**: `dead_reckoning.bounds()` loads the scene's
+  bounds when no extent is given (`dead_reckoning.py:94-95`), in every run, exploring or not. 6e
+  removes it (the grid leaves that plugin).
+- **Import boundaries** (`scripts/check_boundaries.py:68-88`): `navcore` may import `runfile` and
+  `worldmodel`; `mission_control` may import `robotgate`, `runfile` and `missions`; `labrunner` may
+  import `runfile`, `robotgate`, `worldmodel` and `simhost`. Only `runfile` is common to all
+  three.
+- **Dependencies**: no `pyproject.toml` lists Pillow, NumPy or an image library; `navcore` depends
+  on `runfile` and `worldmodel` only (`libs/navcore/pyproject.toml:6`). PyYAML is imported by two
+  scripts, not by a library (`nav2/merge_params.py:8`, `scripts/check_workflows.py:8`).
+
+## 3. Proposal
+
+### 3.1 A location is a site, extended
+
+**What a site gains: maps.** A map is an immutable record plus its files, belonging to one site:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name` | slug and the operator's name ("floor plan from the agent", "first walk") |
+| `source` | `floor_plan`, `scan`, `grid_file` (an exported occupancy grid), `live` (a run's map) |
+| `original` | the file as received (kept untouched; its format and sha256) |
+| `format` | the stored raster: `pgm+yaml` always (3.2) |
+| `frame` | `site`, always: the map's origin is placed in the site frame by `anchor` |
+| `anchor` | `{x, y, yaw}` of the map's origin in the site frame, and `by`: `identity`, `hand` |
+| `resolution_m`, `width`, `height`, `origin` | the grid, as stored |
+| `created_at`, `sha256` | when, and of the stored PGM+YAML pair |
+| `provenance` | by source: the scale the operator gave; the app and export of a scan (if said); for `live`: the goal run id, robot, mapper (`mapd`, `slam_toolbox`, `nvblox`) and its version, and the start pose |
+| `parent` | the map this one was revised from (a revisit's saved map), or null |
+
+A site has any number of maps and at most one **default** map, which a run takes unless it names
+another. Maps never change after they are written; a revision is a new map with a `parent`, so a run
+that recorded a map's sha256 can always say which map it used (the scene's `checksum` does this
+for scenes, `scenefile.py:76`). The scene is not a site map: it is the repository's, and the
+known-map mode (3.5) converts it per run.
+
+**Storage.** A `site_maps` table in Mission Control's SQLite beside `sites`, the files in a folder
+of Mission Control's data directory (its path: not checked). The table is a new migration in
+`MIGRATIONS` (`store.py:13`, `:84-104`), ADR-0034's rule: one version, converted on open.
+`worldmodel.site.Site`'s folder store gets no maps: Mission Control's store is the one (RFC-0016
+named it the owner); what becomes of the folder store is a question (section 5, Q8).
+
+**The library** is the sites list with a map summary. `GET /sites` returns for each site its
+counts today (`sites.py:70-75`); it gains `maps` (count) and `default_map`. New calls, in the shape
+of the existing ones (`CONTRACT.md:281-300`):
+
+| Call | Meaning |
+| --- | --- |
+| `GET`, `POST /sites/{s}/maps` | list; import `{name, source, file, ...}` (a file upload with the scale and origin a floor plan needs) |
+| `GET /sites/{s}/maps/{m}` | the record; `/image` a PNG preview; `/files/pgm` and `/files/yaml` the stored pair |
+| `PUT /sites/{s}/maps/{m}` | `{name?, default?, anchor?}`: rename, make default, place by hand |
+| `DELETE /sites/{s}/maps/{m}` | retire (refused while it is a run's active map) |
+| `POST /sites/{s}/maps/save` | `{run}`: store a finished run's live map (3.2, step S6) |
+
+**Choosing a location, the operator's four cases:**
+
+- **Existing:** a site with a default map. The run plans on it before the robot moves.
+- **Repeater (revisit):** a site a live run has been to and saved. Its saved map is a prior map
+  (`source: live`); the run may save a revised one with `parent` set.
+- **New:** a site with no map. The run explores live; its map can be saved at the end.
+- **Ad hoc:** a site made on the spot. One call creates the site and imports a map file. `kind`
+  becomes optional (default `"place"`) so a name and a file suffice; today it is required
+  (`sites.py:40-42`). No second concept: an ad hoc location is a site nobody has named areas in.
+
+**How a run names its site and map.** The run already names a site (`core.py:315-319`). It gains an
+optional `map` (an id; default the site's default map) and `map_mode`: `live` (today: no prior map),
+`prior` (plan on the named map), `scene` (the known-map mode, simulator only, 3.5). Both belong to
+the run, as `start_pose` does (`goals.py:62-65`): the same goal is run in another apartment
+tomorrow. Mission Control hands the navigator `map: {path, sha256, source}` in `goal.start`, an
+optional field of the navigator contract (1.9 at RFC-0038 section 2: a new minor, optional, no
+conversion of old runs). The run records `map {mode, source, id, sha256, anchor}` in its header.
+
+**What Mission Control shows and does:** the site selector exists (`web/index.html:55-70`); beside
+it a Map selector (the site's maps, "none: explore"); a Maps panel on the site (list, preview drawn
+under the areas and objects in the site frame, upload, rename, make default, retire, place by hand
+with an overlay); on a finished run that built a live map, "Save this run's map". The start pose
+control exists (`index.html:104`). Refusals, in `goals.capability_refusal`'s form
+(`goals.py:27-47`): a `prior` run with no start pose ("a prior map needs the robot placed on it"); an
+`explore`, `inventory` or `go_to_object` goal (the last explores: `CONTRACT.md:116`) with a
+`prior` or `scene` map in v1 (3.3); `scene` on a robot
+whose host has no truth port (`CONTRACT.md:592`); a map whose frame is not the site's.
+
+Alternatives:
+
+- **A second store for locations** (a `locations` table beside `sites`): rejected by the operator
+  ("Yes, extend sites"); two ids for one place.
+- **Maps in the site export bundle** (`mission-control-site`, `sites.py:336-353`): a map is a
+  binary pair; base64 in JSON is ugly and a re-import would collide with existing maps. Recommended:
+  the bundle stays as is (optional new fields need no version, ADR-0034 decision 3) and carries
+  `maps: [{name, sha256, source}]` as a list only; the PGM+YAML pair downloads separately.
+- **One map per site:** simpler, but a floor plan and a scan of one flat are both wanted, and a
+  revisit makes a second. Recommended: many, one default.
+
+### 3.2 Map formats and their conversion to the core's grid
+
+**Stored format: ROS `map_server`'s PGM+YAML.** An 8-bit PGM image (`P5`) and a YAML file with
+`image`, `resolution` (metres per pixel), `origin` (`[x, y, yaw]` of the lower-left pixel),
+`negate`, `occupied_thresh` and `free_thresh`; the image's first row is the top (the highest y),
+so the reader flips it into the core's lowest-y-first rows. This is the de facto interchange of the
+ROS world (`map_saver`, Nav2's map server, SLAM Toolbox's saved maps), all from memory of ROS
+documentation, not checked here against an installed version. A reader takes the trinary mode and
+refuses any other, naming it. The grid dict is converted from it by
+`pixel -> occupancy -> #, ., ?` with the file's thresholds: lossless for the three states the
+planner knows. The
+YAML subset (six flat keys) is read by a small reader, not PyYAML (no new dependency,
+section 2).
+
+Alternatives: **the core's grid dict as JSON** (zero conversion; but ours alone, and every outside
+tool needs a converter); **PNG plus a sidecar** (no standard); **store only the original and convert
+on every load** (a conversion per run, and an original that is a mesh cannot be previewed or
+diffed). Recommended: PGM+YAML stored; the original kept beside it as provenance, so a converter
+fix can reconvert it as a new map.
+
+**Resampling.** The planner's cell is the profile's `localisation.grid_res_m`, 0.05 m for the duck
+(`robots/duck/profile.json:156`); the LEGO profiles carry no `localisation` block and use 0.05
+(`dead_reckoning.py:32`). `PriorMap` resamples the stored map to the robot's cell on load, an
+occupied source cell winning over free and free over unknown, so a thin wall survives.
+
+**What free, occupied and unknown mean, per source** (the planner treats unknown as expensive,
+not forbidden, and a drop can hide in it: `grid.py:40-49`):
+
+| Source | Occupied | Free | Unknown |
+| --- | --- | --- | --- |
+| Exported occupancy grid (`pgm+yaml`) | pixels over `occupied_thresh` | pixels under `free_thresh` | between, and outside the image |
+| Floor plan (PNG) | dark pixels (walls, drawn doors' leaves not) | the white region connected to a point the operator marks inside, not crossing a wall | all other white (outside the building, shut-off rooms) and outside the image |
+| iPhone scan (3.2.3) | mesh triangles in the robot's height band | cells with a floor surface at the main floor's height, not occupied | cells the scan has no floor for |
+| Simulator scene (3.2.4) | boxes whose `z0..z1` overlaps the band | every other cell inside `bounds` | outside `bounds` |
+| Live map: mapd | mapd's `#` | mapd's `.` | mapd's `?` (its grid already is the core's: `grid.py:1-5`) |
+| Live map: SLAM Toolbox | cells over its occupied threshold | under its free threshold | its unknown (`-1`) |
+| Live map: nvblox's slice | the distance field at or below the robot's radius, at a height band | the distance field above it, where a voxel was observed | unobserved voxels |
+
+None of the first four knows furniture, people or anything moved: furniture is free in a floor plan
+and in a scene without it. The navigator's remembered obstacle points still go on top of any grid
+(`with_blocked`, `with_points`: `grid.py:190-210`), so the range sensor finds what the map lacks.
+No source lets the live sensing erase a prior wall in v1 (3.3).
+
+#### 3.2.1 The occupancy grid file
+
+Read as above. `origin`'s yaw: a nonzero yaw is refused in v1 (the core's grid is axis aligned,
+`grid.py:1-5`); the operator rotates it with `anchor.yaw`, and the resampler turns it (the way
+`move_grid` already resamples a turned grid onto an axis-aligned one: RFC-0016 revision 3, "one
+frame", `docs/rfc/RFC-0016-objects-and-semantic-map.md:259-267`).
+
+#### 3.2.2 A floor plan image
+
+An image has no scale and no origin; the operator gives both at import: two points on the image
+and the distance between them (a doorway, a wall length), a point to be the map's origin and a
+direction for +x, and a point inside the flat for the flood fill. The converter thresholds to wall and
+not-wall, fills, writes PGM+YAML at 0.05 m, and records the scale and points as provenance. A
+floor plan's scale is only as good as its dimension: the operator sees the result drawn over the
+image and can measure a known wall in it. Image decoding: no image library exists in the
+repository (section 2). Recommended: the page re-encodes any image the browser can show to an 8-bit
+grey PNG (a canvas) before upload, and the server reads non-interlaced 8-bit PNG and PGM with
+`zlib`; JPEG and PDF reach the server only as that PNG. Alternative: Pillow, which needs the
+operator's approval (Q5).
+
+#### 3.2.3 An iPhone scan
+
+RFC-0039 section 2.5 names "a scanning app's OBJ or USDZ export" (`RFC-0039:83-85`). A mesh, not a
+grid, so it is sliced. Recommended first export: **OBJ**, or PLY: both plain, readable with the
+standard library. **USDZ** is a zip around USD files and needs a USD reader (a new dependency); it
+waits for the operator's approval (Q4). Metres and gravity-aligned z-up are what ARKit scans are
+(from memory, not checked, and what a given app writes is not known: the operator's app is not
+named anywhere in the repository, not checked). Slicing: find the floor as the lowest large
+near-horizontal surface; the band is from a few centimetres above it (so the floor itself is not
+a wall) to the robot's height (the duck's `footprint.height_m` is 0.272, `profile.json:55`; the
+LEGO profiles' footprint: not checked for a height); triangles that cross the band mark their
+cells occupied; floor triangles at the main floor's height mark free. Where the floor is at a
+different height (stairs down) the cell is occupied: conservative, decided in step S5 with a real
+scan in hand. A scan is aligned to the world by the phone's start: its origin and yaw are
+arbitrary, so `anchor` is by hand. Photogrammetry (RFC-0025 section 5, a separate project) is not
+a source here; its mesh would arrive by this same path as OBJ or PLY.
+
+#### 3.2.4 The simulator scene
+
+`scenes/<id>/scene.json` to a grid: rasterise each box whose `[z0, z1]` overlaps the band (with
+its yaw) as occupied, every other cell inside `bounds` free. **Drops are left out**
+(`hazards` of kind `drop`, and boxes below the floor such as the stairs, `z1 <= 0`): a drop is
+what the cliff guard and the side sensing are tested against, and a map that already knew it would
+hide a failure the batches exist to find (Q3). The converter is a pure function in `runfile`
+beside `scenefile`, not in `navcore`, and only the runner calls it (3.5).
+
+#### 3.2.5 A map saved from a live run
+
+The navigator already serves `map` between goals, in the site frame when `units: "site"` is asked
+(`server.py:587-592`); the saved map is that grid written as PGM+YAML (`#` to 0, `.` to 254, `?` to
+205, the usual `map_saver` values: from memory), with provenance from the run. mapd's is the duck's
+(res 0.05: `server.py:552`). SLAM Toolbox's, for the Burger, reaches the navigator through the
+connector's `map` (RFC-0025 3.9, section "The map has a declared kind"); a Toolbox serialised pose
+graph (not checked) is a later attachment for scan-matching localisation. **nvblox publishes a
+distance map slice, not an occupancy grid** (RFC-0025 section 3.9, "the connector refuses the
+profile at start" for `distance_map`; whether `nvblox_nav2` can emit a grid is not verified there
+either); a threshold slice is a fair conversion in the table above, decided when the Jetson has
+produced one (not v1). Nothing in v1 depends on the Jetson.
+
+### 3.3 The MapSource interface in navcore
+
+The navigator asks for the grid at each replan (`run.py:788`, `:981`), so the call is made often
+and a source answers from memory. The Protocol in `navcore.interfaces`, beside `Localisation`:
+
+```python
+class MapSource(Protocol):
+    ident: str           # "prior_map@1", "live_map@1"
+    live: bool           # True: the grid grows while the robot moves (frontiers mean something)
+
+    def describe(self) -> dict:
+        """Once, at the start of a run: mode, source, id, sha256, resolution, extent, frame."""
+
+    def grid(self, frames_on=True, fault=None, fault_grid=False, t0=0.0) -> dict:
+        """The grid dict (res_m, origin, width, height, cells) in the belief's frame."""
+```
+
+`grid` keeps today's signature because the seam on `rfc38-step6b` already calls it that way
+(`navigator.py:867`) and `Localisation.grid` has it (`interfaces.py:156`); the fault arguments are
+test injection and a prior map ignores them; they go when fault injection moves out of the
+plugin. `describe` is new and is what the run records. 6e makes `Localisation.grid` optional,
+flagged by `live_map` as `place` is optional (the step 6b plan's line 175).
+
+- **`PriorMap(path)`**: reads the PGM+YAML once, resamples once, returns the same dict every call
+  in the site frame; `live = False`. No `EmptyMap`: an image of unknown cells is a valid map.
+- **`LiveMap(localisation)`**: wraps a localisation's `grid` (mapd's today, unchanged, including
+  its scale and `move_grid`); `live = True`. For SLAM Toolbox, a plugin that returns the
+  connector's grid, with the fix and loop-closure policy as parameters (RFC-0038 section 2:
+  `frames.py:1-23`).
+- **No map**: `map_source` stays None for a navigator with neither, as the seam has it. A robot
+  with only odometry then plans on nothing and says so (it is refused at start, not given an
+  all-free box).
+
+**Per tick or once:** the navigator calls `grid` per replan; `describe` once. A prior map's
+`grid` is a cached dict.
+
+**Prior plus live.** The live map overlays the prior: per cell, the live map wins where it knows
+(free or occupied), the prior stands where it does not. It needs both in one frame (the live
+grid placed by `place`, `mapd.py:55-62`), one resolution, and a rule for a conflict (a prior
+wall the live sensor sees through: the door the plan drew shut, or a prior free cell the
+sensor sees a wall in). It also changes the explorer (frontiers on a map that is partly known by
+a file). **Not in v1.** The reasons: no robot needs both before the RPLIDAR C1 is mounted
+(RFC-0039's first map source); the duck can plan on a prior map with its own mapd pose, and the
+LEGO robots have no live map; and the conflict rule wants a recorded disagreement to learn from.
+Until then a prior-map run is `prior` only: no live grid is built over it, a wrong prior wall
+stays a wall, and a run says so in its record. The `explore`, `inventory` and `go_to_object`
+goals need `live`
+(`goals.py:45`: "explore needs a robot with a map") and are refused on a `prior` map.
+
+Alternatives: **a MapSource that is the localisation itself with an optional `grid`** (what the
+step 6b plan's S4 does): kept as the default for `LiveMap`; rejected as the only form, because a
+file has no pose. **A Nav2-style layered costmap** (static layer, obstacle layer, inflation): the
+shape this converges on (the static layer is the prior, the obstacle layer is the remembered
+points the core has), but a layer stack is more than v1 needs; `describe` and `grid` leave room
+for it.
+
+### 3.4 Frames and alignment
+
+**The site frame becomes the map's frame when the site has a map.** Today the first run's dock
+sets it (`sites.py:96-99`). With a default map, the map's origin (through `anchor`) is the site
+frame, and a run on it starts `placed`: a `prior` run has a `start_pose` by the refusal above, so
+`robot_frame` says `placed` (`sites.py:120-122`) and the fleet map draws it (RFC-0036 section 3.2).
+`set_dock_if_unset` still stores the dock when a run has none; it no longer defines the frame
+for a site that has a map. A site with no map is as today.
+
+**Placing a robot on a prior map: by hand in v1.** The operator gives `start_pose` in the site
+frame (a click on the map preview, then yaw); the navigator's `place` makes the belief that pose
+composed with the odometry (`dead_reckoning.py:71-76`; mapd the same for its own frame,
+`mapd.py:55-62`), and records it as the operator's word (`server.py:228-231`). No truth reads it.
+Later, two ways, neither in v1:
+
+- **Scan matching against the prior grid** (a localisation plugin that matches the lidar scan to
+  the map, as Nav2's AMCL or SLAM Toolbox's localisation mode do: from memory, not checked). It
+  needs a scan, so it follows the RPLIDAR C1 and the Burger.
+- **Landmarks:** worldmodel's `Relocaliser` corrects drift from fixed landmarks whose anchors the
+  site's objects hold (`libs/worldmodel/src/worldmodel/relocalise.py:37`); it matches sightings
+  within 1.0 m of where the belief puts them (`relocalise.py:32`), so it corrects a drifted
+  belief and does not find a robot that does not know where it is. It needs objects, which a new
+  apartment does not have yet.
+
+**A saved live map into the site frame.** A live map is in the frame its run's localisation had.
+A run started with a `start_pose` (placed) is in the site frame already: `anchor` is the
+identity. A run with none (`own`, `sites.py:122`) is in the robot's own frame: it can be saved
+and shown, but not made the default until the operator places it by hand (`anchor` x, y, yaw, an
+overlay on the existing default to line walls up). Recommended: refuse "default" on a map whose
+`anchor.by` is not set.
+
+**Two maps of one site** (a floor plan and a scan): each has its `anchor`; the operator aligns the
+second to the first by hand with the overlay. Suggesting an alignment (matching the two grids) is
+a later helper, not v1.
+
+**Two robots in one site** (RFC-0036 section 3.3): both are placed in the site frame, each by its
+own `start_pose`, and both plan on the same default map; their frames agree to the accuracy of the
+two placements. A known dock per robot (RFC-0036 3.3 "not built") is the same thing as the
+placement, and can reuse `start_pose`. Their live maps are not merged: each is its own saved
+map. Merging two robots' maps is out of this RFC.
+
+### 3.5 The truth rule
+
+ADR-0022 decision 1 gives a payload "a goal, and nothing else"; it was amended on 2026-12-08 so
+that a navigator may be given a map a real robot could be given and, in a simulator, the scene "as a
+deliberate known-map mode, named in the run and never taken by an exploring run"
+(`ADR-0022:5-10`). This RFC makes the amendment concrete. Two cases are different and
+must not blur:
+
+- **A prior map from a file in a simulated run** (a floor plan, a scan, a saved live map): an
+  ordinary `prior` run. The scene is the world the physics runs in; the file is what the
+  operator brought. They need not agree, and a floor plan with a wrong wall in it is a good test.
+  No truth reaches the navigator.
+- **The scene as the map:** `map_mode: scene`. The map is derived from the world the robot is in,
+  so the run is known-map by construction. This is the one place the scene is the navigator's
+  map; it is allowed only when all of the following hold:
+  1. the host has a truth port (a simulator; `CONTRACT.md:592`): a real robot cannot be given it;
+  2. the goal is not `explore`, `inventory` or `go_to_object`: discovery goals are scored on what
+     the robot
+     finds, and a known map makes that trivially complete;
+  3. the **runner** converts the scene and hands the navigator a map file, as for any prior map:
+     the navigator never reads `scenes/` (and 6e removes the one read there is,
+     `dead_reckoning.py:94-95`); a boundary test pins that `navcore` does not call the scene
+     converter, which `runfile` hosts and the boundary table would allow (`check_boundaries.py:74`);
+  4. the run records `map {mode: "scene", scene, scene_sha256}` in its header and the runner's
+     evaluator record, so the evaluator, the Observatory and the batch tooling read it from the
+     file; a `known_map` run is never pooled with exploring runs in a comparison (the challenge-batch
+     method), and the scoreboard shows the mode.
+
+The truth stays the runner's alone (ADR-0022 decision 2); the converted map is not truth about
+the robot, it is truth about the walls, which is why it is a named mode. **Why exploring runs
+stay blind:** the batches that prove the duck unchanged (RFC-0038 section 4: 30 of 30 at
+493a086 and at 368ec93) were run with no map given. A navigator that read the scene in one of
+them would make its comparison with the baseline meaningless, and an exploring score (rooms
+found, recall) measures discovery, which a given map does away with.
+
+What the mode is for: planning tests in the simulator on a given map, as the LEGO robots' first
+goal runs before any sensor maps (RFC-0038 step 10), and a rehearsal of a run's plan on a known
+world (`core.py:519`, `_rehearsal`; its relation to this mode is not checked).
+
+Alternatives: **let any simulated run read the scene when asked** (a flag on the navigator):
+rejected, it is the leak ADR-0035 warns of ("a way to leak the scene into a run"). **No scene mode
+at all; hand-draw a floor plan of each scene:** honest, and it is exactly the `prior` case above;
+the scene mode saves the drawing and costs the label. Recommended: the named mode as above.
+
+## 4. Steps
+
+After RFC-0038 6b, 6c and 6d (the Navigator in `navcore`, the core reading only the blocks a robot
+has). Each leaves the duck's behaviour unchanged; the duck's proof is RFC-0038's (characterisation
+tests and the milestone batch).
+
+| # | Step | Gate | v1 |
+| --- | --- | --- | --- |
+| S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read | the duck's batch unchanged; the plugin-set contract test | yes |
+| S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
+| S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5 | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
+| S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire) | `test_sites`; the migration test; the page's contract | yes |
+| S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
+| S5 | The iPhone import: OBJ and PLY slicing; the operator's scan of a room | a real scan, the free check RFC-0039 2.5 names; USDZ only if Q4 says so | waits |
+| S6 | Save a live map: `POST /sites/{s}/maps/save`, `parent`, the anchor rule | a duck exploring run saved and then planned on as a prior map, in the site frame | yes |
+| S7 | Prior plus live; scan-matching placement; map alignment help; SLAM Toolbox's and nvblox's saved maps | each needs its robot or sensor running | waits |
+
+**v1 is S0 to S4 and S6.** The motivating case needs S1, S3 and S4 (a floor plan, a site, a run
+planned before the robot is there); the repeater needs S6; S2 is small and is what lets the
+NXT's first goal run in MuJoCo (step 10) have a map at all once S0 removes the all-free grid. The
+iPhone waits for a scan and the operator's choices (Q4); the two live map sources of RFC-0039 and
+the Jetson wait for their hardware.
+
+## 5. Open questions
+
+Each with a recommendation; the operator decides.
+
+- **Q1. Several maps per site, one default?** Recommended: yes (3.1). The alternative, one map
+  per site, would force a revisit to overwrite.
+- **Q2. A floor plan's free space: flood fill from a point the operator marks, or all non-wall?**
+  Recommended: flood fill; the rest unknown. A flat's outside is not free ground, and a missed
+  wall gap shows at once as the fill leaking.
+- **Q3. Drops in the scene mode: in the map or out?** Recommended: out (3.2.4); the cliff guard
+  and the side sensing stay what is tested. If the operator wants a fully known map for planning
+  tests, a second mode name, not a flag on this one.
+- **Q4. The iPhone export: OBJ or PLY first, USDZ later?** Recommended: OBJ or PLY, no new
+  dependency; USDZ needs a USD reader, and a dependency is the operator's to approve. Which
+  scanning app: not known.
+- **Q5. Pillow for floor plan images, or the browser re-encodes to PNG?** Recommended: the
+  browser re-encodes, the server reads PNG and PGM with `zlib`; Pillow is a dependency needing
+  approval. The cost: a PNG decoder of about sixty lines to keep, non-interlaced 8-bit only.
+- **Q6. Does a revisit's saved map replace the old default?** Recommended: no; it is a new map
+  with a `parent`, and making it the default is the operator's click.
+- **Q7. Where the converters live:** `runfile` (next to `scenefile`: the one library `navcore`,
+  Mission Control and the runner may all import), a new `libs/mapfile`, or `navcore` (which
+  Mission Control may not import: `check_boundaries.py:84`). Recommended: `runfile`, split later
+  if it outgrows the run format.
+- **Q8. The older folder store** (`worldmodel.site.Site`, `duck-site`): migrate its sites into
+  Mission Control and retire it, or leave it and say so? D12 says "no second store" and today
+  there are two. Recommended: retire it in its own change under ADR-0034 (convert the existing
+  folders once); not part of this RFC's steps. Whether the navigator's `SITES` default still reads
+  it: not checked.
+- **Q9. `kind` optional for an ad hoc site** (default `"place"`)? Recommended: yes.
+- **Q10. Is a robot with no map and no live source (an NXT on odometry alone) refused a goal
+  run?** Recommended: yes, naming the missing map; it was given an all-free box only because
+  the old plugin built one (D2, amended).
+
+## 6. Alternatives considered
+
+Per decision in 3.1 to 3.5. Rejected whole: **a map service apart from Mission Control** (a map
+server as in Nav2) - another process and store for what is a few files per site, and the robots'
+navigators would still need a source that reads a file; **converting every format at run time
+in the navigator** - the navigator then knows meshes and images, and the stored file cannot be
+checked before a run; **the Jetson's mappers as the first map sources** - nothing of them is
+running (RFC-0039 section 5), and nvblox's output is not a grid (RFC-0025 section 3.9).
+
+## 7. Not covered
+
+- **Prior plus live** (3.3): the overlay's rule for a conflict, the frontiers on a partly known
+  map, and whether live sensing may clear a prior wall.
+- **Global localisation** (scan matching, AMCL-like) and landmarks as a first fix (3.4).
+- **Multiple floors, stairs and elevators**; a map is one flat plane at one height band.
+- **Merging two robots' live maps** (3.4), and a site's map changing over time (a moved wall).
+- **USDZ, a real iPhone scan, photogrammetry meshes** (S5, Q4).
+- **SLAM Toolbox's pose graph, nvblox, cuVSLAM** as map sources (S7).
+- **Doors** as map features, **semantic layers on the grid** beyond the areas Mission Control
+  already keeps, **no-go areas on the map** (guardrails already name areas: `CONTRACT.md:270-279`).
+- **Map access control, sharing sites between operators, backup** (the site export is the only
+  backup today, `sites.py:336-353`).
+- **The runs' maps in the Observatory** (drawing the prior under a run): not designed here.
+- **Costs**: the size of a map on disk and its load time are small by the arithmetic (an
+  8 x 8 m flat at 0.05 m is 160 x 160 cells) but were not measured.
+
+## 8. Not verified
+
+- The ROS map_server's file format and thresholds, the `map_saver` pixel values, SLAM Toolbox's
+  saved maps and posegraph, AMCL and nvblox's output: from memory or from RFC-0025's research,
+  not checked against an installed ROS 2 here.
+- The iPhone scan: units, axes and what the operator's app exports; no scan exists in the
+  repository (not checked beyond a search of the docs).
+- That `navcore`'s planner behaves on a prior map as it does on mapd's: the duck's cost layers
+  were tuned on mapd's grid (`grid.py:11-49`); only a run will show it.
+- The LEGO profiles' robot height for the band, and the EV3's scene (one scene exists).
+- Where Mission Control keeps its data folder, and whether the page's canvas re-encoding can be
+  tested in its page tests.
+- `core.py:519`'s rehearsal against the scene mode (3.5).
+- `rfc38-step6b` was read at 83f9e52, a branch not on main; the seam's line numbers move when it
+  merges.
+- The existing site folder store's current use by the navigator (Q8).
+
+## Discussion
+
+- 2026-12-08: written after the operator's decisions D9 to D12 (RFC-0038 section 9, ADR-0035) from
+  a read of the code named in section 2; the operator's motivating case: "I go to a new apartment
+  and make a plan without robot ever before being there."
