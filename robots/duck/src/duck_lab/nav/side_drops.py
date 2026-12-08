@@ -157,22 +157,6 @@ def continuation(points: list, heading: float, side: int, length_m: float, step_
     return [(mx + (start + side * k * step_m) * ux, my + (start + side * k * step_m) * uy) for k in range(1, n + 1)]
 
 
-SETTLE_FRAMES, SETTLE_TOL_DEG = 5, 3.0
-
-
-def head_settled(dirs: list, frames: int = SETTLE_FRAMES, tol_deg: float = SETTLE_TOL_DEG) -> bool:
-    """dirs: the sensor's (yaw, pitch) in degrees against the trunk, one per frame since the look was commanded. Settled:
-    the last `frames` hold within tol_deg in both, and the sensor has moved more than tol_deg from where it faced in yaw or
-    pitch (frames from before the head started to move are not the look). Yaw alone never settled a look straight ahead,
-    which only pitches the head down (challenge 11 seed 5)."""
-    if len(dirs) < frames:
-        return False
-    last = dirs[-frames:]
-    still = all(max(d[i] for d in last) - min(d[i] for d in last) < tol_deg for i in (0, 1))
-    moved = any(abs(dirs[-1][i] - dirs[0][i]) > tol_deg for i in (0, 1))
-    return still and moved
-
-
 def edge_from_glance(frames: list, origin: tuple, bearing: float) -> tuple:
     """A glance's frames, each a list of (x, y, kind) in the map frame, seen from origin (x, y): (rim, below, floor). The
     floor's boundary is traced per direction from origin, in BIN_DEG bins of bearing, all frames pooled (a frame that saw only the

@@ -20,7 +20,7 @@ def _num(x) -> bool:
 def state_values(s: dict, joints: tuple | None = None) -> dict:
     """One robot.state's body signals: a per-joint list only when it has one number per joint (robotd's JOINT_NAMES order)."""
     if joints is None:
-        from duck_lab.nav.runlog import JOINTS as joints
+        from duck_lab.joints import JOINTS as joints
     v = {}
     for key, suffix in JOINT_LISTS:
         vals = s.get(key) or []

@@ -29,7 +29,7 @@ import numpy as np
 import onnxruntime as ort
 
 from duck_lab.nav.follow import Twist
-from duck_lab.nav.runlog import JOINTS
+from duck_lab.joints import JOINTS
 from duck_lab.plugins.tof8x8 import Tof8x8, rotate
 
 OBS_DIM, ACTION_DIM = 1343, 3

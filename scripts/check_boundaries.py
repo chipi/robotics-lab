@@ -52,6 +52,7 @@ MODULES = {
     "labrunner": "labrunner",
     "duck_lab": "duck_lab",
     # the duck's navigator, a unit of its own (RFC-0022): it never imports the runner or the host library
+    "duck_lab.joints": "duck_nav",
     "duck_lab.nav": "duck_nav",
     "duck_lab.payload": "duck_nav",
     "duck_lab.plugins": "duck_nav",

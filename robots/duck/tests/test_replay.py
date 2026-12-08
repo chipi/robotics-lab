@@ -20,7 +20,8 @@ from duck_lab import replay
 from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.plugins.tof8x8 import rotate
 from duck_lab.nav.frames import Localizer
-from duck_lab.nav.run import NO_PROGRESS_S, FrameView, Navigator, Progress, decision, load_tof
+from duck_lab.nav.run import NO_PROGRESS_S, Navigator, Progress, decision, load_tof
+from duck_lab.plugins.tof8x8 import FrameView
 from duck_lab.nav.runlog import RunLog, SIGNALS
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.profile import load as load_profile

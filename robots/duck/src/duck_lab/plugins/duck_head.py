@@ -18,9 +18,23 @@ Numbers: the profile's `looking` block (`floor_z_m`, where the glance aims in th
 import math
 import time
 
-from duck_lab.nav.client import LeaseLost
 from duck_lab.nav.follow import wrap
-from duck_lab.nav.side_drops import head_settled
+from robotgate import LeaseLost
+
+SETTLE_FRAMES, SETTLE_TOL_DEG = 5, 3.0
+
+
+def head_settled(dirs: list, frames: int = SETTLE_FRAMES, tol_deg: float = SETTLE_TOL_DEG) -> bool:
+    """dirs: the sensor's (yaw, pitch) in degrees against the trunk, one per frame since the look was commanded. Settled:
+    the last `frames` hold within tol_deg in both, and the sensor has moved more than tol_deg from where it faced in yaw or
+    pitch (frames from before the head started to move are not the look). Yaw alone never settled a look straight ahead,
+    which only pitches the head down (challenge 11 seed 5)."""
+    if len(dirs) < frames:
+        return False
+    last = dirs[-frames:]
+    still = all(max(d[i] for d in last) - min(d[i] for d in last) < tol_deg for i in (0, 1))
+    moved = any(abs(dirs[-1][i] - dirs[0][i]) > tol_deg for i in (0, 1))
+    return still and moved
 
 
 class DuckHead:

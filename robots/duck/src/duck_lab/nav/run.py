@@ -26,7 +26,6 @@ from pathlib import Path
 
 from duck_lab.nav.client import LeaseLost, Rpc, StateStream, odom_pose
 from duck_lab import plugins
-from duck_lab.plugins.tof8x8 import FrameView     # (the depth frame as derived: re-exported for the tools that read it)
 from duck_lab.nav.follow import FollowState, Twist, step, wrap
 from duck_lab.nav import anomaly as anom, body, pace as pacing, recovery
 from duck_lab.nav.decision import decision
@@ -34,7 +33,7 @@ from duck_lab.nav.frames import compose, move_xy
 from duck_lab.nav.runlog import JOINTS, RunLog
 from duck_lab.nav.stuck import StuckWatch
 from duck_lab.nav.sweep import sweep_hit
-from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, head_settled, in_the_way,
+from duck_lab.nav.side_drops import (SuspectMemory, continuation, continues, edge_from_glance, in_the_way,
                                      look_targets)
 from duck_lab.profile import load as load_profile
 from runfile.navcontract import TICKS_VERSION
