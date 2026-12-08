@@ -109,10 +109,14 @@ version = "0.1.0"
 source = { editable = "../../libs/navcore" }
 dependencies = [
     { name = "runfile" },
+    { name = "worldmodel" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "runfile", editable = "../../libs/runfile" }]
+requires-dist = [
+    { name = "runfile", editable = "../../libs/runfile" },
+    { name = "worldmodel", editable = "../../libs/worldmodel" },
+]
 
 [[package]]
 name = "protobuf"
@@ -145,6 +149,11 @@ requires-dist = [
     { name = "mcap", specifier = ">=1.2" },
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
+
+[[package]]
+name = "worldmodel"
+version = "0.1.0"
+source = { editable = "../../libs/worldmodel" }
 
 [[package]]
 name = "zstandard"

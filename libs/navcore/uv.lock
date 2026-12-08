@@ -94,10 +94,14 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "runfile" },
+    { name = "worldmodel" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "runfile", editable = "../runfile" }]
+requires-dist = [
+    { name = "runfile", editable = "../runfile" },
+    { name = "worldmodel", editable = "../worldmodel" },
+]
 
 [[package]]
 name = "protobuf"
@@ -130,6 +134,11 @@ requires-dist = [
     { name = "mcap", specifier = ">=1.2" },
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
+
+[[package]]
+name = "worldmodel"
+version = "0.1.0"
+source = { editable = "../worldmodel" }
 
 [[package]]
 name = "zstandard"

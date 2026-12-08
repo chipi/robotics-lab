@@ -296,10 +296,14 @@ version = "0.1.0"
 source = { editable = "../../libs/navcore" }
 dependencies = [
     { name = "runfile" },
+    { name = "worldmodel" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "runfile", editable = "../../libs/runfile" }]
+requires-dist = [
+    { name = "runfile", editable = "../../libs/runfile" },
+    { name = "worldmodel", editable = "../../libs/worldmodel" },
+]
 
 [[package]]
 name = "numpy"

@@ -162,6 +162,17 @@ got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "
 check("the duck's navigator may import the core and name it as a path source", got == [], got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the navigator's core never reads the machine's installation file", len(got) == 1, got)
+# step 6a: the guardrails moved in and ask worldmodel whether a point is inside an outline; worldmodel knows no robot and imports nothing
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"guardrails.py": "from worldmodel.site import inside\n"},
+                             '[tool.uv.sources]\nworldmodel = { path = "../worldmodel" }\n'),
+                     project(r, "libs/worldmodel", "worldmodel", {})))
+check("the navigator's core may import the world model and name it as a path source", got == [], got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "import missions\nimport robotgate\nimport worldmodel\n"}),
+                     project(r, "libs/missions", "missions", {}), project(r, "libs/gate", "robotgate", {}), project(r, "libs/worldmodel", "worldmodel", {})))
+check("the world model is the one addition: the core still may not import the planning library or the gate's protocol",
+      len(got) == 2 and all("libs/navcore/src/navcore/a.py" in g for g in got), got)
+got = run(lambda r: (project(r, "libs/worldmodel", "worldmodel", {"a.py": "import navcore\n"}), project(r, "libs/navcore", "navcore", {})))
+check("the world model does not import the core back", len(got) == 1, got)
 
 # the LEGO connector (RFC-0038 section 3.4): it imports the run format and the gate's protocol; no robot, no runner, no host library,
 # not the navigator's core; and the gate's own program (nxt-web) never imports the connector in front of it

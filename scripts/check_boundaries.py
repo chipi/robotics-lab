@@ -69,8 +69,9 @@ ALLOWED = {
     "runfile": set(),
     "robotgate": set(),
     "missions": set(),
-    # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library
-    "navcore": {"runfile"},
+    # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library. worldmodel (step 6a: the guardrails' keep-out
+    # asks whether a point is inside an outline) is a library of no robot, standard library only, importing nothing of the lab
+    "navcore": {"runfile", "worldmodel"},
     # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
     "legoconnect": {"runfile", "robotgate"},
     # the LEGO robots' navigator plugins (RFC-0038 step 9): the core's Protocols and the run format's JSON-RPC and scene file; never the
