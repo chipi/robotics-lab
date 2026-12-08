@@ -1,5 +1,9 @@
 # ADR-0017 — A run as a video, with any rendering engine and the robot's own model
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (2026-11-16, the operator)
 **Date:** 2026-11-16
 **Context documents:** [ADR-0016](ADR-0016-joints-and-whole-truth-pose.md) (joints and the whole

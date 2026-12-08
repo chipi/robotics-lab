@@ -2,6 +2,12 @@
 
 **Status:** Accepted (2026-11-19 and 2026-11-21) by the operator, with
 [RFC-0021](../rfc/RFC-0021-sim-host-and-payload.md); written as an ADR on 2026-11-30.
+**Amended 2026-12-08** ([ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) decision 3,
+[RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) D9): "a goal, and nothing else" in decision 1
+gains a map. A navigator may be given a map a real robot could be given (a prior map from a file, a
+site's saved map). In a simulator the scene may be that map, as a deliberate known-map mode, named
+in the run and never taken by an exploring run. The truth stays the runner's. Not built: the map
+source is RFC-0038 step 6e.
 **Date:** 2026-11-30
 **Scope:** architecture: every simulated run, every evaluated run, every robot.
 

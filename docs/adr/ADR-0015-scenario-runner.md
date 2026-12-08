@@ -1,6 +1,16 @@
 # ADR-0015 — The scenario runner: small generated scenes, scored by truth, as pass rates
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (2026-11-16, the operator)
+**Amended 2026-12-08:** the builders are `libs/runner/src/labrunner/challenges.py` (`lab-challenge`;
+`duck-challenge` is an alias) and `CHALLENGES` runs from 1 to 31, not the first 16 of the table
+below. Challenges 29 to 31 gate milestone A in place of 24, 25 and 28, which are the stretch set
+([ADR-0030](ADR-0030-scenes-from-the-error-budget.md)); [RFC-0008](../rfc/RFC-0008-challenge-course.md)
+says "the course closes at challenge 23" no longer holds. Whether challenges 1 to 11 are still the
+commit gate named under "Not decided here" was not checked.
 **Date:** 2026-11-16
 **Context documents:** [RFC-0008](../rfc/RFC-0008-challenge-course.md) §2 "The approach" and §5
 step 1, [ADR-0014](ADR-0014-replay-logging.md) (every run is written for replay),

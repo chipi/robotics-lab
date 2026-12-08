@@ -1,6 +1,17 @@
 # ADR-0014 — The duck writes its runs itself, with what a replay needs
 
-**Status:** Proposed (2026-11-16) — for the operator's review
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
+**Status:** Proposed (2026-11-16) — for the operator's review. **Built (checked 2026-12-08), not yet
+accepted:** the format-2 depth frame and the event's `decision` (0a33aab) and the navigator writing
+its run live with `duck-replay` (72c9fd5) are in the code: `RunLog` in
+`robots/duck/src/duck_lab/nav/runlog.py` (a `depth_frame` record per sensor frame), `depth_frame` and
+`decision` in `libs/runfile/src/runfile/schemas.py`, `duck-replay` in `robots/duck/pyproject.toml`
+(`duck_lab/replay.py`). `ticks.jsonl` is still written, as decided. Not checked: that the navigator
+pairs each frame with the nearest state, that `duck-replay` passes on a current run, and the tests
+were not run for this note.
 **Date:** 2026-11-16
 **Context documents:** [RFC-0008](../rfc/RFC-0008-challenge-course.md) §4 "Log for replay" and
 §5 step 0, [the navigator review](../wip/REVIEW-2026-11-15-navigator.md) (the false drop could

@@ -5,6 +5,10 @@
 local-control layer on 2026-11-23 and 2026-11-26, the layers on 2026-11-30
 ([RFC-0025 §3.12](../rfc/RFC-0025-mvp1-to-mvp2.md), revision L1). The advisor's second review of
 revision L1 is pending.
+**Amended 2026-12-08:** decision 5 is extended by
+[ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) ([RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md)
+D8 to D12): the robot-neutral plugins are named for the capability and live in the core, the map is
+the core's, and a capability follows its sensor. Decisions 1 to 4 and 6 to 8 are unchanged.
 **Date:** 2026-11-30
 **Scope:** architecture: the platform's core shape; every robot, every navigator.
 

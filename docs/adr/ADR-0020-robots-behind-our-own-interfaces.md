@@ -11,6 +11,18 @@ RFC-0025's approved terms: connector, host kind, variant, interface join, contra
 both joins are the same profile shape, the platform's six layers, with different providers (`ours`
 or `robot`); the Burger's mapper is a plugin of the localisation-and-mapping layer with provider
 `robot`. The decisions below are unchanged.
+
+**Amended 2026-12-08** ([RFC-0033](../rfc/RFC-0033-seams-and-standards.md) rows 17 and 18,
+[RFC-0036](../rfc/RFC-0036-multi-robot.md), [RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md)
+step 9): a second connector now exists, `libs/legoconnect` (`lego-connect`) in front of the NXT's
+gate; the EV3's gate (`apps/ev3-gate`) speaks the NXT's JSON-RPC through the gate too, with no
+connector test yet. The consequence "the gate's robot interface needs its own written contract and a
+version, before a second connector exists" is not met: the connector's `robot.move`, `robot.state`
+and `robot.subscribe` have no number and no shape (register row 18; RFC-0026, which RFC-0025 named
+for it, was never written). The gate's own robot-specific names are no longer the gate's: the open
+(read) methods come from the robot's profile (`control.open_methods`, RFC-0033 gap 5,
+`libs/gate/src/robotgate/__init__.py:25`). Decisions 1 to 5 are unchanged.
+
 Decision 3's clock rule, first a proposed amendment, is settled by the spike (2026-11-23).
 Decisions 2 and 3 were revised after an advisor review (Fable 5.1) of the spike's work files.
 Some details are open (below).

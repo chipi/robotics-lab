@@ -3,8 +3,9 @@
 **Status:** Accepted by the operator on 2026-11-17 and 2026-11-18
 ([RFC-0014 §3.4](../rfc/RFC-0014-mission-control.md)); the LLM boundary stated in
 [RFC-0002](../rfc/RFC-0002-robot-brain.md) and [RFC-0004](../rfc/RFC-0004-perception-and-planning.md)
-and kept since. Missions (auto mode) are Proposed in [RFC-0030](../rfc/RFC-0030-missions.md).
-Written as an ADR on 2026-11-30.
+and kept since. Missions (auto mode) were Proposed in [RFC-0030](../rfc/RFC-0030-missions.md) when
+this was written (2026-11-30); it is Accepted (the operator's decisions of 2026-11-26, status set
+2026-12-08), see the note under "Decision". Written as an ADR on 2026-11-30.
 **Date:** 2026-11-30
 **Scope:** architecture: how anyone, person or agent, makes a robot do something useful.
 
@@ -34,6 +35,17 @@ the next goal, not who may start it. A plan is reviewed, then run one goal at a 
 same entry as a hand-made goal; a changed plan goes back through review; STOP and a mission stop
 latch win outside the loop.
 
+**Amended 2026-12-08:** the extension above is decided: [RFC-0030](../rfc/RFC-0030-missions.md) is
+Accepted. The platform keeps two modes, named **manual** and **auto** (section 6.1); auto is plan,
+review, then execute step by step (6.2); planning is a library, `libs/missions`, and Mission
+Control stays the executor and keeps the config. Each mission has an approval mode: confirm each
+step is the default and always the mode on a real robot; confirm when the plan changes needs a
+stored record of the planner; autonomous within a budget is refused in code unless the target and
+every bound robot are the simulator (6.5; questions 3 and 5 of section 9). An LLM auto mission needs
+a per-mission cost ceiling in `planner.json`. The first auto loop runs as a thread in Mission
+Control's process and holds no lease (question 6). Question 7, the relation to flotilla
+([RFC-0005](../rfc/RFC-0005-missions.md), Proposed), is deferred to after MVP 2.
+
 ## Consequences
 
 - One entry for every goal, whoever proposes it: the page, an agent over MCP, or an auto mission.
@@ -52,7 +64,10 @@ latch win outside the loop.
 ## Built
 
 Manual goals: yes (`apps/mission-control`, `libs/missions`). The LLM planner exists and has not
-been called against a real endpoint. Auto mode: not built.
+been called against a real endpoint. Auto mode: not built. *Update 2026-12-08:* RFC-0030's
+carve-out is built (`libs/missions`: `goals.py`, `guardrails.py`, `planner.py`; checked in the tree);
+the plan document, the mission state machine, the mission stop latch and the runner are not (no
+plan version or checksum in `libs/missions`, no mission latch in `mission_control/core.py`).
 
 ## Inventory
 

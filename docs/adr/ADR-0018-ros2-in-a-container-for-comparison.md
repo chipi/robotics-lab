@@ -2,6 +2,12 @@
 
 **Status:** Accepted (operator, 2026-11-18: "I am OK on Docker"); amends decision 1 of
 [ADR-0001](ADR-0001-ros-aligned-foxglove.md).
+**Amended 2026-12-08:** [RFC-0015](../rfc/RFC-0015-nav2-comparison.md) was Parked on 2026-11-19, after
+its step 2: the image (`nav2/Dockerfile`), the bridge (`nav2/bridge.py`) and a first drive exist
+(4616d82, 7b49ad0), Nav2 comes up, no goal was reached and the comparison was not run. The decision
+stands (a container is allowed, nothing of ours depends on it); Nav2 is now planned behind the
+navigator contract, [RFC-0025](../rfc/RFC-0025-mvp1-to-mvp2.md) step 7, under
+[ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) decision 1.
 **Date:** 2026-11-18
 **Context from:** [RFC-0015](../rfc/RFC-0015-nav2-comparison.md) (Nav2 on the simulated duck),
 [docs/wip/PRIOR-ART.md](../wip/PRIOR-ART.md).

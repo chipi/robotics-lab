@@ -1,5 +1,9 @@
 # ADR-0016 — A run records the robot's joints and the truth's whole pose
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (2026-11-16, the operator: "incorporate the duck's legs, and make sure all works
 well across our ecosystem")
 **Date:** 2026-11-16

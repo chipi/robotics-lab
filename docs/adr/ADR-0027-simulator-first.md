@@ -35,7 +35,14 @@ clocks, reset differently, and can run slower than real time.
 ## Consequences
 
 - A second simulator is a module, not a fork: `pollen-duck-sim` and `nxt-kinematic-sim` exist, and
-  `gazebo-turtlebot3` is planned.
+  `gazebo-turtlebot3` is planned. *Update 2026-12-08:* the kinds in `libs/simhost/src/simhost/kinds.py`
+  are `pollen-duck-sim`, `nxt-kinematic-sim`, `nxt-mujoco-sim` and `ev3-mujoco-sim`. A kind may carry
+  more than one engine: the NXT's 2D world and its MuJoCo model sit behind the same world interface,
+  the engine is named in the kind and recorded in the run, and nothing decides which is right but
+  the brick ([RFC-0037](../rfc/RFC-0037-lego-in-mujoco.md), Accepted 2026-12-08). The host kind
+  contract of decision 1 is built ([RFC-0028](../rfc/RFC-0028-host-kind-contract.md), Accepted
+  2026-12-02, steps 1 to 6 merged), with a boundary check that nothing outside `simhost` reads a
+  kind's fields.
 - A reset is an ordered sequence the connector must prove; the clock epoch becomes first-class in
   the run (RFC-0025 §3.6, step 5a).
 - A learned controller stays simulator-only until a safety review lifts it

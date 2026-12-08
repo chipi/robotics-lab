@@ -1,11 +1,15 @@
 # ADR-0001 — ROS-aligned terms, no ROS foundation yet, Foxglove from the start
 
 **Status:** Accepted (operator, 2026-11-14); decision 3 amended by
-[RFC-0007](../rfc/RFC-0007-platform.md) (proposed): the Foxglove app is an interim viewer; the target
-is an open-source viewer within our own platform — chosen in
+[RFC-0007](../rfc/RFC-0007-platform.md) (Accepted in practice, status set 2026-12-08): the Foxglove
+app is an interim viewer; the target is an open-source viewer within our own platform — chosen in
 [ADR-0002](ADR-0002-viewers-rerun-and-lichtblick.md): Rerun first, Lichtblick kept usable.
 Decision 1 amended by [ADR-0018](ADR-0018-ros2-in-a-container-for-comparison.md) (accepted
 2026-11-18): ROS 2 may run in a container as a comparison and learning tool.
+**Amended 2026-12-08:** decision 1 is amended further by
+[ADR-0020](ADR-0020-robots-behind-our-own-interfaces.md) (accepted 2026-11-23): decision 4's trigger
+"ready-made SLAM or sensor drivers" is met by the TurtleBot3 Burger, so ROS 2 may run as a robot's
+own stack behind our contracts; our software stays plain Python and nothing of ours depends on ROS.
 **Date:** 2026-11-14
 **Context from:** [RFC-0002](../rfc/RFC-0002-robot-brain.md) §3.7–3.9 (frames, navigator, link),
 [RFC-0003](../rfc/RFC-0003-robot-interface.md) (one robot interface).

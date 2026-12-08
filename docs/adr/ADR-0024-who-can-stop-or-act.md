@@ -63,6 +63,11 @@ Mostly. The gate (`libs/gate`, `lab-gate`), STOP and its latch, takeover lists, 
 (`libs/missions`), the MCP limits. Not built: the declared safety list, the actions POST route,
 the NXT's `fire` under Mission Control.
 
+*Update 2026-12-08:* since written, the gate's open (read) methods come from the robot's profile
+(`control.open_methods`, RFC-0033 gap 5; `libs/gate/src/robotgate/__init__.py:25,134`) and the
+actions read route exists (`GET /robots/{id}/actions`,
+`apps/mission-control/src/mission_control/api.py:211`); the POST route is still not built.
+
 ## Inventory
 
 RFC-0017-1 to -8; RFC-0014-5, -6, -7, -12; RFC-0025-37; RFC-0030-3; RFC-0019-4; RFC-0032-2, -3,

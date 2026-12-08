@@ -33,12 +33,18 @@ The decisions the RFCs made, architecture or not, are rows of
 and what changed it later. It was extracted by reviewers reading the RFCs and checked by existence
 checks; its own "Not covered" says what it can miss.
 
+An amendment to a record is a dated note ("Amended 2026-12-08") at its top or under the part it
+changes; what was decided is not rewritten. Records written before 2026-11-19 keep the names of
+their time: miniview is now the Observatory (RFC-0018), and the run file's wire names stay
+`miniview` until format 3.
+
 ## Architecture
 
 - [ADR-0022 — The truth rule: the navigator sees only what a real robot gives
   it](ADR-0022-the-truth-rule.md) (Accepted)
-- [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer
-  backends](ADR-0020-robots-behind-our-own-interfaces.md) (Accepted 2026-11-23, amended 2026-11-30)
+- [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer robot
+  types](ADR-0020-robots-behind-our-own-interfaces.md) (Accepted 2026-11-23, amended 2026-11-30 and
+  2026-12-08)
 - [ADR-0023 — The layer model: a robot fills the platform's layers with its own
   plugins](ADR-0023-the-layer-model.md) (Accepted 2026-11-30; advisor's second review pending)
 - [ADR-0024 — Who can stop or act: one gate, STOP always, safety declared, irreversible acts the
@@ -48,7 +54,8 @@ checks; its own "Not covered" says what it can miss.
   [ADR-0007 — The run file, format 2](ADR-0007-run-file-format-2.md) (Accepted)
 - [ADR-0025 — Three surfaces, one job each](ADR-0025-three-surfaces.md) (Accepted)
 - [ADR-0026 — Goals are the unit of operation, and an LLM never moves the
-  robot](ADR-0026-goals-are-the-unit-of-operation.md) (Accepted; missions Proposed)
+  robot](ADR-0026-goals-are-the-unit-of-operation.md) (Accepted; missions Accepted in
+  [RFC-0030](../rfc/RFC-0030-missions.md), amended 2026-12-08, not built)
 - [ADR-0027 — Simulator first](ADR-0027-simulator-first.md) (Accepted)
 - [ADR-0028 — The learning lifecycle](ADR-0028-the-learning-lifecycle.md) (Accepted; the
   declaration part awaits the advisor's second review)
@@ -82,9 +89,11 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
 - [ADR-0003 — miniview draws with three.js, the same page for the operator and the
   agent](ADR-0003-miniview-drawing-three-js.md) (Accepted for this step, 2026-11-15; final pick in ADR-0032)
 - [ADR-0004 — Runs: MCAP the record of truth; a SQLite index and prepared frames derived from
-  it](ADR-0004-runs-in-mcap-with-derived-index.md) (Accepted, 2026-11-15)
+  it](ADR-0004-runs-in-mcap-with-derived-index.md) (Accepted, 2026-11-15; in part superseded by
+  RFC-0010)
 - [ADR-0005 — miniview: one API over the run store, live from the
-  start](ADR-0005-miniview-api-live-from-the-start.md) (Accepted, 2026-11-15)
+  start](ADR-0005-miniview-api-live-from-the-start.md) (Accepted, 2026-11-15; in part superseded by
+  RFC-0010)
 - With [RFC-0010](../rfc/RFC-0010-run-store-v2.md), all Accepted 2026-11-15:
   - [ADR-0006 — A run is robot/scene/run, and says who it is](ADR-0006-run-identity.md)
   - [ADR-0007 — The run file, format 2](ADR-0007-run-file-format-2.md)
@@ -94,14 +103,19 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
   - [ADR-0011 — Loading a run into the UI: by window, then by record](ADR-0011-loading-into-the-ui.md)
   - [ADR-0012 — Docker: the data read only, the index in the host's state folder](ADR-0012-docker-read-only-data.md)
 - [ADR-0013 — NXT runs in format 2: signals, odometry, a scene with no
-  layout](ADR-0013-nxt-runs-in-format-2.md) (Proposed, 2026-11-16)
+  layout](ADR-0013-nxt-runs-in-format-2.md) (Proposed, 2026-11-16; built, checked 2026-12-08, not
+  yet accepted)
 - [ADR-0014 — The duck writes its runs itself, with what a replay needs](ADR-0014-replay-logging.md)
+  (Proposed, 2026-11-16; built, checked 2026-12-08, not yet accepted)
 - [ADR-0015 — The scenario runner: small generated scenes, scored by truth, as pass rates](ADR-0015-scenario-runner.md)
+  (Accepted, 2026-11-16; amended 2026-12-08)
 - [ADR-0016 — A run records the robot's joints and the truth's whole pose](ADR-0016-joints-and-whole-truth-pose.md)
+  (Accepted, 2026-11-16)
 - [ADR-0017 — A run as a video, with any rendering engine and the robot's own model](ADR-0017-video-export.md)
-  (Proposed, 2026-11-16)
+  (Accepted, 2026-11-16)
 - [ADR-0018 — ROS 2 may run in a container, as a comparison and learning
-  tool](ADR-0018-ros2-in-a-container-for-comparison.md) (Accepted, 2026-11-18; amends ADR-0001)
+  tool](ADR-0018-ros2-in-a-container-for-comparison.md) (Accepted, 2026-11-18; amends ADR-0001; its
+  RFC-0015 Parked)
 - [ADR-0019 — The semantic map in a run: `objects` and `sighting` records, and what the pages and the video
   draw of them](ADR-0019-semantic-map-records.md) (Accepted, 2026-11-18)
 - [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer

@@ -2,6 +2,14 @@
 
 **Status:** Accepted by the operator on 2026-12-03, with the advisor's recommendations on challenges
 29 to 31
+**Amended 2026-12-08:** the terms were measured on baseline A, before
+[RFC-0035](../rfc/RFC-0035-odometry-play.md)'s A1 changed the odometry (1c4ab4e). By decision 7 and
+[RFC-0034](../rfc/RFC-0034-onboarding-a-robot.md) section 3.5 the plan loss is measured again on the
+challenges 29 to 31 baseline and the derived floor moves with it; RFC-0034's status says no result
+of that run is written in the docs as of 2026-12-08, so the floor of 0.46 m stands until it is. The
+profile is `profile_version` 3 now (the `judge` block became `evaluator`,
+[ADR-0034](ADR-0034-one-version-of-each-file-format.md)); decision 2's "only version 2 is read"
+read as "only the current version".
 **Date:** 2026-12-03
 **Context documents:** [`docs/wip/LEARNING-ARC-FINDINGS.md`](../wip/LEARNING-ARC-FINDINGS.md) (the
 error terms, the refusals at the doors), [`docs/wip/LEARNING-ARC-PLAN.md`](../wip/LEARNING-ARC-PLAN.md)

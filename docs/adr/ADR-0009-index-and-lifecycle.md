@@ -1,5 +1,9 @@
 # ADR-0009 — The index, run states and a bounded cache
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (2026-11-15, by the operator)
 **Date:** 2026-11-15
 **Context documents:** [RFC-0010](../rfc/RFC-0010-run-store-v2.md) §3,

@@ -1,10 +1,15 @@
 # ADR-0019 — The semantic map in a run: `objects` and `sighting` records, and what the pages and the video draw of them
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (the operator, 2026-11-18)
 **Date:** 2026-11-18
 **Context documents:** [ADR-0007](ADR-0007-run-file-format-2.md) (the run file, our own kinds),
 [ADR-0014](ADR-0014-replay-logging.md) (decisions as events), [ADR-0017](ADR-0017-video-export.md)
-(the video export), RFC-0016 (objects and a semantic map; on the `explore` branch until it merges)
+(the video export), [RFC-0016](../rfc/RFC-0016-objects-and-semantic-map.md) (objects and a semantic
+map; Accepted 2026-11-18, merged: its MVP is built)
 
 ## Context
 

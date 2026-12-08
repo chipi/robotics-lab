@@ -1,6 +1,21 @@
 # ADR-0013 — NXT runs in format 2
 
-**Status:** Proposed (2026-11-16) — for the operator's review
+**Status:** Proposed (2026-11-16) — for the operator's review. **Built (checked 2026-12-08), not yet
+accepted:** the import (0026996), nxt-web writing format 2 live (96e1153) and the signal plots
+(fa9ce80) are in the code: `libs/runfile/src/runfile/adapters/nxt.py` (key `nxt/unmapped/<run>`),
+`begin_signals` in `libs/runfile/src/runfile/mcapio.py`, `apps/nxt-web/src/nxt_lab/recorder.py`
+(writes through `runfile.mcapio.Recorder`), the `odom_sprocket_diameter_m` and `odom_track_width_m`
+settings in `apps/nxt-web/src/nxt_lab/config.py`, `apps/observatory/web/shell/signals.js`, and
+`observatory import --robot nxt` (`apps/observatory/src/observatory/cli.py`); `mcap_log.py` is gone.
+Accepted ADRs build on it ([ADR-0016](ADR-0016-joints-and-whole-truth-pose.md) and
+[ADR-0007](ADR-0007-run-file-format-2.md) item 7). Not checked: that the calibration below was run on
+a brick, and the tests were not run for this note.
+**Amended 2026-12-08:** (1) in a simulator, which has no brick to measure, the recorder takes the
+world's own wheel geometry where the config has none (source `sim world`,
+`apps/nxt-web/src/nxt_lab/recorder.py:203`; on MuJoCo the model's, [RFC-0037](../rfc/RFC-0037-lego-in-mujoco.md)
+Discussion, 2026-12-08); "never a guess" holds for a real brick. (2) A LEGO goal run is written by the
+navigator, not by this recorder ([RFC-0038](../rfc/RFC-0038-navigator-for-any-robot.md) D13); this
+recorder stays for driving by hand.
 **Date:** 2026-11-16
 **Context documents:** [RFC-0010](../rfc/RFC-0010-run-store-v2.md),
 [RFC-0009](../rfc/RFC-0009-miniview.md) ("a run without a known scene"),

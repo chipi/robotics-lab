@@ -1,5 +1,9 @@
 # ADR-0007 — The run file, format 2
 
+> Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
+> this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
+> `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
+
 **Status:** Accepted (2026-11-15, by the operator)
 **Date:** 2026-11-15
 **Context documents:** [RFC-0010](../rfc/RFC-0010-run-store-v2.md) §3, [ADR-0004](ADR-0004-runs-in-mcap-with-derived-index.md),
@@ -63,12 +67,14 @@ reader checks:
 5. A world is `/map` then `/miniview/memory`, with nothing between them.
 6. The writer flushes once per tick (and once per world or other record): a crash loses at most the
    tick being written.
-7. (Added by [ADR-0013](ADR-0013-nxt-runs-in-format-2.md), proposed 2026-11-16.) A **signals tick**,
+7. (Added by [ADR-0013](ADR-0013-nxt-runs-in-format-2.md), 2026-11-16; built, see its status.) A
+   **signals tick**,
    a tick of a robot's named values with no pose, is the robot's `/<robot>/signals` message (a
    protobuf message built from the signals the run record declares) then `/miniview/tick_extra`,
    nothing between (`begin_signals`, `end_tick`). A robot with a pose and signals writes both at the
    same `t`.
-8. (Added by [ADR-0014](ADR-0014-replay-logging.md), proposed 2026-11-16.) A **depth frame**, the
+8. (Added by [ADR-0014](ADR-0014-replay-logging.md), 2026-11-16; built, see its status.) A
+   **depth frame**, the
    sensor's raw 8 x 8 distances and statuses with their times, the state they were paired with and what
    was derived, is a record of its own: `/depth/raw`, `/depth/status`, `/miniview/depth_frame` (last),
    nothing between, one flush. It is not part of a tick and may be written between two. An event may
