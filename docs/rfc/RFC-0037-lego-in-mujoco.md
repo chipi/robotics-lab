@@ -137,6 +137,8 @@ ADR-0031); publishing it on its own is a later choice for the operator.
      `pages` job only, not in the `unit` job that runs `make test-unit`.
 4. The host kind and a recorded run with truth, opened in the Observatory.
 5. The comparison script and its first table, in `docs/wip/`.
+   - **Built for the NXT (2026-12-08):** [COMPARISON.md](../wip/lego-v1/COMPARISON.md) and its
+     script `docs/wip/lego-v1/compare_engines.py`; the EV3 base is not in it.
 6. Level 2, one term at a time, each from a measurement of the brick: masses, the motor model, the
    tracks' friction, the ultrasonic's noise. Each changes the model only with its measurement
    beside it, as the duck's profile numbers do (RFC-0034).

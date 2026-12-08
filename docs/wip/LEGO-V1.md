@@ -122,6 +122,12 @@ opened in the Observatory.
 4. **The comparison:** the same scripted drives on both engines for the two mobile robots, a table
    in `docs/wip/` (RFC-0037 step 5): what the 2D simulator gets right, what it misses, and why.
 
+   **Built for the NXT (2026-12-08):** [COMPARISON.md](lego-v1/COMPARISON.md), written by
+   [compare_engines.py](lego-v1/compare_engines.py) (wall stops, turns, a square, straights, three
+   repeats each, through the gate socket). The wall stop and the straight speed agree; the same
+   powers for the same time turn the 2D world 81 degrees and MuJoCo 224 to 229 for a commanded 90.
+   It says nothing of which is nearer the brick. The EV3 base's half is not built.
+
 ## Not in this pass
 
 The Pi hybrids, level-2 physics, the legged robot. Goal runs for the LEGO robots come from the
