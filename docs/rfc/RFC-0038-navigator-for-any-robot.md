@@ -187,6 +187,13 @@ start and is not used.
   streams, so the sockets stand in. Gates: `test-duck`, `test-libs`, `lint` PASS; two mutants
   (a tof8x8 number, an unconditional depth beat) fail the new checks. Not covered: a navigator
   with no depth socket still fails at `range.open` (step 7); no simulator run (the milestone at 5m).
+- **Step 5, slice 1 (reflex and cliff):** the decisions are `libs/navcore/src/navcore/guards.py`
+  (`cliff_stop`, `reflex_stop`, the drop streak), pure functions of the plugin's hazards and
+  numbers; `run.py` keeps the streak state, the recording, the survey and the turn to the path.
+  `robots/duck/tests/test_stop_guards.py` (35 checks, `go_to` on scripted frames, each limit at,
+  under and over) passed on the unchanged code first and unchanged after; three mutants (`<` to
+  `<=` on the drop and the block, the streak check dropped) fail it. Not covered: real 15 Hz
+  frames, `_arc_clear` and the pivot gate, the sweep guard, what follows a stop.
 
 ## 5. Not in this RFC
 
