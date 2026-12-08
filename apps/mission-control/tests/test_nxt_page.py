@@ -204,8 +204,9 @@ with sync_playwright() as p:
                 tab("modules")
                 wait("document.querySelectorAll('#rp-modules-body [data-plugin]').length > 1")
                 mods = page.eval_on_selector_all("#rp-modules-body [data-plugin]", "(els) => els.map((e) => [e.dataset.plugin, e.innerText])")
-                check(f"[{variant}] Modules lists nxt-tracks@1 for locomotion and nxt-ultrasonic@1 for range sensing",
-                      [m[0] for m in mods] == ["locomotion", "range_sensing"] and "nxt-tracks@1" in mods[0][1] and "nxt-ultrasonic@1" in mods[1][1], mods)
+                check(f"[{variant}] Modules lists nxt-tracks@1 for locomotion, nxt-ultrasonic@1 for range sensing and dead_reckoning@1 for localisation (the planner's cell)",
+                      [m[0] for m in mods] == ["locomotion", "range_sensing", "localisation"] and "nxt-tracks@1" in mods[0][1]
+                      and "nxt-ultrasonic@1" in mods[1][1] and "dead_reckoning@1" in mods[2][1], mods)
                 check(f"[{variant}] it shows the two speeds from the profile", all(s in mods[0][1] for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.5")), mods[0][1])
                 page.screenshot(path=str(SHOTS / f"d4-modules-phone-dark-{variant}.png"), full_page=True)
 

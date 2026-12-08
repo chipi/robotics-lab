@@ -15,18 +15,45 @@
     "shape": "circle",
     "radius_m": 0.10,
     "height_m": 0.12,
-    "measured": "not measured: the footprint the run format draws for the NXT (libs/runfile adapters/nxt.py FOOTPRINT), nominal",
-    "why": "a stand-in: the NXT has no navigator, so nothing plans with it; the block is here because today's profile schema requires one (NXT-D0.md section 3)"
+    "lethal_m": 0.14,
+    "inflate_m": 0.30,
+    "measured": "not measured: the footprint the run format draws for the NXT (libs/runfile adapters/nxt.py FOOTPRINT), nominal. lethal_m and inflate_m are assumed, not measured: the duck's margins over its radius (robots/duck/profile.json footprint: lethal_m is radius_m + 0.037, inflate_m is lethal_m + 0.16) on this radius 0.10, rounded to the cm: 0.137 is 0.14, 0.297 is 0.30",
+    "why": "a nominal footprint, and the two rings the planner plans with for any robot (navcore.universal, RFC-0038 D14): the lethal ring a path may not enter and the inflated one it pays to enter; the rule is navcore's, nothing LEGO-specific is known of the margins"
   },
   "locomotion": {
     "cruise_mps": 0.3,
     "yaw_max_rad_s": 1.5,
-    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.5 rad/s turning; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts)",
-    "why": "what Mission Control turns a speed into a track command by (the nxt-web adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way. A stand-in block: the NXT has no navigator to plan with it",
+    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.5 rad/s turning; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts). The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.27 is lethal_m 0.14 + 0.13, the duck's margin of 0.25 over its 0.12",
+    "why": "what Mission Control turns a speed into a track command by (the nxt-web adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. No navigator has driven this robot yet (RFC-0038 step 10)",
     "slowest_mps": 0.1,
     "yaw_gain": 2.87,
     "pivot_first_deg": 30.0,
     "pivot_done_deg": 15.0,
+    "lookahead_m": 0.30,
+    "lookahead_near_m": 0.15,
+    "goal_tol_m": 0.15,
+    "slow_clearance_m": 0.27,
+    "stuck": {
+      "window_s": 3.0,
+      "moved_max_m": 0.05,
+      "measured": "assumed, not measured: the duck's values (robots/duck/profile.json locomotion.stuck), window_s and moved_max_m: a robot commanded to move that has moved less than 5 cm in 3 s is stuck. The slowest this robot is commanded to walk, 0.1 m/s, covers 0.3 m in that time",
+      "why": "the stuck watch (navcore.stuck), the stall the navigator ends a leg on; the rule is navcore's and nothing LEGO-specific is known of it"
+    },
+    "pace": {
+      "caution_mps": 0.1,
+      "look_m": 0.7,
+      "unknown_reach_m": 0.4,
+      "measured": "assumed, not measured: caution_mps is slowest_mps (the duck's rule: the slowest reliable walk); look_m and unknown_reach_m are the duck's (robots/duck/profile.json locomotion.pace), distances the pace looks along the path",
+      "why": "the pace the navigator slows to near a drop, in a narrow passage or over floor the map has not seen (navcore.pace); this robot reports no drop and its map is free, so only a narrow passage slows it"
+    },
+    "rest": {
+      "window_s": 0.2,
+      "still_m": 0.002,
+      "still_deg": 1.0,
+      "max_s": 2.0,
+      "measured": "assumed, not measured: the duck's values (robots/duck/profile.json locomotion.rest): window_s 0.2, still_m 0.002, still_deg 1.0 and max_s 2.0, the odometry moved under 2 mm and 1 degree over 0.2 s, at most 2 s; the connector's odometry is the tachos' and a track stops within its own momentum",
+      "why": "how long the navigator holds a zero motion at the end of a leg before it calls the robot at rest (navcore.rest)"
+    },
     "pivot": {
       "vx_mps": 0.0,
       "drop_clear_m": 0.10,
@@ -56,6 +83,11 @@
     },
     "colour": {"kind": "colour", "port": "3", "source": "nxt-web"}
   },
+  "localisation": {
+    "grid_res_m": 0.05,
+    "measured": "assumed, not measured: grid_res_m is the duck's (robots/duck/profile.json localisation.grid_res_m), the cell the planner's rings and shadows were tuned on, and dead_reckoning@1's own default (RES_M)",
+    "why": "the planner's cell (RFC-0038 D14): the size of one cell of the grid the navigator plans on, whatever draws it. No `source` key: this robot's localisation (dead_reckoning@1) names no map service, so no map socket is given to its navigator"
+  },
   "capabilities": {
     "recognisers": [],
     "guardrails": [],
@@ -63,7 +95,7 @@
     "description": "LEGO NXT 2.0 on tracks, behind nxt-web; no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full track command"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
-  "plugins": {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1"},
+  "plugins": {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1", "localisation": "dead_reckoning@1"},
   "subsystems": [
     {"name": "nxt-web", "what": "the connector: the only process on the brick's link; its lock, STOP and deadman are the robot's", "check": {"kind": "none"}},
     {"name": "robotd-lite", "what": "the program on the brick: the motors, the sensors, the stop when commands stop and the stop at 15 cm", "check": {"kind": "none"}}

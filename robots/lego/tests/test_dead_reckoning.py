@@ -75,6 +75,16 @@ check("the grid is the same before any odometry, and with frames on or off, a fa
 default = DeadReckoning(NXT).grid()
 check("the default extent is the apartment scene's bounds (-4, 4, -3, 3), the default cell the duck's 0.05",
       default["origin"] == [-4.0, -3.0] and default["res_m"] == 0.05 and default["width"] == 160)
+celled = profile("nxt")
+celled.data["localisation"]["grid_res_m"] = 0.1
+check("the cell is the profile's localisation.grid_res_m (the planner's cell, D14), not a constant here", DeadReckoning(celled).res_m == 0.1
+      and DeadReckoning(celled, res_m=0.2).res_m == 0.2 and DeadReckoning().res_m == 0.05)
+del celled.data["localisation"]["grid_res_m"]
+try:
+    DeadReckoning(celled)
+    check("a profile with no planner's cell is refused, naming it", False)
+except LookupError as exc:
+    check("a profile with no planner's cell is refused, naming it", "localisation.grid_res_m" in str(exc), exc)
 for bad in ({"extent": (1.0, 0.0, 0.0, 1.0)}, {"res_m": 0.0}):
     try:
         DeadReckoning(NXT, **bad)

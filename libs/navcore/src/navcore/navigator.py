@@ -25,7 +25,7 @@ import threading
 import time
 from pathlib import Path
 
-from navcore import anomaly as anom, body, guards, memory, pace as pacing, rest
+from navcore import anomaly as anom, body, guards, memory, pace as pacing, rest, universal
 from navcore.client import LeaseLost, Rpc, StateStream, odom_pose
 from navcore.decision import decision
 from navcore.follow import FollowState, Twist, step, wrap
@@ -284,6 +284,7 @@ class Navigator:
     def configure(self, profile, local_controller: dict | None = None, streams: tuple = STREAMS) -> None:
         """The robot's numbers, from its profile (RFC-0020): everything the navigator decides with that is the robot's and not its
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
+        universal.check(profile)         # the keys every robot carries (RFC-0038 D14): a profile without one is refused here, naming it
         self.profile = profile
         loco, fp = profile.locomotion, profile.footprint
         self.loco, self.fp = loco, fp

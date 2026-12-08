@@ -11,13 +11,13 @@ The grid is free inside the site's extent and nothing outside it (the planner re
 this robot has no sensor that would turn any of it known. The obstacles are the navigator's remembered points, which the range
 plugin feeds (`CostGrid.with_blocked`), not this plugin's.
 
-Settings, as constructor arguments, because the LEGO profiles carry no `localisation` block (that is the registry's, step 7):
+Settings, as constructor arguments (the profile's `localisation` block holds only the planner's cell, RFC-0038 D14):
   extent   the site's (x0, x1, y0, y1) in metres; None takes the bounds of the scene file `scene` (runfile.scenefile, the scene the
            navigator and the runner already read: the evaluator's bounds), read at the first grid
   scene    the scene id, default "apartment": the one scene nxt-web and the EV3 gate run in (`--world scenes/apartment/scene.json`)
-  res_m    the grid's cell, default 0.05: the duck's `localisation.grid_res_m` (robots/duck/profile.json), the cell the planner's rings
-           and shadows were tuned on
-  fix      the Localizer's numbers (navcore.frames); default FIX, the duck's `localisation.fix` block, of which only `move_m`,
+  res_m    the grid's cell: the profile's `localisation.grid_res_m` (a profile that has none is refused, naming it); with no profile, 0.05,
+           the duck's (robots/duck/profile.json), the cell the planner's rings and shadows were tuned on
+  fix     the Localizer's numbers (navcore.frames); default FIX, the duck's `localisation.fix` block, of which only `move_m`,
            `move_rad`, `parted_m` and `parted_rad` act here (the navigator moves its memory when the placement moves the belief)
 """
 
@@ -26,6 +26,8 @@ from types import SimpleNamespace
 
 from navcore.frames import Localizer, compose, inverse
 from runfile import scenefile
+
+from .diffdrive import number
 
 FIX = SimpleNamespace(jump_m=0.3, jump_rad=0.35, record_m=0.1, loop_credit_s=3.0, hold_n=5, hold_agree_m=0.15, hold_agree_rad=0.1,
                       offset_max_m=1.0, offset_half_s=90.0, move_m=0.05, move_rad=0.02, parted_m=0.25, parted_rad=0.1)
@@ -38,7 +40,9 @@ class DeadReckoning:
     version = 1
     ident = "dead_reckoning@1"
 
-    def __init__(self, profile=None, extent: tuple | None = None, scene: str = SCENE, res_m: float = RES_M, fix=FIX):
+    def __init__(self, profile=None, extent: tuple | None = None, scene: str = SCENE, res_m: float | None = None, fix=FIX):
+        if res_m is None:
+            res_m = number(profile, "localisation.grid_res_m") if profile is not None else RES_M
         if res_m <= 0:
             raise ValueError(f"res_m must be above 0, not {res_m}")
         if extent is not None and not (extent[0] < extent[1] and extent[2] < extent[3]):

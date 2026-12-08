@@ -6,6 +6,7 @@ that changes, or a number read from the wrong place, fails here. It passed on th
 No simulator.
 Run: cd robots/duck && uv run python tests/test_resolved_numbers.py"""
 
+import json
 import math
 import sys
 import threading
@@ -16,6 +17,8 @@ from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.profile import load
 from navcore.explorer import Explorer
 from navcore.server import GoalRun
+from navcore.universal import MissingUniversalKey
+from runfile.profile import Profile
 from worldmodel.objects import load_kinds
 
 failures = []
@@ -100,6 +103,21 @@ for variant in ("sim", None):
 
 nav = configured("sim", ("state",))
 check("a navigator with no depth socket watches the state stream only", sorted(nav._beat) == ["state"], sorted(nav._beat))
+
+# a universal key the profile lacks is refused by configure, naming it (RFC-0038 D14)
+for path in ("footprint.lethal_m", "locomotion.stuck.window_s", "locomotion.rest.max_s", "localisation.grid_res_m"):
+    data = json.loads(json.dumps(load("sim").data))
+    *parents, leaf = path.split(".")
+    node = data
+    for p in parents:
+        node = node[p]
+    del node[leaf]
+    try:
+        Navigator.__new__(Navigator).configure(Profile(data, "sim"))
+        said = None
+    except MissingUniversalKey as exc:
+        said = str(exc)
+    check(f"configure refuses a profile with no {path}, naming it and the robot", said is not None and path in said and "duck" in said, said)
 
 # the goal's coverage is counted on mapd's grid, asked at 0.05 m
 asked = []

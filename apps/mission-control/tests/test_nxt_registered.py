@@ -44,8 +44,9 @@ check("the two numbers are the profile's: 0.3 m/s forward and 1.5 rad/s turning,
 check("its sensors are the profile's sensors block (E4), none left in capabilities, each with its source connection",
       "sensors" not in raw["capabilities"] and sorted(raw["sensors"]) == ["colour", "ultrasonic"] and raw["sensors"]["ultrasonic"]["kind"] == "range"
       and raw["sensors"]["ultrasonic"]["source"] == "nxt-web" and raw["variants"]["sim"]["sensors"]["colour"] is None, raw.get("sensors"))
-check("its plugins are labels: nxt-tracks@1 and the ultrasonic's nxt-ultrasonic@1 for the sensors block",
-      raw["plugins"] == {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1"}, raw["plugins"])
+check("its plugins are labels: nxt-tracks@1, the ultrasonic's nxt-ultrasonic@1 for the sensors block and dead_reckoning@1 for the localisation block "
+      "(the planner's cell, RFC-0038 D14)",
+      raw["plugins"] == {"locomotion": "nxt-tracks@1", "range_sensing": "nxt-ultrasonic@1", "localisation": "dead_reckoning@1"}, raw["plugins"])
 
 # --- a robot file that points at it ------------------------------------------------------------------------------------------------
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
