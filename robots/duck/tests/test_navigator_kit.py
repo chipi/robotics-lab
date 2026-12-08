@@ -54,5 +54,87 @@ nav = Duck.__new__(Duck)
 nav.range, nav._fv, nav.sense = None, None, {}
 check("the duck's own kit gives the duck's fifteen joints", len([k for k in nav._signal_values({"joints": [0.0] * 15}) if k.startswith("joint_")]) == 15)
 
+# ---- the recovery ---------------------------------------------------------------------------------------------------------------------
+from duck_lab.nav.follow import Twist  # noqa: E402
+from duck_lab.nav.grid import EmptyMap  # noqa: E402
+
+calls = []
+
+
+class Rec:
+    """A recovery whose every number and call is its own and says it was asked."""
+    CREEP_M, CREEP_FLOOR_MM, ARC_CLEAR_MM, MAX_ATTEMPTS = 0.07, 500, 400, 1
+
+    @staticmethod
+    def hazard(pose, drops, obstacles):
+        calls.append("hazard")
+        return None
+
+    @staticmethod
+    def drop_ahead(pose, drops):
+        calls.append("drop_ahead")
+        return False
+
+    @staticmethod
+    def projected_room(pose, points, ahead_m):
+        calls.append(("projected_room", ahead_m))
+        return 0.4, 0.5
+
+    @staticmethod
+    def creep_gains_room(a, b, c):
+        calls.append("creep_gains_room")
+        return True
+
+    @staticmethod
+    def arc_room_ok(room, footprint):
+        calls.append("arc_room_ok")
+        return True
+
+    @staticmethod
+    def choose(attempt, clear_mm, drop_in_front, haz, creep_ok=True, arc_ok=True):
+        calls.append(("choose", attempt))
+        return "stand"
+
+    @staticmethod
+    def pose_refusal(out):
+        calls.append("pose_refusal")
+        return out.get("status") == "refused"
+
+    @staticmethod
+    def turn_away(pose, point):
+        return 1.0
+
+
+Mine = other(recovery=Rec)
+fake = types.SimpleNamespace(
+    kit=Mine.kit, localisation=types.SimpleNamespace(pose=lambda: (0.0, 0.0, 0.0)), hazards=lambda: [], blocked=[], pivot_obstacle_m=0.1,
+    costs_here=lambda pose: (_ for _ in ()).throw(EmptyMap("none")), range=types.SimpleNamespace(nearest_mm=lambda: 900), fp=REAL.footprint,
+    survey=lambda: True, record=lambda **row: calls.append(row.get("event")), loco=REAL.locomotion)
+Navigator.recover(fake, 2)
+check("recover asks the kit's recovery: the hazard, the drop ahead, the room a creep of ITS length leaves (EmptyMap: projected), the two room "
+      "tests and then its choice for this attempt",
+      calls == ["hazard", "drop_ahead", ("projected_room", 0.07), "creep_gains_room", "arc_room_ok", ("choose", 2), "recovery"], calls)
+
+walked = types.SimpleNamespace(kit=Mine.kit, localisation=types.SimpleNamespace(pose=lambda: (0.0, 0.0, 0.0)), blocked=[], abort=None,
+                               range=types.SimpleNamespace(nearest_mm=lambda: 450), _fv=None, cliff_stop_m=0.6, move=lambda tw, **k: None)
+check("a creep needs the kit's CREEP_FLOOR_MM and what is left to go (500 + 70): a sensor at 450 mm stops it ('no room ahead'), though the "
+      "duck's own 150 + 100 would let it go",
+      Navigator._walk(walked, 0.0, 0.07, 0.1, 0.0) == "no room ahead")
+walked.range = types.SimpleNamespace(nearest_mm=lambda: 350)
+check("an arc needs the kit's ARC_CLEAR_MM (400): 350 mm stops it, though the duck's 300 would let it go",
+      Navigator._walk(walked, 0.7, 0.0, 0.1, 1.0) == "no room ahead")
+walked.range = types.SimpleNamespace(nearest_mm=lambda: 450)
+check("... and 450 mm is room for it (the walk then ends by its time)",
+      Navigator._walk(walked, 0.7, 0.0, 0.1, 1.0, timeout_s=0.0) == "time")
+
+calls.clear()
+legs = []
+leg = types.SimpleNamespace(kit=Mine.kit, recover_refusals=True, abort=None, fp=REAL.footprint, sense={}, goal_clearance_m=None,
+                            record=lambda **row: None, come_to_rest=lambda: None, recover=lambda n: legs.append(n),
+                            _go_to=lambda goal, t: {"status": "refused", "why": "no room to turn"})
+out = Navigator.go_to(leg, (1.0, 1.0), 100.0)
+check("go_to retries a pose refusal as often as the kit's MAX_ATTEMPTS says (1, the duck's is 3) and asks the kit what a pose refusal is",
+      legs == [0] and out["status"] == "refused" and "pose_refusal" in calls, (legs, calls))
+
 print("FAIL" if failures else "PASS", len(failures))
 sys.exit(1 if failures else 0)

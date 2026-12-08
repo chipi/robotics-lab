@@ -124,6 +124,7 @@ class _Frame:
 class _Walker:
     _walk = Navigator._walk
     abort = None
+    kit = Navigator.kit
 
     def __init__(self):
         self.pose, self.range, self._fv, self.sent, self.blocked = (0.0, 0.0, 0.0), _Tof(), None, [], []

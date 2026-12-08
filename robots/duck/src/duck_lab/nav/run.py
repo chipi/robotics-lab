@@ -26,7 +26,7 @@ from pathlib import Path
 from duck_lab.nav.client import LeaseLost, Rpc, StateStream, odom_pose
 from duck_lab import plugins
 from duck_lab.nav.follow import FollowState, Twist, step, wrap
-from duck_lab.nav import anomaly as anom, body, pace as pacing, recovery
+from duck_lab.nav import anomaly as anom, body, pace as pacing
 from duck_lab.nav.decision import decision
 from duck_lab.nav.frames import compose, move_xy
 from duck_lab.nav.kit import DUCK_KIT
@@ -708,22 +708,22 @@ class Navigator:
         A creep only where the room ahead is a turn's room and more than the room here (recovery.creep_gains_room), from the
         same cost map the refusal came from. The event says what was done and how far it moved the duck."""
         pose = self.localisation.pose()
-        haz = recovery.hazard(pose, self.hazards(), self.blocked)
-        front = recovery.drop_ahead(pose, self.hazards())
+        haz = self.kit.recovery.hazard(pose, self.hazards(), self.blocked)
+        front = self.kit.recovery.drop_ahead(pose, self.hazards())
         try:
             costs = self.costs_here(pose)
-            ahead = (pose[0] + recovery.CREEP_M * math.cos(pose[2]), pose[1] + recovery.CREEP_M * math.sin(pose[2]))
+            ahead = (pose[0] + self.kit.recovery.CREEP_M * math.cos(pose[2]), pose[1] + self.kit.recovery.CREEP_M * math.sin(pose[2]))
             room_now, room_ahead = clearance(costs, pose[:2], 0.5), clearance(costs, ahead, 0.5)
         except EmptyMap:
-            room_now, room_ahead = recovery.projected_room(pose, self.blocked, recovery.CREEP_M)
+            room_now, room_ahead = self.kit.recovery.projected_room(pose, self.blocked, self.kit.recovery.CREEP_M)
         nearest_mm = self.range.nearest_mm()
-        kind = recovery.choose(attempt, nearest_mm, front, haz, recovery.creep_gains_room(room_now, room_ahead, self.pivot_obstacle_m),
-                               recovery.arc_room_ok(room_now, self.fp.radius_m))
+        kind = self.kit.recovery.choose(attempt, nearest_mm, front, haz, self.kit.recovery.creep_gains_room(room_now, room_ahead, self.pivot_obstacle_m),
+                               self.kit.recovery.arc_room_ok(room_now, self.fp.radius_m))
         why = None
         if kind == "creep":
-            why = self._walk(0.0, recovery.CREEP_M, self.loco.slowest_mps, 0.0)
+            why = self._walk(0.0, self.kit.recovery.CREEP_M, self.loco.slowest_mps, 0.0)
         elif kind == "arc":
-            why = self._walk(0.7, 0.0, self.loco.slowest_mps, recovery.turn_away(pose, haz[0]) * self.loco.yaw_max_rad_s)
+            why = self._walk(0.7, 0.0, self.loco.slowest_mps, self.kit.recovery.turn_away(pose, haz[0]) * self.loco.yaw_max_rad_s)
         collecting = self.survey()
         after = self.localisation.pose()
         moved = math.dist(pose[:2], after[:2])
@@ -757,7 +757,7 @@ class Navigator:
             if (dist_m and gone >= dist_m) or (turned_rad and abs(wrap(pose[2] - start[2])) >= turned_rad):
                 why = None
                 break
-            need_mm = recovery.CREEP_FLOOR_MM + max(0.0, dist_m - gone) * 1000 if dist_m else recovery.ARC_CLEAR_MM
+            need_mm = self.kit.recovery.CREEP_FLOOR_MM + max(0.0, dist_m - gone) * 1000 if dist_m else self.kit.recovery.ARC_CLEAR_MM
             near, fv = self.range.nearest_mm(), self._fv
             if near is None or near < need_mm:
                 why = "no room ahead"
@@ -1137,7 +1137,7 @@ class Navigator:
         try:
             out = self._go_to(goal, timeout_s)
             attempt = 0
-            while self.recover_refusals and attempt < recovery.MAX_ATTEMPTS and recovery.pose_refusal(out) and not self.abort:
+            while self.recover_refusals and attempt < self.kit.recovery.MAX_ATTEMPTS and self.kit.recovery.pose_refusal(out) and not self.abort:
                 left = timeout_s - (time.monotonic() - start)
                 if left <= 0:
                     break
