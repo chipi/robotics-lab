@@ -148,9 +148,10 @@ class _Walker:
         self.pose = (x + tw.vx * 0.1 * math.cos(yaw), y + tw.vx * 0.1 * math.sin(yaw), yaw + tw.vyaw * 0.1)
 
 
-import duck_lab.nav.run as _run  # noqa: E402
+import sys  # noqa: E402
 
-_run.time.sleep = lambda s: None                       # the stand-in's clock is the commands, not the wall
+HOME = sys.modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
+HOME.time.sleep = lambda s: None                       # the stand-in's clock is the commands, not the wall
 w = _Walker()
 why = w._walk(0.0, 0.10, 0.2, 0.0, timeout_s=1e9)
 check("a creep walks 0.10 m ahead and stops with a zero command", why is None and abs(math.dist(w.pose[:2], (0, 0)) - 0.10) < 0.03
