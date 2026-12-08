@@ -128,5 +128,8 @@ the work was in use.
 - [RFC-0040 — Locations and prior maps: a site that holds its maps, and a navigator that plans on
   one before it has been there](RFC-0040-locations-and-prior-maps.md) (Accepted, 2026-12-08: the
   ten questions answered one by one, four against the recommendation; RFC-0038 step 6e)
+- [RFC-0041 — Language and vision models in the lab: one configuration, a flag per use, and never
+  in the motion loop](RFC-0041-language-models-in-the-lab.md) (Proposed, 2026-12-08; built after
+  the current navigator work, RFC-0038 through step 10)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
