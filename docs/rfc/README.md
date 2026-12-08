@@ -101,5 +101,7 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   starts](RFC-0035-odometry-play.md) (Accepted in part: A1 built and A/B-tested, 2026-12-06)
 - [RFC-0036 — More than one robot: the NXT, the EV3 and a simulated TurtleBot 3 in Mission
   Control](RFC-0036-multi-robot.md) (Proposed, 2026-12-08)
+- [RFC-0037 — The LEGO robots in MuJoCo, beside our 2D simulator, and the two
+  compared](RFC-0037-lego-in-mujoco.md) (Accepted, 2026-12-08)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
