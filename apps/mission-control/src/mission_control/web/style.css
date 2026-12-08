@@ -314,6 +314,7 @@ fieldset.stgroup legend { padding: 0 6px; font-family: var(--font-mono); font-si
   .crumbs { flex: 1; }
   .picker { flex: 1; min-width: 0; padding: 0; }
   .picker select { width: 100%; }
+  #conn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .top { padding: var(--sp-1) var(--sp-3); }
   .stops { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-stop); gap: var(--sp-2); padding: 10px var(--sp-3) calc(14px + env(safe-area-inset-bottom)); background: var(--surface-3); border-top: 1px solid var(--line-strong); }
   .stop { flex: 1; min-height: var(--stop-h); border-radius: var(--radius-3); font-size: var(--fs-4); }

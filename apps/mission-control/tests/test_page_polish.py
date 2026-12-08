@@ -128,6 +128,15 @@ with sync_playwright() as p:
         const t = s.selectedOptions[0].textContent, room = s.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
         return { t, text: c.measureText(t).width, room }; })()""")
     check("5: the robot picker's selected text fits its box at 390 px", fit["text"] <= fit["room"], fit)
+    unsettled = pg.evaluate("""(() => { const s = document.getElementById('rp-picker'), cs = getComputedStyle(s), c = document.createElement('canvas').getContext('2d');
+        const conn = document.getElementById('conn'), was = conn.textContent; conn.textContent = 'reconnecting';
+        c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const t = s.selectedOptions[0].textContent, room = s.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
+        const out = { t, text: c.measureText(t).width, room, badge: document.getElementById('connbox').getBoundingClientRect().width,
+                      said: document.getElementById('connbox').textContent.includes('reconnecting') };
+        conn.textContent = was; return out; })()""")
+    check("5: with the badge reconnecting, it shows its glyph only at 390 px, its word still read out, and the picker's text still fits",
+          unsettled["text"] <= unsettled["room"] and unsettled["badge"] < 48 and unsettled["said"], unsettled)
     texts = pg.evaluate("""(() => { const S = window.__mc.S, was = S.robots[1].label; S.robots[1].label = S.robots[0].label; window.__mc.renderRobotPage();
         const t = [...document.querySelectorAll('#rp-picker option')].map((o) => o.textContent); S.robots[1].label = was; window.__mc.renderRobotPage(); return t; })()""")
     check("5: when two robots share a label, the picker tells them apart by id", len(texts) == 2 and texts[0] != texts[1] and all("(" in t for t in texts), texts)

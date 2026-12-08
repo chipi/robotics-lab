@@ -234,7 +234,7 @@ setInterval(tickFreshness, 1000);
 // the connection chip: live is yellow with the live dot; reconnecting reads as an error (status.js, kind conn)
 function paintConn() {
   const w = S.conn || "connecting", st = KIT.status ? KIT.status.statusOf("conn", w) : "unknown", box = $("connbox");
-  $("conn").textContent = w; box.dataset.status = st;
+  $("conn").textContent = w; box.dataset.status = st; box.title = w;
   box.firstElementChild.textContent = KIT.status ? KIT.status.glyph(st) : "";
 }
 // the top bar's brand and nav slots; STOP, the chips and the theme button are the page's own markup and are not touched
