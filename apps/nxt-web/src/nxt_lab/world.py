@@ -148,6 +148,9 @@ class World:
         boxes, bounds, meta = load_scene(path)
         return cls(boxes, bounds, params, start, **meta)
 
+    def track_geometry(self) -> tuple:
+        return self.params.track_geometry()
+
     def reset(self, start: tuple | None = None) -> None:
         """Back to the start pose; the model is settled the moment it returns (no simulator to wait for)."""
         if start is not None:

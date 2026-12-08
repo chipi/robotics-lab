@@ -119,8 +119,9 @@ ADR-0031); publishing it on its own is a later choice for the operator.
      the rangefinder fan reads walls at 0.4, 1.2345 and 2.0 m to the centimetre (40, 123, 200; the
      2D world reads the same on the apartment's north wall, 84 cm); `reset(start)` leaves the pose
      exactly the start, no velocity, wheels at zero. The tachos are the sprocket angle times 1.152,
-     an assumed motor-to-track ratio that makes full power read the 2D world's 900 deg/s, so one
-     odometry geometry fits both engines. Real-time factor on this workstation: about 70 (10 s of
+     an assumed motor-to-track ratio that makes full power read the 2D world's 900 deg/s (the sprocket
+     diameter is then the 2D world's; the track width is not: see the 2026-12-08 odometry line in
+     the Discussion). Real-time factor on this workstation: about 70 (10 s of
      simulated driving and a range read every 20 ms in 0.14 s) in the apartment.
 3. `SimRobot` on it: nxt-web `--sim --engine mujoco`; the 15 cm stop fires on a wall; nxt-web's
    tests pass on both engines.
@@ -181,3 +182,10 @@ ADR-0031); publishing it on its own is a later choice for the operator.
   at 0.81 of 2v/track, reads a wall). The mass (0.85 kg), the motor's 17.8 rad/s and the 56 mm tyre
   are assumptions until it is built and weighed; the EV3 itself runs behind the EV3 gate, and this
   model is not wired into nxt-web or Mission Control.
+- 2026-12-08: the NXT's odometry on MuJoCo reads its own geometry: `MjWorld.track_geometry()` gives
+  the sprocket diameter from the model (0.0382 m) and an effective track width measured by a turn
+  on the spot on a bare floor, 0.160 m (0.155 to 0.161 over powers 20 to 100; the rows are 0.14 m
+  apart, the skid-steer scrubs), which the recorder uses where the config has none. Before, the 2D
+  world's 0.4 m: the apartment drive's belief sat 0.40 m (95th percentile, 54 degrees) from the
+  truth; after, 0.024 m and 3.6 degrees. `test_mj_odometry.py`: 1 m straight within 1 cm, 90 degree
+  turns within 2 degrees (7 at full power), a square within 1 cm.

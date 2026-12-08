@@ -214,6 +214,8 @@ try:
     http(base, "/api/record/stop", {})
     run = mcapio.read(keys.run_dir(tmp / "obs", f"nxt/apartment/{rec}"), keep_raw=True)[0][2]
     check("the run it recorded says which engine made it: simulator.engine is mujoco", run.get("simulator") == {"engine": "mujoco"}, run.get("simulator"))
+    check("and its belief's wheel geometry is the model's (an effective track width near the rows' 0.14 m), not the 2D world's 0.4 m",
+          run["odometry"]["source"] == "sim world" and 0.14 <= run["odometry"]["track_width_m"] <= 0.18, run.get("odometry"))
 finally:
     proc.terminate()
     try:

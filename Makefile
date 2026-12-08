@@ -216,6 +216,9 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_ev3_base.py >/tmp/robotics-lab-test_mj_ev3_base.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_ev3_base.log || true; echo "PASS apps/nxt-web/tests/test_mj_ev3_base.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_mj_ev3_base.py"; cat /tmp/robotics-lab-test_mj_ev3_base.log; exit 1; }
+	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_odometry.py >/tmp/robotics-lab-test_mj_odometry.log 2>&1 \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_odometry.log || true; echo "PASS apps/nxt-web/tests/test_mj_odometry.py"; } \
+	  || { echo "FAIL apps/nxt-web/tests/test_mj_odometry.py"; cat /tmp/robotics-lab-test_mj_odometry.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_sim_mujoco.py >/tmp/robotics-lab-test_sim_mujoco.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_sim_mujoco.log || true; echo "PASS apps/nxt-web/tests/test_sim_mujoco.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_sim_mujoco.py"; cat /tmp/robotics-lab-test_sim_mujoco.log; exit 1; }

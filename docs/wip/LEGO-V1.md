@@ -57,6 +57,12 @@ opened in the Observatory.
      (0.14 m on the sensor, centre at y = 2.70 on both); the turn is not: MuJoCo turned 1.63 rad
      (94 degrees), the kinematic world 0.70 rad (40 degrees) for the same commands, because the
      2D world turns 0.45 rad per 1 rad/s asked (its slip and its power scale).
+   - Odometry fixed (2026-12-08, needed before the NXT's first goal, RFC-0038 step 9): the belief
+     on MuJoCo had the 2D world's 0.4 m track width (`recorder.py` took
+     `WorldParams.track_geometry()` for any engine). `MjWorld.track_geometry()` now measures the
+     model's effective width, 0.160 m, by a turn on the spot on first use. The same drive recorded
+     again: belief against truth 0.40 m to 0.024 m at the 95th percentile, heading 54 to 3.6
+     degrees; `test_mj_odometry.py` guards it.
 2. **EV3 base:** the model (LDraw, URDF, MJCF, tests); then a simulated hardware for the EV3 gate
    on MuJoCo (the workstation only; the brick's file stays Python 3.5 stdlib), a host kind, a robot
    file, a run.

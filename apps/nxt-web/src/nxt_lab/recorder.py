@@ -195,7 +195,7 @@ class Recorder:
             evaluator_scene = None
             if world is not None:
                 if geometry is None:      # a sim has no brick to measure: the wheel geometry its own tachos imply, so the belief exists
-                    d, w = world.params.track_geometry()
+                    d, w = world.track_geometry()
                     geometry = nxt_run.Geometry(d, w, config.left, config.right, config.invert_left, config.invert_right, "sim world")
                 if world.scene_id:
                     evaluator_scene = {"id": world.scene_id, "path": world.scene_path, "checksum": world.scene_checksum,

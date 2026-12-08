@@ -64,8 +64,9 @@ class MjWorld:
         else:
             self._rad_s_at_100 = self.params.speed_m_s / radius
             # The tachos count the sprocket's degrees. The motor-to-track ratio is not known: it is taken so that full power reads the 2D
-            # world's tacho_deg_s_per_power, which keeps one odometry geometry (WorldParams.track_geometry) right for both engines.
+            # world's tacho_deg_s_per_power, so the two engines' tachos run at the same rate (their track widths differ: track_geometry).
             self._tacho_ratio = self.params.tacho_deg_s_per_power * 100.0 / math.degrees(self._rad_s_at_100)
+        self._radius, self._robot, self._geometry = radius, robot, None
         self._rest_z = None
         self.start = start
         self._place(start, self._stand_z + 0.004)
@@ -128,6 +129,34 @@ class MjWorld:
     def tacho_deg(self, side: str) -> float:
         """The side's sprocket angle in the tacho's degrees (positive going forward): counts what the wheels turn, which slips on the floor."""
         return math.degrees(float(self.data.qpos[self._sprocket[side]])) * self._tacho_ratio
+
+    def track_geometry(self) -> tuple:
+        """(sprocket diameter, effective track width) in metres that read this model's own tachos back as its commanded motion, as
+        WorldParams.track_geometry does for the 2D world. The diameter is the wheel's, over the tacho ratio. The width is measured, not the
+        wheel spacing: a skid-steer scrubs, so the width that turns the robot by what the tachos say is wider than its rows are apart
+        (0.157 m against 0.14 m on the Shooterbot). It is measured once, on first use, by a turn on the spot on a bare floor in a copy of
+        this world, so a change to the model's friction, mass or motor changes it with them. Like a real robot's calibration, which would
+        write the same two numbers into the profile (RFC-0034) and have the config's odom_* override these."""
+        if self._geometry is None:
+            diameter = 2.0 * self._radius / self._tacho_ratio
+            self._geometry = (diameter, self._measure_track_width(math.pi * diameter / 360.0))
+        return self._geometry
+
+    def _measure_track_width(self, m_per_deg: float, power: int = 50, seconds: float = 3.0, dt: float = 0.02) -> float:
+        """(right travel - left travel) / the yaw turned, from a turn on the spot each way (power each side, opposite ways), averaged.
+        The yaw is summed step by step: a turn is more than half a circle."""
+        bare = MjWorld([], None, self.params, (0.0, 0.0, 0.0), robot=self._robot)
+        widths = []
+        for sign in (1, -1):
+            bare.reset()
+            l0, r0, prev, yaw = bare.tacho_deg("left"), bare.tacho_deg("right"), 0.0, 0.0
+            for _ in range(round(seconds / dt)):
+                bare.step(-sign * power, sign * power, dt)
+                now = bare.pose()[2]
+                yaw += math.remainder(now - prev, math.tau)
+                prev = now
+            widths.append((bare.tacho_deg("right") - r0 - (bare.tacho_deg("left") - l0)) * m_per_deg / yaw)
+        return sum(widths) / len(widths)
 
     def step(self, left: int, right: int, dt: float) -> None:
         """Advance dt seconds on track powers (-100..100, forward as the robot sees it), in MuJoCo's own steps."""
