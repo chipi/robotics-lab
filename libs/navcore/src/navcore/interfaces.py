@@ -297,7 +297,7 @@ RULES = "rules@1"      # the local controller a profile that names none gets; a 
 
 
 class RunWriter(Protocol):
-    """What the navigator asks of a run log (the duck's is `duck_lab.nav.runlog.RunLog`); a run with none passes None."""
+    """What the navigator asks of a run log (`navcore.runlog.RunLog` is the one for any robot; the duck's, `duck_lab.nav.runlog.RunLog`, is a use of it); a run with none passes None."""
 
     def new_session(self) -> int: ...
 
