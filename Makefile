@@ -248,6 +248,13 @@ test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 
 	  else echo "FAIL libs/legoconnect/tests/test_nxt_sim.py"; cat $$log; rm -f $$log; echo "test-lego-connector FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-lego-connector PASS"
 
+.PHONY: test-simhost-nxt
+test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b): after a reset a live robot socket answers hello and a depth socket streams range.frame, on the kinematic world and, where the meshes are built (make ldraw-fetch robots-lego), on MuJoCo; down leaves no process and no socket (free loopback ports; no duck, no brick)
+	@log=$$(mktemp); \
+	  if (cd libs/simhost && uv run --frozen python tests/test_nxt_connector.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/simhost/tests/test_nxt_connector.py"; \
+	  else echo "FAIL libs/simhost/tests/test_nxt_connector.py"; cat $$log; rm -f $$log; echo "test-simhost-nxt FAIL"; exit 1; fi; rm -f $$log
+	@echo "test-simhost-nxt PASS"
+
 .PHONY: test-ev3
 test-ev3: nxt-sync ## The EV3's gate program (apps/ev3-gate) against its fake hardware, and on MuJoCo hardware where the meshes are built (test_sim_mujoco.py): the lease, the 0.6 s deadman, the 15 cm stop, the Python 3.5 syntax, the constants against robotgate and runfile (no brick, loopback only; uses nxt-web's venv for robotgate and runfile)
 	@for t in test_py35_syntax test_constants test_gate test_sim_mujoco; do log=$$(mktemp); \
@@ -351,7 +358,7 @@ test-control-image: ## Mission Control's image: build it, run it with the fake r
 # ---- Composite tiers ---------------------------------------------------------
 
 .PHONY: ci-fast
-ci-fast: lint test-sim-lock test-deploy test-libs test-lego-connector test-lego test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
+ci-fast: lint test-sim-lock test-deploy test-libs test-lego-connector test-simhost-nxt test-lego test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
 	@echo "ci-fast PASS"
 
 .PHONY: ci

@@ -23,6 +23,16 @@ host:port of nxt-web's gate socket, where Mission Control reaches the robot (RFC
 `takeover_names` is a file of client names (one per line) that may take the control lock from its holder, passed to nxt-web as
 `--takeover-names`; absent or null: nobody may.
 
+An NXT host file with a `connector` block (RFC-0038 step 9b) also has the robot's `robot` and `depth` sockets, `<robot>.sock` and
+`<robot>-tof.sock` in `state`: a reset starts lego-connect in front of nxt-web's gate after nxt-web has settled, and stops it with nxt-web.
+The block names the effective wheel geometry of the simulated tachos (the engine's own: the kinematic world's, or MuJoCo's measured
+one), which the connector never guesses, and optionally `program` (default `libs/legoconnect/.venv/bin/lego-connect` beside the nxt-web
+checkout), `profile` (default `robots/nxt-shooterbot/profile.json`) and `robot_file` (Mission Control's, whose adapter block's speeds win
+over the profile's). Without the block the host has neither socket and no connector is started. The truth stays nxt-web's own port:
+the connector never carries it (ADR-0022).
+
+    "connector": {"sprocket_diameter_m": 0.0382, "track_width_m": 0.4, "robot_file": "apps/mission-control/robots.nxt-mujoco/nxt-mj-1.json"}
+
 A fourth kind, `ev3-mujoco-sim` (LEGO-V1 step 2), is read into an Ev3Host: the EV3's gate run with --sim-mujoco, in nxt-web's venv:
 
     {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-mj-1", "state": "~/.cache/ev3-sim",
@@ -52,7 +62,9 @@ SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock", "map": "{robot}
            "camera": "{robot}-camera.sock"}
 SOCKET_NAMES = tuple(SOCKETS)
 KEYS = {"host", "kind", "robot", "pollen", "state", "truth_port", "cargo_bin", "sockets"}
-NXT_KEYS = {"host", "kind", "robot", "state", "nxt_web", "scene", "start", "params", "takeover_names"}
+NXT_KEYS = {"host", "kind", "robot", "state", "nxt_web", "scene", "start", "params", "takeover_names", "connector"}
+CONNECTOR_KEYS = {"sprocket_diameter_m", "track_width_m", "program", "profile", "robot_file"}
+CONNECTOR_SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock"}      # the duck's names (SOCKETS), for the two the connector serves
 EV3_KEYS = {"host", "kind", "robot", "state", "ev3_gate", "scene", "start"}
 
 
@@ -94,6 +106,17 @@ class Host:
 
 
 @dataclass(frozen=True)
+class Connector:
+    """The LEGO connector (libs/legoconnect, RFC-0038 section 3.4) a reset starts in front of nxt-web's gate. Its wheel geometry is the
+    effective one of the simulated world's own tachos, never guessed (legoconnect.settings): the host file names it."""
+    sprocket_diameter_m: float
+    track_width_m: float
+    program: Path           # <repo>/libs/legoconnect/.venv/bin/lego-connect
+    profile: Path           # the robot's profile: locomotion.cruise_mps and yaw_max_rad_s, where the robot file names none
+    robot_file: Path | None  # Mission Control's robot file: its adapter block's full_speed_mps and full_turn_rps win over the profile's
+
+
+@dataclass(frozen=True)
 class NxtHost:
     """The host of `nxt-kinematic-sim`: nxt-web run with --sim (apps/nxt-web), nothing of Pollen's. A caller that reaches for
     a duck field (microduck, sockets, scenarios) gets an AttributeError at once, not a wrong path."""
@@ -108,20 +131,34 @@ class NxtHost:
     params: Path | None     # JSON overriding nxt_lab.world.WorldParams, or None
     takeover_names: Path | None = None      # nxt-web's --takeover-names file, or None: nobody may take the lock
     gate: str = ""          # host:port of nxt-web's gate socket (--gate-host, --gate-port): where Mission Control reaches the robot
+    connector: Connector | None = None      # started in front of the gate on reset; None: the host has no robot or depth socket
 
     @property
     def truth_port(self) -> int:
         """nxt-web's port: its truth is served there. Never None: this kind has no host without a truth."""
         return urllib.parse.urlsplit(self.url).port
 
+    @property
+    def connector_sockets(self) -> dict:
+        """The connector's two Unix sockets (robot, depth) in the state folder, as the duck's are; empty without a connector. The NXT has
+        no map and no camera socket, and its gate is TCP (`gate`)."""
+        if self.connector is None:
+            return {}
+        return {k: self.state / pattern.format(robot=self.robot) for k, pattern in CONNECTOR_SOCKETS.items()}
+
     def connections(self) -> dict:
         return {"nxt-web": self.url, "nxt-gate": self.gate}
 
     def as_json(self) -> dict:
-        return {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
-                "nxt_web": {"url": self.url, "project": str(self.project), "gate": self.gate}, "scene": str(self.scene),
-                "start": list(self.start), "params": None if self.params is None else str(self.params),
-                "takeover_names": None if self.takeover_names is None else str(self.takeover_names)}
+        d = {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
+             "nxt_web": {"url": self.url, "project": str(self.project), "gate": self.gate}, "scene": str(self.scene),
+             "start": list(self.start), "params": None if self.params is None else str(self.params),
+             "takeover_names": None if self.takeover_names is None else str(self.takeover_names)}
+        if self.connector is not None:
+            c = self.connector
+            d["connector"] = {"sprocket_diameter_m": c.sprocket_diameter_m, "track_width_m": c.track_width_m, "program": str(c.program),
+                              "profile": str(c.profile), "robot_file": None if c.robot_file is None else str(c.robot_file)}
+        return d
 
 
 @dataclass(frozen=True)
@@ -216,9 +253,29 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
     names = d.get("takeover_names")
     if names is not None and (not isinstance(names, str) or not names):
         raise bad("'takeover_names' must be a path or null")
-    return NxtHost(source, d["kind"], robot, _path(d["state"]), f"http://{url.hostname}:{port}", _path(web["project"]),
+    project = _path(web["project"])
+    return NxtHost(source, d["kind"], robot, _path(d["state"]), f"http://{url.hostname}:{port}", project,
                    _path(d["scene"]), tuple(float(v) for v in start), None if params is None else _path(params),
-                   None if names is None else _path(names), gate)
+                   None if names is None else _path(names), gate, _connector(d.get("connector"), project, bad))
+
+
+def _connector(c, project: Path, bad) -> Connector | None:
+    if c is None:
+        return None
+    if not isinstance(c, dict) or not {"sprocket_diameter_m", "track_width_m"} <= set(c) <= CONNECTOR_KEYS:
+        raise bad("'connector' must be {\"sprocket_diameter_m\", \"track_width_m\": the effective wheel geometry of the simulated tachos, "
+                  "and optionally \"program\": lego-connect, \"profile\": the robot's profile.json, \"robot_file\": Mission Control's}")
+    for k in ("sprocket_diameter_m", "track_width_m"):
+        if isinstance(c[k], bool) or not isinstance(c[k], (int, float)) or not math.isfinite(c[k]) or c[k] <= 0:
+            raise bad(f"'connector.{k}' must be a number above 0, not {c[k]!r}")
+    for k in ("program", "profile", "robot_file"):
+        if c.get(k) is not None and (not isinstance(c[k], str) or not c[k]):
+            raise bad(f"'connector.{k}' must be a path")
+    repo = project.parents[1]          # <repo>/apps/nxt-web: the checkout's own neighbours are the defaults
+    return Connector(float(c["sprocket_diameter_m"]), float(c["track_width_m"]),
+                     _path(c["program"]) if c.get("program") else repo / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect",
+                     _path(c["profile"]) if c.get("profile") else repo / "robots" / "nxt-shooterbot" / "profile.json",
+                     _path(c["robot_file"]) if c.get("robot_file") else None)
 
 
 def parse_ev3(d: dict, source: Path) -> Ev3Host:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import socket
 import subprocess
 import time
 import urllib.error
@@ -89,21 +90,34 @@ def _answers(host: NxtHost) -> bool:
         return False
 
 
-def stop(host: NxtHost) -> None:
-    """The nxt-web our reset started, stopped: the pid file's process, only if it is nxt-web (a pid can be reused). SIGTERM
-    takes nxt-web's own stop-the-motors path."""
-    pid_file = host.state / "nxt-web.pid"
+def _stop_pid(pid_file: Path, name: str) -> None:
+    """The process our reset started, from its pid file, stopped only if its command line names `name` (a pid can be reused)."""
     if not pid_file.exists():
         return
     pid = int(pid_file.read_text().strip() or 0)
     cmd = command_of(pid)
-    if cmd and "nxt-web" in cmd:
+    if cmd and name in cmd:
         os.kill(pid, 15)
         for _ in range(100):
             if not command_of(pid):         # gone, or a zombie (our own child, not yet waited for: empty command line)
                 break
             time.sleep(0.1)
     pid_file.unlink(missing_ok=True)
+
+
+def stop(host: NxtHost) -> None:
+    """The connector and then the nxt-web our reset started, stopped: each the pid file's process, only if it is that program. SIGTERM
+    takes nxt-web's own stop-the-motors path, and the connector's removal of its two sockets; the connector goes first, so it never
+    reconnects to a gate that is going away."""
+    _stop_pid(host.state / "lego-connect.pid", "lego-connect")
+    _stop_pid(host.state / "nxt-web.pid", "nxt-web")
+    for path in host.connector_sockets.values():
+        path.unlink(missing_ok=True)       # a connector killed hard leaves them; the next one would unlink them itself, a caller must not see them
+
+
+def socket_of(host: NxtHost, name: str) -> Path | None:
+    """The host's `robot` or `depth` socket, the connector's; None for any other name, and for a host with no connector block."""
+    return host.connector_sockets.get(name)
 
 
 def world(host: NxtHost, scene, out=None) -> Path:
@@ -136,6 +150,63 @@ def _command(host: NxtHost, scene) -> list:
         (["--takeover-names", str(host.takeover_names)] if host.takeover_names else [])
 
 
+def _connector_command(host: NxtHost) -> list | None:
+    """lego-connect in front of the gate (host.gate, nxt-web's own), serving the host's robot and depth sockets; None for a host with no
+    connector block."""
+    c = host.connector
+    if c is None:
+        return None
+    if not c.program.exists():
+        raise RuntimeError(f"{c.program} does not exist: run `uv sync` in {c.program.parents[2]} (the host file's connector.program)")
+    socks = host.connector_sockets
+    return [str(c.program), "--gate", host.gate, "--socket", str(socks["robot"]), "--depth-socket", str(socks["depth"]),
+            "--profile", str(c.profile), "--odom-sprocket-diameter-m", str(c.sprocket_diameter_m),
+            "--odom-track-width-m", str(c.track_width_m)] + (["--robot-file", str(c.robot_file)] if c.robot_file else [])
+
+
+def _ask(path: Path, method: str, params: dict | None = None):
+    """One JSON-RPC call on a Unix socket, its `result`; OSError or ValueError when the socket does not answer, RuntimeError on an error object."""
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(1.0)
+    try:
+        s.connect(str(path))
+        s.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, **({"params": params} if params is not None else {})}) + "\n").encode())
+        reply = json.loads(s.makefile().readline())
+    finally:
+        s.close()
+    if "error" in reply:
+        raise RuntimeError(str(reply["error"]))
+    return reply["result"]
+
+
+def _connector_ready(host: NxtHost) -> bool:
+    """Both sockets answer `hello`, and `robot.state` has the gate's first state: the connector sees the robot, not only its sockets."""
+    socks = host.connector_sockets
+    try:
+        _ask(socks["robot"], "hello", {"client": "simhost"})
+        _ask(socks["depth"], "hello", {"client": "simhost"})
+        return "odom" in _ask(socks["robot"], "robot.state")
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def _start_connector(host: NxtHost, cmd: list) -> None:
+    log = open(host.state / "lego-connect.log", "w")
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    (host.state / "lego-connect.pid").write_text(str(proc.pid))
+    deadline = time.monotonic() + SETTLE_S
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            stop(host)
+            raise RuntimeError(f"lego-connect exited ({proc.returncode}) on start:\n{(host.state / 'lego-connect.log').read_text()[-800:]}")
+        if _connector_ready(host):
+            return
+        time.sleep(0.1)
+    log_tail = (host.state / "lego-connect.log").read_text()[-800:]
+    stop(host)
+    raise RuntimeError(f"lego-connect did not answer on {host.connector_sockets['robot']} within {SETTLE_S:.0f} s:\n{log_tail}")
+
+
 def _at_start(host: NxtHost) -> bool:
     try:
         _, pose = read_truth(host)
@@ -147,8 +218,10 @@ def _at_start(host: NxtHost) -> bool:
 
 def reset(host: NxtHost, scene=None) -> None:
     """nxt-web restarted at the host's start pose; `scene` (a scene.json path) replaces the host's for this start. Returns
-    when it answers, is connected and its truth reads the start pose. Raises if it does not."""
+    when it answers, is connected and its truth reads the start pose, and, for a host with a connector block, when lego-connect, started
+    after it, answers on the robot and depth sockets and has the gate's first state. Raises if it does not."""
     cmd = _command(host, scene)
+    connector = _connector_command(host)
     stop(host)
     if _answers(host):
         # Not ours (no pid file named it): a restart would fail to bind, and the old server's answers would pass for ours.
@@ -167,6 +240,8 @@ def reset(host: NxtHost, scene=None) -> None:
         except (OSError, ValueError):
             connected = False
         if connected and _at_start(host):
+            if connector is not None:
+                _start_connector(host, connector)
             return
         time.sleep(0.1)
     stop(host)

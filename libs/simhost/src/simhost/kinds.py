@@ -46,7 +46,7 @@ KINDS = {
                             _duck_address, lambda host: Body(_duck_address(host)), contactsource.duck, lambda host: host.microduck_rl,
                             lambda host, name: host.sockets.get(name), ("tof8x8", "camera")),
     "nxt-kinematic-sim": Kind(nxt.parse, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
-                              lambda host: None, lambda host, name: None, ("range",), nxt.ENGINES["nxt-kinematic-sim"]),
+                              lambda host: None, nxt.socket_of, ("range",), nxt.ENGINES["nxt-kinematic-sim"]),
 }
 KINDS["nxt-mujoco-sim"] = dataclasses.replace(KINDS["nxt-kinematic-sim"], engine=nxt.ENGINES["nxt-mujoco-sim"])      # the same contract; only the engine differs
 KINDS["ev3-mujoco-sim"] = Kind(ev3.parse, ev3.world, ev3.reset, ev3.down, lambda host: True, ev3.address, ev3.Truth, ev3.contacts, lambda host: None,
@@ -103,7 +103,8 @@ def checkout(host):
 
 def socket(host, name):
     """The Unix socket of the host's robot called `name` (robot, depth, map, gate, camera), or None when the kind has no such socket (the
-    NXT's robot is reached over TCP, through its connections). What a caller that can do without it asks: no camera, no zero move."""
+    NXT's has robot and depth only, the LEGO connector's, and only with a connector block in its host file; its gate is TCP, through its
+    connections; the EV3's has none). What a caller that can do without it asks: no camera, no zero move."""
     return KINDS[host.kind].socket(host, name)
 
 

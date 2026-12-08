@@ -708,6 +708,108 @@ simhost.reset(mh)
 check("reset of the mujoco kind starts nxt-web with --engine mujoco and settles at the start pose",
       "--engine mujoco" in (mh.state / "nxt-web.log").read_text() and nxt._at_start(mh), (mh.state / "nxt-web.log").read_text())
 simhost.down(mh)
+check("a host with no connector block starts no connector and has no robot or depth socket",
+      not (mh.state / "lego-connect.pid").exists() and simhost.socket(mh, "robot") is None and simhost.socket(mh, "depth") is None
+      and "connector" not in mh.as_json())
+
+# ---- the connector block (RFC-0038 step 9b): lego-connect started in front of the gate once nxt-web has settled ----------------------
+CONN = {"sprocket_diameter_m": 0.0382, "track_width_m": 0.4}
+repo = tmp / "repo"                          # a checkout of its own, so the defaults land inside the test's folder: <repo>/apps/nxt-web
+shutil.copytree(proj, repo / "apps" / "nxt-web")
+MJ = {**MJ, "nxt_web": {"url": MJ["nxt_web"]["url"], "project": str(repo / "apps" / "nxt-web")}}
+ch = simhost.parse({**MJ, "connector": CONN}, tmp / "conn.json")
+check("a connector block: the defaults are the nxt-web checkout's neighbours (lego-connect's venv, the NXT's profile), no robot file",
+      ch.connector.program == repo / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"
+      and ch.connector.profile == repo / "robots" / "nxt-shooterbot" / "profile.json" and ch.connector.robot_file is None
+      and ch.connector.sprocket_diameter_m == 0.0382 and ch.connector.track_width_m == 0.4)
+check("it reads back from its json, the resolved paths written", simhost.parse(ch.as_json(), ch.source) == ch and ch.as_json()["connector"]["program"] == str(ch.connector.program))
+check("it names the robot and depth sockets, `<robot>.sock` and `<robot>-tof.sock` in the state folder, and no map, gate or camera socket",
+      simhost.socket(ch, "robot") == ch.state / "nxt-1.sock" and simhost.socket(ch, "depth") == ch.state / "nxt-1-tof.sock"
+      and all(simhost.socket(ch, n) is None for n in ("map", "gate", "camera")) and simhost.require_socket(ch, "depth") == ch.state / "nxt-1-tof.sock", simhost.socket(ch, "robot"))
+for why, c, says in [("no geometry", {}, "connector"), ("a width only", {"track_width_m": 0.4}, "connector"),
+                     ("a key it does not know", {**CONN, "gate": "x"}, "connector"),
+                     ("a width of zero", {**CONN, "track_width_m": 0}, "track_width_m"), ("a width that is text", {**CONN, "track_width_m": "0.4"}, "track_width_m"),
+                     ("a diameter that is a bool", {**CONN, "sprocket_diameter_m": True}, "sprocket_diameter_m"),
+                     ("an empty program", {**CONN, "program": ""}, "program"), ("a robot file that is a list", {**CONN, "robot_file": ["a"]}, "robot_file")]:
+    msg = refused({**MJ, "connector": c})
+    check(f"refused: a connector with {why}, the reason named with the file", says in msg and "mj.json" in msg, msg)
+msg = refused({**MJ, "connector": "yes"})
+check("refused: a connector that is not a block", "connector" in msg, msg)
+
+# a stand-in lego-connect: the arguments it was given in its log, the two sockets (hello, and robot.state once `cmode` allows) until SIGTERM
+conn_exe = repo / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"
+conn_exe.parent.mkdir(parents=True)
+conn_exe.write_text(f"""#!{sys.executable}
+import json, os, signal, socket, sys, threading
+a = sys.argv
+mode = open("{tmp}/cmode").read().strip()
+if mode == "die":
+    sys.exit(4)
+print(" ".join(a[1:]), flush=True)
+paths = [a[a.index("--socket") + 1], a[a.index("--depth-socket") + 1]]
+def serve(path):
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(path)
+    s.listen(4)
+    while True:
+        c, _ = s.accept()
+        f = c.makefile("rw")
+        for line in f:
+            m = json.loads(line)
+            if m["method"] == "robot.state" and mode == "nostate":
+                r = {{"jsonrpc": "2.0", "id": m["id"], "error": {{"code": -32000, "message": "no state yet"}}}}
+            else:
+                r = {{"jsonrpc": "2.0", "id": m["id"], "result": {{"name": "stand-in", "odom": {{}}}}}}
+            f.write(json.dumps(r) + "\\n"); f.flush()
+        c.close()
+if mode != "silent":
+    for p in paths:
+        threading.Thread(target=serve, args=(p,), daemon=True).start()
+def bye(*_):
+    for p in paths:
+        if os.path.exists(p): os.unlink(p)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, bye)
+signal.pause()
+""")
+conn_exe.chmod(conn_exe.stat().st_mode | stat.S_IXUSR)
+(tmp / "cmode").write_text("ok")
+(tmp / "mode").write_text("ok")
+robot_file = tmp / "nxt-mj-1.json"
+ch = simhost.parse({**MJ, "state": str(tmp / "conn-state"), "connector": {**CONN, "robot_file": str(robot_file)}}, tmp / "conn.json")
+simhost.reset(ch)
+clog = (ch.state / "lego-connect.log").read_text()
+check("reset starts lego-connect with the gate nxt-web serves, the host's two sockets, the profile, the geometry and the robot file",
+      f"--gate 127.0.0.1:{free + 1} --socket {ch.state / 'nxt-1.sock'} --depth-socket {ch.state / 'nxt-1-tof.sock'} --profile {ch.connector.profile} "
+      f"--odom-sprocket-diameter-m 0.0382 --odom-track-width-m 0.4 --robot-file {robot_file}" in clog and (ch.state / "lego-connect.pid").exists(), clog)
+check("reset returned with both sockets answering and a state behind them", nxt._connector_ready(ch))
+cpid, wpid = int((ch.state / "lego-connect.pid").read_text()), int((ch.state / "nxt-web.pid").read_text())
+simhost.reset(ch)
+check("a second reset stops the first connector and nxt-web and starts both anew",
+      not nxt.command_of(cpid) and not nxt.command_of(wpid) and int((ch.state / "lego-connect.pid").read_text()) != cpid and nxt._connector_ready(ch))
+cpid = int((ch.state / "lego-connect.pid").read_text())
+simhost.down(ch)
+check("down stops the connector and nxt-web: no process, no pid file, no socket",
+      not nxt.command_of(cpid) and not (ch.state / "lego-connect.pid").exists() and not (ch.state / "nxt-web.pid").exists()
+      and not simhost.socket(ch, "robot").exists() and not simhost.socket(ch, "depth").exists())
+for mode, says in [("die", "lego-connect exited (4)"), ("silent", "lego-connect did not answer"), ("nostate", "lego-connect did not answer")]:
+    (tmp / "cmode").write_text(mode)
+    try:
+        simhost.reset(ch)
+        msg = ""
+    except RuntimeError as e:
+        msg = str(e)
+    check(f"a connector that is {mode}: the reset raises saying so, and leaves neither it nor nxt-web running",
+          says in msg and not (ch.state / "lego-connect.pid").exists() and not (ch.state / "nxt-web.pid").exists(), msg)
+(tmp / "cmode").write_text("ok")
+conn_exe.unlink()
+try:
+    simhost.reset(ch)
+    msg = ""
+except RuntimeError as e:
+    msg = str(e)
+check("no lego-connect installed says which folder to `uv sync`, before anything is started",
+      "uv sync" in msg and str(repo / "libs" / "legoconnect") in msg and not (ch.state / "nxt-web.pid").exists(), msg)
 (tmp / "mode").write_text("drift")
 try:
     simhost.reset(rh)
