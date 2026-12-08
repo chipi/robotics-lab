@@ -273,6 +273,12 @@ class Recovery(Protocol):
     def away_target(self, pose: tuple, drops: list, ok) -> tuple | None: ...
 
 
+def no_calibration(profile) -> dict:
+    """What a kit that gives the calibration event nothing of its own adds: nothing. A kit that records its range sensor's mount names the
+    key (the duck's is `tof`; a neutral `sensor` only when a kit gives one, RFC-0038 D21)."""
+    return {}
+
+
 @dataclass(frozen=True)
 class RobotKit:
     """What the navigator is given of a robot's own, as a class attribute of the navigator a robot builds (RFC-0038 step 6b): a class
@@ -282,4 +288,4 @@ class RobotKit:
     local_controller: Callable[[Any, dict | None, float], LocalController]    # (profile, a run's override, tick_s) -> the run's controller
     joints: tuple                                                         # the names of a state's per-joint lists, () for a robot with none
     recovery: Recovery
-    tof_cal: Callable[[Any], dict]                                        # profile -> the range sensor's mount as the calibration event records it
+    calibration: Callable[[Any], dict] = no_calibration                   # profile -> the keys the robot adds to the calibration event (the duck's: `tof`)

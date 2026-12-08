@@ -11,8 +11,8 @@ Reflex on each range frame: an obstacle in the robot's corridor within the senso
 keeps the last request after its deadman trips, and mapd then never sees a stop (PHASE0-SPIKE.md §3).
 
 What is a robot's own comes from three places and is read at each use: its profile (the numbers: `configure`), its plugins (what the
-profile names, loaded through `kit.load_plugins`) and its `kit` (navcore.interfaces.RobotKit: the joints, the recovery numbers, the
-sensor's mount). The class a robot builds sets `kit` and a `profile_source`; the duck's is duck_lab.nav.run.Navigator.
+profile names, loaded through `kit.load_plugins`) and its `kit` (navcore.interfaces.RobotKit: the joints, the recovery numbers, what
+it adds to the calibration event). The class a robot builds sets `kit` and a `profile_source`; the duck's is duck_lab.nav.run.Navigator.
 What is left in this module is the navigator's own policy: the tick, the replan and stall periods, the obstacle memory's
 spacing, the survey's wait. The comments on the numbers below say why each has the value the duck's profile gives it.
 """
@@ -143,7 +143,7 @@ def streams(sockets: dict) -> tuple:
 
 class Navigator:
     kit = None               # what is a robot's own (navcore.interfaces.RobotKit), set by the class a robot builds: its plugin loader, joints, recovery
-                             # numbers, sensor mount; read at each use
+                             # numbers, the calibration event's extra keys; read at each use
     runlog = None            # a RunLog (ADR-0014) when the run is also written as an Observatory run
     watch = None             # a test's truth check (ADR-0015): called with each row that has truth; a row it returns is recorded
     speed_cap = None         # a goal's guardrails (RFC-0014 §3.4.8): see __init__; class defaults for a navigator built without it
@@ -264,7 +264,7 @@ class Navigator:
         # the sensor's mounting as this run used it, so a replay applies the same (duck-replay reads it); and the whole profile it
         # ran on (phase 5 step 1): the merged numbers, the file's checksum (its identity) and where it came from, so a run explains
         # itself with no store and a replay uses what the run used, not today's file
-        self.record(event="calibration", ticks_version=TICKS_VERSION, tof=self.tof_cal, odom_scale=self.scale, odom_by_speed=self.localisation.by_speed,
+        self.record(event="calibration", ticks_version=TICKS_VERSION, **self.cal_fields, odom_scale=self.scale, odom_by_speed=self.localisation.by_speed,
                     pivot_vx_mps=self.locomotion.pivot_vx, depth_impairment=self.range.impairment.record(),
                     **({"local_controller": self.controller.describe()} if self.controller.ident != RULES else {}),
                     profile={"id": self.profile.id, "variant": self.profile.variant, "plugins": dict(self.profile.plugins.data),
@@ -283,7 +283,7 @@ class Navigator:
         self.loco, self.fp = loco, fp
         self.pace_cfg = loco.pace
         self.corridor_m = eb.corridor_m
-        self.tof_cal = self.kit.tof_cal(profile)
+        self.cal_fields = self.kit.calibration(profile)      # what the robot's kit adds to the calibration event: the duck's `tof`, none for a kit with none
         self.cliff_stop_m = eb.cliff_stop_m
         self.plugins = self.kit.load_plugins(profile)
         self.locomotion = lw = self.plugins["locomotion"]

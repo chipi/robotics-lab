@@ -162,7 +162,7 @@ check("the duck's kit: its joints, its recovery module (the numbers read at each
       DUCK_KIT.joints is duck_joints.JOINTS and DUCK_KIT.recovery is duck_recovery
       and sorted(DUCK_KIT.load_plugins(load("sim"))) == ["local_controller", "localisation", "locomotion", "looking", "range_sensing"]
       and DUCK_KIT.local_controller(load("sim"), None, 0.1).ident == plugins.RULES == "rules@1"
-      and DUCK_KIT.tof_cal(load("sim")) == {"pitch_offset_deg": 2.5, "range_kind": "radial"})
+      and DUCK_KIT.calibration(load("sim")) == {"tof": {"pitch_offset_deg": 2.5, "range_kind": "radial"}})
 
 core = Navigator.__mro__[1]       # the class the duck's navigator builds on (its loop), whichever module it lives in
 

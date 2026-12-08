@@ -12,6 +12,7 @@ from duck_lab.nav import recovery as duck_recovery
 from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.nav.run import Navigator
 from duck_lab.profile import load
+from navcore.interfaces import no_calibration
 
 failures = []
 
@@ -152,13 +153,18 @@ mine.ident = "rules@1"
 check("... one that is rules@1 (the core's RULES) adds nothing", nav._local_record(Twist(0.1, 0.2), Twist(0.3, 0.4)) == {})
 
 # ---- the sensor's mount ------------------------------------------------------------------------------------------------------------------
-Mount = other(tof_cal=lambda p: {"pitch_offset_deg": 9.0, "range_kind": "mine"})
+Mount = other(calibration=lambda p: {"sensor": {"pitch_offset_deg": 9.0, "range_kind": "mine"}})
 nav = Mount.__new__(Mount)
 nav.configure(REAL)
-check("the calibration event's sensor mount is the kit's", nav.tof_cal == {"pitch_offset_deg": 9.0, "range_kind": "mine"}, nav.tof_cal)
+check("the calibration event's extra keys are the kit's, under the key it names", nav.cal_fields == {"sensor": {"pitch_offset_deg": 9.0, "range_kind": "mine"}},
+      nav.cal_fields)
 nav = Navigator.__new__(Navigator)
 nav.configure(REAL)
-check("... and the duck's is the profile's sensors.tof8x8.mount", nav.tof_cal == {"pitch_offset_deg": 3.0, "range_kind": "axial"}, nav.tof_cal)
+check("... and the duck's is `tof`, the profile's sensors.tof8x8.mount", nav.cal_fields == {"tof": {"pitch_offset_deg": 3.0, "range_kind": "axial"}}, nav.cal_fields)
+Bare = other(calibration=no_calibration)
+nav = Bare.__new__(Bare)
+nav.configure(REAL)
+check("... a kit that gives none adds none: no `tof` and no `sensor`", nav.cal_fields == {}, nav.cal_fields)
 
 # ---- the map's source ---------------------------------------------------------------------------------------------------------------------
 args = []

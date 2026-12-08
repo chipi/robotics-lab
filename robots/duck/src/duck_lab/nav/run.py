@@ -1,7 +1,7 @@
 """The duck's navigator: the loop of navcore.navigator with the duck's kit and its profile (RFC-0038 step 6b).
 
 The loop, its constants and the goal rules moved to navcore (`navcore.navigator.Navigator`, `navcore.goals`); this module is what is the
-duck's: `Navigator`, which gives the core the duck's plugin loader, joints, recovery numbers and the sensor's mount (duck_lab.nav.kit) and
+duck's: `Navigator`, which gives the core the duck's plugin loader, joints, recovery numbers and the calibration event's `tof` (duck_lab.nav.kit) and
 reads the duck's profile (robots/duck/profile.json, RFC-0020) in an environment, and the loaders of single numbers of that profile.
 The names the duck's tools, tests and probes import from here are re-exported until step 8 (`Rpc`, `StateStream`, `time` and `WATCHDOG_S`
 are not: a test that patches them patches the module the loop runs in, navcore.navigator).
