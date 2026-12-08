@@ -54,7 +54,8 @@ before it has been there. Not everything is SLAM.
    (prior grids, scans, scenes) and a library view; one concept, no second store. A run is in a
    location chosen from the library: one seen before, one revisited, or a new one to explore. The
    operator, asked whether to extend sites or add a store: "Yes, extend sites". The design (formats,
-   import, how a location is chosen and kept) is its own RFC, RFC-0040, in draft. (D11 and D12.)
+   import, how a location is chosen and kept) is its own RFC, RFC-0040, accepted 2026-12-08.
+   (D11 and D12.)
 
 ## Consequences
 

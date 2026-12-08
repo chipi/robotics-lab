@@ -1,9 +1,10 @@
 # The decision inventory
 
-Every decision the RFCs made, one row each: 325 rows from 36 RFCs, extracted on 2026-11-30
-(RFC-0033's and RFC-0028's added on 2026-12-02, RFC-0034 to RFC-0039's on 2026-12-08). Built, by
-row: Yes 149, Partial 82, No 76, Unknown 10, n/a 8. (The header of 2026-12-02 said 255 rows from
-29 RFCs; the file had 265 rows from 30 sections, counted on 2026-12-08.)
+Every decision the RFCs made, one row each: 352 rows from 37 RFCs, extracted on 2026-11-30
+(RFC-0033's and RFC-0028's added on 2026-12-02, RFC-0034 to RFC-0039's on 2026-12-08, RFC-0040's
+and RFC-0038's D14 to D21 on 2026-12-08 after the advisor's review). Built, by row: Yes 149,
+Partial 82, No 101, Unknown 10, n/a 10. (The header of 2026-12-02 said 255 rows from 29 RFCs; the
+file had 265 rows from 30 sections, counted on 2026-12-08.)
 An RFC is a long read and carries several decisions; this is the list of them, with where each
 is recorded as an architecture decision, whether it is built, and whether a later RFC changed it.
 
@@ -620,13 +621,21 @@ status: Accepted
 | 4 | D4: the core is a library, `libs/navcore` | - | - | Yes | - |
 | 5 | D5: the LEGO range plugin is the ultrasonic, `range1d@1`, first; a simulated 8x8 later | - | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | Yes | yes |
 | 6 | D6: the clock and epoch keys of RFC-0025 3.6 are in the LEGO states now | - | - | Yes | - |
-| 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Partial | - |
+| 7 | D7: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run exists | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | Partial | yes |
 | 8 | D8: plugins are named for the capability and the robot-neutral ones live in `navcore.plugins`; a robot's folder keeps only what exists for it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 9 | D9: the map is the core's, from a map source (a prior map, a site's map, a live map, the scene in a known-map mode); localisation only places the robot on it | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 10 | D10: a capability is present when a sensor feeds it and inert when none does; the navigator reads only the profile blocks a robot has | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 11 | D11: a library of locations, each holding its maps in the format they came in, converted to the core's grid by the map source | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 12 | D12: a location is RFC-0016's site, extended with its maps and a library view; no second store (the operator, 2026-12-08) | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
 | 13 | D13: the navigator writes a LEGO goal run; nxt-web's recorder stays for driving by hand (the operator, 2026-12-08) | - | - | No | - |
+| 14 | D14: the keys any robot needs are required in every profile, the NXT's and EV3's with assumed numbers marked `measured: "assumed"`; a capability's keys are read only through its plugin (step 6d's four parts) | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 15 | D15: rows 6c, 9b and 9c (the server, `Explorer` and payload in the core; the NXT host's sockets; a neutral `RunWriter`) come before step 10 | - | - | No | - |
+| 16 | D16: the order is 6c, 6d, 6e (= RFC-0040's S0), 6m, 7a, 7, 9b, 9c, 10, RFC-0040 S1 to S6, 11, 8 | - | - | n/a | - |
+| 17 | D17: Pillow and the USD reader are a `runfile[maps]` extra for Mission Control only; lazy imports; the PGM+YAML reader is standard library; a test fails if PIL or pxr loads in navcore's venv | - | - | No | - |
+| 18 | D18: `goal.start`'s `map` is `{path, sha256, source, anchor}` and the navigator's prior map is `PriorMap(path, anchor)` | - | - | No | - |
+| 19 | D19: step 10 is proved on the scene mode or a prior map; the free box is refused where the host's scene has hazards the robot cannot sense | - | - | No | - |
+| 20 | D20: ADR-0031 condition 1 is not met on sensing, localisation and locomotion (the NXT and EV3 share one plugin set); the Burger is the third case, counted when recorded | - | [ADR-0031](ADR-0031-generalise-at-three-cases.md) | n/a | yes |
+| 21 | D21: the calibration row's `tof` key is the duck's, written by the duck's kit; a neutral `sensor` key only when a kit gives one | - | - | No | - |
 
 ## RFC-0039
 
@@ -644,3 +653,30 @@ status: Proposed
 | 7 | A LEGO sensor deck carries the Pi, bank and sensors, modelled in MuJoCo before it is built | - | - | No | - |
 | 8 | The first map source on the LEGO and Pi robots is the RPLIDAR C1 with SLAM Toolbox, the 8x8 with mapd second (the operator, 2026-12-08) | - | - | No | - |
 | 9 | The RFC is built after RFC-0038 step 10 (the operator, 2026-12-08) | - | - | n/a | - |
+
+## RFC-0040
+
+[The RFC](../rfc/RFC-0040-locations-and-prior-maps.md) · [its rows in full](inventory/RFC-0040.md)
+status: Accepted
+
+| Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A location is a site, extended with its maps and a library view; one concept, no second store | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | - |
+| 2 | Q1: many maps per site, one default | - | - | No | - |
+| 3 | A run names its site, a map and a map mode (`live`, `prior`, `scene`); `goal.start` carries `map {path, sha256, source, anchor}`; the run records it | - | - | No | yes |
+| 4 | A map is stored as PGM+YAML in the site frame, the original kept, each format converted at import | - | [ADR-0034](ADR-0034-one-version-of-each-file-format.md) | No | - |
+| 5 | Q2: a floor plan's free space by flood fill from a point the operator marks | - | - | No | - |
+| 6 | Q3: drops are in the map in the scene mode (the operator, against the recommendation) | - | - | No | - |
+| 7 | Q4: USDZ now beside OBJ and PLY; a USD reader approved (the operator, against the recommendation), in the `runfile[maps]` extra | - | - | No | yes |
+| 8 | Q5: Pillow reads floor plan images on the server, approved (the operator, against the recommendation), in the `runfile[maps]` extra | - | - | No | yes |
+| 9 | Q6: a revisit's saved map is a new map, the default by the operator's click | - | - | No | - |
+| 10 | Q7: the converters live in `runfile`; the heavy readers in a `runfile[maps]` extra for Mission Control only, with a test that PIL and pxr never load in navcore's venv | - | - | No | yes |
+| 11 | Q8: the older folder store (`worldmodel.site.Site`, `duck-site`) is retired in its own change | - | [ADR-0034](ADR-0034-one-version-of-each-file-format.md) | No | - |
+| 12 | Q9: a site's `kind` is optional, default `"place"` | - | - | No | - |
+| 13 | Q10: a robot with no map plans on an all-free box (`free_box@1`), not refused (the operator, against the recommendation) | - | - | No | yes |
+| 14 | The `MapSource` Protocol in `navcore.interfaces`, `PriorMap(path, anchor)`, `LiveMap(localisation)`; `Localisation.grid` optional | [ADR-0035](ADR-0035-a-robot-is-a-type-of-robot.md) | - | No | yes |
+| 15 | Prior plus live is not in v1; discovery goals are refused on a prior map | - | - | No | - |
+| 16 | The scene as a map is a named mode with four conditions; the runner converts; a boundary test keeps `runfile.scenefile` out of `navcore` | - | [ADR-0022](ADR-0022-the-truth-rule.md) | No | - |
+| 17 | `goal.start`'s `map` carries `anchor`; `PriorMap(path, anchor)` (the advisor's answer 5, RFC-0038 D18) | - | - | No | - |
+| 18 | The free box is refused where the host's scene has hazards the robot cannot sense; step 10 is proved on the scene mode or a prior map (RFC-0038 D19) | - | - | No | - |
+| 19 | S0 is RFC-0038's 6e and goes before 6m and 7a (RFC-0038 D16) | - | - | No | - |
