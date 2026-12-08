@@ -18,7 +18,9 @@ NAMES = {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisatio
 
 # What each Protocol declares beyond its methods that the navigator reads (the duck's list): every one is a Protocol member and is on the plugin.
 LEAKS = {
-    "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
+    "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots", "step_over_m",
+                                "stand_turn_rate")),
+    "looking": (Looking, ("along_m", "continue_m", "survey_steps", "survey_step_deg", "overhead_clear_m", "standoff_m")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
     "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
@@ -31,6 +33,7 @@ PINNED = {
     "ev3": {"pivot_vx": 0.0, "pivot_drop_m": 0.11, "pivot_edge_m": 0.11, "tight_pivot_m": 0.11, "arc_clear_mm": 245,
             "reflex_ahead_m": 0.33, "reflex_half_w_m": 0.11, "emergency_mm": 150, "scale": 1.0},
 }
+STAND_TURN = {"nxt": 1.5, "ev3": 4.2}      # locomotion.yaw_max_rad_s of each profile
 STATE = {"t_ns": 1, "odom": {"position": [0.0, 0.0, 0.0], "yaw": 0.0}}
 FRAME = {"t_ns": 1, "range_m": 0.5, "seq": 1}
 
@@ -119,7 +122,7 @@ for robot, variants in SETS.items():
         check(f"{tag} looking: settled() is a bool, restore is callable", isinstance(lk.settled(), bool) and callable(lk.restore))
 
         # ---- every leak is a Protocol member, and the robot's values are pinned -------------------------------------------------------
-        plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc}
+        plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc, "looking": lk}
         for iface, (proto, names) in LEAKS.items():
             absent = [n for n in names if n not in proto.__protocol_attrs__]
             check(f"{tag} {iface}: the navigator's reads are declared members of {proto.__name__}", not absent, absent)
@@ -131,6 +134,11 @@ for robot, variants in SETS.items():
         check(f"{tag} pinned: the localisation names no map service (the navigator binds no map socket for it)", loc.source is None, loc.source)
         check(f"{tag} pinned: the localisation has no landmark numbers, closure tolerance or association numbers (no camera: no objects)",
               (loc.landmarks, loc.closure_agree_m, loc.assoc_m, loc.unique_m) == (None, None, None, None))
+        check(f"{tag} pinned: it turns on the spot at its profile's yaw_max_rad_s from the first moment, has no objects' step limit, looks along nothing, "
+              f"surveys no turns and has no head footprint keys",
+              [lw.stand_turn_rate(t) for t in (0.0, 5.0)] == [STAND_TURN[robot]] * 2 and lw.step_over_m is None
+              and (lk.along_m, lk.continue_m, lk.survey_steps, lk.survey_step_deg, lk.overhead_clear_m, lk.standoff_m) == (0.0, 0.0, 0, 0.0, None, None),
+              ([lw.stand_turn_rate(t) for t in (0.0, 5.0)], lw.step_over_m))
         check(f"{tag} pinned: the ultrasonic reports no drop (NO_DROPS) and its obstacle memory reaches its own 0.8 m", rs.drops is NO_DROPS and rs.layer_m == 0.8,
               (rs.drops, rs.layer_m))
 

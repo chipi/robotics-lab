@@ -285,7 +285,7 @@ class Navigator:
         """The robot's numbers, from its profile (RFC-0020): everything the navigator decides with that is the robot's and not its
         own policy. Derived values are computed the way the constants were, so they are the same to the last bit."""
         self.profile = profile
-        loco, fp, look = profile.locomotion, profile.footprint, profile.looking
+        loco, fp = profile.locomotion, profile.footprint
         self.loco, self.fp = loco, fp
         self.pace_cfg = loco.pace
         self.cal_fields = self.kit.calibration(profile)      # what the robot's kit adds to the calibration event: the duck's `tof`, none for a kit with none
@@ -311,12 +311,13 @@ class Navigator:
         self.confirm_m, self.hold_off_m, self.hold_detour = d.confirm_m, d.hold_off_m, d.hold_detour
         self.glanced_m, self.absorb_m, self.beyond_m = d.glanced_m, d.absorb_m, d.beyond_m
         self.drop_frames, self.layer_m = d.frames, rs.layer_m
-        self.look_along_m, self.continue_m = look.along_m, look.continue_m
+        self.look_along_m, self.continue_m = self.looking.along_m, self.looking.continue_m
         # radians() of the profile's degrees is the constant the rest used to be, to the last bit
         r = loco.rest
         self.rest_limits = rest.Limits(r.window_s, r.still_m, math.radians(r.still_deg), r.max_s)
-        self.limits = Limits(walk_over_m=loco.step_over_m, overhead_m=fp.overhead_clear_m, stand_m=fp.standoff_m,
-                             assoc_m=mp.assoc_m, unique_m=mp.unique_m)
+        # the objects' limits, each from the plugin that owns it; a robot whose plugins give no such number has no objects (enable_objects refuses)
+        parts = (lw.step_over_m, self.looking.overhead_clear_m, self.looking.standoff_m, mp.assoc_m, mp.unique_m)
+        self.limits = Limits(*parts) if None not in parts else None
         # the robot-tagged anomalies' numbers (RFC-0019 step 1); a profile without the block raises none that need them
         an = profile.get("anomalies")
         self.anomalies = profile.anomalies if an else None

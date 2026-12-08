@@ -37,10 +37,15 @@ class DuckWalk:
         self.deadband = float(loco.get("steer.deadband_rad") or 0.0)
         self.drop_lethal_m = profile.error_budget.drop_lethal_m
         self.tight_spots = []        # [(x, y), last tick] of each tight pivot: one per spot (tight_pivot_ok)
+        self.step_over_m = loco.step_over_m
         self.robot = None
 
     def bind(self, robot) -> None:
         self.robot = robot
+
+    def stand_turn_rate(self, elapsed_s: float) -> float:
+        """A turn on the spot from a stand: the kick for kick_s, then the hold (the same two rates `drive` pivots by)."""
+        return self.loco.kick_rad_s if elapsed_s < self.loco.kick_s else self.loco.hold_rad_s
 
     def command(self, vx: float, vyaw: float, vy: float = 0.0) -> None:
         self.robot.call("robot.move", {"vx": vx, "vy": vy, "vyaw": vyaw})

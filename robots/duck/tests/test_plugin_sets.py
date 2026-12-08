@@ -79,7 +79,9 @@ PLUGIN_SETS = {
 
 # What each Protocol declares beyond its methods, which the navigator reads (RFC-0038 step 4); every one must be a Protocol member.
 LEAKS = {
-    "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots")),
+    "locomotion": (Locomotion, ("pivot_vx", "pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc", "tight_spots", "step_over_m",
+                                "stand_turn_rate")),
+    "looking": (Looking, ("along_m", "continue_m", "survey_steps", "survey_step_deg", "overhead_clear_m", "standoff_m")),
     "range_sensing": (RangeSensing, ("reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "impairment", "set_impairment", "below_counts",
                                      "obstacle_points", "low_points", "unseen_ahead", "layer_m", "drops")),
     "localisation": (Localisation, ("belief", "scale", "by_speed", "seen", "place", "source", "landmarks", "closure_agree_m", "assoc_m", "unique_m")),
@@ -176,7 +178,7 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} localisation: the Protocol's calls are there", not bad, bad)
 
         # ---- RFC-0038 step 4: every leak is a Protocol member, and the duck's values are pinned -------------------------------------
-        plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc, "local_controller": ctl}
+        plug = {"locomotion": lw, "range_sensing": rs, "localisation": loc, "local_controller": ctl, "looking": lk}
         for iface, (proto, names) in LEAKS.items():
             absent = [n for n in names if n not in proto.__protocol_attrs__]
             check(f"{tag} {iface}: the navigator's reads are declared members of {proto.__name__}", not absent, absent)
@@ -188,6 +190,12 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} pinned: pivot_vx, tight_spots, by_speed, seen", lw.pivot_vx == DUCK_PIVOT_VX[variant] and lw.tight_spots == []
               and loc.by_speed == [] and loc.seen is None, (lw.pivot_vx, lw.tight_spots, loc.by_speed, loc.seen))
         check(f"{tag} pinned: the localisation names its map service, mapd (the navigator binds a map socket for it)", loc.source == "mapd", loc.source)
+        check(f"{tag} pinned: the head looks along an edge 0.4 m and goes on 1.0 m, surveys 4 turns of 90 deg, and gives the objects its 0.30 m and 0.25 m",
+              (lk.along_m, lk.continue_m, lk.survey_steps, lk.survey_step_deg, lk.overhead_clear_m, lk.standoff_m) == (0.4, 1.0, 4, 90, 0.30, 0.25),
+              (lk.along_m, lk.continue_m, lk.survey_steps, lk.survey_step_deg, lk.overhead_clear_m, lk.standoff_m))
+        check(f"{tag} pinned: the walk steps over 1 cm, and a turn on the spot is the kick 1.2 rad/s for 1 s, then the hold 0.8",
+              lw.step_over_m == 0.01 and [lw.stand_turn_rate(t) for t in (0.0, 0.99, 1.0, 5.0)] == [1.2, 1.2, 0.8, 0.8],
+              [lw.stand_turn_rate(t) for t in (0.0, 0.99, 1.0, 5.0)])
         check(f"{tag} pinned: the localisation's closure tolerance, association numbers and landmark numbers (localisation.closure, error_budget, localisation.landmarks)",
               (loc.closure_agree_m, loc.assoc_m, loc.unique_m) == (0.2, 0.5, 1.5) and (loc.landmarks.match_m, loc.landmarks.min_n, loc.landmarks.gain) == (1.0, 4, 0.7),
               (loc.closure_agree_m, loc.assoc_m, loc.unique_m))

@@ -48,6 +48,11 @@ class DuckHead:
         self.settle_frames, self.yaw_tol_deg = look.settle_frames, look.yaw_tol_deg
         self.max_s, self.collect_s, self.back_s = look.max_s, look.collect_s, look.back_s
         self.walk_command = dict(look.walk_command)
+        # what the navigator looks along an edge and surveys by, and the head's own footprint keys (the objects' limits): the core reads
+        # them here (RFC-0038 step 6d), not from the profile
+        self.along_m, self.continue_m = look.along_m, look.continue_m
+        self.survey_steps, self.survey_step_deg = look.survey_steps, look.survey_step_deg
+        self.overhead_clear_m, self.standoff_m = profile.footprint.overhead_clear_m, profile.footprint.standoff_m
         self.robot = None
         self._steady = False
         self._yaw0 = 0.0

@@ -55,10 +55,15 @@ class DiffDrive:
         self.tight_spot_m, self.tight_gap_s = n("locomotion.pivot.tight_spot_m"), n("locomotion.pivot.tight_gap_s")
         self.arc = ArcLimits(n("locomotion.arc.clear_mm"))
         self.tight_spots = []        # [(x, y), last tick] of each tight pivot: one per spot (navcore.pivot.spot_allowed)
+        self.step_over_m = profile.get("locomotion.step_over_m")       # optional: the objects' limit, which a robot with no camera has no use for
         self.robot = None
 
     def bind(self, robot) -> None:
         self.robot = robot
+
+    def stand_turn_rate(self, elapsed_s: float) -> float:
+        """A differential drive turns on the spot at its turn rate from the first moment: no kick, no hold."""
+        return self.yaw_max_rad_s
 
     def command(self, vx: float, vyaw: float, vy: float = 0.0) -> None:
         self.robot.call("robot.move", {"vx": vx, "vyaw": vyaw})

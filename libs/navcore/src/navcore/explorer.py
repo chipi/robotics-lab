@@ -94,7 +94,7 @@ class Explorer:
             done = wrap(self.yaw() - start)
             if abs(done) >= abs(angle) - math.radians(8):
                 break
-            rate = self.nav.loco.kick_rad_s if time.monotonic() - began < self.nav.loco.kick_s else self.nav.loco.hold_rad_s
+            rate = self.nav.locomotion.stand_turn_rate(time.monotonic() - began)
             self.nav.move(Twist(0.0, math.copysign(rate, angle)))
             time.sleep(0.1)
         self.nav.move(Twist())
@@ -183,9 +183,9 @@ class Explorer:
         return costs.with_blocked(suspected, nav.edge_lethal_m, nav.edge_inflate_m)
 
     def survey(self) -> None:
-        for _ in range(self.nav.profile.looking.survey_steps):
+        for _ in range(self.nav.looking.survey_steps):
             self.nav.survey()
-            if not self.turn(math.radians(self.nav.profile.looking.survey_step_deg)):
+            if not self.turn(math.radians(self.nav.looking.survey_step_deg)):
                 break
         self.nav.survey()
 

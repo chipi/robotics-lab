@@ -91,9 +91,13 @@ class Locomotion(Protocol):
     tight_pivot_m: float       # the least room a tight pivot is still allowed in
     arc: ArcLimits
     tight_spots: list          # [(x, y), last tick] of each tight pivot, one per spot (tight_pivot_ok)
+    step_over_m: float | None  # the highest part it walks over (the objects' limit); None for a robot with no objects
 
     def bind(self, robot) -> None:
         """The channel commands go over (a robot RPC with `call(method, params)`)."""
+
+    def stand_turn_rate(self, elapsed_s: float) -> float:
+        """The turn rate (rad/s, a magnitude) a turn on the spot is sent at, `elapsed_s` into it: what the explorer's survey turns by."""
 
     def command(self, vx: float, vyaw: float, vy: float = 0.0) -> None:
         """Send one motion to the robot (`vy`, sideways, is 0 unless the local controller's `lateral` is on)."""
@@ -225,6 +229,12 @@ class Looking(Protocol):
     name: str
     version: int
     capable: bool       # a robot that cannot look leaves a spot unseen, not blocked
+    along_m: float      # after a cliff stop it looks along the edge this far past each end of what it saw
+    continue_m: float   # ... and where the drop goes on there (or the look saw nothing) the hole is taken to go on this far past the seen end
+    survey_steps: int   # the explorer's survey: this many turns on the spot of survey_step_deg each, a survey before each (0: it turns none)
+    survey_step_deg: float
+    overhead_clear_m: float | None   # the head's height: a part whose bottom is this high passes over the robot (the objects' limit); None: no objects
+    standoff_m: float | None         # where to stand to reach an object: this far from its outline (the objects' limit); None: no objects
 
     def bind(self, robot) -> None:
         """The channel the look's commands go over."""
