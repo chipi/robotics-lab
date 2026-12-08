@@ -151,5 +151,14 @@ check("a controller that is not rules@1 is recorded with each tick (its decision
 mine.ident = "rules@1"
 check("... one that is rules@1 (the core's RULES) adds nothing", nav._local_record(Twist(0.1, 0.2), Twist(0.3, 0.4)) == {})
 
+# ---- the sensor's mount ------------------------------------------------------------------------------------------------------------------
+Mount = other(tof_cal=lambda p: {"pitch_offset_deg": 9.0, "range_kind": "mine"})
+nav = Mount.__new__(Mount)
+nav.configure(REAL)
+check("the calibration event's sensor mount is the kit's", nav.tof_cal == {"pitch_offset_deg": 9.0, "range_kind": "mine"}, nav.tof_cal)
+nav = Navigator.__new__(Navigator)
+nav.configure(REAL)
+check("... and the duck's is the profile's sensors.tof8x8.mount", nav.tof_cal == {"pitch_offset_deg": 3.0, "range_kind": "axial"}, nav.tof_cal)
+
 print("FAIL" if failures else "PASS", len(failures))
 sys.exit(1 if failures else 0)

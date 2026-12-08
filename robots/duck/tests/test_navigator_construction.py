@@ -164,6 +164,20 @@ check("the duck's kit: its joints, its recovery module (the numbers read at each
       and DUCK_KIT.local_controller(load("sim"), None, 0.1).ident == plugins.RULES == "rules@1"
       and DUCK_KIT.tof_cal(load("sim")) == {"pitch_offset_deg": 2.5, "range_kind": "radial"})
 
+core = Navigator.__mro__[1]       # the class the duck's navigator builds on (its loop), whichever module it lives in
+
+
+class Mine(core):
+    kit = DUCK_KIT
+
+
+LOG.clear()
+Rpc.n = 0
+mine = Mine(SOCKS, lambda: (LOG.append(("profile_source",)), load("sim"))[1], client="lab-go")
+check("the loop asks its profile source after the lease is taken and before the map socket and the streams are opened",
+      [e[0] if e[0] != "call" else e[2] for e in LOG] == ["Rpc", "gate.acquire", "profile_source", "Rpc", "StateStream", "range.open"], LOG)
+mine.close()
+
 check("the globals patched above are those of the module the navigator's code runs in (the patch acted: its stand-in Rpc was the one built)",
       HOME.Rpc is Rpc and Navigator.go_to.__module__ == HOME.__name__)
 for k, v in real.items():

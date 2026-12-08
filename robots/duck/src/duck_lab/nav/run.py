@@ -168,8 +168,9 @@ def load_pivot_vx(variant: str | None) -> float:
     return float(load_profile(variant).locomotion.pivot.vx_mps)
 
 
-class Navigator:
-    kit = DUCK_KIT           # what is the duck's own: its plugin loader, joints, recovery numbers (navcore.interfaces.RobotKit; read at each use)
+class CoreNavigator:
+    kit = None               # what is a robot's own (navcore.interfaces.RobotKit), set by the class a robot builds: its plugin loader, joints, recovery
+                             # numbers, sensor mount; read at each use
     runlog = None            # a RunLog (ADR-0014) when the run is also written as an Observatory run
     watch = None             # a test's truth check (ADR-0015): called with each row that has truth; a row it returns is recorded
     speed_cap = None         # a goal's guardrails (RFC-0014 §3.4.8): see __init__; class defaults for a navigator built without it
@@ -195,9 +196,10 @@ class Navigator:
     goal_clearance_m = None   # the goal's own lethal ring (go_to's clearance_m), None: the profile's
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
 
-    def __init__(self, sockets: dict, log: Path | None = None,
-                 calibration: str | None = "sim", runlog: RunLog | None = None, client: str | None = None, profile=None,
-                 profile_path=None, depth_impairment: dict | None = None, local_controller: dict | None = None):
+    def __init__(self, sockets: dict, profile_source, log: Path | None = None, runlog: RunLog | None = None, client: str | None = None,
+                 depth_impairment: dict | None = None, local_controller: dict | None = None):
+        # `profile_source`: a call that gives the robot's profile, made once the lease is taken and not before (a profile that cannot be
+        # read then closes the robot's connection, as it always did); the duck's reads its file in an environment (Navigator below)
         # `depth_impairment`: this run's own setting of the simulated depth sensor's impairments, over the profile's (depth_impair:
         # {"enabled": true, "seed": 7, ...}); refused for any environment but the simulator
         # `local_controller`: this run's own local controller over the profile's ({"name": "learned", "model": path}); refused for any
@@ -205,8 +207,6 @@ class Navigator:
         # `sockets`: the robot's ("robot", "depth", "map": paths), handed in by whoever starts the navigator, from the host
         # file (RFC-0021: host_links); the navigator knows no machine's paths, and never the simulator's truth: that is its
         # runner's (RFC-0021 step 6), which puts it into the official run.
-        # `calibration` names the environment ("sim", or None for the real duck); the profile is the duck's, in that environment
-        # (robots/duck/profile.json), unless one is given.
         # The robot's socket is a setting (RFC-0017 §5 step 3): robotd's own, or a gate's (duck-gate). With a `client` name
         # this navigator speaks to a gate: hello {client}, then it takes the lease before anything else, and a gate that
         # holds the robot for another client refuses it here (LeaseLost), before a run, a thread or a map exists.
@@ -224,7 +224,7 @@ class Navigator:
         # first stop, so scaling about it keeps the duck where it is.
         # `profile_path`: the profile version its runner hands it (phase 5 step 1), else the robot's own file
         try:
-            self.configure(profile if profile is not None else load_profile(calibration, profile_path), local_controller, streams(sockets))
+            self.configure(profile_source(), local_controller, streams(sockets))
             if depth_impairment is not None:
                 self.range.set_impairment(self.profile, depth_impairment)
         except Exception:
@@ -309,7 +309,7 @@ class Navigator:
         self.loco, self.fp = loco, fp
         self.pace_cfg = loco.pace
         self.corridor_m = eb.corridor_m
-        self.tof_cal = {"pitch_offset_deg": float(tof.mount.pitch_offset_deg), "range_kind": tof.mount.range_kind}
+        self.tof_cal = self.kit.tof_cal(profile)
         self.cliff_stop_m = eb.cliff_stop_m
         self.plugins = self.kit.load_plugins(profile)
         self.locomotion = lw = self.plugins["locomotion"]
@@ -1598,3 +1598,16 @@ class Navigator:
                 pass
         self.state.close()
         self.range.close()
+
+
+class Navigator(CoreNavigator):
+    """The duck's navigator: the loop above with the duck's kit and its profile, read from robots/duck/profile.json in an environment."""
+    kit = DUCK_KIT
+
+    def __init__(self, sockets: dict, log: Path | None = None,
+                 calibration: str | None = "sim", runlog: RunLog | None = None, client: str | None = None, profile=None,
+                 profile_path=None, depth_impairment: dict | None = None, local_controller: dict | None = None):
+        # `calibration` names the environment ("sim", or None for the real duck); the profile is the duck's, in that environment
+        # (robots/duck/profile.json), unless one is given; `profile_path`: the profile version its runner hands it (phase 5 step 1)
+        super().__init__(sockets, lambda: profile if profile is not None else load_profile(calibration, profile_path), log=log,
+                         runlog=runlog, client=client, depth_impairment=depth_impairment, local_controller=local_controller)
