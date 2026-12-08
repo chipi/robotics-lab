@@ -103,5 +103,8 @@ Same conventions as the operator's other projects (flotilla, eval-harness).
   Control](RFC-0036-multi-robot.md) (Proposed, 2026-12-08)
 - [RFC-0037 — The LEGO robots in MuJoCo, beside our 2D simulator, and the two
   compared](RFC-0037-lego-in-mujoco.md) (Accepted, 2026-12-08)
+- [RFC-0038 — A navigator for any robot: the duck's navigator split into a core and
+  plugins](RFC-0038-navigator-for-any-robot.md) (Accepted, 2026-12-08: D1 to D7 as
+  recommended; RFC-0025 step 3; nothing built)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

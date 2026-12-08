@@ -1,0 +1,207 @@
+# RFC-0038: A navigator for any robot: the duck's navigator split into a core and plugins
+
+**Status:** Accepted, revision 2, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
+accept them all"), after the advisor's review (section 8). The operator decided to do the split
+now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
+a way to establish better seams in v1". Nothing is built yet.
+**Date:** 2026-12-08
+**Builds on:** [RFC-0025](RFC-0025-mvp1-to-mvp2.md) section 3.7 and step 3 (this is the RFC that
+step names: "a new RFC, a navigator for any robot"), [RFC-0020](RFC-0020-robot-profiles-and-plugins.md)
+(plugins), [RFC-0033](RFC-0033-seams-and-standards.md) (seams),
+[RFC-0037](RFC-0037-lego-in-mujoco.md) (the LEGO robots in MuJoCo),
+[ADR-0031](../adr/ADR-0031-generalise-at-three-cases.md) (generalise at three cases),
+[LEGO-V1.md](../wip/LEGO-V1.md).
+
+## 1. Motivation
+
+Our navigator drives only the duck. Mission Control refuses a goal for the NXT and the EV3
+(`apps/mission-control/src/mission_control/nxt.py:345`, `ev3.py:105`: "the NXT has no
+navigator"). RFC-0025 planned the split for MVP 2, with the Burger as the second robot. Doing it
+now with two LEGO robots in MuJoCo gives three cases (ADR-0031's rule) before the Burger arrives:
+a legged robot with a head, a tracked one and a wheeled one, each with different sensing. The
+Burger then joins seams that already carry two robots that are not the duck.
+
+## 2. What there is (read 2026-12-08, at 1997f0e)
+
+- **The navigator:** `robots/duck/src/duck_lab/nav` (about 5,200 lines) and `duck_lab/plugins`
+  (1,613).
+  `run.py` alone is 1,721 lines; RFC-0025 3.7's line citations (written at 1,404) are stale.
+- **Robot-neutral in code** (about 1,000 lines): `follow`, `grid`, `frames`, `pace`, `stuck`,
+  `sweep`, `explore`, `contract`, `decision`, `camera`. Some carry duck-tuned constants
+  (`explore.py:11`, `RETIRED_M` tied to mapd's cell size), and `frames` and `grid` hold a policy
+  written for mapd (the fix hold and loop closure, `frames.py:1-23`; an empty grid raises
+  `EmptyMap`, `grid.py:143`). SLAM Toolbox's pose will need that policy as a parameter.
+- **Duck-specific:** `side_drops`, `runlog` (imports `runfile.adapters.duck`), `calibration`, and
+  the plugins `duck_walk`, `duck_head`, `mapd`, `tof8x8`, `depth_impair`, `learned`.
+- **Mixed, and the work:** `run.py`, `explore_run.py`, `server.py`, `guardrails.py`, `anomaly.py`,
+  `recovery.py`, `body.py`. In `run.py`, the 8x8 frame handling and the reflex and cliff stops, the
+  head glance and drop memory, the pivot and kick rules, robotd's zero-move rest, mapd's scale and
+  grid, and duck-tuned constants sit in the tick loop beside the neutral goal logic.
+- **The five plugin interfaces exist** (`plugins/interfaces.py`), the fifth (the local controller,
+  `rules@1`, `learned`) built on 2026-11-26. **They leak:** `run.py` reads plugin attributes the
+  Protocols do not declare (range: `reflex_ahead_m`, `obstacle_points`, `impairment`, ...;
+  localisation: `belief`, `scale`, `seen`, ...; locomotion: `pivot_*`, `tight_pivot_m`,
+  `tight_spots`).
+- **The core and the plugins import each other** (`plugins/duck_walk.py:19-20`,
+  `plugins/mapd.py:24-25`; `nav/run.py:29` imports `plugins.tof8x8.FrameView`). The boundary
+  check cannot see it: both are one unit, `duck_nav`.
+- **The navigator's robot side is robotd's:** Unix sockets `robot`, `depth`, `map`; a state with
+  `t_ns`, `odom.position`, `odom.yaw`, `imu.quat`, `frames.tof`. A depth-staleness watchdog is
+  built unconditionally (`run.py:425`), so a robot with no depth stream trips it. The LEGO gates
+  speak TCP JSON-RPC with `robot.move {left, right}` in percent and a state with no pose and no
+  clock; they stop forward motion under 15 cm themselves (`apps/ev3-gate/ev3_gate.py:403-409`), a
+  robot-side safety the navigator does not see.
+- **mapd is Pollen's** (Rust, `/work/pollen/microduck/mapd`). It subscribes itself to robotd's
+  `robot.state` and tofd's `tof.frame` (`mapd/src/feed.rs:1`). It drops a state without an IMU,
+  the sensor's mount, a non-zero `t_ns`, the requested movement, the policy and the safety flags
+  (`maploc/src/input.rs:58-80`), and a frame that is not exactly 8x8 (`:106-109`). It maps only
+  at stops and needs robotd's odometry scale block.
+- **There is no tick-level replay.** `duck-replay` re-runs only the 8x8 derivation on recorded
+  frames (`duck_lab/replay.py:69-116`); `scripts/golden.py` is broken (`:108` imports the deleted
+  `nav.cliff`). `run.py` reads the clock and sleeps 40 times and runs threads, so a deterministic
+  replay of the loop needs a clock seam first.
+- **Profile v2 (RFC-0025 step 2) is not built:** the duck's profile still has `plugins`
+  (`robots/duck/profile.json:244`), no `layers`. The navigator contract is 1.9.
+
+## 3. Proposal
+
+### 3.1 Where the core lives
+
+A new library, `libs/navcore` (package `navcore`), registered like `libs/missions` was: its own
+`pyproject.toml`, the boundary table (`scripts/check_boundaries.py`), the Makefile's lists, the
+README and `docs/architecture.md`. The duck's package depends on it; it depends on nothing
+robot-specific. A core inside `robots/duck` would make the duck's package own the other robots'
+navigator.
+
+### 3.2 The interfaces, widened
+
+The five interfaces stay; each gains what the core actually asks of it, so nothing is read
+around a Protocol:
+
+- **Range sensing:** the core asks for a normalised result (a single range, a scan or an 8x8
+  cloud) and for the hazards it acts on (obstacle points, drop points, the reflex). The reflex and
+  cliff stops become core guards reading the plugin's hazards, with the plugin's numbers.
+  `tof8x8@1` implements it with today's `FrameView`; `range1d@1` (the LEGO ultrasonic: the nearest
+  distance, one obstacle point ahead, no drops) is the second shape, and the Burger's 2D scan is
+  written down as the third case when the interface is drawn, so it is not duck-shaped again.
+- **Localisation:** `belief`, `scale`, `place` and the rest become Protocol members. A map grid
+  becomes an optional capability; a new `dead_reckoning@1` gives a pose from odometry and, for the
+  planner, a bounded grid: free or unknown inside the site's extent, never `EmptyMap`. Obstacles
+  come from the navigator's existing remembered points (`run.py:1017`), fed by the range plugin.
+- **Locomotion:** the pivot and arc numbers move behind methods; the stop and rest move into the
+  plugin (robotd's zero-move rule is the duck's). New: one `diffdrive@1` for tracks and wheels
+  alike, `{vx, vyaw}` to the gate's `{left, right}`, its track width, speeds and turn scale as
+  settings (section 3.12 of RFC-0025: numbers are settings, not plugins).
+- **Looking:** `capable = False` already works; `looking@none` for the LEGO robots.
+- **Streams:** the staleness watchdog beats only for the streams a robot declares, so a robot
+  without depth does not trip it.
+- **Local controller:** unchanged; `rules@1` for the LEGO robots.
+
+### 3.3 The plugin sets
+
+| Robot | Locomotion | Range sensing | Localisation | Looking | Local controller |
+| --- | --- | --- | --- | --- | --- |
+| Duck | `duck-walk@1` | `tof8x8@1` | `mapd@1` | `duck-head@1` | `rules@1` or `learned` |
+| NXT Shooterbot | `diffdrive@1` (tracks) | `range1d@1` (ultrasonic) | `dead_reckoning@1` (tachos) | none | `rules@1` |
+| EV3 base (when its sim run exists) | `diffdrive@1` (wheels) | `range1d@1` (ultrasonic) | `dead_reckoning@1` (tachos and gyro) | none | `rules@1` |
+| Burger (v2, written case) | `diffdrive@1` | 2D scan | SLAM Toolbox via the connector | none | `rules@1` |
+
+The 8x8 sensor on the LEGO robots, and mapd for them, belong to the Pi module's work, not this
+RFC. A robot's own plugins live in its own package under `robots/`; the registry resolves `name@N`
+through it, with today's `plugins` block, instead of the fixed duck dictionary
+(`plugins/__init__.py:18`).
+
+### 3.4 The robot side for the LEGO robots
+
+A small connector in front of each LEGO gate gives the navigator what it already speaks: Unix
+sockets, `robot.subscribe`, `robot.move {vx, vyaw}`, and a state. Its state is the minimum the
+core needs, not robotd's whole schema: `t_ns` and `odom` (from the tachos; the EV3's heading from
+its gyro) required, everything else optional (the core reads the rest with `.get`,
+`nav/body.py:29-155`). It reports the gate's own 15 cm forward stop in the state, and the
+robot's safety list names it. The clock and epoch keys of RFC-0025 3.6 are added here.
+
+**Who writes a LEGO goal run:** one writer. nxt-web's recorder already writes runs with truth and
+odometry (`apps/nxt-web/src/nxt_lab/recorder.py:197-271`); the navigator's `runlog` is the duck's
+(it imports `runfile.adapters.duck`). Step 10 decides which writes and the other does not, so a
+goal makes one run.
+
+## 4. Steps, each leaving the duck's behaviour unchanged
+
+| # | Step | Kind | Proof beyond the standard set |
+| --- | --- | --- | --- |
+| 0 | A baseline: the duck's challenge batch at the commit the split starts from (an existing batch counts only if its navigator code equals that commit's); `scripts/golden.py`'s stale import fixed | baseline | the batch exists; runs under RTF 0.95 excluded |
+| 1 | A plugin-set contract test with stub robots, beside `test_contract.py`, the duck's set first | new test | passes for the duck |
+| 2 | Cut the plugin-to-core import cycle (`follow`, `grid`, `frames`, `decision`, `client` to where plugins import them without `nav.run`) | relocation | `test_nav`, `test_plugins` |
+| 3 | Create `libs/navcore`; move the neutral modules in, with re-export shims in `duck_lab.nav` | relocation | boundaries, `test-libs`, `test-duck` |
+| 4 | Close the Protocol leaks; staleness beats per declared stream; defaults keep today's values | refactor | `test_plugins` extended, `test_local_controller` |
+| 5 | Move the duck's spots out of `run.py` into its plugins, one slice per change: reflex and cliff; head and drops; pivot and rest; constants | behaviour risk | per slice, characterisation tests written before the move: today's inputs to that code, today's outputs pinned |
+| 5m | Milestone | proof | the duck's challenge batch against the baseline |
+| 6 | Split `Navigator`, `Explorer`, the server, guardrails, anomaly and recovery into the core and the duck's remainder | relocation and refactor | characterisation tests; `test_contract` |
+| 6m | Milestone | proof | the duck's challenge batch against the baseline |
+| 7 | The registry resolves plugins through each robot's package, with today's `plugins` block; the navigator takes its sockets and plugin set from the profile and registration | loader | `test_plugins`, `test_registration_file`, `test_profile` |
+| 8 | Remove the shims and stale references | relocation | boundaries; a grep for old import paths |
+| 9 | The NXT's plugins (`diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`) and its connector (3.4); the run writer decided | new code | the set passes step 1's contract test on stubs |
+| 10 | The NXT's registration and Mission Control: `make_navigator` stops answering 501 for it | new code | a goal reached by truth in MuJoCo; one run per goal |
+| 11 | The EV3 the same way, once its MuJoCo run exists (LEGO-V1 step 2) | new code | the same, for the EV3 |
+
+Steps 2 to 6 touch the same files and are strictly in order. Step 9's connector touches
+`libs/simhost`, `apps/nxt-web` and `robots/`, none of the duck's, and can start beside step 2; its
+plugins wait for step 4's Protocols.
+
+**The proof that the duck is unchanged:** characterisation tests per slice, written before the code
+moves; the challenge batch (`lab-challenge` under `scripts/sim-lock`, after the sim-run preflight)
+on the baseline's seeds at the two milestones only, compared with the challenge-batch method. A
+batch per slice costs hours each and proves no more. The baseline fails about one run in 24, so
+one failure is not a regression. A deterministic replay of the tick loop would be stronger but
+needs a clock seam in `run.py` first; it is not in this RFC. The operator's night A/B is theirs to
+start and is not used.
+
+## 5. Not in this RFC
+
+Profile v2, the `layers` rename and `hello` reporting the layers (RFC-0025 step 2, which migrates
+every profile at once: no interim shape here); the Burger's plugins and connector (RFC-0025 steps
+5a and 5b); the 8x8 sensor and mapd on the LEGO robots (the Pi module); a learned controller for a
+LEGO robot; the real LEGO robots (the same plugins once the robots carry their sensors).
+
+## 6. Decisions (accepted as recommended, 2026-12-08)
+
+- **D1. Split before profile v2?** Recommended: yes. Do the split on today's `plugins` block,
+  additively; the `layers` rename and `hello`'s layers stay RFC-0025 step 2's. Cost: step 2
+  touches the plugin loading a second time.
+- **D2. How do the LEGO robots get a map?** Recommended: no map from a sensor in this RFC:
+  `dead_reckoning@1`'s bounded grid and the remembered points from the ultrasonic. mapd for them
+  needs a fabricated IMU and an 8x8 stream (section 2), so it moves to the Pi module's work.
+- **D3. The connector.** Recommended: a connector in front of each LEGO gate speaking the core's
+  minimum (3.4), not teaching the navigator TCP.
+- **D4. `navcore` a library, or inside the duck's package?** Recommended: a library (3.1).
+- **D5. The LEGO range plugin.** Recommended: `range1d@1`, the ultrasonic, first; a simulated 8x8
+  sensor later with the Pi module. (Revision 1 recommended the 8x8 first; the advisor showed it
+  would test the range interface with one sensor shape only.)
+- **D6. The clock and epoch keys** (RFC-0025 3.6) in the LEGO states now. Recommended: yes.
+- **D7. Scope.** Recommended: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run
+  exists. ADR-0031's third case is met by the duck, the NXT and the Burger written as a case,
+  with the EV3's run to follow.
+
+## 7. Not verified
+
+- Parts of `run.py` (lines 1262 to 1420), `tof8x8.py`, `learned.py`, `server.py` and
+  `side_drops.py` were classified from docstrings and searches, not read line by line.
+- No challenge batch was run for this RFC; which existing batch, if any, matches the split's start.
+- mapd's worker and its head-pitch assumptions (only `feed.rs` and `input.rs` were read).
+- The EV3 on hardware: never run.
+
+## Discussion
+
+- 2026-12-08: written from a read-only survey of the code after the operator chose to split the
+  navigator in v1 with the LEGO robots.
+- 2026-12-08, revision 2 (section 8): the advisor's review.
+
+## 8. The advisor's review (2026-12-08)
+
+Verdict: proceed with changes. Taken in revision 2, each checked against the code: the proof is
+characterisation tests per slice and batches at two milestones (no tick replay exists); the LEGO
+range plugin is the ultrasonic (`range1d@1`), not a copy of the duck's 8x8; `dead_reckoning@1`
+answers with a bounded grid (`EmptyMap`, `grid.py:143`); the connector's state is the core's
+minimum, staleness beats per declared stream (`run.py:425`), and the gate's 15 cm stop is surfaced;
+one `diffdrive@1` with settings; `hello`'s layers left to RFC-0025 step 2; one writer per LEGO
+goal run; the NXT first, the EV3 when its run exists; section 2's line numbers corrected.

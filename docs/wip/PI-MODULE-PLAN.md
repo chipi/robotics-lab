@@ -47,7 +47,7 @@ Burger too (RFC-0025 step 11), so one image path serves both.
 | Item | For | Price seen 2026-12-08 | Need |
 | --- | --- | --- | --- |
 | Raspberry Pi 5, 4 GB | the Pi module: the depth sensor, nxt-web on USB to the brick, the connector | USD 110 (8 GB: 175; prices rose through 2026 with memory) | yes; 4 GB is believed enough for mapd and the connector, not measured |
-| VL53L8CX carrier (Pololu 3419) | depth for mapd (option A) | USD 24.95 | yes, one or two |
+| VL53L8CX carrier (Pololu 3419) | depth for mapd (option A) | USD 24.95 | yes, one or two. **Bought 2026-12-08 instead:** a CosyCaya VL53L8CX breakout from Amazon.nl, EUR 30.04 (the one in stock with Prime); I2C or SPI by a select pin; no datasheet, its VIN range and I/O levels not verified: 3.3 V from the Pi until checked |
 | A USB-C power bank that gives 5 V at 5 A, or a Pi UPS board | the Pi on the robot | not checked | yes; the Pi 5 asks for 5 A for full USB current |
 | microSD cards, 32 GB, two | the Pi's system; ev3dev for the EV3 (2 to 32 GB, SDHC) | not checked | yes |
 | A USB Wi-Fi dongle ev3dev supports | the EV3's network (it has no Wi-Fi) | not checked; which dongles ev3dev supports today is not checked | yes for the EV3, unless the USB cable is the link |
