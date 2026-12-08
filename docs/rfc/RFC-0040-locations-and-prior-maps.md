@@ -4,9 +4,9 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. Nothing here is built. The advisor's review of the same day and the
-operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place (section 9, last
-part).
+leave to a separate RFC. Nothing here is built but step S0 (2026-12-08). The advisor's review of
+the same day and the operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place
+(section 9, last part).
 **Date:** 2026-12-08
 **Builds on:** [RFC-0038](RFC-0038-navigator-for-any-robot.md) section 9 (D9 to D12, steps 6d and
 6e), [RFC-0016](RFC-0016-objects-and-semantic-map.md) (sites and areas),
@@ -439,7 +439,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 
 | # | Step | Gate | v1 |
 | --- | --- | --- | --- |
-| S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read | the duck's batch unchanged; the plugin-set contract test | yes |
+| S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read. **Built 2026-12-08** (RFC-0038 step 6e, its Built note), with `free_box@1` (Q10) in the core; not built: the free box's refusal where the scene has hazards the robot cannot sense, and the site's extent | the duck's batch unchanged; the plugin-set contract test | yes |
 | S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
 | S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5 | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
 | S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire) | `test_sites`; the migration test; the page's contract | yes |

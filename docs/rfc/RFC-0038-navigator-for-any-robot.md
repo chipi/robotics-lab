@@ -395,6 +395,46 @@ start and is not used.
   (headless Chromium); stored profile versions of the NXT and EV3 (ADR-0034) were not looked for;
   every LEGO number is assumed; a profile is not refused at load for a missing universal key, only
   when a navigator is configured on it.
+- **Step 6e (the map is the core's), 2026-12-08, RFC-0040's S0:** `navcore.interfaces.MapSource`
+  (`ident`, `live`, `describe`, `grid`) and `navcore.mapsource` with `LiveMap(localisation)` and
+  `FreeBox`. `Localisation.grid` is optional, declared by a new `live_map` (mapd: true;
+  `dead_reckoning@1`: false and `grid = None`, as `place` is stated `None`). `configure` gives the
+  navigator the localisation's `LiveMap` when it draws a map, else the free box, unless a run set
+  `map_source` first; `mapd_grid` asks the map source alone (the 6b seam `(map_source or
+  localisation).grid` is gone). The duck's planning is mapd's grid through `LiveMap`, the same call
+  with the same arguments. The free box is all free, `live = False`, a square of the new profile key
+  `localisation.free_box_m` (the NXT's and EV3's: 8 m, assumed, with a why; the schema knows the key;
+  the duck's profile has none and is never asked) round the pose at the first plan, fixed from then
+  on; `FreeBox(site_extent=...)` is the seam for a site's extent and nothing gives it until RFC-0040
+  S1. The run records a `map` event (`mode: "free_box"`, `extent`, the cell, the frame) when the
+  first goal plans, for any map source but the localisation's own `LiveMap`: the duck's run has no new
+  row. `dead_reckoning@1` lost its grid, `bounds()`, its scene read and its `extent`, `scene` and
+  `res_m` settings; `runfile.scenefile` is in `FORBIDDEN_MODULES` for `navcore` and `lego_lab`, and
+  the checker's self-test fails an import of it in three forms in each. Not renamed: the core's
+  `mapd`, `mapd_grid`, `map_grid` and `map_grid.json` (the RFCs do not ask for it, and
+  `map_grid.json` is a run file the runner's scoring reads). Proof: the duck's four scenario fixtures
+  (navigator, explorer, server, payload; sha256 of all 19 files in `fixtures/`) and
+  `test_resolved_numbers.py` identical before the first commit and after each; `test_navigator_kit.py`
+  edited for the new seam (it pinned `map_source=None` meaning the localisation); `test_mapsource.py`
+  (navcore's own, no robot); `test_core_nxt.py` on the NXT's and EV3's profiles, both variants: the
+  free box with an extent round a placed start pose that is not the scene's, recorded once, and
+  `runfile.scenefile` never imported; a `MapSource` stub with a wall only it knew: the first plan,
+  made from the start pose before any motion, goes round it; 14 mutants of the core, the plugins and
+  the checker in scratch copies, all killed (a control copy with no change passes); `make ci-fast`
+  EXIT=0 (its EV3 MuJoCo step skipped: no meshes). Two of them, the
+  duck's mapd not live and a `LiveMap` never made, are killed by the duck's profile having no
+  `free_box_m` (a crash), not by a different plan; a navigator that asks `localisation.grid` directly
+  plans the duck the same and is caught only by the NXT test and `test_navigator_kit.py`. Not covered:
+  the refusal of the free box where the scene has hazards the robot cannot sense (D19; the RFC gives
+  no check that does not need the navigator or the plugin set to know the scene: what is missing is
+  the definition of such a hazard in a scene, how the runner learns that a run will plan on the box,
+  and the refusal's answer); the site's extent (no site concept in the code); `PriorMap` and a goal's
+  `map` (S1); frontiers on a non-`live` source (the explorer and `explore`, `inventory` and
+  `go_to_object` are not refused on a free box); the box fixed at the first plan, so a robot placed
+  again later in one navigator's life leaves it (one navigator serves one goal today); no simulator
+  run (the 6m batch is what shows the duck's grid path unchanged in a run); the real NXT or EV3;
+  `duck_nav` is not given the `scenefile` entry; the decision inventory (`docs/adr/INVENTORY.md`
+  rows for D9, Q10 and the `MapSource`) still says No.
 
 ## 5. Not in this RFC
 
