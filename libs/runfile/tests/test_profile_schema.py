@@ -145,6 +145,11 @@ check("must fail: a camera (the Waffle Pi's) names its optical frame and its enc
 check("must fail: a range and a depth image have a minimum range as ROS's Range and depth cameras do",
       validate_profile(with_sensors({"sonar": {"kind": "range", "range_min_m": 0.02, "range_m": 2.55},
                                      "depth": {"kind": "depth_image", "range_min_m": 0.3, "range_m": 5.0}}))["sensors"]["depth"]["range_min_m"] == 0.3)
+check("a range sensor carries its reflex (RFC-0038 step 9): reflex_ahead_m, reflex_margin_m (0 allowed), emergency_mm",
+      validate_profile(with_sensors({"us": {"kind": "range", "reflex_ahead_m": 0.35, "reflex_margin_m": 0.0, "emergency_mm": 150}}))["sensors"]["us"]["emergency_mm"] == 150)
+check("must fail: a range sensor's reflex_ahead_m and emergency_mm are above 0, its margin is not negative",
+      all(refused(with_sensors({"us": {"kind": "range", k: v}}), k)[0] for k, v in (("reflex_ahead_m", 0), ("emergency_mm", -1), ("reflex_margin_m", -0.1))))
+check("must fail: the reflex belongs to a range sensor (a colour sensor has none)", refused(with_sensors({"c": {"kind": "colour", "emergency_mm": 150}}), "unknown fields")[0])
 check("must fail: an angle of a scan is a number (a negative start angle is fine), an increment is above 0",
       refused(with_sensors({"lidar": {"kind": "scan2d", "angle_increment_deg": -1.0}}), "angle_increment_deg")[0]
       and validate_profile(with_sensors({"lidar": {"kind": "scan2d", "angle_min_deg": -180.0, "angle_max_deg": 179.0}})) is not None)

@@ -18,11 +18,39 @@
   "locomotion": {
     "cruise_mps": 0.497,
     "yaw_max_rad_s": 4.2,
-    "measured": "assumed, not measured: the MuJoCo model's own numbers (the motor's no-load 17.8 rad/s on a 28 mm wheel, both wheels at 100: 0.497 m/s; the wheels 50 apart each way: 4.2 rad/s, the contact's scrub in it), taken from the model, not from the brick",
-    "why": "what Mission Control turns a speed into a wheel command by (the ev3 adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both wheels at 100, yaw_max_rad_s the wheels 50 apart each way. A stand-in block: the EV3 has no navigator to plan with it"
+    "measured": "assumed, not measured; slowest_mps 0.17 is a third of cruise_mps, pivot_first_deg 30 the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified, which the EV3 MuJoCo gate's ray fan uses; the profile declares no cone until the sensor's is measured), pivot_done_deg 15 half of it, yaw_gain 8.02 yaw_max_rad_s over pivot_first_deg in radians (RFC-0038 step 9, diffdrive@1). The speeds: the MuJoCo model's own numbers (the motor's no-load 17.8 rad/s on a 28 mm wheel, both wheels at 100: 0.497 m/s; the wheels 50 apart each way: 4.2 rad/s, the contact's scrub in it), taken from the model, not from the brick",
+    "why": "what Mission Control turns a speed into a wheel command by (the ev3 adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both wheels at 100, yaw_max_rad_s the wheels 50 apart each way. A stand-in block: the EV3 has no navigator to plan with it",
+    "slowest_mps": 0.17,
+    "yaw_gain": 8.02,
+    "pivot_first_deg": 30.0,
+    "pivot_done_deg": 15.0,
+    "pivot": {
+      "vx_mps": 0.0,
+      "drop_clear_m": 0.11,
+      "edge_clear_m": 0.11,
+      "obstacle_margin_m": 0.05,
+      "tight_m": 0.11,
+      "tight_spot_m": 0.10,
+      "tight_gap_s": 0.5,
+      "measured": "assumed, not measured; each value is derived from a stated one. vx_mps 0: a two-wheel differential drive turns about its axle (factsheet.typeSpecification.mobileRobotKinematics DIFFERENTIAL). drop_clear_m, edge_clear_m and tight_m: footprint.radius_m 0.11, the circle a turn on the spot sweeps. obstacle_margin_m 0.05, tight_spot_m 0.10 and tight_gap_s 0.5: the duck's values (robots/duck/profile.json locomotion.pivot), the rule being navcore's and nothing LEGO-specific known",
+      "why": "the numbers the diffdrive@1 plugin (robots/lego) declares for the navigator's pivot rules (RFC-0038 step 9); no drop is ever remembered on this robot (its ultrasonic reports none), so the two clear distances only keep the turn off a remembered point"
+    },
+    "arc": {
+      "clear_mm": 245,
+      "measured": "assumed, not measured: the range on the sensor at which the reflex stops the robot, sensors.range.reflex_ahead_m 0.33 less its mount.x_m 0.086",
+      "why": "a slow turn while walking is taken only when the ultrasonic reads at least this far ahead (diffdrive@1 arc_clear)"
+    }
   },
   "sensors": {
-    "range": {"kind": "range", "port": "4", "source": "ev3-gate", "range_m": 2.55},
+    "range": {
+      "kind": "range", "port": "4", "source": "ev3-gate", "range_m": 2.55,
+      "mount": {"x_m": 0.08609, "y_m": 0.0004},
+      "emergency_mm": 150,
+      "reflex_ahead_m": 0.33,
+      "reflex_margin_m": 0.0,
+      "measured": "assumed, not measured. mount: the ultrasonic site's pos in robots/ev3-base/robot.xml (0.08609, 0.0004), in the chassis frame. no cone is declared (see locomotion.measured). emergency_mm 150: the brick's own forward stop under 15 cm on the sensor (apps/ev3-gate/ev3_gate.py MIN_RANGE_CM 15.0). reflex_ahead_m 0.33: ahead of the body's centre = that 0.15 m + the mount 0.086 m + 0.095 m to stop in (LEGO-V1.md: a stop from full power takes 9.5 cm in the sim hardware). reflex_margin_m 0: one beam straight ahead, the corridor is the body's own half width",
+      "why": "the navigator's reflex for the ultrasonic (range1d@1, RFC-0038 step 9): it stops before the brick's own 15 cm stop does, so the stop is the navigator's and recorded"
+    },
     "gyro": {"kind": "gyro", "port": "2", "source": "ev3-gate"}
   },
   "capabilities": {

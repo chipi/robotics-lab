@@ -46,6 +46,7 @@ MODULES = {
     "missions": "missions",
     "navcore": "navcore",
     "legoconnect": "legoconnect",
+    "lego_lab": "lego_lab",
     "worldmodel": "worldmodel",
     "simhost": "simhost",
     "observatory": "observatory",
@@ -72,6 +73,9 @@ ALLOWED = {
     "navcore": {"runfile"},
     # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
     "legoconnect": {"runfile", "robotgate"},
+    # the LEGO robots' navigator plugins (RFC-0038 step 9): the core's Protocols and the run format's JSON-RPC and scene file; never the
+    # duck, the runner, the host library or the connector (a process in front of the gate, which a test starts, not imports)
+    "lego_lab": {"runfile", "navcore"},
     "worldmodel": set(),
     "simhost": set(),
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},
@@ -96,6 +100,7 @@ TESTS_EXTRA = {
 FORBIDDEN_MODULES = {
     "duck_nav": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
     "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
+    "lego_lab": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
     # Mission Control reads runs only through the Observatory's API, never the files (RFC-0024 question 5, the operator's rule of 2026-11-23):
     # nothing that opens the data folder, the index or a run's record. Its container mounts no data folder either (compose).
     "mission_control": ("runfile.catalog", "runfile.index", "runfile.mcapio", "runfile.store", "runfile.truthcopy", "runfile.signals"),

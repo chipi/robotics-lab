@@ -174,6 +174,22 @@ check("the LEGO connector may import the run format and the gate and nothing els
 got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"gate.py": "import legoconnect\n"}), project(r, "libs/legoconnect", "legoconnect", {})))
 check("the NXT's gate program never imports the connector in front of it", len(got) == 1, got)
 
+# the LEGO robots' plugins (RFC-0038 step 9): the core and the run format only; never the duck, the runner, the host library, the gate or
+# the connector, and never the machine's installation file; nothing of the duck's may import them either
+got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "from runfile import jsonrpc\nimport navcore\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\nimport robotgate\nimport legoconnect\nimport nxt_lab\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/navcore", "navcore", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}), project(r, "libs/gate", "robotgate", {}),
+                     project(r, "libs/legoconnect", "legoconnect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
+check("the LEGO plugins may import the core and the run format and nothing else: not the duck, the runner, the host library, the gate, the connector or nxt-web",
+      len(got) == 6 and all("robots/lego/src/lego_lab/a.py" in g for g in got), got)
+got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
+check("the LEGO plugins never read the machine's installation file", len(got) == 1, got)
+got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "import navcore\n"}, '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\nlegoconnect = { path = "../../libs/legoconnect" }\n'),
+                     project(r, "libs/navcore", "navcore", {}), project(r, "libs/legoconnect", "legoconnect", {})))
+check("the LEGO plugins' path sources are held to the same table: the connector is refused, the core is not", len(got) == 1 and "legoconnect" in got[0], got)
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "import lego_lab\n"}), project(r, "robots/lego", "lego_lab", {})))
+check("the duck's navigator does not import the LEGO plugins", len(got) == 1, got)
+
 # a host kind's field is read only inside simhost (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",
                                                              "go.py": "def g(host):\n    return getattr(host, 'truth_port', None)\n",

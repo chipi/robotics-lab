@@ -21,7 +21,7 @@ from robotgate import PROTOCOL, ProtocolError, check_protocol
 from runfile import jsonrpc
 
 from .settings import Settings, to_tracks
-from .state import NoTachos, StateBuilder
+from .state import NoTachos, StateBuilder, range_frame
 
 NAME = "lego-connector"
 POLL_HZ = 20.0
@@ -89,6 +89,7 @@ class Hub:
         self.builder = StateBuilder(settings)
         self.cond = threading.Condition()
         self.seq, self.latest, self.error = 0, None, None
+        self.range_frame = None          # the newest range frame, published with the state of the same seq; None: no ranger on the gate
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="lego-connector-state", daemon=True)
 
@@ -105,11 +106,12 @@ class Hub:
         with self.cond:
             self.cond.notify_all()
 
-    def _publish(self, state: dict | None, error: str | None) -> None:
+    def _publish(self, state: dict | None, error: str | None, gate: dict | None = None) -> None:
         with self.cond:
             self.error = error
             if state is not None:
                 self.seq, self.latest = self.seq + 1, state
+                self.range_frame = range_frame(gate, state["t_ns"], self.seq) if gate is not None else None
             self.cond.notify_all()
 
     def _run(self) -> None:
@@ -125,7 +127,7 @@ class Hub:
                 if gate.get("connected") is False:
                     self._publish(None, f"the gate has no robot behind it: {gate.get('error')}")
                 else:
-                    self._publish(self.builder.build(gate, self._clock()), None)
+                    self._publish(self.builder.build(gate, self._clock()), None, gate)
             except NoTachos as exc:
                 self._publish(None, str(exc))
             except (OSError, ConnectionError, ValueError, Remote, ProtocolError) as exc:
@@ -144,6 +146,12 @@ class Hub:
         with self.cond:
             self.cond.wait_for(lambda: self.seq > seq or self._stop.is_set(), timeout)
             return (self.seq, self.latest) if self.seq > seq else (seq, None)
+
+    def wait_range(self, seq: int, timeout: float) -> tuple:
+        """(seq, frame) newer than `seq`, or (seq, None) after `timeout` or when the gate has no ranger."""
+        with self.cond:
+            self.cond.wait_for(lambda: self.seq > seq or self._stop.is_set(), timeout)
+            return (self.seq, self.range_frame) if self.seq > seq else (seq, None)
 
 
 class _Client(socketserver.StreamRequestHandler):
@@ -264,6 +272,77 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         with self._n_lock:
             self._n += 1
             return self._n
+
+
+class _RangeClient(socketserver.StreamRequestHandler):
+    """One client of the depth socket: `hello`, then `range.stream`, answered `{ok: true}` and followed by `range.frame` notifications
+    {t_ns, range_m, seq}, the same shape of exchange as the duck's `tof.stream` / `tof.frame`; one frame per gate sample."""
+
+    server: "RangeServer"
+
+    def handle(self) -> None:
+        wlock, closed = threading.Lock(), threading.Event()
+
+        def send(msg: dict) -> None:
+            with wlock:
+                self.wfile.write((json.dumps(msg) + "\n").encode())
+                self.wfile.flush()
+
+        def stream() -> None:
+            hub, seq = self.server.hub, 0
+            while not closed.is_set() and not hub.stopped:
+                seq, frame = hub.wait_range(seq, 0.5)
+                if frame is None:
+                    continue
+                try:
+                    send({"jsonrpc": "2.0", "method": "range.frame", "params": frame})
+                except OSError:
+                    return
+
+        starting = []
+
+        def call(method: str, params: dict):
+            if method == "hello":
+                return {"name": NAME, "version": "0.1.0", "protocol": PROTOCOL}
+            if method == "range.stream":
+                starting.append(True)
+                return {"ok": True}
+            raise jsonrpc.UnknownMethod(method)
+
+        try:
+            for line in self.rfile:
+                line = line.strip()
+                if not line:
+                    continue
+                reply = jsonrpc.answer(line, call)
+                if reply is not None:
+                    send(reply)
+                    if starting and "result" in reply:
+                        starting.clear()
+                        threading.Thread(target=stream, daemon=True).start()
+        except (OSError, ValueError):
+            pass
+        finally:
+            closed.set()
+
+
+class RangeServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    """The navigator's depth socket (`sockets["depth"]`): the hub's range frames."""
+    daemon_threads = True
+
+    def __init__(self, path: Path, hub: Hub):
+        path = Path(path)
+        if path.is_socket():
+            path.unlink()
+        self.hub = hub
+        super().__init__(str(path), _RangeClient)
+
+
+def serve_range(path: Path, hub: Hub) -> RangeServer:
+    """The depth socket on the hub `serve` returned, its loop on a daemon thread; `shutdown()` and `server_close()` end it."""
+    server = RangeServer(path, hub)
+    threading.Thread(target=server.serve_forever, name="lego-connector-range", daemon=True).start()
+    return server
 
 
 def serve(path: Path, address: tuple, settings: Settings, poll_hz: float = POLL_HZ) -> tuple:

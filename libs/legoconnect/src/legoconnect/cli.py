@@ -20,6 +20,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="lego-connect", description=__doc__.splitlines()[0])
     ap.add_argument("--gate", required=True, help="the LEGO gate's JSON-RPC socket, host:port (nxt-web's --gate-port)")
     ap.add_argument("--socket", required=True, type=Path, help="the Unix socket that is the navigator's robot socket")
+    ap.add_argument("--depth-socket", type=Path, help="a second Unix socket, the navigator's sockets.depth: range.stream, the gate's range as frames")
     ap.add_argument("--robot-file", type=Path, help="Mission Control's robot file: its adapter block's full_speed_mps, full_turn_rps, geometry")
     ap.add_argument("--profile", type=Path, help="the robot's profile: locomotion.cruise_mps and yaw_max_rad_s, where the robot file names none")
     ap.add_argument("--full-speed-mps", type=float)
@@ -42,11 +43,16 @@ def main(argv=None) -> int:
         print(f"lego-connect: {exc}", file=sys.stderr)
         return 2
     server, hub = connector.serve(args.socket, (host, int(port)), robot, args.poll_hz)
-    print(f"lego-connect: {args.socket} -> {args.gate}", flush=True)
+    ranged = connector.serve_range(args.depth_socket, hub) if args.depth_socket else None
+    print(f"lego-connect: {args.socket}{f' and {args.depth_socket}' if ranged else ''} -> {args.gate}", flush=True)
     done = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: done.set())
     done.wait()
+    if ranged:
+        ranged.shutdown()
+        ranged.server_close()
+        args.depth_socket.unlink(missing_ok=True)
     server.shutdown()
     server.server_close()
     hub.close()

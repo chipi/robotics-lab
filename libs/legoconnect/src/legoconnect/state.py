@@ -22,6 +22,30 @@ class NoTachos(RuntimeError):
     """The gate's state has no tacho counts: it cannot be dead-reckoned and nothing is made up for it."""
 
 
+NXT_NOTHING_CM = 255        # what the NXT's ultrasonic reads with nothing in range
+
+
+def _reading(gate: dict) -> tuple:
+    """(has a reading, metres or None for nothing in range) from the gate's state in either gate's words: the EV3 gate's `range_m` and
+    `has_range`, or the NXT gate's `sensors[port] = {kind: ultrasonic, value: cm}` (255 is nothing; a null value is no reading)."""
+    if "has_range" in gate:
+        m = gate.get("range_m")
+        return bool(gate["has_range"]), None if m is None else float(m)
+    for reading in (gate.get("sensors") or {}).values():
+        if isinstance(reading, dict) and reading.get("kind") == "ultrasonic" and reading.get("value") is not None:
+            cm = float(reading["value"])
+            return True, None if cm >= NXT_NOTHING_CM else cm / 100.0
+    return False, None
+
+
+def range_frame(gate: dict, t_ns: int, seq: int) -> dict | None:
+    """The range frame of the navigator's depth socket, from the same gate state as the robot state (so `t_ns` pairs them): `range_m`
+    the nearest echo in metres, None for nothing in range. None (no frame at all) when the gate gave no reading: a robot with no
+    sensor, or a sensor not read this sample, is silent, not blind-and-clear."""
+    has, m = _reading(gate)
+    return {"t_ns": t_ns, "range_m": m, "seq": seq} if has else None
+
+
 class StateBuilder:
     def __init__(self, settings: Settings):
         self.settings = settings

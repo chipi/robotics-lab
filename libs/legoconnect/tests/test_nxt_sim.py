@@ -101,6 +101,14 @@ server = hub = None
 clients = []
 try:
     server, hub = connector.serve(SOCK, ("127.0.0.1", GATE_PORT), robot)
+    ranged = connector.serve_range(tmp / "depth.sock", hub)
+    frames = []
+    rstream = jsonrpc.Stream(tmp / "depth.sock", "range.stream", None, "range.frame", frames.append, hello={"client": "navigator"})
+    check("the depth socket serves range.stream: frames arrive", wait(lambda: len(frames) >= 10, 10), len(frames))
+    f0 = frames[0]
+    check("a frame is {t_ns, range_m, seq}; the robot faces the north wall from 0.54 m (the sensor 0.10 ahead of the centre, the wall at 2.94)",
+          set(f0) == {"t_ns", "range_m", "seq"} and f0["t_ns"] > 0 and abs(f0["range_m"] - 0.54) < 0.03, f0)
+    check("seq and t_ns rise from frame to frame", all(b["seq"] > a["seq"] and b["t_ns"] > a["t_ns"] for a, b in zip(frames, frames[1:])), frames[:3])
 
     def rpc(name="navigator") -> jsonrpc.Client:
         c = jsonrpc.Client(SOCK, hello={"client": name}, check_hello=check_protocol, errors=lease_lost)
@@ -204,6 +212,10 @@ try:
     check("the robot stopped short of the wall, not on it (the sensor 15 cm off: the centre near 2.69)", 2.55 < y < WALL_Y - 0.10, y)
     check("the odometry reports the same advance", abs(stream.latest["odom"]["position"][0] - (y - 2.3)) < 0.05, (stream.latest["odom"], y))
     check("states went on arriving all along", len(states) > 100, len(states))
+    check("the depth frames' range shrank as the robot drove at the wall, to the gate's stop (under 0.15 m on the sensor)",
+          frames[-1]["range_m"] is not None and frames[-1]["range_m"] < 0.15 and min(f["range_m"] for f in frames if f["range_m"] is not None) < 0.15
+          and frames[-1]["range_m"] < f0["range_m"] - 0.3, (f0, frames[-1]))
+    check("a frame and the state it was taken with share t_ns", any(f["t_ns"] == s["t_ns"] for f in frames[-60:] for s in states[-200:]), (frames[-1], states[-1]))
 
     # the lease is the client's connection: closing it frees the robot, with a stop. A plain socket: a runfile Client keeps a file
     # object on its socket, which keeps the connection open after close()
@@ -257,6 +269,12 @@ finally:
             pass
     try:
         stream.close()
+    except NameError:
+        pass
+    try:
+        rstream.close()
+        ranged.shutdown()
+        ranged.server_close()
     except NameError:
         pass
     if server is not None:

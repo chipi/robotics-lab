@@ -54,8 +54,11 @@ real_ids = lambda cfg: [s["id"] for s in cfg.capabilities["sensors"]]
 check("the pointer file's robot is the profile's: kind, label, the fire action, control", sim.kind == "nxt-shooterbot" and sim.label == "NXT Shooterbot"
       and sim.factsheet["protocolFeatures"]["mobileRobotActions"][0]["actionType"] == "fire" and sim.control["deadman_s"] == 0.6, (sim.kind, sim.label))
 check("in the sim variant only the ultrasonic is declared: the colour sensor is not simulated", real_ids(sim) == ["ultrasonic"] and sim.variant == "sim", real_ids(sim))
-check("the range entry: its port, its source connection and its range, no cone (the cone is the sim's parameter until D1)",
-      sim.capabilities["sensors"][0] == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55}, sim.capabilities["sensors"])
+check("the range entry: its port, its source connection and its range, no cone (the cone is the sim's parameter until D1), then its mount "
+      "and its reflex (RFC-0038 step 9, range1d@1)",
+      {k: v for k, v in sim.capabilities["sensors"][0].items() if k not in ("measured", "why")} == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
+                                         "mount": {"x_m": 0.1, "y_m": 0.0, "z_m": 0.08}, "emergency_mm": 150, "reflex_ahead_m": 0.35,
+                                         "reflex_margin_m": 0.0}, sim.capabilities["sensors"])
 check("it has no navigator, as the old file said", not sim.capabilities.get("navigator"))
 
 install("real.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})

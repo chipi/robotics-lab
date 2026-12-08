@@ -1,0 +1,36 @@
+"""What the LEGO plugin tests share: the two robots' profiles (the repository's own files) and the check/summary pair."""
+
+import sys
+from pathlib import Path
+
+from runfile.profile import load_profile
+
+REPO = Path(__file__).resolve().parents[3]
+ROBOTS = {"nxt": REPO / "robots" / "nxt-shooterbot" / "profile.json", "ev3": REPO / "robots" / "ev3-base" / "profile.json"}
+failures = []
+
+
+def profile(robot: str, variant: str = "sim"):
+    return load_profile(ROBOTS[robot], variant)
+
+
+def check(name, cond, detail=""):
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{str(detail)[:240]}]" if detail else ""))
+    if not cond:
+        failures.append(name)
+
+
+def finish(label: str) -> None:
+    print(label, "FAIL " + ", ".join(failures) if failures else "PASS")
+    sys.exit(1 if failures else 0)
+
+
+class StubRobot:
+    """A robot RPC that records what it is sent."""
+
+    def __init__(self):
+        self.calls = []
+
+    def call(self, method, params=None):
+        self.calls.append((method, params))
+        return {}

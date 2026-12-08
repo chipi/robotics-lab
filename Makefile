@@ -46,6 +46,7 @@ NXT_IMAGE      ?= robotics-lab/nxt-web:dev
 NXT_DATA       ?= nxt-web-data
 
 DUCK_DIR       := robots/duck
+LEGO_DIR       := robots/lego
 OBSERVATORY_DIR     := apps/observatory
 OBSERVATORY_IMAGE   ?= observatory:ci
 CONTROL_IMAGE       ?= mission-control:ci
@@ -107,7 +108,7 @@ observatory-sync: ## Create/refresh the Observatory's venv from its lock (uv, wi
 .PHONY: lint
 lint: ## Byte-compile every Python file of every project
 	@$(PYTHON) -m compileall -q $(NXT_DIR)/src $(NXT_DIR)/scripts $(NXT_DIR)/tests $(EV3_DIR) \
-	  $(DUCK_DIR)/src $(DUCK_DIR)/tests $(DUCK_DIR)/sim $(OBSERVATORY_DIR)/src $(OBSERVATORY_DIR)/tests \
+	  $(DUCK_DIR)/src $(DUCK_DIR)/tests $(DUCK_DIR)/sim $(LEGO_DIR)/src $(LEGO_DIR)/tests $(OBSERVATORY_DIR)/src $(OBSERVATORY_DIR)/tests \
 	  $(CONTROL_DIR)/src $(CONTROL_DIR)/tests libs/runfile/src libs/gate/src libs/missions/src libs/missions/tests libs/navcore/src libs/navcore/tests libs/legoconnect/src libs/legoconnect/tests libs/worldmodel/src libs/runner/src libs/runner/tests libs/simhost/src libs/simhost/tests scripts >/dev/null \
 	  || { echo "lint FAIL: Python does not compile"; exit 1; }
 	@uv run --no-project --quiet --with pyyaml python scripts/check_workflows.py \
@@ -227,6 +228,19 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }
 	@echo "test-unit PASS"
 
+LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_dead_reckoning.py tests/test_plugin_sets.py
+
+.PHONY: lego-sync test-lego
+lego-sync: ## Create/refresh the LEGO plugins' venv from its lock (robots/lego: navcore and runfile, path sources)
+	@cd $(LEGO_DIR) && uv sync --frozen --quiet && echo "lego-sync PASS"
+
+test-lego: lego-sync libs-sync nxt-sync ## The LEGO robots' plugins (RFC-0038 step 9): each on numbers, the NXT and EV3 sets against navcore's Protocols, and the NXT's set in front of lego-connect and nxt-web --sim on free loopback ports (no duck, no brick)
+	$(call run_tests,$(LEGO_DIR),$(LEGO_TESTS),)
+	@log=$$(mktemp); \
+	  if (cd $(LEGO_DIR) && NXT_WEB=$(abspath $(NXT_DIR))/.venv/bin/nxt-web LEGO_CONNECT=$(abspath libs/legoconnect)/.venv/bin/lego-connect uv run --frozen python tests/test_nxt_sim.py) >$$log 2>&1; then echo "PASS $(LEGO_DIR)/tests/test_nxt_sim.py"; \
+	  else echo "FAIL $(LEGO_DIR)/tests/test_nxt_sim.py"; cat $$log; rm -f $$log; echo "test-lego FAIL"; exit 1; fi; rm -f $$log
+	@echo "test-lego PASS"
+
 .PHONY: test-lego-connector
 test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 3.4) in front of nxt-web --sim on a free loopback port: states, a move, the 15 cm stop, the deadman, the lease, a new epoch (no simulator of the duck, no brick; uses nxt-web's venv for the gate)
 	@log=$$(mktemp); \
@@ -337,7 +351,7 @@ test-control-image: ## Mission Control's image: build it, run it with the fake r
 # ---- Composite tiers ---------------------------------------------------------
 
 .PHONY: ci-fast
-ci-fast: lint test-sim-lock test-deploy test-libs test-lego-connector test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
+ci-fast: lint test-sim-lock test-deploy test-libs test-lego-connector test-lego test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
 	@echo "ci-fast PASS"
 
 .PHONY: ci

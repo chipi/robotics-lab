@@ -6,7 +6,7 @@ import math
 import sys
 
 from legoconnect.settings import Settings
-from legoconnect.state import NoTachos, StateBuilder
+from legoconnect.state import NoTachos, StateBuilder, range_frame
 
 failures = []
 
@@ -133,6 +133,16 @@ for bad in ({"connected": True}, {"tacho": None}):
         check(f"a gate state with no tacho counts is refused, no odometry made up ({bad})", False)
     except NoTachos:
         check(f"a gate state with no tacho counts is refused, no odometry made up ({bad})", True)
+
+fr = range_frame({"has_range": True, "range_m": 0.42}, 7, 3)
+check("a range frame is {t_ns, range_m, seq} from the gate's range_m", fr == {"t_ns": 7, "range_m": 0.42, "seq": 3}, fr)
+check("nothing in range is range_m None, not a missing frame", range_frame({"has_range": True, "range_m": None}, 7, 4)["range_m"] is None)
+check("a gate with no ranger gives no frame at all", range_frame({"has_range": False, "range_m": None}, 7, 5) is None
+      and range_frame({}, 7, 5) is None)
+nxt = lambda v: {"sensors": {"3": {"kind": "color", "value": None}, "4": {"kind": "ultrasonic", "value": v}}}      # noqa: E731
+check("the NXT gate's ultrasonic (cm under sensors) is metres in the frame", range_frame(nxt(54), 7, 6)["range_m"] == 0.54)
+check("the NXT's 255 is nothing in range: range_m None", range_frame(nxt(255), 7, 7) == {"t_ns": 7, "range_m": None, "seq": 7})
+check("an NXT sensor not read this sample (value null) gives no frame", range_frame(nxt(None), 7, 8) is None)
 
 print("STATE", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

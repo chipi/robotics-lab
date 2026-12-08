@@ -21,11 +21,39 @@
   "locomotion": {
     "cruise_mps": 0.3,
     "yaw_max_rad_s": 1.5,
-    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.5 rad/s turning; D1 measures them at the brick",
-    "why": "what Mission Control turns a speed into a track command by (the nxt-web adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way. A stand-in block: the NXT has no navigator to plan with it"
+    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.5 rad/s turning; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts)",
+    "why": "what Mission Control turns a speed into a track command by (the nxt-web adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way. A stand-in block: the NXT has no navigator to plan with it",
+    "slowest_mps": 0.1,
+    "yaw_gain": 2.87,
+    "pivot_first_deg": 30.0,
+    "pivot_done_deg": 15.0,
+    "pivot": {
+      "vx_mps": 0.0,
+      "drop_clear_m": 0.10,
+      "edge_clear_m": 0.10,
+      "obstacle_margin_m": 0.05,
+      "tight_m": 0.10,
+      "tight_spot_m": 0.10,
+      "tight_gap_s": 0.5,
+      "measured": "assumed, not measured; each value is derived from a stated one. vx_mps 0: a tracked differential drive turns about its own centre (factsheet.typeSpecification.mobileRobotKinematics DIFFERENTIAL). drop_clear_m, edge_clear_m and tight_m: footprint.radius_m 0.10, the circle a turn on the spot sweeps. obstacle_margin_m 0.05, tight_spot_m 0.10 and tight_gap_s 0.5: the duck's values (robots/duck/profile.json locomotion.pivot), the rule being navcore's and nothing LEGO-specific known",
+      "why": "the numbers the diffdrive@1 plugin (robots/lego) declares for the navigator's pivot rules (RFC-0038 step 9); no drop is ever remembered on this robot (its ultrasonic reports none), so the two clear distances only keep the turn off a remembered point"
+    },
+    "arc": {
+      "clear_mm": 250,
+      "measured": "assumed, not measured: the range on the sensor at which the reflex stops the robot, sensors.ultrasonic.reflex_ahead_m 0.35 less its mount.x_m 0.10",
+      "why": "a slow turn while walking is taken only when the ultrasonic reads at least this far ahead (diffdrive@1 arc_clear)"
+    }
   },
   "sensors": {
-    "ultrasonic": {"kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55},
+    "ultrasonic": {
+      "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
+      "mount": {"x_m": 0.10, "y_m": 0.0, "z_m": 0.08},
+      "emergency_mm": 150,
+      "reflex_ahead_m": 0.35,
+      "reflex_margin_m": 0.0,
+      "measured": "assumed, not measured. mount: nxt_lab.world.WorldParams us_forward_m 0.10, us_height_m 0.08 (apps/nxt-web/src/nxt_lab/world.py, marked UNVERIFIED there: the brick's sensor is not measured). emergency_mm 150: the brick's own forward stop under 15 cm on the sensor (apps/nxt-web/src/nxt_lab/deadman.py MIN_CM). reflex_ahead_m 0.35: a distance ahead of the body's centre = the brick's stop at 0.15 m on the sensor + the sensor's mount 0.10 m + 0.10 m to stop in (LEGO-V1.md, the EV3 base: a stop from full power takes 9.5 cm; the NXT's is not measured). reflex_margin_m 0: one beam straight ahead, the corridor is the body's own half width",
+      "why": "the navigator's reflex for the ultrasonic (range1d@1, RFC-0038 step 9): it stops before the brick's own 15 cm stop does, so the stop is the navigator's and recorded"
+    },
     "colour": {"kind": "colour", "port": "3", "source": "nxt-web"}
   },
   "capabilities": {

@@ -1,0 +1,18 @@
+[project]
+name = "lego-lab"
+version = "0.1.0"
+description = "The LEGO robots' navigator plugins (RFC-0038 step 9), shared by the NXT and the EV3: diffdrive@1, range1d@1, dead_reckoning@1, looking@none. They answer navcore's interfaces; no duck, no runner, no host library"
+requires-python = ">=3.10"
+dependencies = ["navcore", "runfile"]
+
+# Libraries are path sources (libs/), as the duck's are.
+[tool.uv.sources]
+navcore = { path = "../../libs/navcore", editable = true }
+runfile = { path = "../../libs/runfile", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lego_lab"]
