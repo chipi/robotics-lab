@@ -8,6 +8,7 @@ import io
 import json
 import os
 import tempfile
+import threading
 import time
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -234,6 +235,11 @@ for i in range(1000):
     bare.emit("stop", robot="duck-a", client="page", confirmed=True)
 base = time.monotonic() - t0
 check("a dead endpoint: the hook costs under 2 ms an emit over a bus with no hook", (took - base) / 1000 < 0.002, (took, base))
+# close returned at its bound with the shutdown still retrying the dead endpoint; its last "Failed to export" line would land in the
+# next check's stderr (CI, 0d2799c), so this check waits for its own leftovers
+for t in threading.enumerate():
+    if t.name == "telemetry-close":
+        t.join(15)
 
 # 5. telemetry is off with no file or no block
 with tempfile.TemporaryDirectory() as tmp:
