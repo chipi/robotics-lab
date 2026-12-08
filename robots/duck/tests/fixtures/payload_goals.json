@@ -1,0 +1,698 @@
+{
+ "break": {
+  "commands": "efe5a777d813f7ab",
+  "digest": "4400061706a29960",
+  "end": [
+   1.45,
+   2.517,
+   0.043
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": {
+   "ok": true
+  },
+  "n_commands": 20,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": {
+      "detail": "scripted",
+      "name": "contact"
+     },
+     "pose": [
+      1.4496,
+      2.5172,
+      0.0426
+     ],
+     "reason": "scripted",
+     "result": {
+      "status": "stopped_by_guardrail",
+      "why": "guardrail contact: scripted"
+     },
+     "state": "stopped_by_guardrail"
+    }
+   ]
+  ],
+  "rows": 27,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "busy": {
+  "commands": "b82d2c46c4fdaca0",
+  "digest": "1da92ad458e43d2a",
+  "end": [
+   2.919,
+   2.525,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": {
+   "error": {
+    "code": "busy",
+    "message": "a goal is running"
+   }
+  },
+  "n_commands": 69,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      2.9195,
+      2.5248,
+      0.0002
+     ],
+     "reason": null,
+     "result": {
+      "pose": [
+       2.889,
+       2.525,
+       0.0
+      ],
+      "reflex_stops": 0,
+      "status": "reached",
+      "time_s": 6.4
+     },
+     "state": "reached"
+    }
+   ]
+  ],
+  "rows": 76,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "cancel": {
+  "commands": "efe5a777d813f7ab",
+  "digest": "09f6344aabcd182b",
+  "end": [
+   1.45,
+   2.517,
+   0.043
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": {
+   "ok": true
+  },
+  "n_commands": 20,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      1.4496,
+      2.5172,
+      0.0426
+     ],
+     "reason": "scripted",
+     "result": {
+      "status": "cancelled",
+      "why": "scripted"
+     },
+     "state": "cancelled"
+    }
+   ]
+  ],
+  "rows": 25,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "errors": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 0,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "error": {
+      "code": "unknown_kind",
+      "message": "kind 'dance': this payload takes ['point', 'explore']"
+     }
+    }
+   ],
+   [
+    "goal.start",
+    {
+     "error": {
+      "code": "no_camera",
+      "message": "objects need a camera: this payload was started without --camera"
+     }
+    }
+   ],
+   [
+    "goal.start",
+    {
+     "error": {
+      "code": "no_camera",
+      "message": "objects need a camera: this payload was started without --camera"
+     }
+    }
+   ],
+   [
+    "nope",
+    "UnknownMethod: no method 'nope'"
+   ]
+  ],
+  "rows": 0,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "explore": {
+  "commands": "82d83e4cab28db54",
+  "digest": "f30f9f5875ff7d46",
+  "end": [
+   1.202,
+   1.55,
+   -0.069
+  ],
+  "files": [
+   "map_grid.json"
+  ],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 639,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      1.2024,
+      1.5499,
+      -0.0685
+     ],
+     "reason": null,
+     "result": {
+      "end": "time",
+      "end_s": null,
+      "legs": 9,
+      "minutes": 1.0,
+      "why": null
+     },
+     "state": "done"
+    }
+   ]
+  ],
+  "rows": 698,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "explore_nothing": {
+  "commands": "43575ba0c1d94b09",
+  "digest": "ddd8d24474b218f7",
+  "end": [
+   1.0,
+   2.5,
+   -0.363
+  ],
+  "files": [
+   "map_grid.json"
+  ],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 166,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      1.0,
+      2.5,
+      -0.3632
+     ],
+     "reason": null,
+     "result": {
+      "end": "no_frontier_left",
+      "end_s": 15.7,
+      "legs": 0,
+      "minutes": 0.3,
+      "why": null
+     },
+     "state": "done"
+    }
+   ]
+  ],
+  "rows": 168,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "faults": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   false,
+   true,
+   [
+    2.0,
+    0.1,
+    0.2
+   ],
+   null
+  ],
+  "hook": null,
+  "n_commands": 0,
+  "replies": [
+   [
+    "localise",
+    {
+     "pose": [
+      1.0,
+      2.5,
+      0.0
+     ]
+    }
+   ]
+  ],
+  "rows": 0,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "hello_and_localise": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 0,
+  "replies": [
+   [
+    "hello",
+    {
+     "camera": false,
+     "contract": "1.9",
+     "kinds": [
+      "point",
+      "explore"
+     ],
+     "name": "duck-lab",
+     "scale": 1.0,
+     "version": "0.2.0"
+    }
+   ],
+   [
+    "localise",
+    {
+     "pose": [
+      1.0,
+      2.5,
+      0.0
+     ]
+    }
+   ],
+   [
+    "goal.status",
+    {
+     "broken": null,
+     "pose": [
+      1.0,
+      2.5,
+      0.0
+     ],
+     "reason": null,
+     "result": null,
+     "state": "idle"
+    }
+   ]
+  ],
+  "rows": 0,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "point": {
+  "commands": "b82d2c46c4fdaca0",
+  "digest": "1da92ad458e43d2a",
+  "end": [
+   2.919,
+   2.525,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 69,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      2.9195,
+      2.5248,
+      0.0002
+     ],
+     "reason": null,
+     "result": {
+      "pose": [
+       2.889,
+       2.525,
+       0.0
+      ],
+      "reflex_stops": 0,
+      "status": "reached",
+      "time_s": 6.4
+     },
+     "state": "reached"
+    }
+   ]
+  ],
+  "rows": 76,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "point_not_enforced": {
+  "commands": "3b261a114532f20e",
+  "digest": "90c336decc24539e",
+  "end": [
+   1.929,
+   2.527,
+   -0.001
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 36,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      1.9295,
+      2.5269,
+      -0.0008
+     ],
+     "reason": null,
+     "result": {
+      "pose": [
+       1.899,
+       2.527,
+       0.001
+      ],
+      "reflex_stops": 0,
+      "status": "reached",
+      "time_s": 3.1
+     },
+     "state": "reached"
+    }
+   ]
+  ],
+  "rows": 44,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "point_refused": {
+  "commands": "f0566b8935254d0c",
+  "digest": "6c47cefca0350804",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 5,
+  "replies": [
+   [
+    "goal.start",
+    {
+     "run": "duck/apartment/n1"
+    }
+   ],
+   [
+    "wait",
+    {
+     "broken": null,
+     "pose": [
+      1.0,
+      2.5,
+      0.0
+     ],
+     "reason": "no path on the map",
+     "result": {
+      "start_lethal": false,
+      "status": "refused",
+      "time_s": 0.0,
+      "why": "no path on the map"
+     },
+     "state": "refused"
+    }
+   ]
+  ],
+  "rows": 9,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ]
+  ],
+  "stopped": false,
+  "told": []
+ },
+ "stop": {
+  "commands": "0e260c2f4bf65469",
+  "digest": "7c81cc9438911e00",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "files": [],
+  "flags": [
+   true,
+   false,
+   null,
+   0.3
+  ],
+  "hook": null,
+  "n_commands": 1,
+  "replies": [
+   [
+    "stop",
+    {
+     "ok": true
+    }
+   ],
+   [
+    "stop",
+    {
+     "ok": true
+    }
+   ]
+  ],
+  "rows": 1,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "n1",
+    "challenge"
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "stopped": true,
+  "told": []
+ }
+}

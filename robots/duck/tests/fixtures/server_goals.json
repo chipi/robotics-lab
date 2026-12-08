@@ -1,0 +1,827 @@
+{
+ "explore": {
+  "commands": "bdb54dc00923a2ed",
+  "digest": "a95d3387d0781b4d",
+  "end": [
+   1.202,
+   1.55,
+   -0.069
+  ],
+  "keepout": 0,
+  "n_commands": 640,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc7"
+  },
+  "rows": 699,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 7,
+     "kind": "explore",
+     "name": "explore",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [],
+   "decisions_n": 0,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "legs": 9,
+    "pose": {
+     "frame": "site",
+     "x": 1.202,
+     "y": 1.55,
+     "yaw": -0.069
+    }
+   },
+   "reason": null,
+   "result": {
+    "cells_explored": 2800,
+    "ended_by": "budget",
+    "objects_found": 0
+   },
+   "run": "duck/apartment/mc7",
+   "state": "done"
+  }
+ },
+ "explore_area": {
+  "commands": "24cac6dba9e1297e",
+  "digest": "c0f548574aa83684",
+  "end": [
+   0.724,
+   2.27,
+   -2.935
+  ],
+  "keepout": 0,
+  "n_commands": 391,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc8"
+  },
+  "rows": 402,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 8,
+     "kind": "explore",
+     "name": "explore",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [
+    {
+     "n": 1,
+     "rule": "no_frontier_left",
+     "t": 36.9,
+     "text": "no reachable frontier after a survey",
+     "values": {
+      "legs": 1
+     }
+    }
+   ],
+   "decisions_n": 1,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "legs": 1,
+    "pose": {
+     "frame": "site",
+     "x": 0.724,
+     "y": 2.27,
+     "yaw": -2.935
+    }
+   },
+   "reason": null,
+   "result": {
+    "cells_explored": 2800,
+    "ended_by": "no_frontier_left",
+    "objects_found": 0
+   },
+   "run": "duck/apartment/mc8",
+   "state": "done"
+  }
+ },
+ "explore_nothing": {
+  "commands": "eef8e0ebd71b2a79",
+  "digest": "270133273423d14c",
+  "end": [
+   1.0,
+   2.5,
+   -0.363
+  ],
+  "keepout": 0,
+  "n_commands": 167,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc9"
+  },
+  "rows": 169,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 9,
+     "kind": "explore",
+     "name": "explore",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [
+    {
+     "n": 1,
+     "rule": "no_frontier_left",
+     "t": 15.7,
+     "text": "no reachable frontier after a survey",
+     "values": {
+      "legs": 0
+     }
+    }
+   ],
+   "decisions_n": 1,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "legs": 0,
+    "pose": {
+     "frame": "site",
+     "x": 1.0,
+     "y": 2.5,
+     "yaw": -0.363
+    }
+   },
+   "reason": null,
+   "result": {
+    "cells_explored": 10000,
+    "ended_by": "no_frontier_left",
+    "objects_found": 0
+   },
+   "run": "duck/apartment/mc9",
+   "state": "done"
+  }
+ },
+ "go_to_area": {
+  "commands": "98337455cacd9227",
+  "digest": "334feb7411dfca02",
+  "end": [
+   2.919,
+   2.525,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 70,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc5"
+  },
+  "rows": 77,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 5,
+     "kind": "go_to_area",
+     "name": "go_to_area",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [],
+   "decisions_n": 0,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "distance_left_m": 0.084,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 2.919,
+     "y": 2.525,
+     "yaw": 0.0
+    }
+   },
+   "reason": null,
+   "result": null,
+   "run": "duck/apartment/mc5",
+   "state": "reached"
+  }
+ },
+ "go_to_area_unknown": {
+  "commands": "0e260c2f4bf65469",
+  "digest": "7c81cc9438911e00",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 1,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc6"
+  },
+  "rows": 1,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 6,
+     "kind": "go_to_area",
+     "name": "go_to_area",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [],
+   "decisions_n": 0,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 1.0,
+     "y": 2.5,
+     "yaw": 0.0
+    }
+   },
+   "reason": "no area 'nowhere' in the seed",
+   "result": null,
+   "run": "duck/apartment/mc6",
+   "state": "refused"
+  }
+ },
+ "needs_camera": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 0,
+  "navigator_args": null,
+  "reply": {
+   "error": {
+    "code": "no_camera",
+    "message": "a inventory goal looks for objects: this navigator has no camera"
+   }
+  },
+  "rows": 0,
+  "runlog": [],
+  "speed_cap": null,
+  "status": {
+   "broken": null,
+   "reason": null,
+   "result": null,
+   "state": "idle"
+  }
+ },
+ "point": {
+  "commands": "98337455cacd9227",
+  "digest": "334feb7411dfca02",
+  "end": [
+   2.919,
+   2.525,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 70,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc1"
+  },
+  "rows": 77,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 1,
+     "kind": "point",
+     "name": "p",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [],
+   "decisions_n": 0,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "distance_left_m": 0.084,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 2.919,
+     "y": 2.525,
+     "yaw": 0.0
+    }
+   },
+   "reason": null,
+   "result": null,
+   "run": "duck/apartment/mc1",
+   "state": "reached"
+  }
+ },
+ "point_guardrails": {
+  "commands": "412d742ccc3f0859",
+  "digest": "3104669a6a31e91d",
+  "end": [
+   2.909,
+   2.585,
+   -0.478
+  ],
+  "keepout": 86,
+  "n_commands": 220,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc4"
+  },
+  "rows": 233,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 4,
+     "kind": "point",
+     "name": "point",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": 0.1,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [
+    {
+     "n": 1,
+     "rule": "pace",
+     "t": null,
+     "text": "caution: a narrow passage ahead",
+     "values": {
+      "along_m": 0.17,
+      "distance_m": 0.245,
+      "limit_m": 0.25,
+      "pace": "caution",
+      "trigger": "narrow",
+      "vx": 0.2
+     }
+    },
+    {
+     "n": 2,
+     "rule": "pace",
+     "t": null,
+     "text": "cruise: the way ahead is known and clear",
+     "values": {
+      "look_m": 0.7,
+      "pace": "cruise",
+      "vx": 0.3
+     }
+    }
+   ],
+   "decisions_n": 2,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "distance_left_m": 0.125,
+    "guardrails_ok": [
+     "max_speed",
+     "no_go_area"
+    ],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 2.909,
+     "y": 2.585,
+     "yaw": -0.478
+    }
+   },
+   "reason": null,
+   "result": null,
+   "run": "duck/apartment/mc4",
+   "state": "reached"
+  }
+ },
+ "point_refused": {
+  "commands": "1c43955dc1d3d7c3",
+  "digest": "5c0e572d87bca893",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 6,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc2"
+  },
+  "rows": 10,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 2,
+     "kind": "point",
+     "name": "point",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [
+    {
+     "anomaly": "refused_unexplained",
+     "detector": "planner_refusal",
+     "duration_s": 0.0,
+     "evidence": {},
+     "margin": null,
+     "module": "planner",
+     "n": 1,
+     "related": [],
+     "severity": "minor",
+     "source": "robot",
+     "summary": "<str 92 5685c669>",
+     "t": 0.0,
+     "values": {
+      "clear_m": 0.3,
+      "goal": [
+       3.0,
+       2.5
+      ],
+      "goal_cost": 1.0,
+      "start_cost": 1.0,
+      "why": "no path on the map"
+     },
+     "version": 1,
+     "where": {
+      "belief": [
+       1.0,
+       2.5
+      ],
+      "frame": "map"
+     }
+    }
+   ],
+   "anomalies_n": 1,
+   "broken": null,
+   "decisions": [
+    {
+     "n": 1,
+     "rule": "refused",
+     "t": null,
+     "text": "no path on the map",
+     "values": {
+      "goal_cost": 1.0,
+      "lethal_cost": 1000000000.0,
+      "start_cost": 1.0
+     }
+    }
+   ],
+   "decisions_n": 1,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "distance_left_m": 2.0,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 1.0,
+     "y": 2.5,
+     "yaw": 0.0
+    }
+   },
+   "reason": "no path on the map",
+   "result": null,
+   "run": "duck/apartment/mc2",
+   "state": "refused"
+  }
+ },
+ "point_timeout": {
+  "commands": "e93f5951d10fe42f",
+  "digest": "53cd9e0c1624d5f7",
+  "end": [
+   1.929,
+   2.527,
+   0.001
+  ],
+  "keepout": 0,
+  "n_commands": 37,
+  "navigator_args": [
+   "calibration",
+   "client",
+   "depth_impairment",
+   "local_controller",
+   "log",
+   "profile_path",
+   "runlog",
+   "sockets"
+  ],
+  "reply": {
+   "profile": {
+    "checksum": "sha256:4c3649a44eeca423621f72257d747b4b5e8f9b44ca227a56e2ea3620cab05353",
+    "source": "repository",
+    "version": null
+   },
+   "run": "duck/apartment/mc3"
+  },
+  "rows": 41,
+  "runlog": [
+   [
+    "RunLog",
+    "apartment",
+    "goal-run",
+    {
+     "id": 3,
+     "kind": "point",
+     "name": "point",
+     "robot": "duck"
+    }
+   ],
+   [
+    "finish"
+   ]
+  ],
+  "speed_cap": null,
+  "status": {
+   "anomalies": [],
+   "anomalies_n": 0,
+   "broken": null,
+   "decisions": [],
+   "decisions_n": 0,
+   "objects": [],
+   "progress": {
+    "area": null,
+    "distance_left_m": 2.571,
+    "guardrails_ok": [],
+    "guardrails_robot_side": [],
+    "pose": {
+     "frame": "site",
+     "x": 1.929,
+     "y": 2.527,
+     "yaw": 0.001
+    }
+   },
+   "reason": "the time limit of 3.0 s was spent before it was reached",
+   "result": null,
+   "run": "duck/apartment/mc3",
+   "state": "timeout"
+  }
+ },
+ "start_pose_inside_no_go": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 0,
+  "navigator_args": null,
+  "reply": {
+   "error": {
+    "code": "bad_start_pose",
+    "message": "the start pose (1.80, 2.50) is inside the no-go area pillar"
+   }
+  },
+  "rows": 0,
+  "runlog": [],
+  "speed_cap": null,
+  "status": {
+   "broken": null,
+   "reason": null,
+   "result": null,
+   "state": "idle"
+  }
+ },
+ "unknown_kind": {
+  "commands": "4f53cda18c2baa0c",
+  "digest": "4f53cda18c2baa0c",
+  "end": [
+   1.0,
+   2.5,
+   0.0
+  ],
+  "keepout": 0,
+  "n_commands": 0,
+  "navigator_args": null,
+  "reply": {
+   "error": {
+    "code": "unknown_kind",
+    "message": "no goal kind 'dance'"
+   }
+  },
+  "rows": 0,
+  "runlog": [],
+  "speed_cap": null,
+  "status": {
+   "broken": null,
+   "reason": null,
+   "result": null,
+   "state": "idle"
+  }
+ }
+}

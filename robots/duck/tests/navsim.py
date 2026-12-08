@@ -47,7 +47,7 @@ class Sim:
     `wobble` adds a circle of that radius, `period` seconds a turn) and tells the localisation the odometry; `latest` is the state stream's newest state;
     `map.status` and `map.grid` are mapd's, from the same pose."""
 
-    def __init__(self, clock, pose, speed=1.0, wobble=0.0, walls=(), period=4.7):
+    def __init__(self, clock, pose, speed=1.0, wobble=0.0, walls=(), period=4.7, known=None):
         self.clock, (self.x, self.y, self.yaw) = clock, pose
         self.speed, self.wobble, self.period, self.last, self.v = speed, wobble, period, clock.t, (0.0, 0.0, 0.0)
         self.commands, self.calls, self.nav, self.t_ns, self._thread = [], [], None, BASE_NS, None
@@ -56,6 +56,12 @@ class Sim:
             for cy in range(int(y0 / RES), int(y1 / RES)):
                 for cx in range(int(x0 / RES), int(x1 / RES)):
                     cells[cy * W + cx] = "#"
+        if known is not None:        # only this box (x0, x1, y0, y1) is mapped; the rest is unknown, which is where frontiers are
+            x0, x1, y0, y1 = known
+            for cy in range(H):
+                for cx in range(W):
+                    if not (x0 <= cx * RES < x1 and y0 <= cy * RES < y1):
+                        cells[cy * W + cx] = "?"
         self.cells = "".join(cells)
 
     def _advance(self):
@@ -120,7 +126,7 @@ class Scenario(Navigator):
 
 def navigator(clock, sim, pose, blocked=(), drops=(), script=None, hook=None, fixes=(), recover=False, cap=None, nearest_mm=600, tweak=None, suspected=()):
     nav = Scenario.__new__(Scenario)
-    nav.robot, nav.mapd, nav.state, sim.nav = sim, sim, sim, nav
+    nav.robot, nav.mapd, nav.state, sim.nav, nav.client = sim, sim, sim, nav, None
     nav.configure(REAL)
     nav.localisation.bind(sim)
     nav._t0, nav._log = clock.monotonic(), io.StringIO()
@@ -173,13 +179,19 @@ def runs(items):
     return [[x, n] for x, n in out]
 
 
-def run(goal, pose, timeout, speed=1.0, wobble=0.0, walls=(), clearance=None, **kw):
+def build(pose, speed=1.0, wobble=0.0, walls=(), known=None, clock_in=(), **kw):
+    """(clock, sim, nav): a navigator on a stand-in robot, the navigator's own module and mapd's clock the fake one (and `clock_in`'s modules')."""
     clock = Clock()
     HOME.time = clock
     mapd_plugin.time = clock
-    sim = Sim(clock, pose, speed, wobble, walls)
-    nav = navigator(clock, sim, pose, **kw)
-    out = nav.go_to(goal, timeout, clearance_m=clearance)
+    for m in clock_in:
+        m.time = clock
+    sim = Sim(clock, pose, speed, wobble, walls, known=known)
+    return clock, sim, navigator(clock, sim, pose, **kw)
+
+
+def summary(clock, sim, nav, out) -> dict:
+    """What a run did, as the scenario fixtures pin it."""
     rows = [json.loads(line) for line in nav._log.getvalue().splitlines()]
     kinds = [(r["event"] + (":" + r["decision"]["rule"] if isinstance(r.get("decision"), dict) else "")) if "event" in r else "pose" for r in rows]
     return {"result": norm(out), "events": runs(kinds), "commands": runs(sim.commands), "rpc": runs(sim.calls),
@@ -187,4 +199,10 @@ def run(goal, pose, timeout, speed=1.0, wobble=0.0, walls=(), clearance=None, **
             "rows": len(rows), "end": [round(sim.x, 3), round(sim.y, 3), round(sim.yaw, 3)], "told": norm(nav.told),
             "clock_s": round(clock.t - 100.0, 3),
             "state": norm({"blocked": nav.blocked[-3:], "n_blocked": len(nav.blocked), "drops": len(nav.drops), "edges": len(nav.edges),
-                           "floor": len(nav.floor_seen), "abort": nav.abort, "stop_end": nav.stop_end})}, nav
+                           "floor": len(nav.floor_seen), "abort": nav.abort, "stop_end": nav.stop_end})}
+
+
+def run(goal, pose, timeout, speed=1.0, wobble=0.0, walls=(), clearance=None, **kw):
+    clock, sim, nav = build(pose, speed, wobble, walls, **kw)
+    out = nav.go_to(goal, timeout, clearance_m=clearance)
+    return summary(clock, sim, nav, out), nav
