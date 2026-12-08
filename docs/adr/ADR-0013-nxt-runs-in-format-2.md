@@ -1,7 +1,8 @@
 # ADR-0013 — NXT runs in format 2
 
-**Status:** Proposed (2026-11-16) — for the operator's review. **Built (checked 2026-12-08), not yet
-accepted:** the import (0026996), nxt-web writing format 2 live (96e1153) and the signal plots
+**Status:** Accepted by the operator on 2026-12-08 ("Accept all docs that are built");
+proposed 2026-11-16. **Built (checked
+2026-12-08):** the import (0026996), nxt-web writing format 2 live (96e1153) and the signal plots
 (fa9ce80) are in the code: `libs/runfile/src/runfile/adapters/nxt.py` (key `nxt/unmapped/<run>`),
 `begin_signals` in `libs/runfile/src/runfile/mcapio.py`, `apps/nxt-web/src/nxt_lab/recorder.py`
 (writes through `runfile.mcapio.Recorder`), the `odom_sprocket_diameter_m` and `odom_track_width_m`

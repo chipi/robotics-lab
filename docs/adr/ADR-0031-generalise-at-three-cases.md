@@ -54,6 +54,12 @@ drawn from them would be a 2D pose with a new name.
 5. **The drone counts as soon as one flight is recorded.** A case is a recording, so a robot the
    operator already has can open a gate before a planned one arrives.
 
+**Applied 2026-12-08, the navigator (RFC-0038 D7, amended):** the three cases are the duck, the
+NXT and the EV3, not the Burger, which has no recorded run. Counted that day in the lab's data
+folder: 1,551 duck runs, 2 NXT runs, no EV3 run (its one run is in a scratch folder), so
+condition 2 waits on an EV3 run recorded into the data folder. The split was decided before
+that by the operator and goes on; this decision is unchanged.
+
 ## Consequences
 
 ### Positive

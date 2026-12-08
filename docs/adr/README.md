@@ -105,10 +105,9 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
   - [ADR-0011 — Loading a run into the UI: by window, then by record](ADR-0011-loading-into-the-ui.md)
   - [ADR-0012 — Docker: the data read only, the index in the host's state folder](ADR-0012-docker-read-only-data.md)
 - [ADR-0013 — NXT runs in format 2: signals, odometry, a scene with no
-  layout](ADR-0013-nxt-runs-in-format-2.md) (Proposed, 2026-11-16; built, checked 2026-12-08, not
-  yet accepted)
+  layout](ADR-0013-nxt-runs-in-format-2.md) (Accepted, 2026-12-08; built, checked 2026-12-08)
 - [ADR-0014 — The duck writes its runs itself, with what a replay needs](ADR-0014-replay-logging.md)
-  (Proposed, 2026-11-16; built, checked 2026-12-08, not yet accepted)
+  (Accepted, 2026-12-08; built, checked 2026-12-08)
 - [ADR-0015 — The scenario runner: small generated scenes, scored by truth, as pass rates](ADR-0015-scenario-runner.md)
   (Accepted, 2026-11-16; amended 2026-12-08)
 - [ADR-0016 — A run records the robot's joints and the truth's whole pose](ADR-0016-joints-and-whole-truth-pose.md)

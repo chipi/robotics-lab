@@ -4,8 +4,9 @@
 > this text keeps the names of its time. The run file's wire names (`/miniview/*` topics,
 > `miniview.*` schemas) are unchanged until format 3 (RFC-0018 decision 6).
 
-**Status:** Proposed (2026-11-16) — for the operator's review. **Built (checked 2026-12-08), not yet
-accepted:** the format-2 depth frame and the event's `decision` (0a33aab) and the navigator writing
+**Status:** Accepted by the operator on 2026-12-08 ("Accept all docs that are built");
+proposed 2026-11-16. **Built (checked
+2026-12-08):** the format-2 depth frame and the event's `decision` (0a33aab) and the navigator writing
 its run live with `duck-replay` (72c9fd5) are in the code: `RunLog` in
 `robots/duck/src/duck_lab/nav/runlog.py` (a `depth_frame` record per sensor frame), `depth_frame` and
 `decision` in `libs/runfile/src/runfile/schemas.py`, `duck-replay` in `robots/duck/pyproject.toml`

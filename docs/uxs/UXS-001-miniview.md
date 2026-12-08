@@ -3,7 +3,8 @@
 > Now the Observatory (RFC-0018, built 2026-11-19): the product, package and command were renamed;
 > this text keeps the names of its time.
 
-- **Status**: Proposed (2026-11-15) — for the operator's review; shaped by the operator's asks the
+- **Status**: Accepted by the operator on 2026-12-08 ("Accept all docs that are built": the
+  Observatory is built on it); proposed 2026-11-15, shaped by the operator's asks the
   same day (scenes, choosing runs, the timebar, 2D first, sides and three-view, the coordinate
   system, the data view)
 - **Authors**: Marko Dragoljevic

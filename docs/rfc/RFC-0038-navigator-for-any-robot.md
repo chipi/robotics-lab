@@ -320,7 +320,15 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
 - **D6. The clock and epoch keys** (RFC-0025 3.6) in the LEGO states now. Recommended: yes.
 - **D7. Scope.** Recommended: steps 0 to 10 for the NXT; the EV3 at step 11 once its MuJoCo run
   exists. ADR-0031's third case is met by the duck, the NXT and the Burger written as a case,
-  with the EV3's run to follow.
+  with the EV3's run to follow. *Amended 2026-12-08 (the operator: "Fix that conflict with
+  current state as base"):* the Burger has no recorded run, and ADR-0031 decision 2.2 says a
+  planned robot does not count, so the Burger is not a case. The three cases are the duck, the
+  NXT and the EV3, all three recorded today: in the lab's data folder
+  (`/work/robotics-lab/data/runs`) 1,551 duck runs and 2 NXT runs; the EV3's one MuJoCo run
+  (`ev3/apartment/run-20261208-114820`, LEGO-V1 step 2) is in a scratch folder
+  (`/tmp/lego-v1/data/runs`), so it does not count until a run of the EV3 is recorded into the
+  lab's data folder. That is the one thing missing before ADR-0031's gate is met in full; the
+  split goes on meanwhile, as the operator decided it ("let's now separate nav from duck").
 
 ## 7. Not verified
 
