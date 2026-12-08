@@ -4,8 +4,8 @@
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
-step 6 part a, and step 9 (the connector and the plugins); not built: the rest of step 6, 6d, 6e,
-7a, 7, 8, 10 and 11. **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just
+step 6 (parts a to c, 6d, 6e), 7a, 7, 9 and 9b; not built: 6m, 8, 9c, 10 and 11. **Revision 3,
+2026-12-08:** the operator's principle that a LEGO robot is just
 a type of robot amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
 and the operator's eight answers (section 10: D14 to D21) add rows 6c, 9b and 9c, rewrite 6d, 7 and
@@ -445,6 +445,70 @@ start and is not used.
   The batch's low ones are run-to-run spread, not a shift. Not covered: the duck's other
   challenges and arms (the night A/B is the operator's), more than five seeds per challenge, the
   LEGO robots (no navigator drives them before step 10).
+- **Step 7a (the capability plugins move into the core), 2026-12-08:** `diffdrive@1`, `range1d@1`,
+  `dead_reckoning@1` and `looking@none` (`lego_lab`) and `rules@1` (the duck's `plugins/rules.py`)
+  are `libs/navcore/src/navcore/plugins/`, by `git mv` with their imports changed to
+  `navcore.plugins`; `robots/lego` is gone, its `pyproject.toml` and lock too, and the Makefile's
+  `lego-sync` and `LEGO_DIR`. The duck imports `Rules` from the core in three places (its registry
+  and two tests); nothing else of the duck changed. The tests moved with the code to
+  `libs/navcore/tests`, all of them: they test plugins on the robots' numbers read from
+  `robots/<robot>/profile.json`, not a robot's package, and run in navcore's own environment.
+  `make test-lego` stays (CI's `ci-fast` names it) and runs them there, with `test_nxt_sim.py` in
+  front of `lego-connect` and `nxt-web --sim`. The boundary table loses the `lego_lab` unit:
+  `navcore.plugins` is in the `navcore` unit, so it may not import a robot, the runner, the host
+  library, the connector or `runfile.scenefile`; the checker's self-test holds a file in the plugins'
+  own folder to each, and `test_import.py` imports each plugin module alone. Proof: the duck's
+  plugin-set, plugin and local-controller tests pass with only those three import lines changed;
+  `test_plugin_sets.py` for the NXT and the EV3 passes unchanged in what it asserts; the duck's 19
+  fixtures and `test_resolved_numbers.py` identical (sha256 before the first commit and after each);
+  `make lint`, `test-libs`, `test-duck`, `test-lego` and `test-control` EXIT=0. Mutants in a scratch
+  export of the committed tree: a plugin module importing `duck_lab.nav.run`, `labrunner`,
+  `simhost`, `legoconnect`, `nxt_lab`, `runfile.scenefile` (two forms) or `runfile.installation` is
+  refused by the checker (8 of 8), and the self-test fails when `scenefile` leaves `FORBIDDEN_MODULES`
+  or the core may import the duck's navigator unit (2 of 2); the controls pass. Not covered: the
+  docs' history (the decisions, the 6d and 6e notes and ADR-0035's context name `robots/lego` as they
+  did); the plugin tests still read `robots/` from the repository root, so they do not run from a
+  wheel; no simulator run (the 6m batch).
+- **Step 7 (the loader), 2026-12-08:** `navcore.plugins.load(profile, own)` builds the set a
+  profile's `plugins` block names: each name is looked for in `own`, the robot's package's registry
+  of what exists for that robot alone, then in the core's `PLUGINS`; a name or a version neither
+  has is a `LookupError` naming the interface and the name, and an object that is not its
+  interface's Protocol a `TypeError`. A learned local controller is left to the robot's kit, as the
+  duck's loader did; `navcore.plugins.local_controller` gives a robot with only the core's the
+  profile's `rules@1` and refuses a run's override. The duck's `plugins.load` is that loader given
+  its `REGISTRY` (which still holds `rules@1`, the same class, so its tests are unchanged); the
+  duck's numbers and fixtures are untouched. The NXT's and the EV3's profiles name `diffdrive@1`,
+  `range1d@1`, `dead_reckoning@1`, `looking@none` and `rules@1`, in place of `nxt-tracks@1`,
+  `nxt-ultrasonic@1`, `ev3-wheels@1` and `ev3-ultrasonic@1`; the old names resolve nowhere and a
+  test says so for each. **ADR-0034:** no `profile_version` bump and no converter, because the
+  `plugins` field keeps its shape (interface to `name@version`) and the one change to the schema
+  loosens it (`looking@none` has no version, so the name pattern accepts it, and only that name), so
+  every file read before is read now; the old names are values the schema never knew, and no code
+  resolved them. `test_profile_schema.py` pins that `looking@none` passes and another name with
+  `@none` does not. The navigator now refuses a range sensor given no depth socket by name, in place
+  of a `KeyError` at `range.open` (step 4's open item); its map socket was already the localisation's
+  (6d). The registration holds neither plugins nor sockets (`REG_KEYS` has no such key) and is not
+  changed: the profile names the plugins, the robot's kit gives its package's registry, and the
+  host's file gives the sockets. Mission Control's `test_nxt_page.py` (five modules in the Modules
+  tab) and `test_nxt_registered.py` read the new names; the EV3 has no page test. Proof:
+  `test_plugin_load.py` (navcore's, no robot), `test_plugin_sets.py` and `test_core_nxt.py` on the
+  NXT's and EV3's profiles through the loader, `robots/duck/tests/test_plugins.py`,
+  `test_profile.py`, `test_registration_file.py` and `test_local_controller.py` for the duck;
+  `make lint`, `test-libs`, `test-duck`, `test-lego`, `test-control` and `test-control-page` EXIT=0
+  (the page run's `test_nxt_page.py` PASS, not SKIP: the meshes are present). Mutants in scratch
+  copies, 17 of 17 killed (the control copies pass): the loader resolving an old name silently, the
+  core's names winning over the robot's, the robot's registry ignored, no interface check, a learned
+  controller built by the core, the core accepting a learned override, `looking@none` unregistered,
+  the loader dropping `rules@1`; the NXT's profile keeping `nxt-tracks@1`, the EV3's keeping
+  `ev3-ultrasonic@1`, either dropping `looking@none` or `rules@1`; the schema refusing `looking@none`
+  or accepting `@none` for any name; no named refusal of a missing depth socket; the duck's loader
+  not giving the core its registry, and its gait registered as the sensor. Not covered: a stored
+  profile version of the NXT or the EV3 in a profile store on a machine (the operator's store was not
+  opened; one that names an old plugin is refused at load, naming it, and was never run by any
+  code); Mission Control's EV3 and the registered NXT robot file beyond the two tests above; a robot
+  package of the LEGO kind with its own registry (none exists); no goal driven through the loader on
+  a live connector (step 10); a registration or host file declaring a robot's streams (the
+  watchdog still takes its streams from the sockets); no simulator run (the 6m batch).
 
 ## 5. Not in this RFC
 
