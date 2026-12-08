@@ -572,7 +572,7 @@ What the four changes do to the design:
 ### The advisor's review and the operator's answers (2026-12-08)
 
 The advisor's review of RFC-0038 revision 3 and this RFC
-([the review](../wip/ADVISOR-REVIEW-2026-12-08.md)) gave the operator eight questions; he answered
+([the review](../wip/ADVISOR-REVIEW-2026-12-08.md)) gave the operator eight questions; they answered
 all as recommended (RFC-0038 section 10, D14 to D21). Four touch this RFC:
 
 - **Q7 refined (answer 4, RFC-0038 D17): the `runfile[maps]` extra.** The converters live in
