@@ -329,6 +329,9 @@ LEGO robot; the real LEGO robots (the same plugins once the robots carry their s
   (`/tmp/lego-v1/data/runs`), so it does not count until a run of the EV3 is recorded into the
   lab's data folder. That is the one thing missing before ADR-0031's gate is met in full; the
   split goes on meanwhile, as the operator decided it ("let's now separate nav from duck").
+  *Met the same day:* the operator asked for more NXT and EV3 runs; eight MuJoCo and 2D drives
+  (`ev3/apartment/run-20261208-163547`, `-163608`, `-163628` and five NXT runs) are now in the
+  lab's data folder, so the duck, the NXT and the EV3 all have recorded runs there.
   The Burger is a case as well (the operator, 2026-12-08: "Add burger as case also"): the fourth,
   the one with a 2D lidar and a robot-provided map (SLAM Toolbox), so the core is designed for
   it now; by ADR-0031 2.2 it counts toward the gate once its first run is recorded (MVP 2).

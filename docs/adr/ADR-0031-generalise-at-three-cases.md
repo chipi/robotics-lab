@@ -58,8 +58,10 @@ drawn from them would be a 2D pose with a new name.
 the NXT and the EV3; the Burger has no recorded run yet. Counted that day in the lab's data
 folder: 1,551 duck runs, 2 NXT runs, no EV3 run (its one run is in a scratch folder), so
 condition 2 waits on an EV3 run recorded into the data folder. The split was decided before
-that by the operator and goes on; this decision is unchanged. The Burger is named a case too
-(the operator: "Add burger as case also"), designed for now and counted once a run is recorded.
+that by the operator and goes on; this decision is unchanged. Met later that day: three EV3
+runs and five more NXT runs were recorded into the data folder (7 NXT, 3 EV3). The Burger is
+named a case too (the operator: "Add burger as case also"), designed for now and counted once a
+run is recorded.
 
 ## Consequences
 
