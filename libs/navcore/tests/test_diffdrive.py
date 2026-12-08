@@ -1,6 +1,6 @@
 """diffdrive@1 on numbers (RFC-0038 step 9; no robot, no socket): the twist for a heading error and its sign, the pivot hysteresis, the
 pivot and arc gates, the rest, and the numbers each robot's profile gives it. Run: make test-lego, or `uv run python tests/test_diffdrive.py`
-in robots/lego."""
+in libs/navcore."""
 
 import copy
 import math
@@ -9,7 +9,7 @@ from navcore.follow import FollowState, Twist
 from navcore.rest import Limits
 from runfile.profile import Profile
 
-from lego_lab.diffdrive import DiffDrive
+from navcore.plugins.diffdrive import DiffDrive
 from support import StubRobot, check, finish, profile
 
 NXT, EV3 = profile("nxt"), profile("ev3")

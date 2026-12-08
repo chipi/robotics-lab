@@ -6,10 +6,12 @@ import subprocess
 import sys
 
 import navcore
+import navcore.plugins
 
 ROBOTS = ("duck_lab", "nxt_lab", "mission_control", "labrunner", "simhost")
 
 names = sorted(m.name for m in pkgutil.iter_modules(navcore.__path__))
+names += sorted(f"plugins.{m.name}" for m in pkgutil.iter_modules(navcore.plugins.__path__))    # the capability plugins (step 7a), each alone too
 fails = 0
 for name in names:
     code = (f"import sys, navcore.{name}; "
@@ -24,7 +26,7 @@ for name in names:
     else:
         print(f"PASS navcore.{name} imports alone")
 expected = {"follow", "grid", "frames", "pace", "stuck", "sweep", "explore", "contract", "decision", "guards", "memory", "side_drops", "pivot", "rest", "interfaces", "client", "goals", "navigator",
-            "guardrails", "anomaly", "recovery", "body"}
+            "guardrails", "anomaly", "recovery", "body", "plugins", "plugins.diffdrive", "plugins.range1d", "plugins.dead_reckoning", "plugins.looking", "plugins.rules"}
 if not expected <= set(names):
     print(f"FAIL navcore lacks {sorted(expected - set(names))}")
     fails += 1

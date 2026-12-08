@@ -1,6 +1,6 @@
 """The map service is optional (RFC-0038 step 6d, part iii): a navigator whose localisation names none has no `mapd`, and what used to ask it
 (the explorer's last grid, a goal's coverage) says so in its result instead of failing. Run in navcore's own environment (make test-libs);
-the navigator's binding is held by robots/duck/tests/test_navigator_construction.py (the duck's, bound) and robots/lego/tests/test_core_nxt.py
+the navigator's binding is held by robots/duck/tests/test_navigator_construction.py (the duck's, bound) and libs/navcore/tests/test_core_nxt.py
 (the NXT's, not bound). No robot, no simulator."""
 
 import sys

@@ -3,7 +3,7 @@ with the LEGO plugin set, against a stub connector that serves only the robot so
 exists, and the navigator builds with no `mapd`; the watchdog and health threads never start, the profile having no `anomalies` and no `health`
 block; the calibration row carries no `tof` and no `sensor` key; a goal 0.6 m ahead is driven to and reached on the stub's kinematics. A profile
 that lacks a universal key is refused, naming it. The stub's states are its own odometry, its depth frames "nothing in range"; no simulator, no
-brick, no duck (this package imports none). Run: make test-lego, or `uv run python tests/test_core_nxt.py` in robots/lego."""
+brick, no duck (this package imports none). Run: make test-lego, or `uv run python tests/test_core_nxt.py` in libs/navcore."""
 
 import json
 import math
@@ -23,7 +23,7 @@ from navcore.universal import MissingUniversalKey
 from runfile import jsonrpc
 from runfile.profile import Profile
 
-import lego_lab
+from navcore import plugins
 from support import check, finish, profile
 
 tmp = Path(tempfile.mkdtemp(prefix="lego-core-"))
@@ -144,7 +144,7 @@ class Stub:
 
 class Core(Navigator):
     """The navigator a LEGO robot builds on: the LEGO plugin set (the registry's, step 7, is not built), no calibration keys of its own."""
-    kit = RobotKit(load_plugins=lambda p: lego_lab.plugin_set(p), local_controller=lambda p, s, t: Rules(),
+    kit = RobotKit(load_plugins=lambda p: plugins.plugin_set(p), local_controller=lambda p, s, t: Rules(),
                    joints=(), recovery=types.SimpleNamespace(CREEP_M=0.1, MAX_ATTEMPTS=0, pose_refusal=lambda out: False))
 
 

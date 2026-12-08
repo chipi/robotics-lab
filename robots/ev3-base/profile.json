@@ -60,7 +60,7 @@
       "tight_spot_m": 0.10,
       "tight_gap_s": 0.5,
       "measured": "assumed, not measured; each value is derived from a stated one. vx_mps 0: a two-wheel differential drive turns about its axle (factsheet.typeSpecification.mobileRobotKinematics DIFFERENTIAL). drop_clear_m, edge_clear_m and tight_m: footprint.radius_m 0.11, the circle a turn on the spot sweeps. obstacle_margin_m 0.05, tight_spot_m 0.10 and tight_gap_s 0.5: the duck's values (robots/duck/profile.json locomotion.pivot), the rule being navcore's and nothing LEGO-specific known",
-      "why": "the numbers the diffdrive@1 plugin (robots/lego) declares for the navigator's pivot rules (RFC-0038 step 9); no drop is ever remembered on this robot (its ultrasonic reports none), so the two clear distances only keep the turn off a remembered point"
+      "why": "the numbers the diffdrive@1 plugin (navcore.plugins) declares for the navigator's pivot rules (RFC-0038 step 9); no drop is ever remembered on this robot (its ultrasonic reports none), so the two clear distances only keep the turn off a remembered point"
     },
     "arc": {
       "clear_mm": 245,

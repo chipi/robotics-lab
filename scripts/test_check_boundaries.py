@@ -185,31 +185,34 @@ check("the LEGO connector may import the run format and the gate and nothing els
 got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"gate.py": "import legoconnect\n"}), project(r, "libs/legoconnect", "legoconnect", {})))
 check("the NXT's gate program never imports the connector in front of it", len(got) == 1, got)
 
-# the LEGO robots' plugins (RFC-0038 step 9): the core and the run format only; never the duck, the runner, the host library, the gate or
-# the connector, and never the machine's installation file; nothing of the duck's may import them either
-got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "from runfile import jsonrpc\nimport navcore\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\nimport robotgate\nimport legoconnect\nimport nxt_lab\n"}),
-                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/navcore", "navcore", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
-                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}), project(r, "libs/gate", "robotgate", {}),
+# the capability plugins (RFC-0038 step 9, in navcore.plugins since step 7a, D8): the core's unit, so the core's rules hold for them: the run
+# format, the world model and the gate's protocol; never a robot, the runner, the host library or the connector, nor nxt-web, nor the
+# machine's installation file; a robot's navigator may import them
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\nimport legoconnect\nimport nxt_lab\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}),
                      project(r, "libs/legoconnect", "legoconnect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
-check("the LEGO plugins may import the core and the run format and nothing else: not the duck, the runner, the host library, the gate, the connector or nxt-web",
-      len(got) == 6 and all("robots/lego/src/lego_lab/a.py" in g for g in got), got)
-got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
-check("the LEGO plugins never read the machine's installation file", len(got) == 1, got)
-# RFC-0038 step 6e (the advisor's M1): the scene file is the runner's; the navigator's core and the LEGO plugins may not import it in any form
-for unit, where, package, nm in (("navcore", "libs/navcore", "navcore", "navcore/a.py"), ("lego_lab", "robots/lego", "lego_lab", "lego_lab/a.py")):
+check("the capability plugins may import the core, the run format and the gate's protocol and nothing else: not a robot, the runner, the host library, the connector or nxt-web",
+      len(got) == 5 and all("libs/navcore/src/navcore/plugins/a.py" in g for g in got), got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
+check("the capability plugins never read the machine's installation file", len(got) == 1, got)
+# RFC-0038 step 6e (the advisor's M1): the scene file is the runner's; the navigator's core and its plugins may not import it in any form
+for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugins/a.py")):
     for form in ("from runfile import scenefile\n", "import runfile.scenefile\n", "from runfile.scenefile import load\n"):
-        got = run(lambda r: (project(r, where, package, {"a.py": form}), project(r, "libs/runfile", "runfile", {})))
+        got = run(lambda r: (project(r, "libs/navcore", "navcore", {nm.split("/", 1)[1]: form}), project(r, "libs/runfile", "runfile", {})))
         check(f"{unit} may not import runfile.scenefile: {form.strip()!r} fails the check, naming it",
-              len(got) == 1 and "runfile.scenefile" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"{where}/src/{nm}" in got[0], got)
-    got = run(lambda r: (project(r, where, package, {"a.py": "from runfile import jsonrpc\n"}), project(r, "libs/runfile", "runfile", {})))
+              len(got) == 1 and "runfile.scenefile" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"libs/navcore/src/{nm}" in got[0], got)
+    got = run(lambda r: (project(r, "libs/navcore", "navcore", {nm.split("/", 1)[1]: "from runfile import jsonrpc\n"}), project(r, "libs/runfile", "runfile", {})))
     check(f"... and {unit} may still import the rest of runfile", got == [], got)
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenefile\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the runner, which holds the scene, still imports it", got == [], got)
-got = run(lambda r: (project(r, "robots/lego", "lego_lab", {"a.py": "import navcore\n"}, '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\nlegoconnect = { path = "../../libs/legoconnect" }\n'),
-                     project(r, "libs/navcore", "navcore", {}), project(r, "libs/legoconnect", "legoconnect", {})))
-check("the LEGO plugins' path sources are held to the same table: the connector is refused, the core is not", len(got) == 1 and "legoconnect" in got[0], got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "import lego_lab\n"}), project(r, "robots/lego", "lego_lab", {})))
-check("the duck's navigator does not import the LEGO plugins", len(got) == 1, got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\nlegoconnect = { path = "../legoconnect" }\n'),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "legoconnect", {})))
+check("the core's path sources are held to the same table: the connector is refused, the run format is not", len(got) == 1 and "legoconnect" in got[0], got)
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore.plugins import rules\n"},
+                             '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\n'),
+                     project(r, "libs/navcore", "navcore", {"plugins/rules.py": "x = 1\n"})))
+check("the duck's navigator may import the capability plugins", got == [], got)
 
 # a host kind's field is read only inside simhost (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",

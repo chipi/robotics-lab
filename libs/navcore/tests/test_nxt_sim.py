@@ -3,7 +3,7 @@ nxt-web runs the kinematic engine in the apartment on a free loopback port; `leg
 a process: this package never imports it) serves the robot socket and the depth socket in front of its gate. diffdrive@1 sends a move over
 the robot socket, dead_reckoning@1 follows the states' odometry, range1d@1 reads the depth socket's frames; the truth is nxt-web's own
 /api/sim/truth, which the plugins never see. Needs nxt-web's venv (make nxt-sync) and the connector's (make libs-sync); NXT_WEB and
-LEGO_CONNECT name other binaries. Run: make test-lego, or `uv run python tests/test_nxt_sim.py` in robots/lego."""
+LEGO_CONNECT name other binaries. Run: make test-lego, or `uv run python tests/test_nxt_sim.py` in libs/navcore."""
 
 import atexit
 import json
@@ -21,7 +21,7 @@ from pathlib import Path
 from navcore.follow import FollowState
 from runfile import jsonrpc
 
-import lego_lab
+from navcore import plugins as capability_plugins
 from support import REPO, ROBOTS, check, finish, profile
 
 NXT_WEB = os.environ.get("NXT_WEB", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
@@ -86,7 +86,7 @@ try:
     start([LEGO_CONNECT, "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(ROBOT), "--depth-socket", str(DEPTH),
            "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"])
 
-    plugins = lego_lab.plugin_set(prof)
+    plugins = capability_plugins.plugin_set(prof)
     lw, rs, loc = plugins["locomotion"], plugins["range_sensing"], plugins["localisation"]
     rpc = jsonrpc.Client(ROBOT, hello={"client": "navigator"})
     lw.bind(rpc)

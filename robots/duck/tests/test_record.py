@@ -11,7 +11,7 @@ import time
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.plugins.rules import Rules
+from navcore.plugins.rules import Rules
 from duck_lab.profile import load
 
 failures = []

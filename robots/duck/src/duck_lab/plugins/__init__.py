@@ -12,7 +12,7 @@ from duck_lab.plugins.duck_head import DuckHead
 from duck_lab.plugins.mapd import Mapd
 from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
-from duck_lab.plugins.rules import Rules
+from navcore.plugins.rules import Rules
 from navcore.interfaces import RULES        # the string is the core's (a profile that names no local controller gets it)
 
 REGISTRY = {"duck-walk@1": DuckWalk, "tof8x8@1": Tof8x8, "mapd@1": Mapd, "duck-head@1": DuckHead, "rules@1": Rules}

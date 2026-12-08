@@ -1,7 +1,7 @@
 """The plugin-set contract for the LEGO robots (RFC-0038 step 9; no robot, no simulator): the NXT's set and the EV3's each held to the same
 list the duck's set is (robots/duck/tests/test_plugin_sets.py, step 1 and 4), against navcore's Protocols (`navcore.interfaces`), with no
 duck_lab loaded. The local controller (`rules@1`) is the registry's (step 7), not in these sets. Run: make test-lego, or
-`uv run python tests/test_plugin_sets.py` in robots/lego.
+`uv run python tests/test_plugin_sets.py` in libs/navcore.
 
 Parametrised over robots and their profiles' variants: a robot's set joins SETS and is held to the same list."""
 
@@ -11,7 +11,7 @@ from navcore.grid import CostGrid, EmptyMap
 from navcore.interfaces import NO_DROPS, Localisation, Locomotion, Looking, MapSource, RangeSensing
 from navcore.mapsource import free_box_of
 
-import lego_lab
+from navcore import plugins
 from support import StubRobot, check, finish, profile
 
 SETS = {"nxt": ["sim", "real"], "ev3": ["sim", "real"]}
@@ -56,7 +56,7 @@ for robot, variants in SETS.items():
     for variant in variants:
         tag = f"{robot}/{variant}"
         prof = profile(robot, variant)
-        loaded = lego_lab.plugin_set(prof)
+        loaded = plugins.plugin_set(prof)
         got = {i: p.ident for i, p in loaded.items()}
         check(f"{tag}: the set's idents", got == NAMES, got)
         lw, rs, loc, lk = loaded["locomotion"], loaded["range_sensing"], loaded["localisation"], loaded["looking"]

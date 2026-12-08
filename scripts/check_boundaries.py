@@ -46,7 +46,6 @@ MODULES = {
     "missions": "missions",
     "navcore": "navcore",
     "legoconnect": "legoconnect",
-    "lego_lab": "lego_lab",
     "worldmodel": "worldmodel",
     "simhost": "simhost",
     "observatory": "observatory",
@@ -69,15 +68,13 @@ ALLOWED = {
     "runfile": set(),
     "robotgate": set(),
     "missions": set(),
-    # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library. worldmodel (step 6a: the guardrails' keep-out
-    # asks whether a point is inside an outline) is a library of no robot, standard library only, importing nothing of the lab. robotgate (step
+    # the navigator's robot-neutral core (RFC-0038): no robot, no runner, no host library. `navcore.plugins` (the capability plugins of step 7a,
+    # once robots/lego's `lego_lab`) is in this unit, so it is held to the same: no robot, no runner, no host library, no connector, no
+    # `runfile.scenefile`. worldmodel (step 6a: the guardrails' keep-out asks whether a point is inside an outline) is a library of no robot, standard library only, importing nothing of the lab. robotgate (step
     # 6b: the robot protocol's client, navcore.client, speaks the gate's lease codes) is a leaf of its own
     "navcore": {"runfile", "worldmodel", "robotgate"},
     # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
     "legoconnect": {"runfile", "robotgate"},
-    # the LEGO robots' navigator plugins (RFC-0038 step 9): the core's Protocols and the run format's JSON-RPC and scene file; never the
-    # duck, the runner, the host library or the connector (a process in front of the gate, which a test starts, not imports)
-    "lego_lab": {"runfile", "navcore"},
     "worldmodel": set(),
     "simhost": set(),
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},
@@ -104,7 +101,6 @@ FORBIDDEN_MODULES = {
     # runfile.scenefile (RFC-0038 step 6e, the advisor's M1, ADR-0022): the scene is the runner's and the evaluator's, never the navigator's or a
     # robot's plugins' (dead_reckoning once read its bounds for a grid); a scene a navigator may plan on is a map a runner hands it (RFC-0040 S2)
     "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile"),
-    "lego_lab": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile"),
     # Mission Control reads runs only through the Observatory's API, never the files (RFC-0024 question 5, the operator's rule of 2026-11-23):
     # nothing that opens the data folder, the index or a run's record. Its container mounts no data folder either (compose).
     "mission_control": ("runfile.catalog", "runfile.index", "runfile.mcapio", "runfile.store", "runfile.truthcopy", "runfile.signals"),

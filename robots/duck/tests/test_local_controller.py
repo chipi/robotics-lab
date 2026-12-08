@@ -35,7 +35,7 @@ from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.plugins import interfaces
 from duck_lab.plugins.learned import (DEFAULT, FLOOR_VALIDITY_M, MODEL_STEP_S, NAV_JOINTS, Learned, ResidualCommand, axial_factors, brake_action,
                                       far_floor, observation)
-from duck_lab.plugins.rules import Rules
+from navcore.plugins.rules import Rules
 from duck_lab.plugins.tof8x8 import Tof8x8, rotate
 from duck_lab.profile import load
 from runfile import build

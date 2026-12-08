@@ -1,14 +1,14 @@
 """dead_reckoning@1 on numbers (RFC-0038 step 9; no robot): the pose from the odometry, `place`, and that it draws no map (step 6e: the grid
 and the scene read it once had are gone; the core's free box is tested in libs/navcore/tests/test_mapsource.py). Run: make test-lego, or
-`uv run python tests/test_dead_reckoning.py` in robots/lego."""
+`uv run python tests/test_dead_reckoning.py` in libs/navcore."""
 
 import ast
 import inspect
 import math
 import sys
 
-from lego_lab import dead_reckoning
-from lego_lab.dead_reckoning import DeadReckoning
+from navcore.plugins import dead_reckoning
+from navcore.plugins.dead_reckoning import DeadReckoning
 from support import check, finish, profile
 
 NXT = profile("nxt")

@@ -99,9 +99,9 @@ Neutral:
 ## Built
 
 Partly (2026-12-08). `libs/navcore` holds the robot-neutral modules; the LEGO connector
-(`libs/legoconnect`) and the NXT's and EV3's plugins exist in `robots/lego` and pass conformance on
-stubs; sites and areas exist in Mission Control. Not built: `navcore.plugins` (RFC-0038 step 7a), the
-map source (6e), a site's maps and the library view (RFC-0040).
+(`libs/legoconnect`) and the capability plugins (`navcore.plugins`, built in `robots/lego` by step 9 and moved
+into the core by RFC-0038 step 7a) pass conformance for the NXT and EV3 on stubs; sites and areas exist in
+Mission Control. Not built: the map source (6e), a site's maps and the library view (RFC-0040).
 
 **The duck's shape in the core (the advisor's review, 2026-12-08, m4 and B1).** Step 6d (RFC-0038
 section 10, D14 and D21) took out of the core what it had of the duck's blocks: it reads the

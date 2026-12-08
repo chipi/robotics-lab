@@ -1,4 +1,4 @@
-"""The duck's local controller `rules@1` (RFC-0025 section 3.7): the follower's command, unchanged. The local layer's rules are the
+"""The local controller `rules@1` (RFC-0025 section 3.7): the follower's command, unchanged. The local layer's rules are the
 navigator's guards, which stay where they are; this is the default, and a profile that names no controller gets it."""
 
 

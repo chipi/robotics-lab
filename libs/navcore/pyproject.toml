@@ -1,7 +1,7 @@
 [project]
 name = "navcore"
 version = "0.1.0"
-description = "The navigator's robot-neutral core (RFC-0038): path following, the cost grid and planner, frames, pace, stuck and sweep checks, exploration, the navigator contract's goal record; no robot"
+description = "The navigator's robot-neutral core (RFC-0038): path following, the cost grid and planner, frames, pace, stuck and sweep checks, exploration, the navigator contract's goal record, and the capability plugins any robot may name (navcore.plugins: diffdrive@1, range1d@1, dead_reckoning@1, looking@none, rules@1); no robot"
 requires-python = ">=3.10"
 dependencies = ["runfile", "worldmodel", "robotgate"]
 
