@@ -174,6 +174,7 @@ nav:
     - ADR-0019 — The semantic map in a run: adr/ADR-0019-semantic-map-records.md
     - ADR-0020 — Robots behind our own interfaces: adr/ADR-0020-robots-behind-our-own-interfaces.md
     - ADR-0021 — One design system and one 3D stage: adr/ADR-0021-one-design-system-and-3d-stage.md
+    - ADR-0037 — Onboarding writes the error budget: adr/ADR-0037-onboarding-writes-the-error-budget.md
   - In progress:
     - Overview: wip/README.md
     - "Handover: the MVP 1 wrap-up, for the next session": wip/HANDOVER.md

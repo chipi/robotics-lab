@@ -544,16 +544,16 @@ status: Accepted
 
 | Row | Decision | Architecture ADR | Other ADRs | Built | Changed |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The measured terms live in `error_budget.terms`, one record shape per term (value, stat, n, procedure, measured, why); the 14 derived margins stay | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Yes | - |
-| 2 | Terms are named after the statistic computed: `plan_loss_m`, `normal_error_m`, `cross_track_m` measured; `map_discretization_m` and `rotation_drift_m` not yet | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Partial | - |
-| 3 | The floor `min_passage_width_m` is derived (twice the reach plus the plan loss, 0.46 m) and becomes measured only when a sweep finds a failing gap | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Partial | - |
+| 1 | The measured terms live in `error_budget.terms`, one record shape per term (value, stat, n, procedure, measured, why); the 14 derived margins stay | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Yes | - |
+| 2 | Terms are named after the statistic computed: `plan_loss_m`, `normal_error_m`, `cross_track_m` measured; `map_discretization_m` and `rotation_drift_m` not yet | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
+| 3 | The floor `min_passage_width_m` is derived (twice the reach plus the plan loss, 0.46 m) and becomes measured only when a sweep finds a failing gap | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
 | 4 | A profile file is read in one version only; a stored version-1 block is converted once, with no migration code | - | [ADR-0034](ADR-0034-one-version-of-each-file-format.md) | Yes | yes |
-| 5 | Two kinds of procedure: calibration motions (one scripted motion, one number) and characterization tests (a batch of runs, an analysis, one term) | - | - | Partial | - |
-| 6 | The commissioning ladder: body, odometry scale, rotation drift, sensor mount, map discretization, plan loss and localization error, cross-track error, traversability | - | - | Partial | - |
-| 7 | Two rounds: the ladder runs in the simulator into `variants.sim`, then on the physical robot into `variants.real` | - | [ADR-0027](ADR-0027-simulator-first.md) | Partial | - |
-| 8 | A term is re-measured when what it depends on changes; each term's `measured` names the commit it ran at | - | - | Partial | - |
-| 9 | The scene generator reads the floor from the profile and challenges 29 to 31 are drawn from it | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md) | Yes | - |
-| 10 | A kept value goes to the committed `profile.json` for the simulator; the physical robot's store, and its reference for steps 3 to 8, stay open | - | - | Partial | - |
+| 5 | Two kinds of procedure: calibration motions (one scripted motion, one number) and characterization tests (a batch of runs, an analysis, one term) | - | [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
+| 6 | The commissioning ladder: body, odometry scale, rotation drift, sensor mount, map discretization, plan loss and localization error, cross-track error, traversability | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
+| 7 | Two rounds: the ladder runs in the simulator into `variants.sim`, then on the physical robot into `variants.real` | - | [ADR-0027](ADR-0027-simulator-first.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
+| 8 | A term is re-measured when what it depends on changes; each term's `measured` names the commit it ran at | - | [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
+| 9 | The scene generator reads the floor from the profile and challenges 29 to 31 are drawn from it | - | [ADR-0030](ADR-0030-scenes-from-the-error-budget.md), [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Yes | - |
+| 10 | A kept value goes to the committed `profile.json` for the simulator; the physical robot's store, and its reference for steps 3 to 8, stay open | - | [ADR-0037](ADR-0037-onboarding-writes-the-error-budget.md) | Partial | - |
 
 ## RFC-0035
 

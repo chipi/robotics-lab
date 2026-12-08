@@ -120,9 +120,12 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
   RFC-0015 Parked)
 - [ADR-0019 — The semantic map in a run: `objects` and `sighting` records, and what the pages and the video
   draw of them](ADR-0019-semantic-map-records.md) (Accepted, 2026-11-18)
-- [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer
-  backends](ADR-0020-robots-behind-our-own-interfaces.md) (Accepted, 2026-11-23)
+- [ADR-0020 — Robots behind our own interfaces: robotd and ROS 2 are peer robot
+  types](ADR-0020-robots-behind-our-own-interfaces.md) (Accepted, 2026-11-23)
 - [ADR-0021 — One design system and one 3D stage for both web
   apps](ADR-0021-one-design-system-and-3d-stage.md) (Accepted, 2026-11-24)
+- [ADR-0037 — A robot is onboarded by procedures that write its measured error budget into its
+  profile, in two rounds](ADR-0037-onboarding-writes-the-error-budget.md) (Accepted, 2026-12-03,
+  written 2026-12-08)
 
 Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here, or rows of the inventory.
