@@ -178,6 +178,15 @@ start and is not used.
   library, nor the installation readers); `libs/navcore/tests/test_import.py` imports each module
   alone and fails on any robot package loaded. The moved modules' own tests stay in the duck's
   suite for now and reach them through the aliases.
+- **Step 4:** every member the navigator reads off a plugin is declared on its Protocol
+  (`plugins/interfaces.py`; new `ArcLimits`, `Impairment`, `DerivedView`), checked by
+  `test_plugin_sets.py` for the duck's set, with the duck's values pinned for sim and real. The two
+  optional members are stated, not defaulted: `lateral` (`Rules`: `False`) and `place` (a source
+  that cannot be placed states `None`). The watchdog beats for the navigator's streams, `state`
+  always and `depth` when it has a depth socket (`run.streams`); nothing yet declares a robot's
+  streams, so the sockets stand in. Gates: `test-duck`, `test-libs`, `lint` PASS; two mutants
+  (a tof8x8 number, an unconditional depth beat) fail the new checks. Not covered: a navigator
+  with no depth socket still fails at `range.open` (step 7); no simulator run (the milestone at 5m).
 
 ## 5. Not in this RFC
 
