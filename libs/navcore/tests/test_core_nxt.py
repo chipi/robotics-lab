@@ -290,7 +290,7 @@ ranges = [r for r in recs if r[1] == "range_frame"]
 check("a goal run of the NXT: the navigator reached the goal and the run is closed, in the data folder under nxt", out.get("status") == "reached"
       and final is not None and rl.error is None and final.parent == data / "runs" / "nxt" / "unmapped" / "goal1", (out, final, rl.error))
 check("... the run record names the robot nxt, the goal run, the NXT's signals (no IMU, no body) and the writer; format 2",
-      recs and recs[0][2]["robot"]["name"] == "nxt" and recs[0][2]["goal_run"]["id"] == 9 and recs[0][2]["format"] == 2
+      recs and recs[0][2]["robot"] == {"name": "nxt", "radius": prof.footprint.radius_m, "height": prof.footprint.height_m} and recs[0][2]["goal_run"]["id"] == 9 and recs[0][2]["format"] == 2
       and [s["name"] for s in recs[0][2]["signals"]] == ["nearest_mm", "block_m", "room_m", "turning"], recs and recs[0][2])
 check("... the ultrasonic's frames are range frames: many, in order of seq, with the reading and the time the connector gave, none a depth frame",
       len(ranges) >= 10 and [r[2]["seq"] for r in ranges] == sorted({r[2]["seq"] for r in ranges}) and all(r[2]["range_m"] == 2.0 for r in ranges)

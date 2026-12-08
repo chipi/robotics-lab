@@ -4,7 +4,7 @@
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
-step 6 (parts a to c, 6d, 6e), 7a, 7, 9 and 9b; not built: 6m, 8, 9c, 10 and 11. **Revision 3,
+step 6 (parts a to c, 6d, 6e), 7a, 7, 9, 9b and 9c; not built: 6m, 8, 10 and 11. **Revision 3,
 2026-12-08:** the operator's principle that a LEGO robot is just
 a type of robot amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
@@ -509,6 +509,59 @@ start and is not used.
   package of the LEGO kind with its own registry (none exists); no goal driven through the loader on
   a live connector (step 10); a registration or host file declaring a robot's streams (the
   watchdog still takes its streams from the sockets); no simulator run (the 6m batch).
+- **Step 9c (the robot-neutral run writer and the range frame), 2026-12-08:** the run writer is
+  `navcore.runlog.RunLog`, the `RunWriter` of `navcore.interfaces`: the duck's `RunLog` moved there
+  (D13: the navigator's), with what is a robot's passed in. In `navcore`, not `runfile`, because it
+  implements the navigator's own Protocol and the boundary table lets `navcore` import `runfile` and
+  not the reverse (`runfile` imports nothing of the lab); it needs nothing of the duck. The robot
+  record (`robot_record(name, profile)`: the name is the run key's first part, the footprint the
+  profile's), the declared signals (`declared_signals(joints, imu, body_state)`: the duck's list in
+  the duck's order, or the navigator's four alone for a robot with no IMU, joints or body), the
+  writer's name and the record kind of the sensor's frames (`frame_kind`) are arguments. The duck's
+  `duck_lab.nav.runlog.RunLog` is the same class with `ROBOT`, `SIGNALS` and `duck-lab`, with its
+  old signature and names. **The range frame** is a new record kind, `range_frame`, one JSON message
+  on `/miniview/range_frame`: `range_m` (null for nothing in range), `frame_t_ns` (the connector's
+  `t_ns`), and a depth frame's optional `seq`, `state_t_ns`, `pair_dt_ms`, `t_src`, `pose` and
+  `derived`, which is what `range1d@1`'s `payload()` already gives, so the navigator is unchanged. It
+  is written, validated, kept by `RunData` as `ranges` and listed as a `sensors.range` stream only in
+  a run that has one. **ADR-0034:** a new record kind changes no field of an old record, which is
+  decision 3's addition (ADR-0007's item 7, the signals tick, went the same way), so the format
+  stays 2, no run is converted and a duck run has none; ADR-0007 item 9 and the Observatory's
+  `CONTRACT.md` say so. Proof, the duck's file: four harness runs (`navsim`: a reach, a doorway, a
+  held-off goal, a stuck robot, each with a depth frame and signals before and after the goal) written
+  before and after the move are byte for byte the same files (sha256 of each `run.mcap`; the uuid and
+  the start time fixed in the script, nothing else normalised); `test_run_shape.py` pins the digest
+  of each run's records from the pre-move code. The duck's 19 fixtures and `test_resolved_numbers.py`
+  identical (sha256 before the first commit and after each). Proof, the NXT: `test_core_nxt.py`
+  gives the core on the NXT's profile (the stub connector, its depth socket reading 2.0 m) the
+  writer with the NXT's robot, four signals and `range_frame`, and drives 0.6 m: the run is closed
+  under `nxt/unmapped`, the robot is `nxt` with the profile's footprint, it holds its range frames
+  (29 in the run read; paired, placed, 2.1 m ahead of the pose), ticks, signals, a `reached`
+  segment and no depth frame; `runfile`'s validator accepts every record and the catalog the
+  Observatory serves from loads it with no reject; the same run through the Observatory's own
+  service (`make_server`, in its environment: the run list, the summary with `sensors.range` 29,
+  `rejects` 0, the presence answer) was read once by a script, not kept; `test_range_frames.py` (the
+  Observatory's) pins the shape of such a run through its catalog, its service and a followed run.
+  Mutants in scratch copies of the committed tree, 24 of 24 killed: the writer naming the robot
+  `duck`, dropping or re-kinding the range frames, ignoring `frame_kind`, a record kind missing from
+  the reader, the validator or the run store, no `sensors.range` stream or one in every run, a bare
+  `range_m` rule, the derived points or a null `range_m` not written, a session or a closed run not
+  dropped, `HOLD_S` 0, and the duck's frames without `t_src`, as range frames, its robot, writer,
+  signals or `evaluation` changed, the signals in another order, `navcore.runlog` importing the
+  duck or `runfile.scenefile` (the boundary check). One was killed by `test_runlog.py` only (the writer's
+  radius from the duck's constants); `test_core_nxt.py` now checks the whole robot record.
+  `make lint`, `test-libs`, `test-duck`, `test-lego`, `test-observatory`, `test-control` and
+  `ci-fast` EXIT=0. The commits are four, not the three their first two messages say. Not covered:
+  nothing writes an NXT run in a goal run yet (step 10: `GoalRun.new_runlog` for the NXT, whose
+  robot name and writer are then chosen; the name `nxt` is the adapter's, passed in, no kit or
+  profile field gives it); no simulator, no live connector, no brick; the Observatory's pages (the
+  `runstore.js` list of kinds and its `sensors.range` count, chromium) were edited and no page test
+  ran; no range viewer and no `sensors.range` entry in the timeline (`/presence`), and `/sensor`
+  still says "no raw depth frames" for such a run; Rerun and Lichtblick were not opened on a range
+  frame (`make test-run-compat` not run); the importer (`observatory import`) writes no range
+  frames; a depth robot's `frame_kind` is the writer's default, not read from a profile;
+  `RunWriter` does not list `finish` and `key`, which the payload and the server call; the signals
+  of the NXT omit the IMU and the body by the caller's word, nothing checks them against its state.
 
 ## 5. Not in this RFC
 
