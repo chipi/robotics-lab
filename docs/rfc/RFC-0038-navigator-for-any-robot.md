@@ -322,6 +322,23 @@ start and is not used.
   by the plugins: the belief within 3 cm of the truth, the range shrinking at the wall. Five mutants
   killed. Not covered: no navigator has driven them (step 10), the EV3 end to end, the EV3's gyro,
   every number unmeasured.
+- **Step 9b (the NXT host's sockets), 2026-12-08:** an NXT host file (kinematic or MuJoCo, one
+  code path in `simhost/nxt.py`) may carry a `connector` block naming `sprocket_diameter_m` and
+  `track_width_m` (`legoconnect` guesses no geometry), optionally `program`, `profile` and
+  `robot_file`; without it nothing changes. With it, reset starts nxt-web, then `lego-connect`,
+  and returns once both sockets answer `hello` and `robot.state` has the gate's first state;
+  `socket(host, "robot")` and `"depth"` give the duck's names, `map`, `gate` and `camera` stay
+  None, the truth stays on nxt-web's port. `lab-nav-server` asks the host for a `map` socket only
+  when the profile names `localisation.source` (`robots.declares_map`; the duck's mapd), so the
+  NXT and the EV3 are given none and the duck is still refused without one. Proof:
+  `libs/simhost/tests/test_nxt_connector.py` (real nxt-web and lego-connect on both kinds, restart
+  with new pids, a clean `down`), `test_simhost.py` (the block, a connector that dies or stays
+  silent), `test_navapi_notruth.py` (the three real profiles pinned); five mutants killed;
+  `make ci-fast` EXIT=0. Not covered: no goal through `lab-nav-server` on a live NXT (step 10),
+  `robots.gate_socket` has no default for a host with no `gate` socket (step 10 sets it),
+  `remote.py:272-273` still requires `map`, the navigator's own `--map` (6d part iii), the MuJoCo
+  geometry (no measured sprocket diameter), the EV3 (step 11: its gate has no `tacho` and the
+  connector no gyro path).
 
 ## 5. Not in this RFC
 
