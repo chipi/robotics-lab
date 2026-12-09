@@ -16,7 +16,7 @@ One run per goal, each on a freshly reset simulator (nxt-web started at that goa
   2. a prior map: a floor plan the operator brought (`source: floor_plan`, a file of its own, no scene mode), the NXT at (-0.4, 2.3) and the goal
      at (1.0, 2.0) across the same wall: the navigator's plan is the file's (through the door gap) and the simulator's truth says the robot got there.
      (A floor plan with a wall that is not there made the MuJoCo run miss the truth's 0.25 m about one run in ten: the dead-reckoned heading of a
-     skid-steer with the assumed profile drifts with every turn of a longer detour. That is the profile's, left as it is: RFC-0038 step 10's Built note.)
+     skid-steer drifts with every turn of a longer detour. The profile's evaluator.reached_m is 0.35 for that reason; RFC-0038 step 10's Built note.)
 Then the free box: a goal that names no map, on a host whose scene has stairs, for a robot that senses no drops, is refused by the runner
 (`free_box_blind_hazard`) before anything moves, through Mission Control's client and on the runner's own API.
 

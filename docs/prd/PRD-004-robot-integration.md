@@ -27,14 +27,16 @@ a simulator (a host kind), register it on a machine and place its software, meas
 profile says about it, and let it report what it is and can do. This PRD says what the operator
 (and later a second person) must be able to do and see while doing that, through the command
 line and Mission Control's Settings, Calibration and Layers tabs, with three robots as the proof:
-the duck (built), the NXT (built as a connector with no navigator), and the TurtleBot3 Burger,
+the duck (built), the NXT (built as a connector, with the core's navigator in a simulator), and
+the TurtleBot3 Burger,
 in Gazebo first and then real. The platform is shaped so a fourth robot is a profile, plugins, a
 connector and a host kind, not a fork.
 
 ## Background & Context
 
 - **Two robots are on the platform; the third is designed.** The duck (legged, MuJoCo through
-  Pollen's `robotd`, our navigator) and the NXT shooterbot (tracked, nxt-web, no navigator) have
+  Pollen's `robotd`, our navigator) and the NXT shooterbot (tracked, nxt-web, the core's
+  navigator in a simulator) have
   profiles (`robots/duck/profile.json`, `robots/nxt-shooterbot/profile.json`) and registration
   files. The Burger has no code: its design is RFC-0025, its spike notes `docs/wip/MVP2-SPIKE.md`.
 - **MVP 2** is the Burger in Gazebo, then real, with our navigator driving it and the NXT too
@@ -199,9 +201,10 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
 - **FR3.4 [Approved]** The Burger joins at the contract after the interface: the robot's own Nav2
   stack takes our goals and reports our end states, under the lease for the goal's duration, and
   its output reaches the base only through the connector (RFC-0025 sections 3.2, 3.3; step 7).
-- **FR3.5 [Built]** The NXT joins at the interface through nxt-web with no navigator, as the third
-  connector that has neither robotd nor ROS behind it (`apps/mission-control/src/mission_control/nxt.py`,
-  `robots/nxt-shooterbot/registration.json`).
+- **FR3.5 [Built]** The NXT joins at the interface through nxt-web, as the third connector that
+  has neither robotd nor ROS behind it (`apps/mission-control/src/mission_control/nxt.py`,
+  `robots/nxt-shooterbot/registration.json`). It had no navigator; since RFC-0038 step 10
+  (2026-12-09) its registration names the core's, in a simulator.
 - **FR3.6 [Approved]** Our navigator drives the NXT on tracked plugins, first in its kinematic
   simulator, then on the real NXT with no map until the Pi module is designed (RFC-0025 step 6,
   question 16).

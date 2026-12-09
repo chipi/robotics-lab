@@ -534,7 +534,10 @@ the Jetson wait for their hardware.
   official run's record (`map {mode: "scene", scene, scene_sha256, map_path, map_sha256,
   resolution_m, band_m, extent, frame}`), `runner.json` and the answer to `goal.start` name the
   mode, and a goal with no `map_mode` has none of it. `libs/runner/CONTRACT.md` describes the
-  runner's parameter; the navigator's contract is not changed (it stays 1.10).
+  runner's parameter; the navigator's contract is not changed (it stays 1.10). *Update
+  2026-12-09 (RFC-0038 step 10): the source the runner hands is now `scene`, not `grid_file`
+  (contract 1.11 adds `scene` to `MAP_SOURCES`, the operator's go), and the navigator's `map` event
+  says `mode: "scene"`, `source: "scene"`; the runner's record is unchanged.*
 - **Where the RFC was silent (S2), the smallest rule:** the band is `[floor, footprint.height_m]`
   (the NXT's 0.12; the duck's 0.272); the scene's frame is the site's, so the anchor is the
   identity; a start pose is required, as for any `map` (the navigator's `map_needs_start_pose`
@@ -566,21 +569,28 @@ the Jetson wait for their hardware.
   below the floor, survived because the branch was redundant (`z0 < z1`), and the rule was made
   one condition. The duck: its 19 fixtures and the two digest tests byte for byte as before,
   `test-duck` PASS after each commit.
-- **Free box, not built (RFC-0038 6e's open item):** the converter exists, but the refusal of the
-  free box where the scene has hazards the robot cannot sense is still undecided in three places,
-  and none is the runner's to invent. (1) What "cannot sense" reads: the robot's drop sensing is
-  the range plugin's (`range1d@1` gives `NO_DROPS`, `navcore.interfaces`); the profile names the
-  plugin and no profile key says whether a robot senses drops, and the runner may not import the
-  plugin set. A table of plugin names in the runner would be a second copy of a plugin's fact; a
-  `senses_drops` the navigator reports in `hello` is a contract change. (2) Where the refusal
+- **Free box, built in RFC-0038 step 10 (2026-12-09; was "not built", RFC-0038 6e's open
+  item):** the runner refuses it as `free_box_blind_hazard`. The operator approved the `hello`
+  key (`senses: {drops}`, contract 1.11, from the range plugin) and the runner-side refusal; the
+  rule that a run plans on the box (no `localisation.source` in the profile, and the goal names no
+  `map` or `map_mode`) and the message are the smallest rule, in `libs/runner/CONTRACT.md`.
+  RFC-0038's Step 10 note has the rest. What stood before: the converter exists, but the refusal
+  of the free box where the scene has hazards the robot cannot sense was undecided in three
+  places, and none was the runner's to invent. (1) What "cannot sense" reads: the robot's drop
+  sensing is the range plugin's (`range1d@1` gives `NO_DROPS`, `navcore.interfaces`); the profile
+  names the plugin and no profile key says whether a robot senses drops, and the runner may not
+  import the plugin set. A table of plugin names in the runner would be a second copy of a
+  plugin's fact; a `senses_drops` the navigator reports in `hello` is a contract change. (2)
+  Where the refusal
   stands: today no runner run can plan on the box, since the runner starts only a robot that has a
   navigator and the NXT's registration names none (step 10 gives it one), so the refusal has
   nothing to refuse until step 10; the runner would know a run plans on the box when the profile
   has no `localisation.source` and the goal names neither a `map` nor `map_mode`. (3) The answer's
   code and message. What is decided and was reused: a hazard of the scene is Q3's (a `drop` hazard
   or a box below the floor, the cells `scenemap` marks as drops).
-- **Not covered (S2):** the free box's refusal (above); the duck in scene mode (its conversion at
-  0.272 is tested on cells, no duck run was made, and its `map` method still serves mapd's grid);
+- **Not covered (S2):** the free box's refusal (built since: RFC-0038 step 10); the duck in scene
+  mode (its conversion at 0.272 is tested on cells, no duck run was made, and its `map` method
+  still serves mapd's grid);
   any scene but the apartment (the EV3's, a challenge's: the converter reads `boxes` and `hazards`,
   `scenefile.load` wants rooms); that the scene the runner loads (`--scene`) is the world the host
   simulates (the truth guard assumes it already); a turned drop (the converter turns it; only

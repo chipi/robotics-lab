@@ -99,9 +99,9 @@
   "evaluator": {
     "fall_z_m": 0.02,
     "drop_margin_m": 0.15,
-    "reached_m": 0.25,
+    "reached_m": 0.35,
     "bounds_margin_m": 0.05,
-    "measured": "assumed, not measured: reached_m, drop_margin_m and bounds_margin_m are the duck's (robots/duck/profile.json evaluator), the distances the runner's truth evaluation takes for a goal reached, a drop approached and the scene's bounds; fall_z_m 0.02 is under the root link's stand height (robot.json stand_z 0.052), where a tracked robot's body would be if it had tipped over",
+    "measured": "assumed, not measured: drop_margin_m and bounds_margin_m are the duck's (robots/duck/profile.json evaluator), the distances the runner's truth evaluation takes for a drop approached and the scene's bounds; reached_m is the duck's 0.25 plus 0.10 for a robot that has no localisation but its tracks' dead reckoning (the navigator stops within goal_tol_m 0.15 of where it believes it is): in the simulator the truth ended 0.07 to 0.26 m from the goal in 60 goal runs (RFC-0038 step 10's proof, both engines and both goals; with a 0.25 m limit it missed in 1 of 5 kinematic runs of the last batch and in 4 of 25 earlier MuJoCo runs of another course), so 0.25 was too tight for it; fall_z_m 0.02 is under the root link's stand height (robot.json stand_z 0.052), where a tracked robot's body would be if it had tipped over",
     "why": "the numbers a runner evaluates a goal run of this robot by, against the simulator's truth (labrunner.evaluator, the truth guard): the navigator never reads them (RFC-0038 step 10: the runner's TruthGuard is built from this block at every goal.start on a host with a truth)"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},

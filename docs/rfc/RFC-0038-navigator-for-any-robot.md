@@ -4,7 +4,8 @@
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
-step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b and 9c; not built: 8, 10 and 11.
+step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b, 9c and 10 (the NXT in a simulator, not
+on a brick); not built: 8 and 11.
 **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just a type of robot
 amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
@@ -440,6 +441,9 @@ start and is not used.
   robot "senses" drops is in no profile key and the runner cannot read a plugin set, no runner
   run can plan on the box until step 10 registers the NXT's navigator, and the refusal's answer is
   unspecified. RFC-0040 section 4's S2 Built note says what the operator has to decide.*
+  *Update 2026-12-09 (step 10): the refusal is built, in the runner, on the operator's go for a
+  `senses` key in `hello` (contract 1.11) and a runner-side refusal, `free_box_blind_hazard`. See
+  the Step 10 note below.*
 - **Step 6m (the milestone), 2026-12-08:** the duck's challenge batch at 9dc4a94 (6c, 6d and 6e;
   a worktree pinned at that commit, clean), the step 0 batch's method (challenges 4, 14, 15, 2, 3,
   1 x seeds 1 to 5, depth impairment 1), in `/work/microduck-nav-runs/rfc38-6m/arm-6m`: 30 of 30
@@ -567,6 +571,108 @@ start and is not used.
   frames; a depth robot's `frame_kind` is the writer's default, not read from a profile;
   `RunWriter` does not list `finish` and `key`, which the payload and the server call; the signals
   of the NXT omit the IMU and the body by the caller's word, nothing checks them against its state.
+- **Step 10 (the NXT's registration and Mission Control), 2026-12-09:** `make_navigator` no longer
+  answers 501 for the registered NXT. Three commits: the contract (1.11), the free-box refusal and
+  the NXT. **Contract 1.11** (the operator approved both changes, 2026-12-09): `hello` reports
+  `senses: {drops}`, derived from the range plugin's `drops` rules (`contract.senses`, one source:
+  `range1d@1` gives `NO_DROPS` and so `false`, the duck's `tof8x8` `true`; a server that gives no
+  range plugin raises), and a map's `source` may be `scene`, which a scene-mode goal's map record
+  now says (`{mode: "scene", source: "scene"}`; the runner hands the navigator that source, so
+  RFC-0040 S2's `grid_file` is retired). The duck's behaviour and run file are as before: its
+  fixtures, `test_resolved_numbers.py` and `test_run_shape.py` sha256 unchanged, except the one
+  approved fixture (`payload_goals.json`, the `hello` lines). **The refusal** (D19, RFC-0040 Q10 as
+  answered): `free_box_blind_hazard`, the runner's, in `goal.start` after the `map_mode` checks and
+  before the last goal is closed. It applies when the goal would plan on the free box (the
+  profile's `localisation.source` is absent and the goal names no `map` or `map_mode`), the host
+  simulates the scene (a real host has none the runner knows), the scene has a hazard (a `drop` or a
+  box below the floor: `scenemap.hazards`) and the navigator's `hello` says it senses no drops now
+  (asked at the goal; a `hello` with no `senses`, a contract below 1.11, is refused too).
+  `libs/runner/CONTRACT.md` has the answer. **The NXT:** its registration names `python -m
+  navcore.generic`, the core's navigator for a robot that is a plugin set and a profile (no robot
+  package; navcore's own environment); its run writer names the robot by the profile's `id`
+  (`nxt-shooterbot`), declares the navigator's signals without an IMU or body state, and keeps the
+  sensor's frames as `range_frame`. Mission Control's `NxtAdapter.make_navigator` returns the
+  duck's `DuckNavigatorClient` at the adapter block's `navigator`, else the installation's
+  `robots.<robot>.navigator`, else 127.0.0.1:8061, for a robot file whose profile declares
+  `capabilities.navigator` (the NXT's now does: point goals, `within_s`); the old `robots.nxt` file
+  declares none and still gets the 501. The 9b items: `simhost.gate` gives a kind's gate, which for
+  the NXT's kinds is the connector's robot socket (`Kind.gate_is_robot`), and `gate_socket` takes
+  it; `remote.py` hands a navigator `--map` only when the profile's localisation names a source.
+  The profile numbers stay `measured: "assumed"`; the profile gains an `evaluator` block (the
+  duck's four numbers, assumed too), which the runner's truth guard needs. **Two things the
+  operator's brief did not have:** (1) the connector *does* serve `robot.health`, passing it to
+  nxt-web, which answers `{ok, battery_mv, link}`; the core's health thread read as robotd's
+  recorded "unhealthy" and wrote health signals the NXT's run does not declare, which killed the
+  run writer. The thread is now for a robot with joint limits only (`_body`), the duck's rule made
+  explicit, and nothing asks `robot.health` of the NXT (a mutant that does is killed). (2) The
+  runner's `GoalWatch` built a truth guard that read the duck's `apartment_layout.json` through
+  the registration's `sim` folder, which the NXT has none of, and `SystemExit` ended the
+  runner's handler thread: the goal ran with no one watching it and no answer. The guard now takes
+  the scene's own boxes for a robot with no simulator files (the layout rule `layout_from_boxes`,
+  boxes above the robot's `footprint.height_m` pass over it), and a goal the runner cannot watch
+  is cancelled with an answer that says so. **Proof:**
+  `apps/mission-control/tests/test_nxt_navigator_sim.py`, in `make test-control` (the NXT's
+  navigator is started by `lab-nav-server` from the registration; Mission Control's
+  `MissionControl` and its `rt.navigator` start and poll every goal; nxt-web `--sim` and
+  `lego-connect` through `simhost` on free loopback ports; no duck, no `sim-lock`: that lock is
+  taken by the `sim-*` targets only, and `test-lego`'s own simulator tests use free ports without
+  it). One run per goal on a freshly reset simulator: (a) the scene mode, the NXT at (0, 2.3) to
+  (1.0, 2.3) across the bedroom wall, the plan through the door gap; (b) a prior map, a floor plan
+  written as a file of its own (`source: floor_plan`), (-0.4, 2.3) to (1.0, 2.0), the plan through
+  the same gap. Each is reached by nxt-web's truth (`/api/sim/truth`: the runner's samples end
+  within the profile's `evaluator.reached_m` 0.35 m of the goal and so does nxt-web's truth
+  afterwards; the runner's truth guard finds no contact and no approach to the stairs; the stairs'
+  rectangle is never entered), the Observatory's catalog loads each run with no reject, range
+  frames kept as a `sensors.range` stream and no depth frame, and the map record says
+  scene/`scene` or prior/`floor_plan`. The free box, for the NXT on the apartment, is refused by
+  the runner's API with `free_box_blind_hazard` naming the robot, the scene, the stairs and what to
+  give, and Mission Control's client reports it as a refused goal; the robot does not move and
+  the runner counts no goal. **`evaluator.reached_m` is 0.35, not the duck's 0.25, and why:** the
+  navigator stops within `goal_tol_m` 0.15 of where it believes it is, and a robot with no
+  localisation but its tracks' dead reckoning is further off by truth. With 0.25 the e2e passed 10
+  of 10 runs per engine, then missed in 1 of 5 kinematic runs (0.256 m by truth; 5 of 5 MuJoCo);
+  the truth's end distances over 60 goal runs were 0.07 to 0.26 m (kinematic prior-map course:
+  median 0.22). The number is the profile's, assumed like the rest, and the profile's `measured`
+  says so; the navigator never reads it. With 0.35: kinematic 8 of 8 and MuJoCo 8 of 8 runs
+  passed (30 checks each), end distances up to 0.254 m. A bathroom prior-map course, with a floor
+  plan that has a wall the room does not, missed the 0.25 m in 4 of 25 MuJoCo runs (the
+  navigator said reached, nxt-web's truth said 0.27 to 0.30 m away, the dead-reckoned heading
+  having turned about 0.2 rad more than the robot); it was replaced by the door course above, and
+  the error was not tuned away: widening the connector's track width made it worse (8 of 8
+  failed). Mutants in
+  scratch copies of the committed tree, 13 of 13 killed by the unit tests (`senses.drops`
+  hard-coded `true`; a core server that gives no `senses`; the refusal skipped; the refusal
+  applied to a robot that senses drops; the scene source recorded as `prior`; the registration
+  without its navigator; the health thread asking `robot.health` of the NXT; the gate default
+  gone, and the gate default the depth socket; the truth guard with no scene layout; an unwatched
+  goal left running; `--map` always given; Mission Control's 501 again), and three of them (the
+  registration, the refusal and the source) also by the e2e alone. The duck: 19 fixtures,
+  `test_resolved_numbers.py` and `test_run_shape.py` byte for byte as before apart from
+  `payload_goals.json`. `make lint`, `test-libs`, `test-duck`, `test-lego`, `test-simhost-nxt`,
+  `test-observatory`, `test-control` and `test-control-page` EXIT=0 on part B; `test_prior_goal.py`
+  read the navigator's log while it was written and failed twice in a row under `make test-lego`
+  on a loaded machine (a half-written line), and now reads complete lines. **Where the RFC was
+  silent, the smallest rule:** `senses` missing is "did not say" and is refused; a real host
+  (no truth) is not refused; the generic server is `navcore.generic` in navcore's environment,
+  not a robot package; `evaluator` numbers the duck's, as assumed; the run key's robot is the
+  profile's `id`. **Not covered:** the real NXT or a brick (no run with `variant real`, no
+  hardware, no `senses` on a real host's refusal, which is not applied there); the EV3 (step 11:
+  `navcore.generic` takes its profile but nothing ran it); `go_to_object`, `go_to_area`,
+  `explore` and `inventory` goals on the NXT (the `capabilities.navigator` declares point goals
+  only); a prior map whose floor plan has a wall the room does not (tried on the bathroom: 5 of 5
+  kinematic runs passed, 4 of 25 MuJoCo runs missed; not in the committed test, so the plan
+  going round a wall only the file knows is not proved); a goal the robot
+  cannot reach, a stuck robot or a lease taken away on the NXT through Mission Control; Mission
+  Control's HTTP API and its page for a goal on the NXT (only the adapter's client was driven;
+  `make test-control-page` ran and passed but has no NXT goal test); the Observatory's pages on
+  an NXT run (the catalog loaded it; no page, no `sensors.range` viewer); the odometry's accuracy
+  (the profile's numbers and the connector's geometry are assumed, the sim's own; the truth ends
+  up to 0.26 m from the goal on the kinematic prior-map course, so `reached_m` 0.35 leaves 0.09
+  m, chosen from 60 runs, not from a model of the error); a scene other than the apartment; the
+  NXT's profile numbers (all `assumed`); the `evaluator` block's other numbers (copied from the
+  duck); the stale-profile case (a profile version changed between `hello` and the goal) on the
+  NXT; the runner on the tailnet or any machine but this one; and `make test-nxt-page` and `make
+  test-run-compat`, which `ci` runs and this did not.
 
 ## 5. Not in this RFC
 

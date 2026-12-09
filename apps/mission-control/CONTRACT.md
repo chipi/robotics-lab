@@ -27,7 +27,7 @@ is `{"ok": false, "error": {"code", "message", ...data}}` with an honest status 
 | 413 | `too_large` |
 | 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
 | 500 | `internal` (a bug: the server's stderr has the line) |
-| 501 | `not_built` (`share: split`, RFC-0014 step 10; the NXT has no navigator) |
+| 501 | `not_built` (`share: split`, RFC-0014 step 10; an NXT robot file that declares no navigator) |
 | 502 | `planner_failed` (the LLM planner did not answer, or not with goals) |
 | 503 | `robot_offline`, `navigator_unreachable` (a calibration: the robot's navigator did not answer), `facts_unavailable` (`robot`, `read_at`: the read of the robot's facts failed; `read_at` is when the older facts were read, null if never), `cancel_not_sent` (`goal_run`: the navigator did not take the cancel; the run goes on, and STOP stops the robot) |
 
@@ -737,9 +737,17 @@ are listed in `apps/nxt-web/README.md`.
 so its factsheet has none and the file sets the two as assumed values (0.3 and 1.5). The state has
 `mode`, `velocity` (computed from the tracks), `tracks {left, right}`, `link`, `battery_mv` and no
 `pose`; `battery_pct` is null (the voltage to percent curve of the cells is not known).
-The NXT has no navigator, so a goal for it is a run in the state `refused` ("this robot has no
-navigator"), and it has no map or recogniser. It is reached through nxt-web only, never through a
-device; nxt-web offline is the robot offline, and STOP is then accepted and not confirmed.
+The registered NXT has a navigator (RFC-0038 step 10): its profile's `capabilities.navigator`
+(point goals, `within_s`) gives it one, the core's own (`python -m navcore.generic`, which
+`lab-nav-server` starts, from the NXT's registration), reached by the duck's client at the
+adapter block's `navigator`, else the installation's `robots.<robot>.navigator`, else
+`127.0.0.1:8061`. A goal for it is judged by the simulator's truth in a simulator and runs on a
+map the goal names (`map_mode: scene` or a `map`: the free box is refused where the scene has a
+hazard it cannot sense, `libs/runner/CONTRACT.md`). It has no map of its own and no recogniser. A
+robot file that holds the robot itself and declares no navigator (the old `robots.nxt` file) is
+refused as before: a goal for it is a run in the state `refused` ("this robot has no navigator").
+It is reached through nxt-web only, never through a device; nxt-web offline is the robot
+offline, and STOP is then accepted and not confirmed.
 
 ## Robot files
 
