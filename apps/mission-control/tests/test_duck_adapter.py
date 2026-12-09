@@ -272,6 +272,15 @@ def call(method, path, body=None):
         return json.loads(exc.read())
 
 
+def start_run(body):
+    """POST /goal-runs, the run out of it; an answer with no run prints the error body, so a failure names its cause."""
+    resp = call("POST", "/goal-runs", body)
+    if "run" not in resp:
+        print("POST /goal-runs answered no run:", json.dumps(resp), "robot:", json.dumps(robot().get("goal_run")), flush=True)
+    assert "run" in resp, resp
+    return resp["run"]
+
+
 def robot():
     return call("GET", "/robots/duck-sim")["robot"]
 
@@ -450,7 +459,7 @@ check("the holder as it changes is on the stream", wait_for(lambda: any(e["kind"
 # a goal run on the navigator server
 mc.sites.create("Home", "apartment")
 call("PUT", "/robots/duck-sim/site", {"site": "home"})
-run = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 1.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+run = start_run({"goal": {"kind": "point", "params": {"x": 1.0, "y": 0.0}}, "robots": ["duck-sim"]})
 check("a goal starts on the navigator server, with the run key at once, and the Watch link points at the Observatory",
       run["state"] == "running" and run["run_key"] == nav.key and run["watch"] == "http://127.0.0.1:8070/watch/" + nav.key, run)
 spec = nav.started[0]
@@ -506,10 +515,10 @@ check("the run's result names the site's own object (navigator ids are mapped)",
 # refusals and failures of the server
 check("the robot is free again before the next goal", wait_for(lambda: robot()["goal_run"] is None), robot()["goal_run"])
 nav.mode, nav.state = "held", "running"
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 1.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 1.0, "y": 0.0}}, "robots": ["duck-sim"]})
 check("a robot another client holds: the server's refusal is the run's reason, the run is refused", r["state"] == "refused" and "driven by script" in r["reason"], r)
 nav.mode = "ok"
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
 cancelled = call("POST", f"/goal-runs/{r['id']}/cancel")["run"]
 check("cancel goes to the server and answers at once: the run is the navigator's to end, and says when the cancel was requested",
       nav.cancelled == 1 and cancelled["state"] in ("running", "cancelled") and (cancelled["state"] == "cancelled" or cancelled.get("cancel_requested_at")), cancelled)
@@ -525,23 +534,23 @@ check("a goal with a start pose is accepted as a run (its refusal is the run's s
 r = resp.get("run", {})
 check("must fail: a navigator below contract 1.5 would ignore a start pose and run the goal in the wrong frame: refused before goal.start, saying why",
       r["state"] == "refused" and "takes no start pose" in r["reason"] and "1.0" in r["reason"] and len(nav.started) == n_started, r)
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": POINT, "robots": ["duck-sim"]})
 check("... and the same goal with no start pose still starts on it (an older navigator keeps working)", r["state"] == "running" and "start_pose" not in nav.started[-1], r)
 call("POST", f"/goal-runs/{r['id']}/cancel")
 wait_for(lambda: run_of(r["id"])["state"] == "cancelled")      # the cancel's answer is not the run's end: the poll sees it
 nav.contract, nav.state, nav.reason = CONTRACT, "running", None
 cancelled_before = nav.cancelled
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
+r = start_run({"goal": POINT, "robots": ["duck-sim"], "start_pose": START})
 check("must fail: a 1.5 navigator that answers no `placed` did not hear the pose: the goal is cancelled and refused",
       r["state"] == "refused" and "no `placed`" in r["reason"] and nav.cancelled == cancelled_before + 1, r)
 nav.mode, cancels_seen = "no_cancel", nav.cancel_seen
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
+r = start_run({"goal": POINT, "robots": ["duck-sim"], "start_pose": START})
 check("a goal.cancel that gets no answer after an unplaced start pose is not an uncaught failure: the run is refused as before",
       r["state"] == "refused" and "no `placed`" in r["reason"] and nav.cancel_seen == cancels_seen + 1, (r["state"], r["reason"], nav.cancel_seen))
 nav.mode = "ok"
 nav.placed = {"pose": {**START, "frame": "site"}, "frame": {"x": 0.5, "y": -1.0, "yaw": math.pi / 2}}
 nav.state, nav.reason = "running", None
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": {**START, "yaw": START["yaw"] + 2 * math.pi}})["run"]
+r = start_run({"goal": POINT, "robots": ["duck-sim"], "start_pose": {**START, "yaw": START["yaw"] + 2 * math.pi}})
 check("a 1.5 navigator gets goal.start with the start pose (yaw wrapped), and the run keeps it among its conditions",
       r["state"] == "running" and abs(nav.started[-1]["start_pose"]["yaw"] - START["yaw"]) < 1e-9 and nav.started[-1]["start_pose"]["x"] == 2.0
       and r["conditions"]["start_pose"]["y"] == 1.0, (r["state"], nav.started[-1].get("start_pose")))
@@ -565,7 +574,7 @@ check("must fail: Mission Control sent robotd's raw odometry, unscaled and unpla
 call("POST", f"/goal-runs/{r['id']}/cancel")
 wait_for(lambda: run_of(r["id"])["state"] == "cancelled")
 nav.state, nav.reason = "running", None
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": POINT, "robots": ["duck-sim"]})
 check("a goal with no start pose leaves the placed frame: the pose is odometry, scaled by the navigator",
       wait_for(lambda: shown_pose()[:2] == (round(robotd.x * nav.scale, 4), 0.0) or None), shown_pose())
 call("POST", f"/goal-runs/{r['id']}/cancel")
@@ -581,11 +590,11 @@ nav.placed = None
 # the navigator contract (libs/runner/CONTRACT.md): what Mission Control refuses of a navigator
 nav.state, nav.reason, nav.contract = "running", None, "2.0"
 n_started = len(nav.started)
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
 check("must fail: a navigator speaking another major version of the contract is refused before a goal starts, both versions said",
       r["state"] == "refused" and "2.0" in r["reason"] and CONTRACT in r["reason"] and len(nav.started) == n_started, r)
 nav.contract = "1.0"
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
 nav.state = "aborted"
 end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]))
 check("must fail: a state the contract does not have ends the run failed, saying which state", end and end["state"] == "failed"
@@ -604,13 +613,13 @@ for mode in ("drop_start", "reset_start"):
           len(nav.started) == n_started + 1 and nav.cancelled == cancelled_before + 1 and r["state"] == "failed"
           and "may have started" in r["reason"] and "running" not in seen and mc.robots["duck-sim"].active is None, (r["state"], r["reason"], seen, nav.cancelled))
 nav.mode, nav.state = "ok", "running"
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
 nav.mode = "silent"
 end = wait_for(lambda: run_of(r["id"])["state"] != "running" and run_of(r["id"]))
 check("a navigator server that stops answering ends the run interrupted, with why", end and end["state"] == "interrupted" and "stopped answering" in end["reason"],
       end and (end["state"], end["reason"]))
 nav.stop()
-r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+r = start_run({"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
 check("with the server down a goal is refused, saying so", r["state"] == "refused" and "did not answer" in r["reason"], r)
 
 # the gate gone
