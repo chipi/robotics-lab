@@ -55,6 +55,7 @@ no, source:
 ```json
 {
   "sensor_version": 1,
+  "revision": 1,
   "id": "ev3-us",
   "name": "LEGO MINDSTORMS EV3 Ultrasonic Sensor",
   "maker": "LEGO",
@@ -88,7 +89,8 @@ no, source:
 
 ```json
 "units": {
-  "US-2": {"sensor": "ev3-us", "serial": null, "where": {"robot": "ev3-base", "port": "4"},
+  "US-2": {"sensor": "ev3-us", "serial": null, "hardware_revision": null, "firmware": null,
+           "where": {"robot": "ev3-base", "port": "4"},
            "since": "2026-11-20", "acquired": "2015", "status": "ok",
            "calibration": {"range_offset_m": {"value": null, "evidence": []}}, "notes": ""}
 }
@@ -109,15 +111,32 @@ no, source:
                       "emergency_mm": 150, "reflex_ahead_m": 0.33}}
 ```
 
-- **The resolution chain**, later wins: the sensor page's facts → its `sim.<simulator>` terms
-  (simulator runs only) → its `navigator` settings → the unit's calibration → the robot profile's
-  own value. Every resolved value records the layer it came from, so a page can show it.
+- **The resolution chain**, later wins: the sensor page's facts → the facts of the unit's
+  hardware revision → the page's `sim.<simulator>` terms (simulator runs only) → its `navigator`
+  settings → the unit's calibration → the robot profile's own value. Every resolved value records
+  the layer it came from, so a page can show it.
 - **Inline values stay valid**: a profile without `sensor` reads as today. Adding `sensor` and
   `unit` is additive; `profile_version` does not change.
-- **The checksum problem:** a sensor page or unit can now change what a robot runs without the
-  profile file changing. A run therefore records the **resolved** sensors block and its own
-  checksum, beside the profile's, plus each sensor page's git blob id and the unit record's hash.
-  Open question Q2.
+- **Run identity (decided by the operator, 2026-12-09).** Today one checksum says which numbers a
+  robot ran with: the profile's (`profile.py:713-720`), shown on the robot's page
+  (`apps/mission-control/src/mission_control/core.py:174`) and compared with the one the navigator
+  says it runs when a goal starts, a difference said as a decision on the goal run
+  (`duck.py:482-491`). With the chain, a merged sensor page or an accepted unit calibration changes
+  what the navigator uses while the profile file, and its checksum, stay the same. So every run
+  that uses sensors (a robot's goal run, a challenge or A/B run, and a Workshop session) records:
+  - the **resolved** sensors block: every value as used, with the layer it came from;
+  - `sensors_checksum`: the same canonical hash as the profile's, over that resolved block;
+  - for each sensor: the page's `id`, `revision` and git blob id, and the unit's label, serial,
+    `hardware_revision`, `firmware` and the hash of its record.
+
+  Mission Control and the navigator compare `sensors_checksum` at a goal's start as they compare
+  the profile's today. Two runs are comparable only when both checksums match.
+- **Revisions.** Two sensors can look the same and not be: the D435f is a D435 with an IR-pass
+  filter, and its depth starts 4.7 mm behind the front glass where the D435's starts 4.2 mm behind
+  (the D400 datasheet, March 2026). A sensor page has a `revision`, raised when a fact changes; a
+  model with hardware revisions keeps the facts that differ under `revisions.<name>`, and a unit
+  names its `hardware_revision` and `firmware` (read from the device where it reports them, else
+  typed by the operator). The chain resolves a unit's revision before its calibration.
 
 ### 3.5 Standards
 
@@ -161,8 +180,9 @@ page until a bench settles it.
 ## 5. Open questions
 
 1. **Units per machine or in the repository.** Recommended: per machine (the installation file).
-2. **Run identity.** Record the resolved sensors block and its checksum beside the profile's
-   (recommended), or forbid a sensor page from changing a robot's numbers without a profile edit.
+2. **Run identity.** Decided by the operator 2026-12-09: record the resolved sensors block and
+   its checksum beside the profile's, with the sensor pages' revisions and the units' hardware
+   revisions and firmware (section 3.4).
 3. **Degrees or radians.** Keep degrees (recommended: the profiles already use them, and
    SENSORS-VS-ROS decided it), converting at a ROS boundary.
 

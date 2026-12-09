@@ -214,8 +214,8 @@ Ordered as the operator accepted, 2026-12-09 ([the plan](../wip/WORKSHOP-PLAN.md
 
 ## 5. Open questions
 
-1. **ADR-0025.** Accept the amendment in section 3.1 (a third job behind the same origin), or keep
-   two surfaces and build the Workshop as Mission Control pages? Recommended: the amendment.
+1. **ADR-0025.** Decided by the operator 2026-12-09: amend it as section 3.1 says (a third job,
+   "the Workshop tests sensors", behind the same origin); ADR-0025 carries the amendment.
 2. **Unit calibration's owner.** The Workshop (recommended: it is a sensor's, not a robot's) or
    Mission Control (today's owner of calibration).
 3. **Where units live.** The installation file (recommended: per machine, the operator's, nothing
