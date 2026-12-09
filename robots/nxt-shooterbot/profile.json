@@ -73,12 +73,12 @@
   },
   "sensors": {
     "ultrasonic": {
-      "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
+      "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55, "fov_deg": 30,
       "mount": {"x_m": 0.10, "y_m": 0.0, "z_m": 0.08},
       "emergency_mm": 150,
       "reflex_ahead_m": 0.35,
       "reflex_margin_m": 0.0,
-      "measured": "assumed, not measured. mount: nxt_lab.world.WorldParams us_forward_m 0.10, us_height_m 0.08 (apps/nxt-web/src/nxt_lab/world.py, marked UNVERIFIED there: the brick's sensor is not measured). emergency_mm 150: the brick's own forward stop under 15 cm on the sensor (apps/nxt-web/src/nxt_lab/deadman.py MIN_CM). reflex_ahead_m 0.35: a distance ahead of the body's centre = the brick's stop at 0.15 m on the sensor + the sensor's mount 0.10 m + 0.10 m to stop in (LEGO-V1.md, the EV3 base: a stop from full power takes 9.5 cm; the NXT's is not measured). reflex_margin_m 0: one beam straight ahead, the corridor is the body's own half width",
+      "measured": "assumed, not measured. mount: nxt_lab.world.WorldParams us_forward_m 0.10, us_height_m 0.08 (apps/nxt-web/src/nxt_lab/world.py, marked UNVERIFIED there: the brick's sensor is not measured). emergency_mm 150: the brick's own forward stop under 15 cm on the sensor (apps/nxt-web/src/nxt_lab/deadman.py MIN_CM). reflex_ahead_m 0.35: a distance ahead of the body's centre = the brick's stop at 0.15 m on the sensor + the sensor's mount 0.10 m + 0.10 m to stop in (LEGO-V1.md, the EV3 base: a stop from full power takes 9.5 cm; the NXT's is not measured). reflex_margin_m 0: one beam straight ahead, the corridor is the body's own half width. fov_deg 30: the cone the simulated sensor reads across, nxt_lab.world.WorldParams us_cone_deg (marked UNVERIFIED there: from memory of the data sheet); range1d@1 asks a map whether the cone's nearest echo is the map's own (RFC-0038 D5, acceptance gap N7)",
       "why": "the navigator's reflex for the ultrasonic (range1d@1, RFC-0038 step 9): it stops before the brick's own 15 cm stop does, so the stop is the navigator's and recorded"
     },
     "colour": {"kind": "colour", "port": "3", "source": "nxt-web"}

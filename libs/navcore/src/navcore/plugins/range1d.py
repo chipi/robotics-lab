@@ -8,6 +8,12 @@ What the navigator makes of one frame, derived once (`derive`): one obstacle ret
 reports neither, and `unseen_ahead` has no floor to have seen (None: nothing is unseen). `block` is how far ahead of the robot's centre
 the return lies when it is inside the reflex's corridor (`footprint.radius_m` + `reflex_margin_m` each side), as tof8x8's is.
 
+The echo can come from anywhere in the cone (`sensors.<id>.fov_deg`, optional) but the point is placed on the axis: a cabinet at the
+cone's edge, seen from the hall, became a point in the doorway beside it (acceptance gap N7). So when the navigator has a map, it asks
+`map_explains`: is the map's own nearest surface across the cone no farther than the echo plus the surface's lethal ring? Then the echo is
+the map's, not a new obstacle, and it adds no point; a nearer echo (something the map does not have) does, on the axis as before. A sensor
+that declares no `fov_deg` cannot say, and every echo is remembered as it was.
+
 Nothing here assumes an 8x8 or a number of beams: `rel` is a list of returns in the robot's frame (ahead, left, height, kind), whatever the
 sensor, and the hazards are lists that may be empty.
 
@@ -82,6 +88,7 @@ class Range1d:
         opt = lambda path: float(profile.get(f"sensors.{self.sensor_id}.{path}", 0.0))                   # noqa: E731
         self.mount_x_m, self.mount_y_m, self.mount_z_m = req("mount.x_m"), opt("mount.y_m"), opt("mount.z_m")
         self.range_m = req("range_m")
+        self.half_cone_rad = math.radians(opt("fov_deg")) / 2.0    # 0: the cone is not declared, the map cannot explain an echo
         self.reflex_ahead_m, self.emergency_mm = req("reflex_ahead_m"), req("emergency_mm")
         self.reflex_half_w_m = number(profile, "footprint.radius_m") + req("reflex_margin_m")
         self.impairment = NoImpairment()
@@ -135,6 +142,29 @@ class Range1d:
         navigator places it with the pose); [] for nothing in range."""
         m = frame.get("range_m")
         return [] if m is None or m > within_m else [(self.mount_x_m + m, self.mount_y_m)]
+
+    def map_explains(self, frame: dict, pose: tuple, grid: dict, margin_m: float) -> bool:
+        """Is this frame's echo the map's own? `grid` is the planner's map (res_m, origin, width, height, cells: "#" occupied), `pose` the
+        robot's (x, y, yaw) in its frame. True when some ray across the cone meets an occupied cell no farther than the echo plus margin_m
+        (the lethal ring the planner already grows round every map surface); False for no echo, no declared cone, or when the nearest
+        thing the map has is farther: the sensor read nearer than the map says, so something is there that the map does not have."""
+        m = frame.get("range_m")
+        if m is None or self.half_cone_rad <= 0.0:
+            return False
+        reach = m + margin_m
+        res, (ox, oy), w, h, cells = grid["res_m"], grid["origin"], grid["width"], grid["height"], grid["cells"]
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        sx, sy = pose[0] + c * self.mount_x_m - s * self.mount_y_m, pose[1] + s * self.mount_x_m + c * self.mount_y_m
+        step = res / 2.0
+        rays = max(1, math.ceil(2.0 * self.half_cone_rad * reach / step))      # no cell wider than a step is passed between two rays
+        for k in range(rays + 1):
+            a = pose[2] - self.half_cone_rad + 2.0 * self.half_cone_rad * k / rays
+            dx, dy = math.cos(a), math.sin(a)
+            for i in range(int(reach / step) + 1):
+                cx, cy = math.floor((sx + i * step * dx - ox) / res), math.floor((sy + i * step * dy - oy) / res)
+                if 0 <= cx < w and 0 <= cy < h and cells[cy * w + cx] == "#":
+                    return True
+        return False
 
     def low_points(self, frame: dict, state: dict, within_m: float = WITHIN_M) -> list:
         """An ultrasonic has no low band."""

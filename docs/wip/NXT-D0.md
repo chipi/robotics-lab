@@ -96,7 +96,10 @@ plain entries:
   (conflict 2 in NXT-MVP1.md): declared as a list entry with id, kind, port and range, nothing more.
   The cone, its mount height and its angle are **not** in the declaration: until D1 measures them
   they are the sim's parameters (`WorldParams`, below), and when measured they move into profile
-  v2's `mount` and `fov`.
+  v2's `mount` and `fov`. *Changed 2026-12-09 (acceptance gap N7): the profile declares the cone,
+  `fov_deg` 30, assumed and the sim's own (nxt-web's `test_sim` pins the two together); the
+  navigator's map rule for the ultrasonic's echoes reads it (RFC-0038, the N7 note). The mount has
+  been in the profile since step 9.*
 - **`source` names a connection** (the key in the installation's `connections`, section 3). Today
   every sensor's source is `nxt-web`. The Pi module adds entries with `source: "pi"` and the Pi's
   own kinds, with no change to the shape (RFC-0025 §3.10, "a source per sensor").

@@ -917,7 +917,11 @@ class Navigator:
         (fv.pose), the tick's only when the frame has none: frames come at 15 Hz and ticks at 10 Hz, and during a pivot at
         0.8 rad/s the tick's pose is up to 0.08 rad off, a point at 0.6 m some 5 cm (the review of 2026-11-16)."""
         pose = fv.pose or tick_pose
-        return self._remember(self.range.obstacle_points(fv.frame, fv.state, within_m=self.layer_m), pose) + \
+        pts = self.range.obstacle_points(fv.frame, fv.state, within_m=self.layer_m)
+        explains = getattr(self.range, "map_explains", None)       # only a sensor whose echo can come from off its axis (range1d@1's cone) has it
+        if pts and explains is not None and explains(fv.frame, pose, self._map_raw or self.mapd_grid(), self.ring_m):
+            pts = []       # the map's own surface, which the planner grows already: a point on the beam's axis would be a wall where there is none
+        return self._remember(pts, pose) + \
             self._remember_low(self.range.low_points(fv.frame, fv.state, within_m=self.layer_m), pose,
                                (fv.frame.get("seq"), fv.frame.get("t_ns")))
 

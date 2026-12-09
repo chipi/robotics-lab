@@ -88,6 +88,9 @@ tilted = Box("wall", 1.0, 0.0, 0.0, 1.0, 0.05, 5.0, yaw=math.radians(20))
 centre = World([tilted], None, WorldParams(us_rays=1), (0.0, 0.0, 0.0)).range_cm()
 cone = World([tilted], None, WorldParams(us_cone_deg=20.0), (0.0, 0.0, 0.0)).range_cm()
 check("a wall at 20 degrees: the centre ray reads its face (by hand 84.66 cm), the cone reads the nearest echo, which is nearer", centre == 85 and cone < centre, (centre, cone))
+profile_cone = json.loads((Path(__file__).resolve().parents[3] / "robots" / "nxt-shooterbot" / "profile.json").read_text())["sensors"]["ultrasonic"]["fov_deg"]
+check("the NXT's profile declares the cone this world reads across: range1d@1 asks the map about that cone (acceptance gap N7), so the two are one number",
+      profile_cone == WorldParams().us_cone_deg, (profile_cone, WorldParams().us_cone_deg))
 low = World([Box("shin_high", 0.5, 0.0, 0.2, 1.0, 0.05, 5.0)], None, WorldParams(), (0.0, 0.0, 0.0))
 check("a box above the sensor's height is not an echo and not an obstacle", low.range_cm() == 255 and low._free(0.4, 0.0))
 beyond = World([Box("far", 3.5, 0.0, 0.0, 1.0, 0.05, 5.0)], None, WorldParams(), (0.0, 0.0, 0.0))

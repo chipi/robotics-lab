@@ -675,6 +675,33 @@ start and is not used.
   duck); the stale-profile case (a profile version changed between `hello` and the goal) on the
   NXT; the runner on the tailnet or any machine but this one; and `make test-nxt-page` and `make
   test-run-compat`, which `ci` runs and this did not.
+- **Acceptance gap N7 (the ultrasonic's memory on a map), 2026-12-09:** NXT in MuJoCo, scene mode,
+  (0.91, 2.22) to (2.0, 0.5): the goal ended `refused`, "no path on the map", after 22 s. The cause,
+  from the run's ticks and the simulator's truth: `range1d@1`'s echo is the nearest in the 30 degree
+  cone, and the memory put it on the beam's axis. From the hall (truth (0.17, 0.66), heading -1.13
+  rad, 0.27 m from the door's wall) the cone's edge read the office's cabinet at 0.73 m, 15 degrees
+  off, at (0.67, 0.02), with the axis free for 1.68 m; the point went to (0.41, -0.12), 0.3 m from the
+  cabinet and in the door gap (x 0.44 to 0.56, y -0.2 to 0.6). 11 of the 29 points the refusal was
+  made on are in the gap, and 4 more lie 0.09 to 0.17 m north of the cabinet, which ends at y 0.18:
+  its edge's echoes, put on the axis. The memory is never cleared by a beam that later reads free,
+  and the belief was 0.08 m off the truth by then, a second, smaller error. The rule: the sensor may
+  declare `sensors.<id>.fov_deg` (the NXT's is 30, nxt-web's `us_cone_deg`), and `range1d@1.map_explains`
+  says whether the map's nearest surface across the cone is within the echo plus the lethal ring
+  (`footprint.lethal_m`, which the planner grows round every map surface anyway); the navigator's
+  `_remember_frame` then adds no point. An echo nearer than the map's surface by more than the ring
+  is a new obstacle and goes on the axis as before; a sensor with no declared cone, and the duck's
+  8x8, remember as they did. On the recorded beams the memory is 20 points before and 1 after, none in
+  the gap, and a path crosses the door (`test_range_memory.py`, which fails before: 8 points in the
+  gap). **Not changed, and why:** the end state. `libs/runner/CONTRACT.md` defines `refused` as "the
+  navigator would not start or go on, and says why: no path on the map", `Navigator.go_to` answers it
+  after any time spent and the duck's explorer reads that same answer, so a goal that moved and then
+  lost its path ending `failed` is a change of the contract's meaning and of the duck's runs: a
+  version change, left to the operator. **Not covered:** MuJoCo runs of this course are not
+  repeatable to the cm, and 5 of 5 runs of it before the rule and 3 of 3 after reached (the refusal
+  was a marginal case of the same cause), so no end-to-end test is kept; the kinematic engine cannot
+  run it (its odometry's heading drifts, the belief ends 0.8 m from the truth and the goal stalls
+  with or without the rule); the EV3's profile declares no cone, so its echoes are remembered as
+  before; the nxt-web's `us_cone_deg` is "from memory of the data sheet", not measured.
 
 ## 5. Not in this RFC
 
