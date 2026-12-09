@@ -279,6 +279,15 @@ def start_run(body):
     resp = call("POST", "/goal-runs", body)
     if "run" not in resp:
         print("POST /goal-runs answered no run:", json.dumps(resp), "robot:", json.dumps(robot().get("goal_run")), flush=True)
+        if (resp.get("error") or {}).get("code") == "robot_offline":     # a flake with no known cause: what the tick thread was doing, while it is still stuck
+            import sys
+            import traceback
+            link = mc.robots["duck-sim"].link
+            print(f"OFFLINE-DIAG ok_age={time.monotonic() - (link.ok_at or 0):.2f}s last_error={link.last_error!r} errors={link.errors}", flush=True)
+            for tid, frame in sys._current_frames().items():
+                name = next((t.name for t in threading.enumerate() if t.ident == tid), tid)
+                if str(name).startswith("robot-"):
+                    print(f"OFFLINE-DIAG thread {name}:\n" + "".join(traceback.format_stack(frame)), flush=True)
     assert "run" in resp, resp
     return resp["run"]
 
