@@ -41,7 +41,12 @@ The full answer, with why the navigator has no UI of its own, is in
    as runs.
 4. **Phase 2:** live mode, the cameras first (depthai and pyrealsense2 are new dependencies: the
    operator's approval first); live compare and its gap rules; proposals.
-5. **With MVP 2:** the Gazebo column, each Gazebo sensor model benched as MVP 2 adds it.
+5. **The navigator's bench, after the Workshop and before MVP 2** (the operator, 2026-12-09): the
+   Workshop's equivalent for the navigator, a place to test it on purpose (a navigator version
+   against chosen scenes, runs compared; today the command line's `lab-challenge`, frozen scenarios
+   and A/B nights). Its own PRD and RFC; the point is to round out the portfolio and settle its seams
+   and core functions before MVP 2.
+6. **With MVP 2:** the Gazebo column, each Gazebo sensor model benched as MVP 2 adds it.
 
 ## Documents to write
 
@@ -51,6 +56,7 @@ The full answer, with why the navigator has no UI of its own, is in
   `sensor_msgs`, REP-103, 105, 117, 118, 145, URDF, SDFormat, MJCF, the `camera_info` YAML; SensorML
   and IEEE 1451 TEDS read before deciding).
 - Then a review of the three by the advisor (Fable), its findings brought to the operator.
+- Later, before MVP 2: a PRD and an RFC for the navigator's bench.
 
 ## Open
 

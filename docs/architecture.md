@@ -147,7 +147,9 @@ makes sure what it senses is true.**
 What is missing is a place to test the navigator itself on purpose. Today that is the command line
 (`lab-challenge`, frozen scenarios, the A/B nights). A browser form of it would be a challenge bench
 (a navigator version against chosen scenes, runs compared), the navigator's equivalent of the
-Workshop; it is an idea, not part of the Workshop, and nothing is planned for it.
+Workshop. **Decided 2026-12-09 (the operator):** it gets its own proposal, built after the Workshop
+and before MVP 2, so the portfolio (Mission Control, the Observatory, the Workshop, the navigator's
+bench) is whole and its seams and core functions are settled first ([the plan](wip/WORKSHOP-PLAN.md)).
 
 ## The whole picture
 
