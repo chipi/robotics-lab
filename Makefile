@@ -363,7 +363,7 @@ test-control-image: ## Mission Control's image: build it, run it with the fake r
 # ---- Composite tiers ---------------------------------------------------------
 
 .PHONY: ci-fast
-ci-fast: lint test-sim-lock test-deploy test-libs test-lego-connector test-simhost-nxt test-lego test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
+ci-fast: lint test-sim-lock test-deploy test-makefile test-libs test-lego-connector test-simhost-nxt test-lego test-web test-unit test-ev3 test-duck test-observatory test-control ## What every push must pass (fast feedback): every project's unit tests
 	@echo "ci-fast PASS"
 
 .PHONY: ci
@@ -466,6 +466,12 @@ deploy-rollback: ## Deploy the commit that ran before the current one (the recor
 deploy-smoke: observatory-sync ## The smoke alone: health of both, /lib/, the pages in headless Chromium, against the stack that runs (DEPLOY_ARGS for its ports)
 	@$(PYTHON) scripts/deploy.py smoke $(DEPLOY_ARGS)
 
+.PHONY: test-makefile
+test-makefile: ## The Makefile's own plans: `make robots` falls back to robots-duck when there is no MuJoCo python (dry run, builds nothing)
+	@$(PYTHON) scripts/test_makefile_robots.py >$(TEST_TMP)/test_makefile_robots.log 2>&1 \
+	  || { cat $(TEST_TMP)/test_makefile_robots.log; echo "test-makefile FAIL"; exit 1; }
+	@echo "test-makefile PASS"
+
 test-deploy: ## scripts/deploy.py's self-test: a named commit's files, the overlay and its mounts, the record and the rollback, a dry run changing nothing (no Docker)
 	@$(PYTHON) scripts/test_deploy.py >$(TEST_TMP)/test_deploy.log 2>&1 \
 	  || { cat $(TEST_TMP)/test_deploy.log; echo "test-deploy FAIL"; exit 1; }
@@ -500,8 +506,13 @@ test-touches: ## The body server's touches patch applied to a copy of Pollen's b
 	$(PYTHON) scripts/test_host_setup_touches.py
 
 .PHONY: robots rerun-export
-robots: ## The robots' descriptions (RFC-0011): the duck's URDF and meshes from Pollen's MuJoCo model (MUJOCO_PYTHON)
+# With no MUJOCO_PYTHON (a machine, or a fresh worktree on one, without Pollen's checkout) the target is robots-duck: the pages' "make robots" works anywhere.
+ifneq ($(wildcard $(MUJOCO_PYTHON)),)
+robots: ## The robots' descriptions (RFC-0011): the duck's URDF and meshes from Pollen's MuJoCo model (MUJOCO_PYTHON); without that python, robots-duck's
 	$(MUJOCO_PYTHON) robots/duck/from_mjcf.py
+else
+robots: robots-duck
+endif
 
 # The duck's meshes for a machine that has no Pollen checkout (CI): microduck_rl at the commit the committed robot.urdf and fk_fixture.json were
 # built from (0daab160, develop, 2026-11-10; the commit docs/wip/PHASE0-SPIKE.md records), fetched shallow, and the MuJoCo that built them (3.10.0,

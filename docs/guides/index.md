@@ -16,4 +16,5 @@ Start with Mission Control and the Observatory: a run started in one is watched 
 
 **Retaking the screenshots:** `make screenshots-guides` (Mission Control and the Observatory) and
 `make screenshots-nxt`. They need no simulator; the Body and Explorer shots need the robot meshes
-(`make robots`).
+(`make robots`: the meshes are not in git; it builds them from Pollen's checkout,
+else from the pinned model it fetches, so a fresh worktree has them too).
