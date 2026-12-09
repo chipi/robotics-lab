@@ -116,6 +116,39 @@ module when the runner starts (the check cannot see that, by design). The naviga
 `runfile.installation` or `runfile.registry`: it gets everything as arguments;
 and a test checks that importing the payload or the navigator API loads neither.
 
+### Who owns what, and where each part shows itself
+
+The operator's question of 2026-12-09, "the navigator has no UI of its own: how do we think about
+that?", answered here so it is not asked again.
+
+- **Mission Control** owns the robots, their leases, the sites, the goals and mission planning (the
+  planner in `libs/missions`). It operates: it hands a navigator a goal and shows what happens. It
+  does not navigate, and how a navigator works is on its "never knows" list above.
+- **The navigator** owns navigation: localise, plan the path, drive to the goal. It has **no UI of
+  its own, by design**: it is the part under test, a headless process that must run the same in a
+  simulator and on a real robot, and everything it does crosses its contract (the navigator API)
+  and the run it writes. A screen of its own would be a second way out of it, round the seam.
+- **The Observatory** owns reading runs. It is where the navigator's work is seen afterwards: the
+  plan, the obstacle memory, belief against the truth, its decisions over time.
+- **The Workshop** (planned, [the plan](wip/WORKSHOP-PLAN.md)) owns sensors: units, bench sessions,
+  and proposals to change a sensor profile. It never drives a robot.
+
+So the navigator shows itself in three places, none of them its own:
+
+| Where | What of the navigator | When |
+| --- | --- | --- |
+| Mission Control, the Goal panel and goal runs | its decisions as it drives, the plan, the map; Cancel | live |
+| The Observatory | the plan, memory, belief and truth, decisions, the scene | afterwards |
+| Mission Control, Settings | its numbers: the robot profile's terms, versioned | before a run |
+
+In one line: **Mission Control operates it, the Observatory shows what it did, and the Workshop
+makes sure what it senses is true.**
+
+What is missing is a place to test the navigator itself on purpose. Today that is the command line
+(`lab-challenge`, frozen scenarios, the A/B nights). A browser form of it would be a challenge bench
+(a navigator version against chosen scenes, runs compared), the navigator's equivalent of the
+Workshop; it is an idea, not part of the Workshop, and nothing is planned for it.
+
 ## The whole picture
 
 ```mermaid

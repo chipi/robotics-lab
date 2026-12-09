@@ -12,6 +12,9 @@ profile with the session as evidence.
 
 ## Who owns what
 
+The full answer, with why the navigator has no UI of its own, is in
+[the architecture document](../architecture.md#who-owns-what-and-where-each-part-shows-itself).
+
 - **Mission Control:** robots, leases, sites, goals and mission planning (`libs/missions`).
 - **The navigator:** navigation: localise, plan the path, drive to the goal (`libs/navcore`).
 - **The Observatory:** reading runs; it turns a moment of a run into a bench case.
