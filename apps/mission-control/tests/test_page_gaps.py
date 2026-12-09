@@ -266,7 +266,7 @@ with sync_playwright() as p:
     if want('alarm'):
         pg = newpage()
         go(pg)
-        wait(pg, "!!document.getElementById('robot-fake-1')")
+        wait(pg, "!!document.getElementById('robot-fake-1') && document.getElementById('conn').textContent === 'live'")
         for n, sev in ((1, "major"), (2, "minor")):
             mc.bus.emit("anomaly", robot="fake-1", goal_run=NEWER, watch="http://127.0.0.1:8070/watch/fake/s/r#t=3.5",
                         anomaly={"n": n, "t": 3.5 + n, "anomaly": "joint_overload", "source": "robot", "module": "body", "severity": sev,

@@ -922,7 +922,7 @@ with sync_playwright() as p:
 
             with soft(f"{view}, {where}: evidence"):
                 boot(ep, root, "window.__mc && window.__mc.ready")
-                ep.wait_for_timeout(300)
+                ep.wait_for_function("document.getElementById('conn').textContent === 'live'", timeout=8000)
                 check(f"{view}, {where}: the phone overview with no run and no alarm fetches evidence.js not at all", evidence_fetched() == [], evidence_fetched())
                 mc.bus.emit("anomaly", robot="duck-1", goal_run=7, watch=WATCH + "#t=3.5", anomaly=ANOMALY)
                 wait(ep, "!document.getElementById('alarm').hidden")
