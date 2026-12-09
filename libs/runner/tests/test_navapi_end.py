@@ -15,6 +15,7 @@ from runfile import keys, mcapio
 from runfile.catalog import Catalog
 
 failures = []
+navapi.evaluator_layout = lambda scene_file, data: None      # a goal's layout is test_navapi_clock's: this one is about how the run ends
 
 
 def check(name, cond, detail=""):
@@ -28,7 +29,7 @@ atexit.register(shutil.rmtree, tmp, True)
 T0 = 1_795_000_000 * 10**9
 runner = types.SimpleNamespace(out=tmp / "out", data=tmp / "official", payload_data=tmp / "payload", has_truth=False,
                                host=types.SimpleNamespace(source=tmp / "host.json", kind="pollen-duck-sim", truth_port=None), variant="real",
-                               evaluator_scene=None)
+                               evaluator_scene=None, scene=types.SimpleNamespace(path=None))
 
 
 def navigator_run(name: str, last: str) -> str:

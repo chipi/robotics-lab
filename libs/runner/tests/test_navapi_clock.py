@@ -188,6 +188,17 @@ try:
     check("a runner given --rtf-low 1.5 (the live test's way to prove the check) tells it at 0.96", len(told()) == 1 and told()[0]["values"]["below"] == 1.5, told())
     strict.close()
 
+    (tmp / "apartment_layout.json").write_text(json.dumps({"scene": "first", "geoms": []}))
+    lay = navapi.NavRunner(host, tmp / "data", tmp / "out4")
+    first = goal(lay).copy.run["evaluator_layout"]
+    (tmp / "apartment_layout.json").write_text(json.dumps({"scene": "second", "geoms": [{"name": "x"}]}))
+    second = goal(lay).copy.run["evaluator_layout"]
+    check("must fail: a goal records the layout the simulator has when it starts, not the one the server started with",
+          first["name"] == "first" and second["name"] == "second" and first["checksum"] != second["checksum"], (first, second))
+    check("... and the data folder has a copy of each, by checksum",
+          all((tmp / "data" / "layouts" / (x["checksum"].split(":", 1)[1] + ".json")).exists() for x in (first, second)))
+    lay.close()
+
     contract[0] = "1.5"
     old = navapi.NavRunner(host, tmp / "data", tmp / "out3")
     g = goal(old)

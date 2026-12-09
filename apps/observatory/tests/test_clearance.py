@@ -201,8 +201,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a duck run in a described scene reads the layout it recorded, with no layout named: its free ball is an obstacle the scene's boxes lack",
           why is None and len(paths) == 1 and paths[0].startswith(str(data / "layouts")) and near_ball and near_ball[1] == "ball_0_geom", (paths, why, near_ball))
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "evaluator_layout": {**lrec, "checksum": "sha256:" + "0" * 64}}))
-    check("must fail: a recorded layout whose copy is missing is not guessed: the duck's run falls back to naming the simulator's layout",
-          not layouts and why == f"{hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)
+    check("must fail: a recorded layout whose copy is missing is not guessed: the duck's run falls back to naming the simulator's layout, and says its copy is missing",
+          not layouts and why == f"the run's recorded layout copy is missing or does not match its checksum; {hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": {**hrec, "checksum": "sha256:0"}, "robot": nxt}))
     check("must fail: a described scene that changed since the run is not used, and said", not layouts and "changed" in why, why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "robot": nxt}))

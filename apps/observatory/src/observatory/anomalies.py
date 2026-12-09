@@ -273,6 +273,13 @@ def scene_layout(data, run: dict) -> tuple:
     path, recorded = scenefile.recorded_layout(run.get("evaluator_layout"), data)
     if recorded is not None:
         return [str(path)], [recorded], None
+    paths, layouts, why = _scene_boxes_layout(data, run)
+    if why and run.get("evaluator_layout"):
+        why = f"the run's recorded layout copy is missing or does not match its checksum; {why}"
+    return paths, layouts, why
+
+
+def _scene_boxes_layout(data, run: dict) -> tuple:
     sid = str(run.get("scene") or "")
     if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
         return [], [], f"the run's scene {sid!r} is not a scene id"
