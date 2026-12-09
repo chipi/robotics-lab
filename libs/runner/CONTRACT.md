@@ -1,6 +1,6 @@
 # The navigator contract
 
-**Version 1.9.** What a navigator answers to its runner and to Mission Control: the duck's payload
+**Version 1.10.** What a navigator answers to its runner and to Mission Control: the duck's payload
 (`duck_lab.payload`, the courses' navigator) and its navigator API (`duck_lab.nav.server`, Mission
 Control's, behind `lab-nav-server`) both keep it, and another robot's navigator can. The names are in
 code once, in `runfile.navcontract`; the contract test (`robots/duck/tests/test_contract.py`) runs
@@ -43,7 +43,7 @@ A side that reads `hello` refuses a navigator whose `contract` has another major
 own, saying both (`runfile.navcontract.check_hello`); a minor version adds and never changes.
 
 **The schema.** The params and the result of every method, payload and navigator API, are JSON
-Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.9.json`: one document, a `$defs`
+Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.10.json`: one document, a `$defs`
 entry `<method>.params` and `<method>.result` for each. It is written by `runfile.navschema` from the
 names in `runfile.navcontract`; after a change to either, `make navigator-schema` rewrites it (a new
 contract version renames it). `make test-libs` fails while the file differs from what the module
@@ -100,14 +100,12 @@ only then reports the end, so the runner's truth and verdict are of the robot at
 `Navigator.come_to_rest`: still is under 2 mm and 1 degree over 0.2 s, the cap 2 s; its `rest`
 event has `held_s`, `still` and `odom_moved_m`. A robot with no odometry ends at once.
 
-## Next minor: `map` (RFC-0040 step S1, built, not yet numbered)
+## 1.10: `map` (RFC-0040 step S1)
 
 `goal.start` of the **navigator API** takes `map {path, sha256, source, anchor}`: a prior map to plan
-on before the robot has been anywhere. Additive. The version is held at 1.9: raising it to 1.10
-changes the duck payload's `hello` and so a duck fixture
-(`robots/duck/tests/fixtures/payload_goals.json`, and `test_server_goals.py`), which waits for the
-operator's go. Until it is raised, `hello` does not say whether a navigator takes `map`, a navigator
-that does not ignores it, and Mission Control sends none. The payload takes none.
+on before the robot has been anywhere. Additive; a navigator below 1.10 ignores it, so a sender
+checks `hello`'s `contract` first (raised with the operator's go, 2026-12-09). Mission Control sends
+none yet. The payload takes none.
 
 - `path` is the grid file's YAML (a ROS `map_server` PGM + YAML pair; the PGM is the YAML's `image`,
   in the same folder); `sha256` the pair's (`runfile.gridfile.pair_sha256`: the YAML's bytes, a NUL,

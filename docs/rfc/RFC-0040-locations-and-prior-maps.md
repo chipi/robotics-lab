@@ -481,11 +481,10 @@ the Jetson wait for their hardware.
   navigator too, not only by Mission Control (3.3), since the explorer reads mapd, not the map
   source; a goal with a map waits (10 s) for the robot's first state before it places the robot
   (a placement without the robot's odometry is a guess: below).
-- **The contract stays 1.9.** Raising it to 1.10 (3.1: "a new minor") changes the duck payload's
-  `hello`, so a duck fixture (`payload_goals.json`) and `test_server_goals.py`; that edit was not
-  made and waits for the operator's go. Until then `hello` does not say whether a navigator takes
-  `map`; `libs/runner/CONTRACT.md` has it as "Next minor", `navcontract` has `MAP_SOURCES` and
-  `LIVE_MAP_KINDS`, and Mission Control sends none. The payload takes none, as it takes no
+- **The contract is 1.10** (3.1: "a new minor"; the operator's go, 2026-12-09): `hello` says a
+  navigator takes `map`; the duck payload's fixture (`payload_goals.json`) and
+  `test_server_goals.py` changed in the version string only. `navcontract` has `MAP_SOURCES` and
+  `LIVE_MAP_KINDS`; Mission Control sends none yet. The payload takes none, as it takes no
   `start_pose`.
 - **Proof:** `test_gridfile.py` (49 checks, fixture maps written by the test), `test_prior_map.py`
   (38), `test_prior_goal.py` (the API on the NXT's profile against a stub connector: 28), and

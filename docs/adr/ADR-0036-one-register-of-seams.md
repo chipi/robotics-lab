@@ -96,13 +96,13 @@ Neutral:
 Mostly (RFC-0033, merged 2026-12-02; checked 2026-12-08). Built: the error table and `answer`
 (`libs/runfile/src/runfile/jsonrpc.py`), the one client (`Client`, `Stream`), the shared names
 (`libs/runfile/src/runfile/navcontract.py`, `apps/mission-control/tests/test_vocabulary.py`), the
-navigator API's schema (`libs/runfile/src/runfile/schemas/navigator-api-1.9.json`), versions on the
-camera socket, `scene.json` and `ticks.jsonl`, the NXT's JSON-RPC seam, the gate's open methods from
-the profile. Not built: a version and a shape for the LEGO connector's robot methods (register
-row 18), a `hello` on the host kind, a shape for any seam but the navigator API and the run format,
-and the register's "(to verify)" cells, where a test that runs both sides of the truth reader, the
-Observatory API and `ticks.jsonl` was not found. The register's row for the profile still says
-`profile_version` 1; the file is version 3.
+navigator API's schema (`libs/runfile/src/runfile/schemas/navigator-api-<contract>.json`),
+versions on the camera socket, `scene.json` and `ticks.jsonl`, the NXT's JSON-RPC seam, the gate's
+open methods from the profile. Not built: a version and a shape for the LEGO connector's robot
+methods (register row 18), a `hello` on the host kind, a shape for any seam but the navigator API
+and the run format, and the register's "(to verify)" cells, where a test that runs both sides of
+the truth reader, the Observatory API and `ticks.jsonl` was not found. The register's row for the
+profile still says `profile_version` 1; the file is version 3.
 
 ## Inventory
 
