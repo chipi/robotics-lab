@@ -255,6 +255,9 @@ class Controller:
         out["sensors_age_s"] = age
         # the tracks' counts of that same sample, for a client that dead-reckons (the LEGO connector, RFC-0038 section 3.4)
         out["tacho"] = self.recorder.latest_tacho()
+        joints = self.joint_angles(out["tacho"])
+        if joints:
+            out["joints"] = joints
         out["stops"] = dict(self.stops)
         out["deadman"] = {
             "mode": self.config.drive_mode,
@@ -262,6 +265,17 @@ class Controller:
             "state": robot.deadman_state if robot is not None else None,
         }
         return out
+
+    def joint_angles(self, tacho: dict | None) -> dict:
+        """The angles the brick measures, in radians by the robot's URDF joint names: the tracks' motors (an inverted motor counts the other way
+        round, so forward is positive) and the shooter's. A motor's count is its own shaft's: the gear to its sprocket is not measured, so these
+        are the motors' angles. The idlers have no motor and no encoder, and the URDF does not couple them to a track: absent, not made up. The
+        shooter's direction against its URDF axis is not checked."""
+        if not tacho:
+            return {}
+        c = self.config
+        ports = (("left", c.left, -1 if c.invert_left else 1), ("right", c.right, -1 if c.invert_right else 1), ("shooter", c.shooter, 1))
+        return {name: round(math.radians(sign * tacho[port]), 5) for name, port, sign in ports if tacho.get(port) is not None}
 
     def drive(self, left: int, right: int) -> None:
         program = self.recorder.program

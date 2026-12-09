@@ -1,7 +1,7 @@
 """The core's own navigator API for a robot with no package (RFC-0038 step 10; navcore/generic.py), on the NXT's and the EV3's profiles: what it
 reads from the profile and nothing else. Its hello (contract 1.11, no drops sensed), the profile it hands its goals (the file's checksum, the one a
 runner's evaluator takes of the same file; read again at each use), the run its goals write (the robot is the profile's id, the signals are the
-navigator's four and `move_limited_by`, the sensor's frames are range frames, the writer names this server), the odometry scale, and what it refuses
+navigator's four, the profile's joints and `move_limited_by`, the sensor's frames are range frames, the writer names this server), the odometry scale, and what it refuses
 (no profile; an impairment on a variant that is not the simulator's). The goal runs through it, on nxt-web and through Mission Control, are
 apps/mission-control/tests/test_nxt_navigator_sim.py. No robot package, no simulator here.
 Run: make test-lego, or `uv run python tests/test_generic.py` in libs/navcore."""
@@ -47,9 +47,20 @@ check("a goal's run is filed under the profile's id, the scene the server was gi
 check("... its robot record is the profile's footprint, the goal run says the robot, and the writer is this server",
       head.get("robot") == {"name": "nxt-shooterbot", "radius": 0.1, "height": 0.12} and head["goal_run"]["robot"] == "nxt-shooterbot"
       and head["writer"] == {"program": "navcore-nav-server", "version": "0.1.0"}, head.get("robot"))
-check("... it declares the navigator's four signals and `move_limited_by`: no IMU, no joints, no body",
-      [s["name"] for s in head["signals"]] == ["nearest_mm", "block_m", "room_m", "turning", "move_limited_by"], [s["name"] for s in head["signals"]])
+check("... it declares the navigator's four signals, the joints its profile names in radians (the NXT's two tracks and its shooter: the motors it measures, not its idlers) "
+      "and `move_limited_by`: no IMU, no body",
+      [s["name"] for s in head["signals"]] == ["nearest_mm", "block_m", "room_m", "turning", "joint_left", "joint_right", "joint_shooter", "move_limited_by"]
+      and [s["unit"] for s in head["signals"] if s["name"].startswith("joint_")] == ["rad"] * 3, [s["name"] for s in head["signals"]])
 check("... and its sensor's frames are range frames", rl.frame_kind == "range_frame", rl.frame_kind)
+check("the navigator it builds reads those joints from a state's `joints` list, in that order", generic.kit(generic.load("sim", nxt)).joints == ("left", "right", "shooter"),
+      generic.kit(generic.load("sim", nxt)).joints)
+ev3_srv = generic.NavServer(links, tmp / "data", tmp / "out", "apartment", "t", "sim", ROBOTS["ev3"])
+ev3_srv.profile = lambda: generic.load("sim", ROBOTS["ev3"])
+ev3_rl = generic.GoalRun(ev3_srv, {"kind": "point", "params": {"x": 1.0, "y": 0.0}, "goal_run": {"id": 5, "name": "g"}}).new_runlog(
+    "mc5-test", tmp / "out" / "mc5-test", {"id": 5, "name": "g", "kind": "point"})
+ev3_names = [s["name"] for s in mcapio.read(ev3_rl.finish().parent, keep_raw=True)[0][2]["signals"]]
+check("the EV3's run declares no joints (its profile names none: its gate's state has no tacho for the connector to read them from)",
+      ev3_names == ["nearest_mm", "block_m", "room_m", "turning", "move_limited_by"] and generic.kit(generic.load("sim", ROBOTS["ev3"])).joints == (), ev3_names)
 
 try:
     generic.NavServer(links, tmp / "data", tmp / "out", "apartment", "t", "sim", None)

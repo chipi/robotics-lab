@@ -57,6 +57,8 @@ check("with the profile alone: cruise_mps and yaw_max_rad_s", settings.load(None
 check("the command line wins over both", settings.load(mc_file, profile, full_turn_rps=2.0, **geometry).full_turn_rps == 2.0)
 check("the ports default to nxt-web's (C left, B right) and a given one wins", (s.left, s.right, s.invert_left) == ("C", "B", False)
       and settings.load(mc_file, profile, left="A", invert_left=True, **geometry).left == "A")
+check("the joints are the profile's joints.names, none without a profile", s.joints == ("left", "right", "shooter") and settings.load(mc_file, None, **{
+      **geometry, "full_speed_mps": 0.3, "full_turn_rps": 1.5}).joints == (), s.joints)
 with tempfile.TemporaryDirectory() as tmp:
     robot = Path(tmp) / "r.json"
     robot.write_text(json.dumps({"adapter": {"type": "nxt-web", "full_speed_mps": 0.4, "odom_sprocket_diameter_m": 0.04, "odom_track_width_m": 0.3}}))

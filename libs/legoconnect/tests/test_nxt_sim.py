@@ -171,6 +171,10 @@ try:
     turned = (t1[2] - t0[2] + math.pi) % math.tau - math.pi
     check("robot.move with a positive vyaw turns the robot left (truth) and the odometry's yaw rises",
           turned > 0.5 and s["odom"]["yaw"] > 0.5, (turned, s["odom"]))
+    j = s.get("joints") or []
+    check("the state carries the measured joints, in the profile's order (left, right, shooter), in radians: the left track backwards, the right forward, the shooter at rest, "
+          "and the sprockets' turn says the yaw the odometry has", len(j) == 3 and j[0] < -1.0 and j[1] > 1.0 and j[2] == 0.0
+          and abs((j[1] - j[0]) * D / 2 / 0.4 - s["odom"]["yaw"]) < 0.02, (j, s["odom"]["yaw"]))
     check("the odometry counts what the tracks were told, the truth what the world made of it (it turns slower than commanded)",
           0.9 < s["odom"]["yaw"] / turned < 1.3, (s["odom"]["yaw"], turned))
     check("a turn on the spot does not move the odometry's position", math.hypot(*s["odom"]["position"][:2]) < 0.03, s["odom"])

@@ -691,7 +691,7 @@ function paintBody(r) {
     ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Joint", "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];
         return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok" }, h("td", { class: "k" }, j),
-          h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : "-"),
+          h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : "not measured"),
           h("td", { class: s ? (s.state === "error" ? "bad" : "warn") : "ok" }, s ? `${s.state}, ${s.anomaly}` : "ok")); })))
     : h("div", { class: "empty" }, "This robot reports no joints."));
   syncKids($("rp-body-sum"), note ? h("div", { class: "dim" }, note)

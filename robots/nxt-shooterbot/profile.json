@@ -105,6 +105,10 @@
     "why": "the numbers a runner evaluates a goal run of this robot by, against the simulator's truth (labrunner.evaluator, the truth guard): the navigator never reads them (RFC-0038 step 10: the runner's TruthGuard is built from this block at every goal.start on a host with a truth)"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
+  "joints": {
+    "names": ["left", "right", "shooter"],
+    "why": "the joints of robot.urdf that this robot measures, in the order of the `joints` list its state carries: the tracks' motors (ports C and B) and the shooter's (port A) have a tacho; the idlers have no motor or encoder and the URDF does not couple them to a track, so they are not named and no angle is made up for them. A tacho counts its motor's shaft: the gear to the sprocket is not measured, so each angle is the motor's"
+  },
   "plugins": {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none", "local_controller": "rules@1"},
   "subsystems": [
     {"name": "nxt-web", "what": "the connector: the only process on the brick's link; its lock, STOP and deadman are the robot's", "check": {"kind": "none"}},

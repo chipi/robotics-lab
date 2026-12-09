@@ -19,6 +19,7 @@ import atexit
 import base64
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -197,8 +198,9 @@ with sync_playwright() as p:
                 check(f"[{variant}] the canvas is there with real size", page.evaluate("(document.querySelector('#rp-body canvas')?.getBoundingClientRect().height || 0) > 150"))
                 check(f"[{variant}] no sideways scrolling with the real body", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
                 joints = page.eval_on_selector_all("#rp-joints-body [data-joint]", "(els) => els.map((e) => [e.dataset.joint, e.dataset.state, e.querySelectorAll('td')[1].textContent])")
-                check(f"[{variant}] the joint table names the description's joints (tracks, idlers, shooter), none with an angle: the NXT reports none",
-                      [j[0] for j in joints] == [j["name"] for j in desc["joints"]] and all(j[1] == "ok" and j[2] == "-" for j in joints), joints)
+                check(f"[{variant}] the joint table names the description's joints (tracks, idlers, shooter): the tracks' and the shooter's motors have an angle in radians, the idlers say \"not measured\"",
+                      [j[0] for j in joints] == [j["name"] for j in desc["joints"]] and all(j[1] == "ok" for j in joints)
+                      and all(re.fullmatch(r"-?\d+\.\d\d rad", j[2]) if j[0] in ("left", "right", "shooter") else j[2] == "not measured" for j in joints), joints)
                 page.screenshot(path=str(SHOTS / f"d4-body-phone-dark-{variant}.png"), full_page=True)
 
                 # --- Modules: the five plugins, labels by capability (the sensors block needs range_sensing, E4), locomotion's two numbers --------------

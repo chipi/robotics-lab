@@ -144,5 +144,20 @@ check("the NXT gate's ultrasonic (cm under sensors) is metres in the frame", ran
 check("the NXT's 255 is nothing in range: range_m None", range_frame(nxt(255), 7, 7) == {"t_ns": 7, "range_m": None, "seq": 7})
 check("an NXT sensor not read this sample (value null) gives no frame", range_frame(nxt(None), 7, 8) is None)
 
+# the joints: the gate's measured angles (its `joints`, radians by joint name) as the list the profile's joints.names order gives
+named = StateBuilder(Settings(0.3, 1.5, D, W, joints=("left", "right", "shooter")))
+g = Gate()
+gs = g.state()
+st = named.build({**gs, "joints": {"left": 1.5, "right": -0.25, "shooter": 6.28}}, 1)
+check("a profile that names joints gets the gate's angles as a list in that order", st.get("joints") == [1.5, -0.25, 6.28], st.get("joints"))
+check("the idlers the gate does not report are not in it, nor made up", len(st["joints"]) == 3)
+st = named.build({**gs, "joints": {"left": 1.5, "right": -0.25, "idler": 0.0}}, 2)
+check("a named joint the gate did not report leaves the whole list out: a short list would put an angle on the wrong joint", "joints" not in st, st.get("joints"))
+st = named.build({**gs, "joints": {"left": 1.5, "right": None, "shooter": 6.28}}, 3)
+check("a joint the gate reports as null is not measured: no list", "joints" not in st, st.get("joints"))
+check("a gate state with no joints gives no list", "joints" not in named.build(gs, 4))
+check("a connector whose profile names no joints carries none, whatever the gate says",
+      "joints" not in StateBuilder(S).build({**gs, "joints": {"left": 1.5, "right": 0.0, "shooter": 0.0}}, 1))
+
 print("STATE", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

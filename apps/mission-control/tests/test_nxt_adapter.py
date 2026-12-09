@@ -204,6 +204,9 @@ try:
     check("the state carries the ultrasonic in metres and the colour's name, under the ids capabilities.sensors gives",
           wait(lambda: 0.1 < ((robot()["status"].get("sensors") or {}).get("ultrasonic") or {}).get("range_m", 0) < 1.1
                and isinstance(((robot()["status"].get("sensors") or {}).get("colour") or {}).get("label"), str)), robot()["status"].get("sensors"))
+    check("the state carries the joints the brick measures, in radians by the URDF's names: the tracks and the shooter, not the idlers (`status.joints`, CONTRACT)",
+          wait(lambda: set(robot()["status"].get("joints") or {}) == {"left", "right", "shooter"}) and all(isinstance(v, float) for v in robot()["status"]["joints"].values()),
+          robot()["status"].get("joints"))
     check("no obstacle and no deadman stop yet", robot()["status"]["flags"] == {"deadman_stop": False, "obstacle_stop": False}, robot()["status"]["flags"])
     check("the robot file says what it is: no navigator, no map, drive only", "physicalParameters" not in r["factsheet"] and r["factsheet"]["typeSpecification"]["mobileRobotKinematics"] == "DIFFERENTIAL" and "navigator" not in r["capabilities"])
 

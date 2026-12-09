@@ -238,6 +238,16 @@ def prove(engine: str) -> None:
             check(f"{engine}: {label}: its map record, once, says mode {mode}, source {source}", len(maps) == 1 and maps[0]["mode"] == mode and maps[0]["source"] == source, maps)
             check(f"{engine}: {label}: it carries its goal run and the robot's own signals (no IMU, no body: move_limited_by declared)",
                   recs[0][2]["goal_run"]["robot"] == "nxt-shooterbot" and "move_limited_by" in [s["name"] for s in recs[0][2]["signals"]], recs[0][2]["goal_run"])
+            seen = {}
+            for _, k, p in recs:
+                if k == "signals":
+                    for name, value in (p.get("values") or {}).items():
+                        seen.setdefault(name, []).append(value)
+            check(f"{engine}: {label}: the run has the joints the NXT measures, in radians: the tracks' and the shooter's motors, which moved (the tracks) or held (the shooter); no idler",
+                  {"joint_left", "joint_right", "joint_shooter"} <= set(seen) and not any("idler" in n for n in seen)
+                  and max(seen["joint_left"]) - min(seen["joint_left"]) > 1.0 and max(seen["joint_right"]) - min(seen["joint_right"]) > 1.0
+                  and {"joint_left", "joint_right", "joint_shooter"} <= {s_["name"] for s_ in recs[0][2]["signals"]},
+                  {n: (min(v), max(v)) for n, v in seen.items() if n.startswith("joint_")})
             return recs
 
         # ---- 1. the scene mode ----------------------------------------------------------------------------------------------------------------

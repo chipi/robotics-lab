@@ -6,15 +6,17 @@ what their registration's `navigator_api` runs, behind `lab-nav-server`.
 
 The server, its methods and its goal runs are navcore.server's. What a robot gives them here is read from its profile and nothing else: the
 robot's name (the profile's `id`: the first part of its runs' keys), the run's robot record (that name and the footprint), the plugin set
-(`plugins.load`), the odometry scale (`localisation.odometry.scale`, else 1). The run it writes declares the navigator's own four signals, the
-robot's `move_limited_by` and no IMU, joints or body (a robot whose state carries none, and nothing here checks that against its state), and its
-sensor's frames are `range_frame` records (a 1-D range sensor: `navcore.runlog.RANGE_FRAME`). The robot has no recovery to attempt
+(`plugins.load`), the joints, the odometry scale (`localisation.odometry.scale`, else 1). The run it writes declares the navigator's own four signals, the
+robot's `move_limited_by`, the joints its profile names (`joints.names`: those its state carries an angle for, in the order of its `joints` list; none for
+a profile that names none) and no IMU or body (a robot whose state carries none, and nothing here checks that against its state), and its sensor's
+frames are `range_frame` records (a 1-D range sensor: `navcore.runlog.RANGE_FRAME`). The robot has no recovery to attempt
 (`MAX_ATTEMPTS` 0: none is measured for it, and the numbers of a recovery are a robot's), no calibration procedure and no map service.
 
 A profile that names a plugin the core does not have is refused at the first goal, naming it (`navcore.plugins.load`); such a robot gives its
 own package and its own command, as the duck does."""
 
 import argparse
+import dataclasses
 import types
 from pathlib import Path
 
@@ -38,6 +40,11 @@ class CoreNavigator(Navigator):
     kit = KIT
 
 
+def kit(profile) -> RobotKit:
+    """The core's kit with the joints this profile names."""
+    return dataclasses.replace(KIT, joints=tuple(profile.get("joints.names", ())))
+
+
 def load(variant: str | None, path):
     """The profile at `path` (a file, or a store folder: its current version, read now) in the environment `variant`, with `meta` saying which
     file and what its checksum is: the checksum the runner's evaluator takes of the same file, which it compares with the navigator's."""
@@ -53,13 +60,13 @@ class GoalRun(core.GoalRun):
         profile = srv.profile()
         robot = profile.get("id")
         return runlog.RunLog(srv.data, runlog.robot_record(robot, profile), self.spec.get("scene") or srv.scene, name, "goal-run",
-                             runlog.declared_signals(imu=False, body_state=False), {"program": srv.name, "version": srv.version}, out_dir=out,
+                             runlog.declared_signals(kit(profile).joints, imu=False, body_state=False), {"program": srv.name, "version": srv.version}, out_dir=out,
                              goal_run={**goal_run, "robot": robot}, frame_kind=runlog.RANGE_FRAME)
 
     def new_navigator(self, out: Path):
         srv = self.server
-        return CoreNavigator(srv.links, srv.profile, log=out / "ticks.jsonl", runlog=self.runlog, client=srv.client,
-                             depth_impairment=srv.depth_impairment)
+        return type("CoreNavigator", (CoreNavigator,), {"kit": kit(srv.profile())})(
+            srv.links, srv.profile, log=out / "ticks.jsonl", runlog=self.runlog, client=srv.client, depth_impairment=srv.depth_impairment)
 
 
 class NavServer(core.NavServer):

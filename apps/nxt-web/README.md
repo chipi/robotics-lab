@@ -150,7 +150,7 @@ is `unnamed client` in the log.
 | `gate.release` | | `{protocol, ok}` |
 | `robot.move` | `{left, right}`, track percents | `{ok}`; needs the lease |
 | `robot.stop` | | `{ok, confirmed, errors}`; never refused, no lease needed |
-| `robot.state` | | the brick's state (the page's `/api/status`) |
+| `robot.state` | | the brick's state (the page's `/api/status`), with `tacho` by port and `joints` `{left, right, shooter}`: the motors' angles in radians, an inverted track's sign undone, the gear to the sprocket not measured; the idlers have no motor and are not in it |
 | `robot.health` | | `{ok, error, battery_mv, link, link_detail}` |
 | `robot.record.start`, `robot.record.stop` | | `{ok, already, recording}`, `{ok, recording}` |
 | `robot.diagnostics` | | the page's diagnostics |

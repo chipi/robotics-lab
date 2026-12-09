@@ -5,6 +5,7 @@ Run: make test-unit, or python apps/nxt-web/tests/test_gate_socket.py from the r
 
 import atexit
 import json
+import math
 import os
 import shutil
 import socket
@@ -147,6 +148,13 @@ try:
     check("the holder's move reaches the tracks", mv.get("result", {}).get("ok") is True and tracks(base) == (40, 40), (mv, tracks(base)))
     check("robot.state is what /api/status gives: connected, the tracks, the fake brick", (lambda s: s["connected"] is True and s["fake"] is True
           and (s["left"], s["right"]) == (40, 40) and s["battery_mv"] == 7800)(a.call("robot.state")["result"]))
+    moved = wait(lambda: (a.call("robot.state")["result"].get("tacho") or {}).get("C", 0) >= 20)
+    s = a.call("robot.state")["result"]
+    rad = lambda port: s["tacho"][port] * math.pi / 180      # noqa: E731
+    check("robot.state reports the joints it measures, by the URDF's names, in radians: the tracks' and the shooter's motors by their ports (C left, B right, A shooter), not the idlers",
+          moved and set(s.get("joints") or {}) == {"left", "right", "shooter"} and abs(s["joints"]["left"] - rad("C")) < 1e-3
+          and abs(s["joints"]["right"] - rad("B")) < 1e-3 and s["joints"]["shooter"] == 0.0 and s["joints"]["left"] > 0, s.get("joints"))
+    check("/api/status gives the same", set(http(base, "/api/status")[1].get("joints") or {}) == {"left", "right", "shooter"})
     health = a.call("robot.health")["result"]
     check("robot.health says the brick answers, with its battery and link", health["ok"] is True and health["battery_mv"] == 7800
           and health["link"] == "fake", health)

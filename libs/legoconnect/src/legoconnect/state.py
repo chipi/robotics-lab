@@ -8,8 +8,13 @@
     move            {"applied": [vx, 0.0, vyaw], "limited_by": [...]}: the tracks' powers as a twist (zero when the gate stopped
                     itself), and what stopped it
     safety          {"obstacle_stop", "deadman_stop"}: the gate's own stops, its 15 cm forward stop and its deadman, as flags
+    joints          the measured angles in radians, one per name of the profile's joints.names and in its order (robotd's shape), from the gate's
+                    `joints` {name: radians}; left out when the profile names none or the gate did not measure every one of them: a joint the
+                    robot does not measure is not in the profile's names, and a list with a hole in it would put an angle on the wrong joint
 
 Everything else the gate reports is left out: the core reads the rest with `.get`."""
+
+import math
 
 from runfile.adapters import nxt as nxt_run
 
@@ -73,7 +78,19 @@ class StateBuilder:
         halted = any(flags.values())        # a brick that stopped itself is not moving, whatever was last commanded
         vx, vyaw = (0.0, 0.0) if halted else to_twist(self.settings, gate.get("left") or 0, gate.get("right") or 0)
         self._t_ns = max(wall_ns, self._t_ns + 1)
-        return {"t_ns": self._t_ns, "wall_ns": wall_ns, "epoch": self.epoch,
-                "odom": {"position": [x, y, 0.0], "yaw": yaw},
-                "move": {"applied": [vx, 0.0, vyaw], "limited_by": [k for k in STOPS if flags[k]]},
-                "safety": flags}
+        out = {"t_ns": self._t_ns, "wall_ns": wall_ns, "epoch": self.epoch,
+               "odom": {"position": [x, y, 0.0], "yaw": yaw},
+               "move": {"applied": [vx, 0.0, vyaw], "limited_by": [k for k in STOPS if flags[k]]},
+               "safety": flags}
+        angles = self._joints(gate.get("joints"))
+        if angles is not None:
+            out["joints"] = angles
+        return out
+
+    def _joints(self, measured) -> list | None:
+        names = self.settings.joints
+        if not names or not isinstance(measured, dict):
+            return None
+        angles = [measured.get(n) for n in names]
+        ok = all(isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) for a in angles)
+        return [float(a) for a in angles] if ok else None
