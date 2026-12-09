@@ -12,6 +12,18 @@ as it stands, working on the real page: clicking any part (its label, its dot, o
 strip) updates the part sheet on the right, with everything the mockup shows there, the trace of
 angle and target included.
 
+## Milestones (the operator, 2026-12-09)
+
+1. **Milestone 1: the eight open gaps** (N2, N6, N7 b, N12, N13, D1, D4, and N3 with N9's joint
+   angles), each marked below when fixed.
+2. **Then every fix left for later:** N11 for the duck (record the simulator's full layout in the
+   run), the EV3's joint angles, the undiagnosed `test_duck_adapter.py` flake, the guide's
+   readiness screenshot after N5, and whatever the milestone-1 reports leave open.
+3. **Milestone 2: D7**, the Body inspector, with N3's part details and D2 folded in.
+4. **A second review** that walks every gap again and closes them all.
+5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
+   S6, Workshop Phase 0, the navigator's bench.
+
 ## Setup (the same for every robot)
 
 - Code: a detached worktree at `5ce0a0e` (`/work/robotics-lab/accept`), meshes copied in.
