@@ -680,6 +680,29 @@ the Jetson wait for their hardware.
   a crash (harmless, not cleaned up); the Observatory and the runner reading a stored map; tokens
   on the new routes (the generic rule applies, no map-specific test); the real browser upload
   (`btoa`, `FileReader`: S4).
+- **A run names a map (acceptance gap N1, 2026-12-09; closes the first item of "Not built" above,
+  and the run-naming part of S4's Map selector):** a run's body (`POST /goal-runs`, `POST
+  /goals/{id}/runs`) takes `map_mode` (`live`, `scene`, `prior`) and, for `prior`, `map {site?,
+  id?}` (none: the site's default). 3.1's words, taken as they are: it belongs to the run, as
+  `start_pose` does, so a saved goal carries none. Mission Control hands the navigator
+  `map_mode: "scene"` or `map {path, sha256, source, anchor}` from the stored files, writes
+  `conditions.map_mode` and `conditions.map` (the id: what S3's retire reads, now reached by a real
+  run), and refuses an unknown, retired or other site's map, a prior run with no site or default,
+  and the scene for a real robot before a run exists; a placed start and the goal kinds that need a
+  growing map are refused as a run, in `capability_refusal`'s form. The Goal panel's Map choice
+  (`GET /robots/{id}/map-choices`) offers the robot's live map, the scene for a simulated robot,
+  and the site's maps, the default first; a robot with no live map whose navigator does not say it
+  senses drops is offered no empty box (D19) and takes the scene, else the site's default map, with
+  the reason in a line. Where the RFC was silent, the smallest rule: the navigator reads the stored
+  YAML by its path, so Mission Control and the navigator's server share a machine and a `--state`
+  folder; `conditions.map` stays the id (S3's contract) and the sha256 follows from it, since a map
+  never changes; a team or several robots take no map. Proof: `test_run_map.py`, the Map choice in
+  `test_page.py` and `test_nxt_page.py`, and `test_nxt_navigator_sim.py` taking a goal through
+  `POST /goal-runs` with `map_mode: scene` to `reached` by the simulator's truth. Not built: the
+  recorded `map {mode, source, id, sha256, anchor}` of the run's header (the runner's own record is
+  `map` in `runner.json`; Mission Control keeps the two `conditions` keys), the MCP tools'
+  `map_mode`, a stored map run end to end against the runner (its spec is tested at the client's
+  seam; only the scene went all the way), the Maps panel and the rest of S4.
 
 ## 5. Open questions
 

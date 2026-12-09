@@ -23,9 +23,9 @@ is `{"ok": false, "error": {"code", "message", ...data}}` with an honest status 
 | 401 | `unauthorized` (tokens are required and the call has none, or one that is not valid) |
 | 404 | `not_found` (`what`, `id`), `no_route`, `no_map`, `no_recogniser`, `no_sighting` (the duck's camera runs with a goal), `no_profile` (the robot's file holds the robot itself: no versions), `no_calibration` (the navigator does not calibrate), `no_calibration_run`, `no_facts` and `no_actions` (RFC-0032: the robot's adapter reads no facts, or it reports no actions and its robot file names none) |
 | 405 | `method_not_allowed` |
-| 409 | `held` (`holder`, `since`), `lease_ended` (`reason`), `no_lease`, `not_holder`, `unknown_connection` (the gate's: that connection is closed), `robot_busy`, `run_ended`, `goal_running`, `name_taken`, `label_taken`, `site_in_use`, `area_in_use`, `map_in_use` (`runs`: the ids of the queued or running goal runs that name the map), `map_files_damaged` (`sha256`: a map's stored files are no longer the map they were kept as), `already_revoked` (a token), `real_runs_not_allowed` (a drive or a calibration on a real robot whose file lacks `allow_real_runs`; a goal run is `refused` instead); the profile versions: `installation` (the installation file is wrong), `no_store` (no version store on this machine; also a map import when Mission Control has no state folder to keep the file in), `profile` (the stored profile cannot be read), `profile_not_writable`; a calibration: `calibration_running`, `not_done`, `reference_by_truth`, `already_kept`, `no_value`, `implausible` (`value`), and the navigator's own refusal under its own code (`refused` when it gives none; `holder`) |
+| 409 | `held` (`holder`, `since`), `lease_ended` (`reason`), `no_lease`, `not_holder`, `unknown_connection` (the gate's: that connection is closed), `robot_busy`, `run_ended`, `goal_running`, `name_taken`, `label_taken`, `site_in_use`, `area_in_use`, `map_in_use` (`runs`: the ids of the queued or running goal runs that name the map), `map_retired` (`site`, `map`: a run names a retired map), `map_files_damaged` (`sha256`: a map's stored files are no longer the map they were kept as), `already_revoked` (a token), `real_runs_not_allowed` (a drive or a calibration on a real robot whose file lacks `allow_real_runs`; a goal run is `refused` instead); the profile versions: `installation` (the installation file is wrong), `no_store` (no version store on this machine; also a map import when Mission Control has no state folder to keep the file in), `profile` (the stored profile cannot be read), `profile_not_writable`; a calibration: `calibration_running`, `not_done`, `reference_by_truth`, `already_kept`, `no_value`, `implausible` (`value`), and the navigator's own refusal under its own code (`refused` when it gives none; `holder`) |
 | 413 | `too_large` (a body over 1 MB; the one call that takes a map file, `POST /sites/{s}/maps`, takes 16 MB) |
-| 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_map` (a map import the reader refuses: its message names the file and the rule), `bad_anchor`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
+| 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_map` (a map import the reader refuses: its message names the file and the rule), `bad_anchor`, `bad_start_pose`, `bad_map_mode` (a run's `map_mode` or `map`; also `bad_map` for a map of another site), `scene_needs_sim`, `map_needs_site`, `no_default_map` (a run's map: "Goals"), `bad_params` (a calibration's), `profile` (a profile that does not validate) |
 | 500 | `internal` (a bug: the server's stderr has the line) |
 | 501 | `not_built` (`share: split`, RFC-0014 step 10; an NXT robot file that declares no navigator) |
 | 502 | `planner_failed` (the LLM planner did not answer, or not with goals) |
@@ -44,6 +44,7 @@ A command to an offline robot is an error and nothing is queued. A goal that a r
 | `GET /api/v1/robots/{id}/description` | `{description}`: the robot's body for the page (RFC-0024), as the Observatory's `/api/v1/robots/{robot}` gives it (`name`, `root`, `links` with their visuals, `joints` from the root out, `meshes_missing`); each visual's `url` is a path under the API. `description` is null for a robot whose file holds the robot itself (no registered robot) or whose registration has no `robot.urdf` |
 | `GET /api/v1/robots/{id}/meshes/{file}` | a mesh of that description, binary STL (`model/stl`); `{file}` is one URL-encoded path inside the robot's folder; `404 not_found` for anything else |
 | `GET /api/v1/robots/{id}/map[?max_cells=N]` | the robot's map, `{kind: "occupancy_grid", resolution_m, origin, width, height, data, frame, version}` with data -1 unknown, 0 free, 100 occupied; `404 no_map` when its capabilities have none. With `max_cells` and a grid of more cells, a coarser grid by the smallest whole factor k that fits: each coarse cell is the maximum of its k x k block (so occupied 100 wins over free 0, and unknown -1 only when every cell of the block is; the blocks at the right and top edges are the cells that exist), `resolution_m` is k times larger, `width` and `height` are `ceil(n / k)`, `origin` is the same, and `downsampled: k` is added (absent on a full grid). No `max_cells`: the full grid, as the page asks. `422 invalid` for a `max_cells` that is not a whole number from 1 |
+| `GET /api/v1/robots/{id}/map-choices` | what the Goal panel's Map choice offers this robot at its site, and the default with the reason (the maps a run can name: "Goals") |
 | `GET /api/v1/robots/{id}/sighting` | the latest camera record (ADR-0019): `pose`, `hfov_deg`, `range_m`, `seen[]` with x ahead and y left of the robot; `404 no_recogniser` |
 | `GET /api/v1/robots/{id}/facts[?refresh=1]` | what the robot is and runs (RFC-0032 section 3.1), read only, no lease: `{facts}` with `read_at` (wall clock, when it was read), `identity`, `software [{name, running, installed}]`, `interface`, `behaviours [{slot, artefact, ...}]`, `update`, `battery` where the robot gives them (a part it does not give is left out, never made up), `absent [{method or part, service?, reason}]` (what it could not be asked, with why) and, for the duck, `raw` (robotd's own replies, nothing lost). Read when the robot comes online, kept, and read again with `refresh=1` (`503 facts_unavailable` when that fails: the older facts stay). A run records the facts as read when it started (`facts` of a goal run). `404 no_facts` for a robot whose adapter reads none |
 | `GET /api/v1/robots/{id}/actions[?refresh=1]` | the action catalogue (RFC-0032 section 3.3), read only: `{robot, read_at, error, actions}`; an action is `{actionType, kind (motion, expression or effector, null when unknown), blockingTypes, actionScopes, pauseAllowed, cancelAllowed (VDA 5050's names), irreversible, duration_s, params, backed_by, source}`, `source` `robot` (it reported it) or `file` (only the robot file names it: `factsheet.protocolFeatures.mobileRobotActions` and `capabilities.skills`); the robot's fields win, the file fills what it cannot tell. `error` says why the robot's own report could not be read (the file's part is still there). Nothing here runs an action: running one is phase 2, through the gate. `404 no_actions` for a robot that reports none and whose file names none |
@@ -124,8 +125,8 @@ field or kind is a 422.
 | `GET /goals?folder=` | the library; a folder lists itself and its subfolders |
 | `POST /goals` | define one: 201; a name is unique in its folder |
 | `GET`, `PUT`, `DELETE /goals/{id}` | read, change, retire; neither change nor retire while a run of it is active |
-| `POST /goals/{id}/runs` | `{robots: [id], target?: "sim" \| "real", site?, start_pose?}`: 201, a goal run (`start_pose`: below) |
-| `POST /goal-runs` | `{goal, robots, target?, site?, start_pose?}`: a goal that is not in the library; saves none |
+| `POST /goals/{id}/runs` | `{robots: [id], target?: "sim" \| "real", site?, start_pose?, map_mode?, map?}`: 201, a goal run (`start_pose`, `map_mode` and `map`: below) |
+| `POST /goal-runs` | `{goal, robots, target?, site?, start_pose?, map_mode?, map?}`: a goal that is not in the library; saves none |
 | `POST /goal-runs/{id}/save` | `{name, folder?}`: the run's goal goes in the library and the run links to it |
 | `GET /goal-runs?robot=&state=&goal=&parent=&limit=&before=` | `{runs, more}`: runs, newest first; the children of a group are listed on their own only with `robot` or `parent`. `limit` 1 to 500 (default 100), `before` a run id (only runs with a lower id); `more` is whether older runs match too, so the next page is `before=` the last id. `422 invalid` outside those ranges |
 | `GET /goal-runs/{id}[?decisions_since=K]` | one run, with its `decisions` and `anomalies`; a group with its `children`. `decisions_since=K` (a whole number from 0): only the decisions whose `n` is above K, plus `decisions_n` (how many it has; only given with `decisions_since`), so a poller starts with 0 and then passes the `decisions_n` it last saw |
@@ -151,6 +152,49 @@ robot's dock is the first start pose a site sees, when it has none: the site's `
 `{x, y, yaw, frame, robot, set_from}`, `set_from` `placed_start` for that and `robot_pose` for a
 dock
 taken from the robot's own pose when no start pose was sent; the site page says which.
+
+**`map_mode` and `map`** (RFC-0040 section 3.1, acceptance gap N1) say which map the run plans on.
+Like the start pose they belong to the run, not the goal (the same goal is run in another flat
+tomorrow): a saved goal carries none (`422 bad_goal`), and they are one robot's (several robots or a
+team: `422 bad_map_mode`). `map_mode` is absent (today's: the navigator is handed neither key) or:
+
+- `live`: the robot's own live map, nothing handed over. For a robot with no live map (the NXT's
+  dead reckoning) this is the all-free box, which the runner refuses where the scene has hazards the
+  robot cannot sense (RFC-0038 D19, `free_box_blind_hazard`).
+- `scene`: the simulator's scene as a known map (RFC-0040 section 3.5). The navigator is handed
+  `map_mode: "scene"`; the runner converts the scene. A real robot cannot be given it (below).
+- `prior`: a stored map of the run's site (above), by `map: {id}` or, with none named, the site's
+  default map. `map` is `{site?, id?}` and takes `prior` alone (a `map` with another or no
+  `map_mode`, or any other key: `422 bad_map_mode`); `site`, if given, must be the run's site. The
+  navigator is handed `map: {path, sha256, source, anchor}` from the stored files: `path` the
+  stored YAML (`<state>/site-maps/<sha256>/map.yaml`), `sha256` the pair's, `source` and `anchor`
+  `{x, y, yaw}` the map's. The path is read by the navigator's server, which Mission Control
+  assumes runs on the same machine and sees the same `--state` folder (a navigator in a container
+  or on another host does not).
+
+The run keeps the mode in `conditions.map_mode` and, for `prior`, the map's id in `conditions.map`,
+which is what a map's retire checks (`409 map_in_use`). A navigator below contract 1.10 would ignore
+a map and plan on none: the run is refused, the reason says so. Refused before any run exists:
+`404 not_found` (`what: "map"`) an unknown map, `409 map_retired` a retired one, `422 bad_map` a map
+of another site than the run's, `422 map_needs_site` a `prior` run with no site, `422
+no_default_map` no map named and the site has no default, `422 scene_needs_sim` the scene for a
+real target or robot. Refused as a run (a `refused` goal run with the reason, as `start_pose`'s are):
+a `scene` or `prior` run with no `start_pose` ("the robot placed on it": a given map is in the site
+frame, navigator contract 1.10) and one whose goal is `explore`, `inventory` or `go_to_object` (they
+need a map that grows while the robot moves: RFC-0040 section 3.3). The navigator's and the
+runner's own refusals (`bad_map`, `scene_map_needs_truth`, `free_box_blind_hazard`) come as the
+run's reason, whole.
+
+`GET /robots/{id}/map-choices` is what the page's Map choice offers this robot at its site: `{ok,
+robot, site, choices: [{key, mode, label, map?}], default, why, senses_drops}`. `live` (the robot's
+own map) for a robot that has one; `scene` for a simulated robot whose navigator is the runner's
+(not the fake's); the site's stored maps (`mode: "prior"`, `map: {site, id}`), the default first.
+A robot with no live map whose navigator does not say it senses drops (`hello`'s `senses.drops`,
+contract 1.11, read once and kept: `senses_drops` true, false or null when it did not say) is
+offered no all-free box: `default` is the scene for a simulated robot, else the site's default
+map, and `why` says so in one line (null when the default needs no reason). `choices` is empty and
+`why` says to import a map for a real robot with nothing to plan on. A page hides the choice at
+one entry or none, and sends the one entry's `mode` and `map` unless it is `live`.
 
 ### One goal on several robots
 
@@ -257,7 +301,8 @@ States: `queued`, `running`, then one of the navigator contract's ends
   cells_explored, objects_found, ended_by}`; `explore` `{cells_explored, objects_found, ended_by}`
   where `ended_by` is `no_frontier_left` or `budget`; `point` and `go_to_area` none.
 - `conditions`: `{done_when, not_checkable}`; `not_checkable` lists the `done_when` keys the robot's
-  navigator cannot check.
+  navigator cannot check. A run also keeps, when it had them, `start_pose`, `map_mode` and `map`
+  (the stored map's id), and `rehearsal` for a real run (above).
 - `run_key` and `watch` are null for the fake robot: it writes no Observatory run.
 
 ### Guardrails
@@ -350,8 +395,9 @@ answer is `201 {map}`. **Change** (`PUT`): `name`, `default` (true makes it the 
 takes the default from the map that had it; false leaves the site with none) and `anchor`
 (`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. **Retire** (`DELETE`):
 `200 {ok: true}`; `409 map_in_use` while a queued or running goal run of the site names the map in
-its `conditions.map` (no call sets it yet: step S4), `404` for a map already retired. A retired map
-can still be read (`GET`) and its files downloaded.
+its `conditions.map` (a run with `map_mode: "prior"` sets it: "Goals" above), `404` for a map
+already retired. A retired map can still be read (`GET`) and its files downloaded, but a run cannot
+name it (`409 map_retired`).
 
 | Answer | When |
 | --- | --- |
@@ -366,8 +412,8 @@ can still be read (`GET`) and its files downloaded.
 | `422 invalid` | an empty `name`, `default` that is not a boolean, a key a change does not take |
 
 Not in this step: the PNG preview (`.../image`), `POST /sites/{s}/maps/save` (a run's live map,
-step S6), a floor plan or a scan import (S4, S5), the run's `map` and `map_mode` (S4) and the
-site's extent for a robot with no map. The MCP server calls none of these.
+step S6), a floor plan or a scan import (S4, S5) and the site's extent for a robot with no map. The
+MCP server calls none of these, and its run tools take no `map_mode` or `map`.
 
 ## The event stream
 
@@ -573,7 +619,10 @@ It is a client of this API and the event stream and has no
 call of its own. It shows the robots (online, status, lock holder), the selected robot's map with
 the
 objects and areas layers, a point goal by tapping the map and the other goal kinds by form, the
-library, the goal runs with their progress and decisions, area drawing, renaming and deleting, site
+library, the goal runs with their progress and decisions (and the map a run planned on), the Goal
+panel's Map choice (`GET /robots/{id}/map-choices`: shown at two choices or more, with the reason
+for a default that is not the robot's own live map; a run's body carries the choice as `map_mode`
+and `map`), area drawing, renaming and deleting, site
 export and import, STOP for the selected robot and STOP ALL (always on screen), and a Watch link
 that
 is disabled while a run's `watch` is null. A robot's card links to its page, `#robot/<id>`

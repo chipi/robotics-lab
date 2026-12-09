@@ -147,7 +147,8 @@ The refusal comes before the last goal is closed, a file is written or the robot
 `goal.start` of the **navigator API** takes `map {path, sha256, source, anchor}`: a prior map to plan
 on before the robot has been anywhere. Additive; a navigator below 1.10 ignores it, so a sender
 checks `hello`'s `contract` first (raised with the operator's go, 2026-12-09). Mission Control sends
-none yet. The payload takes none.
+one for a run that names a stored map of its site (`map_mode: "prior"`, its CONTRACT.md "Goals"), and
+refuses the run for a navigator below 1.10. The payload takes none.
 
 - `path` is the grid file's YAML (a ROS `map_server` PGM + YAML pair; the PGM is the YAML's `image`,
   in the same folder); `sha256` the pair's (`runfile.gridfile.pair_sha256`: the YAML's bytes, a NUL,
