@@ -58,6 +58,27 @@ The full answer, with why the navigator has no UI of its own, is in
 - Then a review of the three by the advisor (Fable), its findings brought to the operator.
 - Later, before MVP 2: a PRD and an RFC for the navigator's bench.
 
+## Decided on the mockup (the operator, 2026-12-09)
+
+- **Units and sensors.** The inventory lists units (each physical sensor: label, serial, where it
+  is and since when, its history, its own calibration and sessions). A sensor page is per model
+  (the maker's facts and documents, a model per simulator, our settings), shared by all its units.
+  Several units map to one sensor page. The tab is "Sensors", not "sensor sheets".
+- **Every list is generic in data and access:** search, filters (kind, maker, where, live),
+  sortable columns, paging, a maker column; the inventory and the sensor catalog behave the same.
+  Simulator status is not an inventory column: it belongs to the sensor page.
+- **Official documents** (datasheets, guides, developer kits, product pages, SDKs) are listed on
+  the sensor page, and every fact links to where it was read.
+- **Adding a sensor:** a known model gets a unit (the installation file; nothing in the repo); a
+  new model gets its sensor page first, its facts drafted from the maker's documents with a quote
+  and a link each, kept or dropped one by one, proposed to the repo and reviewed like code.
+- **Benches are documented apart from the UI:** a bench is a file (the scene, the procedure, the
+  gap rules), a session is a run, and each session writes a report with renders of the bench scene
+  (the sensor, its beam or frustum or rays, the targets, the hits), since most sensors are about
+  3D space.
+- **After the Workshop:** Mission Control's Body inspector (D7) reads the same sensor pages and
+  units, so a part shows its sensor's facts and its unit's calibration.
+
 ## Open
 
 - Sensor pictures: rendered from 3D models (LDraw for LEGO; the makers' CAD where official). A STEP
