@@ -5,11 +5,14 @@ On the repository's apartment and the NXT's profile: a wall and a piece of furni
 the drop is the drop guard's, what rises above the robot's height (a table top, a desk) passes over it, and a robot that has simulator files is read as it was.
 Run: cd libs/runner && uv run python tests/test_guard_scene_layout.py"""
 
+import json
+import os
+import tempfile
 import types
 from pathlib import Path
 
 from labrunner import guard, robots
-from runfile import scenefile
+from runfile import installation, scenefile
 from runfile.profile import load_profile
 
 failures = []
@@ -22,6 +25,10 @@ def check(name, cond, detail=""):
 
 
 REPO = Path(__file__).resolve().parents[3]
+# the duck's profile is found through the registry: an installation of this test's own, so the machine's (or CI's lack of one) does not decide it
+tmp = Path(tempfile.mkdtemp(prefix="guard-scene-"))
+(tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"duck": {"registration": str(REPO / "robots" / "duck" / "registration.json")}}}))
+os.environ[installation.ENV] = str(tmp / "installation.json")
 apt = scenefile.load("apartment")
 nxt = load_profile(REPO / "robots" / "nxt-shooterbot" / "profile.json", "sim")
 real_get = robots.get
