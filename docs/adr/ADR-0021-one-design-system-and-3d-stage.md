@@ -68,7 +68,10 @@ A real bug: on a phone, Mission Control's `.scrim` is `z-index: 40` and the `.st
      colour, not fog.
    - Camera: presets `iso`, `top`, `front`, `side`, `follow`, `eye`; follow modes `off`,
      `position`, `heading`, `pose`; fit to bounds; snap from the gizmo; animated moves take 0 ms
-     under reduced motion.
+     under reduced motion. Mission Control's Body view opens on the robot's front instead, from a
+     front three-quarter of its own (`front3q`, on the robot's +x side, a little to its right and
+     above), because `iso` looks at a robot's back (the operator's ask, acceptance gap D5,
+     2026-12-09); the shared `iso` stays the Observatory's world view.
    - Bodies: styles `solid`, `x-ray`, `ghost`. The belief ghost is drawn beside the truth body,
      and a trail shows where the robot has been. A part inspector works from the keyboard.
 5. **The time model lives in the Observatory only.** RFC-0023 D1: Mission Control is now; the

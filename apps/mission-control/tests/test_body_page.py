@@ -272,11 +272,15 @@ with sync_playwright() as p:
               and stg.get("neutral") is True and stg.get("cameraSeesStage") is True, stg)
         check("must fail: the stage's colours are the page's --scene tokens", bool((stg.get("tokens") or {}).get("floor")) and stg["tokens"]["floor"] == page.evaluate(
             "getComputedStyle(document.documentElement).getPropertyValue('--scene-floor').trim()"), stg.get("tokens"))
-        check("must fail: the toolbar offers Iso, Top, Front, Side, Fit robot, X-ray and Inspector", page.locator("#rp-body-view .bodytools button").all_inner_texts()
-              == ["Iso", "Top", "Front", "Side", "Fit robot", "X-ray", "Inspector"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
-        iso = [-5.5, -7.5, 6.5]
-        iso = [x / math.hypot(*iso) for x in iso]
-        for name, axis in (("iso", iso), ("top", [0, 0, 1]), ("front", [1, 0, 0]), ("side", [0, -1, 0]), ("iso", iso)):
+        check("must fail: the toolbar offers Front ¾, Top, Front, Side, Fit robot, X-ray and Inspector", page.locator("#rp-body-view .bodytools button").all_inner_texts()
+              == ["Front ¾", "Top", "Front", "Side", "Fit robot", "X-ray", "Inspector"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
+        f3q = [7.5, -5.5, 5]
+        f3q = [x / math.hypot(*f3q) for x in f3q]
+        first = cam()
+        check("must fail: the view opens on the robot's front (it faces +x): the camera on its +x side, a little to its right and above, Front ¾ pressed (D5)",
+              close(unit(first), f3q) and unit(first)[0] > 0.6 and first["preset"] == "front3q"
+              and page.locator("#rp-body-view [data-preset=front3q]").get_attribute("aria-pressed") == "true", first)
+        for name, axis in (("top", [0, 0, 1]), ("front", [1, 0, 0]), ("side", [0, -1, 0]), ("front3q", f3q)):
             page.click(f"#rp-body-view [data-preset={name}]")
             settled()
             c = cam()

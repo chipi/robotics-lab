@@ -375,11 +375,13 @@ with sync_playwright() as p:
               and re.fullmatch(r"read \d+ s ago", page.locator("#rp-robotfacts-sum").inner_text()), page.locator("#rp-robotfacts").inner_text())
         page.screenshot(path=str(SHOTS / "rp-facts-desktop-dark.png"))
         at0 = get("/robots/duck-1/facts")["facts"]["read_at"]
-        time.sleep(1.6)
-        wait(page, "!document.getElementById('rp-robotfacts-sum').textContent.startsWith('read 0 s')")
+        time.sleep(2.2)
+        wait(page, "!/^read [01] s ago$/.test(document.getElementById('rp-robotfacts-sum').textContent)")
         page.locator("#rp-robotfacts-refresh").click()
-        wait(page, "document.getElementById('rp-robotfacts-sum').textContent === 'read 0 s ago'")
-        check("Refresh reads the robot again: the server's read_at is newer, and the card says 'read 0 s ago'", get("/robots/duck-1/facts")["facts"]["read_at"] > at0)
+        # read_at is stamped before the robot is asked: on a loaded machine the read, the answer and the repaint can pass 1 s, and the card's first
+        # word after Refresh is then "read 1 s ago" (an exact "read 0 s ago" timed out under ci-fast's load, 2026-12-09)
+        wait(page, "/^read [01] s ago$/.test(document.getElementById('rp-robotfacts-sum').textContent)")
+        check("Refresh reads the robot again: the server's read_at is newer, and the card says 'read 0 s ago' or 'read 1 s ago'", get("/robots/duck-1/facts")["facts"]["read_at"] > at0)
         check("the card has a Refresh button of the page's kind, in the card's head", page.locator("#rp-robotfacts-refresh").inner_text() == "Refresh"
               and page.evaluate("document.getElementById('rp-robotfacts-refresh').closest('.shead') !== null"))
 

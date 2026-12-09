@@ -15,7 +15,10 @@ let turn = 0;         // each mount and unmount takes the next number: a mount t
 // after the top view the camera keeps z up, tipped this far (rad) off the vertical so the orbit has a defined azimuth (as the Observatory's views do)
 const POLE_TILT = 5e-4;
 const Z_UP = [0, 0, 1];
-const PRESETS = [['iso', 'Iso'], ['top', 'Top'], ['front', 'Front'], ['side', 'Side']];
+const PRESETS = [['front3q', 'Front ¾'], ['top', 'Top'], ['front', 'Front'], ['side', 'Side']];
+// the robot faces +x; the view opens on its front, a little to its right and above (the shared iso looks at its back)
+const FRONT3Q = [7.5, -5.5, 5];
+const fitTo = (v, b, name) => fitPose(v.camera, b, name === 'front3q' ? { dir: FRONT3Q } : { preset: name });
 
 // the grid's metres per line: about ten to twenty lines across the floor, whatever the robot's size
 const gridStep = (half) => [0.02, 0.05, 0.1, 0.25, 0.5, 1].find((s) => half / s <= 10) ?? 1;
@@ -72,14 +75,14 @@ function fitRobot(v) {
   const b = robotBox(v);
   if (b.isEmpty()) return;
   frame(v);                                                       // the aspect is the pane's now
-  go(v, fitPose(v.camera, b, { dir: lookDir(v) ?? undefined, preset: 'iso' }), v.preset);
+  go(v, fitPose(v.camera, b, { dir: lookDir(v) ?? FRONT3Q }), v.preset);
 }
 
 function setPreset(v, name) {
   const b = robotBox(v);
   if (b.isEmpty()) return;
   frame(v);
-  go(v, fitPose(v.camera, b, { preset: name }), name);
+  go(v, fitTo(v, b, name), name);
 }
 
 function syncTools(v) {
@@ -184,7 +187,7 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'iso', xray: false, moving: false, cancel: null };
+  const v = { id, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null };
   tools(v);
   v.insp = document.createElement('div');
   v.insp.className = 'bodyinsp'; v.insp.hidden = true; v.insp.setAttribute('role', 'region'); v.insp.setAttribute('aria-label', 'Model inspector');
@@ -206,7 +209,7 @@ export async function mount(box, id, desc, api, init) {
   view = v;
   controls.target.copy(centre);
   frame(v);                                                       // the aspect is the pane's before the first fit
-  moveTo(camera, controls, fitPose(camera, bounds, { preset: 'iso' }), { ms: 0 });
+  moveTo(camera, controls, fitPose(camera, bounds, { dir: FRONT3Q }), { ms: 0 });
   syncTools(v);
   draw(v);
 }
