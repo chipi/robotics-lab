@@ -353,7 +353,10 @@ async function loadRuns() {
   if (!rid) return;
   const runs = (await api("GET", `/goal-runs?robot=${rid}`)).runs.slice(0, 8);
   if (S.robot !== rid) return;
-  S.runs = runs; requestDraw();
+  S.runs = runs;
+  const live = runs.find((x) => !TERMINAL.includes(x.state));
+  if (live && live.progress && live.progress.pose) S.beliefs[rid] = live.progress.pose; else delete S.beliefs[rid];
+  requestDraw();
   if (!S.run) { const live = S.runs.find((r) => !TERMINAL.includes(r.state)); S.run = (live || S.runs[0] || {}).id || null; }
   renderRuns();
   if (S.run) await loadRunDetail(S.run);
@@ -396,8 +399,13 @@ function drivenEl(r) {
 // "REAL": moving this robot moves a real one (the API's `real`)
 const realBadge = (r) => (r.real ? h("span", { class: "real-badge", "data-real": "1", title: "Moving this robot moves a real robot" }, "REAL") : null);
 
+// The pose the page has for a robot: the one it reports, else, while a goal runs, the navigator's belief (`progress.pose`: the NXT has no localisation of its
+// own, its dead reckoning is the navigator's). Kept from the run's events and loads, dropped when the run ends.
+S.beliefs = {};
+const poseOf = (r) => (r.status && r.status.pose) || S.beliefs[r.id] || null;
+const noPoseWhy = (r) => (!r.online ? "unknown, offline" : r.capabilities && r.capabilities.localisation ? "not reported yet" : "none, no localisation");
 function robotCard(r) {
-  const st = r.status || {}, p = st.pose, fr = freshOf(r), dim = dimOf(r);
+  const st = r.status || {}, p = poseOf(r), fr = freshOf(r), dim = dimOf(r);
   r.fresh_seen = fr;
   return h("div", { class: "robotcard", "data-card": r.id }, h("button", { class: "robot", type: "button", id: "robot-" + r.id, "data-online": String(r.online), "aria-pressed": String(r.id === S.robot),
     onclick: guard(() => selectRobot(r.id)) },
@@ -408,7 +416,8 @@ function robotCard(r) {
       drivenEl(r),
       h("span", {}, "mode ", h("b", { class: dim }, st.mode || "-")),
       h("span", {}, "battery ", h("b", { class: dim }, st.battery_pct != null ? Math.round(st.battery_pct) + "%" : "-")),
-      h("span", {}, "pose ", h("b", { class: "mono " + dim }, p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}` : "-")),
+      h("span", {}, "pose ", h("b", { class: "mono " + dim, ...(p ? {} : { title: "The robot reports no pose" }) }, p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}` : noPoseWhy(r)),
+        !(st.pose) && p ? h("span", { class: "faint", title: "The navigator's belief while its goal runs: the robot reports no pose" }, " (belief)") : null),
       h("span", {}, "site ", h("b", {}, r.site || "none")),
       r.goal_run ? h("span", {}, "run ", h("b", {}, "#" + r.goal_run)) : null,
       ageEl(r)),
@@ -1035,12 +1044,31 @@ function startBody() {
 // The map a run plans on (RFC-0040 section 3.1): what the server offers this robot at its site (GET /robots/{id}/map-choices: its live map, the simulator's
 // scene, the site's stored maps, and which it takes first, with the reason when that is not the obvious one). One choice is no choice and is hidden; it is
 // still sent, unless it is the robot's own live map, which is what a run that names no map has always planned on.
+// A robot with no live map of its own has none to draw: the map shows what it was offered (the simulator's scene, a stored map of its site), the Goal panel's
+// Map choice when that names one, and says which, or why there is none. A robot with a live map shows that one (selectRobot, the `map` event).
+async function loadGivenMap() {
+  const id = S.robot, r = robot();
+  if (!r || (r.capabilities && r.capabilities.map)) { setKids($("mapnote")); return; }
+  const pick = S.mapChoices && S.mapChoices.choices.find((x) => x.key === $("g-map").value && x.mode !== "live");
+  let map = null, note;
+  try {
+    const j = await api("GET", `/robots/${id}/given-map` + (pick ? "?choice=" + encodeURIComponent(pick.key) : ""));
+    map = j.map; note = map ? "Map shown: " + map.choice.label : "No map shown: " + j.why;
+  } catch (e) { note = "No map shown: " + e.message; }
+  if (S.robot !== id) return;
+  S.map = map;
+  setKids($("mapnote"), note);
+  requestDraw();
+}
+$("g-map").addEventListener("change", guard(loadGivenMap));
+
 async function loadMapChoices() {
   const id = S.robot, r = robot();
   let c = null;
   if (r && r.capabilities.navigator) { try { c = await api("GET", `/robots/${id}/map-choices`); } catch (e) { c = null; } }
   if (S.robot !== id) return;
   S.mapChoices = c; paintMapChoices();
+  await loadGivenMap();
 }
 function paintMapChoices() {
   const c = S.mapChoices, sel = $("g-map"), choices = c ? c.choices : [], keep = sel.value, sig = JSON.stringify(choices.map((x) => [x.key, x.label]));
@@ -1269,7 +1297,7 @@ function computeView(w, h2) {
   for (const a of S.areas) for (const p of a.outline) grow(p[0], p[1]);
   for (const o of S.objects) grow(o.x, o.y);
   for (const p of S.draft) grow(p[0], p[1]);
-  for (const r of siteRobots().on) grow(r.status.pose.x, r.status.pose.y);
+  for (const r of siteRobots().on) grow(poseOf(r).x, poseOf(r).y);
   x0 -= 0.3; y0 -= 0.3; x1 += 0.3; y1 += 0.3;
   const pad = 6, scale = Math.min((w - 2 * pad) / (x1 - x0), (h2 - 2 * pad) / (y1 - y0));
   const ox = (w - scale * (x1 - x0)) / 2 - scale * x0, oy = (h2 + scale * (y1 - y0)) / 2 + scale * y0;
@@ -1284,12 +1312,12 @@ function siteRobots() {
   const on = [], off = [];
   if (!S.site) {      // no site, no frame to disagree with: the selected robot's pose is in the frame of its own map, which is what the map shows
     const r = robot();
-    if (r && r.status && r.status.pose) on.push(r);
+    if (r && poseOf(r)) on.push(r);
     return { on, off };
   }
   for (const r of S.robots) {
     if (r.site !== S.site) continue;
-    const pose = r.status && r.status.pose;
+    const pose = poseOf(r);
     if (r.site_frame === "dock" || r.site_frame === "placed" || (r.site_frame === "unset" && r.id === S.robot)) { if (pose) on.push(r); }
     else off.push(r);
   }
@@ -1383,7 +1411,7 @@ function draw() {
   const { on, off } = siteRobots();
   renderFleetHint(off);
   for (const r of on.filter((x) => x.id !== S.robot)) {      // the others first, so the selected robot is drawn over them
-    const p = r.status.pose, [sx, sy] = toScreen(p.x, p.y), rad = Math.max(5, 0.11 * V.scale);
+    const p = poseOf(r), [sx, sy] = toScreen(p.x, p.y), rad = Math.max(5, 0.11 * V.scale);
     ctx.fillStyle = r.online ? col("--text-2") : col("--text-3"); ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
     ctx.strokeStyle = col("--text-1"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, sy);
     ctx.lineTo(sx + rad * 1.8 * Math.cos(p.yaw), sy - rad * 1.8 * Math.sin(p.yaw)); ctx.stroke();
@@ -1391,7 +1419,7 @@ function draw() {
   }
   const r = on.find((x) => x.id === S.robot);
   if (r) {
-    const p = r.status.pose, [sx, sy] = toScreen(p.x, p.y), rad = Math.max(6, 0.15 * V.scale);
+    const p = poseOf(r), [sx, sy] = toScreen(p.x, p.y), rad = Math.max(6, 0.15 * V.scale);
     ctx.fillStyle = r.online ? col("--data-truth") : col("--text-3"); ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
     ctx.strokeStyle = col("--text-1"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy);
     ctx.lineTo(sx + rad * 1.8 * Math.cos(p.yaw), sy - rad * 1.8 * Math.sin(p.yaw)); ctx.stroke();
@@ -1587,6 +1615,8 @@ function onEvent(e) {
       later("robots", loadRobots, 150);
       break;
     case "goal-run":
+      if (e.state === "running" && e.progress && e.progress.pose) S.beliefs[e.robot] = e.progress.pose; else if (TERMINAL.includes(e.state)) delete S.beliefs[e.robot];
+      if (r) later("robots-render", async () => renderRobots(), 150);
       later("runs", async () => { await loadRuns(); if (TERMINAL.includes(e.state)) await loadRobots(); if (S.site && !((S.sites.find((s) => s.id === S.site) || {}).dock_pose)) await loadSites(); }, 120);
       break;
     case "decision":

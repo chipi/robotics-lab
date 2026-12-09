@@ -2,12 +2,15 @@
 an answer rewritten by the browser's own route where the check is how the page says what the server sent):
 
   D1     the home map draws the robot, and during a goal the goal point and the plan, with no site chosen (as the acceptance pass saw it with the duck)
+  N6     a robot with no live map and no pose of its own (the NXT in the simulator): its card says why it has no pose, shows the navigator's belief while a goal
+         runs, and the map shows the scene it was offered
   N7(b)  a goal run that ended `refused` after it had moved is said "stopped after N s: no path on the map", not "refused"; one that never started stays refused
 
 Runs in the viewer's environment (see test_page.py): make test-control-page"""
 
 import atexit
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -18,18 +21,38 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from common import check, finish, robot_file
+from common import check, finish, installation_file, robot_file
 from pageboot import boot
 
 from observatory.shots import launch
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
+from runfile import installation
+
+ROOT = Path(__file__).resolve().parents[3]
 
 tmp = Path(tempfile.mkdtemp(prefix="mc-page-mc-gaps-"))
 atexit.register(shutil.rmtree, tmp, True)
 
-mc = MissionControl([RobotConfig(robot_file("fake-1")), RobotConfig(robot_file("fake-2"))], state_dir=tmp / "state")
+os.environ[installation.ENV] = str(installation_file(tmp / "installation.json", state=str(tmp / "inst-state"), robots={
+    "nxt-shooterbot": {"registration": str(ROOT / "robots" / "nxt-shooterbot" / "registration.json"), "variant": "sim"}}))
+mc = MissionControl([RobotConfig(robot_file("fake-1")), RobotConfig(robot_file("fake-2")), RobotConfig({"id": "nxt-sim", "robot": "nxt-shooterbot", "adapter": {"type": "fake"}})],
+                    state_dir=tmp / "state")
+SCENE = {"kind": "occupancy_grid", "resolution_m": 1.0, "origin": [-1.0, -1.0], "width": 2, "height": 2, "data": [100, 0, 0, 0], "frame": "site", "version": 0,
+         "scene": "apartment", "scene_sha256": "sha256:x", "band_m": 0.12}
+nxt = mc.robot("nxt-sim")
+nxt.navigator.scene_map = lambda: dict(SCENE)                    # what the runner's scene.map would answer
+_handle = nxt.gate.handle
+
+
+def _no_pose(conn, method, *a, **k):
+    """The NXT reports no pose of its own (its tracks' dead reckoning is the navigator's): Mission Control's own reads see none; the fake navigator's connection still does."""
+    out = _handle(conn, method, *a, **k)
+    return {key: v for key, v in out.items() if key != "pose"} if method == "robot.state" and conn == nxt._conn else out
+
+
+nxt.gate.handle = _no_pose
 srv = serve(mc, "127.0.0.1", 0)
 BASE = f"http://127.0.0.1:{srv.server_address[1]}"
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -105,7 +128,6 @@ with sync_playwright() as p:
     def go(pg, hash_=""):
         boot(pg, BASE + "/" + hash_, "window.__mc && window.__mc.ready")
 
-    # --- D1: the home map during a goal --------------------------------------------------------------------------------------------
     PROBE = """(spec) => {
       window.__mc.draw();
       const cv = document.getElementById('map'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1, css = getComputedStyle(document.documentElement);
@@ -116,6 +138,28 @@ with sync_playwright() as p:
         return false; };
       return spec.map(([x, y, v]) => near(x, y, rgb(v)));
     }"""
+
+    # --- N6: the NXT in the simulator on the home page ---------------------------------------------------------------------------------
+    pg = newpage()
+    go(pg, "")
+    wait(pg, "!!document.getElementById('robot-nxt-sim')")
+    pg.evaluate("document.getElementById('robot-nxt-sim').click()")
+    wait(pg, "window.__mc.S.robot === 'nxt-sim'")
+    card = lambda: pg.locator("#robot-nxt-sim").inner_text().replace("\n", " ")        # noqa: E731
+    holds(pg, "document.getElementById('robot-nxt-sim').innerText.includes('pose')")
+    check("N6: a robot that reports no pose says why on its card, not a dash", "no localisation" in card(), card())
+    check("N6: the map says which map it shows", holds(pg, "((document.getElementById('mapnote') || {}).innerText || '').includes(\"the simulator's scene\")", 4000),
+          pg.evaluate("(document.getElementById('mapnote') || {}).innerText"))
+    got = pg.evaluate(PROBE, [[-0.5, -0.5, "--data-occupied"], [0.5, 0.5, "--data-free"]])
+    check("N6: with no live map the map draws the scene it was offered (the occupied cell, then a free one)", got == [True, True], got)
+    rid = call("POST", "/goal-runs", {"goal": {**POINT, "params": {"x": 3.0, "y": 0.0}, "sim_first": True}, "robots": ["nxt-sim"]})["run"]["id"]
+    wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'running' && r.progress && r.progress.pose)", 15000)
+    check("N6: while a goal runs the card shows the navigator's belief of the pose",
+          holds(pg, "/pose -?\\d+\\.\\d\\d, -?\\d+\\.\\d\\d/.test(document.getElementById('robot-nxt-sim').innerText)", 6000), card())
+    call("POST", f"/goal-runs/{rid}/cancel")
+    close(pg)
+
+    # --- D1: the home map during a goal --------------------------------------------------------------------------------------------
     pg = newpage()
     go(pg, "")
     wait(pg, "!!window.__mc.S.robots.find((r) => r.id === 'fake-1' && r.status && r.status.pose) && window.__mc.S.robot === 'fake-1'")

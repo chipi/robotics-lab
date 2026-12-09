@@ -35,7 +35,11 @@ error):
   `goal_run` and `scene`,
   and answers `profile {checksum, version, source}`; `goal.status` adds `progress`, `decisions`,
   `anomalies` (1.1) and
-  `objects` (`apps/mission-control/CONTRACT.md`). Its runner adds `runner.status`. It answers
+  `objects` (`apps/mission-control/CONTRACT.md`). Its runner adds `runner.status` and, on a host
+  with a truth (additive, no contract version: the runner's own, not a navigator's), `scene.map`
+  -> the scene as the occupancy grid a `map_mode: scene` goal would be handed (`kind`,
+  `resolution_m`, `origin`, `width`, `height`, `data`, `frame: "site"`, `scene`, `scene_sha256`,
+  `band_m`), from the same file; `scene_map_needs_truth` on a host with none. It answers
   `calibration.list`, `calibration.start`, `calibration.status` and `calibration.cancel` (1.3,
   below); the payload does not.
 

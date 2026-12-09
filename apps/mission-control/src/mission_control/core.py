@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from robotgate import GateError, ProtocolError
+from runfile import gridfile
 
 from . import goals, planning
 from .errors import ApiError, conflict, invalid, not_found
@@ -27,6 +28,10 @@ PROGRESS_EVERY_S = 1.0
 STOP_ALL_WAIT_S = 3.0
 SLOW_CANCEL_S = 5.0
 LEFTOVER_CANCEL_S = 3.0     # at most this long at start for the navigators to take the cancel of a run the last process left
+
+
+class _NoMap(Exception):
+    """A map to show that cannot be had now: said as the reason of a `given-map` with none, not as an error."""
 
 
 class ActiveRun:
@@ -431,6 +436,50 @@ class MissionControl:
         out["why"] = (f"{why}: it plans on " + ("the simulator's scene" if first["mode"] == "scene" else f"the stored map {first['label']}") if first
                       else f"{why}, and a real robot has no scene: import a map into its site")
         return out
+
+    def given_map(self, rid: str, choice: str | None = None) -> dict:
+        """The map a robot with no live map of its own has to show (acceptance gap N6): the one of `map_choices` the page's Map choice names, else its
+        default when that is a given map, else the first given one, as an occupancy grid like `GET /robots/{id}/map` plus `choice` (`{key, mode, label}`).
+        The scene is the runner's (its `scene.map`), a stored map the site's (its files, shifted by its anchor: a turned anchor is refused). `{map, why}`: `map`
+        null with the reason when there is none to show (offered none, the navigator not answering): not an error, the page says why. 404 `no_map` for a
+        robot that has a live map or a `choice` it is not offered."""
+        rt = self.robot(rid)
+        if rt.cfg.capabilities.get("map"):
+            raise ApiError(404, "no_map", f"{rid} has a live map of its own: GET its /map")
+        offered = self.map_choices(rid)
+        given = [c for c in offered["choices"] if c["mode"] != "live"]
+        pick = next((c for c in given if c["key"] == (choice or offered["default"])), None if choice else (given[0] if given else None))
+        if pick is None and choice:
+            raise ApiError(404, "no_map", f"{rid} is not offered the map {choice!r}")
+        if pick is None:
+            return {"map": None, "why": f"{rid} has no live map, and is offered no scene and no stored map"}
+        try:
+            grid = self._scene_grid(rt) if pick["mode"] == "scene" else self._stored_grid(pick["map"]["site"], pick["map"]["id"])
+        except _NoMap as exc:
+            return {"map": None, "why": str(exc)}
+        return {"map": {**grid, "choice": {k: pick[k] for k in ("key", "mode", "label")}}, "why": None}
+
+    @staticmethod
+    def _scene_grid(rt: RobotRuntime) -> dict:
+        scene_map = getattr(rt.navigator, "scene_map", None)
+        if scene_map is None:
+            raise _NoMap(f"{rt.cfg.id}'s navigator gives no scene map")
+        try:
+            return scene_map()
+        except OSError as exc:
+            raise _NoMap(f"the scene map is the runner's, and {rt.cfg.id}'s navigator did not answer: {exc}") from None
+        except RuntimeError as exc:
+            raise _NoMap(f"{rt.cfg.id}'s navigator gives no scene map: {exc}") from None
+
+    def _stored_grid(self, site_id: str, mid: str) -> dict:
+        view = self.sites.get_map(site_id, mid)
+        a = view["anchor"]
+        if abs(a["yaw"]) > 1e-9:
+            raise invalid(f"the map {mid!r} is anchored with a turn ({a['yaw']} rad): the home map draws a grid unturned", "bad_map")
+        path, _ = self.sites.map_file(site_id, mid, "yaml")
+        g = gridfile.read(path)
+        return {"kind": "occupancy_grid", "resolution_m": g.resolution_m, "origin": [g.origin[0] + a["x"], g.origin[1] + a["y"]], "width": g.width, "height": g.height,
+                "data": [100 if c == "#" else 0 if c == "." else -1 for c in g.cells], "frame": "site", "version": 0, "map": mid, "sha256": view["sha256"]}
 
     # --- one goal on several robots (RFC-0014 §3.4.4) ----------------------------------------------------------
 

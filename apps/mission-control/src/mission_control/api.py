@@ -209,6 +209,11 @@ def robot_map(c: Ctx):
     return {"ok": True, "map": grid if budget is None else downsample_map(grid, budget)}
 
 
+@route("GET", "/robots/{id}/given-map")
+def robot_given_map(c: Ctx):
+    return {"ok": True, **c.mc.given_map(c.args["id"], c.q("choice"))}
+
+
 @route("GET", "/robots/{id}/facts")
 def robot_facts(c: Ctx):
     """What the robot is and runs (RFC-0032 section 3.1), as last read; `refresh=1` reads it again. Read only, no lease. `404 no_facts` for a robot

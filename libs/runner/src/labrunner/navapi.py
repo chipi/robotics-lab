@@ -52,7 +52,7 @@ from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, con
 from labrunner.rpc import Rpc
 from labrunner.guard import TRUTH, TruthGuard
 from runfile import build as runbuild
-from runfile import jsonrpc, keys, registry, scenefile
+from runfile import gridfile, jsonrpc, keys, registry, scenefile
 from runfile.catalog import default_data
 from runfile.navcontract import CALIBRATION_ENDS, ContractError, ENDS, check_hello, check_state, speaks
 from runfile.truthcopy import TruthCopy, TruthLog
@@ -311,12 +311,30 @@ class NavRunner:
         finally:
             rpc.close()
 
+    def scene_map(self) -> dict:
+        """The scene as the map a `map_mode: scene` goal is handed (scenemode.hand_over: the same file), as an occupancy grid for a page to draw
+        before any goal runs. The runner's alone, like the conversion: the navigator is not asked, and a host with no truth has no scene to give."""
+        refused = scenemode.refusal({"map_mode": "scene", "kind": "point"}, self.has_truth)
+        if refused:
+            return {"error": refused}
+        evaluator = robots.read_profile(registry.profile_file(self.robot_name), self.variant)
+        try:
+            _, record = scenemode.hand_over({}, self.scene, self.evaluator_scene["checksum"], evaluator, self.out / "scene-maps")
+            g = gridfile.read(record["map_path"])
+        except (LookupError, ValueError, OSError) as exc:
+            return {"error": {"code": "bad_map_mode", "message": f"the scene cannot be made a map for this robot: {exc}"}}
+        return {"kind": "occupancy_grid", "resolution_m": g.resolution_m, "origin": list(g.origin), "width": g.width, "height": g.height,
+                "data": [100 if c == "#" else 0 if c == "." else -1 for c in g.cells], "frame": "site", "version": 0,
+                "scene": record["scene"], "scene_sha256": record["scene_sha256"], "band_m": record["band_m"]}
+
     def call(self, method: str, p: dict):
         if method == "runner.status":
             last = self.goal.summary() if self.goal else None
             return {"navigator_pid": self.proc.pid, "truth_connections": dict(self.route), "goals": self.goals, "last_goal": last}
         if method in READS:
             return self.read(method, p)
+        if method == "scene.map":
+            return self.scene_map()
         if method == "goal.status" and self.goal is not None:
             self.goal.check_clock()         # before the answer: a client that reads the run's end has read its rtf_low too
         if method.startswith("calibration."):

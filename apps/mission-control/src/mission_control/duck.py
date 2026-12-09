@@ -335,6 +335,10 @@ class DuckNavigatorClient:
             self._senses = bool(reply.get("drops")) if isinstance(reply, dict) and "drops" in reply else None
         return self._senses
 
+    def scene_map(self) -> dict:
+        """The simulator's scene as the runner would hand it to a goal as its map (`scene.map`, libs/runner/CONTRACT.md), an occupancy grid."""
+        return self._rpc("scene.map")
+
     def goal_start(self, spec: dict) -> dict:
         self._dn, self._ov, self._fails, self._an = 0, -1, 0, 0
         try:

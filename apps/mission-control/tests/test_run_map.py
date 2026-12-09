@@ -247,6 +247,41 @@ mc.robot("nxt-sim").cfg.variant = "sim"
 st, b = call("GET", "/robots/nope/map-choices")
 check("an unknown robot: 404", st == 404, (st, b))
 
+# --- the map a robot with no live map has to show (acceptance gap N6): `GET /robots/{id}/given-map` ---------------------------------------------------
+SCENE = {"kind": "occupancy_grid", "resolution_m": 0.5, "origin": [-4.0, -3.0], "width": 2, "height": 2, "data": [100, 0, 0, 0], "frame": "site", "version": 0,
+         "scene": "apartment", "scene_sha256": "sha256:x", "band_m": 0.12}
+mc.robot("nxt-sim").navigator.scene_map = lambda: dict(SCENE)
+call("PUT", "/robots/nxt-sim/site", {"site": "flat"})
+shifted = import_map("flat", "Shifted", anchor={"x": 1.0, "y": 2.0, "yaw": 0.0})
+turned = import_map("flat", "Turned", anchor={"x": 0.0, "y": 0.0, "yaw": 0.5})
+st, b = call("GET", "/robots/nxt-sim/given-map")
+m = b.get("map") or {}
+check("given-map of a robot with no live map and the simulator's scene the default choice: the scene's grid, which choice it is, no live map named",
+      st == 200 and m.get("data") == SCENE["data"] and m.get("origin") == SCENE["origin"] and m.get("choice", {}).get("key") == "scene" and m["choice"]["mode"] == "scene", (st, b))
+st, b = call("GET", f"/robots/nxt-sim/given-map?choice=prior:{second_default['id']}")
+m = b.get("map") or {}
+check("... a stored map of its site by choice: its cells (# occupied, . free, ? unknown) as 100, 0, -1, lowest row first, in its own cell size",
+      st == 200 and m.get("data") == [100, 0, 0, 0, 100, 0, -1, 0, 0, 100, 0, -1] and (m["width"], m["height"], m["resolution_m"]) == (4, 3, 0.05)
+      and m["choice"]["key"] == f"prior:{second_default['id']}", (st, b))
+st, b = call("GET", f"/robots/nxt-sim/given-map?choice=prior:{shifted['id']}")
+check("... a stored map anchored by a shift is drawn shifted: its origin plus the anchor", st == 200 and b["map"]["origin"] == [1.0, 2.0], (st, b))
+st, b = call("GET", f"/robots/nxt-sim/given-map?choice=prior:{turned['id']}")
+check("... one anchored with a turn is refused, saying why (the page draws a grid unturned)", code((st, b)) == (422, "bad_map") and "turn" in b["error"]["message"], (st, b))
+st, b = call("GET", "/robots/nxt-sim/given-map?choice=nope")
+check("a choice the robot is not offered: 404 no_map", code((st, b)) == (404, "no_map"), (st, b))
+st, b = call("GET", "/robots/fake-1/given-map")
+check("a robot with a live map has its own, at /map: 404 no_map here", code((st, b)) == (404, "no_map"), (st, b))
+mc.robot("nxt-sim").navigator.scene_map = lambda: (_ for _ in ()).throw(ConnectionError("the navigator does not answer"))
+st, b = call("GET", "/robots/nxt-sim/given-map")
+check("the navigator not answering for the scene: 200 with no map and the reason (not an error: the page says why)",
+      st == 200 and b["map"] is None and "did not answer" in b["why"], (st, b))
+call("PUT", "/robots/nxt-sim/site", {"site": None})
+mc.robot("nxt-sim").cfg.variant = "real"
+st, b = call("GET", "/robots/nxt-sim/given-map")
+check("a real robot with no live map, no site and so no stored map and no scene: 200 with no map and the reason", st == 200 and b["map"] is None and "no scene and no stored map" in b["why"], (st, b))
+mc.robot("nxt-sim").cfg.variant = "sim"
+call("PUT", "/robots/nxt-sim/site", {"site": None})
+
 # --- the client: a navigator below 1.10 takes no map; `senses` is hello's, kept ------------------------------------------------------------
 CALLS: list = []
 

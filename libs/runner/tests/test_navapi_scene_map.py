@@ -294,6 +294,25 @@ try:
     reply = r.call("goal.start", POINT)
     check("... and the same goal with no map_mode runs there as before", "run_key" in reply and "map" not in started()[-1], reply)
     r.close()
+
+    # --- `scene.map` (acceptance gap N6): the scene as the map a goal would be handed, for a page to draw before any goal runs ----------------------
+    r = runner(True, "scenemap")
+    calls = len(made["api"])
+    reply = r.call("scene.map", {})
+    files = sorted((tmp / "scenemap" / "scene-maps").rglob("*.yaml"))
+    g = gridfile.read(files[0]) if files else None
+    check("scene.map: an occupancy grid of the scene at this robot's cell and height, in the site frame, the same file a map_mode scene goal is handed",
+          g is not None and reply.get("kind") == "occupancy_grid" and (reply["width"], reply["height"], reply["resolution_m"]) == (160, 120, 0.05) and reply["frame"] == "site"
+          and reply["origin"] == list(g.origin) and reply["scene"] == "apartment" and reply["scene_sha256"] == sha and reply["band_m"] == 0.2, {k: v for k, v in reply.items() if k != "data"})
+    check("... its cells are -1 unknown, 0 free, 100 occupied, row-major from the lowest y, as the file's are (nothing is unknown: it is a known world)",
+          g is not None and reply.get("data") == [100 if c == "#" else 0 for c in g.cells] and set(reply["data"]) == {0, 100}, set(reply.get("data") or ()))
+    check("... and the navigator was not asked anything", len(made["api"]) == calls, made["api"][calls:])
+    r.close()
+    r = runner(False, "scenemap-real")
+    reply = r.call("scene.map", {})
+    check("scene.map on a host with no truth (a real robot) is refused scene_map_needs_truth, and no file is written",
+          reply.get("error", {}).get("code") == "scene_map_needs_truth" and not (tmp / "scenemap-real" / "scene-maps").exists(), reply)
+    r.close()
 finally:
     robots.get, navapi.subprocess.Popen, navapi.NavRunner.api, navapi.NavRunner._connect = real_get, real_popen, real_api, real_connect
     navapi.GoalWatch.start, registry.module = real_start, real_module
