@@ -9,19 +9,20 @@ import navcore
 import navcore.plugins
 
 ROBOTS = ("duck_lab", "nxt_lab", "mission_control", "labrunner", "simhost")
+SCENE = ("runfile.scenefile", "runfile.scenemap")     # the scene and its converter are the runner's: a navigator that loaded them could read the world (ADR-0022, RFC-0040 3.5)
 
 names = sorted(m.name for m in pkgutil.iter_modules(navcore.__path__))
 names += sorted(f"plugins.{m.name}" for m in pkgutil.iter_modules(navcore.plugins.__path__))    # the capability plugins (step 7a), each alone too
 fails = 0
 for name in names:
     code = (f"import sys, navcore.{name}; "
-            f"bad = sorted(m for m in sys.modules if m.split('.')[0] in {ROBOTS!r}); print(','.join(bad))")
+            f"bad = sorted(m for m in sys.modules if m.split('.')[0] in {ROBOTS!r} or m in {SCENE!r}); print(','.join(bad))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     if out.returncode != 0:
         print(f"FAIL navcore.{name} does not import: {out.stderr.strip().splitlines()[-1:]}")
         fails += 1
     elif out.stdout.strip():
-        print(f"FAIL navcore.{name} loads a robot's package: {out.stdout.strip()}")
+        print(f"FAIL navcore.{name} loads a robot's package or the scene reader or its converter: {out.stdout.strip()}")
         fails += 1
     else:
         print(f"PASS navcore.{name} imports alone")

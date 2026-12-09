@@ -206,6 +206,16 @@ for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugi
     check(f"... and {unit} may still import the rest of runfile", got == [], got)
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenefile\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the runner, which holds the scene, still imports it", got == [], got)
+# RFC-0040 step S2 (3.5 condition 3): the converter that makes the scene a map is the runner's, never the core's or its plugins'
+for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugins/a.py")):
+    for form in ("from runfile import scenemap\n", "import runfile.scenemap\n", "from runfile.scenemap import to_grid\n"):
+        got = run(lambda r: (project(r, "libs/navcore", "navcore", {nm.split("/", 1)[1]: form}), project(r, "libs/runfile", "runfile", {})))
+        check(f"{unit} may not import runfile.scenemap: {form.strip()!r} fails the check, naming it",
+              len(got) == 1 and "runfile.scenemap" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"libs/navcore/src/{nm}" in got[0], got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfile import gridfile\n"}), project(r, "libs/runfile", "runfile", {})))
+check("... and the core still imports the grid file reader, which it reads a map with", got == [], got)
+got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenemap\n"}), project(r, "libs/runfile", "runfile", {})))
+check("the runner, which converts the scene, imports the converter", got == [], got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\nlegoconnect = { path = "../legoconnect" }\n'),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "legoconnect", {})))
 check("the core's path sources are held to the same table: the connector is refused, the run format is not", len(got) == 1 and "legoconnect" in got[0], got)

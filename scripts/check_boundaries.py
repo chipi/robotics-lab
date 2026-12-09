@@ -99,8 +99,10 @@ TESTS_EXTRA = {
 FORBIDDEN_MODULES = {
     "duck_nav": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index"),
     # runfile.scenefile (RFC-0038 step 6e, the advisor's M1, ADR-0022): the scene is the runner's and the evaluator's, never the navigator's or a
-    # robot's plugins' (dead_reckoning once read its bounds for a grid); a scene a navigator may plan on is a map a runner hands it (RFC-0040 S2)
-    "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile"),
+    # robot's plugins' (dead_reckoning once read its bounds for a grid); a scene a navigator may plan on is a map a runner hands it (RFC-0040 S2).
+    # runfile.scenemap, the converter that makes that map (S2, RFC-0040 3.5 condition 3), is the runner's alone for the same reason
+    "navcore": ("runfile.installation", "runfile.registry", "runfile.catalog.default_data", "runfile.index.default_index", "runfile.scenefile",
+                "runfile.scenemap"),
     # Mission Control reads runs only through the Observatory's API, never the files (RFC-0024 question 5, the operator's rule of 2026-11-23):
     # nothing that opens the data folder, the index or a run's record. Its container mounts no data folder either (compose).
     "mission_control": ("runfile.catalog", "runfile.index", "runfile.mcapio", "runfile.store", "runfile.truthcopy", "runfile.signals"),

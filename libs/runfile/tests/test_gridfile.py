@@ -150,4 +150,20 @@ check("one pixel changed is another map: the sha256 differs", gridfile.read(q).s
 q2 = write(yaml=YAML.replace("0.05", "0.050"))
 check("the YAML changed is another map: the sha256 differs", gridfile.read(q2).sha256 != want)
 
+# the writer (step S2: the scene's converter hands the navigator a pair)
+cells = "#.?" + ".#." + "??#" + "..."          # 3 wide, 4 high, the lowest row first
+w1 = gridfile.write(tmp / "w1", "grid", cells, 3, 4, 0.05, (-1.5, 0.25))
+g = gridfile.read(w1)
+check("write: the pair reads back as it was written: cells (lowest row first), size, cell and origin",
+      w1 == tmp / "w1" / "grid.yaml" and (g.cells, g.width, g.height, g.resolution_m, g.origin) == (cells, 3, 4, 0.05, (-1.5, 0.25)), g.cells)
+check("write: the image's first row is the top (the grid's last row)",
+      (tmp / "w1" / "grid.pgm").read_bytes().endswith(bytes([254, 254, 254, 205, 205, 0, 254, 0, 254, 0, 254, 205])))
+w2 = gridfile.write(tmp / "w2", "grid", cells, 3, 4, 0.05, (-1.5, 0.25))
+check("write: the same grid is the same pair, byte for byte", gridfile.read(w2).sha256 == g.sha256)
+check("write: another origin is another pair", gridfile.read(gridfile.write(tmp / "w3", "grid", cells, 3, 4, 0.05, (-1.5, 0.3))).sha256 != g.sha256)
+for why, args in (("a cell count that is not the size", (cells[:-1], 3, 4)), ("a character that is not a state", ("#.x" * 4, 3, 4)),
+                  ("no width", ("", 0, 4))):
+    ok, said = refused("needs", lambda: gridfile.write(tmp / "w4", "grid", args[0], args[1], args[2], 0.05, (0.0, 0.0)))
+    check(f"must fail: write refuses {why}", ok, said)
+
 check.done()

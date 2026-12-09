@@ -3,6 +3,7 @@ library only: the YAML is a subset read here (the dependency a full reader would
 
     g = gridfile.read("maps/flat.yaml", sha256="ab12...")      # GridFileError, naming the file and the rule, for anything outside what follows
     g.cells, g.width, g.height, g.resolution_m, g.origin      # "#" occupied, "." free, "?" unknown; rows lowest-y first, the core's grid
+    gridfile.write(folder, "flat", cells, w, h, 0.05, (x0, y0))   # a converter's grid (runfile.scenemap) as the pair the reader takes
 
 The YAML subset: one `key: value` per line, no indentation, no nesting, no anchors, no multi-line values; `#` starts a comment; a value is a
 number, a string (plain or in quotes) or a flow list of numbers (`[-5.0, -5.0, 0.0]`). Keys: `image`, `resolution`, `origin`, `negate`,
@@ -193,6 +194,23 @@ def read_pgm(data: bytes, name: str = "pgm") -> tuple:
 def trinary(pixel: int, maxval: int, negate: bool, occupied_thresh: float, free_thresh: float) -> str:
     occ = pixel / maxval if negate else (maxval - pixel) / maxval
     return "#" if occ > occupied_thresh else "." if occ < free_thresh else "?"
+
+
+PIXEL = {"#": 0, ".": 254, "?": 205}     # map_saver's values; read back with `negate: 0`, 0.65 and 0.196 as occupied, free, unknown
+
+
+def write(folder, name: str, cells: str, width: int, height: int, resolution_m: float, origin: tuple) -> Path:
+    """The pair for a grid in the core's layout (`cells` row-major from the lowest y): `<name>.pgm` (the image's first row the top) and
+    `<name>.yaml` in `folder`, the YAML's path. The bytes depend on the arguments alone, so the same grid is the same pair, sha256 and all."""
+    if len(cells) != width * height or width < 1 or height < 1 or set(cells) - set(PIXEL):
+        raise GridFileError(f"{name}: {width} x {height} needs {width * height} cells of # . ?, not {len(cells)}")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [cells[r * width:(r + 1) * width] for r in range(height)]
+    (folder / f"{name}.pgm").write_bytes(f"P5\n{width} {height}\n255\n".encode() + bytes(PIXEL[c] for row in reversed(rows) for c in row))
+    (folder / f"{name}.yaml").write_text(f"image: {name}.pgm\nresolution: {float(resolution_m)!r}\norigin: [{float(origin[0])!r}, {float(origin[1])!r}, 0.0]\n"
+                                         f"negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n")
+    return folder / f"{name}.yaml"
 
 
 def read(yaml_path, sha256: str | None = None) -> GridFile:
