@@ -8,13 +8,31 @@ into the belief's frame are the plugin's. `live`: the grid grows while the robot
 fallback when a run names no map and the localisation has none to give. Free, not unknown: unknown ground costs more everywhere and so
 changes no route, and a robot with no map has no sensor that turns any of it known. It is not a map of the place, so the run records it as
 `free_box` and it is never mistaken for one that was planned on (RFC-0040 Q10). Not `live`: frontiers on it mean nothing.
+
+`PriorMap(file, anchor, res_m)` (RFC-0040 step S1): a map from a file, an occupancy grid (`runfile.gridfile`: PGM + YAML), read once, resampled
+once to the planner's cell `res_m` and placed in the site frame by the anchor, then the same dict at every call. Not `live`: nothing in the
+run changes it, so a prior wall stays a wall (RFC-0040 3.3, no prior plus live in v1).
+
+The anchor is the pose `{x, y, yaw}` of the file's frame (the frame its YAML `origin` is given in) in the site frame: a point (px, py) of
+the file is the site's anchor ∘ (px, py), so the identity anchor leaves the map where its file puts it, and the YAML's origin stays the
+lower-left pixel's place. A yaw turns the grid onto an axis-aligned one as `frames.move_grid` does the duck's; a shift moves the origin only.
+
+The resampler: a source cell covers the target cells it overlaps, and the strongest state wins there (occupied over free over unknown), so
+a thin wall survives a coarser cell and a free cell is never taken from a wall. The target lattice starts at the file's origin, so a file at the
+planner's cell comes through cell for cell.
 """
 
 import math
+from pathlib import Path
 from typing import Callable
 
+from navcore.frames import move_grid
 from navcore.interfaces import Localisation
 from navcore.universal import CELL
+from runfile import gridfile
+from runfile.gridfile import GridFile
+
+EPS = 1e-9      # a cell edge that is a rounding error off a lattice line is on it
 
 
 class LiveMap:
@@ -86,3 +104,80 @@ def free_box_of(profile, pose: Callable) -> FreeBox:
                           f"navigator plans on an all-free square round the start pose (RFC-0040 Q10) and the profile gives its side; a robot "
                           f"that has not measured it carries an assumed number, marked `measured: \"assumed\"` with a `why`")
     return FreeBox(float(side), float(profile.get(CELL)), pose)
+
+
+def anchor_of(anchor) -> tuple:
+    """(x, y, yaw) of a goal's map anchor, ValueError naming what is wrong: three finite numbers, metres and radians."""
+    if not isinstance(anchor, dict) or not all(isinstance(anchor.get(k), (int, float)) and not isinstance(anchor.get(k), bool)
+                                               and math.isfinite(anchor[k]) for k in ("x", "y", "yaw")):
+        raise ValueError(f"the map's anchor is {{x, y, yaw}}: where the file's frame stands in the site's, metres and radians, all finite numbers, not {anchor!r}")
+    return float(anchor["x"]), float(anchor["y"]), float(anchor["yaw"])
+
+
+RANK = {"?": 0, ".": 1, "#": 2}
+BY_RANK = bytes.maketrans(bytes([0, 1, 2]), b"?.#")
+
+
+def resample(cells: str, width: int, height: int, res_m: float, origin: tuple, to_m: float) -> dict:
+    """A grid (cells row-major from the lowest y, `res_m` a cell, `origin` the low corner of cell (0, 0)) as the grid of cell `to_m` on the
+    lattice from the same corner: each source cell gives its state to every target cell it overlaps and the strongest state a target cell
+    is given stays (occupied, then free, then unknown). Equal cells come through as they were."""
+    if res_m <= 0 or to_m <= 0:
+        raise ValueError(f"a cell above 0 m, not {res_m} and {to_m}")
+    if abs(res_m - to_m) < EPS:
+        return {"res_m": to_m, "origin": [origin[0], origin[1]], "width": width, "height": height, "cells": cells}
+    k = res_m / to_m
+    nw, nh = max(1, math.ceil(width * k - EPS)), max(1, math.ceil(height * k - EPS))
+
+    def spans(n: int, limit: int) -> list:
+        out = []
+        for i in range(n):
+            lo = math.floor(i * k + EPS)
+            out.append((lo, min(limit, max(lo + 1, math.ceil((i + 1) * k - EPS)))))
+        return out
+
+    xs, ys = spans(width, nw), spans(height, nh)
+    out = bytearray(nw * nh)
+    for j in range(height):
+        row = cells[j * width:(j + 1) * width]
+        y0, y1 = ys[j]
+        for i, c in enumerate(row):
+            r = RANK[c]
+            if not r:
+                continue
+            x0, x1 = xs[i]
+            for ty in range(y0, y1):
+                base = ty * nw
+                for tx in range(x0, x1):
+                    if out[base + tx] < r:
+                        out[base + tx] = r
+    return {"res_m": to_m, "origin": [origin[0], origin[1]], "width": nw, "height": nh, "cells": out.translate(BY_RANK).decode("ascii")}
+
+
+class PriorMap:
+    ident = "prior_map@1"
+    live = False
+
+    def __init__(self, file, anchor: dict, res_m: float, sha256: str | None = None, source: str = "grid_file"):
+        """`file`: a path to the grid file's YAML, or a `GridFile` already read (and checked: the navigator reads it once). `anchor`: where the
+        file's frame stands in the site's (`anchor_of`). `res_m`: the planner's cell, the profile's. `sha256`: the pair's, which a path's
+        read must match (GridFileError naming both otherwise). `source`: what the file is, as the goal names it, recorded."""
+        self.file: GridFile = file if isinstance(file, GridFile) else gridfile.read(Path(file), sha256)
+        if sha256 is not None and self.file.sha256 != sha256:
+            raise gridfile.GridFileError(f"{self.file.yaml_path}: the pair's sha256 is {self.file.sha256}, the goal names {sha256}")
+        self.anchor = anchor_of(anchor)
+        if isinstance(res_m, bool) or not isinstance(res_m, (int, float)) or not math.isfinite(res_m) or res_m <= 0:
+            raise ValueError(f"the planner's cell is a number above 0 m, not {res_m!r}")
+        self.res_m, self.source = float(res_m), source
+        f = self.file
+        self._grid = move_grid(resample(f.cells, f.width, f.height, f.resolution_m, f.origin, self.res_m), self.anchor)
+
+    def describe(self) -> dict:
+        g = self._grid
+        x0, y0 = g["origin"]
+        return {"mode": "prior", "source": self.source, "id": self.ident, "path": str(self.file.yaml_path), "sha256": self.file.sha256,
+                "anchor": dict(zip(("x", "y", "yaw"), self.anchor)), "resolution_m": self.res_m, "file_resolution_m": self.file.resolution_m,
+                "extent": [round(v, 3) for v in (x0, x0 + g["width"] * g["res_m"], y0, y0 + g["height"] * g["res_m"])], "frame": "site"}
+
+    def grid(self, frames_on: bool = True, fault=None, fault_grid: bool = False, t0: float = 0.0) -> dict:
+        return self._grid
