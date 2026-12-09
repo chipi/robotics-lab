@@ -19,6 +19,8 @@ One run per goal, each on a freshly reset simulator (nxt-web started at that goa
      skid-steer drifts with every turn of a longer detour. The profile's evaluator.reached_m is 0.35 for that reason; RFC-0038 step 10's Built note.)
 Then the free box: a goal that names no map, on a host whose scene has stairs, for a robot that senses no drops, is refused by the runner
 (`free_box_blind_hazard`) before anything moves, through Mission Control's client and on the runner's own API.
+  3. Mission Control's HTTP API (acceptance gap N1): the same goal through `POST /goal-runs`, first with no map (a refused run with the runner's
+     reason), then with `map_mode: scene` (a running goal run that Mission Control tracks to `reached`, judged by the truth as above).
 
 "Reached" is the simulator's truth, not the navigator's belief: the runner's truth log (nxt-web's /api/sim/truth, sampled while the goal ran) ends
 within the profile's evaluator.reached_m of the goal, and the runner's truth guard (labrunner.guard.TruthGuard, from the profile's evaluator block)
@@ -36,7 +38,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +49,7 @@ from common import check, finish
 import simhost
 from labrunner import guard as truthguard
 from labrunner import robots as lab_robots
+from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
 from runfile import gridfile, installation, keys, mcapio, scenefile, scenemap, validate
@@ -132,7 +137,7 @@ def prove(engine: str) -> None:
     installed = tmp / "installation.json"
     installed.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {
         "registration": str(REGISTRATION), "variant": "sim", "placement": "workstation", "navigator": nav_address,
-        "connections": {"nxt-gate": f"127.0.0.1:{gate}"}}}}))
+        "connections": {"nxt-gate": f"127.0.0.1:{gate}", "nxt-web": f"http://127.0.0.1:{web}"}}}}))
     os.environ[installation.ENV] = str(installed)
     os.environ.update(NXT_LAB_DATA=str(tmp / "nxt-data"), OBSERVATORY_DATA=str(obs), MINIVIEW_DATA=str(obs))
     diameter, width = GEOMETRY[engine]
@@ -300,7 +305,51 @@ def prove(engine: str) -> None:
                   f"not a free grid's, which goes straight at y 2.3", plan and through and all(1.5 < p[1] < 2.1 for p in through), plan and (plan["pose"], through[:3]))
             observatory(run, "prior", "floor_plan", "prior map")
             tally.setdefault(engine, []).append("prior")
+
+        # ---- 3. through Mission Control's HTTP API (acceptance gap N1): the goal as the page sends it, naming the scene ---------------------------
+        simhost.reset(host_a)
+        t0 = wait_for(lambda: truth(), 30)
+        check(f"{engine}: the simulator stands at the scene run's start again (a new nxt-web at (0, 2.3))", t0 and math.dist(t0[:2], SCENE_RUN["start"][:2]) < 0.05, t0)
+        mc.start()
+        srv = serve(mc, "127.0.0.1", 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}/api/v1"
+
+        def api(method: str, path: str, body=None):
+            req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None, method=method, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read())
+
+        check(f"{engine}: Mission Control sees the NXT online (through its connector)", wait_for(lambda: rt.online(), 40), rt.status)
+        goal = {"kind": "point", "params": {"x": SCENE_RUN["goal"][0], "y": SCENE_RUN["goal"][1]}, "done_when": {"within_s": GOAL_WITHIN_S}}
+        start = {"x": SCENE_RUN["start"][0], "y": SCENE_RUN["start"][1], "yaw": SCENE_RUN["start"][2]}
+        st, b = api("POST", "/goal-runs", {"goal": goal, "robots": [rt.cfg.id], "start_pose": start})
+        check(f"{engine}: the free box through the API: a goal that names no map is a refused run, with the runner's whole reason (the stairs, no drops sensed, what to name)",
+              st == 201 and b["run"]["state"] == "refused" and "free box" in b["run"]["reason"] and "stairs" in b["run"]["reason"] and "map_mode: scene" in b["run"]["reason"], (st, b))
+        st, b = api("POST", "/goal-runs", {"goal": goal, "robots": [rt.cfg.id], "start_pose": start, "map_mode": "scene"})
+        posted = b.get("run", {})
+        check(f"{engine}: POST /goal-runs with map_mode scene is taken: a running goal run, its conditions say map_mode scene", st == 201 and posted.get("state") == "running"
+              and posted["conditions"].get("map_mode") == "scene", (st, b))
+        if posted.get("id"):
+            ended = wait_for(lambda: (r := api("GET", f"/goal-runs/{posted['id']}")[1]["run"])["state"] in ENDS and r, GOAL_WITHIN_S + 60)
+            check(f"{engine}: the goal run Mission Control tracked ended `reached`, as_expected, with a run key the runner wrote", ended and ended["state"] == "reached"
+                  and ended["as_expected"] is True and (ended["run_key"] or "").startswith("nxt-shooterbot/apartment/"), ended)
+            if ended and ended["run_key"]:
+                name = ended["run_key"].split("/")[-1]
+                wait_for(lambda: (tmp / "nav" / name / "runner.json").is_file(), 30)
+                via_api = {"status": {"state": ended["state"]}, "key": ended["run_key"], "name": name, "dir": tmp / "nav" / name}
+                judge(via_api, SCENE_RUN["goal"], "scene mode through Mission Control's API")
+                observatory(via_api, "scene", "scene", "scene mode through Mission Control's API")
+                tally.setdefault(engine, []).append("scene via the API")
     finally:
+        if locals().get("srv") is not None:
+            srv.shutdown()
+            srv.server_close()
+        if locals().get("mc") is not None:
+            mc.close()
         if runner is not None and runner.poll() is None:
             runner.terminate()
             try:

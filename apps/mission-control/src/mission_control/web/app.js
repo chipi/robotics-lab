@@ -304,6 +304,7 @@ function resetForm() {
   S.target = null;
   for (const id of ["g-x", "g-y", "g-px", "g-py", "g-pyaw"]) { const e = $(id); if (e) e.value = e.defaultValue; }
   $("g-place").checked = false; $("g-place-fields").hidden = true;
+  S.mapChoices = null; paintMapChoices();
   setKids($("plan-out"));
   if (S.mode !== "point") setMode("point"); else { S.draft = []; renderHint(); }
 }
@@ -321,7 +322,7 @@ async function selectRobot(id, quiet) {
   if (r && r.capabilities.map) { try { map = (await api("GET", `/robots/${id}/map`)).map; } catch (e) { map = null; } }
   if (S.robot !== id) return;       // the operator moved on: this robot's replies are not for the page now
   S.map = map;
-  await Promise.all([loadSite(), loadRuns()]);
+  await Promise.all([loadSite(), loadRuns(), loadMapChoices()]);
   if (S.robot !== id) return;
   if (!quiet) renderRobots();
   renderAll();
@@ -832,7 +833,7 @@ $("site-sel").addEventListener("change", guard(async (ev) => {
   if (!r) return;
   try { await api("PUT", `/robots/${r.id}/site`, { site }); }
   catch (e) { ev.target.value = S.site || ""; throw e; }
-  S.site = site; resetForm(); await refreshRobot(r.id); await loadSite();
+  S.site = site; resetForm(); await refreshRobot(r.id); await Promise.all([loadSite(), loadMapChoices()]);
 }));
 
 $("site-create").addEventListener("click", guard(async () => {
@@ -1015,6 +1016,34 @@ function startBody() {
   if (!sp) throw new Error("Set the start pose: tap the map where the robot stands, and say which way it faces.");
   return { start_pose: sp };
 }
+// The map a run plans on (RFC-0040 section 3.1): what the server offers this robot at its site (GET /robots/{id}/map-choices: its live map, the simulator's
+// scene, the site's stored maps, and which it takes first, with the reason when that is not the obvious one). One choice is no choice and is hidden; it is
+// still sent, unless it is the robot's own live map, which is what a run that names no map has always planned on.
+async function loadMapChoices() {
+  const id = S.robot, r = robot();
+  let c = null;
+  if (r && r.capabilities.navigator) { try { c = await api("GET", `/robots/${id}/map-choices`); } catch (e) { c = null; } }
+  if (S.robot !== id) return;
+  S.mapChoices = c; paintMapChoices();
+}
+function paintMapChoices() {
+  const c = S.mapChoices, sel = $("g-map"), choices = c ? c.choices : [], keep = sel.value, sig = JSON.stringify(choices.map((x) => [x.key, x.label]));
+  if (sel.dataset.sig !== sig) {
+    sel.dataset.sig = sig;
+    sel.replaceChildren(...choices.map((x) => h("option", { value: x.key }, x.label)));
+    sel.value = choices.some((x) => x.key === keep) ? keep : (c && c.default) || "";
+  }
+  $("g-map-row").hidden = choices.length < 2;
+  $("g-map-why").hidden = !(c && c.why);
+  $("g-map-why").textContent = c && c.why ? c.why : "";
+}
+function mapBody() {
+  const c = S.mapChoices;
+  if (!c || !c.choices.length) return {};
+  const pick = c.choices.length > 1 ? c.choices.find((x) => x.key === $("g-map").value) : c.choices[0];
+  if (!pick || (pick.mode === "live" && c.choices.length === 1)) return {};
+  return { map_mode: pick.mode, ...(pick.mode === "prior" ? { map: pick.map } : {}) };
+}
 $("g-place").addEventListener("change", () => {
   $("g-place-fields").hidden = !$("g-place").checked;
   setMode($("g-place").checked ? "place" : "point");
@@ -1059,7 +1088,7 @@ const needsSecondPress = (goal) => { const r = robot(); return !!(r && r.real) &
 pressTwiceIf($("g-run"), () => needsSecondPress({ sim_first: $("g-simfirst").checked }), async () => {
   const r = robot();
   if (!r) throw new Error("No robot.");
-  const j = await api("POST", "/goal-runs", { goal: formGoal(), robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
+  const j = await api("POST", "/goal-runs", { goal: formGoal(), robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody(), ...mapBody() });
   S.run = j.run.id;
   await Promise.all([loadRuns(), refreshRobot(r.id)]);
   if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
@@ -1077,7 +1106,7 @@ $("say-go").addEventListener("click", guard(async () => {
       pressTwiceIf(h("button", { class: "btn sm primary", type: "button", "data-action": "run-plan", "data-needs-fresh": "1" }, "Run"), () => needsSecondPress(x.goal), async () => {
         const now = robot();
         if (!now || now.id !== asked) throw new Error("This was planned for another robot: plan it again.");
-        const j = await api("POST", "/goal-runs", { goal: x.goal, robots: [now.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
+        const j = await api("POST", "/goal-runs", { goal: x.goal, robots: [now.id], ...(S.site ? { site: S.site } : {}), ...startBody(), ...mapBody() });
         S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(now.id)]);
         if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
       }))),
@@ -1124,7 +1153,7 @@ function renderLibraryList() {
         h("span", { class: "grow" }, h("b", {}, g.name), " ", h("span", { class: "dim" }, goalSummary(g))),
         pressTwiceIf(h("button", { class: "btn sm primary", type: "button", "data-action": "run", "data-needs-fresh": "1" }, "Run"), () => needsSecondPress(g), async () => {
           const r = robot();
-          const j = await api("POST", `/goals/${g.id}/runs`, { robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody() });
+          const j = await api("POST", `/goals/${g.id}/runs`, { robots: [r.id], ...(S.site ? { site: S.site } : {}), ...startBody(), ...mapBody() });
           S.run = j.run.id; await Promise.all([loadRuns(), refreshRobot(r.id)]);
           if (j.run.state === "refused") toast("Refused: " + j.run.reason, true);
         }),
@@ -1139,6 +1168,7 @@ function renderRuns() {
     `#${r.id} ${r.goal.name} `, stateBadge(runState(r)))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
 }
 
+const mapText = (c) => "Planned on: " + (c.map_mode === "scene" ? "the simulator's scene" : c.map_mode === "prior" ? `the site's stored map ${c.map}` : "the robot's live map");
 const startPoseText = (p) => `Started from a pose the operator placed: (${p.x}, ${p.y}) facing ${Math.round(p.yaw * 180 / Math.PI)} deg`;
 
 // The run's detail is repainted every second while the run is live. The parts that hold the operator's doing stay as they are for the same run: the decisions
@@ -1165,6 +1195,7 @@ function renderRunDetail() {
     h("h3", {}, `Run #${r.id} `, stateBadge(runState(r), "run-state"), " ", watch),
     r.reason ? h("div", { class: "dim", id: "run-reason" }, r.reason) : null,
     (r.conditions || {}).start_pose ? h("div", { class: "dim", id: "run-placed" }, startPoseText(r.conditions.start_pose)) : null,
+    (r.conditions || {}).map_mode ? h("div", { class: "dim", id: "run-map" }, mapText(r.conditions)) : null,
     (r.conditions || {}).rehearsal && r.conditions.rehearsal.flagged
       ? h("div", { class: "dim", id: "run-rehearsal" }, r.conditions.rehearsal.run ? `Rehearsed in the simulator by run #${r.conditions.rehearsal.run}` : "Not rehearsed in the simulator") : null,
     r.no_verdict ? h("div", { class: "dim", id: "run-no-verdict" }, "No verdict: " + r.no_verdict) : null,

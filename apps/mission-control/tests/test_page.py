@@ -122,7 +122,13 @@ with sync_playwright() as p:
     x, y = float(page.input_value("#g-x")), float(page.input_value("#g-y"))
     check("tapping the map fills the point goal with the site-frame position", abs(x - 1.0) < 0.1 and abs(y - 0.5) < 0.1, (x, y))
     check("and says so", "Point goal at" in page.locator("#maphint").inner_text())
-    page.click("#g-run")
+    wait(page, "window.__mc.S.mapChoices && window.__mc.S.mapChoices.choices.length === 1")
+    check("the Map choice is hidden for the fake robot: its live map is the one choice (N1), and no reason is shown",
+          not page.locator("#g-map-row").is_visible() and not page.locator("#g-map-why").is_visible(), page.locator("#g-map-why").inner_text())
+    with page.expect_request(lambda r: r.url.endswith("/api/v1/goal-runs") and r.method == "POST") as sent:
+        page.click("#g-run")
+    check("a run with only the live map to choose sends no map_mode (the body is what it always was)", "map_mode" not in json.loads(sent.value.post_data)
+          and "map" not in json.loads(sent.value.post_data), sent.value.post_data)
     wait_state(page, ["reached"])
     pose = get("/robots/fake-1")["robot"]["status"]["pose"]
     run = get("/goal-runs")["runs"][0]

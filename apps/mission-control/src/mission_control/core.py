@@ -342,6 +342,8 @@ class MissionControl:
         if body.get("team") is not None or (isinstance(body.get("robots"), list) and len(body["robots"]) > 1):
             if body.get("start_pose") is not None:
                 raise invalid("a start pose is where one robot stands: name one robot, not several or a team", "bad_start_pose")
+            if body.get("map_mode") is not None or body.get("map") is not None:
+                raise invalid("a map is placed for one robot: name one robot, not several or a team", "bad_map_mode")
             return self._start_group(goal_spec, body, goal_id, client)
         robots = body.get("robots")
         if not isinstance(robots, list) or not robots or not all(isinstance(r, str) for r in robots):
@@ -357,12 +359,78 @@ class MissionControl:
         goal = planning.validate(goal_spec, require_name=False)
         start_pose = goals.start_pose(body.get("start_pose"))
         site_id = self._site_of(body, rt)
+        chosen = self._map_choice(rt, *goals.map_request(body), site_id, target)
         if not rt.online():
             raise ApiError(503, "robot_offline", f"{rt.cfg.id} is offline: nothing was queued", robot=rt.cfg.id)
         with rt.mutex:
             if rt.active:
                 raise conflict("robot_busy", f"goal run {rt.active.id} holds {rt.cfg.id}", goal_run=rt.active.id)
-            return self._create_and_start(rt, goal, goal_id, site_id, target, None, client, start_pose)
+            return self._create_and_start(rt, goal, goal_id, site_id, target, None, client, start_pose, chosen)
+
+    def _map_choice(self, rt: RobotRuntime, mode, ref, site_id, target: str) -> dict | None:
+        """The map a run names, checked (RFC-0040 section 3.1): None when it names none, else `{mode, id?, map?}` with `map` what the navigator is
+        handed, `{path, sha256, source, anchor}`, from the stored files. A prior map is the run's site's: by id, else the site's default; one
+        that is unknown (404), retired (409 `map_retired`) or another site's is refused before a run exists, and so is the scene for a real robot
+        (422 `scene_needs_sim`). The path is read by the navigator's server, which runs on this machine: a stored map's folder is under `--state`."""
+        if mode is None:
+            return None
+        if mode == "live":
+            return {"mode": "live"}
+        if mode == "scene":
+            if self._real(rt, target):
+                raise invalid("the scene is the simulator's world: a real robot cannot be given it as a map", "scene_needs_sim")
+            return {"mode": "scene"}
+        if site_id is None:
+            raise invalid("a prior map is a site's: this run has no site (assign the robot one or name it)", "map_needs_site")
+        if (ref or {}).get("site") not in (None, site_id):
+            raise invalid(f"the map is the site {ref['site']!r}'s and the run is at {site_id!r}: a prior map is the run's own site's", "bad_map")
+        mid = (ref or {}).get("id") or self.sites.default_map(site_id)
+        if mid is None:
+            raise invalid(f"the site {site_id!r} has no default map: name one by id", "no_default_map")
+        row = self.sites.get_map(site_id, mid)
+        if row["retired"]:
+            raise conflict("map_retired", f"the map {mid!r} of the site {site_id!r} is retired", site=site_id, map=mid)
+        path, _ = self.sites.map_file(site_id, mid, "yaml")
+        anchor = {k: row["anchor"][k] for k in ("x", "y", "yaw")}
+        return {"mode": "prior", "id": mid, "map": {"path": str(path), "sha256": row["sha256"], "source": row["source"], "anchor": anchor}}
+
+    def map_choices(self, rid: str) -> dict:
+        """What the Goal panel's Map choice offers for this robot at its site, and which it takes first, with the reason when that is not the
+        obvious one (RFC-0040 section 3.1). `live`: the robot's own map, for a robot that has one; the scene, for a simulated robot with a
+        navigator of the runner's kind (not the fake's); the site's stored maps, the default first. A robot with no map of its own whose
+        navigator does not say it senses drops (the runner's D19 reads `hello` the same way) is offered no empty box: it takes the scene on a
+        simulator, else the site's default map. One entry or none: the page hides the choice."""
+        rt = self.robot(rid)
+        caps, site_id = rt.cfg.capabilities, self.sites.robot_site(rid)
+        out: dict = {"robot": rid, "site": site_id, "choices": [], "default": None, "why": None, "senses_drops": None}
+        if not caps.get("navigator"):
+            return out
+        runner = rt.cfg.kind != "fake"          # the fake's navigator takes no map: it would ignore one it is handed
+        has_live = bool(caps.get("map"))
+        if not has_live and runner:
+            senses = getattr(rt.navigator, "senses", None)
+            out["senses_drops"] = senses() if senses else None
+        blind = runner and not has_live and out["senses_drops"] is not True
+        choices = []
+        if not blind:
+            choices.append({"key": "live", "mode": "live", "label": "the robot's live map" if has_live else "no map (an empty box)"})
+        if runner and not self._real(rt, "sim"):
+            choices.append({"key": "scene", "mode": "scene", "label": "the simulator's scene (a known map)"})
+        if runner and site_id is not None:
+            maps = self.sites.maps(site_id)
+            for m in sorted(maps, key=lambda m: not m["default"]):
+                choices.append({"key": f"prior:{m['id']}", "mode": "prior", "map": {"site": site_id, "id": m["id"]},
+                                "label": m["name"] + (" (the site's default)" if m["default"] else "")})
+        out["choices"] = choices
+        if not blind:
+            out["default"] = "live" if choices else None
+            return out
+        first = next((c for c in choices if c["mode"] == "scene"), choices[0] if choices else None)
+        out["default"] = first["key"] if first else None
+        why = "this robot has no map of its own and its navigator does not sense drops, so an empty box is not offered"
+        out["why"] = (f"{why}: it plans on " + ("the simulator's scene" if first["mode"] == "scene" else f"the stored map {first['label']}") if first
+                      else f"{why}, and a real robot has no scene: import a map into its site")
+        return out
 
     # --- one goal on several robots (RFC-0014 §3.4.4) ----------------------------------------------------------
 
@@ -498,7 +566,7 @@ class MissionControl:
             pass                                   # it ended by itself in the meantime
 
     def _create_and_start(self, rt: RobotRuntime, goal: dict, goal_id, site_id, target, parent_id=None, client=None,
-                          start_pose: dict | None = None) -> dict:
+                          start_pose: dict | None = None, chosen: dict | None = None) -> dict:
         reason = None
         goal_guards = []
         for g in goal["must_not"]:
@@ -515,7 +583,8 @@ class MissionControl:
         merged = planning.merge(levels)
         caps = rt.cfg.capabilities
         conditions = {"done_when": goal["done_when"], "not_checkable": goals.not_checkable(caps, goal),
-                      **({"start_pose": start_pose} if start_pose else {})}
+                      **({"start_pose": start_pose} if start_pose else {}),
+                      **({"map_mode": chosen["mode"]} if chosen else {}), **({"map": chosen["id"]} if chosen and chosen.get("id") else {})}
         rehearsal = self._rehearsal(rt, goal, site_id, target)
         if rehearsal is not None:
             conditions["rehearsal"] = rehearsal
@@ -526,7 +595,8 @@ class MissionControl:
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (goal_id, dumps(goal), rt.cfg.id, site_id, target, "queued", dumps(merged), dumps(conditions), now, parent_id, client, dumps(facts) if facts else None))
         self.bus.emit("goal-run", robot=rt.cfg.id, goal_run=run_id, state="queued", client=client)
-        reason = reason or goals.capability_refusal(caps, goal, merged, has_site=site_id is not None)
+        reason = reason or goals.capability_refusal(caps, goal, merged, has_site=site_id is not None,
+                                                    map_mode=chosen and chosen["mode"], placed=start_pose is not None)
         reason = reason or rt.cfg.real_run_refusal()        # before the rehearsal's: a robot not allowed to run for real is not asked whether it rehearsed
         if reason is None and rehearsal is not None and rehearsal["flagged"] and rehearsal["state"] != "rehearsed":
             reason = (f"this goal is simulator-first and has no passing simulator run: run this goal as it is now (version "
@@ -552,7 +622,8 @@ class MissionControl:
         spec = {"kind": goal["kind"], "params": params, "budget": goal.get("budget"),
                 "conditions": {"done_when": goal["done_when"], "guardrails": merged}, "seed": seed,
                 "goal_run": {"id": run_id, "name": goal["name"], "kind": goal["kind"], "robot": rt.cfg.id, "site": site_id},
-                **({"start_pose": start_pose} if start_pose else {})}
+                **({"start_pose": start_pose} if start_pose else {}),
+                **({"map_mode": "scene"} if chosen and chosen["mode"] == "scene" else {}), **({"map": chosen["map"]} if chosen and chosen.get("map") else {})}
         try:
             started = rt.navigator.goal_start(spec)
         except Exception as exc:

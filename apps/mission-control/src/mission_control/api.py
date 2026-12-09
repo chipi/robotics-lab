@@ -195,6 +195,11 @@ def stop_all(c: Ctx):
     return {"ok": True, "stop": c.mc.stop_all(c.client())}
 
 
+@route("GET", "/robots/{id}/map-choices")
+def robot_map_choices(c: Ctx):
+    return {"ok": True, **c.mc.map_choices(c.args["id"])}
+
+
 @route("GET", "/robots/{id}/map")
 def robot_map(c: Ctx):
     rt = c.mc.robot(c.args["id"])

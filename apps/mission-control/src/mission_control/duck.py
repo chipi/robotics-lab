@@ -250,6 +250,7 @@ class DuckNavigatorClient:
         self._on_decision = lambda text, **data: None
         self._on_objects = lambda objs: None
         self._active = False
+        self._senses: bool | None = None
         self._status: dict = {"state": "idle"}
         self._dn, self._ov, self._fails, self._last = 0, -1, 0, -1e9
         self.on_start = None        # called with goal.start's answer when a goal has started (the adapter reads its profile then)
@@ -282,6 +283,17 @@ class DuckNavigatorClient:
         except (OSError, RuntimeError, ValueError):
             pass
 
+    def senses(self) -> bool | None:
+        """Does the robot's range sensing report drops (`hello`'s `senses.drops`, contract 1.11)? None when the navigator does not say or does
+        not answer. An answer is kept: what a robot senses is its plugin set's, which a restart does not change."""
+        if self._senses is None:
+            try:
+                reply = check_hello(self._rpc("hello", timeout=2.0)).get("senses")
+            except (OSError, RuntimeError, ValueError, ContractError):
+                return None
+            self._senses = bool(reply.get("drops")) if isinstance(reply, dict) and "drops" in reply else None
+        return self._senses
+
     def goal_start(self, spec: dict) -> dict:
         self._dn, self._ov, self._fails, self._an = 0, -1, 0, 0
         try:
@@ -289,6 +301,10 @@ class DuckNavigatorClient:
             if spec.get("start_pose") and not speaks(hello, "1.5"):
                 # a navigator below 1.5 would ignore the field and run the goal in the wrong frame: worse than no run
                 self._status = {"state": "refused", "reason": f"the navigator speaks contract {hello.get('contract')}: it takes no start pose (1.5)"}
+                return {"run_key": None}
+            if (spec.get("map") or spec.get("map_mode")) and not speaks(hello, "1.10"):
+                # one below 1.10 ignores a map and would plan on none: a run on the wrong map, not a refusal
+                self._status = {"state": "refused", "reason": f"the navigator speaks contract {hello.get('contract')}: it takes no map (1.10)"}
                 return {"run_key": None}
         except ContractError as exc:
             self._status = {"state": "refused", "reason": str(exc)}

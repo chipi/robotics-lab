@@ -16,6 +16,7 @@ exits 0. The installation named is this test's own (this machine's is never read
 Runs in the viewer's environment (see test_page.py): make test-control-page"""
 
 import atexit
+import base64
 import json
 import os
 import shutil
@@ -63,7 +64,7 @@ from mission_control import description
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
-from runfile import installation
+from runfile import gridfile, installation
 
 desc = description.describe_folder(FOLDER, "nxt-1")
 if desc["meshes_missing"]:
@@ -275,6 +276,53 @@ with sync_playwright() as p:
                     wait("document.querySelector('#verdict')?.dataset.status !== 'error'")
                     check("[sim] STOP clears the flag: no longer not ready, and the holder is nobody", "not ready" not in page.locator("#verdict").inner_text().lower()
                           and page.locator("#rp-holder").inner_text() == "nobody", (page.locator("#verdict").inner_text(), page.locator("#rp-holder").inner_text()))
+
+                    # --- N1: the Goal panel names the map. The NXT has no live map, and no navigator answers here, so none says it senses drops ---------------
+                    def goal_body(point):
+                        page.fill("#g-x", str(point[0]))
+                        page.fill("#g-y", str(point[1]))
+                        if not page.is_checked("#g-place"):
+                            page.check("#g-place")
+                            page.fill("#g-px", "0")
+                            page.fill("#g-py", "2.3")
+                            page.fill("#g-pyaw", "90")
+                        with page.expect_request(lambda r: r.url.endswith("/api/v1/goal-runs") and r.method == "POST") as sent:
+                            page.click("#g-run")
+                        return json.loads(sent.value.post_data), sent.value.response().json()
+
+                    page.evaluate("location.hash = ''")       # back to the home page's Goal panel; not a reload, which would abort the event stream the check below counts
+                    wait("!document.getElementById('goal-panel').hidden && !!document.getElementById('robot-nxt-1')")
+                    page.click("#robot-nxt-1")
+                    wait("window.__mc.S.robot === 'nxt-1' && !!window.__mc.S.mapChoices && window.__mc.S.mapChoices.choices.length > 0")
+                    check("[sim] the NXT with no site and no stored map: the scene is its one choice, so the choice is hidden and the reason is on the panel in a line",
+                          not page.locator("#g-map-row").is_visible() and page.locator("#g-map-why").is_visible()
+                          and "does not sense drops" in page.locator("#g-map-why").inner_text() and "scene" in page.locator("#g-map-why").inner_text(), page.locator("#g-map-why").inner_text())
+                    sent_body, reply = goal_body((1.0, 2.3))
+                    check("[sim] Run now sends map_mode scene (without it the NXT's goal plans on the free box, which the runner refuses: N1)",
+                          sent_body.get("map_mode") == "scene" and "map" not in sent_body and sent_body["start_pose"]["y"] == 2.3, sent_body)
+                    wait("!!document.getElementById('run-map')")
+                    check("[sim] the run on the page says what it planned on", "simulator's scene" in page.locator("#run-map").inner_text(), page.locator("#run-map").inner_text())
+                    check("[sim] and the run's conditions record it", reply["run"]["conditions"].get("map_mode") == "scene", reply)
+
+                    mcall("POST", "/sites", {"name": "Flat", "kind": "apartment"})
+                    mcall("PUT", "/robots/nxt-1/site", {"site": "flat"})
+                    pair = gridfile.write(tmp / "plan", "plan", "#...#.?..#.?", 4, 3, 0.05, (0.0, 0.0))
+                    stored = mcall("POST", "/sites/flat/maps", {"name": "Floor plan", "yaml": pair.read_text(), "pgm": base64.b64encode((pair.parent / "plan.pgm").read_bytes()).decode()})["map"]
+                    mcall("PUT", f"/sites/flat/maps/{stored['id']}", {"default": True})
+                    page.evaluate("window.__mc.refreshRobot('nxt-1')")
+                    wait("(window.__mc.S.robots.find((x) => x.id === 'nxt-1') || {}).site === 'flat'")
+                    page.click("#robot-nxt-1")
+                    wait("window.__mc.S.robot === 'nxt-1' && !!window.__mc.S.mapChoices && window.__mc.S.mapChoices.choices.length > 1")
+                    options = page.eval_on_selector_all("#g-map option", "(els) => els.map((e) => [e.value, e.textContent])")
+                    check("[sim] with a stored map the Map choice appears: the scene (preselected, the reason says why) and the site's map, no empty box",
+                          page.locator("#g-map-row").is_visible() and [o[0] for o in options] == ["scene", f"prior:{stored['id']}"] and page.input_value("#g-map") == "scene"
+                          and "scene" in page.locator("#g-map-why").inner_text() and "default" in options[1][1], (options, page.input_value("#g-map")))
+                    page.select_option("#g-map", f"prior:{stored['id']}")
+                    sent_body, reply = goal_body((1.0, 2.3))
+                    check("[sim] choosing the stored map sends map_mode prior and the map {site, id}", sent_body.get("map_mode") == "prior"
+                          and sent_body.get("map") == {"site": "flat", "id": stored["id"]}, sent_body)
+                    check("[sim] and the run records the map's id and mode", reply["run"]["conditions"].get("map") == stored["id"]
+                          and reply["run"]["conditions"].get("map_mode") == "prior", reply)
             finally:
                 ctx.close()
                 srv.shutdown()
