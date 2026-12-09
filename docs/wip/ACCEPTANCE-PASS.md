@@ -53,7 +53,7 @@ data folder.
 
 | # | Where | What | Seen in |
 | --- | --- | --- | --- |
-| N1 | Mission Control, Goal panel | **Blocker.** The page cannot name a map or `map_mode`, so every NXT goal falls to the free box and is refused (D19). No NXT goal can be run from Mission Control at all. S3's "Not covered" names the same gap (no step owns "a run names a map"). | `goal1/g12.png` |
+| N1 | Mission Control, Goal panel | **Fixed** in 267f988 and 9e066c0: a run takes `map_mode` (`live`, `scene`, `prior`) and a stored map, the Goal panel offers the Map choice, and an NXT goal through `POST /goal-runs` in scene mode reached; not covered: a stored map end to end against the runner, the MCP tools. **Blocker.** The page cannot name a map or `map_mode`, so every NXT goal falls to the free box and is refused (D19). No NXT goal can be run from Mission Control at all. S3's "Not covered" names the same gap (no step owns "a run names a map"). | `goal1/g12.png` |
 | N2 | Robot page, Overview: Facts and Parts | The MuJoCo robot is described as the kinematic one: Parts says "the connector, run with --sim: the kinematic world", Facts says `name fake` and `fake true`. | `mc/desktop-dark-01-overview.png` |
 | N3 | Robot page, Body | Every joint's angle is "-" (the tracks, idlers and shooter report none), and choosing a part in the inspector shows only its name: no data about the part (what it is, its mesh, its joint, its limits). | `mc/desktop-dark-02c-body-inspector-6-parts.png` |
 | N4 | Robot page, Calibration | "this robot's navigator does not drive it (contract 1.3 or later does)" on a navigator that speaks 1.11; the real reason is that the core's server has no calibration calls. | `mc/desktop-dark-05-calibration.png` |
