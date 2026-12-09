@@ -22,7 +22,7 @@ from navcore import plugins, runlog
 from navcore.interfaces import RobotKit
 from navcore.navigator import Navigator
 from navcore.server import GoalRun, NavServer
-from runfile import gridfile, jsonrpc
+from runfile import gridfile, jsonrpc, mcapio, validate
 
 from mapfiles import write_map
 from support import check, finish, profile
@@ -195,7 +195,7 @@ def run_goal(spec: dict) -> tuple:
     srv.call("goal.cancel", {})
     wait_for(lambda: srv.call("goal.status", {})["state"] in ("cancelled", "reached", "failed", "stalled", "stopped_by_guardrail", "timeout"))
     rows = [json.loads(line) for line in (run.out / "ticks.jsonl").read_text().splitlines()]
-    return answer, rows, first_move, bool(seen)
+    return answer, rows, first_move, bool(seen), run
 
 
 def refused(spec: dict) -> dict:
@@ -209,7 +209,7 @@ try:
     MAP = {"path": str(wall), "sha256": sha, "source": "grid_file", "anchor": {"x": 0.0, "y": 0.0, "yaw": 0.0}}
 
     # ---- planned on the prior map before the robot moves ----------------------------------------------------------------------------------
-    answer, rows, first_move, seen = run_goal(goal(map=MAP))
+    answer, rows, first_move, seen, first_run = run_goal(goal(map=MAP))
     plans = [r for r in rows if r.get("event") == "plan"]
     maps = [r for r in rows if r.get("event") == "map"]
     check("a goal with a map starts: the answer has the run key and where the robot was placed", seen and "run_key" in answer and answer["placed"]["pose"]["x"] == 0.0, answer)
@@ -222,10 +222,21 @@ try:
           len(maps) == 1 and maps[0]["mode"] == "prior" and maps[0]["path"] == str(wall) and maps[0]["sha256"] == sha and maps[0]["source"] == "grid_file"
           and maps[0]["anchor"] == MAP["anchor"] and maps[0]["extent"] == [-1.5, 1.5, -1.5, 1.5] and maps[0]["frame"] == "site"
           and rows.index(maps[0]) < rows.index(plans[0]), maps)
+    recs = mcapio.read(first_run.runlog.dir, keep_raw=True)
+    in_run = [p for _, kind, p in recs if kind == "event" and p.get("kind") == "map"]
+    bad, last_t = [], 0.0
+    for t, kind, p in recs:
+        err = validate.check(t, kind, p, last_t)
+        if err:
+            bad.append((kind, err))
+        last_t = max(last_t, t)
+    check("the Observatory run holds the map record too, as an event: its raw is the prior's mode, sha256, anchor and path, and the validator takes every record",
+          len(in_run) == 1 and in_run[0]["raw"]["mode"] == "prior" and in_run[0]["raw"]["sha256"] == sha and in_run[0]["raw"]["anchor"] == MAP["anchor"]
+          and in_run[0]["raw"]["path"] == str(wall) and not bad, (in_run, bad[:2]))
 
     # ---- the anchor places the file: the wall is at x 2.45 to 2.60 and the gap at y 4.0 ---------------------------------------------------------
     moved = {**MAP, "anchor": {"x": 2.0, "y": 3.0, "yaw": 0.0}}
-    answer, rows, first_move, seen = run_goal(goal(at=(3.0, 3.0), start=(2.0, 3.0, 0.0), map=moved))
+    answer, rows, first_move, seen, _ = run_goal(goal(at=(3.0, 3.0), start=(2.0, 3.0, 0.0), map=moved))
     plans = [r for r in rows if r.get("event") == "plan"]
     maps = [r for r in rows if r.get("event") == "map"]
     check("with the anchor (2, 3) the same file is a wall at x 2.45 to 2.60: the plan from (2, 3) to (3, 3) goes round it, past y 4.0",
@@ -234,7 +245,7 @@ try:
           and maps[0]["extent"] == [0.5, 3.5, 1.5, 4.5], maps)
 
     # ---- a goal with no map is as before: the free box, straight ahead ---------------------------------------------------------------------
-    answer, rows, first_move, seen = run_goal(goal())
+    answer, rows, first_move, seen, _ = run_goal(goal())
     plans = [r for r in rows if r.get("event") == "plan"]
     maps = [r for r in rows if r.get("event") == "map"]
     check("a goal with no map plans on the free box, as before: recorded as free_box, the path straight (no detour north)",

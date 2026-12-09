@@ -235,6 +235,9 @@ test-lego: libs-sync nxt-sync ## The capability plugins in navcore.plugins (RFC-
 	@log=$$(mktemp); \
 	  if (cd libs/navcore && NXT_WEB=$(abspath $(NXT_DIR))/.venv/bin/nxt-web LEGO_CONNECT=$(abspath libs/legoconnect)/.venv/bin/lego-connect uv run --frozen python tests/test_nxt_sim.py) >$$log 2>&1; then echo "PASS libs/navcore/tests/test_nxt_sim.py"; \
 	  else echo "FAIL libs/navcore/tests/test_nxt_sim.py"; cat $$log; rm -f $$log; echo "test-lego FAIL"; exit 1; fi; rm -f $$log
+	@log=$$(mktemp); \
+	  if (cd libs/navcore && NXT_WEB=$(abspath $(NXT_DIR))/.venv/bin/nxt-web LEGO_CONNECT=$(abspath libs/legoconnect)/.venv/bin/lego-connect uv run --frozen python tests/test_prior_sim.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/navcore/tests/test_prior_sim.py"; \
+	  else echo "FAIL libs/navcore/tests/test_prior_sim.py"; cat $$log; rm -f $$log; echo "test-lego FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-lego PASS"
 
 .PHONY: test-lego-connector
