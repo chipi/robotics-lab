@@ -172,6 +172,8 @@ try:
     check("the official run's record carries it as `map`, beside the evaluator's scene", made["copy"][-1].run.get("map") == rec
           and made["copy"][-1].run["evaluator_scene"]["checksum"] == rec["scene_sha256"], made["copy"][-1].run.keys())
     check("the answer carries it too, for Mission Control", reply.get("map") == rec, reply)
+    check("the runner gave the data folder the scene it evaluates in (the Observatory draws it, no manual step)",
+          (tmp / "data" / "scenes" / "apartment" / "scene.json").exists())
     r.goal.finish()
     summary = json.loads((r.goal.dir / "runner.json").read_text())
     check("runner.json names the mode", summary.get("map") == rec, summary.get("map"))

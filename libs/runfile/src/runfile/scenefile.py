@@ -156,6 +156,17 @@ def describe(path: Path) -> dict:
     return {"id": raw.get("id"), "path": str(path), "checksum": checksum(raw)}
 
 
+def provide(scene: Scene, data: Path) -> Path:
+    """The scene's file in a data folder (data/scenes/<id>/scene.json, what `observatory scene <id>` writes and the Observatory draws),
+    written when there is none. A copy already there is left alone: runs recorded its checksum (ADR-0034), and a changed scene is a
+    decision to copy it again, not a side effect of a run."""
+    p = Path(data) / "scenes" / scene.id / "scene.json"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(scene.raw, separators=(",", ":")))
+    return p
+
+
 def changed_since(recorded: dict | None, path: Path) -> bool | None:
     """Whether the scene file at `path` differs from the one a run recorded (`describe`); None when the run recorded none or there is
     no readable file: not known."""

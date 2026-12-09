@@ -86,6 +86,8 @@ def start(variant="sim", **kw):
 # ---- the official run's record carries the build ---------------------------------------------------------------------------------
 seen = start()
 b = (seen.get("run") or {}).get("build") or {}
+check("a run on a data folder with no scene file gives it the repository's scene (the Observatory draws it, no manual step)",
+      (tmp / "data" / "scenes" / "apartment" / "scene.json").exists())
 check("the run record has `build`: the string and its parts", {"id", "brain", "ctrl", "walker", "sim", "tof", "seed", "dirty"} <= set(b), b)
 check("brain is this checkout's HEAD, 12 characters (-dirty when a tracked file differs)", b.get("brain", "").startswith(head[:12]), (b.get("brain"), head[:12]))
 check("ctrl is the local controller of today, rules@1", b.get("ctrl") == "rules@1", b.get("ctrl"))

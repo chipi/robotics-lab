@@ -110,4 +110,14 @@ check("the repository's apartment: six rooms, one drop, its bounds", [r.name for
       and apt.bounds == (-4.0, 4.0, -3.0, 3.0), (apt.rooms, apt.drops))
 check("the apartment's corridor less its stairwell", abs(apt.room_area("corridor") - (1.5 * 6.0 - 0.4 * 0.7)) < 1e-9,
       apt.room_area("corridor"))
+
+data = tmp / "data"
+put = scenefile.provide(apt, data)
+check("provide: the repository's scene is copied into a data folder that has none, as the Observatory reads it",
+      put == data / "scenes" / "apartment" / "scene.json" and json.loads(put.read_text()) == apt.raw
+      and scenefile.changed_since(scenefile.describe(apt.path), put) is False, put)
+put.write_text(json.dumps({**apt.raw, "name": "edited"}))
+scenefile.provide(apt, data)
+check("provide: a copy already there is left as it is (the checksum runs recorded stays the one they were evaluated by)",
+      json.loads(put.read_text())["name"] == "edited")
 check.done()

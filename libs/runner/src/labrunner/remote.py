@@ -253,6 +253,10 @@ class Remote:
         self.clearance_m = clearance_m
         run = {**(run or {}), "evaluator_profile": describe(robots.profile_file()), "evaluator_scene": evaluator_scene(scene, scene_file),
                "evaluator_truth": evaluator_truth(host), "build": self.build}
+        if run["evaluator_scene"]:
+            given = Path(run["evaluator_scene"]["path"])
+            if given != Path(data) / "scenes" / scene / "scene.json":         # a challenge's own file is already there
+                scenefile.provide(scenefile.read(given), Path(data))
         self.host, self.run_out = host, Path(run_out)
         self.dir = Path(tempfile.mkdtemp(prefix="pl-"))           # short: a unix socket path is limited to ~100 bytes
         self.sock = self.dir / "payload.sock"

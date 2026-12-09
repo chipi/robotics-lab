@@ -249,6 +249,7 @@ class NavRunner:
         refuse_controller_unless_sim(local_controller, self.variant)
         self.local_controller = local_controller                # every goal's navigator runs with it, and every run's build names it
         self.host, self.data, self.out = host, Path(data), Path(out)
+        scenefile.provide(self.scene, self.data)                # the Observatory draws the scene the run was evaluated in, with no manual step
         self.out.mkdir(parents=True, exist_ok=True)
         self.payload_data = self.out / "payload-data"           # the navigator's own runs: not the Observatory's data folder
         self.dir = Path(tempfile.mkdtemp(prefix="nr-"))         # short: a unix socket path is limited to ~100 bytes

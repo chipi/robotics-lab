@@ -314,8 +314,11 @@ in a scene the repository describes; a challenge's scene has none.
 
 A scene the repository describes (the apartment) is versioned at `scenes/<id>/scene.json` and checked
 by `runfile.scenefile`; `observatory scene <id>` copies it into the data folder, so the Observatory,
-the runner's evaluator, guard and scores read one description. The apartment's boxes are made from the
-duck's simulator layout (`runfile.scenefile.boxes_from_layout`; the duck's `test_scene_layout`
+the runner's evaluator, guard and scores read one description.
+A runner (`lab-nav-server`, `lab-explore`, `lab-go`) that starts a run on a data folder with no
+file for the run's scene writes that copy itself (`runfile.scenefile.provide`); a copy already
+there is never replaced (ADR-0034: runs recorded its checksum). The apartment's boxes are made
+from the duck's simulator layout (`runfile.scenefile.boxes_from_layout`; the duck's `test_scene_layout`
 fails when the two part).
 
 ### `GET /api/v1/runs/{key}` — the run's summary
