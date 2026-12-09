@@ -19,6 +19,13 @@ angle and target included.
 2. **Then every fix left for later:** N11 for the duck (record the simulator's full layout in the
    run), the EV3's joint angles, the undiagnosed `test_duck_adapter.py` flake, the guide's
    readiness screenshot after N5, and whatever the milestone-1 reports leave open.
+   - Done: the EV3's joint angles reach Mission Control (fb3fc29; an EV3 run carries none until
+     the connector reads its gate, RFC-0038 step 11); the readiness screenshot (c33806c).
+   - Open: the `test_duck_adapter.py` flake. The ended-run ordering was ruled out (core.py holds
+     `rt.mutex` on every path) and the flake did not reproduce under load; the test now prints
+     the answer of a goal-run POST that holds no run (606694f), so the next failure names its
+     cause. The candidate, unverified: a stalled tick thread reads as `robot_offline`.
+   - In work: D1's plan from the real navigators, and N11 for the duck.
 3. **Milestone 2: D7**, the Body inspector, with N3's part details and D2 folded in.
 4. **A second review** that walks every gap again and closes them all.
 5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
