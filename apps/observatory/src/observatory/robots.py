@@ -22,13 +22,22 @@ def _entry(folder: Path) -> dict:
         return {}
 
 
-def has_own_simulator(name: str, root: Path = ROOT) -> bool:
-    """Whether the registry gives the robot a simulator of its own (the duck's); a robot with none (the NXT: its simulator reads the
-    scene's own scene.json) or none registered here has not."""
-    try:
-        return bool(_entry(root / name).get("simulator"))
-    except (OSError, ValueError, AttributeError):
+def has_own_simulator(name: str, root: Path = ROOT) -> bool | None:
+    """Whether the registry gives the robot a simulator of its own (the duck's): True or False for a robot registered here (`robots/<name>/
+    robot.json`, `name` being the run record's robot name, which a runner's run takes from the registry), None for one that is not (unknown:
+    no claim about its layout). The NXT importer's name (runfile.adapters.nxt.ROBOT, which no registry folder carries) is a positive False:
+    its simulator reads the scene's own scene.json."""
+    from runfile.adapters import nxt
+
+    if name == nxt.ROBOT:
         return False
+    if not name or "/" in name or name.startswith("."):
+        return None
+    try:
+        entry = json.loads((root / name / "robot.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return bool(entry.get("simulator")) if isinstance(entry, dict) else None
 
 
 def names(root: Path = ROOT) -> list:

@@ -188,6 +188,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("what is higher than the robot (the table's underside 0.14 m over the NXT's 0.12 m) is left out of the truth, a lower one is not",
           [g["name"] for g in layouts[0]["geoms"]] == ["wall"]
           and [g["name"] for g in cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "robot": {**nxt, "height": 0.2}}))[1][0]["geoms"]] == ["wall", "table"])
+    paths, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "robot": {**nxt, "name": "nxt"}}))
+    check("the NXT importer's own name (`nxt`, no robots/nxt folder) still reads the scene's boxes: its simulator reads them, a positive reason",
+          paths == [str(hpath)] and why is None and len(layouts[0]["geoms"]) == 1, (paths, why))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "robot": {**nxt, "name": "duck-sim"}}))
+    check("must fail: a robot not registered here (`duck-sim`) is unknown, not 'no simulator of its own': no layout claim, and the why says so",
+          not layouts and why == "the robot 'duck-sim' is not registered here, so the scene's boxes are not known to be what its simulator ran: name the simulator's layout", why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec}))
     check("must fail: the duck has a simulator of its own, whose layout holds more than the scene's boxes: its run in a described scene is not read from them (unchanged)",
           not layouts and why == f"{hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)

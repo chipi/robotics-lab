@@ -298,7 +298,10 @@ def _scene_boxes_layout(data, run: dict) -> tuple:
         from observatory import robots
 
         robot = run.get("robot") or {}
-        if robots.has_own_simulator(str(robot.get("name") or "")):          # its simulator's layout holds more than the scene's boxes (free bodies)
+        own = robots.has_own_simulator(str(robot.get("name") or ""))
+        if own is None:
+            return [], [], f"the robot {robot.get('name')!r} is not registered here, so the scene's boxes are not known to be what its simulator ran: name the simulator's layout"
+        if own:          # its simulator's layout holds more than the scene's boxes (free bodies)
             return [], [], f"{path} describes the scene, not what {robot['name']}'s own simulator ran: name the simulator's layout"
         if isinstance(robot.get("height"), (int, float)):
             layout["geoms"] = [g for g in layout["geoms"] if underside(g) <= robot["height"]]
