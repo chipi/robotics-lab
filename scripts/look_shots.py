@@ -625,6 +625,12 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
         control = serve(mc, "127.0.0.1", 0)
         threading.Thread(target=control.serve_forever, daemon=True).start()
         mc.start()
+        if guides is not None and joints:       # the guide's Body step shows the inspector: the fake duck reports a made-up stance (angles, targets, velocities, currents), as the fake it is
+            stance = {n: round(0.12 * ((i % 5) - 2), 3) for i, n in enumerate(joints)}
+            fake_duck = mc.robots["duck-1"].adapter.robot
+            fake_duck.joints = stance
+            fake_duck.joint_extra = {"joint_targets": {n: round(a + 0.04, 3) for n, a in stance.items()}, "joint_velocities": {n: round(0.1 * (i % 3 - 1), 2) for i, n in enumerate(joints)},
+                                     "joint_currents_ma": {n: round(3.0 + i, 1) for i, n in enumerate(joints)}}
         os.environ["OBSERVATORY_CONTROL"] = f"http://127.0.0.1:{control.server_address[1]}"
         obs = make_server(Catalog(data, index=tmp / "catalog.sqlite"), "127.0.0.1", 0, follow=False)
         threading.Thread(target=obs.serve_forever, daemon=True).start()
