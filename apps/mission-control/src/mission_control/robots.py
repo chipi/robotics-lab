@@ -45,6 +45,7 @@ from .errors import ApiError, conflict, invalid
 
 MOVED = {"lease_s": "control.lease_s", "takeover": "control.takeover"}   # fields of the first format, with where they went
 MAX_SESSIONS = 128
+SENSOR_FEEDS = {"range": "range_sensing"}      # the plugin interface a sensor's kind feeds, for the body's "used by"
 FROM_PROFILE = ("kind", "factsheet", "control", "capabilities", "guardrails", "rates")   # a pointer file's blocks: the profile's
 
 
@@ -161,6 +162,20 @@ class RobotConfig:
         if not isinstance(allow, bool):
             raise ConfigError(f"{self.id}: adapter.allow_real_runs is true or false, got {allow!r}")
         self.allow_real_runs = allow
+
+    @property
+    def body(self) -> dict | None:
+        """What the Body tab names a robot's parts from, out of its profile (None for a file that holds the robot itself): the drive (tracks or wheels,
+        `body.drive`), the joints the robot measures (`joints.names`: its motors), the footprint with its own note, and the plugin that reads each sensor
+        (the interface its kind feeds, `range` the range_sensing one; a sensor no plugin reads has no entry)."""
+        if self.profile is None:
+            return None
+        d = self.profile.data
+        plugins = d.get("plugins") or {}
+        used = {s["id"]: [plugins[SENSOR_FEEDS[s["kind"]]]] for s in (self.capabilities or {}).get("sensors", []) if SENSOR_FEEDS.get(s.get("kind")) in plugins}
+        fp = d.get("footprint") or {}
+        return {"drive": (d.get("body") or {}).get("drive"), "joints": list((d.get("joints") or {}).get("names") or []),
+                "footprint": {k: fp[k] for k in ("shape", "radius_m", "height_m", "measured") if k in fp}, "used_by": used}
 
     @property
     def runs_real(self) -> bool:

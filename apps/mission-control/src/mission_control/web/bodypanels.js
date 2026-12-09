@@ -1,7 +1,7 @@
 // The Body tab's part sheet, the strip of part tiles under the view and the "body at a glance" line (acceptance gap D7), painted from bodyparts.js's
 // readouts. Every value says where it comes from: LIVE (the robot's state), DESCRIPTION (robot.urdf), PROFILE (the robot's profile) or NOT YET (no robot
 // sends it). Text goes in by textContent. A tile is built once per set of parts and updated in place, so a focused tile stays focused at 2 Hz.
-import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf } from './bodyparts.js';
+import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf, bodyKind, NO_ANGLE } from './bodyparts.js';
 import { traceBlock } from './bodytrace.js';
 
 const el = (tag, cls, ...kids) => {
@@ -38,12 +38,22 @@ function limits(part, rd) {
 
 const meshesText = (p) => !p.meshes.length ? 'none' : p.meshes.slice(0, 3).join(', ') + (p.meshes.length > 3 ? ` +${p.meshes.length - 3}` : '') + (p.meshTotal > p.meshes.length ? ` (${p.meshTotal} meshes)` : '');
 
-function hardware(part, rd) {
+// What carries this part, and where that is known from: a motor or an idler by the profile's joints.names, a servo by its mesh name (inferred: nothing
+// in the state says so), and a motor with an encoder by its angle being sent
+export function hardware(part, rd, ctx) {
   if (part.kind === 'sensor') { const s = part.sensor; return `${s.kind} sensor${s.port != null ? ', port ' + s.port : ''}${s.source ? ', via ' + s.source : ''}`; }
   if (part.kind === 'root') return 'the body\'s root link: no joint';
-  const motor = part.servo ? 'XL330 servo' : rd.angle != null ? 'motor with an encoder' : 'not known: nothing sends it';
-  return motor + (part.servo && rd.angle != null ? ', reports its angle' : '');
+  const robot = (ctx && ctx.robot) || {}, st = (ctx && ctx.status) || {};
+  if (part.role === 'idler') return 'no motor, no encoder' + (bodyKind(robot).drive === 'tracks' ? ': follows the track' : '');
+  if (part.role === 'motor') {
+    const brand = /^nxt/i.test(robot.kind || '') ? 'NXT ' : /^ev3/i.test(robot.kind || '') ? 'EV3 ' : '', port = st.joint_ports && st.joint_ports[part.joint];
+    return `${brand}motor${port ? ', port ' + port : ''}` + (rd.angle != null ? ', reports its angle' : '');
+  }
+  if (part.servo) return 'XL330 servo (from the mesh name)' + (rd.angle != null ? ', reports its angle' : '');
+  return rd.angle != null ? 'a motor with an encoder (inferred from its angle)' : 'not known: nothing sends it';
 }
+
+const fromProfile = (part) => part.kind === 'sensor' || part.role === 'motor' || part.role === 'idler';
 
 function chain(part, parts) {
   const names = (links) => links.map((l) => l).join(', ');
@@ -93,7 +103,7 @@ function sheet(part, parts, ctx, rd, lt) {
   if (gone.length) body.push(el('div', 'ps-notyet', el('div', 'ps-nk', 'NOT SENT YET'), el('ul', 'ps-nl', gone.map((m) => el('li', null, el('b', null, m.label + ': '), m.why)))));
   const al = alarmsOf(part, ctx.alarms, ctx.now, ctx.within);
   const alarmText = part.kind !== 'joint' ? 'not watched per part' : al.length ? al.map((a) => `${a.anomaly} (${a.severity}, ${a.ago} s ago)`).join('; ') : 'none (watching joint_overload, joint_tracking, motor_hot)';
-  const facts = el('dl', 'ps-facts', el('dt', null, 'Chain'), el('dd', 'mono', chain(part, parts)), el('dt', null, 'Hardware'), el('dd', null, hardware(part, rd)),
+  const facts = el('dl', 'ps-facts', el('dt', null, 'Chain'), el('dd', 'mono', chain(part, parts)), el('dt', null, 'Hardware'), el('dd', null, hardware(part, rd, ctx), fromProfile(part) ? [' ', src('profile', part.kind === 'sensor' ? 'sensors.' + part.sensor.id : 'joints.names')] : null),
     el('dt', null, 'Meshes'), el('dd', 'mono', meshesText(part)), el('dt', null, 'Alarms, 60 s'), el('dd', al.length ? 'bad' : '', alarmText));
   const legend = el('div', 'ps-legend', src('live', 'the robot\'s state'), src('desc', 'robot.urdf'), src('none', 'no robot sends it'));
   return [top, head, ...body.filter(Boolean), facts, legend];
@@ -117,7 +127,7 @@ export function partText(part, rd) {
   if (part.kind === 'joint') {
     val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '\u2014';
     const bits = [];
-    if (rd.angle == null) bits.push('no angle sent');
+    if (rd.angle == null) bits.push(NO_ANGLE);
     else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(rd.current.toFixed(1) + ' mA'); }
     sub = bits.join(' \u00b7 ');
     if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = { at: pct(rd.angle, part.lower, part.upper), target: rd.target != null ? pct(rd.target, part.lower, part.upper) : null, zero: pct(0, part.lower, part.upper) };
@@ -140,16 +150,21 @@ function paintTile(t, part, rd, lt, selected, active) {
 }
 
 // glance: what the body is, in numbers from the description and the state; nothing guessed
-function glanceText(parts, ctx) {
+export function glanceText(parts, ctx) {
   const joints = parts.filter((p) => p.kind === 'joint'), sensors = parts.filter((p) => p.kind === 'sensor');
   const st = ctx.status || {}, angles = joints.filter((p) => st.joints && typeof st.joints[p.joint] === 'number').length;
   const known = new Set(joints.map((p) => p.joint));
   const stray = Object.keys(st.joints || {}).filter((n) => !known.has(n));
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  const bits = [n(joints.length, 'joint', 'joints'), joints.length ? (angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null, sensors.length ? n(sensors.length, 'sensor', 'sensors') : null,
+  const wheeled = bodyKind(ctx.robot).wheeled || joints.some((p) => p.role !== 'joint');
+  const motors = joints.filter((p) => p.role === 'motor'), idlers = joints.filter((p) => p.role === 'idler'), plain = joints.filter((p) => p.role === 'joint');
+  const what = wheeled ? [motors.length ? n(motors.length, 'motor', 'motors') : null, idlers.length ? n(idlers.length, 'idler', 'idlers') : null, plain.length ? n(plain.length, 'joint', 'joints') : null]
+    : [n(joints.length, 'joint', 'joints')];
+  const reports = joints.length ? (!wheeled && angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null;
+  const bits = [...what, sensors.length ? n(sensors.length, 'sensor', 'sensors') : null, reports,
     stray.length ? `${stray.join(', ')} reported, not in the model` : null, typeof st.battery_pct === 'number' ? `battery ${st.battery_pct.toFixed(0)} %` : null,
     'temperature per joint: not sent yet'];
-  return bits.filter(Boolean).join(' · ');
+  return bits.filter(Boolean).join(' \u00b7 ');
 }
 
 export function createPanels(hosts, on) {

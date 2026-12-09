@@ -259,6 +259,7 @@ class Controller:
         joints = self.joint_angles(out["tacho"])
         if joints:
             out["joints"] = joints
+        out["motors"] = {"left": self.config.left, "right": self.config.right, "shooter": self.config.shooter}      # the port of each, which Setup may change
         out["stops"] = dict(self.stops)
         out["deadman"] = {
             "mode": self.config.drive_mode,

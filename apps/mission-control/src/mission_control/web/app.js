@@ -665,7 +665,7 @@ $("rp-robotfacts-refresh").addEventListener("click", guard(async () => { if (rou
 // Posed from the robot's live joint angles, each joint coloured by the worst alarm in the last minute that names it. The joint table and the
 // Overview's Body card read the same states and need no three.js: only /lib/body/body.js, which holds the rule.
 const descs = {}, descErr = {}, descBusy = {}, bodyErr = {};      // robot id -> its description (null when it has none), why it could not be read
-let bodyMod = null, bodyFor = null;        // the module once loaded; the robot whose body is mounted or being mounted
+let bodyMod = null, bodyFor = null, partsMod = null;        // the module once loaded; the robot whose body is mounted or being mounted
 let jointMod = null, jointErr = null, jointBusy = false;
 
 async function loadDesc(id) {
@@ -685,6 +685,7 @@ function retryBody() {
 function loadJointLib() {
   if (jointBusy) return;
   jointBusy = true;
+  import("./bodyparts.js").then((m) => { partsMod = m; renderRobotPage(); }).catch(() => {});      // the kind's words (Joints or Motors); without them the page says Joints
   import("/lib/body/body.js").then((m) => { jointMod = m; renderRobotPage(); }).catch((e) => { jointErr = `The joint states could not be loaded: ${e.message}`; renderRobotPage(); });
 }
 
@@ -719,19 +720,21 @@ function paintBody(r) {
   $("rp-body-view").hidden = !drawable;
   const lines = bad.map(([j, s]) => h("li", { class: s.state === "error" ? "sev-major" : "sev-minor" }, `${j}: ${s.state}, ${s.anomaly}`));
   syncKids($("rp-body-joints"), lines);
+  const kindOf = partsMod && partsMod.bodyKind(r, d), noun = kindOf && kindOf.wheeled ? ["Motor", "motor"] : ["Joint", "joint"];
+  $("side-tab-joints").firstChild.textContent = partsMod ? partsMod.listTitle(kindOf) : "Joints";
   syncKids($("rp-joints-sum"), names.length ? `${names.length}${bad.length ? `, ${bad.length} not ok` : ""}` : "");
   syncKids($("rp-joints-body"), names.length
-    ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Joint", "Angle", "State"].map((x) => h("th", {}, x)))),
+    ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, [noun[0], "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];
         return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok", class: "jrow" }, h("td", { class: "k" }, j),
-          h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : "not measured"),
+          h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : partsMod ? partsMod.NO_ANGLE : "no angle sent"),
           h("td", { class: s ? (s.state === "error" ? "bad" : "warn") : "ok" }, s ? `${s.state}, ${s.anomaly}` : "ok")); })))
     : h("div", { class: "empty" }, "This robot reports no joints."));
   syncKids($("rp-body-sum"), note ? h("div", { class: "dim" }, note)
-    : !names.length ? h("div", { class: "dim" }, "This robot reports no joints.")
-    : [h("div", { class: bad.length ? "" : "ok" }, bad.length ? `${bad.length} of ${plural(names.length, "joint")} not ok:` : `All ${plural(names.length, "joint")} ok.`),
+    : !names.length ? h("div", { class: "dim" }, `This robot reports no ${noun[1]}s.`)
+    : [h("div", { class: bad.length ? "" : "ok" }, bad.length ? `${bad.length} of ${plural(names.length, noun[1])} not ok:` : `All ${plural(names.length, noun[1])} ok.`),
       bad.length ? h("ul", { class: "list bodyjoints" }, lines.map((li) => li.cloneNode(true))) : null,
-      h("div", { class: "dim" }, "A joint turns the warn or the error colour for a minute after an alarm names it, and is listed by name.")]);
+      h("div", { class: "dim" }, `A ${noun[1]} turns the warn or the error colour for a minute after an alarm names it, and is listed by name.`)]);
   if (routeTab() !== "body" || !drawable) { if (bodyFor) closeBody(); return; }
   if (bodyFor !== r.id) { openBody(r.id); return; }
   if (bodyMod) bodyMod.update(live, alarms, now, ALARM_WINDOW_S, { robot: r, status: r.status || {}, hist: S.hist[r.id], fresh: freshOf(r) === "fresh", robotLabel: r.label || r.id });
@@ -1639,7 +1642,7 @@ function onEvent(e) {
         r.state_at = Date.now();
         noteJoints(r.id, e);
         r.driven_by = e.driven_by;
-        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, sensors: e.sensors, program: e.program };
+        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, joint_ports: e.joint_ports, sensors: e.sensors, program: e.program };
         later("robots-render", async () => renderRobots(), 150); requestDraw();
         if (routeId() === r.id) { paintBody(r); later("robot-facts", () => paintFacts(S.robots.find((x) => x.id === r.id) || r), 150); }
       }

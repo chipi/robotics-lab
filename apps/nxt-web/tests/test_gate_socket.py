@@ -155,6 +155,8 @@ try:
           moved and set(s.get("joints") or {}) == {"left", "right", "shooter"} and abs(s["joints"]["left"] - rad("C")) < 1e-3
           and abs(s["joints"]["right"] - rad("B")) < 1e-3 and s["joints"]["shooter"] == 0.0 and s["joints"]["left"] > 0, s.get("joints"))
     check("/api/status gives the same", set(http(base, "/api/status")[1].get("joints") or {}) == {"left", "right", "shooter"})
+    check("must fail: the state names the port each of those motors is on (Setup's, C left, B right, A shooter), for the page to say which motor a part is",
+          s.get("motors") == {"left": "C", "right": "B", "shooter": "A"} and http(base, "/api/status")[1].get("motors") == s.get("motors"), s.get("motors"))
     health = a.call("robot.health")["result"]
     check("robot.health says the brick answers, with its battery and link", health["ok"] is True and health["battery_mv"] == 7800
           and health["link"] == "fake", health)

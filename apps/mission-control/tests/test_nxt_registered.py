@@ -56,6 +56,9 @@ sim = RobotConfig(POINTER)
 real_ids = lambda cfg: [s["id"] for s in cfg.capabilities["sensors"]]
 check("the pointer file's robot is the profile's: kind, label, the fire action, control", sim.kind == "nxt-shooterbot" and sim.label == "NXT Shooterbot"
       and sim.factsheet["protocolFeatures"]["mobileRobotActions"][0]["actionType"] == "fire" and sim.control["deadman_s"] == 0.6, (sim.kind, sim.label))
+check("must fail: the robot's body for the page: the drive (tracks), the joints the robot measures (its motors), the footprint with its own note, and what uses each sensor",
+      sim.body["drive"] == "tracks" and sim.body["joints"] == ["left", "right", "shooter"] and sim.body["footprint"]["radius_m"] == 0.10 and sim.body["footprint"]["measured"].startswith("not measured")
+      and sim.body["used_by"] == {"ultrasonic": ["range1d@1"]}, sim.body)
 check("in the sim variant only the ultrasonic is declared: the colour sensor is not simulated", real_ids(sim) == ["ultrasonic"] and sim.variant == "sim", real_ids(sim))
 check("the range entry: its port, its source connection, its range and its cone (30 degrees, assumed: the sim's own, which nxt-web's test_sim pins; "
       "range1d@1's map rule reads it, the N7 fix), then its mount and its reflex (RFC-0038 step 9, range1d@1)",
@@ -68,6 +71,7 @@ check("it declares a navigator (RFC-0038 step 10): the point kind, checked by wi
 
 install("real.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})
 real = RobotConfig(POINTER)
+check("must fail: the real variant's colour sensor is used by no plugin (the profile names none), so it has no entry in used_by", "colour" not in real.body["used_by"], real.body)
 check("in the real variant the colour sensor is declared too", real_ids(real) == ["ultrasonic", "colour"] and real.variant == "real", real_ids(real))
 install("novariant.json")
 check("with no variant named the pointer file's robot runs as real (the nxt-web adapter has no host to ask)", RobotConfig(POINTER).variant == "real")
@@ -139,6 +143,7 @@ for label, setup in (("no installation names the NXT", lambda: os.environ.__seti
     setup()
     old = load_robot_files(CONTROL / "robots.nxt")[0]
     oa = NxtAdapter(old)
+    check(f"the old file, which holds the robot itself, has no body block when {label}", old.body is None)
     check(f"the old nxt-1.json loads and keeps its own numbers and address when {label}",
           old.id == "nxt-1" and old.robot is None and [x["id"] for x in old.capabilities["sensors"]] == ["ultrasonic", "colour"] and (oa.max_vx, oa.max_vyaw, oa.address_text) == (0.3, 1.5, "127.0.0.1:8001"),
           (old.id, oa.max_vx, oa.max_vyaw, oa.address_text))

@@ -423,6 +423,7 @@ class NxtAdapter:
         vx = 0.0 if halted else (left + right) / 2 / FULL * self.max_vx
         vyaw = 0.0 if halted else (right - left) / FULL * self.max_vyaw
         joints = {n: a for n, a in (st.get("joints") or {}).items() if isinstance(a, (int, float)) and not isinstance(a, bool)}     # the angles nxt-web measures: the tracks' and the shooter's motors
+        ports = {n: p for n, p in (st.get("motors") or {}).items() if isinstance(p, str)}      # which port each of those motors is on, as nxt-web's Setup has it
         rec = st.get("recording")
         miniview = (rec or {}).get("miniview") or {}
         gate = self._gate
@@ -437,6 +438,7 @@ class NxtAdapter:
                 "fake": bool(st.get("fake")), "program": st.get("program"),
                 "sensors": self._sensors(st),
                 **({"joints": joints} if joints else {}),
+                **({"joint_ports": ports} if ports else {}),
                 "flags": {"deadman_stop": bool(stops.get("deadman_stop")), "obstacle_stop": bool(stops.get("obstacle_stop"))}}
 
     # --- RFC-0032: what the brick is and runs, from what nxt-web already says; the file names the one action (`fire`), here only its kind ---

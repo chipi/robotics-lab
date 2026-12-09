@@ -3,7 +3,7 @@
 // that get one, a label in a gutter at the side with a leader line to the dot. A dot, a label and a tile all do the same two things: hover lights the
 // part, a click pins it in the part sheet. Orange (--sel) marks only the part the pointer is on or that is pinned, with its leader line.
 import { partText } from './bodypanels.js';
-import { sgn } from './bodyparts.js';
+import { sgn, kicker } from './bodyparts.js';
 
 const CARD_W = 156, CARD_H = 78, GAP = 8, PAD = 10, STUB = 16, TOP = 52, APART = 20, DRIFT = 34;
 const NS = 'http://www.w3.org/2000/svg';
@@ -70,7 +70,7 @@ export function createOverlay(box, on) {
     const rows = p.kind === 'joint' ? [['angle', rd.angle != null ? sgn(rd.angle, 3) : '—'], ['target', rd.target != null ? sgn(rd.target, 3) : '—'], ['current', rd.current != null ? rd.current.toFixed(1) + ' mA' : '—']]
       : p.kind === 'sensor' ? [['reading', partText(p, rd).val]] : [['battery', rd.battery != null ? rd.battery.toFixed(0) + ' %' : '—']];
     tip.replaceChildren();
-    const k = el('div', 'bl-tk'); k.textContent = (p.kind === 'sensor' ? 'SENSOR' : p.kind === 'root' ? 'BODY' : 'JOINT') + (p.joint ? ' · ' + p.joint : '');
+    const k = el('div', 'bl-tk'); k.textContent = kicker(p) + (p.joint ? ' · ' + p.joint : '');
     const n = el('div', 'bl-tn'); n.textContent = p.name;
     const g = el('div', 'bl-tg');
     for (const [a1, b1] of rows) { const x = el('span'), y = el('span', 'num'); x.textContent = a1; y.textContent = b1; if (a1 === 'target' && b1 !== '—') y.className = 'num tgt'; g.append(x, y); }

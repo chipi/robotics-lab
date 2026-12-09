@@ -3,7 +3,7 @@
   "id": "nxt-shooterbot",
   "label": "NXT Shooterbot",
   "kind": "nxt-shooterbot",
-  "body": {"description": "nxt-shooterbot", "urdf": "robot.urdf"},
+  "body": {"description": "nxt-shooterbot", "urdf": "robot.urdf", "drive": "tracks"},
   "factsheet": {
     "typeSpecification": {"seriesName": "LEGO NXT 2.0 (8547)", "mobileRobotKinematics": "DIFFERENTIAL"},
     "protocolFeatures": {"mobileRobotActions": [

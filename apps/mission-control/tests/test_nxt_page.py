@@ -198,9 +198,9 @@ with sync_playwright() as p:
                 check(f"[{variant}] the canvas is there with real size", page.evaluate("(document.querySelector('#rp-body canvas')?.getBoundingClientRect().height || 0) > 150"))
                 check(f"[{variant}] no sideways scrolling with the real body", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
                 joints = page.eval_on_selector_all("#rp-joints-body [data-joint]", "(els) => els.map((e) => [e.dataset.joint, e.dataset.state, e.querySelectorAll('td')[1].textContent])")
-                check(f"[{variant}] the joint table names the description's joints (tracks, idlers, shooter): the tracks' and the shooter's motors have an angle in radians, the idlers say \"not measured\"",
+                check(f"[{variant}] the joint table names the description's joints (tracks, idlers, shooter): the tracks' and the shooter's motors have an angle in radians, the idlers say \"no angle sent\"",
                       [j[0] for j in joints] == [j["name"] for j in desc["joints"]] and all(j[1] == "ok" for j in joints)
-                      and all(re.fullmatch(r"-?\d+\.\d\d rad", j[2]) if j[0] in ("left", "right", "shooter") else j[2] == "not measured" for j in joints), joints)
+                      and all(re.fullmatch(r"-?\d+\.\d\d rad", j[2]) if j[0] in ("left", "right", "shooter") else j[2] == "no angle sent" for j in joints), joints)
                 page.screenshot(path=str(SHOTS / f"d4-body-phone-dark-{variant}.png"), full_page=True)
 
                 # --- D7 (N3, D2): the inspector on the NXT: the sensors the profile declares, the root, the five joints; what the NXT does not send says NOT YET -----
@@ -220,14 +220,26 @@ with sync_playwright() as p:
                     page.locator(f"#rp-strip .tile[data-part='{pid}']").click()
                     page.mouse.move(5, 5)
                     if pid in ("left", "right", "shooter"):
-                        ok = ("continuous" in sheet() and "No limit" in sheet() and re.search(r"[+−]\d\.\d{3}\nrad", sheet()) is not None and "LIVE" in sheet() and "Target: " in sheet() and "sends no angle" not in sheet())
+                        ok = ("continuous" in sheet() and "No limit" in sheet() and re.search(r"[+−]\d\.\d{3}\nrad", sheet()) is not None and "LIVE" in sheet() and "Target: " in sheet() and "no angle sent" not in sheet())
                     elif pid in ("left_idler", "right_idler"):
-                        ok = ("NOT SENT YET" in sheet() and "sends no angle for " + pid in sheet() and "no encoder on it" in sheet() and "—" in sheet())
+                        ok = ("NOT SENT YET" in sheet() and "no angle sent for " + pid in sheet() and "no motor, no encoder: follows the track" in sheet() and "—" in sheet())
                     elif pid.startswith("sensor:"):
                         ok = (("PROFILE" in sheet() and ("cm" in sheet() or "nothing in range" in sheet())) or (pid.endswith("colour") and "not declared" in sheet())) and "mounted on chassis" in sheet()
                     else:
                         ok = ("75 %" in sheet() and "the root of the body" in sheet())
                     check(f"[{variant}] clicking the tile of {pid} puts it on the sheet with what the NXT really sends and what it does not", ok and nb()["selected"] == pid, sheet()[:500])
+                names = page.eval_on_selector_all("#rp-strip .tile .tile-name", "(els) => els.map((e) => e.textContent)")
+                check(f"[{variant}] must fail: the parts are named by what they are on a tracked robot: Left track, Right track, Left idler, Right idler, Shooter",
+                      {"Left track", "Right track", "Left idler", "Right idler", "Shooter"} <= set(names), names)
+                check(f"[{variant}] must fail: the glance counts motors, idlers and sensors", page.locator("#rp-glance").inner_text().startswith(f"3 motors \u00b7 2 idlers \u00b7 {len(SENSORS[variant])} sensor"), page.locator("#rp-glance").inner_text())
+                check(f"[{variant}] must fail: the right column's second tab and its table are Motors, the table's first column Motor", page.locator("#side-tab-joints").inner_text().startswith("Motors")
+                      and page.locator("#rp-joints-body th").first.inner_text() == "Motor", page.locator("#side-tab-joints").inner_text())
+                page.locator("#rp-strip .tile[data-part=left]").click()
+                check(f"[{variant}] must fail: Hardware names the motor and the port nxt-web has it on (C for the left track), from the profile and the state", "NXT motor, port C" in sheet(), sheet()[-400:])
+                page.locator("#rp-strip .tile[data-part=left_idler]").hover()
+                page.wait_for_timeout(200)
+                check(f"[{variant}] must fail: pointing at an idler says IDLER on the card", page.locator("#rp-body-view .bl-tk").inner_text().startswith("IDLER"), page.locator("#rp-body-view .bl-tk").inner_text())
+                page.mouse.move(5, 5)
                 for pid in ("left", "right", "shooter"):
                     check(f"[{variant}] {pid}: a measured angle and no data for the rest: its dot is green", dotc(pid) == rgb("status-ok"), (pid, dotc(pid)))
                 check(f"[{variant}] the idlers have no encoder: their dots are yellow (no data), not green", dotc("left_idler") == rgb("status-warn") and dotc("right_idler") == rgb("status-warn"), dotc("left_idler"))

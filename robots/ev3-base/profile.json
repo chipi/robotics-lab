@@ -3,7 +3,7 @@
   "id": "ev3-base",
   "label": "EV3 base",
   "kind": "ev3-base",
-  "body": {"description": "ev3-base", "urdf": "robot.urdf"},
+  "body": {"description": "ev3-base", "urdf": "robot.urdf", "drive": "wheels"},
   "factsheet": {
     "typeSpecification": {"seriesName": "LEGO EV3 31313, two-wheel base (MOC-155950)", "mobileRobotKinematics": "DIFFERENTIAL"}
   },

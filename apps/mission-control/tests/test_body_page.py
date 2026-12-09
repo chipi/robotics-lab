@@ -327,8 +327,8 @@ with sync_playwright() as p:
         check("must fail: velocity and current are LIVE where the robot sends them, and the temperature, which no robot sends, says NOT YET",
               "\u22120.32" in sheet_() and "12.5" in sheet_() and page.locator("#rp-partsheet .ps-card", has_text="Temperature").locator(".ps-src").get_attribute("data-src") == "none"
               and page.locator("#rp-partsheet .ps-card", has_text="Velocity").locator(".ps-src").get_attribute("data-src") == "live", sheet_())
-        check("must fail: a NOT SENT YET list names what the robot does not send (the temperature) and the sheet gives chain, hardware, meshes and the alarms of the last 60 s",
-              "NOT SENT YET" in sheet_() and "Temperature" in sheet_() and "trunk \u2192 thigh \u2192 shin" in sheet_() and "Chain" in sheet_() and "Hardware" in sheet_() and "thigh" in sheet_()
+        check("must fail: a part that sends every field has no NOT SENT YET box for the temperature alone (its Temperature card says it) and the sheet gives chain, hardware, meshes and the alarms of the last 60 s",
+              "NOT SENT YET" not in sheet_() and "Temperature" in sheet_() and "NOT YET" in sheet_() and "trunk \u2192 thigh \u2192 shin" in sheet_() and "Chain" in sheet_() and "Hardware" in sheet_() and "thigh" in sheet_()
               and "Meshes" in sheet_() and "Alarms, 60 s" in sheet_() and "none (watching joint_overload" in sheet_(), sheet_())
         check("must fail: a part the robot sends no current for says so in its not-sent-yet list, and the sheet shows its own angle",
               (page.locator("#rp-strip .tile[data-part=left_knee]").click() or True) and "Left knee" in sheet_() and "current of left_knee" in sheet_() and "\u22120.300" in sheet_(), sheet_()[:400])

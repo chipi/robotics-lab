@@ -207,6 +207,8 @@ try:
     check("the state carries the joints the brick measures, in radians by the URDF's names: the tracks and the shooter, not the idlers (`status.joints`, CONTRACT)",
           wait(lambda: set(robot()["status"].get("joints") or {}) == {"left", "right", "shooter"}) and all(isinstance(v, float) for v in robot()["status"]["joints"].values()),
           robot()["status"].get("joints"))
+    check("must fail: the state names the port of each motor, as nxt-web's Setup has it (`status.joint_ports`, CONTRACT)",
+          wait(lambda: robot()["status"].get("joint_ports") == {"left": "C", "right": "B", "shooter": "A"}), robot()["status"].get("joint_ports"))
     check("no obstacle and no deadman stop yet", robot()["status"]["flags"] == {"deadman_stop": False, "obstacle_stop": False}, robot()["status"]["flags"])
     check("the robot file says what it is: no navigator, no map, drive only", "physicalParameters" not in r["factsheet"] and r["factsheet"]["typeSpecification"]["mobileRobotKinematics"] == "DIFFERENTIAL" and "navigator" not in r["capabilities"])
 

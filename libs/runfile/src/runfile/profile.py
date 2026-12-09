@@ -28,6 +28,7 @@ from pathlib import Path
 
 KINEMATICS = {"DIFFERENTIAL", "OMNIDIRECTIONAL", "THREE_WHEEL", "LEGGED"}   # LEGGED is ours: the duck
 LOCALIZATION_TYPES = {"NATURAL", "REFLECTOR", "RFID", "DMC", "SPOT", "GRID"}
+DRIVES = {"tracks", "wheels"}
 ACTION_SCOPES = {"INSTANT", "NODE", "EDGE"}
 BLOCKING_TYPES = {"NONE", "SOFT", "HARD"}
 TYPE_FIELDS = {"seriesName", "seriesDescription", "mobileRobotKinematics", "localizationTypes", "navigationTypes"}
@@ -282,7 +283,8 @@ def _check_terms(raw, schema: Terms, where: str) -> None:
 # "pos_map" (an object of numbers above 0: a leaf, as a table of values), "num_map", or a nested dict. Every dict may also carry
 # `measured` and `why`.
 SCHEMA = {
-    "body": {"description": "str", "urdf": "str"},
+    # `drive` (additive, ADR-0034 decision 3): what a wheeled robot rolls on, for what the Body tab calls its parts ("Left track" or "Left wheel")
+    "body": {"description": "str", "urdf": "str", "drive": "str"},
     "footprint": {"shape": "str", "radius_m": "pos", "height_m": "pos", "overhead_clear_m": "pos", "lethal_m": "pos", "narrow_lethal_m": "pos", "inflate_m": "pos",
                   "standoff_m": "pos", "goal_clearance_m": "pos", "alert_m": "pos", "reach_m": "pos"},
     "locomotion": {
@@ -621,6 +623,9 @@ def _check_one(p: dict, where: str) -> None:
     for block, interface in NEEDS.items():
         if block in p and interface not in plugins:
             raise FormatError(f"{where}.plugins: the {block} block needs a {interface} plugin")
+    drive = (p.get("body") or {}).get("drive")
+    if drive is not None and drive not in DRIVES:
+        raise FormatError(f"{where}.body.drive must be one of {sorted(DRIVES)}, not {drive!r}")
     _check_numbers(p, where)
 
 

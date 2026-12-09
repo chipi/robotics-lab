@@ -201,12 +201,12 @@ with sync_playwright() as p:
                 want = n.replace("_", " ").capitalize()
                 ok = (body()["selected"] == n and page.locator("#rp-partsheet .ps-name").inner_text() == want and f"joint {n}" in sheet() and f"link {j['child']}" in sheet()
                       and deg(j["lower"]) in sheet() and deg(j["upper"]) in sheet() and f"{angles[n]:+.3f}".replace("-", "\u2212") in sheet() and "limits from robot.urdf" in sheet()
-                      and "LIVE" in sheet() and "NOT SENT YET" in sheet() and page.locator("#rp-partsheet .ps-amark").count() == 1)
+                      and "LIVE" in sheet() and "NOT SENT YET" not in sheet() and "Temperature" in sheet() and page.locator("#rp-partsheet .ps-amark").count() == 1)
                 if not ok:
                     check(f"clicking {how} of {n} puts that part on the sheet, with its name, link, limits, angle and sources", False, (body()["selected"], sheet()[:300]))
                     break
             else:
-                check(f"clicking {how} of each of {done} parts puts that part on the sheet: its name, link, joint, URDF limits, angle and the NOT SENT YET list", done >= 10)
+                check(f"clicking {how} of each of {done} parts puts that part on the sheet: its name, link, joint, URDF limits, angle and the Temperature card (no NOT SENT YET box where the robot sends everything else)", done >= 10)
         fake_names = names[3]
         page.locator(f"#rp-strip .tile[data-part={fake_names}]").click()
         page.mouse.move(5, 5)

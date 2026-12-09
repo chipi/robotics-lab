@@ -38,6 +38,11 @@ def refused(raw, why):
 
 check("the small profile validates", validate_profile(copy.deepcopy(BASE)) is not None)
 
+# body.drive: what a wheeled robot's drive is made of, for what its parts are called (the Body tab: "Left track", "Left wheel")
+for drive in ("tracks", "wheels"):
+    check(f"must fail: body.drive {drive} is accepted (additive, no version: ADR-0034 decision 3)", validate_profile({**copy.deepcopy(BASE), "body": {"description": "rover", "urdf": "robot.urdf", "drive": drive}}) is not None)
+check("must fail: body.drive is tracks or wheels, not legs", refused({**copy.deepcopy(BASE), "body": {"description": "rover", "urdf": "robot.urdf", "drive": "legs"}}, "body.drive")[0])
+
 # the checksum
 a = checksum(copy.deepcopy(BASE))
 reordered = json.loads(json.dumps(BASE, sort_keys=True))
