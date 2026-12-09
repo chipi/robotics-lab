@@ -252,7 +252,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         wide = page.evaluate("(() => { const r = document.querySelector('#rp-body canvas')?.getBoundingClientRect(); return r ? [r.width, r.height] : [0, 0]; })()")
         check("must fail: a joints column of 560 px narrows the body view, which redraws at its new size and keeps its toolbar", 300 < wide[0] < solo[0] and wide[1] > 200
-              and page.locator("#rp-body-view .bodytools button").count() == 6, [wide, solo])
+              and page.locator("#rp-body-view .bodytools button").count() == 7, [wide, solo])
         page.click("#lay-reset")
         page.click("#lay-close")
         page.wait_for_timeout(200)
@@ -272,8 +272,8 @@ with sync_playwright() as p:
               and stg.get("neutral") is True and stg.get("cameraSeesStage") is True, stg)
         check("must fail: the stage's colours are the page's --scene tokens", bool((stg.get("tokens") or {}).get("floor")) and stg["tokens"]["floor"] == page.evaluate(
             "getComputedStyle(document.documentElement).getPropertyValue('--scene-floor').trim()"), stg.get("tokens"))
-        check("must fail: the toolbar offers Front ¾, Top, Front, Side, Fit robot and X-ray", page.locator("#rp-body-view .bodytools button").all_inner_texts()
-              == ["Front ¾", "Top", "Front", "Side", "Fit robot", "X-ray"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
+        check("must fail: the toolbar offers Front ¾, Top, Front, Side, Fit robot, X-ray and Labels", page.locator("#rp-body-view .bodytools button").all_inner_texts()
+              == ["Front ¾", "Top", "Front", "Side", "Fit robot", "X-ray", "Labels"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
         f3q = [7.5, -5.5, 5]
         f3q = [x / math.hypot(*f3q) for x in f3q]
         first = cam()

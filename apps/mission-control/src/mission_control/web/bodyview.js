@@ -1,7 +1,7 @@
 // The body of the robot on the robot page (RFC-0024 step 2, RFC-0023 D4, look-and-feel U21): libs/web's body component on the shared 3D stage
 // (floor, contact shadow, theme lights, tone mapping, faded grid; z up), posed from the robot's live joint angles, each joint coloured by its
-// worst live alarm. Camera presets, Fit robot and an x-ray toggle sit over the view; the parts of the body (bodyparts.js) are listed in the strip under it
-// and one at a time on the part sheet beside it (bodypanels.js). A module, loaded by app.js only when a robot with a description is opened, so the
+// worst live alarm. Camera presets, Fit robot, an x-ray and a Labels toggle sit over the view, with a dot on each part and labels with leader lines
+// (bodylabels.js); the parts of the body (bodyparts.js) are listed in the strip under it and one at a time on the part sheet beside it (bodypanels.js). A module, loaded by app.js only when a robot with a description is opened, so the
 // overview (a phone's first page) never fetches three.js or the stage.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -10,6 +10,7 @@ import { createStage, STAGE_LAYER } from '/lib/stage/stage.js';
 import { presetPose, fitPose, moveTo } from '/lib/stage/camera.js';
 import { buildParts } from './bodyparts.js';
 import { createPanels } from './bodypanels.js';
+import { createOverlay } from './bodylabels.js';
 
 let view = null;      // the one mounted body: { id, box, body, renderer, camera, controls, stage, shadow, pose, states, ... }
 let turn = 0;         // each mount and unmount takes the next number: a mount that finished after a later one began was superseded, and makes no view
@@ -35,6 +36,41 @@ function frame(v) {
   }
   v.shadow.update();
   renderer.render(scene, camera);
+  v.labels = v.labelsUser ?? w >= 640;                            // labels need room: off on a phone until the viewer asks, on a desktop until they say no
+  v.overlay.setLabels(v.labels);
+  if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds });
+}
+
+// where each part is on the screen, in pixels of the view: its link's middle on the model (a sensor: its mount from the profile, in the root link's frame)
+function anchors(v) {
+  const W = v.box.clientWidth, H = v.box.clientHeight, out = new Map(), p3 = new THREE.Vector3();
+  v.camera.updateMatrixWorld(true);
+  for (const part of v.parts) {
+    const at = v.local.get(part.id);
+    if (!at) { out.set(part.id, { ok: false }); continue; }
+    v.body.links[at.link].localToWorld(p3.copy(at.point));
+    p3.project(v.camera);
+    out.set(part.id, { approx: !!at.approx, x: (p3.x + 1) / 2 * W, y: (1 - p3.y) / 2 * H, ok: p3.z < 1 && Math.abs(p3.x) <= 1.05 && Math.abs(p3.y) <= 1.05 });
+  }
+  return out;
+}
+
+// each part's anchor point in its link's frame, and the order parts earn a label in: sensors, the root, then the joints by the size of their link
+function locate(v) {
+  const box = new THREE.Box3(), one = new THREE.Box3(), size = new THREE.Vector3(), local = new Map(), big = new Map();
+  for (const part of v.parts) {
+    const g = v.body.links[part.link];
+    if (!g) continue;
+    box.makeEmpty();
+    for (const m of g.children) { m.updateMatrix(); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(one.copy(m.geometry.boundingBox).applyMatrix4(m.matrix)); }
+    big.set(part.id, box.isEmpty() ? 0 : box.getSize(size).length());
+    const m = part.kind === 'sensor' ? part.sensor.mount : null;
+    if (m && [m.x_m, m.y_m, m.z_m].every(Number.isFinite)) local.set(part.id, { link: part.link, point: new THREE.Vector3(m.x_m, m.y_m, m.z_m) });
+    else if (!box.isEmpty()) local.set(part.id, { link: part.link, point: box.getCenter(new THREE.Vector3()), approx: part.kind === 'sensor' });      // a sensor the profile gives no mount sits at its link's middle, drawn dashed
+  }
+  v.local = local;
+  const tier = (p) => (p.kind === 'sensor' ? 0 : p.kind === 'root' ? 1 : 2);
+  v.rank = [...v.parts].sort((a, b) => tier(a) - tier(b) || (big.get(b.id) || 0) - (big.get(a.id) || 0)).map((p) => p.id);
 }
 
 function draw(v) {
@@ -88,6 +124,7 @@ function setPreset(v, name) {
 function syncTools(v) {
   for (const b of v.tools.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === v.preset));
   v.xrayBtn.setAttribute('aria-pressed', String(v.xray));
+  v.labelsBtn.setAttribute('aria-pressed', String(v.labels));
 }
 
 function setXray(v, on) {
@@ -105,6 +142,7 @@ function refresh(v) {
   v.litLink = part && part.kind !== 'sensor' ? part.link : null;
   v.body.highlight(v.litLink, { color: tokenColors().alert });
   v.shown = v.panels.paint(v.parts, { ...v.ctx, sel: v.sel, hover: v.hover, states: v.states });
+  v.overlay.paint(v.shown.rds, v.shown.lts, { sel: v.sel, hover: v.hover });
   draw(v);
 }
 
@@ -123,13 +161,15 @@ function tools(v) {
   for (const [k, t] of PRESETS) bar.append(btn(t, { 'data-preset': k, 'aria-pressed': 'false' }, `${t} view`));
   bar.append(btn('Fit robot', { 'data-act': 'fit' }, 'Frame the whole robot'));
   v.xrayBtn = btn('X-ray', { 'data-act': 'xray', 'aria-pressed': 'false' }, 'See through the body');
-  bar.append(v.xrayBtn);
+  v.labelsBtn = btn('Labels', { 'data-act': 'labels', 'aria-pressed': 'false' }, 'Name each part on the model');
+  bar.append(v.xrayBtn, v.labelsBtn);
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.preset) setPreset(v, b.dataset.preset);
     else if (b.dataset.act === 'fit') fitRobot(v);
     else if (b.dataset.act === 'xray') setXray(v, !v.xray);
+    else if (b.dataset.act === 'labels') { v.labelsUser = !v.labels; v.labels = v.labelsUser; syncTools(v); frame(v); }
   });
   v.tools = bar;
 }
@@ -165,7 +205,7 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null };
+  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
   tools(v);
   v.panels = createPanels({ sheet: document.getElementById('rp-partsheet'), strip: document.getElementById('rp-strip'), glance: document.getElementById('rp-glance') },
     { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
@@ -179,12 +219,37 @@ export async function mount(box, id, desc, api, init) {
   v.mediaFn = () => retheme(v);
   v.media.addEventListener('change', v.mediaFn);
   box.replaceChildren(renderer.domElement, v.tools);
+  v.overlay = createOverlay(box, { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
+  pointing(v);
   view = v;
   controls.target.copy(centre);
   frame(v);                                                       // the aspect is the pane's before the first fit
   moveTo(camera, controls, fitPose(camera, bounds, { dir: FRONT3Q }), { ms: 0 });
   syncTools(v);
   draw(v);
+}
+
+// the model answers the pointer too: the part under it lights, and a click that was not a drag pins it
+function pointing(v) {
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), cv = v.renderer.domElement;
+  const under = (e) => {
+    const r = cv.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, v.camera);
+    const hit = ray.intersectObjects(Object.values(v.body.links).filter((g) => g.visible), true)[0];
+    const link = hit && hit.object.userData.link;
+    const part = link && v.parts && v.parts.find((p) => p.kind !== 'sensor' && p.link === link);
+    return part ? part.id : null;
+  };
+  let down = null;
+  cv.addEventListener('pointermove', (e) => { if (!e.buttons && v.parts) hover(v, under(e)); });
+  cv.addEventListener('pointerleave', () => hover(v, null));
+  cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  cv.addEventListener('click', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const id = under(e);
+    if (id != null) pick(v, id);
+  });
 }
 
 export function unmount() {
@@ -197,6 +262,7 @@ export function unmount() {
   v.theme.disconnect();
   v.watch.disconnect();
   v.panels.clear();
+  v.overlay.dispose();
   v.shadow.dispose();
   v.stage.dispose();
   v.body.dispose();
@@ -218,6 +284,8 @@ export function update(joints, alarms, now, within, ctx) {
     view.ctx = { ...ctx, alarms, now, within };
     if (!view.parts) {
       view.parts = buildParts(view.desc, ctx.robot);
+      view.overlay.build(view.parts);
+      locate(view);
       view.sel = (view.parts.find((p) => p.kind === 'joint' && ctx.status && ctx.status.joints && typeof ctx.status.joints[p.joint] === 'number') || view.parts[0] || {}).id ?? null;
     }
     refresh(view);
@@ -231,7 +299,7 @@ export function state() {
   if (!view) return null;
   const size = new THREE.Box3().setFromObject(view.body.root).getSize(new THREE.Vector3());
   return { drawn: view.body.drawn(), meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
-    stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, parts: (view.parts || []).map((p) => p.id), selected: view.sel, hover: view.hover, lit: view.litLink ?? null,
+    stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, parts: (view.parts || []).map((p) => p.id), selected: view.sel, hover: view.hover, lit: view.litLink ?? null, overlay: view.overlay.state(), labels: view.labels,
     links: Object.fromEntries(Object.entries(view.body.links).map(([n, g]) => [n, { quat: [g.quaternion.w, g.quaternion.x, g.quaternion.y, g.quaternion.z].map((x) => +x.toFixed(5)) }])) };
 }
 

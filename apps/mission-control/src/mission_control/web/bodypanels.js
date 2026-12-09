@@ -47,7 +47,7 @@ function hardware(part, rd) {
 
 function chain(part, parts) {
   const names = (links) => links.map((l) => l).join(', ');
-  if (part.kind === 'sensor') return `mounted on ${part.link}`;
+  if (part.kind === 'sensor') return `mounted on ${part.link}` + (part.sensor.mount ? '' : ' (its position is not declared: the dashed dot marks the link)');
   if (part.kind === 'root') return `${part.link} (root)` + (part.children.length ? `  →  ${names(part.children)}` : '');
   return `${part.parent}  →  ${part.link}` + (part.children.length ? `  →  ${names(part.children)}` : '');
 }
@@ -111,25 +111,31 @@ function makeTile(part, on) {
   return t;
 }
 
+// the value, the second line and where the angle sits within the limits (percent, null when it has no limits), for a tile and a label
+export function partText(part, rd) {
+  let val, sub, mark = null;
+  if (part.kind === 'joint') {
+    val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '\u2014';
+    const bits = [];
+    if (rd.angle == null) bits.push('no angle sent');
+    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(rd.current.toFixed(1) + ' mA'); }
+    sub = bits.join(' \u00b7 ');
+    if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = { at: pct(rd.angle, part.lower, part.upper), target: rd.target != null ? pct(rd.target, part.lower, part.upper) : null, zero: pct(0, part.lower, part.upper) };
+  } else if (part.kind === 'sensor') { val = sensorText(part, rd) ?? '\u2014'; sub = 'sensor'; }
+  else { val = 'root'; sub = rd.battery != null ? rd.battery.toFixed(0) + ' % battery' : 'no joint'; }
+  return { val, sub, mark };
+}
+
 function paintTile(t, part, rd, lt, selected, active) {
   t.setAttribute('aria-pressed', String(selected));
   t.classList.toggle('on', active);
   t.querySelector('.dot').dataset.tone = lt.tone;
-  let val, sub, mark = null;
-  if (part.kind === 'joint') {
-    val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '—';
-    const bits = [];
-    if (rd.angle == null) bits.push('no angle sent');
-    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(rd.current.toFixed(1) + ' mA'); }
-    sub = bits.join(' · ');
-    if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = pct(rd.angle, part.lower, part.upper);
-  } else if (part.kind === 'sensor') { val = sensorText(part, rd) ?? '—'; sub = 'sensor'; }
-  else { val = 'root'; sub = rd.battery != null ? rd.battery.toFixed(0) + ' % battery' : 'no joint'; }
+  const { val, sub, mark } = partText(part, rd);
   t.querySelector('.tile-val').textContent = val;
   t.querySelector('.tile-sub').textContent = sub;
   const m = t.querySelector('.tile-mark');
   m.hidden = mark == null;
-  if (mark != null) m.style.left = `calc(${mark}% - 3.5px)`;
+  if (mark != null) m.style.left = `calc(${mark.at}% - 3.5px)`;
   t.setAttribute('aria-label', `${part.name}: ${val}, ${lt.word.toLowerCase()}`);
 }
 
@@ -139,7 +145,8 @@ function glanceText(parts, ctx) {
   const st = ctx.status || {}, angles = joints.filter((p) => st.joints && typeof st.joints[p.joint] === 'number').length;
   const known = new Set(joints.map((p) => p.joint));
   const stray = Object.keys(st.joints || {}).filter((n) => !known.has(n));
-  const bits = [`${joints.length} joints`, joints.length ? (angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null, sensors.length ? `${sensors.length} sensors` : null,
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const bits = [n(joints.length, 'joint', 'joints'), joints.length ? (angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null, sensors.length ? n(sensors.length, 'sensor', 'sensors') : null,
     stray.length ? `${stray.join(', ')} reported, not in the model` : null, typeof st.battery_pct === 'number' ? `battery ${st.battery_pct.toFixed(0)} %` : null,
     'temperature per joint: not sent yet'];
   return bits.filter(Boolean).join(' · ');

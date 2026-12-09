@@ -149,6 +149,121 @@ with sync_playwright() as p:
         page.screenshot(path=str(SHOTS / "a5-body-desktop-dark.png"), full_page=True)
         box = page.evaluate("(() => { const r = document.querySelector('#rp-body canvas').getBoundingClientRect(); return [r.width, r.height]; })()")
         check("desktop: the canvas fills its section and the page does not scroll sideways", box[0] > 300 and box[1] > 200 and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), box)
+        # --- D7: the inspector on the real duck: dots, labels and leader lines on the model, the strip and the part sheet, by label, dot and tile ----------------
+        page.evaluate("() => { for (const x of window.__mc.S.alarms) x.at -= 61; window.__mc.renderRobotPage(); }")
+        fake = mc.robots["duck-1"].adapter.robot
+        names = [j["name"] for j in moving]
+        angles = {n: round(0.12 * ((i % 5) - 2), 3) for i, n in enumerate(names)}
+        angles["mouth"] = 0.0
+        fake.joints = angles
+        fake.joint_extra = {"joint_targets": {n: round(a + 0.04, 3) for n, a in angles.items()}, "joint_velocities": {n: round(0.1 * (i % 3 - 1), 2) for i, n in enumerate(names)},
+                            "joint_currents_ma": {n: round(3.0 + i, 1) for i, n in enumerate(names)}}
+        page.set_viewport_size({"width": 1500, "height": 900})
+        wait("document.querySelectorAll('#rp-strip .tile').length === %d && /target [+\\u2212]0\\.\\d+/.test(document.querySelector('#rp-partsheet .ps-target')?.textContent || '')" % len(names))
+        page.wait_for_timeout(500)
+        insp = lambda: body()["overlay"]
+        rgb = lambda name: page.evaluate("(n) => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", name)
+        sheet = lambda: page.locator("#rp-partsheet").inner_text()
+        check("the strip has a tile for each of the duck's 14 joints and the sheet pins the first with an angle", page.locator("#rp-strip .tile").count() == len(names) == 14 and body()["selected"] == names[0] or body()["selected"] in names, body()["selected"])
+        check("the glance line counts the joints and names the reported joint the model has no link for (the profile's 15th, mouth)", "14 joints" in page.locator("#rp-glance").inner_text()
+              and "mouth reported, not in the model" in page.locator("#rp-glance").inner_text(), page.locator("#rp-glance").inner_text())
+        check("every part has a dot on the model", sorted(insp()["dots"]) == sorted(names), insp()["dots"])
+        labelled = insp()["labels"]
+        check("labels with leader lines for the parts that fit the gutters (at least ten of the 14 at this size), each with a line", len(labelled) >= 10 and page.locator("#rp-body-view .bl-card:not([hidden])").count() == len(labelled)
+              and page.locator("#rp-body-view .bl-line:not([visibility=hidden])").count() == len(labelled), (len(labelled), insp()))
+        page.screenshot(path=str(SHOTS / "d7-duck-desktop-dark-open.png"), full_page=True)
+        page.locator("#rp-body-view").screenshot(path=str(SHOTS / "d7-duck-view-dark-open.png"))
+        boxes = page.eval_on_selector_all("#rp-body-view .bl-card:not([hidden])", "(els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+        view = page.evaluate("(() => { const r = document.getElementById('rp-body-view').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()")
+        overlap = [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]]
+        check("no two labels overlap, and every label is inside the view", overlap == [] and all(b[0] >= view[0] and b[2] <= view[2] and b[1] >= view[1] and b[3] <= view[3] for b in boxes), (overlap, view))
+        part_of = {j["name"]: j for j in moving}
+        deg = lambda r: ("\u2212" if r < 0 else "+") + f"{abs(r) * 180 / 3.141592653589793:.0f}\u00b0"
+        for how, sel_for in (("its tile", lambda n: f"#rp-strip .tile[data-part={n}]"), ("its dot", lambda n: f"#rp-body-view .bl-dot[data-part={n}]"), ("its label", lambda n: f"#rp-body-view .bl-card[data-part={n}]")):
+            targets, done = (names if how != "its label" else labelled), 0
+            for n in targets:
+                if how == "its label" and n not in insp()["labels"]:
+                    continue
+                page.locator(sel_for(n)).click()
+                done += 1
+                page.mouse.move(5, 5)
+                j = part_of[n]
+                want = n.replace("_", " ").capitalize()
+                ok = (body()["selected"] == n and page.locator("#rp-partsheet .ps-name").inner_text() == want and f"joint {n}" in sheet() and f"link {j['child']}" in sheet()
+                      and deg(j["lower"]) in sheet() and deg(j["upper"]) in sheet() and f"{angles[n]:+.3f}".replace("-", "\u2212") in sheet() and "limits from robot.urdf" in sheet()
+                      and "LIVE" in sheet() and "NOT SENT YET" in sheet() and page.locator("#rp-partsheet .ps-amark").count() == 1)
+                if not ok:
+                    check(f"clicking {how} of {n} puts that part on the sheet, with its name, link, limits, angle and sources", False, (body()["selected"], sheet()[:300]))
+                    break
+            else:
+                check(f"clicking {how} of each of {done} parts puts that part on the sheet: its name, link, joint, URDF limits, angle and the NOT SENT YET list", done >= 10)
+        fake_names = names[3]
+        page.locator(f"#rp-strip .tile[data-part={fake_names}]").click()
+        page.mouse.move(5, 5)
+        check("the pinned part always has its label on the model", fake_names in insp()["labels"], insp()["labels"])
+        orange = rgb("status-alert")
+        on_dots = page.eval_on_selector_all("#rp-body-view .bl-dot.on", "(els) => els.map((e) => e.dataset.part)")
+        on_lines = page.eval_on_selector_all("#rp-body-view .bl-line.on", "(els) => els.length")
+        line_colour = page.evaluate("(p) => { const l = document.querySelector('#rp-body-view .bl-line.on'); return l ? getComputedStyle(l).stroke : null; }", fake_names)
+        check("orange marks only the pinned part: one dot ringed, at most one leader line in orange (the alert token), one tile pressed", on_dots == [fake_names] and on_lines <= 1
+              and (on_lines == 0 or line_colour == orange) and page.locator("#rp-strip .tile[aria-pressed=true]").count() == 1, (on_dots, on_lines, line_colour, orange))
+        tones = page.eval_on_selector_all("#rp-body-view .bl-dot i", "(els) => els.map((e) => getComputedStyle(e).backgroundColor)")
+        check("a dot is a traffic light from the status tokens: every joint reports its angle with no alarm, so all are green", set(tones) == {rgb("status-ok")}, (set(tones), rgb("status-ok")))
+        # hover: the card with angle, target and current, and the part lit on the model
+        page.hover(f"#rp-body-view .bl-dot[data-part={names[5]}]")
+        page.wait_for_timeout(200)
+        tip = page.locator("#rp-body-view .bl-tip")
+        check("hovering a dot lights its link on the model and shows the small card with angle, target and current", body()["hover"] == names[5] and body()["lit"] == part_of[names[5]]["child"]
+              and tip.is_visible() and all(w in tip.inner_text() for w in ("angle", "target", "current", "Click to pin")), (body()["hover"], body()["lit"], tip.inner_text()))
+        page.mouse.move(5, 5)
+        # the model answers the pointer too: a point on the body that is no dot and no label lights the part under it, and a click there pins it
+        found = None
+        for gy in range(60, 560, 14):
+            for gx in range(60, 700, 14):
+                if page.evaluate("([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'", [view[0] + gx, view[1] + gy]):
+                    page.mouse.move(view[0] + gx, view[1] + gy)
+                    if body()["hover"] is not None:
+                        found = (gx, gy, body()["hover"])
+                        break
+            if found:
+                break
+        check("pointing at the model itself (no dot, no label) lights the part under the pointer", found is not None and body()["lit"] == part_of[found[2]]["child"], found)
+        if found:
+            page.mouse.click(view[0] + found[0], view[1] + found[1])
+            check("and a click there pins that part", body()["selected"] == found[2], (body()["selected"], found))
+        page.mouse.move(5, 5)
+        page.click("#rp-body-view [data-act=labels]")
+        check("the Labels toggle hides the labels and their lines and keeps the dots", insp()["labels"] == [] and page.locator("#rp-body-view .bl-card:not([hidden])").count() == 0
+              and len(insp()["dots"]) == len(names) and page.locator("#rp-body-view [data-act=labels]").get_attribute("aria-pressed") == "false", insp())
+        page.click("#rp-body-view [data-act=labels]")
+        check("and shows them again", len(insp()["labels"]) >= 10)
+        mc.bus.emit("anomaly", robot="duck-1", goal_run=1, watch=None, anomaly={"n": 20, "t": 1.0, "anomaly": "joint_tracking", "source": "robot", "module": "body", "severity": "minor",
+                    "detector": "d", "summary": "for the test", "values": {"joint": names[2]}})
+        mc.bus.emit("anomaly", robot="duck-1", goal_run=1, watch=None, anomaly={"n": 21, "t": 1.0, "anomaly": "joint_overload", "source": "robot", "module": "body", "severity": "major",
+                    "detector": "d", "summary": "for the test", "values": {"joint": names[4]}})
+        wait("(n) => document.querySelector(`#rp-body-view .bl-dot[data-part=${n}]`)?.dataset.tone === 'bad'", arg=names[4])
+        dotc = lambda n: page.evaluate("(n) => getComputedStyle(document.querySelector(`#rp-body-view .bl-dot[data-part=${n}] i`)).backgroundColor", n)
+        check("a minor alarm turns its dot yellow (warn token), a major one red (error token), the rest stay green", dotc(names[2]) == rgb("status-warn") and dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok"),
+              (dotc(names[2]), dotc(names[4])))
+        page.locator(f"#rp-strip .tile[data-part={names[4]}]").click()
+        check("the sheet of the failing joint says FAULT and lists the alarm", "FAULT" in sheet() and "joint_overload (major" in sheet(), sheet()[:200])
+        page.mouse.move(5, 5)
+        page.screenshot(path=str(SHOTS / "d7-duck-desktop-dark.png"), full_page=True)
+        page.emulate_media(color_scheme="light")
+        page.wait_for_timeout(500)
+        page.screenshot(path=str(SHOTS / "d7-duck-desktop-light.png"), full_page=True)
+        check("in the light theme a dot is the light token", dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok") and rgb("status-ok") != "rgb(60, 200, 90)", dotc(names[0]))
+        page.set_viewport_size({"width": 390, "height": 800})
+        page.wait_for_timeout(600)
+        page.screenshot(path=str(SHOTS / "d7-duck-phone-light.png"), full_page=True)
+        page.emulate_media(color_scheme="dark")
+        page.wait_for_timeout(400)
+        page.screenshot(path=str(SHOTS / "d7-duck-phone-dark.png"), full_page=True)
+        check("on a phone: no sideways scroll, labels off by default (no room), the dots and the strip stay, the sheet is below",
+              page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and insp()["labels"] == [] and len(insp()["dots"]) == len(names)
+              and page.locator("#rp-strip .tile").count() == len(names), insp())
+        page.locator(f"#rp-body-view .bl-dot[data-part={names[1]}]").click()
+        check("on a phone a tap on a dot pins the part too", body()["selected"] == names[1] and page.locator("#rp-partsheet .ps-name").inner_text() == names[1].replace("_", " ").capitalize(), body()["selected"])
         check("no failed request in the whole session", failed == [], failed)
         check("no script error and no console error in the whole session", errors == [], errors)
     finally:

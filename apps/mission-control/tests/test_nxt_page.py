@@ -203,6 +203,53 @@ with sync_playwright() as p:
                       and all(re.fullmatch(r"-?\d+\.\d\d rad", j[2]) if j[0] in ("left", "right", "shooter") else j[2] == "not measured" for j in joints), joints)
                 page.screenshot(path=str(SHOTS / f"d4-body-phone-dark-{variant}.png"), full_page=True)
 
+                # --- D7 (N3, D2): the inspector on the NXT: the sensors the profile declares, the root, the five joints; what the NXT does not send says NOT YET -----
+                page.set_viewport_size({"width": 1500, "height": 900})
+                want = [f"sensor:{x}" for x in SENSORS[variant]] + ["root:chassis"] + [j["name"] for j in desc["joints"] if j["type"] != "fixed"]
+                wait("document.querySelectorAll('#rp-strip .tile').length === %d" % len(want))
+                wait("window.__mc.body.state().overlay.dots.length === %d" % len(want))
+                page.wait_for_timeout(600)
+                nb = lambda: page.evaluate("window.__mc.body.state()")
+                sheet = lambda: page.locator("#rp-partsheet").inner_text()
+                rgb = lambda name: page.evaluate("(n) => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", name)
+                dotc = lambda pid: page.evaluate("(n) => getComputedStyle(document.querySelector(`#rp-body-view .bl-dot[data-part='${n}'] i`)).backgroundColor", pid)
+                check(f"[{variant}] the strip and the model have a tile and a dot for each part: the declared sensors, the chassis (the sensors hang from it) and the five joints", nb()["parts"] == want
+                      and sorted(nb()["overlay"]["dots"]) == sorted(want), (nb()["parts"], want))
+                check(f"[{variant}] a label with a leader line for each part (they all fit)", sorted(nb()["overlay"]["labels"]) == sorted(want), nb()["overlay"])
+                for pid in want:
+                    page.locator(f"#rp-strip .tile[data-part='{pid}']").click()
+                    page.mouse.move(5, 5)
+                    if pid in ("left", "right", "shooter"):
+                        ok = ("continuous" in sheet() and "No limit" in sheet() and re.search(r"[+−]\d\.\d{3}\nrad", sheet()) is not None and "LIVE" in sheet() and "Target: " in sheet() and "sends no angle" not in sheet())
+                    elif pid in ("left_idler", "right_idler"):
+                        ok = ("NOT SENT YET" in sheet() and "sends no angle for " + pid in sheet() and "no encoder on it" in sheet() and "—" in sheet())
+                    elif pid.startswith("sensor:"):
+                        ok = (("PROFILE" in sheet() and ("cm" in sheet() or "nothing in range" in sheet())) or (pid.endswith("colour") and "not declared" in sheet())) and "mounted on chassis" in sheet()
+                    else:
+                        ok = ("75 %" in sheet() and "the root of the body" in sheet())
+                    check(f"[{variant}] clicking the tile of {pid} puts it on the sheet with what the NXT really sends and what it does not", ok and nb()["selected"] == pid, sheet()[:500])
+                for pid in ("left", "right", "shooter"):
+                    check(f"[{variant}] {pid}: a measured angle and no data for the rest: its dot is green", dotc(pid) == rgb("status-ok"), (pid, dotc(pid)))
+                check(f"[{variant}] the idlers have no encoder: their dots are yellow (no data), not green", dotc("left_idler") == rgb("status-warn") and dotc("right_idler") == rgb("status-warn"), dotc("left_idler"))
+                check(f"[{variant}] the ultrasonic reads and the chassis reports: green", dotc("sensor:ultrasonic") == rgb("status-ok") and dotc("root:chassis") == rgb("status-ok"), dotc("sensor:ultrasonic"))
+                page.locator("#rp-body-view .bl-dot[data-part=left_idler]").click()
+                check(f"[{variant}] clicking a dot on the model pins the idler: the sheet names it and its not-sent angle", nb()["selected"] == "left_idler" and "Left idler" in sheet(), sheet()[:200])
+                page.mouse.move(5, 5)
+                page.locator("#rp-body-view .bl-card[data-part=shooter]").click()
+                check(f"[{variant}] clicking a label pins the shooter", nb()["selected"] == "shooter" and page.locator("#rp-partsheet .ps-name").inner_text() == "Shooter", nb()["selected"])
+                page.mouse.move(5, 5)
+                page.screenshot(path=str(SHOTS / f"d7-nxt-{variant}-desktop-dark.png"), full_page=True)
+                page.emulate_media(color_scheme="light")
+                page.wait_for_timeout(500)
+                page.screenshot(path=str(SHOTS / f"d7-nxt-{variant}-desktop-light.png"), full_page=True)
+                page.set_viewport_size({"width": 390, "height": 800})
+                page.wait_for_timeout(600)
+                check(f"[{variant}] on a phone: no sideways scroll with the strip and the sheet", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+                page.screenshot(path=str(SHOTS / f"d7-nxt-{variant}-phone-light.png"), full_page=True)
+                page.emulate_media(color_scheme="dark")
+                page.wait_for_timeout(400)
+                page.screenshot(path=str(SHOTS / f"d7-nxt-{variant}-phone-dark.png"), full_page=True)
+
                 # --- Modules: the five plugins, labels by capability (the sensors block needs range_sensing, E4), locomotion's two numbers --------------
                 tab("modules")
                 wait("document.querySelectorAll('#rp-modules-body [data-plugin]').length > 1")
