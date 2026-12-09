@@ -598,6 +598,11 @@ class DuckAdapter:
         names, angles = list(self.profile.joints.names), s.get("joints") or []
         if len(angles) == len(names):                       # robotd's JOINT_NAMES order, the profile's `joints.names`; none reported: no key
             out["joints"] = {n: round(a, 4) for n, a in zip(names, angles)}
+        # the commanded angle, the velocity and the current of each joint, the same order; robotd leaves a list empty when it does not report it, and then there is no key
+        for key, field in (("targets", "joint_targets"), ("velocities", "joint_velocities"), ("currents_ma", "joint_currents_ma")):
+            vals = s.get(key) or []
+            if len(vals) == len(names) and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+                out[field] = {n: round(v, 4) for n, v in zip(names, vals)}
         return out
 
     def _battery(self):

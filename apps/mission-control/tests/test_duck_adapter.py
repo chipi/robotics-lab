@@ -89,7 +89,8 @@ class StubRobotd:
         applied = {"vx": self.vx, "vy": 0.0, "vyaw": self.vyaw} if self.applied_as_dict else [self.vx, 0.0, self.vyaw]
         return {"odom": {"position": [self.x, 0.0, 0.117], "yaw": self.yaw}, "move": {"applied": applied, **({"source": self.move_source} if self.move_source else {})},
                 "safety": {"fallen": False, "picked_up": False, "limp": False}, "policy": "walk",
-                "joints": [round(0.01 * k, 2) for k in range(15)]}
+                "joints": [round(0.01 * k, 2) for k in range(15)], "targets": [round(0.01 * k + 0.1, 2) for k in range(15)],
+                "velocities": [round(-0.5 * k, 1) for k in range(15)], "currents_ma": []}
 
     def _serve(self, sock):
         send_lock = threading.Lock()
@@ -299,6 +300,9 @@ check("its state is in the page's shape: pose in the site frame, mode, flags, ba
 joint_names = json.loads((Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json").read_text())["joints"]["names"]
 check("must fail: its joint angles are in its state by the profile's joint names, in robotd's order (the body page poses from them)",
       st.get("joints") == {n: round(0.01 * k, 2) for k, n in enumerate(joint_names)} and len(st["joints"]) == 15, st.get("joints"))
+check("must fail: the commanded angle and the velocity of each joint are in its state too, by the same names; the current robotd left empty has no key",
+      st.get("joint_targets") == {n: round(0.01 * k + 0.1, 2) for k, n in enumerate(joint_names)} and st.get("joint_velocities") == {n: round(-0.5 * k, 1) for k, n in enumerate(joint_names)}
+      and "joint_currents_ma" not in st, [st.get(k) for k in ("joint_targets", "joint_velocities", "joint_currents_ma")])
 check("the lock is the gate's own: free", robot()["lock"]["holder"] is None)
 
 # RFC-0032 phase 1: facts, the action catalogue and who drives, read through the gate's connection (robotd's replies in the shapes of duck-ipc-proto)

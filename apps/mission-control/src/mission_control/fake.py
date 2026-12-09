@@ -65,6 +65,7 @@ class FakeRobot:
         self.hang = None  # a threading.Event: calls wait for it, to model a robot that stops answering
         self.flags = {"contact": False, "fall": False, "near_drop": False}
         self.joints = None  # {name: radians}: what the fake reports as its joint angles (a test sets them); None reports none
+        self.joint_extra = {}  # {"joint_targets" | "joint_velocities" | "joint_currents_ma": {name: value}}: what the fake adds beside the angles (a test sets them)
         self.control = None  # {"source": name, "autonomous": bool}: who the fake says moved it last (a test sets it); None reports neither, as a robot that does not say
         self.wheels_locked = False  # the robot is told to move and does not: the navigator must notice
         self.explored: set = set()
@@ -112,6 +113,7 @@ class FakeRobot:
             "link": "fake",
             "flags": dict(self.flags),
             **({"joints": dict(self.joints)} if self.joints is not None else {}),
+            **{k: dict(v) for k, v in self.joint_extra.items()},
             **({"move": {"source": self.control["source"]}, "autonomous": bool(self.control.get("autonomous"))} if self.control else {}),
         }
 
