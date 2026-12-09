@@ -134,6 +134,7 @@ legs = []
 leg = types.SimpleNamespace(kit=Mine.kit, recover_refusals=True, abort=None, fp=REAL.footprint, sense={}, goal_clearance_m=None,
                             record=lambda **row: None, come_to_rest=lambda: None, recover=lambda n: legs.append(n),
                             _go_to=lambda goal, t: {"status": "refused", "why": "no room to turn"})
+leg._leg = lambda goal, t: Navigator._leg(leg, goal, t)
 out = Navigator.go_to(leg, (1.0, 1.0), 100.0)
 check("go_to retries a pose refusal as often as the kit's MAX_ATTEMPTS says (1, the duck's is 3) and asks the kit what a pose refusal is",
       legs == [0] and out["status"] == "refused" and "pose_refusal" in calls, (legs, calls))

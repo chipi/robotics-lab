@@ -1144,7 +1144,7 @@ class Navigator:
         self.record(event="clearance", goal=list(goal), ring_m=ring, source="profile" if clearance_m is None else "goal")
         start = time.monotonic()
         try:
-            out = self._go_to(goal, timeout_s)
+            out = self._leg(goal, timeout_s)
             attempt = 0
             while self.recover_refusals and attempt < self.kit.recovery.MAX_ATTEMPTS and self.kit.recovery.pose_refusal(out) and not self.abort:
                 left = timeout_s - (time.monotonic() - start)
@@ -1152,13 +1152,20 @@ class Navigator:
                     break
                 self.recover(attempt)
                 attempt += 1
-                out = self._go_to(goal, timeout_s - (time.monotonic() - start))
+                out = self._leg(goal, timeout_s - (time.monotonic() - start))
             self.come_to_rest()
             return out
         finally:
             self.sense = {}
             self._following = None
             self.goal_clearance_m = None
+
+    def _leg(self, goal: tuple, timeout_s: float) -> dict:
+        """One `_go_to`, whose path is no one's to report once it ends: the recovery and the next leg's planning come between legs."""
+        try:
+            return self._go_to(goal, timeout_s)
+        finally:
+            self._following = None
 
     def plan_ahead(self, limit: int = PLAN_REPORT_POINTS) -> list | None:
         """The part of the path being walked that is still ahead, in the belief's frame (the pose's), at most `limit` points, the last
@@ -1218,6 +1225,7 @@ class Navigator:
                 try:
                     grid = self.grid()
                 except EmptyMap:
+                    self._following = None
                     self.survey()
                     continue
                 guard_extra = self.semantic_points()
@@ -1327,6 +1335,7 @@ class Navigator:
                         if all(math.dist(p, g) > self.glanced_m for g in self.glanced)]
                 if look:
                     self.move(Twist())
+                    self._following = None
                     self.glance_at(min(look, key=lambda p: math.dist(p, pose[:2])), pose)
                     path = None
                     continue
