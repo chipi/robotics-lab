@@ -310,6 +310,34 @@ with tempfile.TemporaryDirectory() as tmp:
     e = refusal(bare.import_map, "s", a)
     check("a store in memory has nowhere to keep a file: no_store, nothing recorded", e is not None and e.status == 409 and e.code == "no_store" and bare.maps("s") == [], e)
 
+    # two imports of one pair at once: both pass the "is it there" check, one renames, the other meets a folder that is the map
+    import threading  # noqa: E402
+
+    from mission_control import sites as sites_module  # noqa: E402
+
+    race = upload(tmp, "Race", cells="#.#.#.?.#.#.")
+    race_yaml, race_pgm = race["yaml"].encode(), base64.b64decode(race["pgm"])
+    race_sha = gridfile.pair_sha256(race_yaml, race_pgm)
+    at_rename, real_rename, errors = threading.Barrier(2, timeout=10), os.rename, []
+    sites_module.os.rename = lambda src, dst: (at_rename.wait(), real_rename(src, dst))[1]
+
+    def keep():
+        try:
+            ms._keep_pair(race_sha, race_yaml, race_pgm, "flat.pgm")
+        except Exception as exc:     # noqa: BLE001 - what the loser raises is the finding
+            errors.append(repr(exc))
+
+    try:
+        workers = [threading.Thread(target=keep) for _ in range(2)]
+        for w in workers:
+            w.start()
+        for w in workers:
+            w.join()
+    finally:
+        sites_module.os.rename = real_rename
+    check("must fail: two imports of the same pair at once both succeed (the loser meets the map the winner kept), none is a 500", errors == [], errors)
+    check("... one folder under the sha256, no staging folder left", (maps_dir / race_sha).is_dir() and not [n for n in folders(maps_dir) if n.startswith(".incoming")], folders(maps_dir))
+
     # names and ids
     check("a map's name is unique in its site, case-insensitively", refusal(ms.import_map, "flat", {**upload(tmp, "second"), "name": "FIRST walk"}).code == "name_taken")
     distinct, before_folders = upload(tmp, "Distinct", cells=".#.#.#.#.#.#"), folders(maps_dir)

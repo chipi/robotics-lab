@@ -207,12 +207,18 @@ class Sites:
         if self.maps_dir is None:
             raise conflict("no_store", "this Mission Control has no state folder, so a map's files have nowhere to be kept")
         final = self.maps_dir / sha
-        if final.exists():
+
+        def already_kept() -> bool:
+            if not final.exists():
+                return False
             try:
                 gridfile.read(final / MAP_YAML, sha256=sha)
             except gridfile.GridFileError as exc:
                 raise conflict("map_files_damaged", f"the stored files of the map {sha} are not that map any more ({exc}); they were not "
                                                     f"overwritten", sha256=sha) from None
+            return True
+
+        if already_kept():
             return
         stage = self.maps_dir / f".incoming-{uuid.uuid4().hex}"
         stage.mkdir(parents=True)
@@ -222,7 +228,11 @@ class Sites:
             gridfile.read(stage / MAP_YAML, sha256=sha)         # what was written is the map the sha256 is of
             for f in stage.iterdir():
                 f.chmod(0o444)
-            os.rename(stage, final)
+            try:
+                os.rename(stage, final)
+            except OSError:
+                if not already_kept():      # an import of the same pair renamed first (ENOTEMPTY): its folder is this map
+                    raise
         finally:
             shutil.rmtree(stage, ignore_errors=True)
 
