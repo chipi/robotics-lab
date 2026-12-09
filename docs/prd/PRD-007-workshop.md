@@ -2,7 +2,9 @@
 
 **Status:** Proposed, 2026-12-09. Drafted from the operator's brief and three rounds of feedback on
 the mockup the same day; the plan, its timing and its phases accepted by the operator 2026-12-09
-([the plan](../wip/WORKSHOP-PLAN.md)). Nothing here is built.
+([the plan](../wip/WORKSHOP-PLAN.md)). Revised 2026-12-09 after the advisor's review
+([the record](../wip/ADVISOR-REVIEW-2026-12-09-WORKSHOP.md)); the operator accepted all its
+findings. Nothing here is built.
 
 - **Authors**: drafted by an agent for Marko Dragoljevic
 - **Surfaces**: the Workshop (new; [RFC-0042](../rfc/RFC-0042-the-workshop.md) section 3.1 places it
@@ -88,14 +90,15 @@ place.
 2. As the operator, I open a unit and go to its sensor's page: the maker's documents, the facts
    with sources, pictures from several sides with measurements, which simulators model it, our
    settings.
-3. As the operator, I add a unit of a known model: label, serial, where, when; nothing changes in
-   the repository.
+3. As the operator, I add a unit of a known model: label, serial, where, when; it goes in the
+   Workshop's units file, and nothing changes in the repository.
 4. As the operator, I add a new model: an agent drafts its page from the maker's documents, each
    fact with a quote and a link; I keep or drop each; it is proposed to the repository.
 5. As the operator, I run the ultrasonic's "wall at distances" bench in MuJoCo, then live with the
    same unit, and see per step where live leaves the simulator's tolerance.
 6. As the operator, I accept a proposal that sets the EV3 ultrasonic's cone from three sessions;
-   the robot profiles that use it pick it up through the resolution chain.
+   the change edits the sensor page and every robot profile that names the sensor, in one pull
+   request.
 7. As an agent, I scaffold the RPLIDAR C1's MuJoCo adapter, run its conformance checks, and fix the
    failing ones.
 8. As the operator, I see in the Observatory a moment where the robot misjudged a wall, and send it
@@ -133,7 +136,8 @@ the live driver; our settings with their evidence.
 
 ### FR3: Adding a sensor
 
-A known model: a unit record, in the installation file. A new model: its page first, drafted by an
+A known model: a unit record, in the Workshop's units file (per machine, under the state folder,
+pointed to by the installation file). A new model: its page first, drafted by an
 agent from the maker's documents, every fact with a quote and a link, kept or dropped one by one,
 then proposed to the repository and reviewed like code.
 
@@ -155,9 +159,13 @@ renders of the bench scene (the sensor, its beam, frustum or rays, the targets, 
 
 ### FR5: Live mode and live compare
 
-Live mode reads a unit on a robot through Mission Control, the robot still (a bench that moves it
-is Mission Control's calibration), and a unit on the desk through its maker's SDK; it first
-measures the read rate and stops if the bench needs more. Live compare shows,
+Live mode reads a unit on a robot, the robot still (a bench that moves it is Mission Control's
+calibration), and a unit on the desk through its maker's SDK. Every live session on a robot takes
+the lease (`POST /robots/{id}/lock`) and never calls drive; a desk unit takes none. LEGO sensors
+are read on the connector's path. The session first measures the read rate of its path and stops if
+the bench needs more; the kind's `rate` test measures the path, not a LEGO sensor's own rate
+(through Mission Control `status.sensors` arrives at 2 Hz, at most 10; the connector polls the gate
+at 20). Live compare shows,
 step by step, the simulator's value, the live value and the ground truth, and flags each step
 outside the gap rules. Cameras first (they need depthai and pyrealsense2: new dependencies, the
 operator's approval first).
@@ -177,9 +185,12 @@ Settings are of three kinds, each checked its own way: the **navigator's** numbe
 MinZ) by the navigator's A/B run with the old and the new profile; the **simulator's** terms
 (noise, dropouts) by a held-out live session; the **driver's** settings (presets, thresholds, laser
 power) by the live bench score. From one or more sessions, the Workshop proposes a change to a
-sensor page's settings or a unit's calibration, with the sessions as evidence. The operator
-accepts or rejects; an accepted change lands as a commit (a sensor page) or an installation-file
-edit (a unit).
+sensor page's settings or a unit's calibration, with the sessions as evidence. The app writes a
+proposal file (the diff plus the evidence) in its state folder; an agent or the operator opens the
+pull request by the usual path, and the app has no git write or push rights. The operator accepts
+or rejects. An accepted sensor-page change lands as one pull request that edits the page and every
+robot profile naming the sensor; an accepted unit calibration is applied as a profile version on
+that machine through Mission Control.
 
 ### FR8: Writing an adapter
 
@@ -196,26 +207,39 @@ session can be run against it.
 ## Success Criteria
 
 - Every one of the sixteen sensors in the 2026-12-09 research has a sensor page with at least its
-  range (or its equivalent) and its interface sourced.
+  range (or its equivalent) and its interface sourced. The list of the sixteen ids is W0a's
+  first artifact: nxt-us, nxt-light, nxt-sound, nxt-touch, nxt-col, ev3-us, ev3-gyro, ev3-col,
+  ev3-touch, ev3-ir, oak, d435, iphone, tof, imu, lidar.
 - The EV3 ultrasonic's range and the NXT ultrasonic's cone are set from bench sessions, not
-  assumed, and the robot profiles read them through the resolution chain.
+  assumed, and the robot profiles carry them (written when the proposal is accepted).
 - The RPLIDAR C1's MuJoCo adapter passes its kind's conformance checks.
-- One live session per depth camera matches its MuJoCo bench within written gap rules, or the
-  report names the gap.
+- For each depth camera, a report with a per-step verdict exists: one live session against its
+  MuJoCo bench, each step marked inside or outside the written gap rules. Closing the gaps it
+  names is the stage-6 criterion below. It depends on the approval of depthai and pyrealsense2.
 - A bench file, a session and its report can be read without the Workshop running.
 - The NXT ultrasonic, the EV3 gyro, the OAK-D Lite and the D435f each reach stage 6 (confirmed) in
-  MuJoCo, and the sensor page shows every stage's evidence.
+  MuJoCo, and the sensor page shows every stage's evidence. The pass rule is data in the bench
+  file, `fit: {min_sessions: 3, held_out: 1}` plus a spread rule (the held-out score no worse than
+  the worst fit session's by more than a stated fraction), provisional
+  ([RFC-0042](../rfc/RFC-0042-the-workshop.md) Q6). The cameras depend on the depthai and
+  pyrealsense2 approval; the EV3
+  gyro depends on W2c (a calibration the LEGO navigator does not have today, RFC-0042 section 4).
+- The iPhone has its own tape bench before it is a truth source with an error. A truth unit must
+  itself be at stage 6, or be an external instrument: the D435f is not the gyro's truth until it
+  is confirmed.
 
 ## Open questions for the operator
 
 1. **The third app.** Decided by the operator 2026-12-09: ADR-0025 is superseded by
    [ADR-0038](../adr/ADR-0038-apps-on-one-platform.md): an app is added by the kind of state it
    owns, and the Workshop owns units and sensor-page proposals (RFC-0042 section 3.1).
-2. **Where a unit's record lives.** The installation file (per machine, not in the repository), as
-   assumed here, or a store the Workshop owns.
-3. **Who writes an accepted unit calibration.** The Workshop, or Mission Control (today's owner of
-   calibration). Decided already: a bench that needs motion is Mission Control's calibration (the
-   operator, 2026-12-09); this question is only about who writes the accepted result.
+2. **Where a unit's record lives.** Decided by the operator 2026-12-09, on the advisor's
+   recommendation: per machine, in a Workshop-owned file under the state folder that the
+   installation file points to (`"units": "<path>"`); not in the repository.
+3. **Who writes an accepted unit calibration.** Decided 2026-12-09: the Workshop owns the unit
+   record (value and evidence) and proposes; Mission Control writes the accepted value as a
+   profile version on that machine. A bench that needs motion is Mission Control's calibration
+   (the operator, 2026-12-09).
 
 ## Not covered
 

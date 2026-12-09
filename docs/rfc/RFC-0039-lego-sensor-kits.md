@@ -12,6 +12,13 @@ the note after the steps). The RFC itself stays Proposed until the operator acce
 for the LEGO robots belong to the Pi module), [the Pi module plan](../wip/PI-MODULE-PLAN.md),
 [sensors against ROS](../wip/SENSORS-VS-ROS.md).
 
+**Revision note, 2026-12-09:** the Workshop ([RFC-0042](RFC-0042-the-workshop.md),
+[RFC-0043](RFC-0043-sensor-profiles-and-units.md)) overlaps this RFC. The camera noise model and
+the characterisation (steps 3 and 4, sections 2.3 and 2.6) are now the Workshop's stages 4 and 5
+(live baseline, fitted); a camera's settings file (2.3) is the sensor page's `sim.<simulator>`
+block. Steps 2 and 5 build their MuJoCo sensors (the 8x8 grid, the lidar fan) in `libs/sensorsim`.
+The rest of this RFC stands.
+
 ## 1. Why
 
 The LEGO robots are generic moving platforms that a Raspberry Pi 5 turns into hybrids (the

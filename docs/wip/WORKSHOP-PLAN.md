@@ -4,7 +4,9 @@
 are drafted (Proposed); nothing is built. The stages a sensor goes through, and the fourteen gaps a
 walk-through found: [Onboarding a sensor](SENSOR-ONBOARDING.md). Mockup:
 <https://claude.ai/artifact/GaQCaduKNDyq88t3TSakJg> (inventory, the ultrasonic's bench, kinds,
-live compare, sessions, profiles).
+live compare, sessions, profiles). The advisor reviewed the PRD and the RFCs on 2026-12-09 and the
+operator accepted all its findings
+([the record](ADVISOR-REVIEW-2026-12-09-WORKSHOP.md)); the seams below follow them.
 
 The Workshop is a third app beside Mission Control and the Observatory: an inventory of every sensor
 we own or have ordered, a bench per sensor in each simulator (MuJoCo first, Gazebo with MVP 2) and
@@ -26,11 +28,13 @@ The full answer, with why the navigator has no UI of its own, is in
 
 | Seam | Use | New? |
 | --- | --- | --- |
-| Sensor profile (`runfile`, JSON Schema) | read by Mission Control, the runner and the navigator; the Workshop writes proposals, reviewed like code | new (19 in RFC-0033's register) |
+| Sensor profile (`runfile`, JSON Schema) | read by Mission Control, the runner and the navigator; the Workshop writes proposal files, reviewed like code | new (19 in RFC-0033's register, added with W0a) |
 | Run format (8) | a bench session is a run; missions record more per sensor | extended |
-| Gate and leases (3), LEGO connector (18), camera socket (7) | live mode is a gate client and takes a lease | existing |
+| Gate and leases (3), LEGO connector (18), camera socket (7) | every live session on a robot takes the lease (`POST /robots/{id}/lock`) and never calls drive; a desk unit takes none | existing |
 | Simulator host (5), scene file (12) | bench scenes are scene files | existing |
 | Bench case | the Observatory hands a pose, a target and a window of streams to the Workshop | new, small |
+| Unit record | the Workshop's per-machine units file, pointed to by the installation file | new (20, added with W0a) |
+| Workshop API | pages and agents to the Workshop | new (21, added with W0b) |
 
 ## Order (accepted 2026-12-09)
 
@@ -56,7 +60,8 @@ The full answer, with why the navigator has no UI of its own, is in
 - RFC-0043: sensor profiles, units and the profile schemas, aligned with standards (ROS
   `sensor_msgs`, REP-103, 105, 117, 118, 145, URDF, SDFormat, MJCF, the `camera_info` YAML; SensorML
   and IEEE 1451 TEDS read before deciding).
-- Then a review of the three by the advisor (Fable), its findings brought to the operator.
+- Then a review of the three by the advisor (Fable), its findings brought to the operator: done
+  2026-12-09, all accepted ([the record](ADVISOR-REVIEW-2026-12-09-WORKSHOP.md)).
 - Later, before MVP 2: a PRD and an RFC for the navigator's bench.
 
 ## Decided on the mockup (the operator, 2026-12-09)
@@ -70,7 +75,8 @@ The full answer, with why the navigator has no UI of its own, is in
   Simulator status is not an inventory column: it belongs to the sensor page.
 - **Official documents** (datasheets, guides, developer kits, product pages, SDKs) are listed on
   the sensor page, and every fact links to where it was read.
-- **Adding a sensor:** a known model gets a unit (the installation file; nothing in the repo); a
+- **Adding a sensor:** a known model gets a unit (the Workshop's units file, which the installation
+  file points to; nothing in the repo); a
   new model gets its sensor page first, its facts drafted from the maker's documents with a quote
   and a link each, kept or dropped one by one, proposed to the repo and reviewed like code.
 - **Benches are documented apart from the UI:** a bench is a file (the scene, the procedure, the

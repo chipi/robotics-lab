@@ -200,6 +200,7 @@ nav:
     - "Review of RFC-0024 (one platform) against MVP 2, 2026-11-26": wip/RFC-0024-REVIEW-2026-11-26.md
     - "Review of RFC-0031 (learning in the lab), 2026-11-26": wip/RFC-0031-REVIEW-2026-11-26.md
     - "Advisor review of RFC-0038 revision 3, RFC-0040 and step 6b, 2026-12-08": wip/ADVISOR-REVIEW-2026-12-08.md
+    - "Advisor review of PRD-007, RFC-0042 and RFC-0043, 2026-12-09": wip/ADVISOR-REVIEW-2026-12-09-WORKSHOP.md
     - "Phase 5: the plan after step 1": wip/PHASE5-NEXT-PLAN.md
     - The plan we execute on: wip/EXECUTION-PLAN.md
     - "Phase 5, step 1: the installation file and profile versions": wip/PHASE5-STEP1-DESIGN.md

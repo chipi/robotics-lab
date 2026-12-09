@@ -41,6 +41,9 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 - [The advisor's review of RFC-0038 revision 3, RFC-0040 and step 6b](ADVISOR-REVIEW-2026-12-08.md)
   (2026-12-08) — two blockers, seven majors, the operator's eight answers; applied in RFC-0038
   section 10.
+- [The advisor's review of PRD-007, RFC-0042 and RFC-0043](ADVISOR-REVIEW-2026-12-09-WORKSHOP.md)
+  (2026-12-09) — fifteen findings, all accepted by the operator; applied in the PRD, the two RFCs
+  and the sensor onboarding note.
 - [Phase 5: the plan after step 1](PHASE5-NEXT-PLAN.md) — the items, the wrap-up order, what
   each built.
 - [Known issues](KNOWN-ISSUES.md), [parked for the operator](PARKED-FOR-OPERATOR.md).
