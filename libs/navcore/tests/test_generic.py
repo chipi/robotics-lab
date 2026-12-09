@@ -1,5 +1,5 @@
 """The core's own navigator API for a robot with no package (RFC-0038 step 10; navcore/generic.py), on the NXT's and the EV3's profiles: what it
-reads from the profile and nothing else. Its hello (contract 1.11, no drops sensed), the profile it hands its goals (the file's checksum, the one a
+reads from the profile and nothing else. Its hello (contract 1.12, no drops sensed), the profile it hands its goals (the file's checksum, the one a
 runner's evaluator takes of the same file; read again at each use), the run its goals write (the robot is the profile's id, the signals are the
 navigator's four, the profile's joints and `move_limited_by`, the sensor's frames are range frames, the writer names this server), the odometry scale, and what it refuses
 (no profile; an impairment on a variant that is not the simulator's). The goal runs through it, on nxt-web and through Mission Control, are
@@ -25,8 +25,8 @@ for robot in ("nxt", "ev3"):
     file = ROBOTS[robot]
     srv = generic.NavServer(links, tmp / "data", tmp / "out", "apartment", "t", "sim", file)
     hello = srv.call("hello", {})
-    check(f"{robot}: hello is the core's server's, contract 1.11, and its robot's plugin set senses no drops",
-          hello["name"] == "navcore-nav-server" and hello["contract"] == "1.11" and hello["senses"] == {"drops": False} and hello["camera"] is False, hello)
+    check(f"{robot}: hello is the core's server's, contract 1.12, and its robot's plugin set senses no drops",
+          hello["name"] == "navcore-nav-server" and hello["contract"] == "1.12" and hello["senses"] == {"drops": False} and hello["camera"] is False, hello)
     p = srv.profile()
     check(f"{robot}: the profile it hands its goals has the checksum, version and source a runner's evaluator takes of the same file",
           p.meta["checksum"] == describe(file)["checksum"] and p.meta["source"] == "given" and p.get("id") == json.loads(file.read_text())["id"], p.meta)

@@ -144,6 +144,7 @@ class StubNav:
         self._ov = 0                         # the objects' version: a status carries them while the caller's objects_since is behind it, as the real server's does
         self.error_calls = 0
         self.lose_status = 0                 # the next this many goal.status calls get no answer
+        self.plan = None                     # the progress the next goal.status sends carries it as `plan` (contract 1.12)
         self.errors: dict = {}             # method -> the message of the JSON-RPC error it answers with
         self.result = None
         self.reason = None
@@ -217,7 +218,7 @@ class StubNav:
                         return
                     elif m == "goal.status":
                         objs = stub._objects if p.get("objects_since", -1) < stub._ov else None
-                        result = {"state": stub.state, "reason": stub.reason, "progress": {"elapsed_s": 1.0, "pose": {"x": 1, "y": 0, "yaw": 0}},
+                        result = {"state": stub.state, "reason": stub.reason, "progress": {"elapsed_s": 1.0, "pose": {"x": 1, "y": 0, "yaw": 0}, **({"plan": stub.plan} if stub.plan else {})},
                                   "result": stub.result, "broken": None, "run_key": stub.key,
                                   "decisions": stub.decisions[p.get("decisions_since", 0):], "decisions_n": len(stub.decisions),
                                   "anomalies": stub.anomalies[p.get("anomalies_since", 0):], "anomalies_n": len(stub.anomalies),
@@ -486,6 +487,9 @@ check("must fail: on the event stream, with the robot, the goal run and the Obse
       == [("duck-sim", run["id"], "joint_overload", f"http://127.0.0.1:8070/watch/{nav.key}#t=3.5"),
           ("duck-sim", run["id"], "robot_unhealthy", f"http://127.0.0.1:8070/watch/{nav.key}#t=5.0")], bus_an)
 check("progress comes from the server", wait_for(lambda: (run_of(run["id"])["progress"] or {}).get("elapsed_s") == 1.0))
+nav.plan = [[1.0, 0.0], [1.5, 0.2], [2.0, 0.5]]
+check("the plan a navigator reports in its progress (contract 1.12) reaches the run as it was sent",
+      wait_for(lambda: (run_of(run["id"])["progress"] or {}).get("plan") == [[1.0, 0.0], [1.5, 0.2], [2.0, 0.5]]), run_of(run["id"])["progress"])
 nav.state = "reached"
 end = wait_for(lambda: run_of(run["id"])["state"] == "reached" and run_of(run["id"]))
 check("a run the server ends reached is reached here, as expected", end and end["as_expected"] is True and end["run_key"] == nav.key, end)

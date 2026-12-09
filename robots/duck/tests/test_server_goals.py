@@ -65,13 +65,13 @@ def cancel_at(n, srv):
     return lambda nav, k: srv.call("goal.cancel", {"reason": "scripted"}) if k == n else None
 
 
-def goal(spec, pose=(1.0, 2.5, 0.0), known=None, walls=(), cancel=None, **kw):
+def goal(spec, pose=(1.0, 2.5, 0.0), known=None, walls=(), cancel=None, probe=None, **kw):
     RunLog.log = []
     srv = server.NavServer({"robot": Path("/nonexistent/gate.sock"), "depth": Path("/nonexistent/t.sock"), "map": Path("/nonexistent/m.sock")},
                            Path(tempfile.mkdtemp(prefix="srv-data-")), Path(tempfile.mkdtemp(prefix="srv-out-")), "apartment", "nav-test", "sim")
     srv._gate_holder = lambda: None
     clock, sim, nav = build(pose, known=known, walls=walls, clock_in=(HOME_E,), tweak=floor_of(known) if known else None,
-                            hook=cancel_at(cancel, srv) if cancel else None, **kw)
+                            hook=cancel_at(cancel, srv) if cancel else (lambda nav, k: probe.append(srv.call("goal.status", {}).get("progress", {})) if k % 20 == 5 else None) if probe is not None else None, **kw)
     sim.close = lambda: None
     nav.state = sim
     built = []
@@ -143,7 +143,7 @@ for with_camera in (False, True):
     sockets = {"robot": Path("/x/r"), "depth": Path("/x/d"), "map": Path("/x/m"), **({"camera": Path("/x/c")} if with_camera else {})}
     hello = server.NavServer(sockets, Path("/x/data"), Path("/x/out")).call("hello", {})
     check(f"hello: the duck's server's name and version, camera {with_camera}", hello["name"] == "duck-nav-server" and hello["version"] == "0.2.0"
-          and hello["camera"] is with_camera and hello["contract"] == "1.11" and hello["senses"] == {"drops": True}, hello)
+          and hello["camera"] is with_camera and hello["contract"] == "1.12" and hello["senses"] == {"drops": True}, hello)
 asked = []
 real_rpc = server.Rpc
 server.Rpc = lambda path, **k: types.SimpleNamespace(call=lambda m, p=None: (asked.append((m, p)), {"res_m": 0.05, "origin": [0.0, 0.0], "cells": ""})[1], close=lambda: None)
@@ -152,6 +152,21 @@ try:
 finally:
     server.Rpc = real_rpc
 check("`map` asks mapd for its grid at 0.05 m on a connection of its own", asked == [("map.grid", {"res_m": 0.05})], asked)
+seen = []
+goal({"kind": "point", "params": {"x": 3.0, "y": 2.5}, "goal_run": {"id": 13}}, probe=seen)
+plans = [p["plan"] for p in seen if "plan" in p]
+check("a running goal's progress carries the plan it follows, in the pose's frame, at most 200 points",
+      bool(plans) and all(1 < len(q) <= 200 and all(len(pt) == 2 for pt in q) for q in plans)
+      and all(p["pose"]["frame"] == "site" for p in seen if "plan" in p)
+      and abs(plans[0][-1][0] - 3.0) < 0.2 and abs(plans[0][-1][1] - 2.5) < 0.2, [seen[:2], len(seen)])
+check("a finished goal's progress carries no plan", "plan" not in got["point"]["status"]["progress"], got["point"]["status"]["progress"])
+long_nav = server.Navigator.__new__(server.Navigator)
+long_nav._following = ([(0.01 * i, 0.0, 0.0) for i in range(1000)], types.SimpleNamespace(target_index=100))
+thin = long_nav.plan_ahead()
+check("a long path is thinned to at most 200 points, from where the robot is, the goal kept",
+      len(thin) <= 200 and thin[0] == [1.0, 0.0] and thin[-1] == [9.99, 0.0], (len(thin), thin[:2], thin[-1]))
+long_nav._following = None
+check("no leg walking: no plan", long_nav.plan_ahead() is None)
 states = {n: g["status"].get("state") for n, g in got.items()}
 check("the goals end as they are meant to (the fixture pins the rest)",
       states["point"] == "reached" and states["go_to_area"] == "reached" and states["explore"] == "done" and states["point_refused"] == "refused"

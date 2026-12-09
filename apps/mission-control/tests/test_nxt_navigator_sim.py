@@ -171,7 +171,7 @@ def prove(engine: str) -> None:
                 time.sleep(0.3)
         check(f"{engine}: lab-nav-server is up for the NXT (the registration names its navigator: no 501, no exit), and its navigator's hello says contract 1.11, "
               f"the core's server, and a robot that senses no drops",
-              up and up["contract"] == "1.11" and up["name"] == "navcore-nav-server" and up["senses"] == {"drops": False}, (up, runner.poll(), (tmp / "runner.log").read_text()[-600:]))
+              up and up["contract"] == "1.12" and up["name"] == "navcore-nav-server" and up["senses"] == {"drops": False}, (up, runner.poll(), (tmp / "runner.log").read_text()[-600:]))
 
         mc = MissionControl([RobotConfig(json.loads((CONTROL / ROBOT_FILES[engine]).read_text()))])
         rt = next(iter(mc.robots.values()))

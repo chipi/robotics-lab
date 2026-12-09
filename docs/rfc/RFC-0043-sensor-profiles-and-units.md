@@ -197,7 +197,7 @@ adds the line).
 ### 3.6 Schemas and checks
 
 - `libs/runfile/src/runfile/schemas/sensor-1.json` and `units-1.json`, built from code and checked
-  by a test that the file is what the builder writes (as `navigator-api-1.11.json` is).
+  by a test that the file is what the builder writes (as `navigator-api-1.12.json` is).
 - Seam 16 gains a JSON Schema for the `sensors` block (the profile's other blocks stay on schema
   rules until RFC-0033's gap list reaches them).
 - A check, in CI, that every `sensor` a robot profile names has a page, every fact has a source,

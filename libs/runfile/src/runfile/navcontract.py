@@ -1,7 +1,7 @@
 """The navigator contract's names (libs/runner/CONTRACT.md): its version, its methods, a goal's states. The duck's payload and
 its navigator API answer by them; the runner and Mission Control check what a navigator answers against them."""
 
-CONTRACT = "1.11"    # 1.1 (2026-11-23): the navigator API's goal.status adds `anomalies` (phase 5 item 3 step 3);
+CONTRACT = "1.12"    # 1.1 (2026-11-23): the navigator API's goal.status adds `anomalies` (phase 5 item 3 step 3);
 #                      1.2 (2026-11-23): goal.start takes `not_enforced`, the guardrails its runner could not check;
 #                      1.3 (2026-11-23): the navigator API's calibration.* methods (phase 5 item 4a unit A3);
 #                      1.4 (2026-11-23): a not_enforced contact, fall or drop_clearance is checked by the navigator API's robot (B3)
@@ -12,6 +12,7 @@ CONTRACT = "1.11"    # 1.1 (2026-11-23): the navigator API's goal.status adds `a
 #                      1.9 (2026-12-02): a point goal takes `conditions.clearance_m`, its own lethal ring in place of the profile's
 #                      1.10 (2026-12-09): goal.start takes `map {path, sha256, source, anchor}`, a prior map to plan on (RFC-0040 S1)
 #                      1.11 (2026-12-09): hello adds `senses {drops}`, what the robot's plugin set senses; a map's `source` may be `scene` (RFC-0038 step 10)
+#                      1.12 (2026-12-09): the navigator API's goal.status `progress` may carry `plan`, the path the goal is following (site frame, at most 200 points)
 
 # A goal's states: `idle` before the first goal, `running`, then one end. Each end's meaning is in CONTRACT.md.
 ENDS = ("reached", "done", "refused", "not_found", "timeout", "stalled", "stopped_by_guardrail", "cancelled", "interrupted",

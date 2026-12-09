@@ -67,8 +67,10 @@ _OBJECT = _obj(["id", "kind", "x", "y", "n", "confirmed"], id=_STR, kind=_STR, x
                seed=_null(_STR), unique=_BOOL, parts=_list({"type": "array", "items": _NUM}))
 _BROKEN = _obj(["name", "detail"], name=_STR, detail=_STR)
 _PROGRESS = _note(_obj([], elapsed_s=_NUM, guardrails_ok=_list(_STR), guardrails_robot_side=_list(_enum(GUARDRAILS)),
-                       pose=_obj(["x", "y", "yaw", "frame"], x=_NUM, y=_NUM, yaw=_NUM, frame=_STR), distance_left_m=_NUM, legs=_INT),
-                  "The navigator's own account of the goal so far; the contract names `pose` and `guardrails_robot_side` only.")
+                       pose=_obj(["x", "y", "yaw", "frame"], x=_NUM, y=_NUM, yaw=_NUM, frame=_STR), distance_left_m=_NUM, legs=_INT,
+                       plan={**_list(_list(_NUM)), "maxItems": 200}),
+                  "The navigator's own account of the goal so far; the contract names `pose`, `guardrails_robot_side` and (1.12) `plan`: "
+                  "the path still ahead, [x, y] points in the pose's frame, at most 200.")
 _GRID = _note(_obj(["res_m", "origin", "width", "height", "cells"], res_m=_NUM, origin={"type": "array", "items": _NUM, "minItems": 2,
                                                                                          "maxItems": 2},
                    width=_INT, height=_INT, cells=_STR, units={"const": "site"}),

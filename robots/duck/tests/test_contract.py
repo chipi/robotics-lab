@@ -58,6 +58,7 @@ class FakeNav:
         self.profile = types.SimpleNamespace(meta={"checksum": "sha256:x", "version": 1, "source": "robot"},
                                              get=lambda path, default=None: {"robot_guards": {"fall_tilt_deg": 45.0, "fall_s": 0.3}}.get(path, default))
         self.records = []
+        self.plan_ahead = lambda: None
         self.range = types.SimpleNamespace(drops=DUCK_DROPS)       # what hello's `senses` reads (1.11): the duck's sensor reports drops
         self.state = types.SimpleNamespace(latest={"odom": {"position": [0.1, 0.2, 0.0], "yaw": 0.3}})    # what `state` answers while a goal runs
         self._sem_lock, self._map_raw = threading.Lock(), {}

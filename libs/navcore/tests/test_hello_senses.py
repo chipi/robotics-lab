@@ -15,7 +15,7 @@ from runfile.navcontract import CONTRACT
 
 from support import check, finish, profile
 
-check("the contract is 1.11", CONTRACT == "1.11", CONTRACT)
+check("the contract is 1.12", CONTRACT == "1.12", CONTRACT)
 
 # --- the range plugin owns it ------------------------------------------------------------------------------------------------
 for robot in ("nxt", "ev3"):
@@ -47,7 +47,7 @@ class Sees(NavServer):
 
 hb = Blind(links, Path("/x/data"), Path("/x/out")).call("hello", {})
 hs = Sees(links, Path("/x/data"), Path("/x/out")).call("hello", {})
-check("the server's hello carries senses beside the 1.10 fields", {"name", "version", "contract", "kinds", "camera", "senses"} <= set(hb) and hb["contract"] == "1.11", hb)
+check("the server's hello carries senses beside the 1.10 fields", {"name", "version", "contract", "kinds", "camera", "senses"} <= set(hb) and hb["contract"] == "1.12", hb)
 check("a server on the NXT's plugin set says drops false; one on a sensor with drop rules says true", hb["senses"] == {"drops": False} and hs["senses"] == {"drops": True}, (hb["senses"], hs["senses"]))
 try:
     NavServer(links, Path("/x/data"), Path("/x/out")).call("hello", {})
@@ -61,6 +61,6 @@ from navcore.payload import Payload  # noqa: E402
 
 fake = types.SimpleNamespace(name="p", version="0", kinds=("point",), camera=None, nav=types.SimpleNamespace(scale=1.0, range=types.SimpleNamespace(drops=SEES)))
 h = Payload._hello(fake, {})
-check("the payload's hello carries senses too, from its navigator's range plugin", h["senses"] == {"drops": True} and h["contract"] == "1.11" and h["scale"] == 1.0, h)
+check("the payload's hello carries senses too, from its navigator's range plugin", h["senses"] == {"drops": True} and h["contract"] == "1.12" and h["scale"] == 1.0, h)
 
 finish("HELLO SENSES")

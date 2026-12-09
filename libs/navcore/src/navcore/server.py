@@ -425,6 +425,9 @@ class GoalRun:
             p["pose"] = {"x": round(pose[0], 3), "y": round(pose[1], 3), "yaw": round(pose[2], 3), "frame": "site"}
             if self.target is not None:
                 p["distance_left_m"] = round(math.dist(pose[:2], self.target), 3)
+        plan = nav.plan_ahead()
+        if plan:
+            p["plan"] = plan
         if self.explorer is not None:
             p["legs"] = sum(1 for e in self.explorer.events if e.get("event") == "leg")
         return p

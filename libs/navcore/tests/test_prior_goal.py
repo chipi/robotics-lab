@@ -270,8 +270,8 @@ try:
     in_run = [p for _, kind, p in mcapio.read(scene_run.runlog.dir, keep_raw=True) if kind == "event" and p.get("kind") == "map"]
     check("... and the Observatory run's map event says scene too", len(in_run) == 1 and in_run[0]["raw"]["mode"] == "scene" and in_run[0]["raw"]["source"] == "scene", in_run)
     hello = srv.call("hello", {})
-    check("hello (contract 1.11) says what the NXT's plugin set senses: no drops (its ultrasonic reports none)",
-          hello["contract"] == "1.11" and hello["senses"] == {"drops": False}, hello)
+    check("hello (contract 1.12) says what the NXT's plugin set senses: no drops (its ultrasonic reports none)",
+          hello["contract"] == "1.12" and hello["senses"] == {"drops": False}, hello)
 
     # ---- a goal with no map is as before: the free box, straight ahead ---------------------------------------------------------------------
     answer, rows, first_move, seen, _ = run_goal(goal())

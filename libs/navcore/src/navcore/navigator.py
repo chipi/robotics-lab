@@ -57,6 +57,7 @@ STUCK_MAX_GAP_S = 0.5    # robotd's deadman wants a move inside 0.5 s: a longer 
 
 
 FOLLOW_SPACING_M = 0.10
+PLAN_REPORT_POINTS = 200    # the most points `plan_ahead` returns: a goal's progress is polled and stored, and stays small
 # The depth reflex: an obstacle return inside the corridor the duck sweeps (its 8.3 cm radius and 4 cm)
 # within REFLEX_AHEAD_M of the trunk stops it; so does any return at all within EMERGENCY_MM of the
 # sensor. It used to stop for the nearest return in the central columns within 250 mm, wherever it was:
@@ -172,6 +173,7 @@ class Navigator:
     recover_refusals = False  # a goal leg refused at its pose (no room to turn, start boxed in) recovers and tries again (go_to)
     map_source = None         # where the planner's grid comes from (navcore.interfaces.MapSource): the localisation's live map, else the free box (configure); a run may set another
     _map_told = False         # the run has been told the map source's `describe` (_go_to)
+    _following = None         # (path, follow state) of the leg being walked, for `plan_ahead`; None outside go_to
     mapd = None               # the map service's connection, when the localisation names one (__init__); none for a source that knows its pose and no map
 
     def __init__(self, sockets: dict, profile_source, log: Path | None = None, runlog: RunWriter | None = None, client: str | None = None,
@@ -1155,7 +1157,21 @@ class Navigator:
             return out
         finally:
             self.sense = {}
+            self._following = None
             self.goal_clearance_m = None
+
+    def plan_ahead(self, limit: int = PLAN_REPORT_POINTS) -> list | None:
+        """The part of the path being walked that is still ahead, in the belief's frame (the pose's), at most `limit` points, the last
+        one always kept; None when no leg is walking one."""
+        held = self._following
+        if held is None:
+            return None
+        path, st = held
+        ahead = list(path[st.target_index:])
+        if len(ahead) > limit:
+            step = -(-(len(ahead) - 1) // (limit - 1))
+            ahead = ahead[::step][:limit - 1] + [ahead[-1]]
+        return [[round(v, 3) for v in q[:2]] for q in ahead] if len(ahead) > 1 else None
 
     def _go_to(self, goal: tuple, timeout_s: float) -> dict:
         start = time.monotonic()
@@ -1321,6 +1337,7 @@ class Navigator:
             tw, done = step(path, pose, now, st, self.loco, self.locomotion, near=near, pivot_ok=pivot_ok,
                             close=room < self.loco.slow_clearance_m)
             self.sense = {"room_m": round(room, 3), "turning": int(st.turning)}
+            self._following = (path, st)
             if done:
                 self.move(Twist())
                 held = round(math.dist(held_at, goal), 3) if held_at else None

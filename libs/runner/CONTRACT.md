@@ -1,6 +1,6 @@
 # The navigator contract
 
-**Version 1.11.** What a navigator answers to its runner and to Mission Control: the duck's payload
+**Version 1.12.** What a navigator answers to its runner and to Mission Control: the duck's payload
 (`duck_lab.payload`, the courses' navigator) and its navigator API (`duck_lab.nav.server`, Mission
 Control's, behind `lab-nav-server`) both keep it, and another robot's navigator can. The names are in
 code once, in `runfile.navcontract`; the contract test (`robots/duck/tests/test_contract.py`) runs
@@ -47,7 +47,7 @@ A side that reads `hello` refuses a navigator whose `contract` has another major
 own, saying both (`runfile.navcontract.check_hello`); a minor version adds and never changes.
 
 **The schema.** The params and the result of every method, payload and navigator API, are JSON
-Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.11.json`: one document, a `$defs`
+Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.12.json`: one document, a `$defs`
 entry `<method>.params` and `<method>.result` for each. It is written by `runfile.navschema` from the
 names in `runfile.navcontract`; after a change to either, `make navigator-schema` rewrites it (a new
 contract version renames it). `make test-libs` fails while the file differs from what the module
@@ -108,6 +108,16 @@ A goal with a place ends when the robot has stopped, not when it is told to stop
 only then reports the end, so the runner's truth and verdict are of the robot at rest. The duck's
 `Navigator.come_to_rest`: still is under 2 mm and 1 degree over 0.2 s, the cap 2 s; its `rest`
 event has `held_s`, `still` and `odom_moved_m`. A robot with no odometry ends at once.
+
+## 1.12: `progress.plan` (acceptance D1)
+
+Additive: a navigator below 1.12 sends no `plan`, and a reader treats its absence as "not reported".
+`goal.status`'s `progress` may carry `plan`, `[[x, y], ...]`: the part of the path the goal is following
+that is still ahead of the robot, in the frame of `progress.pose` (the site's: the navigator owns the
+frames, 1.8), at most 200 points (thinned evenly, the last point kept), present only while a leg is
+walking a path and gone when the goal ends. The navigator that plans (`Navigator.plan_ahead` in
+`navcore.navigator`, the NXT's and the duck's alike) owns it; Mission Control passes it through
+and draws it on the home map.
 
 ## 1.11: `senses` and the `scene` map source (RFC-0038 step 10)
 
