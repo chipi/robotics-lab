@@ -274,7 +274,7 @@ with sync_playwright() as p:
                     "detector": "d", "summary": "for the test", "values": {"joint": names[4]}})
         wait("(n) => document.querySelector(`#rp-body-view .bl-dot[data-part=${n}]`)?.dataset.tone === 'bad'", arg=names[4])
         dotc = lambda n: page.evaluate("(n) => getComputedStyle(document.querySelector(`#rp-body-view .bl-dot[data-part=${n}] i`)).backgroundColor", n)
-        check("a minor alarm turns its dot yellow (warn token), a major one red (error token), the rest stay green", dotc(names[2]) == rgb("status-warn") and dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok"),
+        check("a minor alarm turns its dot yellow (unsure token), a major one red (error token), the rest stay green", dotc(names[2]) == rgb("status-unsure") and dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok"),
               (dotc(names[2]), dotc(names[4])))
         page.locator(f"#rp-strip .tile[data-part={names[4]}]").click()
         check("the sheet of the failing joint says FAULT and lists the alarm", "FAULT" in sheet() and "joint_overload (major" in sheet(), sheet()[:200])

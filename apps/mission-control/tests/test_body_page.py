@@ -367,7 +367,7 @@ with sync_playwright() as p:
         check("must fail: a joint's dot is a traffic light from the token colours: green with data and no alarm", tone_("left_hip_pitch") == "ok" and dot_("left_hip_pitch") == rgb("status-ok"), (tone_("left_hip_pitch"), dot_("left_hip_pitch")))
         anomaly("duck-1", "minor", "joint_tracking", "left_knee", 8)
         wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'unsure'")
-        check("must fail: a minor alarm on it turns its dot yellow (the warn token) and the sheet lists the alarm", dot_("left_knee") == rgb("status-warn") and "joint_tracking (minor" in sheet_(), (dot_("left_knee"), sheet_()[-300:]))
+        check("must fail: a minor alarm on it turns its dot yellow (the unsure token) and the sheet lists the alarm", dot_("left_knee") == rgb("status-unsure") and "joint_tracking (minor" in sheet_(), (dot_("left_knee"), sheet_()[-300:]))
         anomaly("duck-1", "major", "joint_overload", "left_knee", 9)
         wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'bad'")
         check("must fail: a major one turns it red (the error token), and the sheet's state says FAULT", dot_("left_knee") == rgb("status-error") and "FAULT" in sheet_(), (dot_("left_knee"), sheet_()[:200]))

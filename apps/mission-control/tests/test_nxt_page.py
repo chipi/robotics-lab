@@ -242,7 +242,7 @@ with sync_playwright() as p:
                 page.mouse.move(5, 5)
                 for pid in ("left", "right", "shooter"):
                     check(f"[{variant}] {pid}: a measured angle and no data for the rest: its dot is green", dotc(pid) == rgb("status-ok"), (pid, dotc(pid)))
-                check(f"[{variant}] the idlers have no encoder: their dots are yellow (no data), not green", dotc("left_idler") == rgb("status-warn") and dotc("right_idler") == rgb("status-warn"), dotc("left_idler"))
+                check(f"[{variant}] the idlers have no encoder: their dots are yellow (no data), not green", dotc("left_idler") == rgb("status-unsure") and dotc("right_idler") == rgb("status-unsure"), dotc("left_idler"))
                 check(f"[{variant}] the ultrasonic reads and the chassis reports: green", dotc("sensor:ultrasonic") == rgb("status-ok") and dotc("root:chassis") == rgb("status-ok"), dotc("sensor:ultrasonic"))
                 page.locator("#rp-body-view .bl-dot[data-part=left_idler]").click()
                 check(f"[{variant}] clicking a dot on the model pins the idler: the sheet names it and its not-sent angle", nb()["selected"] == "left_idler" and "Left idler" in sheet(), sheet()[:200])

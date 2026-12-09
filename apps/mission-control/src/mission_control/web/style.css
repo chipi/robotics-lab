@@ -357,7 +357,7 @@ li[data-status="error"] .val { color: var(--status-error-on); }
 
 /* The Body tab's inspector (D7). A part's dot is a traffic light: green ok, yellow no data or not sure, red not working. Orange (--sel) marks only the
    selected part, its leader line and its highlights; everything else is the shared tokens. */
-#rp-body { --tl-ok: var(--status-ok); --tl-unsure: var(--status-warn); --tl-bad: var(--status-error); --sel: var(--status-alert); --sel-soft: var(--status-alert-soft); --sel-on: var(--status-alert-on); --tgt: var(--status-info-on); }
+#rp-body { --tl-ok: var(--status-ok); --tl-unsure: var(--status-unsure); --tl-bad: var(--status-error); --sel: var(--status-alert); --sel-soft: var(--status-alert-soft); --sel-on: var(--status-alert-on); --tgt: var(--status-info-on); }
 [data-tone="ok"] { --tone: var(--tl-ok); } [data-tone="unsure"] { --tone: var(--tl-unsure); } [data-tone="bad"] { --tone: var(--tl-bad); }
 .kicker { font: 600 var(--fs-1) / 1 var(--font-mono); letter-spacing: .14em; color: var(--sel-on); }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--status-unknown)); }
@@ -422,7 +422,7 @@ li[data-status="error"] .val { color: var(--status-error-on); }
 .ps-legend { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* labels, dots and leader lines over the 3D view (bodylabels.js) */
-[data-tone="ok"] { --tone-on: var(--status-ok-on); } [data-tone="unsure"] { --tone-on: var(--status-warn-on); } [data-tone="bad"] { --tone-on: var(--status-error-on); }
+[data-tone="ok"] { --tone-on: var(--status-ok-on); } [data-tone="unsure"] { --tone-on: var(--status-unsure-on); } [data-tone="bad"] { --tone-on: var(--status-error-on); }
 .bodytools { z-index: 2; }
 .bl { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .bl-lines, .bl-dots, .bl-cards { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

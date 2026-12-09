@@ -62,8 +62,8 @@ DENSITY = {"--ctl-h", "--fs-base", "--pad"}
 MOTION = {"--dur-fast", "--dur-base", "--dur-slow", "--ease"}
 invariants = {k for k in first if INVARIANT.fullmatch(k)}
 
-# the frozen contract (docs/wip/LOOK-AND-FEEL-PLAN.md, "Frozen contracts > Tokens"); neutral is the ninth status of status.js, offline the tenth (review round 1)
-STATUSES = ["ok", "info", "warn", "alert", "error", "unknown", "stale", "neutral", "live", "offline"]
+# the frozen contract (docs/wip/LOOK-AND-FEEL-PLAN.md, "Frozen contracts > Tokens"); neutral is the ninth status of status.js, offline the tenth (review round 1); unsure is the Body inspector's "check, no data" yellow (acceptance gap D7), added 2026-12-09
+STATUSES = ["ok", "info", "warn", "alert", "error", "unknown", "stale", "neutral", "live", "offline", "unsure"]
 THEMED = (
     ["surface-" + n for n in ("0", "1", "2", "3", "field", "hover", "press", "selected", "section", "section-hover", "tip")]
     + ["line-" + n for n in ("subtle", "strong", "hover", "focus")] + ["line"]
@@ -166,6 +166,15 @@ for th in ("dark", "light"):
     d = {"normal": delta_e(live, warn), "deutan": delta_e(simulate(live, DEUTAN), simulate(warn, DEUTAN)), "protan": delta_e(simulate(live, PROTAN), simulate(warn, PROTAN))}
     check(f"{th}: live is yellow and warn is amber (hue in OKLCH 90..110 and 55..85 degrees)", 90 <= hue(live) <= 110 and 55 <= hue(warn) <= 85, f"live {hue(live):.0f}, warn {hue(warn):.0f}")
     check(f"{th}: live and warn are at least {LIVE_WARN_MIN} apart in OKLab, normal and under both simulations", min(d.values()) >= LIVE_WARN_MIN, {k: round(v, 3) for k, v in d.items()})
+
+# ---- unsure (the Body inspector's yellow: check, or no data) against alert (the pinned part's orange) and live (the header's pill) ----
+UNSURE_ALERT_MIN = 0.12   # OKLab units: the pinned part's ring must not read as a yellow dot
+for th in ("dark", "light"):
+    unsure, alert, surf = rgb_of(th, "--status-unsure")[0], rgb_of(th, "--status-alert")[0], rgb_of(th, "--surface-1")[0]
+    check(f"{th}: unsure is yellow (hue in OKLCH 90..110 degrees)", 90 <= hue(unsure) <= 110, f"{hue(unsure):.0f}")
+    check(f"{th}: unsure is at least {UNSURE_ALERT_MIN} from alert in OKLab", delta_e(unsure, alert) >= UNSURE_ALERT_MIN, f"{delta_e(unsure, alert):.3f}")
+    check(f"{th}: unsure, a dot and a line on the card, reaches 4.5:1 on surface-1", contrast(unsure, surf) >= 4.5, f"{contrast(unsure, surf):.2f}")
+    check(f"{th}: unsure is not live's value (the header's pill is a different thing)", rgb_of(th, "--status-unsure")[0] != rgb_of(th, "--status-live")[0])
 
 # ---- the ramps ----
 SEQ_CVD_MIN = 0.04     # adjacent steps under deuteranopia or protanopia (about 2 just-noticeable differences)
