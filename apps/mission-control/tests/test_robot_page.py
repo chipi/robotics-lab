@@ -389,6 +389,38 @@ with sync_playwright() as p:
         check("the card has a Refresh button of the page's kind, in the card's head", page.locator("#rp-robotfacts-refresh").inner_text() == "Refresh"
               and page.evaluate("document.getElementById('rp-robotfacts-refresh').closest('.shead') !== null"))
 
+        # D3: a robot with fifteen policy files shows the Behaviours row compactly (the count and the slot names); every path stays one click away
+        fake_adapter = mc.robots["duck-1"].adapter
+        slots = [{"slot": f"slot_{i:02d}", "artefact": {"kind": "onnx", "origin": "local", "path": f"/home/x/.cache/duck-sim/policies/current/policy_{i:02d}.onnx"}} for i in range(14)]
+        slots.append({"slot": "stand", "artefact": None})
+        stock_facts = fake_adapter.facts
+        fake_adapter.facts = lambda: {**stock_facts(), "behaviours": slots}
+        try:
+            page.locator("#rp-robotfacts-refresh").click()
+            wait(page, "document.querySelector('#rp-robotfacts [data-fact=behaviours]')?.textContent.includes('slot_00')")
+            row = page.locator("#rp-robotfacts [data-fact=behaviours]")
+            height = row.evaluate("(el) => el.getBoundingClientRect().height")
+            line = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#rp-robotfacts [data-fact=behaviours] td.v')).lineHeight)")
+            check("must fail: fifteen behaviours read as a count and the slot names, not fifteen file paths: the row is a few lines tall and shows no path until asked",
+                  "15" in row.inner_text() and "slot_07" in row.inner_text() and "policy_07.onnx" not in row.locator("td.v").inner_text()
+                  and height < line * 8, (height, line, row.inner_text()))
+            details = row.locator("details")
+            check("must fail: and the full list is on demand: a details element whose list names every slot with its artefact (an empty slot says empty)",
+                  details.count() == 1 and not details.evaluate("(el) => el.open")
+                  and details.locator("li").count() == 15 and "policy_07.onnx" in details.text_content() and "stand: empty" in details.text_content(), details.text_content())
+            details.locator("summary").click()
+            check("opening it shows the paths", details.evaluate("(el) => el.open") and details.locator("li").nth(7).is_visible())
+            page.evaluate("window.__mc.renderRobotPage()")
+            check("and a repaint of the page leaves it open", row.locator("details").evaluate("(el) => el.open"))
+            # the browser fires `toggle` a task after `open` changes: a repaint in that gap (a poll landing as the person clicks) must not close it
+            row.locator("summary").click()
+            check("closed again by the person", not row.locator("details").evaluate("(el) => el.open"))
+            check("must fail: opened and repainted in the same task (before any toggle event), it stays open",
+                  page.evaluate("() => { document.querySelector('#rp-robotfacts [data-fact-detail=behaviours]').open = true; window.__mc.renderRobotPage(); "
+                                "return document.querySelector('#rp-robotfacts [data-fact-detail=behaviours]').open; }"))
+        finally:
+            fake_adapter.facts = stock_facts
+
         page.click("#tab-actions")
         wait(page, "!document.getElementById('rp-actions').hidden")
         row = page.locator("#rp-actions [data-action=wave]")

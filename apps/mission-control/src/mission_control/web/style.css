@@ -197,6 +197,9 @@ table.t { width: 100%; border-collapse: collapse; }
 .t td.k { font-family: var(--font-mono); font-size: var(--fs-2); overflow-wrap: normal; white-space: nowrap; }   /* a name is never broken mid-word; the wrap scrolls */
 .t td.v { font-family: var(--font-mono); font-size: var(--fs-2); white-space: nowrap; }
 .t.wrapv td.v { white-space: normal; }
+.t td.v details { margin-top: 4px; }
+.t td.v summary { cursor: pointer; color: var(--text-2); }
+.t td.v ul.slots { margin: 4px 0 0; padding-left: 18px; }
 .t td.run { background: var(--accent-soft); }
 .t th.run { color: var(--accent-text); background: var(--accent-soft); }
 .t td.says { color: var(--text-2); font-size: var(--fs-2); min-width: 220px; }

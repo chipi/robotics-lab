@@ -633,7 +633,8 @@ major or critical alarm in the last minute, guardrails (ok when the robot's file
 limits, or when it sets none but declares the guardrails it can enforce, `capabilities.guardrails`;
 a warning only for a robot with neither), settings; an absent field is unknown, never
 ok; from `GET /robots/{id}` and the alarm feed) and Parts (the profile's subsystems, and who holds
-the robot)
+the robot) and Facts (what `GET .../facts` read; its Behaviours row is the number of slots and their
+names, each slot's artefact and path in a list that is closed until asked)
 work, Modules lists the profile's four plugins (`plugins`, each with the block it answers for and
 that
 block's numbers as the running variant has them; no source reports a plugin's own state to Mission

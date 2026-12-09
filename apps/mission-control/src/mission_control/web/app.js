@@ -569,16 +569,27 @@ async function loadAbilities(id, refresh) {
   renderRobotPage();
 }
 
-const factRows = (f) => {
+// Each row is [key, label, text, detail?]: the detail is a node shown under the text (the Behaviours' artefacts, on demand).
+const factRows = (f, id) => {
   const kv = (o) => Object.entries(o || {}).filter(([, v]) => v != null && typeof v !== "object").map(([k, v]) => `${k} ${v}`).join(" · ");
   const art = (a) => (a ? [a.origin, a.kind, a.path || a.name].filter(Boolean).join(" ") : "empty");
+  // the paths of a robot's policy files are long and many: the row says how many slots and their names, and the artefacts are one click away. A repaint that finds
+  // the element changed replaces it, so the new one takes `open` from the one on the page (this robot's): read from the element itself, not from a toggle event, which
+  // the browser fires a task after the click.
+  const bs = f.behaviours || [];
+  const slotName = (b) => `${b.slot}${b.artefact ? "" : " (empty)"}${b.error ? " (error)" : ""}`;
+  const live = document.querySelector(`#rp-robotfacts-body details[data-fact-detail=behaviours][data-robot="${id}"]`);
+  const behaviours = bs.length ? [`${bs.length} slot${bs.length === 1 ? "" : "s"}: ${bs.map(slotName).join(", ")}`,
+    h("details", { "data-fact-detail": "behaviours", "data-robot": id, open: live && live.open ? true : null },
+      h("summary", {}, "Each slot's artefact"),
+      h("ul", { class: "slots" }, bs.map((b) => h("li", {}, `${b.slot}: ${art(b.artefact)}${b.error ? " (" + b.error + ")" : ""}`))))] : "";
   return [
     ["identity", "Identity", kv(f.identity)],
     ["software", "Software", (f.software || []).map((s) => `${s.name} ${s.running ?? "?"}${s.installed && s.installed !== s.running ? " (installed " + s.installed + ")" : ""}`).join(" · ")],
     ["interface", "Interface", kv(f.interface)],
     ["battery", "Battery", kv(f.battery)],
     ["update", "Update", kv(f.update)],
-    ["behaviours", "Behaviours", (f.behaviours || []).map((b) => `${b.slot}: ${art(b.artefact)}${b.error ? " (" + b.error + ")" : ""}`).join(" · ")],
+    ["behaviours", "Behaviours", behaviours[0], behaviours[1]],
   ].filter((r) => r[2]);
 };
 
@@ -590,8 +601,8 @@ function paintAbilities(r) {
   syncKids($("rp-robotfacts-sum"), f ? "read " + ago(f.read_at) : "");
   syncKids($("rp-robotfacts-body"),
     ab.factsError ? h("div", { class: "bad", "data-facts-error": "" }, "The facts could not be read: " + ab.factsError) : null,
-    f ? h("div", { class: "twrap" }, h("table", { class: "t wrapv" }, h("tbody", {}, factRows(f).map(([key, label, text]) =>
-      h("tr", { "data-fact": key }, h("td", { class: "k" }, label), h("td", { class: "v" }, text)))))) : null,
+    f ? h("div", { class: "twrap" }, h("table", { class: "t wrapv" }, h("tbody", {}, factRows(f, r.id).map(([key, label, text, detail]) =>
+      h("tr", { "data-fact": key }, h("td", { class: "k" }, label), h("td", { class: "v" }, text, detail)))))) : null,
     f && (f.absent || []).length ? h("div", { class: "hint", "data-fact-absent": "" }, "Not given: " + f.absent.map((x) => `${x.method || x.part} (${x.reason})`).join("; ")) : null);
   syncKids($("rp-actions-body"), actionsCard(ab));
   if (layoutMod) layoutMod.emptyNote();
