@@ -21,6 +21,7 @@ from pathlib import Path
 from navcore import plugins, runlog
 from navcore.interfaces import RobotKit
 from navcore.navigator import Navigator
+from navcore import server as navserver
 from navcore.server import GoalRun, NavServer
 from runfile import gridfile, jsonrpc, mcapio, validate
 
@@ -40,6 +41,7 @@ class Stub:
         self.calls, self.moves, self.lock, self.stop = [], [], threading.Lock(), threading.Event()
         self.x = self.y = self.yaw = 0.0
         self.cmd, self.cmd_at, self.last, self.seq = (0.0, 0.0), 0.0, time.monotonic(), 0
+        self.state_delay_s = 0.0          # how long a new state subscription waits before its first state: a connector that is slow to see the robot
         stub = self
 
         class Robot(socketserver.StreamRequestHandler):
@@ -51,6 +53,10 @@ class Stub:
                     stub.calls.append(method)
                     if method == "robot.subscribe":
                         self.wfile.write((json.dumps(jsonrpc.result(rid, {})) + "\n").encode())
+                        self.wfile.flush()
+                        end = time.monotonic() + stub.state_delay_s
+                        while time.monotonic() < end and not stub.stop.is_set():
+                            time.sleep(0.02)
                         while not stub.stop.is_set():
                             try:
                                 self.wfile.write((json.dumps({"jsonrpc": "2.0", "method": "robot.state", "params": stub.state()}) + "\n").encode())
@@ -250,6 +256,22 @@ try:
     maps = [r for r in rows if r.get("event") == "map"]
     check("a goal with no map plans on the free box, as before: recorded as free_box, the path straight (no detour north)",
           seen and len(maps) == 1 and maps[0]["mode"] == "free_box" and plans and max(abs(p[1]) for p in plans[0]["path"]) < 0.3, maps)
+
+    # ---- a connector that is slow to give its first state (seen on MuJoCo, 3 runs in 9): the placement is the word about where the robot is
+    # now, which wants its odometry now, so a goal with a map waits for the first state before it places and plans ----------------------------
+    stub.state_delay_s = 1.0
+    answer, rows, first_move, seen, _ = run_goal(goal(map=MAP))
+    plans = [r for r in rows if r.get("event") == "plan"]
+    check("a robot whose first state comes a second after the goal starts is still placed and planned for on the map: the plan round the wall, not a refusal",
+          seen and plans and max(p[1] for p in plans[0]["path"]) > 1.0 and math.dist(plans[0]["pose"][:2], (0.0, 0.0)) < 0.03,
+          (seen, plans and max(p[1] for p in plans[0]["path"]), [r for r in rows if r.get("status") == "refused"][:1]))
+    stub.state_delay_s = 30.0
+    navserver.STATE_WAIT_S = 0.5
+    stub.calls.clear()
+    err = srv.call("goal.start", goal(map=MAP)).get("error", {})
+    check("a robot that gives no state at all: the goal does not start, saying so, and the lease is given back",
+          err.get("code") == "start_failed" and "state" in err.get("message", "") and "gate.release" in stub.calls, (err, stub.calls))
+    stub.state_delay_s = 0.0
 
     # ---- refused before the robot is leased, with a reason --------------------------------------------------------------------------------
     last = srv.run

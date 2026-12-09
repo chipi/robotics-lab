@@ -104,6 +104,13 @@ try:
 except GridFileError as exc:
     said = str(exc)
 check("a sha256 that is not the pair's is refused naming both", said is not None and pair in said and "f" * 64 in said, said)
+try:
+    PriorMap(gridfile.read(a_yaml), IDENT, 0.05, sha256="e" * 64)
+    said = None
+except GridFileError as exc:
+    said = str(exc)
+check("a file already read is held to the sha256 too: a GridFile whose pair is not the one named is refused, naming both",
+      said is not None and pair in said and "e" * 64 in said, said)
 bad = write_map(tmp / "bad", A, 0.05, (0.0, 0.0), yaml_extra="colour: red\n")
 try:
     PriorMap(bad, IDENT, 0.05)

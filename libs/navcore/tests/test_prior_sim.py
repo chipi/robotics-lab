@@ -63,8 +63,10 @@ def wait_for(cond, seconds=20.0, every=0.05):
 
 
 def wall_map(folder: Path) -> Path:
-    """4 m x 4 m at 0.05, origin (-2, 0): a wall across x 0.45 to 0.60 from y 1.5 up to 3.0 and nothing else; below y 1.5 it is open."""
-    rows = ["." * 49 + "###" + "." * 28 if 20 <= r < 50 else "." * 80 for r in range(80)]
+    """4 m x 4 m at 0.05, origin (-2, 0): a wall across x 0.45 to 0.60 from y 1.5 up to the map's north edge (4.0, beyond which is no ground to
+    plan on) and nothing else: the only way round is its south end, below y 1.5. (A wall that stopped short of the edge left a north way round
+    that costs about as much, and the first plan took either: 2 runs of 5.)"""
+    rows = ["." * 49 + "###" + "." * 28 if r < 50 else "." * 80 for r in range(80)]
     return write_map(folder, rows, 0.05, (-2.0, 0.0))
 
 
@@ -147,7 +149,8 @@ def prove(engine: str) -> None:
         plan = wait_for(lambda: next((r for r in map(json.loads, (run.out / "ticks.jsonl").read_text().splitlines()) if r.get("event") == "plan"), None), 30)
         check(f"{engine}: the first plan is made, from the placed pose (0, 2.3), and it goes round the wall's south end: its lowest y is under 1.5 (a free grid is straight, y 2.3)",
               plan and math.dist(plan["pose"][:2], START[:2]) < 0.05 and min(p[1] for p in plan["path"]) < 1.5 and plan["path"][-1][0] > 0.9,
-              plan and (plan["pose"], min(p[1] for p in plan["path"])))
+              plan and (plan["pose"], min(p[1] for p in plan["path"])) or (srv.call("goal.status", {})["state"], srv.call("goal.status", {})["reason"],
+                                                                           [d["text"] for d in srv.call("goal.status", {})["decisions"]][-3:]))
         moved_at = next((t for t, x, y, yaw in samples if math.dist((x, y), t0[:2]) > 0.005 or abs(yaw - t0[2]) > 0.02), None)
         n_before = sum(1 for s in samples if plan and s[0] < plan["wall_ns"])
         check(f"{engine}: the robot had not moved when that plan was written: the simulator's truth, sampled {n_before} times before it, is at its start to 5 mm and 0.02 rad",

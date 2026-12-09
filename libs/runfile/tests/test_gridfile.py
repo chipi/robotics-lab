@@ -117,7 +117,7 @@ ok, said = refused("m.yaml:1", lambda: gridfile.read(write(yaml="  image: m.pgm\
 check("a refusal names the file and the line", ok, said)
 
 # the PGM
-for label, body, why in (("a P2 file", b"P2\n2 1\n255\n0 255\n", "P2"),
+for label, body, why in (("a P2 file", b"P2\n2 1\n255\n0 255\n", "P2 (ASCII)"),
                          ("not a PGM", b"\x89PNG\r\n", "not a PGM"),
                          ("a body that is short", b"P5\n2 2\n255\n\x00\x00\x00", "needs 4 pixel bytes"),
                          ("a body that is long", b"P5\n2 1\n255\n\x00\x00\x00", "needs 2 pixel bytes"),
