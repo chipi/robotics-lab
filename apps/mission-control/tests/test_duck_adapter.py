@@ -739,6 +739,15 @@ try:
 except ContractError:
     outside = True
 check("a calibration state outside the contract is refused, as a goal's is", outside)
+# why none: said from what the navigator's hello reports, not from a version guessed (the NXT's core speaks 1.11 and lists none)
+cnav.contract, cnav.cal_answer = "1.11", {"calibration.list": {"procedures": []}}
+check("a navigator that speaks 1.11 and lists no procedure drives none, and the reason says it lists none, not that its contract is too old",
+      cal.calibration_list() == [] and "1.11" in cal.calibration_why_none() and "lists no calibration procedure" in cal.calibration_why_none()
+      and "or later" not in cal.calibration_why_none(), cal.calibration_why_none())
+cnav.contract = "1.2"
+cal.calibration_list()
+check("one that speaks 1.2 is named as too old for calibration, with the contract it speaks",
+      "1.2" in cal.calibration_why_none() and "1.3" in cal.calibration_why_none(), cal.calibration_why_none())
 cnav.stop()
 
 # objects: the version the client has seen moves only when they were applied, so a failure applying them is redelivered by the server

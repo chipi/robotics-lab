@@ -222,6 +222,15 @@ release.set()
 blocked.join(5.0)
 del slow_rt.navigator.calibration_list
 
+# --- a navigator that lists no procedure says why from its own report (N4: the NXT's core speaks 1.11 and drives none) -----------------
+none_nav = mc.robot("duck-zero").navigator
+none_nav.calibration_list = lambda: []
+none_nav.calibration_why_none = lambda: "this navigator (contract 1.11) lists no calibration procedure for this robot"
+p0 = call("GET", "/robots/duck-zero/calibration")["calibration"]["procedures"][0]
+check("a navigator that lists none: not available, and why_not is the navigator's own reason, not a guessed contract version",
+      p0["available"] is False and p0["why_not"] == none_nav.calibration_why_none() and "or later" not in p0["why_not"], p0)
+del none_nav.calibration_list, none_nav.calibration_why_none
+
 # --- the real variant: `{}` in the profile, no table ----------------------------------------------------------------------------
 STATE2 = tmp / "inst-state-real"
 Store(STATE2 / "profiles").seed("duck", REPO_FILE)       # a store the installation names is made before anything reads it

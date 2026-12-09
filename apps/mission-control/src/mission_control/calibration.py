@@ -163,13 +163,16 @@ def view(rt) -> dict:
             driven = {p["id"]: p for p in nav.calibration_list()}
         except (OSError, RuntimeError, ContractError) as exc:
             driven, why = {}, f"the navigator did not answer: {exc}"
+        if why is None and not driven:
+            none = getattr(nav, "calibration_why_none", None)
+            why = none() if none else "the navigator lists no calibration procedure for this robot"
         get = _path(rt)
         procs = []
         for p in PROCEDURES.values():
             d = driven.get(p.id)
             procs.append({"id": p.id, "title": p.title, "what": p.what, "sets": p.sets, "current": get(p.sets), "bounds": list(p.bounds),
                           "steps": [{"id": s.id, "who": s.who, "text": s.text} for s in p.steps], "available": d is not None,
-                          "why_not": None if d is not None else why or "this robot's navigator does not drive it (contract 1.3 or later does)",
+                          "why_not": None if d is not None else why or f"this navigator lists no {p.id} procedure",
                           "params": d["params"] if d else None})
         _, store_why = profiles._store(rt.cfg.robot) if rt.cfg.robot else (None, "this robot's file holds the robot itself: it has no profile")
         return {"robot": rt.cfg.id, "variant": rt.cfg.variant, "procedures": procs, "run": _run_view(rt, rt.calibration),

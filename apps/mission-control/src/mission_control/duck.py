@@ -251,6 +251,7 @@ class DuckNavigatorClient:
         self._on_objects = lambda objs: None
         self._active = False
         self._senses: bool | None = None
+        self._hello_contract: str | None = None      # what the last calibration_list's hello named
         self._status: dict = {"state": "idle"}
         self._dn, self._ov, self._fails, self._last = 0, -1, 0, -1e9
         self.on_start = None        # called with goal.start's answer when a goal has started (the adapter reads its profile then)
@@ -353,9 +354,19 @@ class DuckNavigatorClient:
 
     def calibration_list(self) -> list:
         """The procedures the navigator drives: none from one that speaks less than 1.3, which has no such methods."""
-        if not speaks(check_hello(self._rpc("hello")), "1.3"):
+        hello = check_hello(self._rpc("hello"))
+        self._hello_contract = hello.get("contract")
+        if not speaks(hello, "1.3"):
             return []
         return self._rpc("calibration.list")["procedures"]
+
+    def calibration_why_none(self) -> str:
+        """Why the last `calibration_list` was empty, from the contract the navigator's hello named then: below 1.3 it has no such methods;
+        from 1.3 it answers, and an empty list is its robot's (the NXT's core has no procedure to drive)."""
+        c = self._hello_contract
+        if c is not None and not speaks({"contract": c}, "1.3"):
+            return f"this navigator speaks contract {c}, and calibration came with 1.3"
+        return f"this navigator (contract {c}) lists no calibration procedure for this robot"
 
     def calibration_start(self, procedure: str, params: dict) -> dict:
         return self._rpc("calibration.start", {"procedure": procedure, "params": params})
