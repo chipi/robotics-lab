@@ -40,12 +40,16 @@ def _store(robot: str):
     inst = _where()
     if inst is None or inst.state is None:
         where = inst.source if inst is not None else installation.where()
-        return None, f"no state folder: name `state` in {where} (the version store is its profiles/ folder)"
+        return None, (f'no state folder: add "state" to {where}, for example "state": "~/.local/state/robotics-lab" '
+                      f"(the versions are kept in its profiles/ folder)")
     store = Store(inst.state / "profiles")
     folder = store.folder(robot)
     named = inst.robot(robot).profile if inst.robot(robot) is not None else None
-    if named is None or named.resolve() != folder.resolve():
-        return store, (f"robots.{robot}.profile in {inst.source} is {named or 'not set'}, not the store's folder {folder}: a saved "
+    if named is None:
+        return store, (f'robots.{robot}.profile is not set in {inst.source}: add it, for example '
+                       f'"robots": {{"{robot}": {{"profile": "{folder}"}}}}')
+    if named.resolve() != folder.resolve():
+        return store, (f"robots.{robot}.profile in {inst.source} is {named}, not the store's folder {folder}: a saved "
                        f"version would not run; set it to {folder}")
     return store, None
 

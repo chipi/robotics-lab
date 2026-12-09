@@ -64,6 +64,13 @@ check("must fail: a robot file that holds the robot itself has no profile in its
 check("the view: the robot's own file runs (no profile named), no versions yet, and why it cannot be written",
       v["running"]["path"] == str(REPO_PROFILE) and v["versions"] == [] and v["writable"] is False
       and "robots.duck.profile" in v["why_not"] and v["profile"] == REPO, {k: v[k] for k in ("running", "writable", "why_not")})
+check("N13: the profile key unset says what to add to the installation file: the key and an example, nothing more",
+      v["why_not"] == f'robots.duck.profile is not set in {inst}: add it, for example "robots": {{"duck": {{"profile": "{FOLDER}"}}}}', v["why_not"])
+installation_file(inst, {"duck": {"variant": "sim"}})
+v0 = call("GET", "/robots/duck-1/profile")["profile"]
+check("N13: no state folder says what to add: the key and an example, nothing more",
+      v0["writable"] is False and v0["why_not"] == f'no state folder: add "state" to {inst}, for example "state": "~/.local/state/robotics-lab" (the versions are kept in its profiles/ folder)', v0["why_not"])
+write_installation(None)
 v2 = copy.deepcopy(REPO)
 v2["locomotion"]["cruise_mps"] = 0.25
 r = call("POST", "/robots/duck-1/profile", {"profile": v2})
