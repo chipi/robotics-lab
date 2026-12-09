@@ -690,7 +690,9 @@ between Mission Control and the simulator, both the runner's (`libs/runner`, RFC
   is a client of it as `mission-control`; the lock, STOP and takeover of the API are the gate's own
   (the robot file's `lease_s` and `takeover` do not apply: they are the gate's flags). A robot's
   `lock` is the gate's `who`; `unreachable` appears in it when the gate does not answer, and the
-  robot is then offline.
+  robot is then offline. A gate socket that is missing at start does not stop Mission Control: the
+  robot is offline with the reason (`the gate does not answer at <path>: ...`), Mission Control's
+  own connection is made again every 2 s, and the robot comes online when the gate is there.
 - **`lab-nav-server`** (O22; RFC-0021 step 6, RFC-0022: `labrunner.navapi`; `duck-nav-server` for
   one release): the runner in front of the navigator, JSON-RPC over TCP on loopback (newline
   framed, RFC-0003's shape). It reads the host file and the simulator's truth, serves the simulated

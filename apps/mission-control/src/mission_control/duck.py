@@ -38,7 +38,8 @@ SITE_POSE_TIMEOUT_S = 1.0     # the state poll asks the navigator for the pose e
 POLL_EVERY_S = 0.2
 # what the navigator server says when its own link to the robot or mapd fails around a simulator reset (a JSON-RPC internal error naming the exception)
 NAVIGATOR_LINK_ERRORS = ("ConnectionRefusedError", "ConnectionResetError", "BrokenPipeError", "ConnectionAbortedError", "TimeoutError")
-FAILS_BEFORE_LOST = 15     # polls in a row that fail before the navigator is called gone (3 s)
+OWN_RETRY_S = 2.0          # between two tries to make Mission Control's own connection to a gate that was not there or dropped
+FAILS_BEFORE_LOST = 15    # polls in a row that fail before the navigator is called gone (3 s)
 
 
 def _addr(text: str) -> Path:
@@ -79,7 +80,11 @@ class _Wire:
         """The connected socket to the gate: a Unix socket here; the NXT's gate (nxt.py) is TCP and overrides this."""
         sock = socket.socket(socket.AF_UNIX)
         sock.settimeout(CALL_TIMEOUT_S)
-        sock.connect(str(path))
+        try:
+            sock.connect(str(path))
+        except OSError as exc:      # the reason an offline robot shows: which gate, and what the system said (no socket file, refused)
+            sock.close()
+            raise ConnectionError(f"the gate does not answer at {path}: {exc}") from None
         sock.settimeout(None)
         return sock
 
@@ -178,25 +183,41 @@ class RemoteGate:
     """The interface RobotRuntime uses of a gate (open, close, handle, who, tick), over duck-gate's socket."""
 
     remote = True
+    # What a connection that cannot be made now may raise without Mission Control failing to start: the gate's socket may be missing (the gate is started by
+    # hand, or after Mission Control). A protocol the gate refuses is a configuration error for the simulator's gate, and link trouble for the real duck's.
+    tolerates: tuple = (OSError,)
 
     def __init__(self, path: Path, link, adapter: "DuckAdapter"):
         self.path, self.link, self.adapter = path, link, adapter
         self._wires: dict = {}
+        self._specs: dict = {}              # cid -> (client, notify): a connection is made when the gate is there, not when it is opened
         self._next = 0
         self._lock = threading.Lock()
         self._probe = None
         self._own = None            # the first connection opened: Mission Control's own (RobotRuntime opens it first), the one its reads go on
+        self._retry_at = 0.0
 
     def open(self, client: str, notify=None) -> int:
-        wire = _Wire(self.path, client, notify)
         with self._lock:
             self._next += 1
-            self._wires[self._next] = wire
-            self._own = self._next if self._own is None else self._own
-            return self._next
+            cid = self._next
+            self._specs[cid] = (client, notify)
+            self._own = cid if self._own is None else self._own
+        try:
+            self._connect(cid)
+        except self.tolerates:
+            pass
+        return cid
+
+    def _connect(self, cid: int) -> None:
+        client, notify = self._specs[cid]
+        wire = _Wire(self.path, client, notify)
+        with self._lock:
+            self._wires[cid] = wire
 
     def close(self, cid: int) -> None:
         with self._lock:
+            self._specs.pop(cid, None)
             wire = self._wires.pop(cid, None)
         if wire is not None:
             wire.close()
@@ -204,10 +225,14 @@ class RemoteGate:
     def handle(self, cid: int, method: str, params: dict | None = None):
         if method == "robot.state":
             return self.link.via(lambda m, p: self.adapter.state(), method, params)
-        wire = self._wires.get(cid)
-        if wire is None:
+        if cid not in self._specs:
             raise GateError("unknown_connection", "this connection is closed")
-        return self.link.via(wire.call, method, params or {})
+
+        def call(m, p):
+            if cid not in self._wires:
+                self._connect(cid)
+            return self._wires[cid].call(m, p)
+        return self.link.via(call, method, params or {})
 
     def _probe_wire(self) -> _Wire:
         if self._probe is None or not self._probe.alive:
@@ -234,8 +259,23 @@ class RemoteGate:
         wire = self._wires.get(self._own)
         return dict(getattr(wire, "hello", None) or {})
 
+    def close_wire(self, cid: int) -> None:
+        wire = self._wires.pop(cid, None)
+        if wire is not None:
+            wire.close()
+
     def tick(self) -> None:
-        pass
+        """Mission Control's own connection carries the gate's `someone_else_drives` notice, so it is made again when it is missing or dead. A client's
+        connection that dies is not made again: its lease died with it, and the client acquires anew (RFC-0017)."""
+        wire = self._wires.get(self._own)
+        if self._own in self._specs and (wire is None or not wire.alive) and time.monotonic() >= self._retry_at:
+            self._retry_at = time.monotonic() + OWN_RETRY_S
+            if wire is not None:
+                self.close_wire(self._own)
+            try:
+                self._connect(self._own)
+            except self.tolerates:
+                pass
 
 
 class DuckNavigatorClient:

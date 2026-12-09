@@ -519,7 +519,10 @@ START = {"x": 2.0, "y": 1.0, "yaw": math.pi / 2}
 POINT = {"kind": "point", "params": {"x": 2.0, "y": 0.0}}
 nav.state, nav.reason = "running", None
 n_started = len(nav.started)
-r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})["run"]
+resp = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"], "start_pose": START})
+check("a goal with a start pose is accepted as a run (its refusal is the run's state; an error here is the robot's, and is said)", "run" in resp,
+      (resp.get("error"), robot().get("online"), robot().get("goal_run"), robot().get("offline_reason")))
+r = resp.get("run", {})
 check("must fail: a navigator below contract 1.5 would ignore a start pose and run the goal in the wrong frame: refused before goal.start, saying why",
       r["state"] == "refused" and "takes no start pose" in r["reason"] and "1.0" in r["reason"] and len(nav.started) == n_started, r)
 r = call("POST", "/goal-runs", {"goal": POINT, "robots": ["duck-sim"]})["run"]
@@ -592,7 +595,10 @@ nav.state, nav.reason = "running", None
 # best effort, and the run is failed with that said, never refused (a refusal says the goal did not start)
 for mode in ("drop_start", "reset_start"):
     nav.mode, nav.state, n_started, cancelled_before = mode, "running", len(nav.started), nav.cancelled
-    r = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})["run"]
+    resp = call("POST", "/goal-runs", {"goal": {"kind": "point", "params": {"x": 2.0, "y": 0.0}}, "robots": ["duck-sim"]})
+    check(f"({mode}) the goal is accepted as a run: an error here is the robot's, and is said", "run" in resp,
+          (resp.get("error"), robot().get("online"), robot().get("goal_run"), robot().get("offline_reason")))
+    r = resp.get("run", {"id": -1})
     seen = [e["state"] for e in mc.bus.since(0, 100000)[0] if e["kind"] == "goal-run" and e.get("goal_run") == r["id"]]
     check(f"goal.start with no answer ({mode}): the goal was sent, a goal.cancel followed, the run is failed and says it may have started",
           len(nav.started) == n_started + 1 and nav.cancelled == cancelled_before + 1 and r["state"] == "failed"
@@ -807,4 +813,37 @@ note = a._goal_started({"run_key": "k", "profile": None})
 check("a store that breaks between goals is said, and the last version read stays", note is not None and "could not read" in note
       and a.profile.meta["version"] == 2, note)
 os.environ[installation.ENV] = str(BARE)
+
+# D6: a duck robot file whose gate socket is missing starts Mission Control with that robot offline, the reason said, and the robot comes online when the
+# gate appears (the own connection is made when the gate is there, as the real duck's is)
+GONE = tmp / "gone-gate.sock"
+gone = MissionControl([RobotConfig({"id": "duck-gone", "robot": "duck", "variant": "sim",
+                                    "adapter": {"type": "duck-sim", "gate_socket": str(GONE), "navigator": nav.address}})], state_dir=tmp / "state-gone")
+gone_srv = serve(gone, "127.0.0.1", 0)
+GONE_BASE = f"http://127.0.0.1:{gone_srv.server_address[1]}/api/v1"
+threading.Thread(target=gone_srv.serve_forever, daemon=True).start()
+gone.start()
+
+
+def gone_robot():
+    with urllib.request.urlopen(GONE_BASE + "/robots/duck-gone", timeout=15) as r:
+        return json.loads(r.read())["robot"]
+
+
+why = wait_for(lambda: gone_robot().get("offline_reason"), 10)
+check("must fail: Mission Control starts with the duck's gate socket missing, and the robot is offline with the reason (not an exit)",
+      gone_robot()["online"] is False and bool(why) and str(GONE) in why, why)
+gone_proxy = Proxy(GONE, tmp / "robotd.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gone-gate.jsonl", lease_s=10.0)
+gone_proxy.start()
+check("must fail: the gate socket appears, and the robot comes online with no reason", wait_for(lambda: gone_robot()["online"], 20) and "offline_reason" not in gone_robot(), gone_robot())
+
+def gone_facts():
+    try:
+        with urllib.request.urlopen(GONE_BASE + "/robots/duck-gone/facts?refresh=1", timeout=15) as r:
+            return json.loads(r.read())["facts"]
+    except urllib.error.HTTPError:
+        return None
+
+
+check("and its own connection is made again: a read through it (the facts) answers", wait_for(lambda: (gone_facts() or {}).get("interface", {}).get("model_api") == 2, 15), gone_facts())
 finish("test_duck_adapter")

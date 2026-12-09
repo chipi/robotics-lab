@@ -23,16 +23,15 @@ import threading
 import time
 from pathlib import Path
 
-from robotgate import GateError, ProtocolError
+from robotgate import ProtocolError
 from runfile.linkcheck import CHECK_TIMEOUT_S as LINK_TIMEOUT_S, check_socket as _ask
 
-from .duck import DuckAdapter, RemoteGate, _Wire
+from .duck import DuckAdapter, RemoteGate
 
 LINK_DIR = "~/.cache/duck-real"     # lab-link's default folder: apart from the simulator's, so one never answers for the other
 NAVIGATOR = "127.0.0.1:8062"        # the simulator's navigator is 8061 (lab-nav-server's default)
 LINK_EVERY_S = 5.0                  # between the checks: lab-link asks robotd every 2 s already, and a second asker is a cost on the robot
 RECIPE = "docs/wip/REAL-DUCK-LINK.md"
-OWN_RETRY_S = 2.0
 
 # (name, file under the link folder, the read-only question). The names, files and questions are labrunner.link.duck_forwards'
 FORWARDS = (("robot", "{robot}.sock", "robot.health"), ("depth", "{robot}-tof.sock", "tof.stream"), ("map", "{robot}-map.sock", "map.status"))
@@ -78,49 +77,10 @@ class LinkWatch:
 
 class RealGate(RemoteGate):
     """The gate's socket may be missing when Mission Control starts (the link and the gate are started by hand, and the gate exits with
-    its upstream): a connection is made when the gate is there, not when it is opened. The connection of Mission Control's own carries the
-    gate's `someone_else_drives` notice, so `tick` makes it again when it is missing or dead. A client's connection that dies is not made
-    again: its lease died with it, and the client acquires anew (RFC-0017)."""
+    its upstream): a connection is made when the gate is there, not when it is opened (`RemoteGate`'s, for the simulator's gate too). Here a
+    protocol the gate refuses is link trouble as well, not a configuration error."""
 
-    def __init__(self, path, link, adapter):
-        super().__init__(path, link, adapter)
-        self._specs: dict = {}              # cid -> (client, notify)
-        self._own = None
-        self._retry_at = 0.0
-
-    def open(self, client: str, notify=None) -> int:
-        with self._lock:
-            self._next += 1
-            cid = self._next
-            self._specs[cid] = (client, notify)
-            self._own = cid if self._own is None else self._own        # the first is Mission Control's own: RobotRuntime opens it first
-        try:
-            self._connect(cid)
-        except (OSError, ProtocolError):
-            pass
-        return cid
-
-    def _connect(self, cid: int) -> None:
-        client, notify = self._specs[cid]
-        wire = _Wire(self.path, client, notify)
-        with self._lock:
-            self._wires[cid] = wire
-
-    def close(self, cid: int) -> None:
-        self._specs.pop(cid, None)
-        super().close(cid)
-
-    def handle(self, cid: int, method: str, params: dict | None = None):
-        if method == "robot.state":
-            return super().handle(cid, method, params)
-        if cid not in self._specs:
-            raise GateError("unknown_connection", "this connection is closed")
-
-        def call(m, p):
-            if cid not in self._wires:
-                self._connect(cid)
-            return self._wires[cid].call(m, p)
-        return self.link.via(call, method, params or {})
+    tolerates = (OSError, ProtocolError)
 
     def who(self) -> dict:
         """Not counted as an answer of the link (the simulator's is): that the gate answers says nothing about the robot behind it, and an
@@ -129,22 +89,6 @@ class RealGate(RemoteGate):
             return self._probe_wire().call("gate.who", {})
         except OSError as exc:
             return {"holder": None, "lease_id": None, "unreachable": str(exc)}
-
-    def tick(self) -> None:
-        wire = self._wires.get(self._own)
-        if self._own in self._specs and (wire is None or not wire.alive) and time.monotonic() >= self._retry_at:
-            self._retry_at = time.monotonic() + OWN_RETRY_S
-            if wire is not None:
-                self.close_wire(self._own)
-            try:
-                self._connect(self._own)
-            except (OSError, ProtocolError):
-                pass
-
-    def close_wire(self, cid: int) -> None:
-        wire = self._wires.pop(cid, None)
-        if wire is not None:
-            wire.close()
 
 
 class RealDuckAdapter(DuckAdapter):
