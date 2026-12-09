@@ -552,10 +552,14 @@ exploreSnapshot() -> the body as a PNG data URL
 - **The left panel by meaning** (UXS-001, 2026-11-16). The outliner's top level is five sections:
   World (`sec.world`: the scene's `g.scene`, the truth's `g.truth`), Body (`sec.body`: the robot's
   3D model `body.model`, its joints by chain `g.chain.<chain>`, from the robot's description, or
-  `g.joints`), Senses (`sec.senses`: depth, the raw frame, `g.imu`), Mind (`sec.mind`: `g.belief`,
-  `g.world` the world model, the plan, the events) and Other values (`sec.other`: the signals that
-  belong to none). A joint is the signal `joint_<name>` (ADR-0016), shown by its name with its
-  angle at the playhead in degrees (`[data-angle]`; `setAngles(false)` hides them). Sections are
+  `g.joints`), Senses (`sec.senses`: the range sensor `sensors.range`, depth, the raw frame, `g.imu`;
+  a robot with one range sensor, the NXT's ultrasonic, is a run with range frames and no raw depth
+  frame: its Senses list only the streams it has, and its Moment has a Range block in place of the
+  Depth frame and Raw depth frame blocks; every other run lists them all, present or not), Mind
+  (`sec.mind`: `g.belief`, `g.world` the world model, the plan, the events) and Other values
+  (`sec.other`: the signals that belong to none). A joint is the signal `joint_<name>` (ADR-0016),
+  shown by its name with its angle at the playhead in degrees (`[data-angle]`; `setAngles(false)`
+  hides them). Sections are
   closed until a viewer opens them, except the one holding the selected stream; what a viewer
   opened and the angles switch are remembered in the layout store (`localStorage`
   `rl.layouts.observatory`, `panels.open` and `panels.angles` of the layout in use). The older key

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from helpers import FIXTURE, LANE_PIXELS, OPEN_SECTIONS, T0_NS, boot, catalog, import_fixture, open_lanes, scene, serve, wait_until
+from helpers import FIXTURE, LANE_PIXELS, OPEN_SECTIONS, T0_NS, boot, catalog, import_fixture, make_run, open_lanes, scene, serve, tick, wait_until
 from runfile import keys
 from runfile.adapters import nxt
 from runfile.mcapio import Recorder
@@ -92,6 +92,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     httpd, base = serve(cat, follow=False)
     odom_cat = catalog(data_odom)
     odom_httpd, odom_base = serve(odom_cat, follow=False)
+    # a goal run of a robot with one range sensor (the NXT's ultrasonic, RFC-0038 step 9c): ticks with a pose and the sensor's one
+    # hit point, range frames, no depth frame and no tilt
+    RANGE = "nxt-shooterbot/apartment/range-1"
+    rng_dir = tmp / "data-range"
+    rng_records = [r for k in range(6) for r in (tick(0.1 * k, 0.1 * k, truth=[0.1 * k, 0.0, 0.0], depth=[[0.1 * k + 0.5, 0.0, 0.08, "o"]]),
+                                                   (0.1 * k + 0.02, "range_frame", {"range_m": 0.5, "frame_t_ns": 5_000_000_000 + k * 70_000_000, "seq": k}))]
+    make_run(rng_dir, RANGE, [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]})] + rng_records + [(0.6, "end", {"verdict": "ended"})], kind="goal-run")
+    rng_cat = catalog(rng_dir)
+    rng_cat.put_scene(scene("apartment"))
+    rng_cat.scan()
+    rng_httpd, rng_base = serve(rng_cat, follow=False)
     live_dir = tmp / "data-live"
     cols = {"power_left": "number", "tacho_B": "number", "tacho_C": "number", "s3_color_name": "text"}
     live_cat = catalog(live_dir)
@@ -307,9 +318,29 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("the live page logged no error", not [m for m in logs if "favicon.ico" not in m], logs[:3])
         ctx.close()
 
+        # a robot with one range sensor: its Senses are the sensors it has (N10), the range among them
+        ctx, page, logs = run_page(b, rng_base)
+        call(page, f"window.miniview.load('apartment', '{RANGE}')")
+        call(page, OPEN_SECTIONS)
+        secs = {s["name"]: s["streams"] for s in page.evaluate("window.miniview.state().sections")}
+        check("a range robot's Senses are the range sensor and what else it has (its one hit point per tick), not the depth sensor's absent streams",
+              secs.get("Senses") == ["sensors.range", "sensors.depth.obstacle"], secs.get("Senses"))
+        check("the range stream is not among the 'Other values'", "sensors.range" not in secs.get("Other values", []), secs.get("Other values"))
+        call(page, "window.miniview.setTime(0.3)")
+        insp = page.evaluate("document.getElementById('inspBody').innerText")
+        check("the Moment has no Depth frame and no Raw depth frame block for it, a Range one in their place",
+              "Depth frame" not in insp and "Raw depth frame" not in insp and "Range" in insp, insp)
+        check("the range run logged no error", not [m for m in logs if "favicon.ico" not in m], logs[:3])
+        ctx.close()
+
         # a duck run looks as before: no Signals view, no Other values (it has no signals)
         ctx, page, logs = run_page(b, base)
         call(page, "window.miniview.load('apartment', 'duck/apartment/explore9')")
+        call(page, OPEN_SECTIONS)
+        senses = next(s["streams"] for s in page.evaluate("window.miniview.state().sections") if s["name"] == "Senses")
+        check("a duck run keeps all its depth streams in Senses, present or not, and its Depth frame and Raw depth frame blocks",
+              senses == ["sensors.depth.floor", "sensors.depth.obstacle", "sensors.depth.overhead", "sensors.depth.below", "sensors.raw", "sensors.tilt"]
+              and all(w in page.evaluate("document.getElementById('inspBody').innerText") for w in ("Depth frame", "Raw depth frame")), senses)
         check("a duck run: no Signals view, no section Other values, the spatial views, its chip still counts ticks",
               page.evaluate("document.getElementById('sigview').hidden") and not page.evaluate("document.getElementById('app').classList.contains('signals-only')")
               and page.evaluate("document.querySelector('#tree .row[data-id=\"sec.other\"]') === null")
@@ -317,7 +348,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
               and "samples" not in page.evaluate("document.getElementById('runinfo').textContent"))
         ctx.close()
     b.close()
-    for h in (httpd, odom_httpd, live_httpd):
+    for h in (httpd, odom_httpd, live_httpd, rng_httpd):
         h.shutdown()
 
 print("NXT PAGES", "FAIL " + "; ".join(fails) if fails else "PASS")

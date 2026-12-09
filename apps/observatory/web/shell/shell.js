@@ -151,11 +151,16 @@ function styleOf(id) {
 const IMU_SIGNALS = ['pitch_deg', 'roll_deg', 'pitch_rate_dps'];
 const SECTION_SUB = { 'sec.world': 'what was really there', 'sec.body': 'what the robot is', 'sec.senses': 'what it perceived',
   'sec.mind': 'what it believed and decided', 'sec.other': 'the robot’s other values' };
+// A robot with one range sensor (the NXT's ultrasonic, RFC-0038 step 9c) writes range frames and no depth frame: the run's own streams say
+// so, and for it Senses lists what it has, not the 8 x 8 sensor's absent streams.
+const isRangeRobot = (streams) => { const by = Object.fromEntries((streams || []).map((s) => [s.id, s])); return by['sensors.range']?.missing === false && by['sensors.raw']?.missing !== false; };
 function buildTree(run, desc = null) {
   const S = run.streams || [], taken = new Set(), byId = Object.fromEntries(S.map((s) => [s.id, s]));
+  const absent = (s) => isRangeRobot(S) && s.group === 'Sensors' && s.missing;
+  S.filter(absent).forEach((s) => taken.add(s.id));
   const mk = (s) => {
     taken.add(s.id);
-    const kids = S.filter((x) => x.parent === s.id).map(mk);
+    const kids = S.filter((x) => x.parent === s.id && !absent(x)).map(mk);
     return kids.length ? { id: s.id, s, kids, i: 'points', sfx: s.frame } : { id: s.id, s, leaf: true };
   };
   const ids = (list) => list.filter((id) => byId[id] && !taken.has(id)).map((id) => mk(byId[id]));
@@ -181,7 +186,7 @@ function buildTree(run, desc = null) {
   const tree = [
     section('sec.world', 'World', [grp('g.scene', 'Scene', ofGroup(['Scene'])), grp('g.truth', 'Truth', ofGroup(['Truth']), 'world · sim only')]),
     section('sec.body', 'Body', [model, ...chainGroups], run.robot?.name || ''),
-    section('sec.senses', 'Senses', [...ids(['sensors.depth', 'sensors.raw']),
+    section('sec.senses', 'Senses', [...ids(['sensors.range', 'sensors.depth', 'sensors.raw']),
       grp('g.imu', 'IMU', [...ids(['sensors.tilt']), ...ids(IMU_SIGNALS.map(sig))], '')]),
     section('sec.mind', 'Mind', [grp('g.belief', 'Belief', ofGroup(['Robot (belief)'])), grp('g.world', 'World model', ofGroup(['World model'])),
       grp('g.semantic', 'Semantic map', ofGroup(['Semantic map'])), ...ids(['plan.path', 'anomalies', 'events'])]),
@@ -1389,8 +1394,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         + isec('e', 'Error', '', (map ? kv('Belief to truth', 'world frame only', '', 'na derived') : m.dist != null ? kv('Belief to truth', fx(m.dist), 'm', 'derived') + kv('Heading error', fx(m.herr, 1), '°', 'derived') : kv('Belief to truth', 'no truth', '', 'na derived')) + nearestObstacle(m))
         + tightestSection()
         + isec('c', 'Command', '', kv('Forward', fx(m.cmd?.[0]), 'm/s') + kv('Turn', fx(m.cmd?.[1]), 'rad/s'))
-        + isec('d', 'Depth frame', '', m.depthTick < 0 ? kv('Depth', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Floor returns', String(m.cnt.f)) + kv('Obstacle returns', String(m.cnt.o)) + kv('Overhead returns', String(m.cnt.v)) + kv('Below the floor', String(m.cnt.b)))
-        + isec('r', 'Raw depth frame', '', rawSection())
+        + (isRangeRobot(M.run.streams)
+          ? isec('d', 'Range', '', m.depthTick < 0 ? kv('Range', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Return', m.cnt.o ? 'a hit point ahead' : 'nothing in range', '', m.cnt.o ? '' : 'na'))
+          : isec('d', 'Depth frame', '', m.depthTick < 0 ? kv('Depth', 'no frame yet', '', 'na') : kv('Frame tick', `${m.depthTick + 1} of ${m.n}`) + kv('Floor returns', String(m.cnt.f)) + kv('Obstacle returns', String(m.cnt.o)) + kv('Overhead returns', String(m.cnt.v)) + kv('Below the floor', String(m.cnt.b)))
+          + isec('r', 'Raw depth frame', '', rawSection()))
         + isec('w', 'Plan and map', '', (m.plan ? kv('Plan', `${m.plan.k} of ${m.plan.n}`) + kv('Plan made at', fx(m.plan.t, 2), 's') : kv('Plan', 'none yet', '', 'na')) + (m.world ? kv('Map', `${m.world.k} of ${m.world.n}`) + kv('Map made at', fx(m.world.t, 2), 's') : kv('Map', 'none yet', '', 'na')))
         + (hasSignals() ? signalsSection(sg) : '')
         + eventSections(ev);
