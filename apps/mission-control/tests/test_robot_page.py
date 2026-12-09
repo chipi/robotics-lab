@@ -117,11 +117,11 @@ with sync_playwright() as p:
         check("must fail: it opens the robot's page and hides the overview's panels", page.locator("#robot-page").is_visible()
               and page.locator("main.page").is_hidden() and page.url.endswith("#robot/duck-1"))
         check("must fail: six tabs, in order, in a tablist; Overview is the selected one and its panel the only one shown",
-              page.locator("[role=tablist]").count() == 1
-              and [t.split("\n")[0].strip() for t in page.eval_on_selector_all("[role=tab]", "(els) => els.map((e) => e.textContent)")] == TABS
-              and page.eval_on_selector_all("[role=tab]", "(els) => els.map((e) => e.getAttribute('aria-selected'))") == ["true", "false", "false", "false", "false", "false"]
-              and page.eval_on_selector_all("[role=tabpanel]", "(els) => els.map((e) => e.hidden)") == [False, True, True, True, True, True])
-        check("each tab is a real button that names its panel", page.eval_on_selector_all("[role=tab]", "(els) => els.every((e) => e.tagName === 'BUTTON' && document.getElementById(e.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === e.id)"))
+              page.locator(".tabs[role=tablist]").count() == 1
+              and [t.split("\n")[0].strip() for t in page.eval_on_selector_all(".tabs [role=tab]", "(els) => els.map((e) => e.textContent)")] == TABS
+              and page.eval_on_selector_all(".tabs [role=tab]", "(els) => els.map((e) => e.getAttribute('aria-selected'))") == ["true", "false", "false", "false", "false", "false"]
+              and page.eval_on_selector_all("section[role=tabpanel]", "(els) => els.map((e) => e.hidden)") == [False, True, True, True, True, True])
+        check("each tab is a real button that names its panel", page.eval_on_selector_all(".tabs [role=tab]", "(els) => els.every((e) => e.tagName === 'BUTTON' && document.getElementById(e.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === e.id)"))
         check("must fail: the page names the robot and goes back", "Microduck" in page.locator("#rp-title").inner_text() and page.locator("#rp-back").count() == 1)
         check("STOP is still the robot's: it names the robot whose page is open", page.locator("#stop-robot").inner_text() == "STOP duck-1")
         check("must fail: on a phone STOP and STOP ALL are pinned at the bottom, 56 px tall, and STOP is first", page.evaluate("""() => {
@@ -146,7 +146,7 @@ with sync_playwright() as p:
         check("must fail: a tab click selects it, shows its panel only and writes it in the address", page.url.endswith("#robot/duck-1/settings")
               and page.locator("#tab-settings").get_attribute("aria-selected") == "true" and page.locator("#tab-overview").get_attribute("aria-selected") == "false"
               and page.locator("#rp-overview").is_hidden() and page.locator("#rp-settings").is_visible(), page.url)
-        check("only the selected tab is in the tab order", page.eval_on_selector_all("[role=tab]", "(els) => els.map((e) => e.tabIndex)") == [-1, -1, -1, 0, -1, -1])
+        check("only the selected tab is in the tab order", page.eval_on_selector_all(".tabs [role=tab]", "(els) => els.map((e) => e.tabIndex)") == [-1, -1, -1, 0, -1, -1])
         page.reload()
         wait(page, "window.__mc && window.__mc.ready && !document.getElementById('rp-settings').hidden")
         check("must fail: a reload keeps the tab", page.locator("#tab-settings").get_attribute("aria-selected") == "true" and page.url.endswith("#robot/duck-1/settings"))

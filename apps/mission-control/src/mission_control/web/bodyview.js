@@ -252,6 +252,13 @@ function pointing(v) {
   });
 }
 
+// pin a part from outside the view (a row of the joints table): true when the robot has such a part
+export function select(id) {
+  if (!view || !view.parts || !view.parts.some((p) => p.id === id)) return false;
+  pick(view, id);
+  return true;
+}
+
 export function unmount() {
   turn++;
   if (!view) return;

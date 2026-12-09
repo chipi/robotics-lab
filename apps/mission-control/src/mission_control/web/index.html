@@ -229,10 +229,19 @@
           </section>
           <div class="hint">Posed from the robot's joints, live. Click a part's label, dot or tile to pin it in the part sheet. A joint turns the warn or the error colour for a minute after an alarm names it (joint_overload, joint_tracking, motor_hot); the list says which.</div>
         </div>
-        <section class="card" data-panel="joints" aria-label="Part sheet and joints">
-          <div id="rp-partsheet" class="partsheet" role="region" aria-label="Part sheet" aria-live="off"></div>
-          <div class="shead static">Joints<span class="sp"></span><span id="rp-joints-sum" class="sum"></span></div>
-          <div id="rp-joints-body" class="twrap"></div>
+        <section class="card sidecard" data-panel="joints" aria-label="Part sheet and joints">
+          <div class="sidein">
+            <div class="sidetabs" role="tablist" aria-label="Part sheet and joints">
+              <button id="side-tab-sheet" class="stab" role="tab" type="button" data-side="sheet" aria-selected="true" aria-controls="side-sheet">Part sheet</button>
+              <button id="side-tab-joints" class="stab" role="tab" type="button" data-side="joints" aria-selected="false" tabindex="-1" aria-controls="side-joints">Joints<span id="rp-joints-sum" class="sum"></span></button>
+            </div>
+            <div id="side-sheet" class="sidepane" role="tabpanel" aria-labelledby="side-tab-sheet">
+              <div id="rp-partsheet" class="partsheet" aria-live="off"></div>
+            </div>
+            <div id="side-joints" class="sidepane" role="tabpanel" aria-labelledby="side-tab-joints" hidden>
+              <div id="rp-joints-body" class="twrap"></div>
+            </div>
+          </div>
         </section>
       </div>
     </section>

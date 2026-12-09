@@ -723,7 +723,7 @@ function paintBody(r) {
   syncKids($("rp-joints-body"), names.length
     ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Joint", "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];
-        return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok" }, h("td", { class: "k" }, j),
+        return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok", class: "jrow" }, h("td", { class: "k" }, j),
           h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : "not measured"),
           h("td", { class: s ? (s.state === "error" ? "bad" : "warn") : "ok" }, s ? `${s.state}, ${s.anomaly}` : "ok")); })))
     : h("div", { class: "empty" }, "This robot reports no joints."));
@@ -749,6 +749,26 @@ window.addEventListener("hashchange", () => { retryBody(); renderRobotPage(); })
 setInterval(() => { const id = routeId(); if (id) { renderRobotPage(); refreshRobot(id).catch(() => {}); } }, 5000);
 
 for (const b of document.querySelectorAll(".tabs .tab")) b.addEventListener("click", () => goTab(b.dataset.tab));
+
+// The Body tab's right column: the part sheet or the joints table
+function sideTab(name, focus) {
+  for (const b of document.querySelectorAll(".sidetabs .stab")) { const on = b.dataset.side === name; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }
+  $("side-sheet").hidden = name !== "sheet";
+  $("side-joints").hidden = name !== "joints";
+}
+for (const b of document.querySelectorAll(".sidetabs .stab")) b.addEventListener("click", () => sideTab(b.dataset.side));
+document.querySelector(".sidetabs").addEventListener("keydown", (ev) => {
+  const order = ["sheet", "joints"], i = order.indexOf(document.activeElement && document.activeElement.dataset.side);
+  const to = { ArrowRight: (i + 1) % 2, ArrowLeft: (i + 1) % 2, Home: 0, End: 1 }[ev.key];
+  if (i < 0 || to === undefined) return;
+  ev.preventDefault();
+  sideTab(order[to], true);
+});
+// a joint row pins that part and shows its sheet (a joint the model has no part for, the duck's mouth, stays in the table)
+$("rp-joints-body").addEventListener("click", (ev) => {
+  const row = ev.target.closest("tr[data-joint]");
+  if (row && bodyMod && bodyMod.select(row.dataset.joint)) sideTab("sheet");
+});
 $("robot-page").querySelector(".tabs").addEventListener("keydown", (ev) => {
   const shown = TABS.filter((t) => !$("tab-" + t).hidden);        // a tab the robot has nothing for (Actions) is not in the order
   const i = shown.indexOf(document.activeElement && document.activeElement.dataset.tab);
