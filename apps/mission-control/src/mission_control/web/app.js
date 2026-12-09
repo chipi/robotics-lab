@@ -193,12 +193,17 @@ function badge(status, word, attrs, wordAttrs) {
   return h("span", { class: "ui-badge", "data-status": status, ...attrs }, h("span", { class: "ui-glyph", "aria-hidden": "true" }, g), h("span", wordAttrs, word));
 }
 // a goal's or run's state: glyph, word and status colour; the id is on the word, so its text is the state alone
-function stateBadge(state, id) {
-  if (!KIT.status) return h("span", { class: "state " + state, id }, state);
-  return badge(state === "cancelling" ? "warn" : KIT.status.statusOf("goal_state", state), state, { class: "ui-badge state", "data-state": state }, { id });
+function stateBadge(state, id, word = state) {
+  if (!KIT.status) return h("span", { class: "state " + state, id }, word);
+  return badge(state === "cancelling" ? "warn" : KIT.status.statusOf("goal_state", state), word, { class: "ui-badge state", "data-state": state }, { id });
 }
 // The navigator took the cancel but the run has not ended: it is still `running` with cancel_requested_at set. A server that does not send the field shows the state.
 const runState = (r) => (r.cancel_requested_at && !TERMINAL.includes(r.state) ? "cancelling" : r.state);
+// The contract's `refused` is the word for a goal that would not start or go on. One that refused after it had moved is said as it was: it stopped, after the
+// time the refusal carries (the run's `result.time_s` when it has one, else the time the run ran: `progress.elapsed_s`).
+const movedS = (r) => { const t = r.state === "refused" ? ((r.result || {}).time_s ?? (r.progress || {}).elapsed_s) : null; return t > 0 ? t : null; };
+const stateWord = (r) => (movedS(r) ? "stopped" : runState(r));
+const reasonText = (r) => (movedS(r) ? `stopped after ${movedS(r)} s: ${r.reason}` : r.reason);
 
 // How old a robot's state is. A state event stamps it; a load of the robot stamps it with the age the server read it at (last_seen_age_s).
 const stamp = (r, prev) => { r.state_at = Math.max(prev || 0, r.last_seen_age_s == null ? 0 : Date.now() - r.last_seen_age_s * 1000) || null; };
@@ -1176,7 +1181,7 @@ function renderLibraryList() {
 function renderRuns() {
   keepFocus($("run-list"), () => syncKids($("run-list"), ...(S.runs.length ? S.runs.map((r) => h("button", { class: "run", type: "button", "data-run": r.id, "data-fk": "run:" + r.id, "aria-pressed": String(r.id === S.run),
     onclick: guard(async () => { S.run = r.id; renderRuns(); await loadRunDetail(r.id); }) },
-    `#${r.id} ${r.goal.name} `, stateBadge(runState(r)))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
+    `#${r.id} ${r.goal.name} `, stateBadge(runState(r), undefined, stateWord(r)))) : [h("div", { class: "dim" }, "No goal runs for this robot yet.")])));
 }
 
 const mapText = (c) => "Planned on: " + (c.map_mode === "scene" ? "the simulator's scene" : c.map_mode === "prior" ? `the site's stored map ${c.map}` : "the robot's live map");
@@ -1203,8 +1208,8 @@ function renderRunDetail() {
   const watch = h("a", { class: "watch", id: "watch", href: r.watch || "#", target: "_blank", rel: "noopener", "aria-disabled": String(!r.watch),
     title: r.watch ? "Open this run in the Observatory" : "This run has no Observatory run key: nothing to watch" }, "Watch");
   syncKids($("run-top"),
-    h("h3", {}, `Run #${r.id} `, stateBadge(runState(r), "run-state"), " ", watch),
-    r.reason ? h("div", { class: "dim", id: "run-reason" }, r.reason) : null,
+    h("h3", {}, `Run #${r.id} `, stateBadge(runState(r), "run-state", stateWord(r)), " ", watch),
+    r.reason ? h("div", { class: "dim", id: "run-reason" }, reasonText(r)) : null,
     (r.conditions || {}).start_pose ? h("div", { class: "dim", id: "run-placed" }, startPoseText(r.conditions.start_pose)) : null,
     (r.conditions || {}).map_mode ? h("div", { class: "dim", id: "run-map" }, mapText(r.conditions)) : null,
     (r.conditions || {}).rehearsal && r.conditions.rehearsal.flagged
