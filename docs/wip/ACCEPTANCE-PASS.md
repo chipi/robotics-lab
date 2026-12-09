@@ -4,6 +4,13 @@ A hands-on pass through Mission Control and the Observatory, robot by robot, bef
 (the operator's ask, 2026-12-09): drive each robot the way the operator would, read the run in the
 Observatory, take the pictures, and write down every gap. The operator's word on the list
 (2026-12-09): every item is a real gap, to be fixed one at a time, before step 11 and RFC-0040 S4.
+D7 (the new inspector) is built last, after every other gap. Its colours, as the operator set
+them: a part's dot is a traffic light (green ok, yellow not sure or no data, red not working);
+orange marks only the selected part, its leader line and highlights; every other colour comes
+from `libs/web/tokens.css`. The bar it is accepted against (the operator, 2026-12-09): the mockup
+as it stands, working on the real page: clicking any part (its label, its dot, or its tile in the
+strip) updates the part sheet on the right, with everything the mockup shows there, the trace of
+angle and target included.
 
 ## Setup (the same for every robot)
 
@@ -101,6 +108,6 @@ the journal had no `pam_unix(sudo:auth)` line.
 | D2 | Robot page, Body inspector | A chosen part shows its joint and angle and nothing else (no limits, no mesh name, no mass, no temperature or load though the duck reports motor temperatures). | `duck/shots/mc/desktop-dark-02c-body-inspector-15-parts.png` |
 | D3 | Robot page, Facts | The Behaviours row lists every policy file path in full, wrapping across fifteen lines. | `duck/shots/mc/desktop-dark-01-overview.png` |
 | D4 | A fresh worktree | The duck's 38 meshes are not in a new worktree, and the body says "not built on this machine (make robots)"; copying `robots/duck/meshes` fixed it. | first `desktop-dark-02-body.png` |
-| D5 | Robot page, Body (and every 3D view's Iso) | The default view looks at the robot's back: `libs/web/stage/camera.js` puts Iso at `[-5.5, -7.5, 6.5]`, behind and left of a robot that faces +x. The operator wants the front by default; the Front preset (`[1, 0, 0]`) is right. Fix: a front three-quarter default. | `duck/shots/mc/desktop-dark-02-body.png` |
+| D5 | Robot page, Body (and every 3D view's Iso) | **Fixed** in 5136ee5: the Body view opens from a front three-quarter (`front3q`), Front ¾ is its first preset. The default view looks at the robot's back: `libs/web/stage/camera.js` puts Iso at `[-5.5, -7.5, 6.5]`, behind and left of a robot that faces +x. The operator wants the front by default; the Front preset (`[1, 0, 0]`) is right. Fix: a front three-quarter default. | `duck/shots/mc/desktop-dark-02-body.png` |
 | D6 | Mission Control, start | With a duck robot file whose gate socket is missing, `mission-control serve` exits (`FileNotFoundError` in `duck.py` `_open`) instead of starting with that robot offline. | `front-mc` log, 2026-12-09 |
 | D7 | Robot page, Body inspector | The inspector is a plain table. The operator's idea (mockup: <https://claude.ai/artifact/J6vLEQZqCJDvvNJAB48o1o>): hover highlights the part on the model, labels with leader lines give an overview, a pinned part sheet shows live values against its limits, a trace, its chain and hardware, and what is not sent yet. | the operator, 2026-12-09 |
