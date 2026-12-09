@@ -301,6 +301,9 @@ with sync_playwright() as p:
         check("must fail: in the light theme the state badge's text is the -on tone (4.5:1 on the card), its outline the solid tone",
               page.evaluate("(() => { const e = document.querySelector('#rp-partsheet .ps-state'); return [getComputedStyle(e).color, getComputedStyle(e).borderTopColor]; })()")
               == [rgb(tone + "-on"), rgb(tone)], tone)
+        check("must fail: in the light theme the pinned label's name and value are the selection's -on tone, not blue",
+              page.evaluate("(() => { const i = document.createElement('i'); i.style.color = 'var(--status-alert-on)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); const k = document.querySelector('#rp-body-view .bl-card.on'); return k ? [getComputedStyle(k.querySelector('.bl-name')).color, getComputedStyle(k.querySelector('.bl-val')).color, c] : null; })()") is not None
+              and len(set(page.evaluate("(() => { const i = document.createElement('i'); i.style.color = 'var(--status-alert-on)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); const k = document.querySelector('#rp-body-view .bl-card.on'); return [getComputedStyle(k.querySelector('.bl-name')).color, getComputedStyle(k.querySelector('.bl-val')).color, c]; })()"))) == 1)
         check("in the light theme a dot is the light token", dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok") and rgb("status-ok") != "rgb(60, 200, 90)", dotc(names[0]))
         page.set_viewport_size({"width": 390, "height": 800})
         page.wait_for_timeout(600)

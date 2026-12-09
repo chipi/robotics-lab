@@ -722,7 +722,8 @@ function paintBody(r) {
   syncKids($("rp-body-joints"), lines);
   const kindOf = partsMod && partsMod.bodyKind(r, d), noun = kindOf && kindOf.wheeled ? ["Motor", "motor"] : ["Joint", "joint"];
   $("side-tab-joints").firstChild.textContent = partsMod ? partsMod.listTitle(kindOf) : "Joints";
-  syncKids($("rp-joints-sum"), names.length ? `${names.length}${bad.length ? `, ${bad.length} not ok` : ""}` : "");
+  const nIdle = kindOf && kindOf.wheeled && d ? names.filter((j) => { const m = d.joints.find((x) => x.name === j); return m && m.type === "continuous" && r.body && Array.isArray(r.body.joints) && !r.body.joints.includes(j); }).length : 0;
+  syncKids($("rp-joints-sum"), names.length ? `${nIdle ? `${names.length - nIdle} · idlers ${nIdle}` : names.length}${bad.length ? `, ${bad.length} not ok` : ""}` : "");
   syncKids($("rp-joints-body"), names.length
     ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, [noun[0], "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];

@@ -249,7 +249,17 @@ with sync_playwright() as p:
                 check(f"[{variant}] must fail: the glance counts motors, idlers and sensors", page.locator("#rp-glance").inner_text().startswith(f"3 motors \u00b7 2 idlers \u00b7 {len(SENSORS[variant])} sensor"), page.locator("#rp-glance").inner_text())
                 check(f"[{variant}] must fail: the right column's second tab and its table are Motors, the table's first column Motor", page.locator("#side-tab-joints").inner_text().startswith("Motors")
                       and page.locator("#rp-joints-body th").first.inner_text() == "Motor", page.locator("#side-tab-joints").inner_text())
+                check(f"[{variant}] must fail: the Motors tab counts the motors and the idlers apart: 3, idlers 2", re.sub(r"\s+", " ", page.locator("#side-tab-joints").inner_text()).strip() == "Motors 3 \u00b7 idlers 2", page.locator("#side-tab-joints").inner_text())
+                check(f"[{variant}] must fail: no tile title is clipped (the long ones wrap)", page.evaluate("[...document.querySelectorAll('#rp-strip .tile-name')].every((e) => e.scrollWidth <= e.clientWidth + 1)"),
+                      page.eval_on_selector_all("#rp-strip .tile-name", "(els) => els.map((e) => [e.textContent, e.scrollWidth, e.clientWidth])"))
                 page.locator("#rp-strip .tile[data-part=left]").click()
+                page.mouse.move(5, 5)
+                page.emulate_media(color_scheme="light")
+                page.wait_for_timeout(300)
+                check(f"[{variant}] must fail: the pinned tile's name and value are orange (the -on tone of the selection) in the light theme too, not the page's blue",
+                      page.evaluate("(() => { const t = document.querySelector('#rp-strip .tile[data-part=left]'); const i = document.createElement('i'); i.style.color = 'var(--status-alert-on)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return [getComputedStyle(t.querySelector('.tile-name')).color, getComputedStyle(t.querySelector('.tile-val')).color].every((x) => x === c); })()"))
+                page.emulate_media(color_scheme="dark")
+                page.wait_for_timeout(300)
                 check(f"[{variant}] must fail: Hardware names the motor and the port nxt-web has it on (C for the left track), from the profile and the state", "NXT motor, port C" in sheet(), sheet()[-400:])
                 page.locator("#rp-strip .tile[data-part=left_idler]").hover()
                 page.wait_for_timeout(200)
