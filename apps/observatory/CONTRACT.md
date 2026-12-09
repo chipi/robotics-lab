@@ -585,7 +585,13 @@ exploreSnapshot() -> the body as a PNG data URL
   playhead, each joint's link in the colour of its worst state (RFC-0024 step 2): the worst anomaly
   naming it (`joint_overload`, `joint_tracking`, `motor_hot`: `values.joint`) at or before the
   playhead, major and critical the error colour, minor the warn colour; a joint none names keeps its
-  own colour.
+  own colour. The robot's footprint, from the run's `robot.radius` (every run's robot has one; none
+  is drawn for a radius of 0 or none), is drawn for the belief and the truth on the floor round
+  each: a ring of that radius two pixels wide and a wedge pointing the way the robot faces, in the
+  robot's colour, so the top view, which looks straight down, shows the robot's size and heading
+  and not a dot. The Body section lists the robot's joints only when the run records them (the
+  `joint_*` signals): a run that records none (the NXT's, whose navigator's kit declares no joints)
+  has the 3D model row and no streams under Body.
 - **The robot's eye, what it decided and the watch page** (RFC-0013, prototype; the three.js page
   only, `createShell(adapter, {eye: true, watch})`).
   - **Views `eye`, `chase`, `watch`** (`setView`, `#view=` of the URL hash; the layout switch has Eye

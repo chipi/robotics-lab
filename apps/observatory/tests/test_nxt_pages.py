@@ -67,6 +67,36 @@ def shot(page, name):
         page.screenshot(path=str(SHOTS / f"{name}.png"))
 
 
+PIXELS = """async ([withB64, withoutB64, cx, cy, r]) => {
+  const grab = async (b64) => { const bm = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: 'image/png' })), c = document.createElement('canvas');
+    c.width = bm.width; c.height = bm.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0); return (x, y) => g.getImageData(Math.round(x), Math.round(y), 1, 1).data; };
+  const a = await grab(withB64), b = await grab(withoutB64);
+  const diff = (x, y) => { const p = a(x, y), q = b(x, y); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); };
+  const N = 72, unit = [...Array(N)].map((_, k) => [Math.cos(2 * Math.PI * k / N), Math.sin(2 * Math.PI * k / N)]);
+  // the ring is drawn two pixels wide when, at most angles, two of the three pixels across it (r - 1, r, r + 1) have changed
+  const thick = unit.filter(([ux, uy]) => [-1, 0, 1].filter((d) => diff(cx + (r + d) * ux, cy + (r + d) * uy) > 45).length >= 2).length / N;
+  // the heading: points just off the axis, ahead of the centre and their mirror behind it, differ in the picture where the robot points ahead
+  const pairs = [[0.4, 0.12], [0.5, -0.12], [0.5, 0.12], [0.4, -0.12]].map(([f, g]) => { const p = a(cx + f * r, cy + g * r), q = a(cx - f * r, cy + g * r); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); });
+  return { ring: thick, heading: pairs.reduce((s, v) => s + v, 0) / pairs.length };
+}"""
+
+
+def footprint(page, radius):
+    """What the Top view draws of the truth's robot (N9): the share of a circle of the footprint's radius that is drawn two pixels wide, and the
+    share of points ahead of the centre and behind it that differ from the same view with the robot hidden."""
+    c = page.evaluate("window.miniview.internals.adapter.project([0.3, 0, 0.02])")
+    e = page.evaluate(f"window.miniview.internals.adapter.project([{0.3 + radius}, 0, 0.02])")
+    import base64
+
+    shown = base64.b64encode(page.screenshot()).decode()
+    for sid in ("truth.pose", "belief.pose"):
+        call(page, f"window.miniview.setVisible('{sid}', false)")
+    hidden = base64.b64encode(page.screenshot()).decode()
+    for sid in ("truth.pose", "belief.pose"):
+        call(page, f"window.miniview.setVisible('{sid}', true)")
+    return {**page.evaluate(PIXELS, [shown, hidden, c[0], c[1], e[0] - c[0]]), "r_px": round(e[0] - c[0], 1)}
+
+
 def span_of(run):
     pad = max(0.05, 0.012 * (run["t1"] - run["t0"]))
     return run["t0"] - pad, run["t1"] + pad
@@ -330,6 +360,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         insp = page.evaluate("document.getElementById('inspBody').innerText")
         check("the Moment has no Depth frame and no Raw depth frame block for it, a Range one in their place",
               "Depth frame" not in insp and "Raw depth frame" not in insp and "Range" in insp, insp)
+        call(page, "window.miniview.setView('top')")
+        call(page, "window.miniview.setTime(0.3)")
+        page.wait_for_timeout(800)
+        fp = footprint(page, 0.08)
+        check("Top draws the robot's footprint (its run record's radius, 0.08 m) as a ring two pixels wide all round, and its heading as a wedge: the picture ahead of the centre is not its mirror behind",
+              fp["ring"] >= 0.97 and fp["heading"] >= 40, fp)
         check("the range run logged no error", not [m for m in logs if "favicon.ico" not in m], logs[:3])
         ctx.close()
 

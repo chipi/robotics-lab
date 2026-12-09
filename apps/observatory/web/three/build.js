@@ -258,6 +258,16 @@ function robotMesh(r, h, hex) {
   g.add(new THREE.Line(head, lineMat(hex)));
   const dot = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, h], 3));
   g.add(new THREE.Points(dot, new THREE.PointsMaterial({ color: hex, size: 7, sizeAttenuation: false, toneMapped: false })));
+  // the footprint on the floor, which the top view looks straight down on, where the cylinder's one-pixel edge and the dot were all there was
+  // of the robot: a ring of its radius, two pixels wide, and the heading as a wedge that points the way it faces (+x of the robot)
+  if (r > 0) {
+    const N = 48, circle = [];
+    for (let k = 0; k <= N; k++) circle.push(r * Math.cos((2 * Math.PI * k) / N), r * Math.sin((2 * Math.PI * k) / N), 0);
+    const edge = new ThickLine(hex, 2);
+    edge.set(new Float32Array(circle), N + 1); edge.range(0, N + 1);
+    const wedge = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([r, 0, 0, 0.1 * r, 0.55 * r, 0, 0.1 * r, -0.55 * r, 0], 3));
+    g.add(edge, new THREE.Mesh(wedge, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })));
+  }
   return g;
 }
 
