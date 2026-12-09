@@ -425,7 +425,10 @@ def guide_control(page, snap, mc_base, desc):
     page.wait_for_function("!!window.__mc.body", timeout=30000)
     if desc:
         page.wait_for_function(f"window.__mc.body.state() && window.__mc.body.state().meshes === {desc['n_visuals']}", timeout=60000)
-    snap("03-robot-body")
+    # the sheet's trace is live: it fills for 20 s after the page opens and then slides with each sample, so no two pictures of it are alike. The shot waits for
+    # the window to be full (so it shows the 20 s the guide describes) and is taken as it is, as the run under way is
+    page.wait_for_function("(() => { const t = document.querySelector('#rp-partsheet .tr-range span:nth-child(2)'); return !!t && parseInt(t.textContent) >= 38; })()", timeout=30000)
+    snap("03-robot-body", quick=True)
     page.click("#tab-modules")
     page.wait_for_selector("#rp-modules-body [data-plugin]", timeout=15000)
     snap("04-robot-modules")
@@ -481,7 +484,7 @@ def guide_control(page, snap, mc_base, desc):
     snap("12-goal-to-object", before=lambda: page.locator("#g-run").scroll_into_view_if_needed())
     stage_cancelling(page, mc_base)
     snap("13-run-cancelling-staged", before=lambda: page.locator("#run-detail").scroll_into_view_if_needed())
-    page.unroute(RUN_URL)
+    page.unroute_all(behavior="wait")      # not unroute(RUN_URL): a poll the route is inside of (its fetch) would have its fulfill refused, "Route is already handled!", on the next call
     stage_stop_failed(page)
     snap("14-stop-not-sent-staged")
     page.click("#stop-fail-x")
