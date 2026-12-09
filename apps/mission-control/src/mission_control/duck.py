@@ -229,7 +229,11 @@ class RemoteGate:
             raise GateError("unknown_connection", "this connection is closed")
 
         def call(m, p):
-            if cid not in self._wires:
+            wire = self._wires.get(cid)
+            if wire is not None and not wire.alive:
+                self.close_wire(cid)        # its lease died with it (RFC-0017): the command goes to the gate on a new connection, which answers no_lease
+                wire = None
+            if wire is None:
                 self._connect(cid)
             return self._wires[cid].call(m, p)
         return self.link.via(call, method, params or {})

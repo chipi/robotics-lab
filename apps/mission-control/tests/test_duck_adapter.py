@@ -865,4 +865,29 @@ def gone_facts():
 
 
 check("and its own connection is made again: a read through it (the facts) answers", wait_for(lambda: (gone_facts() or {}).get("interface", {}).get("model_api") == 2, 15), gone_facts())
+
+
+def gone_call(method, path, body=None):
+    req = urllib.request.Request(GONE_BASE + path, data=json.dumps(body).encode() if body is not None else None, method=method,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        return json.loads(exc.read())
+
+
+# D6: a lease dies with its connection when the gate goes away (RFC-0017); the client's next command is the gate's no_lease, not an internal error
+held = gone_call("POST", "/robots/duck-gone/lock", {"client": "script"})["lock"]
+check("a client takes the lease on its own connection", held["lease_id"] is not None and gone_robot()["lock"]["holder"] == "script", held)
+gone_proxy.stop()
+check("the gate is gone: the robot is offline", wait_for(lambda: gone_robot()["online"] is False, 20), gone_robot().get("online"))
+gone_proxy = Proxy(GONE, tmp / "robotd.sock", open_methods=DUCK_READS, takeover_names={"operator-laptop"}, log=tmp / "gone-gate-2.jsonl", lease_s=10.0)
+gone_proxy.start()
+check("the gate is back: the robot is online and nobody holds the lease", wait_for(lambda: gone_robot()["online"], 20) and gone_robot()["lock"]["holder"] is None, gone_robot())
+after = gone_call("POST", "/robots/duck-gone/drive", {"vx": 0.2, "vyaw": 0.0, "session": held["session"]})
+check("must fail: the client's next command is refused no_lease (the lease died with the connection), not an internal ConnectionError",
+      (after.get("error") or {}).get("code") == "no_lease", after)
+check("a fresh lock works", gone_call("POST", "/robots/duck-gone/lock", {"client": "script"}).get("ok") is True)
+
 finish("test_duck_adapter")

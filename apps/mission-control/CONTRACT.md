@@ -104,6 +104,9 @@ The lease lasts `lease_s` (10 to 30 s, default 20) without a command or a renew.
 release, STOP and takeover. After any end the session is dead (`lease_ended`, with the reason) and
 the holder must acquire again, which works only if the robot is free. A goal run holds the robot
 through its navigator, in the name of that navigator (the fake's is `fake-navigator`).
+A lease also ends with the connection it was taken on: a gate that goes away and comes back has
+no holder, and the old session's next command is `409 no_lease` (RFC-0017), never an internal
+error; the client acquires again.
 
 ## Goals
 
