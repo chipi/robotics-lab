@@ -13,6 +13,10 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 ## Open notes
 
 - [Handover](HANDOVER.md) — start here: the living status of the MVP 1 wrap-up.
+- [The acceptance pass after RFC-0038 step 10](ACCEPTANCE-PASS.md) — the NXT and the duck driven
+  through both apps, 2026-12-09; the gaps N1 to N13 and D1 to D7, each marked when fixed.
+- [The Workshop: plan](WORKSHOP-PLAN.md) — the third app for sensors (benches in each simulator and
+  live), its seams and its phases, accepted 2026-12-09; the PRD and RFCs to write.
 - [The learning arc: the plan and its gates](LEARNING-ARC-PLAN.md) — the plan of record: where we
   are, the milestones and milestone A's definition of done, the steps, the gates.
 - [Inputs for the architecture document](ARCHITECTURE-INPUTS.md) — what we settle while labs run,

@@ -1,0 +1,59 @@
+# The Workshop: plan
+
+**Status:** plan, accepted by the operator 2026-12-09 (timing and phases). The PRD and RFCs below
+are not written yet; nothing is built. Mockup:
+<https://claude.ai/artifact/GaQCaduKNDyq88t3TSakJg> (inventory, the ultrasonic's bench, kinds,
+live compare, sessions, profiles).
+
+The Workshop is a third app beside Mission Control and the Observatory: an inventory of every sensor
+we own or have ordered, a bench per sensor in each simulator (MuJoCo first, Gazebo with MVP 2) and
+live, a comparison of the two that finds gaps, and the settings we choose, written back to a sensor
+profile with the session as evidence.
+
+## Who owns what
+
+- **Mission Control:** robots, leases, sites, goals and mission planning (`libs/missions`).
+- **The navigator:** navigation: localise, plan the path, drive to the goal (`libs/navcore`).
+- **The Observatory:** reading runs; it turns a moment of a run into a bench case.
+- **The Workshop:** sensors, units, bench sessions, and proposals to change a sensor profile. It
+  never drives a robot.
+
+## Seams
+
+| Seam | Use | New? |
+| --- | --- | --- |
+| Sensor profile (`runfile`, JSON Schema) | read by Mission Control, the runner and the navigator; the Workshop writes proposals, reviewed like code | new (19 in RFC-0033's register) |
+| Run format (8) | a bench session is a run; missions record more per sensor | extended |
+| Gate and leases (3), LEGO connector (18), camera socket (7) | live mode is a gate client and takes a lease | existing |
+| Simulator host (5), scene file (12) | bench scenes are scene files | existing |
+| Bench case | the Observatory hands a pose, a target and a window of streams to the Workshop | new, small |
+
+## Order (accepted 2026-12-09)
+
+1. Now: the acceptance gaps, then D7 (the Body inspector), then RFC-0038 steps 11 and 8 and
+   RFC-0040 S4 to S6, as planned.
+2. **Phase 0, before RFC-0039 is built:** sensor profiles, units and their schemas (the robot
+   profile refers to them); the inventory, read only.
+3. **Phase 1, with RFC-0039's lidar step:** MuJoCo benches for the ultrasonic and the lidar; sessions
+   as runs.
+4. **Phase 2:** live mode, the cameras first (depthai and pyrealsense2 are new dependencies: the
+   operator's approval first); live compare and its gap rules; proposals.
+5. **With MVP 2:** the Gazebo column, each Gazebo sensor model benched as MVP 2 adds it.
+
+## Documents to write
+
+- PRD-007: the Workshop (PRD-006 is reserved for the language models, RFC-0041).
+- RFC-0042: the Workshop app, its seams and its phases.
+- RFC-0043: sensor profiles, units and the profile schemas, aligned with standards (ROS
+  `sensor_msgs`, REP-103, 105, 117, 118, 145, URDF, SDFormat, MJCF, the `camera_info` YAML; SensorML
+  and IEEE 1451 TEDS read before deciding).
+- Then a review of the three by the advisor (Fable), its findings brought to the operator.
+
+## Open
+
+- Sensor pictures: rendered from 3D models (LDraw for LEGO; the makers' CAD where official). A STEP
+  converter would be a new dependency.
+- Writing sim adapters: a conformance test per kind, scaffolds, golden recordings, noise fitting,
+  Claude writing to a failing conformance test.
+- Missing for full use: hardware discovery, time sync and latency, rigs (extrinsics), checkerboard
+  calibration (OpenCV, a new dependency), conditions, CI re-runs of the sim benches, a report.
