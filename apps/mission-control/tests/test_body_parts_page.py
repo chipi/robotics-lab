@@ -67,6 +67,10 @@ async () => {
   out.missingLive = miss('left', status);
   out.lightMotor = P.light(by.left, rd('left', {}), {}, true).why;
   out.tile = Q.partText(by.left, rd('left', {})).sub;
+  const withCurrent = { joints: { left: 0.5 }, joint_currents_ma: { left: 13.14 } };
+  out.currentReal = Q.partText(by.left, rd('left', withCurrent), false).sub;
+  out.currentSim = Q.partText(by.left, rd('left', withCurrent), true).sub;
+  out.simOf = [P.simOf({ profile: { variant: 'sim' } }), P.simOf({ profile: { variant: 'real' } }), P.simOf({}), P.simOf(null)];
   return out;
 }
 """
@@ -103,6 +107,9 @@ with sync_playwright() as p:
         check("must fail: one wording for a missing angle on the tile, the dot and the sheet: 'no angle sent'", all("no angle sent" in w for w in wording), wording)
         check("must fail: a named motor with no angle (offline, not yet reported) is not said to have no encoder", "no encoder" not in dict(r["missingMotor"]).get("angle", ""), r["missingMotor"])
         check("an idler's missing angle says why: no motor, no encoder", "no motor, no encoder" in dict(r["missingIdler"]).get("angle", ""), r["missingIdler"])
+        check("must fail: a real robot's current is in mA, a simulated one's is the actuator force and says so, never mA",
+              "13.1 mA" in r["currentReal"] and "13.1 sim force" in r["currentSim"] and "mA" not in r["currentSim"], [r["currentReal"], r["currentSim"]])
+        check("must fail: a robot is simulated when its profile's variant is sim", r["simOf"] == [True, False, False, False], r["simOf"])
         check("must fail: a part that reports its angle and sends its fields has no NOT SENT YET entry for the temperature the card already says",
               "temperature" not in dict(r["missingLive"]), r["missingLive"])
     finally:

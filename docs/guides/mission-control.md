@@ -110,9 +110,17 @@ Mission Control and Observatory on free ports.
    comes from (LIVE from the robot's state, DESCRIPTION from `robot.urdf`, PROFILE) and what the
    robot does not send says NOT YET. A strip of tiles under the view lists every part. A joint with
    a recent alarm also changes colour on the model. This needs the robot's meshes on the machine
-   (`make robots`); without them the Overview card says so and nothing is drawn.
+   (`make robots`); without them the Overview card says so and nothing is drawn. A wheeled or
+   tracked robot has no joints in that sense: a motor the profile names (`joints.names`) is a
+   *motor*, a wheel or idler it does not name has no motor and no encoder and says so, and the
+   part list is titled Motors.
 
     ![The Body tab](../assets/screenshots/guides/mission-control/03-robot-body.png)
+
+    The picture is the guides' fake duck, not a real one: its stance and its angles are made up
+    for the shot (they are not a walk), and the fake sends no current. On a simulated duck the
+    current is the simulator's actuator force, a stand-in for a servo's current: it is tagged
+    "sim stand-in (actuator force)" and never shown in mA. A real duck's current is in mA.
 
 4. **Modules tab.** The software modules the profile names (locomotion, sensors, localisation)
    with their configured values for the running variant. Mission Control is not told what a module

@@ -5,6 +5,10 @@
 
 const DEG = 180 / Math.PI;
 export const NO_ANGLE = 'no angle sent';
+// a simulated robot's "current" is the simulator's actuator force, a stand-in (CONTRACT.md, joint_currents_ma), not a servo's mA: the unit says so
+export const simOf = (robot) => !!(robot && robot.profile && robot.profile.variant === 'sim');
+export const currentText = (ma, sim) => ma.toFixed(1) + (sim ? ' sim force' : ' mA');
+export const CURRENT_TAG = 'sim stand-in (actuator force)';
 export const sgn = (v, d) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
 export const deg = (rad, d = 1) => sgn(rad * DEG, d) + '°';
 export const pct = (v, lo, hi) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));

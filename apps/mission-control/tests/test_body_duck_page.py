@@ -283,6 +283,10 @@ with sync_playwright() as p:
         page.emulate_media(color_scheme="light")
         page.wait_for_timeout(500)
         page.screenshot(path=str(SHOTS / "d7-duck-desktop-light.png"), full_page=True)
+        tone = {"ok": "status-ok", "bad": "status-error", "unsure": "status-unsure"}[page.locator("#rp-partsheet .ps-state").get_attribute("data-tone")]
+        check("must fail: in the light theme the state badge's text is the -on tone (4.5:1 on the card), its outline the solid tone",
+              page.evaluate("(() => { const e = document.querySelector('#rp-partsheet .ps-state'); return [getComputedStyle(e).color, getComputedStyle(e).borderTopColor]; })()")
+              == [rgb(tone + "-on"), rgb(tone)], tone)
         check("in the light theme a dot is the light token", dotc(names[4]) == rgb("status-error") and dotc(names[0]) == rgb("status-ok") and rgb("status-ok") != "rgb(60, 200, 90)", dotc(names[0]))
         page.set_viewport_size({"width": 390, "height": 800})
         page.wait_for_timeout(600)

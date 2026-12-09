@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createBody, jointStates, tokenColors } from '/lib/body/body.js';
 import { createStage, STAGE_LAYER } from '/lib/stage/stage.js';
 import { presetPose, fitPose, moveTo } from '/lib/stage/camera.js';
-import { buildParts } from './bodyparts.js';
+import { buildParts, simOf } from './bodyparts.js';
 import { createPanels } from './bodypanels.js';
 import { createOverlay } from './bodylabels.js';
 
@@ -38,7 +38,7 @@ function frame(v) {
   renderer.render(scene, camera);
   v.labels = v.labelsUser ?? w >= 640;                            // labels need room: off on a phone until the viewer asks, on a desktop until they say no
   v.overlay.setLabels(v.labels);
-  if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds });
+  if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds, sim: simOf(v.ctx.robot) });
 }
 
 // where each part is on the screen, in pixels of the view: its link's middle on the model (a sensor: its mount from the profile, in the root link's frame)
@@ -142,7 +142,7 @@ function refresh(v) {
   v.litLink = part && part.kind !== 'sensor' ? part.link : null;
   v.body.highlight(v.litLink, { color: tokenColors().alert });
   v.shown = v.panels.paint(v.parts, { ...v.ctx, sel: v.sel, hover: v.hover, states: v.states });
-  v.overlay.paint(v.shown.rds, v.shown.lts, { sel: v.sel, hover: v.hover });
+  v.overlay.paint(v.shown.rds, v.shown.lts, { sel: v.sel, hover: v.hover, sim: simOf(v.ctx.robot) });
   draw(v);
 }
 

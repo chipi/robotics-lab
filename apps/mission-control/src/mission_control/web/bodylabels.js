@@ -3,7 +3,7 @@
 // that get one, a label in a gutter at the side with a leader line to the dot. A dot, a label and a tile all do the same two things: hover lights the
 // part, a click pins it in the part sheet. Orange (--sel) marks only the part the pointer is on or that is pinned, with its leader line.
 import { partText } from './bodypanels.js';
-import { sgn, kicker } from './bodyparts.js';
+import { sgn, kicker, currentText, CURRENT_TAG } from './bodyparts.js';
 
 const CARD_W = 156, CARD_H = 78, GAP = 8, PAD = 10, STUB = 16, TOP = 52, APART = 20, DRIFT = 34;
 const NS = 'http://www.w3.org/2000/svg';
@@ -44,7 +44,7 @@ export function createOverlay(box, on) {
   // what each label says, the tone of each dot and which one is pinned or lit: called with the readouts of the moment
   function paint(rds, lts, state) {
     for (const p of parts) {
-      const it = items.get(p.id), rd = rds.get(p.id), lt = lts.get(p.id), t = partText(p, rd);
+      const it = items.get(p.id), rd = rds.get(p.id), lt = lts.get(p.id), t = partText(p, rd, state.sim);
       it.dot.dataset.tone = lt.tone; it.card.dataset.tone = lt.tone;
       it.val.textContent = t.val;
       it.flag.textContent = p.kind === 'joint' && rd.angle != null ? (rd.target != null ? 'tgt ' + sgn(rd.target, 2) + ' · ' : '') + lt.why : lt.why;
@@ -67,7 +67,7 @@ export function createOverlay(box, on) {
     if (!p || !state.rds) { tip.hidden = true; return; }
     const rd = state.rds.get(p.id), a = last.anchors.get(p.id);
     if (!a || !a.ok) { tip.hidden = true; return; }
-    const rows = p.kind === 'joint' ? [['angle', rd.angle != null ? sgn(rd.angle, 3) : '—'], ['target', rd.target != null ? sgn(rd.target, 3) : '—'], ['current', rd.current != null ? rd.current.toFixed(1) + ' mA' : '—']]
+    const rows = p.kind === 'joint' ? [['angle', rd.angle != null ? sgn(rd.angle, 3) : '—'], ['target', rd.target != null ? sgn(rd.target, 3) : '—'], ['current', rd.current != null ? currentText(rd.current, state.sim) : '—']]
       : p.kind === 'sensor' ? [['reading', partText(p, rd).val]] : [['battery', rd.battery != null ? rd.battery.toFixed(0) + ' %' : '—']];
     tip.replaceChildren();
     const k = el('div', 'bl-tk'); k.textContent = kicker(p) + (p.joint ? ' · ' + p.joint : '');
@@ -75,7 +75,9 @@ export function createOverlay(box, on) {
     const g = el('div', 'bl-tg');
     for (const [a1, b1] of rows) { const x = el('span'), y = el('span', 'num'); x.textContent = a1; y.textContent = b1; if (a1 === 'target' && b1 !== '—') y.className = 'num tgt'; g.append(x, y); }
     const h = el('div', 'bl-th'); h.textContent = 'Click to pin it in the part sheet';
-    tip.append(k, n, g, h);
+    tip.append(k, n, g);
+    if (state.sim && p.kind === 'joint' && rd.current != null) { const t = el('div', 'bl-ts'); t.textContent = 'LIVE · ' + CURRENT_TAG; tip.append(t); }
+    tip.append(h);
     tip.hidden = false;
     tip.style.left = Math.max(PAD, a.x + 26 + 210 > last.W - PAD ? a.x - 236 : a.x + 26) + 'px';
     tip.style.top = Math.max(PAD, Math.min(last.H - tip.offsetHeight - PAD, a.y - 16)) + 'px';

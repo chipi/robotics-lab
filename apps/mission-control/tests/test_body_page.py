@@ -317,7 +317,15 @@ with sync_playwright() as p:
         check("must fail: the strip has a tile for each moving joint, in the order of the chain, with its angle and, where the robot sends them, target and current",
               st_["parts"] == ["left_hip_pitch", "left_knee"] and page.locator("#rp-strip .tile").count() == 2
               and "+0.50 rad" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text() and "tgt +0.45" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text()
-              and "12.5 mA" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text(), page.locator("#rp-strip").inner_text())
+              and "12.5 sim force" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text(), page.locator("#rp-strip").inner_text())
+        check("must fail: the simulated robot's current is the actuator force, not a servo's mA: the card says LIVE, sim stand-in (actuator force) and the tile and label never say mA",
+              "sim stand-in (actuator force)" in page.locator("#rp-partsheet .ps-card", has_text="Current").inner_text() and "mA" not in page.locator("#rp-strip").inner_text()
+              and "mA" not in page.locator("#rp-body-view .bl-cards").inner_text(), page.locator("#rp-partsheet .ps-card", has_text="Current").inner_text())
+        page.locator("#rp-strip .tile[data-part=left_hip_pitch]").hover()
+        page.wait_for_timeout(200)
+        check("must fail: the hover card says the same for its current row", "sim force" in page.locator("#rp-body-view .bl-tip").inner_text() and "mA" not in page.locator("#rp-body-view .bl-tip").inner_text(),
+              page.locator("#rp-body-view .bl-tip").inner_text())
+        page.mouse.move(5, 5)
         check("must fail: the first part with an angle is pinned at first: the sheet names it, its link and joint, and says it is a revolute joint",
               st_["selected"] == "left_hip_pitch" and "Left hip pitch" in sheet_() and "link thigh" in sheet_() and "joint left_hip_pitch" in sheet_() and "revolute" in sheet_(), sheet_()[:300])
         check("must fail: the sheet shows the angle in rad and degrees, the target and the error from the robot's state",

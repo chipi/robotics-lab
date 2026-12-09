@@ -1,7 +1,7 @@
 // The Body tab's part sheet, the strip of part tiles under the view and the "body at a glance" line (acceptance gap D7), painted from bodyparts.js's
 // readouts. Every value says where it comes from: LIVE (the robot's state), DESCRIPTION (robot.urdf), PROFILE (the robot's profile) or NOT YET (no robot
 // sends it). Text goes in by textContent. A tile is built once per set of parts and updated in place, so a focused tile stays focused at 2 Hz.
-import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf, bodyKind, NO_ANGLE } from './bodyparts.js';
+import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf, bodyKind, NO_ANGLE, simOf, currentText, CURRENT_TAG } from './bodyparts.js';
 import { traceBlock } from './bodytrace.js';
 
 const el = (tag, cls, ...kids) => {
@@ -82,7 +82,7 @@ function sheet(part, parts, ctx, rd, lt) {
     body.push(limits(part, rd));
     body.push(el('div', 'ps-cards3',
       rd.velocity != null ? card('Velocity', sgn(rd.velocity, 2), 'live', 'rad/s') : card('Velocity', '—', 'none', 'not sent', true),
-      rd.current != null ? card('Current', rd.current.toFixed(1), 'live', 'mA') : card('Current', '—', 'none', 'not sent', true),
+      rd.current != null ? card('Current', rd.current.toFixed(1), 'live', simOf(ctx.robot) ? CURRENT_TAG : 'mA') : card('Current', '—', 'none', 'not sent', true),
       card('Temperature', '—', 'none', 'per motor', true)));
     body.push(traceBlock(part, ctx, WINDOW_S, el));
   } else if (part.kind === 'joint') {
@@ -122,13 +122,13 @@ function makeTile(part, on) {
 }
 
 // the value, the second line and where the angle sits within the limits (percent, null when it has no limits), for a tile and a label
-export function partText(part, rd) {
+export function partText(part, rd, sim = false) {
   let val, sub, mark = null;
   if (part.kind === 'joint') {
     val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '\u2014';
     const bits = [];
     if (rd.angle == null) bits.push(NO_ANGLE);
-    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(rd.current.toFixed(1) + ' mA'); }
+    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(currentText(rd.current, sim)); }
     sub = bits.join(' \u00b7 ');
     if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = { at: pct(rd.angle, part.lower, part.upper), target: rd.target != null ? pct(rd.target, part.lower, part.upper) : null, zero: pct(0, part.lower, part.upper) };
   } else if (part.kind === 'sensor') { val = sensorText(part, rd) ?? '\u2014'; sub = 'sensor'; }
@@ -136,11 +136,11 @@ export function partText(part, rd) {
   return { val, sub, mark };
 }
 
-function paintTile(t, part, rd, lt, selected, active) {
+function paintTile(t, part, rd, lt, selected, active, sim) {
   t.setAttribute('aria-pressed', String(selected));
   t.classList.toggle('on', active);
   t.querySelector('.dot').dataset.tone = lt.tone;
-  const { val, sub, mark } = partText(part, rd);
+  const { val, sub, mark } = partText(part, rd, sim);
   t.querySelector('.tile-val').textContent = val;
   t.querySelector('.tile-sub').textContent = sub;
   const m = t.querySelector('.tile-mark');
@@ -178,7 +178,7 @@ export function createPanels(hosts, on) {
         hosts.strip.replaceChildren(...tiles.values());
       }
       const active = ctx.hover ?? ctx.sel;
-      for (const p of parts) paintTile(tiles.get(p.id), p, rds.get(p.id), lts.get(p.id), p.id === ctx.sel, p.id === active);
+      for (const p of parts) paintTile(tiles.get(p.id), p, rds.get(p.id), lts.get(p.id), p.id === ctx.sel, p.id === active, simOf(ctx.robot));
       hosts.glance.textContent = glanceText(parts, ctx);
       const part = parts.find((p) => p.id === ctx.sel) || parts[0];
       if (!part) { hosts.sheet.replaceChildren(el('div', 'empty', 'This robot has no parts to show.')); return { rds, lts }; }
