@@ -2,6 +2,7 @@
 library only: the YAML is a subset read here (the dependency a full reader would be is not taken), the PGM is `P5`.
 
     g = gridfile.read("maps/flat.yaml", sha256="ab12...")      # GridFileError, naming the file and the rule, for anything outside what follows
+    g = gridfile.parse(yaml_bytes, pgm_bytes)                  # the same from bytes in memory (Mission Control checks an upload before it keeps it)
     g.cells, g.width, g.height, g.resolution_m, g.origin      # "#" occupied, "." free, "?" unknown; rows lowest-y first, the core's grid
     gridfile.write(folder, "flat", cells, w, h, 0.05, (x0, y0))   # a converter's grid (runfile.scenemap) as the pair the reader takes
 
@@ -213,6 +214,13 @@ def write(folder, name: str, cells: str, width: int, height: int, resolution_m: 
     return folder / f"{name}.yaml"
 
 
+def _meta(yaml_bytes: bytes, path: Path) -> dict:
+    try:
+        return _checked(parse_yaml(yaml_bytes.decode("utf-8"), path.name), path.name)
+    except UnicodeDecodeError:
+        raise GridFileError(f"{path}: not UTF-8 text") from None
+
+
 def read(yaml_path, sha256: str | None = None) -> GridFile:
     """The pair `yaml_path` names, parsed. With `sha256`, the pair's must be that: a mismatch is refused naming both."""
     path = Path(yaml_path)
@@ -220,15 +228,19 @@ def read(yaml_path, sha256: str | None = None) -> GridFile:
         yaml_bytes = path.read_bytes()
     except OSError as exc:
         raise GridFileError(f"{path}: cannot be read: {exc.strerror or exc}") from None
+    meta = _meta(yaml_bytes, path)
     try:
-        meta = _checked(parse_yaml(yaml_bytes.decode("utf-8"), path.name), path.name)
-    except UnicodeDecodeError:
-        raise GridFileError(f"{path}: not UTF-8 text") from None
-    image = path.parent / meta["image"]
-    try:
-        pgm_bytes = image.read_bytes()
+        pgm_bytes = (path.parent / meta["image"]).read_bytes()
     except OSError as exc:
         raise GridFileError(f"{path.name}: its image {meta['image']!r} cannot be read from {path.parent}: {exc.strerror or exc}") from None
+    return parse(yaml_bytes, pgm_bytes, path, sha256)
+
+
+def parse(yaml_bytes: bytes, pgm_bytes: bytes, yaml_path="map.yaml", sha256: str | None = None) -> GridFile:
+    """The pair as bytes already in memory (an upload, checked before it is kept): what `read` makes of the files, with `yaml_path` only a name
+    for the messages and the result. The bytes hashed are the bytes parsed."""
+    path = Path(yaml_path)
+    meta = _meta(yaml_bytes, path)
     digest = pair_sha256(yaml_bytes, pgm_bytes)
     if sha256 is not None and digest != sha256:
         raise GridFileError(f"{path}: the pair's sha256 is {digest}, the goal names {sha256}: a map is immutable, so this is not the map it was told")

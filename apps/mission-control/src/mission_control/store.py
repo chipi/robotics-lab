@@ -7,7 +7,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # version -> what takes a store of that version to the next.
 MIGRATIONS = {
@@ -23,6 +23,15 @@ MIGRATIONS = {
        " data TEXT NOT NULL, PRIMARY KEY (run_id, n));",
     # to 5: the robot's facts as read when the run started (RFC-0032 section 3.1), so a run says what the robot ran
     4: "ALTER TABLE goal_runs ADD COLUMN facts TEXT;",
+    # to 6: a site's maps (RFC-0040 section 3.1, step S3): the record of each; the files are in a folder beside the store. A site that
+    # exists has no map, so nothing is converted; one default per site is the unique index
+    5: "CREATE TABLE site_maps ("
+       " site_id TEXT NOT NULL REFERENCES sites(id), id TEXT NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL,"
+       " format TEXT NOT NULL, anchor TEXT NOT NULL, resolution_m REAL NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,"
+       " origin TEXT NOT NULL, sha256 TEXT NOT NULL, original TEXT NOT NULL, provenance TEXT NOT NULL, parent TEXT,"
+       " is_default INTEGER NOT NULL DEFAULT 0, retired INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL,"
+       " PRIMARY KEY (site_id, id));"
+       " CREATE UNIQUE INDEX site_maps_one_default ON site_maps(site_id) WHERE is_default = 1;",
 }
 
 SCHEMA = """
@@ -40,6 +49,13 @@ CREATE TABLE objects (
   landmark REAL NOT NULL, permanence REAL, confidence REAL NOT NULL, n INTEGER NOT NULL,
   unique_kind INTEGER NOT NULL, first_seen REAL NOT NULL, last_seen REAL NOT NULL,
   seen_by TEXT NOT NULL, evidence TEXT NOT NULL, PRIMARY KEY (site_id, id));
+CREATE TABLE site_maps (
+  site_id TEXT NOT NULL REFERENCES sites(id), id TEXT NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL,
+  format TEXT NOT NULL, anchor TEXT NOT NULL, resolution_m REAL NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
+  origin TEXT NOT NULL, sha256 TEXT NOT NULL, original TEXT NOT NULL, provenance TEXT NOT NULL, parent TEXT,
+  is_default INTEGER NOT NULL DEFAULT 0, retired INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+  PRIMARY KEY (site_id, id));
+CREATE UNIQUE INDEX site_maps_one_default ON site_maps(site_id) WHERE is_default = 1;
 CREATE TABLE robot_sites (robot_id TEXT PRIMARY KEY, site_id TEXT NOT NULL REFERENCES sites(id));
 CREATE TABLE goals (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, folder TEXT NOT NULL, spec TEXT NOT NULL,
