@@ -29,8 +29,8 @@ check("the duck's list: the IMU, the navigator's four, the measured joints, then
       names[:11] == ["pitch_deg", "roll_deg", "pitch_rate_dps", "qw", "qx", "qy", "qz", "nearest_mm", "block_m", "room_m", "turning"]
       and names[11:13] == ["joint_a", "joint_b"] and names[13:] == [s["name"] for s in body.joint_signals(("a", "b")) + body.SIGNALS], names)
 lego = runlog.declared_signals(imu=False, body_state=False)
-check("a robot with no IMU, no joints and no body declares the navigator's four only",
-      [s["name"] for s in lego] == ["nearest_mm", "block_m", "room_m", "turning"], lego)
+check("a robot with no IMU, no joints and no body declares the navigator's four and the move's limits (every robot's state has them)",
+      [s["name"] for s in lego] == ["nearest_mm", "block_m", "room_m", "turning", "move_limited_by"], lego)
 
 try:
     rl = runlog.RunLog(tmp, robot, "unmapped", "g1", "goal-run", lego, {"program": "nxt-nav", "version": "0"}, started_at_ns=1_700_000_000_000_000_000,

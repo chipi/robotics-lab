@@ -64,6 +64,10 @@ def declared_signals(joints: tuple = (), imu: bool = True, body_state: bool = Tr
     out += [{"name": f"joint_{n}", "kind": "number", "unit": "rad"} for n in joints]
     if body_state:
         out += body.joint_signals(joints) + body.SIGNALS
+    else:
+        # every robot's state carries `move.limited_by` (the robot protocol's move, RFC-0038 3.4; the LEGO connector's stops), and
+        # the navigator records it whatever the robot: undeclared, the first moving state ends the run's writing
+        out += [s for s in body.SIGNALS if s["name"] == "move_limited_by"]
     return out
 
 
