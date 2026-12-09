@@ -184,7 +184,11 @@ class GoalWatch:
             if self.truth_log:
                 self.copy.truth_ended(self.truth_log.last_ns)
             try:
-                self.copy.finish()
+                # the navigator's own run ends `ended` whatever its goal came to; the runner saw the goal's state, so the official run's end says it
+                if self.state in ENDS:
+                    self.copy.finish(self.state)
+                else:
+                    self.copy.finish()
             except (FileNotFoundError, ValueError) as e:
                 print(f"lab-nav-server: the run {self.key} could not be copied: {e}", flush=True)
         if self.truth_log:

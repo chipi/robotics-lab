@@ -94,6 +94,11 @@ A stop asked from outside is named in the navigator's own run as well: its stop 
 verdict when the stop ends the run, is `stopped_by_guardrail` or `cancelled` (the duck's
 `Navigator.stop_goal`).
 
+The runner's official run of a goal ends with the state it saw (`GoalWatch.finish`: `reached`,
+`refused`, `failed`, and the rest of the table above), not with the navigator's own `ended`, which
+the navigator writes whatever its goal came to. A run closed before the goal had an end state keeps
+the navigator's word.
+
 A goal with a place ends when the robot has stopped, not when it is told to stop (operator,
 2026-12-03): the navigator holds zero commands until its own odometry is still, at most a cap, and
 only then reports the end, so the runner's truth and verdict are of the robot at rest. The duck's

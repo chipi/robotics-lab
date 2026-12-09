@@ -344,7 +344,10 @@ fails when the two part).
 - `outcome`: the evaluator's verdict in one word, `pass`, `fail` or `no_verdict`, from the run's
   `evaluated` event; `null` for a run with none or recorded before its fields. `verdict` is the
   navigator's own end, which a challenge run ends `ended` whether it passed or failed, so the page's
-  badge shows the outcome where there is one (STABILIZE-E, E1b).
+  badge shows the outcome where there is one (STABILIZE-E, E1b). A goal run the runner copied
+  (`lab-nav-server`) ends with the goal's state, the one the runner saw: `reached`, `refused`,
+  `timeout`, `stalled`, `failed`, `cancelled`, `stopped_by_guardrail` (acceptance pass 2026-12-09,
+  N8); no evaluator judged it, so its `outcome` stays `null` and the badge shows that word.
 - `epochs`: the map to world transform from a time on (a reset simulator starts a new map; phase-1
   evaluations have one
   epoch per goal). The data view ignores epochs and draws the map frame as it is.
