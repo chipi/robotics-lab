@@ -128,6 +128,32 @@ none yet. The payload takes none.
   section 3.3: no prior plus live in v1).
 - Both refusals come before the robot is leased and before a run exists.
 
+### `map_mode: scene`, the runner's (RFC-0040 step S2; no new version)
+
+`goal.start` of the **runner** (`lab-nav-server`) takes `map_mode: "scene"`: plan on the simulator's
+scene as a known map. The navigator never sees it and the navigator's contract is unchanged: the
+runner converts the scene (`runfile.scenemap`: the boxes in the robot's band, the boxes below the
+floor and the drops occupied, the rest of the scene's bounds free; the cell is the profile's
+`localisation.grid_res_m`, the band its `footprint.height_m`), writes the PGM + YAML pair under its
+own `scene-maps` folder, removes `map_mode` and hands the navigator a `map` with `source:
+"grid_file"` and the identity anchor. A start pose is needed, as for any `map`. The four
+conditions of RFC-0040 section 3.5, each a refusal before the navigator is asked or a file written:
+
+| Condition | Refused with |
+| --- | --- |
+| the host has a truth (a simulator): a real robot cannot be given the scene | `scene_map_needs_truth` |
+| the goal is not `explore`, `inventory` or `go_to_object` | `scene_map_explores` |
+| the runner converts; the navigator is given a file, never the scene | (no refusal: `navcore` may not import the converter) |
+| the run records the mode | (no refusal: below) |
+
+A `map_mode` that is not `scene` and a goal that also names a `map` are refused `bad_map_mode`, as is
+a robot whose profile has no cell or no height. The record: the answer to `goal.start`, the official
+run's record and `runner.json` have `map {mode: "scene", scene, scene_sha256, map_path,
+map_sha256, resolution_m, band_m, extent, frame: "site"}` (the scene's checksum is the one in
+`evaluator_scene`); a goal with no `map_mode` has no such key. The navigator's own `map` event says
+`mode: "prior"`, `source: "grid_file"`: it was handed a file, and the runner's record is what says
+the file is the scene.
+
 ## 1.9
 
 A point goal may name its own lethal ring, `conditions.clearance_m` (the `point` kind above), in

@@ -42,7 +42,7 @@ import time
 from pathlib import Path
 
 import simhost
-from labrunner import robots
+from labrunner import robots, scenemode
 from labrunner.camera import CameraServer
 from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, impairment_in_force,
                               evaluator_truth, navigator_env, refuse_controller_unless_sim, truth_connections)
@@ -73,10 +73,13 @@ READS = ("map", "state", "objects", "inventory", "site_pose")   # what the navig
 class GoalWatch:
     """One goal run: its truth sampled, its truth guardrails checked, its run copied into the official one."""
 
-    def __init__(self, runner: "NavRunner", key: str, guardrails: list, evaluator, navigator_profile: dict | None = None):
+    def __init__(self, runner: "NavRunner", key: str, guardrails: list, evaluator, navigator_profile: dict | None = None,
+                 map_record: dict | None = None):
         """`evaluator`: the profile this goal is evaluated by (labrunner.robots.read_profile, read at its goal.start), recorded in the
-        official run and runner.json beside what the navigator said it runs (`navigator_profile`)."""
-        self.runner, self.key = runner, key
+        official run and runner.json beside what the navigator said it runs (`navigator_profile`). `map_record`: the map mode the runner
+        handed the navigator (`scenemode.hand_over`), recorded as the official run's `map` and in runner.json; none for a goal that plans on
+        what its robot senses (nothing is added then: such a run is as it was)."""
+        self.runner, self.key, self.map_record = runner, key, map_record
         self.evaluator, self.navigator_profile = evaluator.meta, navigator_profile
         _, _, name = keys.split_key(key)
         self.dir = runner.out / name
@@ -91,7 +94,7 @@ class GoalWatch:
         self.copy = TruthCopy(keys.run_dir(runner.payload_data, key), keys.run_dir(runner.data, key), key,
                               self.truth_log.nearest if self.truth_log else no_truth,
                               run={"evaluator_profile": self.evaluator, "evaluator_scene": runner.evaluator_scene,
-                                   "evaluator_truth": self.evaluator_truth, "build": self.build})
+                                   "evaluator_truth": self.evaluator_truth, "build": self.build, **({"map": map_record} if map_record else {})})
         self.guard = TruthGuard(guardrails, profile=evaluator, scene=runner.scene) if runner.has_truth else None
         self.broken = None
         self.state = None
@@ -193,7 +196,8 @@ class GoalWatch:
                 "no_verdict": f"rtf_low: {self.rtf_low['rtf']} under {self.runner.rtf_low}" if self.rtf_low else None,
                 "truth_samples": self.sampler.samples if self.sampler else 0, "truth_error": self.sampler.error if self.sampler else None, "truth_copy": self.copy.stats(),
                 "truth_connections": dict(self.route), "evaluator_profile": self.evaluator, "navigator_profile": self.navigator_profile,
-                "evaluator_scene": self.runner.evaluator_scene, "evaluator_truth": self.evaluator_truth, "build": self.build}
+                "evaluator_scene": self.runner.evaluator_scene, "evaluator_truth": self.evaluator_truth, "build": self.build,
+                **({"map": self.map_record} if self.map_record else {})}
 
 
 class CalibrationWatch:
@@ -312,19 +316,30 @@ class NavRunner:
             return self._calibrate(method, p)
         if method != "goal.start":
             return self.api(method, p)
+        refused = scenemode.refusal(p, self.has_truth)      # before the last goal is closed, a profile is read or a file written
+        if refused:
+            return {"error": refused}
         if self.goal is not None:
             self.goal.finish()          # (the navigator API refuses a second goal while one runs: this one is over)
             self._merge(self.goal.route)
         # the evaluator reads the profile again at each goal, from the one source the navigator reads it from (the installation's
         # version, or the robot's own): a version chosen since applies to both from this goal (the operator's decision e)
         evaluator = robots.read_profile(registry.profile_file(self.robot_name), self.variant)   # errors are the caller's answer, never an exit
+        map_record = None
+        if p.get("map_mode") is not None:       # `scene` (refusal passed it): the runner converts the scene, the navigator is handed a file (RFC-0040 3.5)
+            try:
+                p, map_record = scenemode.hand_over(p, self.scene, self.evaluator_scene["checksum"], evaluator, self.out / "scene-maps")
+            except (LookupError, ValueError, OSError) as exc:     # SceneError, GridFileError are ValueErrors
+                return {"error": {"code": "bad_map_mode", "message": f"the scene cannot be made a map for this robot: {exc}"}}
         asked = unchecked(self.has_truth, (p.get("conditions") or {}).get("guardrails") or [])
         # told to the navigator (contract 1.2), which raises one anomaly each; a 1.1 navigator ignores the field and raises none
         reply = self.api("goal.start", {**p, "not_enforced": asked} if asked else p)
         if isinstance(reply, dict) and reply.get("run_key"):
             guardrails = (p.get("conditions") or {}).get("guardrails") or []
             theirs = reply.get("profile")
-            self.goal = GoalWatch(self, reply["run_key"], guardrails, evaluator, theirs).start()
+            self.goal = GoalWatch(self, reply["run_key"], guardrails, evaluator, theirs, **({"map_record": map_record} if map_record else {})).start()
+            if map_record:
+                reply = {**reply, "map": map_record}
             self.goals += 1
             if theirs and theirs.get("checksum") and theirs["checksum"] != evaluator.meta["checksum"]:
                 # a version chosen between the two reads: never evaluated by other numbers than it runs; the run is cancelled
