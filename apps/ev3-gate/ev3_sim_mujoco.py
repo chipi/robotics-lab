@@ -8,6 +8,7 @@ powers the motors had until now, then applies the call. A stalled process lags i
 
 What is read, and what it is not:
 - positions: the wheel joints' degrees, positive going forward (the tacho's degrees: the wheel sits on the motor's shaft).
+  The gate's `joints` are the same angles in radians (ev3_gate.py).
 - gyro: the chassis yaw, accumulated (no wrap) from zero at start and at reset, in degrees and degrees per second, CLOCKWISE POSITIVE as
   ev3dev's gyro is believed to be (not verified on a brick), so a counter-clockwise turn (the world's positive yaw) reads negative. No drift
   and no noise: a real gyro has both.

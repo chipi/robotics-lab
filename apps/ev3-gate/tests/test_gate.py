@@ -56,6 +56,12 @@ try:
     check("state answers the duty cycles, the mode, the positions, the battery and the range",
           st["left"] == 30 and st["right"] == -50 and st["mode"] == "moving" and st["positions"] == {"left": 0, "right": 0}
           and st["battery_mv"] == 7400 and st["range_m"] is None and st["has_range"] is True and st["gyro"] == {"angle": 0.0, "rate": 0.0}, st)
+    check("a wheel at zero degrees is an angle, not a missing one", st["joints"] == {"left": 0.0, "right": 0.0}, st.get("joints"))
+    obs.call("fake.set", {"positions": {"left": 360, "right": -180}})
+    wait_until(lambda: obs.call("robot.state")["positions"]["left"] == 360, 2.0)
+    st = obs.call("robot.state")
+    check("state's `joints` are the wheel motors' angles in radians by the URDF's joint names (360 degrees is 2 pi, -180 is -pi), beside the raw `positions`",
+          st["positions"] == {"left": 360, "right": -180} and st["joints"] == {"left": 6.28319, "right": -3.14159}, (st["positions"], st.get("joints")))
     a.call("robot.move", {"left": 250, "right": -250})
     check("percent beyond 100 is held to 100", hw() == [100, -100], hw())
     check("a move that is not numbers is refused as bad_params", is_error(a.call("robot.move", {"left": "fast"}), -32000, "bad_params"))

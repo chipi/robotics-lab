@@ -126,6 +126,12 @@ try:
     check("its status is the brick's: idle tracks, the battery in percent (7400 mV of the assumed 6.0-8.4 V), the link, no pose",
           wait(lambda: (robot()["status"] or {}).get("mode") == "idle") and st["tracks"] == {"left": 0, "right": 0} and st["battery_mv"] == 7400
           and st["battery_pct"] == 58 and st["link"] == "local" and st["fake"] is True and "pose" not in st, st)
+    check("the state carries the wheels' motor angles in radians by the URDF's joint names (`status.joints`, CONTRACT): zero is an angle",
+          wait(lambda: robot()["status"].get("joints") == {"left": 0.0, "right": 0.0}), robot()["status"].get("joints"))
+    gate_set(positions={"left": 360, "right": -180})
+    check("and they follow the brick's wheel positions: 360 degrees is 2 pi, -180 is -pi; the idler-less base has nothing else to report",
+          wait(lambda: robot()["status"].get("joints") == {"left": 6.28319, "right": -3.14159}), robot()["status"].get("joints"))
+    gate_set(positions={"left": 0, "right": 0})
     check("the lock says the gate protocol it speaks", robot()["lock"].get("protocol") == 1, robot()["lock"])
     check("no recording: the brick has none, and none is said to have failed", st["recording"] is None and st["recording_error"] is None, st)
     check("the range sensor reads nothing in range (None), the gyro its angle and rate, under the ids the robot file gives",

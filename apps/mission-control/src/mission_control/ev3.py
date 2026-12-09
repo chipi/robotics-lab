@@ -132,6 +132,7 @@ class Ev3Adapter(NxtAdapter):
         left, right = st.get("left", 0), st.get("right", 0)
         vx = 0.0 if halted else (left + right) / 2 / FULL * self.max_vx
         vyaw = 0.0 if halted else (right - left) / FULL * self.max_vyaw
+        joints = {n: a for n, a in (st.get("joints") or {}).items() if isinstance(a, (int, float)) and not isinstance(a, bool)}     # the wheels' motor angles the gate reads off the tachos
         gate = self._gate
         return {"recording": None, "recording_error": gate.record_error if gate is not None else None,
                 "velocity": {"vx": round(vx, 4), "vyaw": round(vyaw, 4)},
@@ -140,6 +141,7 @@ class Ev3Adapter(NxtAdapter):
                 "link": st.get("link"), "battery_mv": st.get("battery_mv"), "battery_pct": self.battery_pct(st.get("battery_mv")),
                 "fake": bool(st.get("fake")), "program": None,
                 "sensors": self._sensors(st),
+                **({"joints": joints} if joints else {}),
                 "flags": {"deadman_stop": bool(stops.get("deadman_stop")), "obstacle_stop": bool(stops.get("obstacle_stop"))}}
 
     def facts(self) -> dict:

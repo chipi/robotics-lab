@@ -18,9 +18,9 @@ pass --host with the address of the USB or Wi-Fi link, on a network you trust.
 | `gate.release` | yes | `{protocol, ok}` |
 | `robot.move {left, right}` | yes | `{ok}`: each side in percent, -100 to 100 |
 | `robot.stop` | no | `{ok, confirmed, errors}` |
-| `robot.state` | no | the two duty cycles, positions, gyro, range, battery, mode |
+| `robot.state` | no | the two duty cycles, positions, joints, gyro, range, battery, mode |
 | `robot.health` | no | `{ok, error, battery_mv, link, link_detail}` |
-| `fake.set {...}` | no | `{ok}`: with --fake only, sets the simulated sensors |
+| `fake.set {...}` | no | `{ok}`: with --fake only, sets the simulated sensors and wheel positions |
 | `sim.truth`, `sim.geometry` | no | with --sim-mujoco only (ev3_sim_mujoco.py): the chassis pose from the world; the wheel diameter and track width |
 
 Not served, unlike the NXT's: its recording and diagnostics methods (robot.record.*, robot.diagnostics).
@@ -116,6 +116,8 @@ class FakeHardware(object):
             self.range_cm = None if params["range_cm"] is None else float(params["range_cm"])
         if "battery_mv" in params:
             self.battery_mv = int(params["battery_mv"])
+        if "positions" in params:
+            self.positions = [int(params["positions"]["left"]), int(params["positions"]["right"])]
         if "gyro_angle" in params:
             self.gyro[0] = float(params["gyro_angle"])
         if "gyro_rate" in params:
@@ -436,6 +438,7 @@ class Gate(object):
                 "simulated": bool(getattr(self.hw, "simulated", False)),
                 "left": self.duty[0], "right": self.duty[1],
                 "positions": {"left": r["positions"][0], "right": r["positions"][1]} if r else None,
+                "joints": {"left": round(math.radians(r["positions"][0]), 5), "right": round(math.radians(r["positions"][1]), 5)} if r else None,
                 "gyro": r.get("gyro"),
                 "range_m": None if cm is None else round(cm / 100.0, 3), "has_range": bool(r.get("has_range")),
                 "battery_mv": r.get("battery_mv"), "link": "local", "stops": dict(self.stops),

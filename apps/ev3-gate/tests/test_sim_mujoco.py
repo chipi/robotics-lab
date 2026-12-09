@@ -114,6 +114,8 @@ try:
     metres = [st["positions"][s] / 360.0 * math.pi * 2 * 0.028001 for s in ("left", "right")]
     check("the positions count: both wheels' degrees, converted at the model's 28 mm radius, give the distance driven within 15 % (the contact's slip)",
           all(abs(m - went) < 0.15 * went for m in metres) and st["positions"]["left"] > 0, (st["positions"], metres, went))
+    check("the state's joints are those positions in radians, by the URDF's joint names",
+          all(abs(st["joints"][s] - math.radians(st["positions"][s])) < 1e-4 for s in ("left", "right")) and st["joints"]["left"] > 0, st["joints"])
     drive(w, -40, -40, 1.0)
     back = truth(w)
     check("reversing is allowed under 15 cm, and the stop clears with it", back[1] < stopped[1] - 0.05 and w.call("robot.state")["stops"]["obstacle_stop"] is False,
