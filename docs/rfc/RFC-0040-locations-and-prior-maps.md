@@ -4,7 +4,8 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. Nothing here is built but step S0 (2026-12-08). The advisor's review of
+leave to a separate RFC. **Built:** steps S0 (2026-12-08) and S1 (2026-12-09; section 4, "Built");
+nothing else here is. The advisor's review of
 the same day and the operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place
 (section 9, last part).
 **Date:** 2026-12-08
@@ -440,7 +441,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 | # | Step | Gate | v1 |
 | --- | --- | --- | --- |
 | S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read. **Built 2026-12-08** (RFC-0038 step 6e, its Built note), with `free_box@1` (Q10) in the core; not built: the free box's refusal where the scene has hazards the robot cannot sense, and the site's extent | the duck's batch unchanged; the plugin-set contract test | yes |
-| S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
+| S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose. **Built 2026-12-09** (section 4, "Built"); the contract's minor is not raised yet | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
 | S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5 | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
 | S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire) | `test_sites`; the migration test; the page's contract | yes |
 | S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
@@ -453,6 +454,68 @@ planned before the robot is there); the repeater needs S6; S2 is small and is wh
 NXT's first goal run in MuJoCo (step 10) have a map at all once S0 removes the all-free grid. The
 iPhone waits for a scan and the operator's choices (Q4); the two live map sources of RFC-0039 and
 the Jetson wait for their hardware.
+
+**Built (2026-12-09):**
+
+- **S1, the prior map (six commits on `rfc40-s1`):** `runfile.gridfile` reads the ROS pair with the
+  standard library only: the YAML subset (six flat keys and `mode: trinary`; any other key, an
+  indented line or a nested value refused, naming the line), a `P5` PGM (P2, 16 bits and a wrong
+  body length refused), the trinary rule with `negate` and the thresholds (strict at a threshold;
+  the image's first row the top), and `pair_sha256`, checked against the one a goal names from the
+  bytes it parsed. `navcore.mapsource.PriorMap(file, anchor, res_m)` (`prior_map@1`, not `live`)
+  resamples once to the planner's cell and places the grid by the anchor through
+  `frames.move_grid`. `goal.start`'s `map {path, sha256, source, anchor}` is checked by
+  `NavServer.start` before the robot is leased: `map_needs_start_pose` for a map with no start pose,
+  `bad_map` for a field that is not a map, a file the reader refuses, a wrong `sha256` (both
+  named) and a goal that explores. The run's `map` event (6e's, at the first plan) carries mode
+  `prior`, path, `sha256`, `source`, `anchor`, both cells, the extent and `frame: "site"`; it is an
+  event's `raw`, so the run format stays at 2 (ADR-0034: nothing to convert).
+- **Where the RFC was silent, the smallest rule:** the anchor is the pose of the file's frame (the
+  frame its YAML `origin` is given in) in the site frame, so the identity anchor leaves a map where
+  its file puts it; the pair's sha256 is that of the YAML's bytes, a NUL and the PGM's bytes; all
+  six keys are required and `image` is a file name in the YAML's folder; a source cell gives its
+  state to every target cell it overlaps, the strongest state winning; `id` in the record is the
+  reader's `prior_map@1` (a site map's id is S3's); the map source is set after the navigator is
+  built, before the robot is placed and before the first plan, not "before `configure`" (it needs
+  the profile's cell, which `configure` reads); the explore kinds are refused on a prior map in the
+  navigator too, not only by Mission Control (3.3), since the explorer reads mapd, not the map
+  source; a goal with a map waits (10 s) for the robot's first state before it places the robot
+  (a placement without the robot's odometry is a guess: below).
+- **The contract stays 1.9.** Raising it to 1.10 (3.1: "a new minor") changes the duck payload's
+  `hello`, so a duck fixture (`payload_goals.json`) and `test_server_goals.py`; that edit was not
+  made and waits for the operator's go. Until then `hello` does not say whether a navigator takes
+  `map`; `libs/runner/CONTRACT.md` has it as "Next minor", `navcontract` has `MAP_SOURCES` and
+  `LIVE_MAP_KINDS`, and Mission Control sends none. The payload takes none, as it takes no
+  `start_pose`.
+- **Proof:** `test_gridfile.py` (49 checks, fixture maps written by the test), `test_prior_map.py`
+  (38), `test_prior_goal.py` (the API on the NXT's profile against a stub connector: 28), and
+  `test_prior_sim.py`, the row's proof: nxt-web (kinematic and MuJoCo) and lego-connect on free
+  loopback ports, `goal.start` with a start pose and a map whose wall only the file knows, the
+  first plan from the placed pose round the wall's south end, and nxt-web's truth, sampled every
+  20 ms from before the goal, at its start to 5 mm when that plan was written (8 checks per
+  engine); 12 of 12 runs, then it drives. Mutants on scratch copies: 34 of 34 killed (the
+  resampler's edges and rule, the threshold comparisons, `negate`, the row order, the sha256 in
+  the reader, in `PriorMap` and at `goal.start`, the anchor and its yaw, `live`, the no-start-pose
+  refusal, the map not set, the record missing or late, the first-state wait); one, a message of
+  the P2 refusal, survived until its test named the message. The duck: its fixtures and the two
+  digest tests are byte for byte as before, `test-duck` PASS after each commit.
+- **Found on the way:** an NXT goal run through the whole stack in a simulator stops writing its
+  Observatory run when the connector's state has `move.limited_by` ("signal `move_limited_by` is
+  not declared": `navcore.body.state_values` records it, `declared_signals(body_state=False)`
+  does not declare it); `ticks.jsonl` goes on. RFC-0038 step 9c's run was checked against a stub
+  with no such key. Not touched here. A first run of the e2e test also showed two of its own
+  flaws, both fixed: a wall that stopped short of the map's edge left a north way round about as
+  cheap as the south one, and a goal started before the first state was refused for having no
+  pose (the wait above).
+- **Not covered:** a start pose on an occupied or unknown cell, or outside the map (the planner
+  refuses at the plan); a turned anchor on a robot (the yaw is tested on cells, not driven); a map
+  larger than a few hundred cells a side (the resampler is a Python loop, not timed); a PGM with
+  other than the trinary reading, `origin` yaw, `P2`; the prior and the live map together (3.3);
+  the duck on a prior map (its mapd is still its localisation and its `map` method still serves
+  mapd's grid, not the prior); the real NXT or EV3; Mission Control sending a `map` (S3, S4); a
+  navigator that is not this one reading a `map`; a goal outside the map's extent (outside it the
+  cost grid has no cells: what the plan says is not tested); the MuJoCo robot driving the whole
+  detour (the test cancels once it has moved); S2's scene map.
 
 ## 5. Open questions
 
