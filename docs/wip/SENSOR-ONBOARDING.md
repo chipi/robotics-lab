@@ -55,10 +55,13 @@ after it was done: a new adapter makes stages 3 to 6 stale for that simulator).
 
 ### The EV3 gyro (`gyro`, on ev3-base)
 
-- There is no MuJoCo gyro in the repository: `git grep -i gyro` finds only the EV3 gate's
-  stand-in, set by parameter (`apps/ev3-gate/ev3_gate.py:119`). Stage 2 starts by writing it: a
-  MuJoCo `gyro` on the brick's body, turned into angle and rate in the EV3's units, with what LEGO
-  documents: ±3° within 90°, unreliable above 440°/s, drift, hold still on connect.
+- The EV3's MuJoCo engine already gives a gyro: the chassis yaw and yaw rate, in degrees,
+  clockwise positive as ev3dev's is believed to be ("not verified on a brick"), exact, "no drift
+  and no noise" (`apps/ev3-gate/ev3_sim_mujoco.py:11-13`), on the `gyro` site of
+  `robots/ev3-base/robot.xml:55`. (A first version of this note said there was none: that came
+  from a search whose output was cut short, and it was wrong.) Stage 2 moves it into the shared
+  gyro adapter on that site and adds what LEGO documents: ±3° within 90°, unreliable above
+  440°/s, drift, hold still on connect; its sign against REP-103 is a conformance check.
 - Its benches ("turn 90° four times", "rest 5 min") need the body to turn.
 
 ### The OAK-D Lite (passive stereo)
@@ -110,7 +113,7 @@ are tried live only from the short list stage 3 left.
 | --- | --- | --- |
 | 1 | The order was a straight line, simulator then live | The eight stages above, on the sensor page, per simulator and per unit, with done, next, blocked and stale |
 | 2 | A bench needs a sensor with no robot; the simulated ultrasonic lives inside nxt-web's robot | A bench scene has a stand (a body with the sensor's mount); adapters attach to a body, not to a robot model, so the same adapter serves the stand and the robot; the ultrasonic fan moves out of nxt-web into the shared adapters |
-| 3 | No MuJoCo gyro adapter | An adapter per kind, listed on the Adapters page with its stage: range fan, 2D scan fan, ToF grid, depth camera, gyro and IMU; the gyro's is the EV3's stage 2 |
+| 3 | The gyro has no adapter of its own (the EV3 engine's gyro is exact: no drift, no noise) | An adapter per kind, listed on the Adapters page with its stage: range fan, 2D scan fan, ToF grid, depth camera, gyro and IMU; the EV3's exact gyro moves into the gyro adapter and gains its terms (stage 2) |
 | 4 | A bench that needs motion; the Workshop never drives | **Decided (the operator, 2026-12-09):** Mission Control runs it as a calibration, under a lease; the bench file says `needs_motion`; the Workshop asks for it through Mission Control's API and reads the session |
 | 5 | Headless depth rendering (EGL or OSMesa) unverified | The host check probes `MUJOCO_GL`; a bench says `needs_render`; without a renderer its stage shows blocked, with the reason |
 | 6 | Image and depth streams in a session (640×480×16 bit at 30 Hz is about 18 MB/s) | Every step keeps its statistics; raw frames only N per step (5 by default) as 16-bit PNG; sessions used by a fit or a confirmation keep their frames, others drop them after 30 days |

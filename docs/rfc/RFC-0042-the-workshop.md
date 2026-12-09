@@ -156,8 +156,8 @@ were walked through with the NXT ultrasonic, the EV3 gyro, the OAK-D Lite and th
 
 - **Adapters per kind** in `libs/sensorsim`, each attached to a body: range fan (the NXT's nine
   rays move here from `apps/nxt-web/src/nxt_lab/mj_world.py`), 2D scan fan, ToF grid, depth camera
-  (stereo error by distance and baseline, holes, MinZ, a projector term), gyro and IMU (none exists
-  today: the EV3 gate's gyro is a stand-in set by parameter, `apps/ev3-gate/ev3_gate.py:119`).
+  (stereo error by distance and baseline, holes, MinZ, a projector term), gyro and IMU (the EV3
+  engine's exact gyro, `apps/ev3-gate/ev3_sim_mujoco.py:11-13`, moves here and gains drift and scale).
 - **A conformance test per kind**, from the kind's contract: the message's shape and units (ROS
   `sensor_msgs`), the frame (REP-103), special values (REP-117: `+inf` beyond range, `-inf` too
   close, `NaN` invalid), the rate, the mount against the robot profile.
