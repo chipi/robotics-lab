@@ -180,12 +180,15 @@ try:
           "map" not in made["copy"][-1].run and r.goal.map_record is None and "map" not in r.goal.summary())
 
     # --- condition 2: a goal that explores is refused, before the navigator, a file or the last goal's end ---------------------------
+    closed = []                                   # a refused goal.start must not close the goal that is running
+    r.goal.finish = lambda: closed.append(1)
     for kind in ("explore", "inventory", "go_to_object"):
         before_goal, before_calls, before_files = r.goal, len(made["api"]), sorted((tmp / "truth").rglob("*.yaml"))
         reply = r.call("goal.start", {**POINT, "kind": kind, "map_mode": "scene"})
         check(f"condition 2: a {kind} goal with map_mode scene is refused: scene_map_explores, and nothing happens",
               reply.get("error", {}).get("code") == "scene_map_explores" and len(made["api"]) == before_calls and r.goal is before_goal
-              and sorted((tmp / "truth").rglob("*.yaml")) == before_files, reply)
+              and sorted((tmp / "truth").rglob("*.yaml")) == before_files and closed == [], (reply, closed))
+    del r.goal.finish
 
     # --- the profile has no cell: refused naming the key, the navigator never asked ----------------------------------------------------
     fake.PROFILE = nocell_file

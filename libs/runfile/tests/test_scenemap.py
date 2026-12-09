@@ -118,6 +118,8 @@ for name, fn, said in (
         ("a box with no height", lambda: scenemap.to_grid(scene([{k: v for k, v in BOX.items() if k != "z1"}]), 0.05, H), "z1"),
         ("a box with a size of text", lambda: scenemap.to_grid(scene([{**BOX, "hx": "big"}]), 0.05, H), "hx"),
         ("a box with no size", lambda: scenemap.to_grid(scene([{**BOX, "hy": 0.0}]), 0.05, H), "above 0"),
+        ("a box whose top is under its foot", lambda: scenemap.to_grid(scene([{**BOX, "z0": 0.3, "z1": 0.1}]), 0.05, H), "z0 under z1"),
+        ("a box with no thickness", lambda: scenemap.to_grid(scene([{**BOX, "z0": 0.3, "z1": 0.3}]), 0.05, H), "z0 under z1"),
         ("a box with a height that is not finite", lambda: scenemap.to_grid(scene([{**BOX, "z0": math.inf}]), 0.05, H), "z0"),
         ("a cell of 0", lambda: scenemap.to_grid(scene(), 0.0, H), "cell"),
         ("a robot of no height", lambda: scenemap.to_grid(scene(), 0.05, 0.0), "height"),

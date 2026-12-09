@@ -7,12 +7,12 @@ blind (ADR-0022). What the runner does with it, and when it may (a host with a t
     yaml = scenemap.write(scene, folder, 0.05, 0.12)            # the pair: path of the YAML (runfile.gridfile reads it)
 
 What is occupied (the operator's Q3, section 9, which amends 3.2.4: drops are in the map): every box whose `[z0, z1]` overlaps the robot's band
-(above the floor, below its height: `z1 > 0` and `z0 < height_m`), every box below the floor (`z1 <= 0`: the stairs), and every `drop` hazard,
-each with its yaw, over every cell its footprint overlaps (a touch along an edge is not an overlap: a wall that ends on a cell's edge does not
-close the next cell). Free: every other cell inside the scene's `bounds`. The grid is the bounds' box from their low corner, in the scene's
-frame, which is the site's: the anchor of the goal's map is the identity. Nothing is unknown: the scene is a known world.
+(`z1 > 0` and `z0 < height_m`), every box below the floor (`z1 <= 0`: the stairs), which together are every box with `z0 < height_m`, and every
+`drop` hazard, each with its yaw, over every cell its footprint overlaps (a touch along an edge is not an overlap: a wall that ends on a cell's
+edge does not close the next cell). Free: every other cell inside the scene's `bounds`. The grid is the bounds' box from their low corner, in the
+scene's frame, which is the site's: the anchor of the goal's map is the identity. Nothing is unknown: the scene is a known world.
 
-A box above the robot (`z0 >= height_m`: a shelf over its head) is not an obstacle to it and is left out."""
+A box above the robot (`z0 >= height_m`: a shelf over its head) is not an obstacle to it and is left out. A box with `z0 >= z1` is refused."""
 
 from __future__ import annotations
 
@@ -33,28 +33,27 @@ def _number(where: str, d: dict, key: str) -> float:
 
 
 def shapes(scene: Scene, height_m: float) -> list:
-    """The occupied footprints, `(name, why, cx, cy, hx, hy, yaw)` in the scene's order (boxes, then drops): `why` is `band` (a box in the
-    robot's band), `below` (a box below the floor) or `drop` (a hazard)."""
+    """The occupied footprints, `(name, cx, cy, hx, hy, yaw)` in the scene's order (boxes, then drops). A box is kept when `z0 < height_m`: that is
+    the band's rule (it reaches above the floor and starts under the robot's height: `z1 > 0`) and the below-the-floor rule (the stairs: `z1 <= 0`
+    implies `z0 < 0`) in one, because `z0 < z1`."""
     out = []
     for i, b in enumerate(scene.raw["boxes"]):
         where = f"{scene.path or scene.id}: box {b.get('name', i)!r}"
         z0, z1, hx, hy = (_number(where, b, k) for k in ("z0", "z1", "hx", "hy"))
         cx, cy, yaw = _number(where, b, "cx"), _number(where, b, "cy"), _number(where, {"yaw": b.get("yaw", 0.0)}, "yaw")
-        if hx <= 0 or hy <= 0:
-            raise SceneError(f"{where}: hx and hy are above 0, not {hx} and {hy}")     # every box is read, one over the robot's head too
-        if z1 <= 0:
-            out.append((b.get("name", ""), "below", cx, cy, hx, hy, yaw))
-        elif z0 < height_m:
-            out.append((b.get("name", ""), "band", cx, cy, hx, hy, yaw))
+        if hx <= 0 or hy <= 0 or z0 >= z1:
+            raise SceneError(f"{where}: hx and hy are above 0 and z0 under z1, not {hx}, {hy}, {z0}, {z1}")   # every box is read, one over the robot's head too
+        if z0 < height_m:
+            out.append((b.get("name", ""), cx, cy, hx, hy, yaw))
     for d in scene.drops:
-        out.append((d["name"], "drop", (d["x0"] + d["x1"]) / 2, (d["y0"] + d["y1"]) / 2, (d["x1"] - d["x0"]) / 2, (d["y1"] - d["y0"]) / 2,
+        out.append((d["name"], (d["x0"] + d["x1"]) / 2, (d["y0"] + d["y1"]) / 2, (d["x1"] - d["x0"]) / 2, (d["y1"] - d["y0"]) / 2,
                     float(d.get("yaw", 0.0))))
     return out
 
 
 def _mark(cells: bytearray, width: int, height: int, res_m: float, origin: tuple, shape: tuple) -> None:
     """Occupy every cell a footprint overlaps by more than EPS on each of the four separating axes (the cell's two and the box's two)."""
-    _, _, cx, cy, hx, hy, yaw = shape
+    _, cx, cy, hx, hy, yaw = shape
     c, s = math.cos(yaw), math.sin(yaw)
     ex, ey = abs(c) * hx + abs(s) * hy, abs(s) * hx + abs(c) * hy
     i0, i1 = max(0, math.floor((cx - ex - origin[0]) / res_m + EPS)), min(width - 1, math.ceil((cx + ex - origin[0]) / res_m - EPS) - 1)

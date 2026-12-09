@@ -434,7 +434,12 @@ start and is not used.
   again later in one navigator's life leaves it (one navigator serves one goal today); no simulator
   run (the 6m batch is what shows the duck's grid path unchanged in a run); the real NXT or EV3;
   `duck_nav` is not given the `scenefile` entry; the decision inventory (`docs/adr/INVENTORY.md`
-  rows for D9, Q10 and the `MapSource`) still says No.
+  rows for D9, Q10 and the `MapSource`) still says No. *Update 2026-12-09 (RFC-0040 step S2):
+  the scene converter now exists (`runfile.scenemap`, the runner's alone) and gives the hazard a
+  definition (a `drop` hazard or a box below the floor, Q3's), but the refusal is not built: how a
+  robot "senses" drops is in no profile key and the runner cannot read a plugin set, no runner
+  run can plan on the box until step 10 registers the NXT's navigator, and the refusal's answer is
+  unspecified. RFC-0040 section 4's S2 Built note says what the operator has to decide.*
 - **Step 6m (the milestone), 2026-12-08:** the duck's challenge batch at 9dc4a94 (6c, 6d and 6e;
   a worktree pinned at that commit, clean), the step 0 batch's method (challenges 4, 14, 15, 2, 3,
   1 x seeds 1 to 5, depth impairment 1), in `/work/microduck-nav-runs/rfc38-6m/arm-6m`: 30 of 30

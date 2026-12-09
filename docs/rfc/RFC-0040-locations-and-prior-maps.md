@@ -4,8 +4,8 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. **Built:** steps S0 (2026-12-08) and S1 (2026-12-09; section 4, "Built");
-nothing else here is. The advisor's review of
+leave to a separate RFC. **Built:** steps S0 (2026-12-08), S1 and S2 (2026-12-09; section 4,
+"Built"); nothing else here is. The advisor's review of
 the same day and the operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place
 (section 9, last part).
 **Date:** 2026-12-08
@@ -442,7 +442,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 | --- | --- | --- | --- |
 | S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read. **Built 2026-12-08** (RFC-0038 step 6e, its Built note), with `free_box@1` (Q10) in the core; not built: the free box's refusal where the scene has hazards the robot cannot sense, and the site's extent | the duck's batch unchanged; the plugin-set contract test | yes |
 | S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose. **Built 2026-12-09** (section 4, "Built"); the contract's minor is not raised yet | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
-| S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5 | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
+| S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5. **Built 2026-12-09** (section 4, "Built"); the contract is not changed | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
 | S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire) | `test_sites`; the migration test; the page's contract | yes |
 | S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
 | S5 | The iPhone import: OBJ and PLY slicing; the operator's scan of a room | a real scan, the free check RFC-0039 2.5 names; USDZ only if Q4 says so | waits |
@@ -515,6 +515,83 @@ the Jetson wait for their hardware.
   navigator that is not this one reading a `map`; a goal outside the map's extent (outside it the
   cost grid has no cells: what the plan says is not tested); the MuJoCo robot driving the whole
   detour (the test cancels once it has moved); S2's scene map.
+- **S2, the scene map (three commits on `rfc40-s2`):** `runfile.scenemap` turns a scene into the
+  core's grid for a robot (the profile's `localisation.grid_res_m` and `footprint.height_m`) and
+  writes it as an S1 pair (`gridfile.write`, new): occupied are the boxes with `z0` under the
+  robot's height (the band, and the boxes below the floor, which Q3 adds; one rule, since `z0 <
+  z1`) and the `drop` hazards, each with its yaw, over every cell it overlaps by more than a
+  rounding error (a touch along an edge is not an overlap); every other cell of the scene's
+  `bounds` is free; nothing is unknown. `labrunner.scenemode` is the runner's side: `goal.start`
+  of `lab-nav-server` takes `map_mode: "scene"`, converts the evaluator's scene, writes the pair
+  under its own `scene-maps/` folder (named for the scene's checksum, the cell and the height),
+  removes `map_mode` and hands the navigator a `map` (`source: "grid_file"`, the identity anchor).
+  The navigator never sees the mode or the scene. 3.5's conditions: a host with no truth (a real
+  robot) is refused `scene_map_needs_truth` and a goal of kind `explore`, `inventory` or
+  `go_to_object` `scene_map_explores`, each before the navigator is asked, a file is written or the
+  last goal is closed; the conversion is the runner's and `runfile.scenemap` is in
+  `FORBIDDEN_MODULES` for `navcore` (the checker's self-test fails an import of it in six forms,
+  and `navcore`'s import test fails a module that loads it or `scenefile`); the goal's record, the
+  official run's record (`map {mode: "scene", scene, scene_sha256, map_path, map_sha256,
+  resolution_m, band_m, extent, frame}`), `runner.json` and the answer to `goal.start` name the
+  mode, and a goal with no `map_mode` has none of it. `libs/runner/CONTRACT.md` describes the
+  runner's parameter; the navigator's contract is not changed (it stays 1.10).
+- **Where the RFC was silent (S2), the smallest rule:** the band is `[floor, footprint.height_m]`
+  (the NXT's 0.12; the duck's 0.272); the scene's frame is the site's, so the anchor is the
+  identity; a start pose is required, as for any `map` (the navigator's `map_needs_start_pose`
+  comes through: the runner does not read the robot's place from the truth); the only `map_mode`
+  the runner takes is `scene` (`live` is no `map` and `prior` is a `map`, so neither is a mode
+  here; any other value is `bad_map_mode`, as is a goal that names a `map` as well); the host is
+  looked at before the goal's kind (an explore goal on a real host is refused for the host); the
+  evidence of the mode is the runner's record, not the navigator's header: 3.5 says "in its
+  header", but the navigator's `map` event says `mode: "prior"`, `source: "grid_file"` (it was
+  handed a file) and making it say `scene` needs `scene` in the contract's `MAP_SOURCES`, a change
+  the operator decides; the key rides in the official run's record as `build` does, which the
+  Observatory's reader does not list, so the run format stays at 2 and nothing is converted.
+- **Proof (S2):** `test_scenemap.py` (43 checks: each rule of the band on a one-box scene, a turned
+  box, the thin wall at two cells, the drop, the pair written and read back, the apartment's wall,
+  door gap and stairs), `test_gridfile.py` (the writer), `test_scenemode.py` (28) and
+  `test_navapi_scene_map.py` (18: the runner's call path with a stand-in navigator, a host with and
+  without a truth), and `test_scene_sim.py`, the row's proof: nxt-web (kinematic and MuJoCo), the
+  NXT at (0, 2.3) and the goal at (1.0, 2.3) across the bedroom's wall, `goal.start` with a start
+  pose and the converted map, the first plan from the placed pose through the door gap (it crosses
+  the wall at y 1.875; a free grid goes straight at 2.3) with the simulator's truth, sampled 27
+  times before the plan, at its start; then it drives; 18 of 18 checks. Mutants on scratch copies:
+  38 of 38 killed (the band's three edges, the drop, a box below the floor, the yaw, the touch
+  rule, the sides, the origin, the writer's row order; the real-host and the explore refusals,
+  one kind only, any mode, two maps, the record's mode, its checksum, the missing `map` in the
+  answer, the official record and `runner.json`, the mode left in the goal, no map handed, the
+  anchor, the height, the cell, the folder's name, the refusal after the last goal is closed; the
+  checker without the entry and a navigator module importing the converter or the scene reader),
+  with the control unchanged passing; one mutant of the first draft, a separate branch for boxes
+  below the floor, survived because the branch was redundant (`z0 < z1`), and the rule was made
+  one condition. The duck: its 19 fixtures and the two digest tests byte for byte as before,
+  `test-duck` PASS after each commit.
+- **Free box, not built (RFC-0038 6e's open item):** the converter exists, but the refusal of the
+  free box where the scene has hazards the robot cannot sense is still undecided in three places,
+  and none is the runner's to invent. (1) What "cannot sense" reads: the robot's drop sensing is
+  the range plugin's (`range1d@1` gives `NO_DROPS`, `navcore.interfaces`); the profile names the
+  plugin and no profile key says whether a robot senses drops, and the runner may not import the
+  plugin set. A table of plugin names in the runner would be a second copy of a plugin's fact; a
+  `senses_drops` the navigator reports in `hello` is a contract change. (2) Where the refusal
+  stands: today no runner run can plan on the box, since the runner starts only a robot that has a
+  navigator and the NXT's registration names none (step 10 gives it one), so the refusal has
+  nothing to refuse until step 10; the runner would know a run plans on the box when the profile
+  has no `localisation.source` and the goal names neither a `map` nor `map_mode`. (3) The answer's
+  code and message. What is decided and was reused: a hazard of the scene is Q3's (a `drop` hazard
+  or a box below the floor, the cells `scenemap` marks as drops).
+- **Not covered (S2):** the free box's refusal (above); the duck in scene mode (its conversion at
+  0.272 is tested on cells, no duck run was made, and its `map` method still serves mapd's grid);
+  any scene but the apartment (the EV3's, a challenge's: the converter reads `boxes` and `hazards`,
+  `scenefile.load` wants rooms); that the scene the runner loads (`--scene`) is the world the host
+  simulates (the truth guard assumes it already); a turned drop (the converter turns it; only
+  boxes are tested turned); a start pose or goal on an occupied cell or outside the bounds (the
+  planner refuses at the plan); the time or memory of a large scene (the apartment's 160 by 120
+  cells was not timed); `go_to_area` on a scene map (allowed, not run); the Observatory and the
+  batch tooling reading the key: 3.5's "never pooled with exploring runs" and "the scoreboard
+  shows the mode" are not built (the Observatory's reader drops the key; no test reads it);
+  Mission Control sending `map_mode` (S3, S4); a real host's refusal against a real host (the test
+  uses a host file with `truth_port: null`); the real NXT or EV3; the MuJoCo robot driving the
+  whole way through the gap (the test cancels once it has moved).
 
 ## 5. Open questions
 
