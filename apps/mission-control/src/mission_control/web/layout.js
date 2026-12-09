@@ -14,10 +14,10 @@ const PANELS = [
   { id: 'alarms', label: 'Alarms, last 60 s', tab: 'Overview', fold: true },
   { id: 'parts', label: 'Parts', tab: 'Overview', fold: true },
   { id: 'body', label: 'Body summary', tab: 'Overview' },
-  { id: 'joints', label: 'Joints', tab: 'Body' },
+  { id: 'joints', label: 'Part sheet and joints', tab: 'Body' },
 ];
 const WIDTHS = [
-  { id: 'joints', label: 'Joints column', min: 240, max: 560, step: 20, dflt: 340, prop: '--rp-joints-w' },
+  { id: 'joints', label: 'Part sheet column', min: 280, max: 640, step: 20, dflt: 440, prop: '--rp-joints-w' },
   { id: 'cards', label: 'Overview card, at least', min: 320, max: 640, step: 20, dflt: 420, prop: '--rp-card-min' },
 ];
 

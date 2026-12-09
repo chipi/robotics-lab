@@ -715,7 +715,7 @@ function paintBody(r) {
       h("div", { class: "dim" }, "A joint turns the warn or the error colour for a minute after an alarm names it, and is listed by name.")]);
   if (routeTab() !== "body" || !drawable) { if (bodyFor) closeBody(); return; }
   if (bodyFor !== r.id) { openBody(r.id); return; }
-  if (bodyMod) bodyMod.update(live, alarms, now, ALARM_WINDOW_S);
+  if (bodyMod) bodyMod.update(live, alarms, now, ALARM_WINDOW_S, { robot: r, status: r.status || {}, fresh: freshOf(r) === "fresh", robotLabel: r.label || r.id });
 }
 
 function closeBody() {
@@ -1599,7 +1599,7 @@ function onEvent(e) {
       if (r) {
         r.state_at = Date.now();
         r.driven_by = e.driven_by;
-        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, sensors: e.sensors, program: e.program };
+        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, sensors: e.sensors, program: e.program };
         later("robots-render", async () => renderRobots(), 150); requestDraw();
         if (routeId() === r.id) { paintBody(r); later("robot-facts", () => paintFacts(S.robots.find((x) => x.id === r.id) || r), 150); }
       }

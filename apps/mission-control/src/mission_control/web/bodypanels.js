@@ -1,0 +1,170 @@
+// The Body tab's part sheet, the strip of part tiles under the view and the "body at a glance" line (acceptance gap D7), painted from bodyparts.js's
+// readouts. Every value says where it comes from: LIVE (the robot's state), DESCRIPTION (robot.urdf), PROFILE (the robot's profile) or NOT YET (no robot
+// sends it). Text goes in by textContent. A tile is built once per set of parts and updated in place, so a focused tile stays focused at 2 Hz.
+import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf } from './bodyparts.js';
+import { traceBlock } from './bodytrace.js';
+
+const el = (tag, cls, ...kids) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+const SRC = { live: 'LIVE', desc: 'DESCRIPTION', profile: 'PROFILE', none: 'NOT YET' };
+const src = (kind, what) => { const e = el('span', 'ps-src', SRC[kind] + (what ? ' · ' + what : '')); e.dataset.src = kind; return e; };
+const card = (label, value, kind, what, dashed) => {
+  const c = el('div', 'ps-card' + (dashed ? ' none' : ''), el('div', 'ps-k', label), el('div', 'ps-v num', value), src(kind, what));
+  return c;
+};
+const WINDOW_S = 20;
+
+function limits(part, rd) {
+  const lo = part.lower, hi = part.upper;
+  if (part.type === 'continuous' || lo == null || hi == null) {
+    return el('div', 'ps-limits', el('div', 'ps-nolimit', 'No limit: a continuous joint turns without end'), src('desc', 'robot.urdf'));
+  }
+  const bar = el('div', 'ps-track');
+  const zero = el('i', 'ps-zero'); zero.style.left = pct(0, lo, hi) + '%';
+  bar.append(zero);
+  if (rd.angle != null) {
+    const a = pct(rd.angle, lo, hi), z = pct(0, lo, hi), fill = el('i', 'ps-fill');
+    fill.style.left = Math.min(a, z) + '%'; fill.style.width = Math.abs(a - z) + '%';
+    bar.append(fill);
+  }
+  if (rd.target != null) { const t = el('i', 'ps-tmark'); t.style.left = `calc(${pct(rd.target, lo, hi)}% - 1.5px)`; bar.append(t); }
+  if (rd.angle != null) { const m = el('i', 'ps-amark'); m.style.left = `calc(${pct(rd.angle, lo, hi)}% - 8px)`; bar.append(m); }
+  return el('div', 'ps-limits', bar, el('div', 'ps-lims', el('span', 'num', deg(lo, 0)), el('span', null, 'limits from robot.urdf'), el('span', 'num', deg(hi, 0))));
+}
+
+const meshesText = (p) => !p.meshes.length ? 'none' : p.meshes.slice(0, 3).join(', ') + (p.meshes.length > 3 ? ` +${p.meshes.length - 3}` : '') + (p.meshTotal > p.meshes.length ? ` (${p.meshTotal} meshes)` : '');
+
+function hardware(part, rd) {
+  if (part.kind === 'sensor') { const s = part.sensor; return `${s.kind} sensor${s.port != null ? ', port ' + s.port : ''}${s.source ? ', via ' + s.source : ''}`; }
+  if (part.kind === 'root') return 'the body\'s root link: no joint';
+  const motor = part.servo ? 'XL330 servo' : rd.angle != null ? 'motor with an encoder' : 'not known: nothing sends it';
+  return motor + (part.servo && rd.angle != null ? ', reports its angle' : '');
+}
+
+function chain(part, parts) {
+  const names = (links) => links.map((l) => l).join(', ');
+  if (part.kind === 'sensor') return `mounted on ${part.link}`;
+  if (part.kind === 'root') return `${part.link} (root)` + (part.children.length ? `  →  ${names(part.children)}` : '');
+  return `${part.parent}  →  ${part.link}` + (part.children.length ? `  →  ${names(part.children)}` : '');
+}
+
+function ident(part) {
+  if (part.kind === 'sensor') return `sensor · mounted on ${part.parent}`;
+  if (part.kind === 'root') return `link ${part.link} · the root of the body`;
+  return `link ${part.link} · joint ${part.joint} · ${part.type}${part.axis ? ' · axis ' + part.axis.map((x) => +x.toFixed(2)).join(' ') : ''}`;
+}
+
+// the sheet for one part: a fresh element each time its numbers change
+function sheet(part, parts, ctx, rd, lt) {
+  const live = part.kind === 'joint' && rd.angle != null;
+  const top = el('div', 'ps-top', el('span', 'ps-kicker', 'PART SHEET'), el('span', 'ps-code', `${part.code} of ${parts.length}`), el('span', 'ps-sp'), (() => { const b = el('span', 'ps-state', lt.word); b.dataset.tone = lt.tone; return b; })());
+  const head = el('div', 'ps-head', el('h3', 'ps-name', part.name), el('p', 'ps-ident mono', ident(part)));
+  const body = [];
+  if (live) {
+    const target = rd.target != null ? [el('div', 'ps-target num', 'target ' + sgn(rd.target, 3)), el('div', 'ps-err num', 'error ' + sgn(rd.error, 3) + ' rad')]
+      : [el('div', 'ps-target none', 'target not sent yet')];
+    body.push(el('div', 'ps-big', el('span', 'ps-angle num', sgn(rd.angle, 3)), el('span', 'ps-unit num', 'rad · ' + deg(rd.angle)), el('span', 'ps-sp'), el('div', 'ps-tcol', target)));
+    body.push(src('live', 'status.joints'));
+    body.push(limits(part, rd));
+    body.push(el('div', 'ps-cards3',
+      rd.velocity != null ? card('Velocity', sgn(rd.velocity, 2), 'live', 'rad/s') : card('Velocity', '—', 'none', 'not sent', true),
+      rd.current != null ? card('Current', rd.current.toFixed(1), 'live', 'mA') : card('Current', '—', 'none', 'not sent', true),
+      card('Temperature', '—', 'none', 'per motor', true)));
+    body.push(traceBlock(part, ctx, WINDOW_S, el));
+  } else if (part.kind === 'joint') {
+    body.push(el('div', 'ps-big', el('span', 'ps-angle num none', '—'), el('span', 'ps-unit num', 'rad')));
+    body.push(limits(part, rd));
+  } else if (part.kind === 'sensor') {
+    const text = sensorText(part, rd), s = part.sensor;
+    body.push(el('div', 'ps-big', el('span', 'ps-angle num' + (text == null ? ' none' : ''), text == null ? '—' : text)));
+    body.push(el('div', 'ps-cards2',
+      text != null ? card('Reading now', text, 'live', 'status.sensors.' + s.id) : card('Reading', '—', 'none', 'not sent', true),
+      card('Cone, mount', [s.fov_deg != null ? s.fov_deg + '°' : null, s.mount ? `${s.mount.x_m} m fwd` : null].filter(Boolean).join(' · ') || '—', s.fov_deg != null || s.mount ? 'profile' : 'none', s.fov_deg != null || s.mount ? 'sensors.' + s.id : 'not declared', !(s.fov_deg != null || s.mount))));
+  } else {
+    body.push(el('div', 'ps-cards2',
+      rd.battery != null ? card('Battery', rd.battery.toFixed(0) + ' %', 'live', 'status.battery_pct') : card('Battery', '—', 'none', 'not sent', true),
+      card('Hangs from it', `${part.children.length} links, ${parts.filter((x) => x.kind === 'sensor').length} sensors`, 'desc', 'robot.urdf')));
+  }
+  const gone = missing(part, rd, ctx.robotLabel);
+  if (gone.length) body.push(el('div', 'ps-notyet', el('div', 'ps-nk', 'NOT SENT YET'), el('ul', 'ps-nl', gone.map((m) => el('li', null, el('b', null, m.label + ': '), m.why)))));
+  const al = alarmsOf(part, ctx.alarms, ctx.now, ctx.within);
+  const alarmText = part.kind !== 'joint' ? 'not watched per part' : al.length ? al.map((a) => `${a.anomaly} (${a.severity}, ${a.ago} s ago)`).join('; ') : 'none (watching joint_overload, joint_tracking, motor_hot)';
+  const facts = el('dl', 'ps-facts', el('dt', null, 'Chain'), el('dd', 'mono', chain(part, parts)), el('dt', null, 'Hardware'), el('dd', null, hardware(part, rd)),
+    el('dt', null, 'Meshes'), el('dd', 'mono', meshesText(part)), el('dt', null, 'Alarms, 60 s'), el('dd', al.length ? 'bad' : '', alarmText));
+  const legend = el('div', 'ps-legend', src('live', 'the robot\'s state'), src('desc', 'robot.urdf'), src('none', 'no robot sends it'));
+  return [top, head, ...body.filter(Boolean), facts, legend];
+}
+
+// the tile of one part in the strip: built once, updated in place
+function makeTile(part, on) {
+  const t = el('button', 'tile'); t.type = 'button'; t.dataset.part = part.id;
+  t.append(el('span', 'tile-head', el('span', 'tile-name', part.name), el('span', 'dot')), el('span', 'tile-val num'), el('span', 'tile-bar', el('i', 'tile-mark')), el('span', 'tile-sub num'));
+  t.addEventListener('click', () => on.pick(part.id));
+  t.addEventListener('mouseenter', () => on.hover(part.id));
+  t.addEventListener('mouseleave', () => on.hover(null));
+  t.addEventListener('focus', () => on.hover(part.id));
+  t.addEventListener('blur', () => on.hover(null));
+  return t;
+}
+
+function paintTile(t, part, rd, lt, selected, active) {
+  t.setAttribute('aria-pressed', String(selected));
+  t.classList.toggle('on', active);
+  t.querySelector('.dot').dataset.tone = lt.tone;
+  let val, sub, mark = null;
+  if (part.kind === 'joint') {
+    val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '—';
+    const bits = [];
+    if (rd.angle == null) bits.push('no angle sent');
+    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(rd.current.toFixed(1) + ' mA'); }
+    sub = bits.join(' · ');
+    if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = pct(rd.angle, part.lower, part.upper);
+  } else if (part.kind === 'sensor') { val = sensorText(part, rd) ?? '—'; sub = 'sensor'; }
+  else { val = 'root'; sub = rd.battery != null ? rd.battery.toFixed(0) + ' % battery' : 'no joint'; }
+  t.querySelector('.tile-val').textContent = val;
+  t.querySelector('.tile-sub').textContent = sub;
+  const m = t.querySelector('.tile-mark');
+  m.hidden = mark == null;
+  if (mark != null) m.style.left = `calc(${mark}% - 3.5px)`;
+  t.setAttribute('aria-label', `${part.name}: ${val}, ${lt.word.toLowerCase()}`);
+}
+
+// glance: what the body is, in numbers from the description and the state; nothing guessed
+function glanceText(parts, ctx) {
+  const joints = parts.filter((p) => p.kind === 'joint'), sensors = parts.filter((p) => p.kind === 'sensor');
+  const st = ctx.status || {}, angles = joints.filter((p) => st.joints && typeof st.joints[p.joint] === 'number').length;
+  const known = new Set(joints.map((p) => p.joint));
+  const stray = Object.keys(st.joints || {}).filter((n) => !known.has(n));
+  const bits = [`${joints.length} joints`, joints.length ? (angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null, sensors.length ? `${sensors.length} sensors` : null,
+    stray.length ? `${stray.join(', ')} reported, not in the model` : null, typeof st.battery_pct === 'number' ? `battery ${st.battery_pct.toFixed(0)} %` : null,
+    'temperature per joint: not sent yet'];
+  return bits.filter(Boolean).join(' · ');
+}
+
+export function createPanels(hosts, on) {
+  let ids = null, tiles = new Map(), lastSig = null;
+  return {
+    paint(parts, ctx) {
+      const states = ctx.states, rds = new Map(parts.map((p) => [p.id, readout(p, ctx.status)])), lts = new Map(parts.map((p) => [p.id, light(p, rds.get(p.id), states, ctx.fresh)]));
+      const sig = parts.map((p) => p.id).join('|');
+      if (sig !== ids) {
+        ids = sig; tiles = new Map(parts.map((p) => [p.id, makeTile(p, on)]));
+        hosts.strip.replaceChildren(...tiles.values());
+      }
+      const active = ctx.hover ?? ctx.sel;
+      for (const p of parts) paintTile(tiles.get(p.id), p, rds.get(p.id), lts.get(p.id), p.id === ctx.sel, p.id === active);
+      hosts.glance.textContent = glanceText(parts, ctx);
+      const part = parts.find((p) => p.id === ctx.sel) || parts[0];
+      if (!part) { hosts.sheet.replaceChildren(el('div', 'empty', 'This robot has no parts to show.')); return { rds, lts }; }
+      const rd = rds.get(part.id), lt = lts.get(part.id);
+      const key = JSON.stringify([part.id, rd, lt, ctx.alarms.length, ctx.fresh, ctx.hist && ctx.hist[part.joint], Math.floor(ctx.now)]);
+      if (key !== lastSig) { lastSig = key; hosts.sheet.dataset.part = part.id; hosts.sheet.replaceChildren(...sheet(part, parts, ctx, rd, lt)); }
+      return { rds, lts };
+    },
+    clear() { ids = null; lastSig = null; tiles = new Map(); hosts.strip.replaceChildren(); hosts.sheet.replaceChildren(); hosts.glance.textContent = ''; },
+  };
+}

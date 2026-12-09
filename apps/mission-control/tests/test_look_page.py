@@ -447,8 +447,8 @@ with sync_playwright() as p:
             lp.click("#rp-layout")
             check(f"{view}: the Layout button opens the menu and says so", lp.locator("#rp-layout-menu").is_visible() and lp.get_attribute("#rp-layout", "aria-expanded") == "true")
             stops_clear("menu open")
-            check(f"{view}: the default layout: overview cards all shown, joints column 340 px, cards 420 px", lp.evaluate("""() => ['readiness', 'alarms', 'parts', 'body'].every((i) => !document.querySelector(`[data-panel=${i}]`).hidden)
-                && document.getElementById('robot-page').style.getPropertyValue('--rp-joints-w') === '340px' && document.getElementById('robot-page').style.getPropertyValue('--rp-card-min') === '420px'"""))
+            check(f"{view}: the default layout: overview cards all shown, joints column 440 px, cards 420 px", lp.evaluate("""() => ['readiness', 'alarms', 'parts', 'body'].every((i) => !document.querySelector(`[data-panel=${i}]`).hidden)
+                && document.getElementById('robot-page').style.getPropertyValue('--rp-joints-w') === '440px' && document.getElementById('robot-page').style.getPropertyValue('--rp-card-min') === '420px'"""))
 
             # hide two panels, fold a third, size the cards: it persists across a reload
             lp.uncheck("#lay-show-alarms")

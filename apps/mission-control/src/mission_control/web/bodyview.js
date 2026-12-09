@@ -1,13 +1,15 @@
 // The body of the robot on the robot page (RFC-0024 step 2, RFC-0023 D4, look-and-feel U21): libs/web's body component on the shared 3D stage
 // (floor, contact shadow, theme lights, tone mapping, faded grid; z up), posed from the robot's live joint angles, each joint coloured by its
-// worst live alarm. Camera presets, Fit robot, an x-ray toggle and the model inspector (key i, Esc closes) sit over the view. A module, loaded by
-// app.js only when a robot with a description is opened, so the overview (a phone's first page) never fetches three.js or the stage.
+// worst live alarm. Camera presets, Fit robot and an x-ray toggle sit over the view; the parts of the body (bodyparts.js) are listed in the strip under it
+// and one at a time on the part sheet beside it (bodypanels.js). A module, loaded by app.js only when a robot with a description is opened, so the
+// overview (a phone's first page) never fetches three.js or the stage.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createBody, jointStates, tokenColors } from '/lib/body/body.js';
 import { createStage, STAGE_LAYER } from '/lib/stage/stage.js';
 import { presetPose, fitPose, moveTo } from '/lib/stage/camera.js';
-import { mountInspector } from '/lib/body/inspector.js';
+import { buildParts } from './bodyparts.js';
+import { createPanels } from './bodypanels.js';
 
 let view = null;      // the one mounted body: { id, box, body, renderer, camera, controls, stage, shadow, pose, states, ... }
 let turn = 0;         // each mount and unmount takes the next number: a mount that finished after a later one began was superseded, and makes no view
@@ -22,8 +24,6 @@ const fitTo = (v, b, name) => fitPose(v.camera, b, name === 'front3q' ? { dir: F
 
 // the grid's metres per line: about ten to twenty lines across the floor, whatever the robot's size
 const gridStep = (half) => [0.02, 0.05, 0.1, 0.25, 0.5, 1].find((s) => half / s <= 10) ?? 1;
-
-const typing = (t) => t instanceof Element && (t.closest('input, textarea, select, [contenteditable]') !== null);
 
 function frame(v) {
   const { renderer, scene, camera, box } = v;
@@ -88,7 +88,6 @@ function setPreset(v, name) {
 function syncTools(v) {
   for (const b of v.tools.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === v.preset));
   v.xrayBtn.setAttribute('aria-pressed', String(v.xray));
-  v.inspBtn.setAttribute('aria-pressed', String(!v.insp.hidden));
 }
 
 function setXray(v, on) {
@@ -98,30 +97,19 @@ function setXray(v, on) {
   draw(v);
 }
 
-// the inspector mounts on first use and is only repainted when its data changed, so a row the viewer is on is not rebuilt under them
-function paintInspector(v) {
-  if (!v.inspector || v.insp.hidden) return;
-  const sig = JSON.stringify([v.pose, v.states]);
-  if (sig === v.inspSig) return;
-  v.inspSig = sig;
-  v.inspector.update(v.pose);
-}
-
-function setInspector(v, open) {
-  if (!open) {
-    v.insp.hidden = true;
-    v.body.highlight(null);
-    v.inspector?.select(null);
-  } else {
-    if (!v.inspector) v.inspector = mountInspector(v.inspList, v.body, { onSelect: (link) => { v.body.highlight(link); draw(v); } });
-    v.insp.hidden = false;
-    v.inspSig = null;
-    paintInspector(v);
-    v.inspList.querySelector('.insp-list')?.focus();
-  }
-  syncTools(v);
+// the model lights the part the pointer is on, in orange; a pinned part keeps its orange on its tile, label, dot and leader but not on the model, so the
+// health colour of a joint an alarm names stays readable on it
+function refresh(v) {
+  if (!v.parts || !v.ctx) return;
+  const part = v.hover != null ? v.parts.find((p) => p.id === v.hover) : null;
+  v.litLink = part && part.kind !== 'sensor' ? part.link : null;
+  v.body.highlight(v.litLink, { color: tokenColors().alert });
+  v.shown = v.panels.paint(v.parts, { ...v.ctx, sel: v.sel, hover: v.hover, states: v.states });
   draw(v);
 }
+
+function pick(v, id) { v.sel = id; refresh(v); }
+function hover(v, id) { if (v.hover !== id) { v.hover = id; refresh(v); } }
 
 function tools(v) {
   const bar = document.createElement('div');
@@ -135,32 +123,22 @@ function tools(v) {
   for (const [k, t] of PRESETS) bar.append(btn(t, { 'data-preset': k, 'aria-pressed': 'false' }, `${t} view`));
   bar.append(btn('Fit robot', { 'data-act': 'fit' }, 'Frame the whole robot'));
   v.xrayBtn = btn('X-ray', { 'data-act': 'xray', 'aria-pressed': 'false' }, 'See through the body');
-  v.inspBtn = btn('Inspector', { 'data-act': 'inspector', 'aria-pressed': 'false', 'aria-keyshortcuts': 'i' }, 'The model\'s parts (i)');
-  bar.append(v.xrayBtn, v.inspBtn);
+  bar.append(v.xrayBtn);
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.preset) setPreset(v, b.dataset.preset);
     else if (b.dataset.act === 'fit') fitRobot(v);
     else if (b.dataset.act === 'xray') setXray(v, !v.xray);
-    else if (b.dataset.act === 'inspector') setInspector(v, v.insp.hidden);
   });
   v.tools = bar;
-}
-
-// the keys: i toggles the inspector (never from a text field), Escape closes it
-function keys(e) {
-  const v = view;
-  if (!v || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-  if (e.key === 'i' && v.box.offsetParent !== null) { e.preventDefault(); setInspector(v, v.insp.hidden); }
-  else if (e.key === 'Escape' && !v.insp.hidden) { e.preventDefault(); setInspector(v, false); }
 }
 
 // the stage follows the page's theme: its tokens, the lights, and the health colours (which are status tokens)
 function retheme(v) {
   v.stage.setTheme();
   v.body.health(v.states, tokenColors());
-  draw(v);
+  refresh(v);
 }
 
 // Mount the body of robot `id` (its description `desc`, meshes under API `api`) in `box`; the same robot again keeps what is there.
@@ -187,14 +165,10 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null };
+  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null };
   tools(v);
-  v.insp = document.createElement('div');
-  v.insp.className = 'bodyinsp'; v.insp.hidden = true; v.insp.setAttribute('role', 'region'); v.insp.setAttribute('aria-label', 'Model inspector');
-  v.inspList = document.createElement('div');
-  v.insp.append(v.inspList);
-  v.inspBtn.setAttribute('aria-controls', 'rp-body-insp');
-  v.insp.id = 'rp-body-insp';
+  v.panels = createPanels({ sheet: document.getElementById('rp-partsheet'), strip: document.getElementById('rp-strip'), glance: document.getElementById('rp-glance') },
+    { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
   controls.addEventListener('change', () => draw(v));
   controls.addEventListener('start', () => { v.cancel?.(); v.preset = null; syncTools(v); });     // a hand on the view stops a move and leaves the preset
   v.watch = new ResizeObserver(() => draw(v));
@@ -204,8 +178,7 @@ export async function mount(box, id, desc, api, init) {
   v.media = matchMedia('(prefers-color-scheme: dark)');
   v.mediaFn = () => retheme(v);
   v.media.addEventListener('change', v.mediaFn);
-  document.addEventListener('keydown', keys);
-  box.replaceChildren(renderer.domElement, v.tools, v.insp);
+  box.replaceChildren(renderer.domElement, v.tools);
   view = v;
   controls.target.copy(centre);
   frame(v);                                                       // the aspect is the pane's before the first fit
@@ -220,11 +193,10 @@ export function unmount() {
   const v = view;
   view = null;
   v.cancel?.();
-  document.removeEventListener('keydown', keys);
   v.media.removeEventListener('change', v.mediaFn);
   v.theme.disconnect();
   v.watch.disconnect();
-  v.inspector?.dispose();
+  v.panels.clear();
   v.shadow.dispose();
   v.stage.dispose();
   v.body.dispose();
@@ -235,14 +207,21 @@ export function unmount() {
 
 // The live joint angles ({ name: radians }) and the alarms ([{ t, a }], wall seconds) of the robot, now: pose and colour the body. Returns the
 // joints that are not ok, { joint: { state, anomaly } }, for the page to say in words.
-export function update(joints, alarms, now, within) {
+export function update(joints, alarms, now, within, ctx) {
   if (!view) return {};
   const states = jointStates(alarms, now, within);
   view.pose = joints || {};
   view.body.pose(view.pose);
   view.body.health(states, tokenColors());
   view.states = states;
-  paintInspector(view);
+  if (ctx) {
+    view.ctx = { ...ctx, alarms, now, within };
+    if (!view.parts) {
+      view.parts = buildParts(view.desc, ctx.robot);
+      view.sel = (view.parts.find((p) => p.kind === 'joint' && ctx.status && ctx.status.joints && typeof ctx.status.joints[p.joint] === 'number') || view.parts[0] || {}).id ?? null;
+    }
+    refresh(view);
+  }
   draw(view);
   return states;
 }
@@ -252,7 +231,7 @@ export function state() {
   if (!view) return null;
   const size = new THREE.Box3().setFromObject(view.body.root).getSize(new THREE.Vector3());
   return { drawn: view.body.drawn(), meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
-    stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, inspector: { open: !view.insp.hidden, rows: view.inspList.querySelectorAll('.insp-row').length, selected: view.inspector?.selected() ?? null },
+    stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, parts: (view.parts || []).map((p) => p.id), selected: view.sel, hover: view.hover, lit: view.litLink ?? null,
     links: Object.fromEntries(Object.entries(view.body.links).map(([n, g]) => [n, { quat: [g.quaternion.w, g.quaternion.x, g.quaternion.y, g.quaternion.z].map((x) => +x.toFixed(5)) }])) };
 }
 

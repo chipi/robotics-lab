@@ -252,13 +252,13 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         wide = page.evaluate("(() => { const r = document.querySelector('#rp-body canvas')?.getBoundingClientRect(); return r ? [r.width, r.height] : [0, 0]; })()")
         check("must fail: a joints column of 560 px narrows the body view, which redraws at its new size and keeps its toolbar", 300 < wide[0] < solo[0] and wide[1] > 200
-              and page.locator("#rp-body-view .bodytools button").count() == 7, [wide, solo])
+              and page.locator("#rp-body-view .bodytools button").count() == 6, [wide, solo])
         page.click("#lay-reset")
         page.click("#lay-close")
         page.wait_for_timeout(200)
-        check("and a reset puts the joints card and the 340 px column back", page.evaluate("!document.querySelector('[data-panel=joints]').hidden && getComputedStyle(document.querySelector('.bodygrid')).gridTemplateColumns.split(' ').length === 2"))
+        check("and a reset puts the joints card and the 440 px column back", page.evaluate("!document.querySelector('[data-panel=joints]').hidden && getComputedStyle(document.querySelector('.bodygrid')).gridTemplateColumns.split(' ').length === 2"))
 
-        # --- U21: the shared stage, the camera presets, Fit robot, x-ray and the inspector -------------------------------------------------
+        # --- U21: the shared stage, the camera presets, Fit robot and x-ray -------------------------------------------------
         cam = lambda: page.evaluate("window.__mc.body.state().camera")
         settled = lambda: wait("window.__mc.body.state().camera.moving === false")
         unit = lambda c: (lambda off: [x / (math.hypot(*off) or 1) for x in off])([a - b for a, b in zip(c["position"], c["target"])])
@@ -272,8 +272,8 @@ with sync_playwright() as p:
               and stg.get("neutral") is True and stg.get("cameraSeesStage") is True, stg)
         check("must fail: the stage's colours are the page's --scene tokens", bool((stg.get("tokens") or {}).get("floor")) and stg["tokens"]["floor"] == page.evaluate(
             "getComputedStyle(document.documentElement).getPropertyValue('--scene-floor').trim()"), stg.get("tokens"))
-        check("must fail: the toolbar offers Front ¾, Top, Front, Side, Fit robot, X-ray and Inspector", page.locator("#rp-body-view .bodytools button").all_inner_texts()
-              == ["Front ¾", "Top", "Front", "Side", "Fit robot", "X-ray", "Inspector"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
+        check("must fail: the toolbar offers Front ¾, Top, Front, Side, Fit robot and X-ray", page.locator("#rp-body-view .bodytools button").all_inner_texts()
+              == ["Front ¾", "Top", "Front", "Side", "Fit robot", "X-ray"], page.locator("#rp-body-view .bodytools button").all_inner_texts())
         f3q = [7.5, -5.5, 5]
         f3q = [x / math.hypot(*f3q) for x in f3q]
         first = cam()
@@ -304,30 +304,61 @@ with sync_playwright() as p:
         page.click("#rp-body-view [data-act=xray]")
         check("must fail: a second press makes it solid again", body()["xray"] is False and body()["style"] == "solid")
 
-        check("the inspector is closed and not mounted at first", body()["inspector"] == {"open": False, "rows": 0, "selected": None}, body()["inspector"])
-        page.keyboard.press("Escape")
-        check("Escape with the inspector closed does nothing", body()["inspector"]["open"] is False)
-        page.keyboard.press("i")
-        check("must fail: i opens the inspector: a row for each of the three links", body()["inspector"]["open"] is True and body()["inspector"]["rows"] == 3
-              and page.locator("#rp-body-view .bodyinsp .insp-row").count() == 3, body()["inspector"])
-        shin = page.locator("#rp-body-view .bodyinsp .insp-row[data-link=shin]")
-        shin.click()
-        check("must fail: choosing a part in the inspector marks it", body()["inspector"]["selected"] == "shin" and shin.get_attribute("aria-selected") == "true", body()["inspector"])
-        page.set_viewport_size({"width": 390, "height": 800})
+        # --- D7: the part sheet, the strip of tiles and the glance (what a part is, from the description and the robot's own state) ------------------
+        page.evaluate("() => { for (const x of window.__mc.S.alarms) x.at -= 61; window.__mc.renderRobotPage(); }")
+        duck.joint_extra = {"joint_targets": {"left_hip_pitch": 0.45, "left_knee": -0.2}, "joint_velocities": {"left_hip_pitch": -0.32, "left_knee": 0.05}, "joint_currents_ma": {"left_hip_pitch": 12.5}}
+        duck.joints = {"left_hip_pitch": 0.5, "left_knee": -0.3}
+        wait("document.querySelectorAll('#rp-strip .tile').length === 2 && document.querySelector('#rp-partsheet .ps-angle')?.textContent === '+0.500'")
+        st_ = body()
+        sheet_ = lambda: page.locator("#rp-partsheet").inner_text()
+        tone_ = lambda part: page.evaluate("(p) => document.querySelector(`#rp-strip .tile[data-part=${p}] .dot`).dataset.tone", part)
+        dot_ = lambda part: page.evaluate("(p) => getComputedStyle(document.querySelector(`#rp-strip .tile[data-part=${p}] .dot`)).backgroundColor", part)
+        rgb = lambda name: page.evaluate("(n) => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", name)
+        check("must fail: the strip has a tile for each moving joint, in the order of the chain, with its angle and, where the robot sends them, target and current",
+              st_["parts"] == ["left_hip_pitch", "left_knee"] and page.locator("#rp-strip .tile").count() == 2
+              and "+0.50 rad" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text() and "tgt +0.45" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text()
+              and "12.5 mA" in page.locator("#rp-strip .tile[data-part=left_hip_pitch]").inner_text(), page.locator("#rp-strip").inner_text())
+        check("must fail: the first part with an angle is pinned at first: the sheet names it, its link and joint, and says it is a revolute joint",
+              st_["selected"] == "left_hip_pitch" and "Left hip pitch" in sheet_() and "link thigh" in sheet_() and "joint left_hip_pitch" in sheet_() and "revolute" in sheet_(), sheet_()[:300])
+        check("must fail: the sheet shows the angle in rad and degrees, the target and the error from the robot's state",
+              "+0.500" in sheet_() and "+28.6\u00b0" in sheet_() and "target +0.450" in sheet_() and "error \u22120.050" in sheet_(), sheet_()[:400])
+        check("must fail: the sheet shows the URDF limits (-1.5 and 1.5 rad as degrees) with the angle and the target marked on the bar, and says where they come from",
+              "\u221286\u00b0" in sheet_() and "+86\u00b0" in sheet_() and "limits from robot.urdf" in sheet_() and page.locator("#rp-partsheet .ps-amark").count() == 1 and page.locator("#rp-partsheet .ps-tmark").count() == 1, sheet_())
+        check("must fail: velocity and current are LIVE where the robot sends them, and the temperature, which no robot sends, says NOT YET",
+              "\u22120.32" in sheet_() and "12.5" in sheet_() and page.locator("#rp-partsheet .ps-card", has_text="Temperature").locator(".ps-src").get_attribute("data-src") == "none"
+              and page.locator("#rp-partsheet .ps-card", has_text="Velocity").locator(".ps-src").get_attribute("data-src") == "live", sheet_())
+        check("must fail: a NOT SENT YET list names what the robot does not send (the temperature) and the sheet gives chain, hardware, meshes and the alarms of the last 60 s",
+              "NOT SENT YET" in sheet_() and "Temperature" in sheet_() and "trunk \u2192 thigh \u2192 shin" in sheet_() and "Chain" in sheet_() and "Hardware" in sheet_() and "thigh" in sheet_()
+              and "Meshes" in sheet_() and "Alarms, 60 s" in sheet_() and "none (watching joint_overload" in sheet_(), sheet_())
+        check("must fail: a part the robot sends no current for says so in its not-sent-yet list, and the sheet shows its own angle",
+              (page.locator("#rp-strip .tile[data-part=left_knee]").click() or True) and "Left knee" in sheet_() and "current of left_knee" in sheet_() and "\u22120.300" in sheet_(), sheet_()[:400])
+        check("must fail: clicking a tile pins that part: the sheet names it, the tile is pressed (only it), the model lights its link",
+              body()["selected"] == "left_knee" and body()["lit"] == "shin" and page.locator("#rp-strip .tile[aria-pressed=true]").count() == 1
+              and page.locator("#rp-strip .tile[data-part=left_knee]").get_attribute("aria-pressed") == "true", body())
+        sel_, pal_ = rgb("status-alert"), lambda part: page.evaluate("(p) => getComputedStyle(document.querySelector(`#rp-strip .tile[data-part=${p}]`)).borderTopColor", part)
+        check("must fail: orange (the alert token) marks only the selected tile", pal_("left_knee") == sel_ and pal_("left_hip_pitch") != sel_, (pal_("left_knee"), pal_("left_hip_pitch"), sel_))
+        check("must fail: a joint's dot is a traffic light from the token colours: green with data and no alarm", tone_("left_hip_pitch") == "ok" and dot_("left_hip_pitch") == rgb("status-ok"), (tone_("left_hip_pitch"), dot_("left_hip_pitch")))
+        anomaly("duck-1", "minor", "joint_tracking", "left_knee", 8)
+        wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'unsure'")
+        check("must fail: a minor alarm on it turns its dot yellow (the warn token) and the sheet lists the alarm", dot_("left_knee") == rgb("status-warn") and "joint_tracking (minor" in sheet_(), (dot_("left_knee"), sheet_()[-300:]))
+        anomaly("duck-1", "major", "joint_overload", "left_knee", 9)
+        wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'bad'")
+        check("must fail: a major one turns it red (the error token), and the sheet's state says FAULT", dot_("left_knee") == rgb("status-error") and "FAULT" in sheet_(), (dot_("left_knee"), sheet_()[:200]))
+        page.emulate_media(color_scheme="light")
         page.wait_for_timeout(200)
-        check("on a phone the open inspector and the toolbar sit under STOP and STOP ALL: nothing covers them", page.evaluate("""() => ['stop-robot', 'stop-all'].every((id) => { const b = document.getElementById(id), r = b.getBoundingClientRect();
+        check("must fail: in the light theme the dots are the light tokens", dot_("left_knee") == rgb("status-error") and dot_("left_hip_pitch") == rgb("status-ok") and rgb("status-ok") != "rgb(60, 200, 90)", (dot_("left_hip_pitch"), rgb("status-ok")))
+        page.screenshot(path=str(SHOTS / "d7-body-phone-light.png"), full_page=True)
+        page.emulate_media(color_scheme="dark")
+        page.evaluate("() => { for (const x of window.__mc.S.alarms) x.at -= 61; window.__mc.renderRobotPage(); }")
+        wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'ok'")
+        check("no sideways scrolling at phone width with the sheet and the strip", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+        check("the old model inspector is gone: no Inspector button, no i key", page.locator("#rp-body-view [data-act=inspector]").count() == 0 and page.locator("#rp-body-view .bodyinsp").count() == 0)
+        page.set_viewport_size({"width": 1500, "height": 900})
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(SHOTS / "d7-body-desktop-dark.png"), full_page=True)
+        page.set_viewport_size({"width": 390, "height": 800})
+        check("on a phone the toolbar and the strip sit under STOP and STOP ALL: nothing covers them", page.evaluate("""() => ['stop-robot', 'stop-all'].every((id) => { const b = document.getElementById(id), r = b.getBoundingClientRect();
             const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === b || b.contains(e); })"""))
-        page.keyboard.press("Escape")
-        check("must fail: Escape closes the inspector and lets the part go", body()["inspector"] == {"open": False, "rows": 3, "selected": None}, body()["inspector"])
-        page.evaluate("() => { const i = document.createElement('input'); i.id = 'u21-probe'; document.body.append(i); i.focus(); }")
-        page.keyboard.type("i")
-        check("must fail: an i typed in a text field does not open the inspector, and lands in the field", body()["inspector"]["open"] is False
-              and page.evaluate("document.getElementById('u21-probe').value") == "i", body()["inspector"])
-        page.evaluate("document.getElementById('u21-probe').remove()")
-        page.click("#rp-body-view [data-act=inspector]")
-        check("the Inspector button opens it too", body()["inspector"]["open"] is True)
-        page.keyboard.press("Escape")
-        check("and Escape closes it again", body()["inspector"]["open"] is False)
 
         page.evaluate("location.hash = '#robot/duck-1'")
         wait("document.querySelectorAll('#rp-body canvas').length === 0")

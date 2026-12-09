@@ -223,9 +223,14 @@
           <div id="rp-body-note" class="dim"></div>
           <div id="rp-body-view" class="bodyview" hidden></div>
           <ul id="rp-body-joints" class="list bodyjoints" aria-live="polite"></ul>
-          <div class="hint">Posed from the robot's joints, live. A joint turns the warn or the error colour for a minute after an alarm names it (joint_overload, joint_tracking, motor_hot); the list says which.</div>
+          <section class="glance" aria-label="Body at a glance">
+            <div class="glancehead"><span class="kicker">BODY AT A GLANCE</span><span id="rp-glance" class="dim"></span></div>
+            <div id="rp-strip" class="tiles"></div>
+          </section>
+          <div class="hint">Posed from the robot's joints, live. Click a part's label, dot or tile to pin it in the part sheet. A joint turns the warn or the error colour for a minute after an alarm names it (joint_overload, joint_tracking, motor_hot); the list says which.</div>
         </div>
-        <section class="card" data-panel="joints" aria-label="Joints">
+        <section class="card" data-panel="joints" aria-label="Part sheet and joints">
+          <div id="rp-partsheet" class="partsheet" role="region" aria-label="Part sheet" aria-live="off"></div>
           <div class="shead static">Joints<span class="sp"></span><span id="rp-joints-sum" class="sum"></span></div>
           <div id="rp-joints-body" class="twrap"></div>
         </section>
