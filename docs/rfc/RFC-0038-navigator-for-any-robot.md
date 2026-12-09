@@ -697,6 +697,12 @@ start and is not used.
   `Navigator.go_to` answers it after any time spent and the duck's explorer reads that same
   answer, so a goal that moved and then lost its path ending `failed` is a change of the
   contract's meaning and of the duck's runs: a version change, left to the operator.
+  **A residual case, documented and not changed (the operator did not decide to change the
+  rule):** `range1d.map_explains` attributes an echo to the map when any ray across the cone
+  meets an occupied cell up to echo plus ring, including a map wall nearer than the echo at the
+  cone's edge. A real obstacle behind such a wall that gave no echo of its own is not
+  remembered; the brick's 15 cm obstacle stop (`robotd.rxe`, nxt-web's Deadman mode) is the last
+  guard against it.
   **Not covered:** MuJoCo runs of this course are not repeatable to the cm: 5 of 5 runs before
   the rule reached the goal (the refusal did not recur) and 3 of 3 after, so no end-to-end test
   is kept and the rule is proved on the recorded beams only; the kinematic engine cannot run the

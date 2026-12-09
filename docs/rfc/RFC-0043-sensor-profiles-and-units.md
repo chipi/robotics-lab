@@ -138,10 +138,10 @@ adds the line).
   installation file (section 2), so a layer merged at run time would need a path to the navigator
   that does not exist. A number is resolved when it is accepted, and the profile holds the result.
 - **Run identity (decided by the operator, 2026-12-09, on the advisor's recommendation).** One
-  checksum says which numbers a robot ran with: the profile's (`profile.py:713-720`, "identity
-  across machines" in `profilestore.py:9`), shown on the robot's page
-  (`apps/mission-control/src/mission_control/core.py:174`) and compared with the one the navigator
-  says it runs when a goal starts (`duck.py:482-491`). It stays the one identity, and it changes
+  checksum says which numbers a robot ran with: the profile's (`runfile.profile.checksum`, "identity
+  across machines" in `runfile.profilestore`'s docstring), shown on the robot's page
+  (`MissionControl._profile_brief`) and compared with the one the navigator says it runs when a
+  goal starts (`DuckAdapter._goal_started`). It stays the one identity, and it changes
   whenever a number does. The earlier chain mixed three operations; they are separate:
 
 | Operation | Written to | When |
@@ -167,7 +167,7 @@ adds the line).
   typed by the operator). A proposal reads the facts of the unit's revision when it writes a
   profile, and provenance tells look-alike units apart in a run.
 - **Fact to field.** A page's fact becomes a profile field on accept (names from `SENSOR_COMMON`
-  and `SENSOR_KINDS`, `libs/runfile/src/runfile/profile.py:203-231`):
+  and `SENSOR_KINDS`, both in `runfile.profile`):
 
 | Page fact | Profile field | Kinds |
 | --- | --- | --- |

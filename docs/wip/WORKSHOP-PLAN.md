@@ -8,10 +8,10 @@ live compare, sessions, profiles). The advisor reviewed the PRD and the RFCs on 
 operator accepted all its findings
 ([the record](ADVISOR-REVIEW-2026-12-09-WORKSHOP.md)); the seams below follow them.
 
-The Workshop is a third app beside Mission Control and the Observatory: an inventory of every sensor
-we own or have ordered, a bench per sensor in each simulator (MuJoCo first, Gazebo with MVP 2) and
-live, a comparison of the two that finds gaps, and the settings we choose, written back to a sensor
-profile with the session as evidence.
+The Workshop is an app added under [ADR-0038](../adr/ADR-0038-apps-on-one-platform.md) rule 7:
+an inventory of every sensor we own or have ordered, a bench per sensor in each simulator
+(MuJoCo first, Gazebo with MVP 2) and live, a comparison of the two that finds gaps, and the
+settings we choose, written back to a sensor profile with the session as evidence.
 
 ## Who owns what
 
@@ -41,7 +41,9 @@ The full answer, with why the navigator has no UI of its own, is in
 1. Now: the acceptance gaps, then D7 (the Body inspector), then RFC-0038 steps 11 and 8 and
    RFC-0040 S4 to S6, as planned.
 2. **Phase 0, before RFC-0039 is built:** sensor profiles, units and their schemas (the robot
-   profile refers to them); the inventory, read only.
+   profile refers to them); the inventory, read only. The order is RFC-0040 S4 to S6, then
+   Phase 0, then RFC-0039 built (ACCEPTANCE-PASS.md's milestone 5 lists the same sequence and
+   does not name RFC-0039).
 3. **Phase 1, with RFC-0039's lidar step:** MuJoCo benches for the ultrasonic and the lidar; sessions
    as runs.
 4. **Phase 2:** live mode, the cameras first (depthai and pyrealsense2 are new dependencies: the

@@ -347,7 +347,9 @@ fails when the two part).
   `sim/apartment_layout.json`: the world's geoms and the free bodies, the balls, at their start
   poses; the stream carries no later pose of a body that moves). The runner also copies the file
   into the data folder as `layouts/<sha256>.json`, named by its content, so a changed layout is
-  another file and a recorded run keeps its own (ADR-0034); a run written before it has none. lab-nav-server reads the layout file when each goal starts (not once at server start), so a layout changed while it runs is the next goal's record.
+  another file and a recorded run keeps its own (ADR-0034); a run written before it has none.
+  lab-nav-server reads the layout file when each goal starts (not once at server start), so a
+  layout changed while it runs is the next goal's record.
 - `t0`, `t1`: the span of every record (poses, signals, plans, maps, events), not only the poses.
   While a run is live,
   `verdict` is `live`. `status` is `live`, `ended`, `stopped` or `broken`.

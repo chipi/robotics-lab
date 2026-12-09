@@ -1,5 +1,5 @@
 """Self-test of the Makefile's `robots` target: the command the pages' "not built on this machine (make robots)" names
-builds the duck's meshes on a machine with no Pollen checkout (a fresh worktree on any machine) by falling back to robots-duck.
+plans (make -n; nothing is built) the duck's meshes on a machine with no Pollen checkout (a fresh worktree on any machine) by falling back to robots-duck.
 
     python3 scripts/test_makefile_robots.py"""
 
@@ -23,7 +23,7 @@ def plan(**var) -> str:
 
 
 pollen = plan(MUJOCO_PYTHON=sys.executable)
-check("with a MuJoCo python, robots builds from it", f"{sys.executable} robots/duck/from_mjcf.py" in pollen and "duck-model-fetch" not in pollen, pollen)
+check("with a MuJoCo python, robots plans to build from it", f"{sys.executable} robots/duck/from_mjcf.py" in pollen and "duck-model-fetch" not in pollen, pollen)
 absent = plan(MUJOCO_PYTHON="/nonexistent/python")
 check("without one, robots falls back to the pinned model and a venv of its own (robots-duck)",
       "duck-mujoco-venv" in absent and "from_mjcf.py" in absent and "/nonexistent/python" not in absent, absent)

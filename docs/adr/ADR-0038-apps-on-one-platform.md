@@ -32,13 +32,18 @@ This ADR keeps every rule of ADR-0025 that protects something and drops the coun
    | --- | --- |
    | A robot's lease | the robot's gate (`libs/gate`); clients ask through Mission Control |
    | Robots, goals and goal runs' records, sites, areas, maps, profile versions, robot calibration | Mission Control |
-   | Runs (and bench sessions, which are runs) | the program that records the run (the runner, the navigator); append-only, never rewritten ([ADR-0034](ADR-0034-one-version-of-each-file-format.md)) |
+   | Runs (and bench sessions, which are runs) | the program that records the run (the runner, the navigator); append-only, never rewritten ([ADR-0034](ADR-0034-one-version-of-each-file-format.md)); the runner's content-addressed layout copies (`layouts/<sha256>.json`) sit beside them, by the same rule |
    | Sensor pages, bench files, adapters | the repository, by reviewed change; the Workshop proposes |
    | Units (each physical sensor) | the Workshop, on the operator's accept |
    | Long-term health and telemetry | the operator's observability stack; the full record stays in the run |
 
    A program that must change state it does not own asks the owner through its API (the Workshop
    asks Mission Control for a lease, or to run a bench that moves a robot).
+
+   One recorded seam is not an API: the navigator reads a stored map by path, on the same host.
+   Mission Control hands it `map.path` into its own state folder (`MissionControl._map_choice`
+   in `core.py`), and the navigator checks the file against the `sha256` it was
+   handed (RFC-0040 3.1). A navigator on another host would need the file served instead.
 3. **A viewer never commands.** A surface whose job is to show (the Observatory) sends no command
    to a robot and writes no state it does not own ([ADR-0005](ADR-0005-miniview-api-live-from-the-start.md)).
 4. **Apps talk through versioned HTTP JSON APIs**, each written down in the app's `CONTRACT.md`,

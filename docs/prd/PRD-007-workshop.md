@@ -162,8 +162,10 @@ renders of the bench scene (the sensor, its beam, frustum or rays, the targets, 
 Live mode reads a unit on a robot, the robot still (a bench that moves it is Mission Control's
 calibration), and a unit on the desk through its maker's SDK. Every live session on a robot takes
 the lease (`POST /robots/{id}/lock`) and never calls drive; a desk unit takes none. LEGO sensors
-are read on the connector's path. The session first measures the read rate of its path and stops if
-the bench needs more; the kind's `rate` test measures the path, not a LEGO sensor's own rate
+are read on the connector's path; its `robot.state` read takes no lease (`legoconnect.connector`),
+so a live session reads while Mission Control holds the lease. The session first measures the
+read rate of its path and stops if the bench needs more; the kind's `rate` test measures the
+path, not a LEGO sensor's own rate
 (through Mission Control `status.sensors` arrives at 2 Hz, at most 10; the connector polls the gate
 at 20). Live compare shows,
 step by step, the simulator's value, the live value and the ground truth, and flags each step

@@ -91,7 +91,7 @@ never the source.
 | Sensor profile (`runfile`, JSON Schema) | read by Mission Control, the runner and the navigator; the Workshop proposes changes | new, 19 in RFC-0033's register, added with W0a |
 | Unit record (the Workshop's units file) | read by Mission Control (the Body inspector, later) and the runner | new, 20, added with W0a |
 | Run format (8) | a session is a run: `kind: "bench"`, `units`, `bench`, `mode` (simulator name or `live`), `role`, and its inputs (section 3.4), added to `libs/runfile/src/runfile/schemas.py` additively (ADR-0034 decision 3) | extended, additive |
-| Gate and leases (3), LEGO connector (18), camera socket (7) | every live session on a robot takes the lease (`POST /robots/{id}/lock`) and never calls drive, so no mission starts on it; a unit on the desk takes none | existing |
+| Gate and leases (3), LEGO connector (18), camera socket (7) | every live session on a robot takes the lease (`POST /robots/{id}/lock`) and never calls drive, so no mission starts on it; a unit on the desk takes none. The LEGO connector's own `robot.state` read takes no lease (`legoconnect.connector`, its module docstring; `robot.state` is one of the gate's lease-free reads), so a live session reads LEGO sensors while Mission Control holds the lease | existing |
 | Simulator host (5), scene file (12) | bench scenes are scene files; one simulator job under the lock | existing |
 | Bench case | the Observatory hands a run key, a tick window, a pose and a target to the Workshop | new, small: a URL with the run key and window, no new store |
 | Mission Control calibration (10) | a `needs_motion` bench: the Workshop asks Mission Control to run it as a calibration of kind `bench`, which takes the lease, drives, and records the session | existing API, a new calibration kind |
@@ -145,6 +145,9 @@ were walked through with the NXT ultrasonic, the EV3 gyro, the OAK-D Lite and th
 
   The same file runs in every simulator and live; live replaces the target moves with prompts to
   the operator ("put the board at 0.50 m").
+  A LEGO sensor's live reading goes through the connector, whose `robot.state` read takes no lease
+  (`libs/legoconnect/src/legoconnect/connector.py`, its module docstring), so a live session reads
+  while Mission Control holds the lease.
 - **Standard tests per kind** (the mockup's Kinds board): a range sensor: range error at distances,
   cone width (a post swept across), surfaces (dark, glossy, angled), close range, rate. A 2D lidar:
   range error, dark and glossy, angular step, frame and direction, rate, close range. A depth
