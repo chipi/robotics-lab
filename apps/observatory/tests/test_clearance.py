@@ -1,6 +1,6 @@
 """observatory.clearance and the `clearance` command on made-up runs whose numbers are known: the localization error split in the
 truth's heading frame, the cross-track error's sign, the tightest point's split (truth = plan - following - localization), and
-the truth a challenge run reads from its own scene file only when the file is the one the run recorded.
+the truth a run reads from its own scene file (a challenge's, or a described scene's for a robot with no simulator of its own) only when the file is the one the run recorded.
 Run: cd apps/observatory && uv run python tests/test_clearance.py"""
 
 import argparse
@@ -171,8 +171,37 @@ with tempfile.TemporaryDirectory() as tmp:
     check("must fail: a run that recorded no checksum is not matched to the file", not layouts and "not known" in why, why)
     path.write_text(json.dumps({**scene, "kind": "room"}))
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "ch-syn", "evaluator_scene": rec}))
-    check("must fail: a scene that is not one the runner built is never the truth (name the simulator's layout)",
-          not layouts and "not one the runner built" in why, why)
+    check("must fail: a scene file that is not the run's is not used, whatever its kind", not layouts and "changed" in why, why)
+
+    # a scene the repository describes (the apartment): the runner evaluates a robot with no simulator files of its own (the NXT) against its
+    # boxes, what its simulator ran (labrunner.guard.load_layout), so a run that recorded the file's checksum reads them, less what passes over it
+    table = {"name": "table", "cx": 0.0, "cy": -0.5, "z0": 0.14, "z1": 0.22, "hx": 0.3, "hy": 0.3, "yaw": 0.0}
+    home = {"id": "home", "kind": "home", "boxes": [*scenefile.boxes_from_layout(WALL), table]}
+    (data / "scenes" / "home").mkdir()
+    hpath = data / "scenes" / "home" / "scene.json"
+    hpath.write_text(json.dumps(home))
+    hrec = {"id": "home", "path": str(hpath), "checksum": scenefile.checksum(home)}
+    nxt = {"name": "nxt-shooterbot", "radius": 0.10, "height": 0.12}
+    paths, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "robot": nxt}))
+    check("a run in a described scene reads the scene's boxes, as the runner evaluated it, when the checksum is the run's",
+          paths == [str(hpath)] and why is None and A.Truth.from_layouts(layouts).clearance(0.0, 0.0)[1] == "wall", (paths, why))
+    check("what is higher than the robot (the table's underside 0.14 m over the NXT's 0.12 m) is left out of the truth, a lower one is not",
+          [g["name"] for g in layouts[0]["geoms"]] == ["wall"]
+          and [g["name"] for g in cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "robot": {**nxt, "height": 0.2}}))[1][0]["geoms"]] == ["wall", "table"])
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec}))
+    check("must fail: the duck has a simulator of its own, whose layout holds more than the scene's boxes: its run in a described scene is not read from them (unchanged)",
+          not layouts and why == f"{hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": {**hrec, "checksum": "sha256:0"}, "robot": nxt}))
+    check("must fail: a described scene that changed since the run is not used, and said", not layouts and "changed" in why, why)
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "robot": nxt}))
+    check("must fail: a run in a described scene that recorded no checksum is not matched to the file", not layouts and "not known" in why, why)
+    nobox = {"id": "bare", "kind": "bare"}
+    (data / "scenes" / "bare").mkdir()
+    (data / "scenes" / "bare" / "scene.json").write_text(json.dumps(nobox))
+    bpath = data / "scenes" / "bare" / "scene.json"
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "bare", "evaluator_scene": {"id": "bare", "path": str(bpath), "checksum": scenefile.checksum(nobox)}}))
+    check("must fail: a scene file with no boxes has no layout to read, and says so in one sentence naming the file",
+          not layouts and why == f"{bpath} has no boxes: name the simulator's layout", why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "../ch-syn", "evaluator_scene": rec}))
     check("must fail: a scene id that leaves the scenes folder", not layouts and why, why)
     lay = data / "layout.json"

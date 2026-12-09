@@ -12,8 +12,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from helpers import Checks, boot, catalog, get, make_run, serve, tick
+from helpers import Checks, boot, catalog, get, make_run, run_record, serve, tick
 from observatory.shots import launch
+from runfile import keys, mcapio, scenefile
 
 check = Checks("CLEARANCE PAGES")
 SCENE = {"id": "room", "name": "A room", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [], "hazards": []}
@@ -66,6 +67,17 @@ with tempfile.TemporaryDirectory() as tmp:
     # a note before its first tick: the run starts before it, so the playhead can be where no tick is yet
     make_run(data, "duck/room/far1", records(ticks_of(lambda k: -1.0 + 0.14 * k, x=1.8, n=10), (0.5, "event", {"kind": "status", "text": "set up", "notable": True, "t_src": 0.5, "raw": {}}), alert(1.5, "enter"), alert(1.8, "exit")),
              started_at_ns=1_700_000_000 * 10**9)
+    # an NXT's run in a scene the repository describes (N11): the runner recorded the scene file's checksum, and the scene's boxes (the NXT's simulator
+    # reads them) are its truth; the table's underside, 0.14 m, is over the NXT's 0.12 m
+    table = {"name": "table", "cx": 0.0, "cy": 0.0, "z0": 0.14, "z1": 0.22, "hx": 0.3, "hy": 0.3, "yaw": 0.0}
+    home = cat.put_scene({**SCENE, "id": "home", "kind": "home", "boxes": [*scenefile.boxes_from_layout(LAYOUT), table]})
+    NXT = "nxt-shooterbot/home/nxt1"
+    nrec = mcapio.Recorder(keys.run_dir(data, NXT), {**run_record(NXT, started_at_ns=1_600_000_000 * 10**9), "robot": {"name": "nxt-shooterbot", "radius": 0.10, "height": 0.12},
+                                                   "evaluator_scene": scenefile.describe(home)})
+    for r_ in records(ticks_of(walk_y)):
+        nrec.add(*r_)
+    nrec.close()
+    cat.scan()
     httpd, base = serve(cat, follow=False)
     api = lambda p: get(base, "/api/v1" + p)[1]        # noqa: E731
     line, far = api("/runs/duck/room/walk1/clearance"), api("/runs/duck/room/far1/clearance")
@@ -95,12 +107,12 @@ with tempfile.TemporaryDirectory() as tmp:
         except Exception as e:
             return {"error": str(e)[:120]}
 
-    def open_page(b, run, width=1600, height=1000):
+    def open_page(b, run, width=1600, height=1000, scene="room", robot="duck"):
         page = b.new_context(viewport={"width": width, "height": height}, color_scheme="dark").new_page()
         page.logs = []
         page.on("console", lambda m: page.logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") and "404" not in m.text and "GL Driver Message" not in m.text else None)
         page.on("pageerror", lambda e: page.logs.append(f"pageerror: {e}"))
-        boot(page, f"{base}/web/three/#scene=room&run=duck/room/{run}&view=top", "window.miniview !== undefined", 30000)
+        boot(page, f"{base}/web/three/#scene={scene}&run={robot}/{scene}/{run}&view=top", "window.miniview !== undefined", 30000)
         ready(page)
         page.wait_for_function("window.miniview.state().run !== null", timeout=30000)
         page.evaluate("window.miniview.whenLoaded()")
@@ -425,6 +437,25 @@ with tempfile.TemporaryDirectory() as tmp:
         g = probe(np_, GEO) or {}
         check("... and that row is one line, above the next section", g.get("text") == "not available" and g["row"][1] - g["row"][0] <= 24 and g["sec"] <= g["next"] + 0.5, g)
         check("... and no console error", not np_.logs, np_.logs)
+        check("must fail: the reason is one sentence about the scene file, not the garbled `is a 'room' scene, not one the runner built`",
+              "scene, not one the runner built" not in none["why"] and "is a '" not in none["why"] and nc.get("why") in lane_text, none["why"])
+
+        # ---- an NXT's run in a scene the repository describes: clearance, nearest obstacle and tightest point are the scene's boxes' (N11) ----
+        nline = api(f"/runs/{NXT}/clearance")
+        check("must fail: the route answers for the NXT's run from the scene's boxes, as the runner evaluated it: the wall and the crate, not the table the NXT passes under",
+              nline.get("available") is True and nline.get("obstacles") == ["wall", "crate"] and len(nline["t"]) == 30 and nline.get("radius_m") == 0.10, nline)
+        ntp = api(f"/runs/{NXT}/tightest")
+        check("... and the tightest point is where the truth came nearest the wall (0.06 m, 2.4 s)",
+              ntp.get("available") is True and ntp["tightest"]["obstacle"] == "wall" and abs(ntp["tightest"]["t"] - 2.4) < 1e-6 and abs(ntp["tightest"]["clearance_m"] - 0.06) < 5e-3, ntp)
+        xp = open_page(b, "nxt1", scene="home", robot="nxt-shooterbot")
+        xc = clr(xp) or {}
+        check("must fail: the page shows the NXT's clearance lane, available, with a line", xc.get("visible") is True and xc.get("available") is True
+              and sum(len(s) for s in xc.get("segments") or []) == 30, xc)
+        at(xp, 2.4)
+        xm = moment(xp)
+        check("... and the Moment tab has a nearest obstacle at the playhead (the wall, 0.06 m), not `not available`",
+              xm.get("nearest") == "wall" and near(xm.get("clearance"), 0.06, 5e-3) and "not available" not in xp.evaluate("document.getElementById('inspBody').textContent"), xm)
+        check("... and no console error", not xp.logs, xp.logs)
         b.close()
     httpd.shutdown()
 

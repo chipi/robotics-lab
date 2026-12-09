@@ -269,9 +269,9 @@ def _layouts(args) -> tuple:
 
 
 def _truth_layouts(args, run) -> tuple:
-    """(paths, layouts, why): --layout or OBSERVATORY_LAYOUT; else, for a scene the runner built (kind `challenge`) whose file in the
-    data folder is the one the run recorded (`evaluator_scene`), its boxes as a layout: what the simulator ran. `why` says why a scene
-    file was not used."""
+    """(paths, layouts, why): --layout or OBSERVATORY_LAYOUT; else the run's own scene file (anomalies.scene_layout): a scene the runner built
+    (kind `challenge`) or a robot's with no simulator of its own, when the file in the data folder is the one the run recorded
+    (`evaluator_scene`), its boxes as a layout: what the simulator ran. `why` says why a scene file was not used."""
     from observatory import anomalies
 
     paths, layouts = _layouts(args)

@@ -22,6 +22,15 @@ def _entry(folder: Path) -> dict:
         return {}
 
 
+def has_own_simulator(name: str, root: Path = ROOT) -> bool:
+    """Whether the registry gives the robot a simulator of its own (the duck's); a robot with none (the NXT: its simulator reads the
+    scene's own scene.json) or none registered here has not."""
+    try:
+        return bool(_entry(root / name).get("simulator"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def names(root: Path = ROOT) -> list:
     return sorted(p.name for p in root.iterdir() if (p / "robot.urdf").is_file()) if root.is_dir() else []
 

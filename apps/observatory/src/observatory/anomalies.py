@@ -263,9 +263,12 @@ class Run:
 
 
 def scene_layout(data, run: dict) -> tuple:
-    """(paths, layouts, why) of the truth a run reads from its own scene: for a scene the runner built (kind `challenge`) whose file in the
-    data folder is the one the run recorded (`evaluator_scene`), its boxes as a layout, what the simulator ran. `why` says why a scene file
-    was not used. `run` is the run's record."""
+    """(paths, layouts, why) of the truth a run reads from its own scene: for a scene whose file in the data folder is the one the run
+    recorded (`evaluator_scene`), its boxes as a layout, what the simulator ran: a scene the runner built (kind `challenge`) is exactly that;
+    a scene the repository describes (the apartment) is what the runner evaluates a robot with no simulator files of its own (the NXT)
+    against (labrunner.guard.load_layout), less what passes over the robot's head; a robot with its own simulator (the duck) is read
+    against that simulator's layout, which `--layout` or OBSERVATORY_LAYOUT names. `why` says why a scene file was not used. `run` is the
+    run's record."""
     sid = str(run.get("scene") or "")
     if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
         return [], [], f"the run's scene {sid!r} is not a scene id"
@@ -274,12 +277,21 @@ def scene_layout(data, run: dict) -> tuple:
         raw = json.loads(path.read_text())
     except (OSError, ValueError):
         return [], [], f"no scene file {path}"
-    if raw.get("kind") != "challenge":
-        return [], [], f"{path} is a {raw.get('kind')!r} scene, not one the runner built: name the simulator's layout"
+    if not isinstance(raw.get("boxes"), list):
+        return [], [], f"{path} has no boxes: name the simulator's layout"
     changed = scenefile.changed_since(run.get("evaluator_scene"), path)
     if changed is not False:
         return [], [], f"{path} " + ("has changed since the run" if changed else "is not known to be the run's (it recorded no checksum)")
-    return [str(path)], [scenefile.layout_from_boxes(raw)], None
+    layout = scenefile.layout_from_boxes(raw)
+    if raw.get("kind") != "challenge":
+        from observatory import robots
+
+        robot = run.get("robot") or {}
+        if robots.has_own_simulator(str(robot.get("name") or "")):          # its simulator's layout holds more than the scene's boxes (free bodies)
+            return [], [], f"{path} describes the scene, not what {robot['name']}'s own simulator ran: name the simulator's layout"
+        if isinstance(robot.get("height"), (int, float)):
+            layout["geoms"] = [g for g in layout["geoms"] if underside(g) <= robot["height"]]
+    return [str(path)], [layout], None
 
 
 def _wrap(a: float) -> float:
