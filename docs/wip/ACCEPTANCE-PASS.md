@@ -25,7 +25,10 @@ angle and target included.
      `rt.mutex` on every path) and the flake did not reproduce under load; the test now prints
      the answer of a goal-run POST that holds no run (606694f), so the next failure names its
      cause. The candidate, unverified: a stalled tick thread reads as `robot_offline`.
-   - In work: D1's plan from the real navigators, and N11 for the duck.
+   - Done since: N11 for the duck (fbcca14: the run records the layout its simulator ran); D1's plan
+     from the real navigators (a3c5400, navigator contract 1.12; no live run drew one yet).
+   - Also open: `test_prior_sim.py` read a `ticks.jsonl` mid-write once, and `test_page_gaps.py`
+     "late: refreshRobot" failed once under load; both passed on a rerun, causes unproven.
 3. **Milestone 2: D7**, the Body inspector, with N3's part details and D2 folded in.
 4. **A second review** that walks every gap again and closes them all.
 5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
