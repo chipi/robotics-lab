@@ -40,6 +40,12 @@ export function eventOf(d) {
 }
 // the evaluator's verdict in one word, as store.py's outcome_of: the run list's and the run badge's (STABILIZE-E, E1b)
 export const outcomeOf = (raw) => (raw.no_verdict || raw.pass == null ? 'no_verdict' : raw.pass ? 'pass' : 'fail');
+// a goal the navigator refused after it had moved is "stopped after N s", not "refused" (the contract's word is for a goal that would not start or
+// go on; acceptance pass N7b). N is the run's span: a run ends at its refusal. A list row has `length_s`, an open run `t0` and `t1`.
+export const endWord = (r) => {
+  const s = r.verdict === 'refused' ? Math.round((r.length_s ?? r.t1 - r.t0) * 10) / 10 : 0;
+  return s > 0 ? `stopped after ${s} s: no path on the map` : r.verdict;
+};
 const idle = () => new Promise((r) => setTimeout(r, 0));
 
 // the first index in [a, b) whose time is >= x (strict: > x)
