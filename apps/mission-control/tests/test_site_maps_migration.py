@@ -4,12 +4,14 @@ the `site_maps` table and its one-default index appear, every row that was there
 open changes nothing.
 Run: cd apps/mission-control && uv run python tests/test_site_maps_migration.py"""
 
+import base64
 import re
 import sqlite3
 import tempfile
 from pathlib import Path
 
 from common import check, finish
+from runfile import gridfile
 
 from mission_control.sites import Sites
 from mission_control.store import SCHEMA_VERSION, Store
@@ -55,7 +57,20 @@ with tempfile.TemporaryDirectory() as tmp:
           [s["id"] for s in sites.list()] == ["home", "garden"])
     home = sites.get("home")
     check("... with what they had: dock, areas, objects", home["dock_pose"]["robot"] == "fake-1" and home["counts"]["areas"] == 2 and home["counts"]["objects"] == 1, home)
+    check("... and no map: a site that existed has none, so nothing was made up for it; the library's summary says so",
+          home["maps"] == 0 and home["default_map"] is None and sites.maps("home") == [] and sites.maps("garden") == []
+          and [(s["maps"], s["default_map"]) for s in sites.list()] == [(0, None), (0, None)])
     check("a guardrail of the old store still names its area", sites.guardrails("home") == [{"name": "no_go_area", "area": "hall"}])
+
+    # a site of the old store takes a map as a new one does
+    yaml = gridfile.write(Path(tmp) / "src", "flat", "#...#.?..#.?", 4, 3, 0.05, (0.0, 0.0))
+    body = {"name": "Plan", "yaml": yaml.read_text(), "pgm": base64.b64encode((yaml.parent / "flat.pgm").read_bytes()).decode()}
+    kept = Sites(store, maps_dir=Path(tmp) / "site-maps")
+    made = kept.import_map("home", body)
+    kept.update_map("home", made["id"], {"default": True})
+    check("a site that came from the old store takes a map and makes it the default, and the others have none",
+          kept.get("home")["default_map"] == "plan" and kept.get("garden")["default_map"] is None and kept.get("home")["counts"]["areas"] == 2)
+    store.execute("DELETE FROM site_maps")
 
     # the new table's guard: a site has at most one default map, in the store itself
     row = ("home", "a", "A", "grid_file", "pgm+yaml", "{}", 0.05, 4, 4, "[0,0]", "0" * 64, "{}", "{}", None, 1, 0, 1.0, 1.0)

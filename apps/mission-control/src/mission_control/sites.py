@@ -2,10 +2,18 @@
 its areas are polygons the OPERATOR draws (nothing here creates one on a robot's say-so); its objects
 carry Mission Control's own stable ids, merged in from the runs that see them."""
 
+import base64
+import binascii
 import copy
 import math
+import os
 import re
+import shutil
 import time
+import uuid
+from pathlib import Path
+
+from runfile import gridfile
 
 from . import geometry, planning
 from .errors import ApiError, conflict, invalid, not_found
@@ -18,6 +26,13 @@ UNIQUE_M = 1.5
 POSITION_BLEND = 0.3
 MAX_EVIDENCE = 5
 EXPORT_FORMAT = "mission-control-site"
+# A site's maps (RFC-0040 section 3.1): the sources a map may have, which of them this build imports (the rest need a converter: steps S4
+# to S6), the stored format, and the names of the stored pair (its folder is named for its sha256)
+MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live")
+MAP_IMPORTS = ("grid_file",)
+MAP_FORMAT = "pgm+yaml"
+MAP_YAML = "map.yaml"
+MAP_PGM_TYPE = "image/x-portable-graymap"
 
 
 def _slug(text: str) -> str:
@@ -30,10 +45,26 @@ def _name(value, what: str) -> str:
     return value.strip()
 
 
+def _finite(value, what: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise invalid(f"{what} must be a finite number", "bad_anchor")
+    return float(value)
+
+
+def _anchor(value) -> dict:
+    """An anchor the operator gives: {x, y, yaw?} of the map's file frame in the site frame (RFC-0040 3.4), placed by hand."""
+    if not isinstance(value, dict) or set(value) - {"x", "y", "yaw"} or "x" not in value or "y" not in value:
+        raise invalid("anchor is {x, y, yaw?}: the pose of the map's origin in the site frame, metres and radians", "bad_anchor")
+    return {"x": _finite(value["x"], "anchor x"), "y": _finite(value["y"], "anchor y"), "yaw": _finite(value.get("yaw", 0.0), "anchor yaw"), "by": "hand"}
+
+
 class Sites:
-    def __init__(self, store, wall=time.time):
+    def __init__(self, store, wall=time.time, maps_dir=None):
+        """`maps_dir`: the folder the maps' files are kept in (one folder per map, named for the sha256 of its pair); None for a store in
+        memory, which has nowhere to keep a file, so it imports none."""
         self.store = store
         self._wall = wall
+        self.maps_dir = Path(maps_dir) if maps_dir is not None else None
 
     # --- sites ---------------------------------------------------------------------------------
 
@@ -73,6 +104,8 @@ class Sites:
                 "labelled": self.store.one("SELECT COUNT(*) AS n FROM objects WHERE site_id = ? AND label IS NOT NULL",
                                            (sid,))["n"],
             },
+            "maps": self.store.one("SELECT COUNT(*) AS n FROM site_maps WHERE site_id = ? AND retired = 0", (sid,))["n"],
+            "default_map": self.default_map(sid),
         }
 
     def list(self) -> list:
@@ -129,6 +162,162 @@ class Sites:
         self._row(sid)
         self.store.execute("INSERT INTO robot_sites (robot_id, site_id) VALUES (?, ?) "
                            "ON CONFLICT(robot_id) DO UPDATE SET site_id = excluded.site_id", (robot_id, sid))
+
+    # --- maps: a site's, immutable (RFC-0040 section 3.1) -----------------------------------------
+    # A map is a record and a pair of files. The files are written once, in a folder named for the sha256 of the pair, and never changed
+    # or deleted (a run may have used them); the record's name, default flag and anchor change, a retired map stays. A revision is a new map.
+
+    def default_map(self, sid: str) -> str | None:
+        row = self.store.one("SELECT id FROM site_maps WHERE site_id = ? AND is_default = 1", (sid,))
+        return row["id"] if row else None
+
+    def _map_row(self, sid: str, mid: str, *, retired_ok: bool = False) -> dict:
+        self._row(sid)
+        row = self.store.one("SELECT * FROM site_maps WHERE site_id = ? AND id = ?", (sid, mid))
+        if row is None or (row["retired"] and not retired_ok):
+            raise not_found("map", mid)
+        return row
+
+    @staticmethod
+    def _map_view(row: dict) -> dict:
+        return {"id": row["id"], "site": row["site_id"], "name": row["name"], "source": row["source"], "original": loads(row["original"]),
+                "format": row["format"], "frame": "site", "anchor": loads(row["anchor"]), "resolution_m": row["resolution_m"],
+                "width": row["width"], "height": row["height"], "origin": loads(row["origin"]), "created_at": row["created_at"],
+                "sha256": row["sha256"], "provenance": loads(row["provenance"]), "parent": row["parent"],
+                "default": bool(row["is_default"]), "retired": bool(row["retired"])}
+
+    def maps(self, sid: str, include_retired: bool = False) -> list:
+        self._row(sid)
+        rows = self.store.all("SELECT * FROM site_maps WHERE site_id = ?" + ("" if include_retired else " AND retired = 0")
+                              + " ORDER BY created_at, rowid", (sid,))
+        return [self._map_view(r) for r in rows]
+
+    def get_map(self, sid: str, mid: str) -> dict:
+        """A retired map is still readable: a run that recorded its sha256 can always say which map it used."""
+        return self._map_view(self._map_row(sid, mid, retired_ok=True))
+
+    def _check_map_name(self, sid: str, name: str, except_id: str | None = None) -> None:
+        for r in self.store.all("SELECT id, name FROM site_maps WHERE site_id = ? AND retired = 0", (sid,)):
+            if r["name"].lower() == name.lower() and r["id"] != except_id:
+                raise conflict("name_taken", f"this site has a map called {r['name']!r}")
+
+    def _keep_pair(self, sha: str, yaml_bytes: bytes, pgm_bytes: bytes, image: str) -> None:
+        """The pair on disk under its sha256, once. A folder that is there already is the same map (the name is the content): it is
+        checked and left as it is, never written over; a folder that no longer reads as that map is refused, not repaired."""
+        if self.maps_dir is None:
+            raise conflict("no_store", "this Mission Control has no state folder, so a map's files have nowhere to be kept")
+        final = self.maps_dir / sha
+        if final.exists():
+            try:
+                gridfile.read(final / MAP_YAML, sha256=sha)
+            except gridfile.GridFileError as exc:
+                raise conflict("map_files_damaged", f"the stored files of the map {sha} are not that map any more ({exc}); they were not "
+                                                    f"overwritten", sha256=sha) from None
+            return
+        stage = self.maps_dir / f".incoming-{uuid.uuid4().hex}"
+        stage.mkdir(parents=True)
+        try:
+            (stage / MAP_YAML).write_bytes(yaml_bytes)
+            (stage / image).write_bytes(pgm_bytes)
+            gridfile.read(stage / MAP_YAML, sha256=sha)         # what was written is the map the sha256 is of
+            for f in stage.iterdir():
+                f.chmod(0o444)
+            os.rename(stage, final)
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    def import_map(self, sid: str, body: dict) -> dict:
+        """A grid file, a ROS PGM + YAML pair, as an upload: `yaml` the YAML's text, `pgm` the PGM's bytes in base64, `name`, optional
+        `sha256` (the pair's, as the sender computed it: refused when it is not the pair received), `anchor` {x, y, yaw?} (else the
+        identity: the file's frame is the site's) and `provenance` (an object, kept as given). Checked whole by the one reader
+        (runfile.gridfile: the YAML subset, a P5 PGM) before anything is kept; the pair is kept exactly as received."""
+        self._row(sid)
+        extra = set(body) - {"name", "source", "yaml", "pgm", "sha256", "anchor", "provenance"}
+        if extra:
+            raise invalid(f"a map import takes name, source, yaml, pgm, sha256, anchor and provenance, not {sorted(extra)}", "bad_map")
+        name = _name(body.get("name"), "name")
+        source = body.get("source", "grid_file")
+        if source not in MAP_SOURCES:
+            raise invalid(f"source is one of {', '.join(MAP_SOURCES)}, not {source!r}", "bad_map")
+        if source not in MAP_IMPORTS:
+            raise invalid(f"a {source} map is not imported by this call: it needs its own converter (this one takes {', '.join(MAP_IMPORTS)})", "bad_map")
+        text, encoded, claimed = body.get("yaml"), body.get("pgm"), body.get("sha256")
+        if not isinstance(text, str) or not isinstance(encoded, str):
+            raise invalid("yaml is the YAML file's text and pgm the PGM file in base64", "bad_map")
+        if claimed is not None and not (isinstance(claimed, str) and re.fullmatch(r"[0-9a-f]{64}", claimed)):
+            raise invalid("sha256 is 64 lowercase hex digits: the pair's, as pair_sha256 computes it", "bad_map")
+        provenance = body.get("provenance", {})
+        if not isinstance(provenance, dict):
+            raise invalid("provenance is an object", "bad_map")
+        anchor = _anchor(body["anchor"]) if body.get("anchor") is not None else {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": "identity"}
+        try:
+            pgm_bytes = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            raise invalid("pgm is not base64", "bad_map") from None
+        yaml_bytes = text.encode("utf-8")
+        try:
+            grid = gridfile.parse(yaml_bytes, pgm_bytes, "upload.yaml", claimed)
+        except gridfile.GridFileError as exc:
+            raise invalid(str(exc), "bad_map") from None
+        if grid.image == MAP_YAML:
+            raise invalid(f"the image is called {MAP_YAML!r}, the name the stored YAML has: rename the PGM", "bad_map")
+        with self.store.transaction():
+            self._check_map_name(sid, name)
+            self._keep_pair(grid.sha256, yaml_bytes, pgm_bytes, grid.image)
+            ids = {r["id"] for r in self.store.all("SELECT id FROM site_maps WHERE site_id = ?", (sid,))}     # retired ids are not reused
+            mid, n = _slug(name), 1
+            while mid in ids:
+                n += 1
+                mid = f"{_slug(name)}-{n}"
+            now = self._wall()
+            self.store.execute(
+                "INSERT INTO site_maps (site_id, id, name, source, format, anchor, resolution_m, width, height, origin, sha256, original,"
+                " provenance, parent, is_default, retired, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (sid, mid, name, source, MAP_FORMAT, dumps(anchor), grid.resolution_m, grid.width, grid.height, dumps(list(grid.origin)),
+                 grid.sha256, dumps({"format": MAP_FORMAT, "sha256": grid.sha256}), dumps(provenance), None, 0, 0, now, now))
+        return self.get_map(sid, mid)
+
+    def update_map(self, sid: str, mid: str, changes: dict) -> dict:
+        """The record's name, its place (`anchor`, by hand) and whether it is the site's default; nothing of the files. Making a map the
+        default takes the default from the one that had it; `default: false` leaves the site with none."""
+        row = self._map_row(sid, mid)
+        extra = set(changes) - {"name", "default", "anchor"}
+        if extra:
+            raise invalid(f"a map's name, default and anchor can change, not {sorted(extra)}: its files never do (a revision is a new map)")
+        name = _name(changes["name"], "name") if "name" in changes else row["name"]
+        default = changes.get("default", bool(row["is_default"]))
+        if not isinstance(default, bool):
+            raise invalid("default is true or false")
+        anchor = _anchor(changes["anchor"]) if "anchor" in changes else loads(row["anchor"])
+        with self.store.transaction():
+            self._check_map_name(sid, name, mid)
+            if default:
+                self.store.execute("UPDATE site_maps SET is_default = 0 WHERE site_id = ? AND is_default = 1 AND id != ?", (sid, mid))
+            self.store.execute("UPDATE site_maps SET name = ?, anchor = ?, is_default = ?, updated_at = ? WHERE site_id = ? AND id = ?",
+                               (name, dumps(anchor), int(default), self._wall(), sid, mid))
+        return self.get_map(sid, mid)
+
+    def retire_map(self, sid: str, mid: str) -> None:
+        """Hidden from the list and never the default again; the record and the files stay, since a run's record names the map by its
+        sha256. Refused while a queued or running goal run at the site names it (`conditions.map`)."""
+        self._map_row(sid, mid)
+        using = [r["id"] for r in self.store.all("SELECT id, conditions FROM goal_runs WHERE site_id = ? AND state IN ('queued', 'running')", (sid,))
+                 if (loads(r["conditions"]) or {}).get("map") == mid]
+        if using:
+            raise conflict("map_in_use", f"goal runs are using this map: {', '.join(str(i) for i in using)}", runs=using)
+        self.store.execute("UPDATE site_maps SET retired = 1, is_default = 0, updated_at = ? WHERE site_id = ? AND id = ?", (self._wall(), sid, mid))
+
+    def map_file(self, sid: str, mid: str, which: str) -> tuple:
+        """(path, content type) of a stored file of a map, `pgm` or `yaml`, retired or not."""
+        row = self._map_row(sid, mid, retired_ok=True)
+        folder = self.maps_dir / row["sha256"] if self.maps_dir is not None else None
+        if folder is None or not (folder / MAP_YAML).is_file():
+            raise not_found("file of the map", mid)
+        try:
+            image = gridfile.read(folder / MAP_YAML, sha256=row["sha256"]).image      # a file that is not the map it was kept as is never served
+        except gridfile.GridFileError as exc:
+            raise conflict("map_files_damaged", f"the stored files of this map are not the map any more: {exc}", sha256=row["sha256"]) from None
+        return (folder / MAP_YAML, "text/yaml; charset=utf-8") if which == "yaml" else (folder / image, MAP_PGM_TYPE)
 
     # --- areas: the operator's ----------------------------------------------------------------
 
@@ -350,6 +539,7 @@ class Sites:
                          "parts": o["parts"], "landmark": o["landmark"], "unique": o["unique"],
                          "confidence": o["confidence"]} for o in self.objects(sid) if o["label"]],
             "guardrails": guards,
+            "maps": [{"name": m["name"], "sha256": m["sha256"], "source": m["source"]} for m in self.maps(sid)],
         }
 
     def import_site(self, sid: str, bundle) -> dict:

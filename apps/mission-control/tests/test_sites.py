@@ -3,6 +3,7 @@ redraw, merge, split, which area holds a point), objects with stable ids merged 
 hand, the inventory, and that all of it survives a restart (SQLite).
 Run: cd apps/mission-control && uv run python tests/test_sites.py"""
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -223,6 +224,224 @@ check("an object with no label is refused", e.code == "bad_bundle" and same)
 check("a no-go area the file's areas do not have is refused",
       refusal(sites.import_site, "copy", {**bundle, "guardrails": [{"name": "no_go_area", "area": "Nowhere"}]}).status == 404)
 check("an import into a site that is not there is a 404", refusal(sites.import_site, "nope", bundle).status == 404)
+
+# --- maps: a site's, immutable (RFC-0040 section 3.1, step S3) ------------------------------------------
+import base64  # noqa: E402
+import os  # noqa: E402
+import stat  # noqa: E402
+
+from runfile import gridfile  # noqa: E402
+
+
+def upload(tmp_dir, tag, cells="#...#.?..#.?", w=4, h=3, res=0.05, origin=(0.0, 0.0), **extra) -> dict:
+    """What an import call is sent for a pair `gridfile.write` makes: the YAML's text, the PGM in base64 (the page's own encoding)."""
+    yaml = gridfile.write(tmp_dir / tag, "flat", cells, w, h, res, origin)
+    return {"name": tag, "yaml": yaml.read_text(), "pgm": base64.b64encode((yaml.parent / "flat.pgm").read_bytes()).decode(), **extra}
+
+
+def folders(maps_dir) -> list:
+    return sorted(p.name for p in maps_dir.iterdir()) if maps_dir.exists() else []
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    maps_dir = tmp / "site-maps"
+    ms = Sites(Store(None), clock, maps_dir=maps_dir)
+    ms.create("Flat", "apartment")
+    ms.create("Annex", "garage")
+    a = upload(tmp, "First walk")
+    check("a site with no map: none counted, no default, an empty list", ms.get("flat")["maps"] == 0 and ms.get("flat")["default_map"] is None and ms.maps("flat") == [])
+
+    m = ms.import_map("flat", a)
+    want_sha = gridfile.pair_sha256(a["yaml"].encode(), base64.b64decode(a["pgm"]))
+    check("an import keeps a record: id, name, source grid_file, the stored format, the site frame, the grid as stored, the sha256 of the pair",
+          m["id"] == "first-walk" and m["name"] == "First walk" and m["source"] == "grid_file" and m["format"] == "pgm+yaml" and m["frame"] == "site"
+          and m["site"] == "flat" and m["sha256"] == want_sha and (m["width"], m["height"], m["resolution_m"], m["origin"]) == (4, 3, 0.05, [0.0, 0.0]), m)
+    check("... the original (the file as received: its format and sha256), no parent, not the default, not retired, when it was made",
+          m["original"] == {"format": "pgm+yaml", "sha256": want_sha} and m["parent"] is None and m["default"] is False and m["retired"] is False
+          and m["created_at"] == clock() and m["provenance"] == {})
+    check("... placed by the identity: the file's frame is the site's, and the record says it was not placed by hand",
+          m["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": "identity"})
+    stored = maps_dir / want_sha
+    check("the pair is kept exactly as received, in a folder named for its sha256: the YAML's text, the PGM's bytes, nothing else",
+          sorted(p.name for p in stored.iterdir()) == ["flat.pgm", "map.yaml"] and (stored / "map.yaml").read_bytes() == a["yaml"].encode()
+          and (stored / "flat.pgm").read_bytes() == base64.b64decode(a["pgm"]) and folders(maps_dir) == [want_sha])
+    check("... and the one reader reads the stored pair as that map", gridfile.read(stored / "map.yaml", sha256=want_sha).cells == "#...#.?..#.?")
+    check("the stored files are read-only: a map is not edited in place", all(not (os.stat(p).st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)) for p in stored.iterdir()))
+    check("the site counts it and still has no default", ms.get("flat")["maps"] == 1 and ms.get("flat")["default_map"] is None and ms.maps("flat") == [m])
+    check("a map is read by its id", ms.get_map("flat", "first-walk") == m and refusal(ms.get_map, "flat", "nope").status == 404
+          and refusal(ms.get_map, "nope", "first-walk").status == 404)
+
+    # what an import refuses, and that a refusal keeps nothing
+    def refused_import(**over):
+        body = {**a, "name": "Other", **over}
+        before = (folders(maps_dir), len(ms.maps("flat", True)))
+        e = refusal(ms.import_map, "flat", {k: v for k, v in body.items() if v is not ...})
+        return e, before == (folders(maps_dir), len(ms.maps("flat", True)))
+
+    for why, over, code in (("no name", {"name": ...}, "invalid"), ("a blank name", {"name": " "}, "invalid"), ("no yaml", {"yaml": ...}, "bad_map"),
+                            ("no pgm", {"pgm": ...}, "bad_map"), ("a pgm that is not base64", {"pgm": "###"}, "bad_map"),
+                            ("a YAML key outside the subset", {"yaml": a["yaml"] + "mode_x: 1\n"}, "bad_map"),
+                            ("a YAML with no resolution", {"yaml": a["yaml"].replace("resolution", "res")}, "bad_map"),
+                            ("a turned origin", {"yaml": a["yaml"].replace("0.0, 0.0, 0.0", "0.0, 0.0, 0.5")}, "bad_map"),
+                            ("a P2 (ASCII) pgm", {"pgm": base64.b64encode(b"P2\n1 1\n255\n0\n").decode()}, "bad_map"),
+                            ("a pgm of the wrong length", {"pgm": base64.b64encode(base64.b64decode(a["pgm"])[:-1]).decode()}, "bad_map"),
+                            ("a sha256 that is not the pair received", {"sha256": "0" * 64}, "bad_map"),
+                            ("a sha256 that is not a sha256", {"sha256": "abc"}, "bad_map"),
+                            ("a source that is not one", {"source": "dream"}, "bad_map"),
+                            ("a floor plan: it needs its converter, which this call has not", {"source": "floor_plan"}, "bad_map"),
+                            ("a field it does not take", {"default": True}, "bad_map"),
+                            ("provenance that is not an object", {"provenance": "me"}, "bad_map"),
+                            ("an image called map.yaml", {"yaml": a["yaml"].replace("flat.pgm", "map.yaml")}, "bad_map"),
+                            ("an anchor with no y", {"anchor": {"x": 1.0}}, "bad_anchor")):
+        e, same = refused_import(**over)
+        check(f"must fail: an import with {why} is {e.status if e else 'accepted'} {e.code if e else ''}, and nothing is kept", e is not None and e.status == 422 and e.code == code and same, e)
+    e, same = refused_import(sha256="0" * 64)
+    check("the wrong sha256's message names both: the pair's and the one given", want_sha in str(e) and "0" * 64 in str(e), e)
+    e, same = refused_import(yaml=a["yaml"] + "mode_x: 1\n")
+    check("a key outside the subset is named", "mode_x" in str(e), e)
+    check("an import into a site that is not there is a 404", refusal(ms.import_map, "nope", a).status == 404)
+    check("a right sha256, the pair's, is accepted", ms.import_map("flat", {**upload(tmp, "Claimed"), "sha256": gridfile.pair_sha256(
+        (tmp / "Claimed" / "flat.yaml").read_bytes(), (tmp / "Claimed" / "flat.pgm").read_bytes())})["id"] == "claimed")
+    ms.retire_map("flat", "claimed")
+    bare = Sites(Store(None), clock)
+    bare.create("S", "x")
+    e = refusal(bare.import_map, "s", a)
+    check("a store in memory has nowhere to keep a file: no_store, nothing recorded", e is not None and e.status == 409 and e.code == "no_store" and bare.maps("s") == [], e)
+
+    # names and ids
+    check("a map's name is unique in its site, case-insensitively", refusal(ms.import_map, "flat", {**upload(tmp, "second"), "name": "FIRST walk"}).code == "name_taken")
+    b = ms.import_map("flat", upload(tmp, "Second", cells="#.#.#.#.#.#.", origin=(-1.0, -0.5)))
+    check("a second map of the site: another id, another sha256, its own origin as stored", b["id"] == "second" and b["sha256"] != m["sha256"] and b["origin"] == [-1.0, -0.5])
+    check("the list is the site's maps, oldest first", [x["id"] for x in ms.maps("flat")] == ["first-walk", "second"] and ms.get("flat")["maps"] == 2)
+
+    # an anchor and provenance
+    c = ms.import_map("flat", upload(tmp, "Placed", cells="..#...#...#.", anchor={"x": 1.5, "y": -2, "yaw": 0.5}, provenance={"scale_m": 2.1, "app": "x"}))
+    check("an anchor given at import is by hand, in the site frame; provenance is kept as given",
+          c["anchor"] == {"x": 1.5, "y": -2.0, "yaw": 0.5, "by": "hand"} and c["provenance"] == {"scale_m": 2.1, "app": "x"}, c)
+    check("an anchor with no yaw has yaw 0", ms.import_map("flat", upload(tmp, "Yawless", cells="#.#...#...#.", anchor={"x": 1, "y": 2}))["anchor"]["yaw"] == 0.0)
+    for why, anchor in (("a string", {"x": "1", "y": 0}), ("a boolean", {"x": True, "y": 0}), ("infinity", {"x": 1e999, "y": 0}), ("an extra key", {"x": 1, "y": 0, "z": 1}),
+                        ("not an object", [1, 2])):
+        e, same = refused_import(anchor=anchor)
+        check(f"must fail: an anchor that is {why}", e is not None and e.code == "bad_anchor" and same, e)
+
+    # one pair, two records: the files are one and are not written again
+    twin = ms.import_map("flat", {**a, "name": "Same file placed again", "anchor": {"x": 3, "y": 0}})
+    st0 = os.stat(stored / "map.yaml")
+    check("the same pair under another name and anchor is a second record of one stored folder: the sha256 is the same, the anchor is its own",
+          twin["sha256"] == m["sha256"] and twin["anchor"]["x"] == 3.0 and len([p for p in maps_dir.iterdir() if p.name == want_sha]) == 1 and twin["id"] == "same-file-placed-again")
+    other = ms.import_map("annex", {**a, "name": "The same file"})
+    st1 = os.stat(stored / "map.yaml")
+    check("another site imports it too: still one folder, and the stored file was not written again (same inode, same mtime)",
+          other["sha256"] == m["sha256"] and (st0.st_ino, st0.st_mtime_ns) == (st1.st_ino, st1.st_mtime_ns) and sorted(folders(maps_dir)).count(want_sha) == 1)
+    check("... no staging folder is left behind", all(not n.startswith(".incoming") for n in folders(maps_dir)), folders(maps_dir))
+    ms.retire_map("flat", twin["id"])
+
+    # a stored file that is no longer the map: refused, never written over
+    os.chmod(stored / "flat.pgm", 0o644)
+    damaged = base64.b64decode(a["pgm"])[:-1] + b"\x00"       # the last pixel, free (254), turned occupied
+    (stored / "flat.pgm").write_bytes(damaged)
+    e = refusal(ms.import_map, "flat", {**a, "name": "Again"})
+    check("a stored pair that no longer reads as its sha256 is not trusted and not repaired: map_files_damaged, the bytes as they were found",
+          e is not None and e.status == 409 and e.code == "map_files_damaged" and (stored / "flat.pgm").read_bytes() == damaged and refusal(ms.get_map, "flat", "again") is not None, e)
+    check("... and it is not served either", refusal(ms.map_file, "flat", "first-walk", "pgm").code == "map_files_damaged")
+    (stored / "flat.pgm").write_bytes(base64.b64decode(a["pgm"]))
+    os.chmod(stored / "flat.pgm", 0o444)
+
+    # the files of a map
+    p, ctype = ms.map_file("flat", "first-walk", "yaml")
+    q, qtype = ms.map_file("flat", "first-walk", "pgm")
+    check("the stored pair is served by name: the YAML as text, the PGM as it was uploaded",
+          p.read_bytes() == a["yaml"].encode() and q.read_bytes() == base64.b64decode(a["pgm"]) and ctype.startswith("text/yaml") and qtype == "image/x-portable-graymap")
+    check("an unknown map has no files", refusal(ms.map_file, "flat", "nope", "pgm").status == 404)
+
+    # a default map: one at most
+    check("making a map the default", ms.update_map("flat", "first-walk", {"default": True})["default"] is True and ms.get("flat")["default_map"] == "first-walk")
+    ms.update_map("flat", "second", {"default": True})
+    defaults = [x["id"] for x in ms.maps("flat") if x["default"]]
+    check("making another the default takes it from the first: one default, the site says which", defaults == ["second"] and ms.get("flat")["default_map"] == "second", defaults)
+    check("making the default the default again changes nothing", ms.update_map("flat", "second", {"default": True})["default"] and ms.get("flat")["default_map"] == "second")
+    check("another site's default is its own", ms.update_map("annex", "the-same-file", {"default": True})["default"] and ms.get("flat")["default_map"] == "second"
+          and ms.get("annex")["default_map"] == "the-same-file")
+    check("default false takes it away: the site has none", ms.update_map("flat", "second", {"default": False})["default"] is False and ms.get("flat")["default_map"] is None)
+    check("default is true or false", refusal(ms.update_map, "flat", "second", {"default": "yes"}).code == "invalid")
+    ms.update_map("flat", "first-walk", {"default": True})
+
+    # change: the name and the place, never the files
+    r = ms.update_map("flat", "first-walk", {"name": "Walk one", "anchor": {"x": 0.25, "y": 0.5, "yaw": 1.0}})
+    check("rename and place by hand: the id and the sha256 stay, the anchor says by hand, the default stays",
+          r["id"] == "first-walk" and r["name"] == "Walk one" and r["sha256"] == want_sha and r["anchor"] == {"x": 0.25, "y": 0.5, "yaw": 1.0, "by": "hand"} and r["default"])
+    check("... and the files are not touched (the folder is the one the sha256 names, byte for byte)",
+          (stored / "map.yaml").read_bytes() == a["yaml"].encode() and (stored / "flat.pgm").read_bytes() == base64.b64decode(a["pgm"]))
+    check("a rename to a taken name is refused; to its own name is not", refusal(ms.update_map, "flat", "second", {"name": "walk ONE"}).code == "name_taken"
+          and ms.update_map("flat", "first-walk", {"name": "Walk one"})["name"] == "Walk one")
+    for key in ("sha256", "id", "format", "source", "width", "parent", "retired", "yaml"):
+        check(f"must fail: a map's {key} cannot be changed ({key} is not in name, default, anchor)", refusal(ms.update_map, "flat", "second", {key: 1}).code == "invalid")
+    check("a bad anchor in a change is refused and the map is as it was", refusal(ms.update_map, "flat", "second", {"anchor": {"x": "a", "y": 0}}).code == "bad_anchor"
+          and ms.get_map("flat", "second")["anchor"]["by"] == "identity")
+    check("a change to a map that is not there is a 404", refusal(ms.update_map, "flat", "nope", {"name": "x"}).status == 404)
+
+    # retire: never delete
+    ms.retire_map("flat", "first-walk")
+    check("a retired map leaves the list and the count, and the site has no default again", [x["id"] for x in ms.maps("flat")] == ["second", "placed", "yawless"]
+          and ms.get("flat")["maps"] == 3 and ms.get("flat")["default_map"] is None)
+    check("... but is not forgotten: the list can include it, and it can be read, marked retired and no longer the default",
+          [x["id"] for x in ms.maps("flat", True)][0] == "first-walk" and ms.get_map("flat", "first-walk")["retired"] is True and ms.get_map("flat", "first-walk")["default"] is False)
+    check("... and its files are still there, byte for byte, and served (a run's record names the map by its sha256)",
+          (stored / "map.yaml").read_bytes() == a["yaml"].encode() and ms.map_file("flat", "first-walk", "pgm")[0].read_bytes() == base64.b64decode(a["pgm"]))
+    check("a retired map cannot be changed or made the default, or retired again: it is gone from the working set (404)",
+          refusal(ms.update_map, "flat", "first-walk", {"default": True}).status == 404 and refusal(ms.retire_map, "flat", "first-walk").status == 404)
+    again = ms.import_map("flat", {**a, "name": "First walk"})
+    check("its first name is free again; its id is not reused (a run's record may name it), and the files are the one folder",
+          again["id"] == "first-walk-2" and again["sha256"] == want_sha and folders(maps_dir).count(want_sha) == 1)
+    check("a file shared with another record survives a retire: the other site's map still serves it", ms.map_file("annex", "the-same-file", "pgm")[0].read_bytes()
+          == base64.b64decode(a["pgm"]))
+
+    # a run that uses a map keeps it from being retired
+    def add_run(state, conditions, site="flat"):
+        return ms.store.execute("INSERT INTO goal_runs (goal, robot, site_id, target, state, guardrails, conditions, created_at) VALUES ('{}', 'fake-1', ?, 'sim', ?, '[]', ?, 1.0)",
+                                (site, state, json.dumps(conditions)))
+
+    run_id = add_run("running", {"map": "second"})
+    add_run("running", {"map": "placed"}, site="annex")
+    add_run("reached", {"map": "yawless"})
+    add_run("running", {})
+    e = refusal(ms.retire_map, "flat", "second")
+    check("a map a running goal run names is not retired: 409 map_in_use, the run's id", e is not None and e.status == 409 and e.code == "map_in_use" and e.data["runs"] == [run_id], e)
+    check("... and stays listed", "second" in [x["id"] for x in ms.maps("flat")])
+    ms.store.execute("UPDATE goal_runs SET state = 'cancelled' WHERE id = ?", (run_id,))
+    ms.retire_map("flat", "second")
+    check("once the run has ended it can be retired", "second" not in [x["id"] for x in ms.maps("flat")])
+    ms.retire_map("flat", "yawless")
+    check("a map only a finished run named, or no run, retires", "yawless" not in [x["id"] for x in ms.maps("flat")])
+    add_run("queued", {"map": "first-walk-2"})
+    check("a queued run counts too", refusal(ms.retire_map, "flat", "first-walk-2").code == "map_in_use")
+    ms.retire_map("flat", "placed")
+    check("a running run at another site that has a map of the same id does not hold this one", "placed" not in [x["id"] for x in ms.maps("flat")])
+
+    # the library and the export
+    bundle = ms.export_site("flat")
+    check("the site's export lists its maps by name, sha256 and source, and carries no file",
+          bundle["maps"] == [{"name": x["name"], "sha256": x["sha256"], "source": "grid_file"} for x in ms.maps("flat")] and bundle["maps"] and "pgm" not in str(bundle))
+    check("a bundle with maps imports (the list is not read: the files download apart)", ms.import_site("annex", bundle)["guardrails"] == 0 and len(ms.maps("annex")) == 1)
+
+    # a restart
+    ms.store.close()
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    path = tmp / "db" / "mc.sqlite"
+    s1 = Sites(Store(path), clock, maps_dir=tmp / "site-maps")
+    s1.create("Office", "office")
+    s1.import_map("office", upload(tmp, "Floor"))
+    s1.update_map("office", "floor", {"default": True, "anchor": {"x": 1, "y": 2, "yaw": 0.1}})
+    s1.store.close()
+    s2 = Sites(Store(path), clock, maps_dir=tmp / "site-maps")
+    mm = s2.get_map("office", "floor")
+    check("maps, their default and their anchor survive a restart, and so do the files",
+          s2.get("office")["default_map"] == "floor" and mm["anchor"]["x"] == 1.0 and mm["anchor"]["by"] == "hand"
+          and s2.map_file("office", "floor", "yaml")[0].read_bytes().startswith(b"image: flat.pgm"))
+    s2.store.close()
 
 # --- persistence ------------------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:
