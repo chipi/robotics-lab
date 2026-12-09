@@ -352,8 +352,10 @@ fails when the two part).
   `timeout`, `stalled`, `failed`, `cancelled`, `stopped_by_guardrail` (acceptance pass 2026-12-09,
   N8); no evaluator judged it, so its `outcome` stays `null` and the badge shows that word.
   The data keeps `refused` (the navigator contract's word for a goal that would not start or go on);
-  the pages say "stopped after N s: no path on the map" for a `refused` run that lasted N s (the run's
-  span, which ends at the refusal), and `refused` for one that did not move (N7b, wording only).
+  the pages say `stopped after N s: why` for a `refused` run that moved: `why` is the reason of
+  its last `refused` event (`decision.reason`) and N that event's time from the run's start; the run
+  list holds no events, so it says "stopped after N s: refused" with N the run's span, and a run
+  that did not move reads `refused` (N7b, wording only).
 - `epochs`: the map to world transform from a time on (a reset simulator starts a new map; phase-1
   evaluations have one
   epoch per goal). The data view ignores epochs and draws the map frame as it is.

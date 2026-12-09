@@ -77,7 +77,8 @@ with tempfile.TemporaryDirectory() as tmp:
     make_run(data, "duck/empty-floor/kinds1", KINDS_RUN, started_at_ns=1_300_000_000 * 10**9)
     make_run(data, "duck/empty-floor/pass1", records(evaluated(3.9, {"pass": True, "failed": [], "no_verdict": None}, "reached the goal"),
                                                      end={"verdict": "ended"}), started_at_ns=1_200_000_000 * 10**9)
-    make_run(data, "duck/empty-floor/stopped1", records(end={"verdict": "refused"}), started_at_ns=1_100_000_000 * 10**9)      # drove 3 s, then the refusal
+    make_run(data, "duck/empty-floor/stopped1", records(EV(3.0, "refused", decision={"rule": "refused", "reason": "no room to turn", "values": {}}),
+                                                          end={"verdict": "refused"}), started_at_ns=1_100_000_000 * 10**9)      # the refusal at 3.0 s, not "no path"
     make_run(data, "duck/empty-floor/refused0", [(0.0, "epoch", {"map_to_world": [0.0, 0.0, 0.0]}), (0.0, "end", {"verdict": "refused"})],
              started_at_ns=1_000_000_000 * 10**9)                                                                                    # refused before it moved
     httpd, base = serve(cat, follow=False)
@@ -226,8 +227,9 @@ with tempfile.TemporaryDirectory() as tmp:
             seen[run + "-status"] = q.evaluate("document.querySelector('#st-live').textContent")
             q.context.close()
         check("must fail: a goal refused after it moved says how long it went, not `refused` (N7b: the contract's word stays, the page's is wording only)",
-              seen["stopped1"][0].endswith("stopped after 2.9 s: no path on the map") and "refused" in seen["stopped1"][2], seen["stopped1"])
-        check("... in the status line too", seen["stopped1-status"].endswith("stopped after 2.9 s: no path on the map"), seen["stopped1-status"])
+              seen["stopped1"][0].endswith("stopped after 2 s: no room to turn") and "no path" not in seen["stopped1"][0]
+              and "refused" in seen["stopped1"][2], seen["stopped1"])
+        check("... in the status line too", seen["stopped1-status"].endswith("stopped after 2 s: no room to turn"), seen["stopped1-status"])
         check("a goal refused before it moved is `refused`", seen["refused0"][0].endswith("refused") and seen["refused0-status"].endswith("refused"), seen["refused0"])
         page.evaluate("window.miniview.scenes()")
         page.wait_for_function("document.querySelectorAll('#scenespage tr[data-run]').length >= 9", timeout=20000)
@@ -235,8 +237,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                     "r.querySelector('.ui-badge .ui-word').textContent])"))
         check("must fail: the scenes page lists each run with the evaluator's verdict where it has one",
               (listed["fail1"], listed["low1"], listed["pass1"], listed["old1"]) == ("FAIL", "NO VERDICT", "PASS", "timeout"), listed)
-        check("must fail: the run list says it too: stopped after N s where the goal moved, refused where it did not",
-              (listed["stopped1"], listed["refused0"]) == ("stopped after 2.9 s: no path on the map", "refused"), listed)
+        check("must fail: the run list says how long where the goal moved, and names no reason it does not hold (it has no events); `refused` where it did not move",
+              (listed["stopped1"], listed["refused0"]) == ("stopped after 2.9 s: refused", "refused"), listed)
         live_outcome = page.evaluate("""(recs) => import('/web/shell/runstore.js').then((m) => {
             const s = new m.RunStore({ json: () => null, onRecord: () => {} });
             s.run = { status: 'live', verdict: 'live', outcome: null, events: [], streams: [], t0: 0, t1: 0 }; s.fr = s._frames();

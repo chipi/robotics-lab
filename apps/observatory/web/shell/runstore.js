@@ -40,11 +40,14 @@ export function eventOf(d) {
 }
 // the evaluator's verdict in one word, as store.py's outcome_of: the run list's and the run badge's (STABILIZE-E, E1b)
 export const outcomeOf = (raw) => (raw.no_verdict || raw.pass == null ? 'no_verdict' : raw.pass ? 'pass' : 'fail');
-// a goal the navigator refused after it had moved is "stopped after N s", not "refused" (the contract's word is for a goal that would not start or
-// go on; acceptance pass N7b). N is the run's span: a run ends at its refusal. A list row has `length_s`, an open run `t0` and `t1`.
+// a goal the navigator refused after it had moved is "stopped after N s: <why>", not "refused" (the contract's word is for a goal that would not
+// start or go on; acceptance pass N7b). The refusal's own event gives N (its time from the run's start) and the reason it recorded; a run
+// with no such event (a list row has a count of them, not them) has its span for N (a run ends at its refusal: `length_s` of a row, else `t1 - t0`) and no reason.
 export const endWord = (r) => {
-  const s = r.verdict === 'refused' ? Math.round((r.length_s ?? r.t1 - r.t0) * 10) / 10 : 0;
-  return s > 0 ? `stopped after ${s} s: no path on the map` : r.verdict;
+  if (r.verdict !== 'refused') return r.verdict;
+  const ev = (Array.isArray(r.events) ? r.events : []).findLast((e) => e.kind === 'refused');
+  const s = Math.round((ev && typeof ev.t === 'number' ? ev.t - r.t0 : r.length_s ?? r.t1 - r.t0) * 10) / 10;
+  return s > 0 ? `stopped after ${s} s: ${ev?.decision?.reason || 'refused'}` : r.verdict;
 };
 const idle = () => new Promise((r) => setTimeout(r, 0));
 

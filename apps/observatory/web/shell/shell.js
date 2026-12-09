@@ -580,7 +580,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     };
     const rows = evs.filter((e) => e !== verdictEv).map(rowOf).join('') || '<div class="dnone">Nothing decided yet.</div>';      // a run with no events still has its verdict and the evaluator's truth
     // the navigator's own word for how it ended, in that word's tone (ended is neutral, not an error)
-    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec verdict" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${evaluated ? "navigator's verdict" : 'verdict'}</div><div class="dw">${badge('verdict', endWord(r), undefined, endWord(r) === r.verdict ? '' : `the navigator's word: ${r.verdict}`)}</div></div></div>` : '';
+    const r = M.run, end = r.status !== 'live' && r.verdict ? `<div class="dec verdict" data-t="${r.t1}" role="button" tabindex="0"><span class="dt">${r.t1.toFixed(1)}</span><div><div class="dr">${evaluated ? "navigator's verdict" : 'verdict'}</div><div class="dw">${badge('verdict', endWord(r), statusOf('verdict', r.verdict), endWord(r) === r.verdict ? '' : `the navigator's word: ${r.verdict}`)}</div></div></div>` : '';
     const truth = !evs.some((e) => e.kind === 'evaluated') && r.evaluator_truth ? evaluatedMore(null) : '';
     const verdicts = (verdictEv ? (evaluatedRow(verdictEv) || rowOf(verdictEv)) + evaluatedMore(verdictEv) : '') + end + truth;
     return `<div class="decided">${verdicts ? `<div class="dh">Verdict</div><div class="dverdicts">${verdicts}</div>` : ''}<div class="dh">What it decided</div><div class="dlist">${rows}</div></div>`;
@@ -710,7 +710,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     if (r.status === 'live' && !r.outcome) return badge('conn', 'live');
     if (r.status === 'broken') return badge('verdict', 'broken', 'error', r.error || '');
     if (OUTCOME[r.outcome]) { const [word, st] = evaluatedWord(OUTCOME[r.outcome]); return badge('evaluated', word, st, `evaluator's verdict; the navigator's: ${r.verdict}`); }
-    return badge('verdict', endWord(r), undefined, endWord(r) === r.verdict ? '' : `the navigator's word: ${r.verdict}`);
+    return badge('verdict', endWord(r), statusOf('verdict', r.verdict), endWord(r) === r.verdict ? '' : `the navigator's word: ${r.verdict}`);
   };
 
   // ---- live (ADR-0005, ADR-0011): the store applies the records; the page follows what it gained, at most 4 times a second ----
