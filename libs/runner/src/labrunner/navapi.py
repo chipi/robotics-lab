@@ -16,6 +16,9 @@ What the navigator does not get stays here:
   truth (labrunner.guard.TruthGuard); a broken one stops the run through the API's `goal.break`, and the run ends
   `stopped_by_guardrail` as one the navigator broke itself. Evaluated by the profile version read at each `goal.start`,
   the one the navigator reads; a navigator answering another one has its goal cancelled.
+- **The free box:** a goal that would plan on the core's all-free box (no live map, no `map`, no `map_mode`) is refused `free_box_blind_hazard`
+  on a host that simulates a scene with a drop or a box below the floor, when the navigator says in `hello` that its robot senses no drops
+  (contract 1.11; scenemode.free_box_refusal).
 - **The clock:** the simulator's time beside the wall clock's, in each truth sample (`truth.jsonl`) and as `clock {sim_s, wall_s,
   rtf}` in the run's `runner.json`. A real-time factor under `--rtf-low` (default simhost.truth.RTF_LOW) after a few seconds is the
   anomaly `rtf_low`, told to the navigator with `goal.anomaly` (contract 1.6), and the run has no verdict (Mission Control reads the
@@ -319,6 +322,9 @@ class NavRunner:
         refused = scenemode.refusal(p, self.has_truth)      # before the last goal is closed, a profile is read or a file written
         if refused:
             return {"error": refused}
+        refused = self._free_box_refusal(p)
+        if refused:
+            return {"error": refused}
         if self.goal is not None:
             self.goal.finish()          # (the navigator API refuses a second goal while one runs: this one is over)
             self._merge(self.goal.route)
@@ -349,6 +355,17 @@ class NavRunner:
                                    f"{evaluator.meta['version']}): the profile changed while the goal started; it is cancelled, "
                                    f"start it again")
         return reply
+
+    def _free_box_refusal(self, p: dict) -> dict | None:
+        """RFC-0038 D19: a goal that would plan on the free box (scenemode.plans_on_free_box) on a host that simulates the scene, where the scene
+        holds a hazard its robot cannot sense. What the robot senses is its navigator's word, asked now (the profile version may have changed
+        since `hello` at start). A real host has no scene the runner knows: its `--scene` is the runs' label."""
+        if not self.has_truth:
+            return None
+        declares = robots.declares_map(self.variant, self.robot_name)
+        if not scenemode.plans_on_free_box(p, declares):
+            return None
+        return scenemode.free_box_refusal(p, self.scene, declares, self.api("hello").get("senses"), self.robot_name)
 
     def _calibrate(self, method: str, p: dict) -> dict:
         """The navigator's calibration methods, with the truth put in (contract 1.3): `calibration.status` of a procedure that is done

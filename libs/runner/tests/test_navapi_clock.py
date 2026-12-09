@@ -35,7 +35,8 @@ profile = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover
            "control": {}, "footprint": {"radius_m": 0.1, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
            "evaluator": {"fall_z_m": 0.05, "drop_margin_m": 0.15, "reached_m": 0.25, "bounds_margin_m": 0.05},
            "locomotion": {"cruise_mps": 0.3},
-           "plugins": {"locomotion": "wheels@1"}, "variants": {"sim": {}, "real": {}}}
+           "localisation": {"source": "mapd"},       # a live map: its goals never plan on the free box, which the runner refuses in a scene with stairs
+           "plugins": {"locomotion": "wheels@1", "localisation": "mapd@1"}, "variants": {"sim": {}, "real": {}}}
 own = tmp / "own.json"
 own.write_text(json.dumps(profile))
 fake = types.SimpleNamespace(NAME="rover", PAYLOAD=["/bin/false"], NAVIGATOR_API=["rover-nav"], SIM=tmp, PROFILE=own)

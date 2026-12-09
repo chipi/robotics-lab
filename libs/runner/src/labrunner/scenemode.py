@@ -13,7 +13,13 @@ Allowed only when all four of 3.5's conditions hold, each a refusal with its own
 Beyond the four: a `map_mode` that is not `scene` (a prior map is named by `map`, not by a mode) and a goal that also names a `map` are
 refused as `bad_map_mode`; a profile with no cell or no height to convert by is refused naming the key. What the navigator is told is a map file
 with `source: "scene"` (contract 1.11) and the identity anchor (the scene's frame is the site's here): it records `mode: "scene"`, `source: "scene"`
-in its own `map` event, beside the runner's record, which also names the scene and its checksum."""
+in its own `map` event, beside the runner's record, which also names the scene and its checksum.
+
+The free box's refusal (RFC-0038 D19, RFC-0040 Q10 as answer 6 amended it) is here too, since it is the same question asked of the scene: a goal
+that names neither a `map` nor a `map_mode`, for a robot whose profile declares no live map (no `localisation.source`), plans on the all-free box;
+on a host that simulates the scene that is refused when the scene holds a hazard its robot cannot sense (`scenemap.hazards`: a `drop` hazard or a
+box below the floor, Q3's) -> `free_box_blind_hazard`. Whether the robot senses drops is its navigator's word in `hello` (contract 1.11
+`senses.drops`, from the range plugin), never a table here; a navigator that sends none (below 1.11) did not say, and is refused as blind."""
 
 from __future__ import annotations
 
@@ -49,6 +55,32 @@ def refusal(p: dict, has_truth: bool) -> dict | None:
     return None
 
 
+def plans_on_free_box(p: dict, declares_map: bool) -> bool:
+    """Whether this goal would plan on the core's all-free box: its robot's localisation draws no map and the goal gives none (a `map`) or asks
+    for none (a `map_mode`)."""
+    return not declares_map and p.get("map") is None and p.get("map_mode") is None
+
+
+def free_box_refusal(p: dict, scene: Scene, declares_map: bool, senses, robot: str) -> dict | None:
+    """`{code: "free_box_blind_hazard", message}` when `p` would plan on the free box in a scene that holds a hazard the robot cannot sense,
+    else None. `senses` is `hello`'s `senses` (or None when the navigator sent none): a robot that senses drops, or a scene with no such hazard,
+    is let through. The caller asks only for a host that simulates the scene."""
+    if not plans_on_free_box(p, declares_map):
+        return None
+    found = scenemap.hazards(scene)
+    if not found["drop"] and not found["below_floor"]:
+        return None
+    if isinstance(senses, dict) and senses.get("drops") is True:
+        return None
+    what = " and ".join(f"{label} ({', '.join(names)})" for label, names in
+                        (("a drop hazard", found["drop"]), ("a box below the floor", found["below_floor"])) if names)
+    said = "reports that it senses no drops" if isinstance(senses, dict) and senses.get("drops") is False else "does not say what it senses (contract below 1.11)"
+    return {"code": "free_box_blind_hazard",
+            "message": f"this goal would plan on the free box (the profile of {robot} declares no live map and the goal names no `map` or `map_mode`), "
+                       f"and the scene {scene.id!r} has {what}: the navigator of {robot} {said}, so nothing would keep it off them. Name a `map` or "
+                       f"`map_mode: scene` (RFC-0038 D19)"}
+
+
 def hand_over(p: dict, scene: Scene, scene_sha256: str, profile, folder: Path) -> tuple:
     """`(the goal's params for the navigator, the record of the mode)`: the scene converted for the profile's robot (its cell and its height) into
     a pair in `folder` (named for the scene's checksum, the cell and the height, so a changed scene is a new file and never a changed one), `map_mode`
@@ -69,4 +101,4 @@ def hand_over(p: dict, scene: Scene, scene_sha256: str, profile, folder: Path) -
     return out, record
 
 
-__all__ = ["MODES", "refusal", "hand_over", "SceneError"]
+__all__ = ["MODES", "refusal", "plans_on_free_box", "free_box_refusal", "hand_over", "SceneError"]

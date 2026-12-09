@@ -44,7 +44,12 @@ nocell = {**profile, "localisation": {"source": "mapd"}}
 nocell_file = tmp / "nocell.json"
 nocell_file.write_text(json.dumps(nocell))
 fake = types.SimpleNamespace(NAME="rover", PAYLOAD=["/bin/false"], NAVIGATOR_API=["rover-nav"], SIM=tmp, PROFILE=own)
+blind = {k: v for k, v in profile.items() if k != "localisation"}          # no `localisation.source`: no live map, the free box, as the NXT's
+blind["localisation"] = {"grid_res_m": 0.05}
+blind_file = tmp / "blind.json"
+blind_file.write_text(json.dumps(blind))
 made = {"popen": [], "copy": [], "api": []}
+SENSES = [{"drops": False}]               # what the stand-in navigator's hello says its robot senses (None: it sends none)
 
 
 class Proc:
@@ -109,7 +114,7 @@ def copy(src, dst, key, truth, run=None):
 def api(self, method, params=None):
     made["api"].append((method, params))
     if method == "hello":
-        return {"name": "rover", "version": "1", "contract": CONTRACT, "kinds": [], "camera": False}
+        return {"name": "rover", "version": "1", "contract": CONTRACT, "kinds": [], "camera": False, **({"senses": SENSES[0]} if SENSES[0] is not None else {})}
     if method == "goal.start":
         if params.get("map") is not None and params.get("start_pose") is None:      # as NavServer.start answers it
             return {"error": {"code": "map_needs_start_pose", "message": "a prior map needs the robot placed on it"}}
@@ -208,6 +213,57 @@ try:
     check("a map_mode that is not scene is refused before the navigator is asked", reply.get("error", {}).get("code") == "bad_map_mode"
           and started()[-1].get("map_mode") is None, reply)
     r.close()
+
+    # --- the free box (RFC-0038 D19): a robot with no live map, a scene with stairs, a navigator that senses no drops ----------------------
+    fake.PROFILE = blind_file
+    robots._resolved.clear()
+    FREE = {k: v for k, v in POINT.items() if k != "start_pose"}
+    r = runner(True, "blind")
+    first = r.call("goal.start", {**POINT, "map_mode": "scene"})      # a goal that is running, which a refused one must leave alone
+    closed = []
+    r.goal.finish = lambda: closed.append(1)
+    calls = len(made["api"])
+    reply = r.call("goal.start", FREE)
+    check("a goal on the free box on a host with a truth, a robot with no live map and a navigator that senses no drops: free_box_blind_hazard, "
+          "naming the robot, the scene and its stairs", reply.get("error", {}).get("code") == "free_box_blind_hazard" and "rover" in reply["error"]["message"]
+          and "stairs" in reply["error"]["message"] and "apartment" in reply["error"]["message"], reply)
+    check("... the navigator was asked hello (what it senses) and nothing else, no goal.start went to it, and the running goal was not closed",
+          [m for m, _ in made["api"]][calls:] == ["hello"] and not closed and r.goal is not None, ([m for m, _ in made["api"]][calls:], closed))
+    reply = r.call("goal.start", POINT)
+    check("the same goal with a start pose and no map is refused as well (the start pose is not a map)", reply.get("error", {}).get("code") == "free_box_blind_hazard", reply)
+    for what, spec in (("a map_mode scene", {**POINT, "map_mode": "scene"}),
+                       ("a prior map", {**POINT, "map": {"path": str(tmp / "x.yaml"), "sha256": "0" * 64, "source": "grid_file", "anchor": {"x": 0.0, "y": 0.0, "yaw": 0.0}}})):
+        calls = len(made["api"])
+        reply = r.call("goal.start", spec)
+        check(f"a goal that names {what} is not a free-box goal: taken, and the navigator was not asked hello for it",
+              "run_key" in reply and "free_box_blind_hazard" not in json.dumps(reply) and "hello" not in [m for m, _ in made["api"]][calls:], reply)
+    SENSES[0] = {"drops": True}
+    reply = r.call("goal.start", FREE)
+    check("the same goal for a navigator that says it senses drops is taken", "run_key" in reply, reply)
+    SENSES[0] = None
+    reply = r.call("goal.start", FREE)
+    check("a navigator that sends no `senses` did not say: refused, and the answer says so", reply.get("error", {}).get("code") == "free_box_blind_hazard"
+          and "does not say" in reply["error"]["message"], reply)
+    SENSES[0] = {"drops": False}
+    r.close()
+    fake.PROFILE = own                                      # a robot with a live map (mapd) is not asked: its goals never plan on the box
+    robots._resolved.clear()
+    r = runner(True, "mapped")
+    calls = len(made["api"])
+    reply = r.call("goal.start", FREE)
+    check("a robot whose profile declares a live map is not refused for the free box, and the navigator is not asked hello",
+          "run_key" in reply and "hello" not in [m for m, _ in made["api"]][calls:], reply)
+    r.close()
+    fake.PROFILE = blind_file                               # a host with no truth has no scene the runner knows: the free box is allowed there
+    robots._resolved.clear()
+    r = runner(False, "blind-real")
+    calls = len(made["api"])
+    reply = r.call("goal.start", FREE)
+    check("a host with no truth (a real robot) is not refused for the free box: its scene is a label, and nothing is asked",
+          "run_key" in reply and "hello" not in [m for m, _ in made["api"]][calls:], reply)
+    r.close()
+    fake.PROFILE = own
+    robots._resolved.clear()
 
     # --- condition 1: a host with no truth is a real robot's: refused ------------------------------------------------------------------
     r = runner(False, "notruth")

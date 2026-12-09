@@ -117,6 +117,26 @@ did not say.
   `map` event as `{mode: "scene", source: "scene", ...}`, where any other source is `mode:
   "prior"`.
 
+### The free box, refused by the runner (RFC-0038 D19; no new navigator method)
+
+A robot whose profile declares no live map (no `localisation.source`: the LEGO robots' dead
+reckoning) plans, when a goal names neither a `map` nor a `map_mode`, on the core's all-free box
+(RFC-0040 Q10). `lab-nav-server` refuses such a `goal.start` on a host that has a truth (a
+simulator, which simulates its `--scene`) when that scene holds a hazard the robot cannot sense:
+a `drop` hazard, or a box that ends at or under the floor (`runfile.scenemap.hazards`, RFC-0040
+Q3's definition), and the robot's navigator says in `hello` that it senses no drops
+(`senses.drops` false, or no `senses` at all: a navigator below 1.11 did not say).
+
+| Case | Answer |
+| --- | --- |
+| the goal would plan on the free box, the scene holds such a hazard, the robot senses no drops | `{error: {code: "free_box_blind_hazard", message}}`; the message names the robot, the scene, each kind of hazard with its names, and what to give (`map` or `map_mode: scene`) |
+| the goal names a `map` or a `map_mode`; or the profile declares a live map; or the robot senses drops; or the scene has no such hazard | taken as before; the navigator is not asked `hello` unless the goal would plan on the free box |
+| the host has no truth (a real robot) | taken: the runner's `--scene` is the runs' label there, not a world it knows |
+
+The refusal comes before the last goal is closed, a file is written or the robot is leased, as the
+`map_mode` refusals do. The navigator never reads the scene: what the runner asks of it is its
+`hello`.
+
 ## 1.10: `map` (RFC-0040 step S1)
 
 `goal.start` of the **navigator API** takes `map {path, sha256, source, anchor}`: a prior map to plan

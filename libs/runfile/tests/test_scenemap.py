@@ -149,4 +149,25 @@ before = json.dumps(apt.raw, sort_keys=True)
 scenemap.to_grid(apt, 0.05, H)
 check("the scene is not changed by converting it", json.dumps(apt.raw, sort_keys=True) == before and copy.deepcopy(apt.raw) == apt.raw)
 
+# --- the hazards a drop-blind robot has nothing to keep it off (RFC-0038 D19): a drop hazard, a box that ends at or under the floor -------
+DROP = {"name": "pit", "kind": "drop", "x0": 0.2, "x1": 0.4, "y0": 0.2, "y1": 0.4, "depth": 0.3}
+check("an empty scene has none", scenemap.hazards(scene()) == {"drop": [], "below_floor": []}, scenemap.hazards(scene()))
+check("a box standing on the floor, a table top and a shelf are no hazard (they rise above it)",
+      scenemap.hazards(scene([BOX, {**BOX, "name": "table", "z0": 0.119, "z1": 0.2}, {**BOX, "name": "shelf", "z0": 0.5, "z1": 0.9}])) == {"drop": [], "below_floor": []})
+check("a drop hazard is one, by name", scenemap.hazards(scene(hazards=[DROP])) == {"drop": ["pit"], "below_floor": []}, scenemap.hazards(scene(hazards=[DROP])))
+unnamed = {k: v for k, v in BOX.items() if k != "name"}
+found = scenemap.hazards(scene([{**BOX, "name": "step", "z0": -0.2, "z1": 0.0}, {**unnamed, "z0": -0.4, "z1": -0.2}, BOX]))
+check("a box whose top is at the floor (z1 0) or under it is one, by name (a box with no name by its place in the list)",
+      found == {"drop": [], "below_floor": ["step", "box 1"]}, found)
+check("a box that is sunk and rises past the floor (z0 under 0, z1 above) is not one: its top is a surface",
+      scenemap.hazards(scene([{**BOX, "z0": -0.1, "z1": 0.05}])) == {"drop": [], "below_floor": []})
+check("the apartment has its stairs both ways: the drop hazard and the four boxes below the floor",
+      scenemap.hazards(apt) == {"drop": ["stairs"], "below_floor": ["stair_1", "stair_2", "stair_3", "stair_4"]}, scenemap.hazards(apt))
+try:
+    scenemap.hazards(scene([{**BOX, "z1": "high"}]))
+    said = "answered"
+except SceneError as exc:
+    said = str(exc)
+check("a box with no number for its top is refused naming it", "z1" in said and "crate" in said, said)
+
 check.done()

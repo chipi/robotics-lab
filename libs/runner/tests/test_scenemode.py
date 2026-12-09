@@ -106,6 +106,31 @@ for name, prof, key in (("no cell", Bare(), "localisation.grid_res_m"), ("no hei
     except LookupError as e:
         check(f"must fail: a profile with {name} is refused naming the key", key in str(e) and "bare" in str(e), str(e))
 
+# --- the free box's refusal (RFC-0038 D19, contract 1.11): a blind robot, a scene with hazards, a goal that names no map ---------------------------
+FREE = {"kind": "point", "params": {"x": 1.0, "y": 2.3}}
+BLIND, SEES = {"drops": False}, {"drops": True}
+check("a goal with no map and no map_mode plans on the free box for a robot whose localisation draws no map; with a map, a map_mode or a live map it does not",
+      scenemode.plans_on_free_box(FREE, False) and not scenemode.plans_on_free_box({**FREE, "map": {"path": "x"}}, False)
+      and not scenemode.plans_on_free_box({**FREE, "map_mode": "scene"}, False) and not scenemode.plans_on_free_box(FREE, True))
+r = scenemode.free_box_refusal(FREE, apt, False, BLIND, "nxt-shooterbot")
+check("the apartment, a blind robot, a goal on the free box: refused free_box_blind_hazard, naming the robot, the scene and both kinds of hazard",
+      r and r["code"] == "free_box_blind_hazard" and "nxt-shooterbot" in r["message"] and "'apartment'" in r["message"]
+      and "a drop hazard (stairs)" in r["message"] and "a box below the floor (stair_1, stair_2, stair_3, stair_4)" in r["message"]
+      and "senses no drops" in r["message"] and "map_mode: scene" in r["message"], r)
+check("a robot that senses drops is let through", scenemode.free_box_refusal(FREE, apt, False, SEES, "duck") is None)
+check("a goal that names a map, a map_mode or a robot with a live map is let through, blind or not",
+      all(scenemode.free_box_refusal(g, apt, d, BLIND, "nxt") is None for g, d in (({**FREE, "map": {"path": "x"}}, False), ({**FREE, "map_mode": "scene"}, False), (FREE, True))))
+flat = scenefile.from_dict({"id": "flat", "name": "Flat", "kind": "test", "frame": "world", "bounds": [-1.0, 1.0, -1.0, 1.0], "boxes": [
+    {"name": "crate", "cx": 0.5, "cy": 0.5, "z0": 0.0, "z1": 0.3, "hx": 0.1, "hy": 0.1, "yaw": 0.0}], "hazards": [],
+    "rooms": [{"name": "room", "x0": -1.0, "x1": 1.0, "y0": -1.0, "y1": 1.0}]})
+check("a scene with no such hazard is let through, even for a blind robot", scenemode.free_box_refusal(FREE, flat, False, BLIND, "nxt") is None)
+pit = scenefile.from_dict({**flat.raw, "id": "pit", "boxes": [], "hazards": [{"name": "pit", "kind": "drop", "x0": 0.2, "x1": 0.4, "y0": 0.2, "y1": 0.4, "depth": 0.3}]})
+r = scenemode.free_box_refusal(FREE, pit, False, BLIND, "nxt")
+check("a scene with only a drop hazard is refused, and its message names that kind alone", r and "a drop hazard (pit)" in r["message"] and "below the floor" not in r["message"], r)
+check("a navigator that sent no `senses` (below 1.11) did not say: refused as blind, and the message says so",
+      all((r := scenemode.free_box_refusal(FREE, apt, False, s, "nxt")) and r["code"] == "free_box_blind_hazard" and "does not say what it senses" in r["message"]
+          for s in (None, {}, {"drops": None})))
+
 print()
 print("SCENE MODE", "FAIL " + ", ".join(failures) if failures else "PASS")
 raise SystemExit(1 if failures else 0)

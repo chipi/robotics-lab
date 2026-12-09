@@ -51,6 +51,17 @@ def shapes(scene: Scene, height_m: float) -> list:
     return out
 
 
+def hazards(scene: Scene) -> dict:
+    """What the scene holds that a robot with no way to sense a drop has nothing to keep it off (RFC-0040 Q3, RFC-0038 D19): `{"drop": the
+    names of its `drop` hazards, "below_floor": the names of its boxes that end at or under the floor (`z1 <= 0`: the stairs)}`. The same two
+    things `shapes` marks as occupied beyond the robot's band, read without a robot's height; a box that rises above the floor is not one."""
+    below = []
+    for i, b in enumerate(scene.raw["boxes"]):
+        if _number(f"{scene.path or scene.id}: box {b.get('name', i)!r}", b, "z1") <= 0:
+            below.append(b.get("name") or f"box {i}")
+    return {"drop": [d["name"] for d in scene.drops], "below_floor": below}
+
+
 def _mark(cells: bytearray, width: int, height: int, res_m: float, origin: tuple, shape: tuple) -> None:
     """Occupy every cell a footprint overlaps by more than EPS on each of the four separating axes (the cell's two and the box's two)."""
     _, cx, cy, hx, hy, yaw = shape
