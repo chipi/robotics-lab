@@ -339,8 +339,9 @@ names the map it used by its sha256.
 | `default`, `retired` | booleans |
 
 **Import** (`POST /sites/{s}/maps`): `name` (required), `yaml` (the YAML file's text, UTF-8) and
-`pgm` (the PGM file, base64 in the standard alphabet with no line breaks), both required; `source` (`grid_file`, the default); `sha256`
-(optional: the pair's as the sender computed it, refused unless it is the pair received);
+`pgm` (the PGM file, base64 in the standard alphabet with no line breaks), both required;
+`source` (`grid_file`, the default); `sha256` (optional: the pair's as the sender computed it,
+refused unless it is the pair received);
 `anchor` (`{x, y, yaw?}`, placed by hand; else the identity); `provenance` (an object). Any other
 key is refused. The pair is read whole by `runfile.gridfile` before anything is kept: the YAML
 subset it takes (six flat keys, trinary mode, `origin` with a yaw of 0), a binary 8-bit `P5` PGM

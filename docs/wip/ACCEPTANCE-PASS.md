@@ -1,0 +1,106 @@
+# Acceptance pass after RFC-0038 step 10
+
+A hands-on pass through Mission Control and the Observatory, robot by robot, before more code
+(the operator's ask, 2026-12-09): drive each robot the way the operator would, read the run in the
+Observatory, take the pictures, and write down every gap. The operator's word on the list
+(2026-12-09): every item is a real gap, to be fixed one at a time, before step 11 and RFC-0040 S4.
+
+## Setup (the same for every robot)
+
+- Code: a detached worktree at `5ce0a0e` (`/work/robotics-lab/accept`), meshes copied in.
+- A scratch installation, host file and data folder under `/work/robotics-lab-acceptance/<robot>/`;
+  nothing of the operator's (`~/.config/robotics-lab`, `/work/robotics-lab/state`, ports 8060 and
+  8070) is read or written.
+- Ports: Mission Control 8160, the Observatory 8170 (8171 for the duck), nxt-web 8164, the LEGO gate
+  8165, `lab-nav-server` 8166.
+- The pictures: `shoot_mc.py` (every tab, the body with x-ray and the inspector on a part, desktop
+  dark and phone light), `goal_mc.py` (a goal typed into the home page), `shoot_obs.py` (the catalog,
+  then Top, Iso and Chase at several times). The scripts and pictures are in
+  `/work/robotics-lab-acceptance/`.
+
+## The NXT (MuJoCo), 2026-12-09
+
+What ran: `simhost reset` with an `nxt-mujoco-sim` host file; the runner (`labrunner.navapi`) for
+`nxt-shooterbot`; Mission Control with one robot file (`nxt-mj-1`); the Observatory on the scratch
+data folder.
+
+| Run | How | Goal | End |
+| --- | --- | --- | --- |
+| goal run #1 | the home page, Run now | (1.0, 2.3) | refused before moving (N1) |
+| `mc101-20261209-134606` | Mission Control's navigator client, `map_mode: scene` | (0, 2.3) to (1.0, 2.3) | reached in 11.7 s; truth 0.12 m from the goal |
+| `mc102-20261209-134802` | the same | (2.5, -1.0) | refused, "no path on the map" (the point is in furniture: fair) |
+| `mc103-20261209-134809` | the same | (0.9, 2.2) to (2.0, 0.5) | drove 22 s, then ended "refused, no path on the map" (N7) |
+
+### What works on the NXT
+
+- The robot page: every tab renders, desktop and phone, no page error and no console error (`[]` in
+  both `*-errors.json`). The body is the LDraw NXT, solid and x-ray; the inspector lists the six
+  parts and marks the one chosen; on a phone it sits under STOP and STOP ALL as the U21 test says.
+- The free-box refusal (D19) reaches the page as a refused goal run with the runner's whole reason:
+  what it would plan on, the stairs, that the NXT senses no drops, and what to name instead.
+- A scene-mode goal through the door gap: the plan goes round the wall, the truth never enters the
+  stairs, the runner's `truth_copy` pairs 115 of 115 ticks, and the Observatory shows belief, truth,
+  the plan, the scene map and the obstacle memory; the Chase view draws the NXT's own mesh driving.
+
+### Gaps on the NXT
+
+| # | Where | What | Seen in |
+| --- | --- | --- | --- |
+| N1 | Mission Control, Goal panel | **Blocker.** The page cannot name a map or `map_mode`, so every NXT goal falls to the free box and is refused (D19). No NXT goal can be run from Mission Control at all. S3's "Not covered" names the same gap (no step owns "a run names a map"). | `goal1/g12.png` |
+| N2 | Robot page, Overview: Facts and Parts | The MuJoCo robot is described as the kinematic one: Parts says "the connector, run with --sim: the kinematic world", Facts says `name fake` and `fake true`. | `mc/desktop-dark-01-overview.png` |
+| N3 | Robot page, Body | Every joint's angle is "-" (the tracks, idlers and shooter report none), and choosing a part in the inspector shows only its name: no data about the part (what it is, its mesh, its joint, its limits). | `mc/desktop-dark-02c-body-inspector-6-parts.png` |
+| N4 | Robot page, Calibration | "this robot's navigator does not drive it (contract 1.3 or later does)" on a navigator that speaks 1.11; the real reason is that the core's server has no calibration calls. | `mc/desktop-dark-05-calibration.png` |
+| N5 | Robot page, header and Readiness | "check first" for good: the guardrail row warns "none declared" for the NXT, which declares none. | `mc/desktop-dark-01-overview.png` |
+| N6 | Home page, robot card and Map | The card says `pose -` and the map is empty for the NXT while it stands in the simulator (it has no live map; the scene map the runner builds is not shown). | `mc/desktop-dark-00-home.png` |
+| N7 | The navigator, a longer goal | From the bedroom to (2.0, 0.5): the NXT drove 22 s into the hall, the ultrasonic's 30-degree cone put obstacle memory across the hall (orange points at x 0.6), the plan was blocked, and the goal ended **refused** after it had moved. Two things: the memory closes a passage the scene map says is open, and "refused" is the word for a goal that never started. | `obs103/desktop-top-02-t020.9.png` |
+| N8 | Observatory, catalog and run header | The run that reached its goal shows verdict "ended", outcome none; the runner's `runner.json` says `state: reached`. | `obs101b/desktop-00-catalog.png` |
+| N9 | Observatory, Body section | The Body section has no streams for the NXT, and Top view draws no footprint: in Top the robot is a dot (belief) and a dot (truth). The "small robot" (footprint and heading on the map) shows only in Chase, as the mesh. | `obs101b/desktop-top-01-t005.8.png` |
+| N10 | Observatory, streams | `sensors.range` (the ultrasonic, the NXT's only sense) is filed under "Other values", while Senses lists six depth streams the NXT does not have, all missing. The Moment panel has a "Depth frame" block for it. | `obs101/desktop-top-02-t005.8.png` |
+| N11 | Observatory, Clearance | "Clearance not available: 'apartment' is a 'apartment' scene, not one the runner built: name the simulator's layout": the sentence is garbled, and clearance, nearest obstacle and tightest point are never available for an NXT run. | `obs101b/desktop-top-01-t005.8.png` |
+| N12 | Observatory, a fresh data folder | The first run on a new data folder has no scene drawn ("no layout") until `observatory scene apartment` is run by hand; the runner does not copy it. | `obs101/desktop-00-catalog.png` |
+| N13 | Mission Control, Settings | With the scratch installation, versions cannot be saved (`robots.nxt-shooterbot.profile` not set). The page says so clearly; noted only because a new installation hits it. | `mc/desktop-dark-04-settings.png` |
+
+### Not covered on the NXT
+
+- A prior map (a floor-plan file) goal: nothing in Mission Control can name one (N1), and the
+  runner path is proved by step 10's e2e; not repeated here.
+- The kinematic engine; only MuJoCo ran.
+- Failure paths through Mission Control (a stuck robot, a lease taken away, STOP during a goal),
+  because no goal can be started from the page (N1).
+- The real brick.
+- The Observatory's phone layout was shot (`obs*/phone-*`) but not read closely.
+
+## The duck (Pollen's simulator), 2026-12-09
+
+What ran, under the simulator lock for the whole pass: `simhost reset` (the operator's host file,
+read only), `labrunner.gate` on a scratch socket, the runner on 8166, Mission Control on 8160 with
+the robot file `sim_duck.py` uses, the Observatory on 8171. The lock was free again afterwards and
+the journal had no `pam_unix(sudo:auth)` line.
+
+| Run | How | Goal | End |
+| --- | --- | --- | --- |
+| goal run #1, `mc1-20261209-135224` | the home page, Run now | (1.0, 0.3) from the dock | reached in 23.8 s, 0.10 m left |
+
+### What works on the duck
+
+- A goal typed into the page runs end to end: the lease goes to `lab-nav-server`, the card shows the
+  navigator's decisions as it walks ("floor about to be walked on was never seen: look first", "a
+  suspected drop near the way: looked at it with the head and saw floor"), Cancel run is offered,
+  and the run ends reached.
+- The robot page: the live map, the pose, every joint's angle, and the inspector pairs each link
+  with its joint and angle. No page or console error.
+- The Observatory: objects (shelf, cabinet, office chair) with labels, the head's field of view, the
+  sightings, the plan, belief and truth 0.015 m apart at 16.5 s, and the duck's mesh walking in
+  Chase.
+
+### Gaps on the duck (N8, N9 and N11 above hold for the duck too)
+
+| # | Where | What | Seen in |
+| --- | --- | --- | --- |
+| D1 | Mission Control, home map | During a goal the map draws neither the robot, the goal point nor the plan: only the grid. The card's pose is the only sign of where the duck is. | `duck/shots/goal1/g01.png` |
+| D2 | Robot page, Body inspector | A chosen part shows its joint and angle and nothing else (no limits, no mesh name, no mass, no temperature or load though the duck reports motor temperatures). | `duck/shots/mc/desktop-dark-02c-body-inspector-15-parts.png` |
+| D3 | Robot page, Facts | The Behaviours row lists every policy file path in full, wrapping across fifteen lines. | `duck/shots/mc/desktop-dark-01-overview.png` |
+| D4 | A fresh worktree | The duck's 38 meshes are not in a new worktree, and the body says "not built on this machine (make robots)"; copying `robots/duck/meshes` fixed it. | first `desktop-dark-02-body.png` |
+| D5 | Robot page, Body (and every 3D view's Iso) | The default view looks at the robot's back: `libs/web/stage/camera.js` puts Iso at `[-5.5, -7.5, 6.5]`, behind and left of a robot that faces +x. The operator wants the front by default; the Front preset (`[1, 0, 0]`) is right. Fix: a front three-quarter default. | `duck/shots/mc/desktop-dark-02-body.png` |
+| D6 | Mission Control, start | With a duck robot file whose gate socket is missing, `mission-control serve` exits (`FileNotFoundError` in `duck.py` `_open`) instead of starting with that robot offline. | `front-mc` log, 2026-12-09 |
+| D7 | Robot page, Body inspector | The inspector is a plain table. The operator's idea (mockup: <https://claude.ai/artifact/J6vLEQZqCJDvvNJAB48o1o>): hover highlights the part on the model, labels with leader lines give an overview, a pinned part sheet shows live values against its limits, a trace, its chain and hardware, and what is not sent yet. | the operator, 2026-12-09 |
