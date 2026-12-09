@@ -4,10 +4,9 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md)
 revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. **Built:** steps S0 (2026-12-08), S1 and S2 (2026-12-09; section 4,
-"Built"); nothing else here is. The advisor's review of
-the same day and the operator's eight answers amend Q7, `goal.start`'s `map`, Q10 and S0's place
-(section 9, last part).
+leave to a separate RFC. **Built:** steps S0 (2026-12-08), S1, S2 and S3 (2026-12-09; section 4,
+"Built"); nothing else here is. The advisor's review of the same day and the operator's eight
+answers amend Q7, `goal.start`'s `map`, Q10 and S0's place (section 9, last part).
 **Date:** 2026-12-08
 **Builds on:** [RFC-0038](RFC-0038-navigator-for-any-robot.md) section 9 (D9 to D12, steps 6d and
 6e), [RFC-0016](RFC-0016-objects-and-semantic-map.md) (sites and areas),
@@ -443,7 +442,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 | S0 | 6e's seam: the `MapSource` Protocol, `LiveMap(localisation)`, `Localisation.grid` optional with `live_map`; `dead_reckoning@1` loses its grid and its scene read. **Built 2026-12-08** (RFC-0038 step 6e, its Built note), with `free_box@1` (Q10) in the core; not built: the free box's refusal where the scene has hazards the robot cannot sense, and the site's extent | the duck's batch unchanged; the plugin-set contract test | yes |
 | S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose. **Built 2026-12-09** (section 4, "Built"); the contract's minor is not raised yet | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
 | S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5. **Built 2026-12-09** (section 4, "Built"); the contract is not changed | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
-| S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire) | `test_sites`; the migration test; the page's contract | yes |
+| S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire). **Built 2026-12-09** (section 4, "Built"); the page's Maps panel, the PNG preview, `maps/save` and the free box's site extent are not | `test_sites`; the migration test; the page's contract | yes |
 | S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
 | S5 | The iPhone import: OBJ and PLY slicing; the operator's scan of a room | a real scan, the free check RFC-0039 2.5 names; USDZ only if Q4 says so | waits |
 | S6 | Save a live map: `POST /sites/{s}/maps/save`, `parent`, the anchor rule | a duck exploring run saved and then planned on as a prior map, in the site frame | yes |
@@ -602,6 +601,85 @@ the Jetson wait for their hardware.
   Mission Control sending `map_mode` (S3, S4); a real host's refusal against a real host (the test
   uses a host file with `truth_port: null`); the real NXT or EV3; the MuJoCo robot driving the
   whole way through the gap (the test cancels once it has moved).
+- **S3, site storage (four commits on `rfc40-s3`):** Mission Control's store is at schema version
+  6. The migration adds `site_maps` (a row per map: 3.1's record, the grid as stored, the sha256 of
+  the pair, `anchor`, `provenance`, `parent`, `is_default`, `retired`) and a unique partial index,
+  so the store itself refuses a second default for a site. Nothing is converted (ADR-0034
+  decision 5): a site that exists has no map. `Sites` (`sites.py`) holds the maps. `import_map`
+  takes a PGM+YAML upload, reads it whole with `runfile.gridfile.parse` (new: `read`'s checks on
+  bytes already in memory; `read` is the files plus `parse`, its messages and the order of its
+  checks unchanged) and keeps the pair exactly as received in `<state>/site-maps/<sha256>/`
+  (`map.yaml` and the image the YAML names, read-only). The folder is the content: a pair
+  imported again under another name, anchor or site is the one folder, checked and never written
+  over, and a folder that no longer reads as its sha256 is refused (`map_files_damaged`), not
+  repaired. A map's name, default flag and anchor (placed by hand) change; its files never. One
+  default per site: making another the default takes it. Retire keeps the record and the files (a
+  run names its map by sha256), clears the default, and is refused while a queued or running goal
+  run of the site names the map in `conditions.map`. The calls are in `api.py`; their JSON, errors
+  and bounds are in `CONTRACT.md` ("A site's maps"): `GET`, `POST /sites/{s}/maps`, `GET`, `PUT`,
+  `DELETE .../maps/{m}`, `GET .../files/{yaml,pgm}`. The site's view gains `maps` and
+  `default_map`, the export bundle `maps: [{name, sha256, source}]` (3.1's recommendation; an
+  import ignores it).
+- **Where the RFC was silent (S3), the smallest rule:** the files are in `site-maps/` of
+  Mission Control's `--state` folder (3.1 left the path unchecked), the folder named for the sha256
+  of the pair, so the stored pair is the uploaded one and the sha256 is the one a goal names; the
+  upload is JSON (`yaml` text, `pgm` base64, no line breaks), not multipart, as every call of the
+  API is, and the import alone has its own body bound, 16 MB, since a 1100 by 1100 grid is a
+  megabyte and a third in base64 (the others keep 1 MB); `maps` in a site's view is a count of
+  maps that are not retired and sits beside `counts`, as 3.1 words it; an id is a slug of the
+  name, unique in the site for good (a retired map's id is not reused), a name is unique among
+  maps not retired; an import with no `anchor` is the identity, `by: "identity"`, one given is
+  `by: "hand"`; `GET` of a retired map answers (a run's record may name it), a change or a second
+  retire is `404`; `?retired=1` lists them; `source` other than `grid_file` is `422 bad_map`
+  ("needs its own converter": S4 to S6); a store with no state folder imports nothing (`409
+  no_store`); the files of one sha256 are shared by every record and site that has the pair, and
+  nothing deletes them; `kind` stays required (the ad hoc site is S4's); the older folder store
+  (Q8) is untouched.
+- **Proof (S3):** `test_sites.py` (161 checks: the record, the files as received and read-only,
+  the folder shared and not written again, a damaged folder, each refusal keeping nothing, one
+  default, rename and place by hand, retire keeping the files, the running-run refusal, the
+  export, a restart), `test_site_maps_migration.py` (16: the fixture of the version 5 store,
+  `tests/fixtures/store-v5.sql`, with its rows compared before and after, the index, the schema and
+  the migration making the same table, a map imported into a site that came from the old store),
+  `test_api_site_maps.py` (65: the page's contract over a socket, key by key, the errors, the
+  bound), and four checks of `parse` in `test_gridfile.py`. Mutants on scratch copies: 41 of 41
+  killed (a folder written over, a damaged folder trusted, files left writable, the sender's sha256
+  not checked, the record's sha256 of the PGM alone, retire deleting the files or the record or
+  keeping the default or ignoring a running run or only a running not a queued one, the old default
+  not cleared with and without the index or cleared across sites, the migration dropping retired
+  sites or areas or forgetting the index or differing from the schema or not raising the version,
+  a floor plan taken by the grid call, a name not unique or unique by case, a retired id reused or
+  a retired map unreadable, files kept before the name is checked, the anchor's `by` or yaw, any
+  key allowed in a change or an import, a download not checked, the site's `default_map`, count and
+  export wrong, the files swapped, the list including the retired, the import's bound missing or
+  applied to every call, a file name other than `yaml` or `pgm`, `200` for `201`, a map found
+  under another site, lenient base64, an image named `map.yaml`), the control unchanged passing.
+  Two of them, files kept before the name is checked and lenient base64, survived the first
+  tests (their pair was the one already stored; a lenient reader gave the same error from the PGM
+  check) and were killed once the tests used a new pair and a character the lenient reader
+  drops. The first run of the mutants also showed a flaw of the runner, not of the code: a
+  same-size mutant's `.pyc` outlived its restore within a second and failed the next mutants
+  (`PYTHONDONTWRITEBYTECODE`; the whole set was run again). The duck: its fixtures and the two
+  digest tests byte for byte as before (the digest of the fixtures and the two files is the same
+  before and after each commit), `test-duck` PASS after each commit.
+- **Not built, and not covered (S3):** the site's extent for the free box (`FreeBox(site_extent=)`
+  stays as S0 left it: nothing in the contract carries an extent to the navigator, 3.1 gives S3
+  no such call, and the runner's side is step 10's); a run naming a map (`map` and `map_mode` in
+  the goal's body, 3.1's refusals, Mission Control handing the navigator `map {path, sha256,
+  source, anchor}`, the run's `map` record: no step's row of section 4 names it, S4's Map selector
+  needs it, and the operator decides where it goes; until then `conditions.map` is written by
+  nothing, and the retire refusal is tested with a row put in the store by the test); the Maps
+  panel, ad hoc site creation and `kind` optional (S4); the PNG preview `.../image` (S4); `POST
+  .../maps/save`, `parent` and 3.4's refusal of a default with no `anchor.by` (S6: every map an
+  S3 call makes has one); a floor plan or a scan import (S4, S5); an MCP tool for maps (the
+  allow-list has no map call; an agent cannot import, change or retire one, a read tool was not
+  asked for); the folder store (Q8); a map larger than 16 MB in base64 (413) or the time and memory
+  of a large one (a 1100 by 1100 import was run once in the tests, not timed); two Mission Controls
+  on one state folder; a disk that fills mid-import (the staging folder is removed, the record not
+  written; not tested); `chmod` where the file system has no modes; a `.incoming-*` folder left by
+  a crash (harmless, not cleaned up); the Observatory and the runner reading a stored map; tokens
+  on the new routes (the generic rule applies, no map-specific test); the real browser upload
+  (`btoa`, `FileReader`: S4).
 
 ## 5. Open questions
 
