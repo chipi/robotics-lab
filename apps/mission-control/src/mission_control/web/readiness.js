@@ -36,9 +36,13 @@ export function checks(r, fit = []) {
   const alarm = fit.find((c) => c.id === 'alarms');
   out.push(!has(r.alarms) || !alarm ? row('alarms', 'No major or critical alarm in the last 60 s', 'unknown', 'the robot view carries no alarms')
     : alarm.ok === false ? row('alarms', 'No major or critical alarm in the last 60 s', 'error', alarm.val) : row('alarms', 'No major or critical alarm in the last 60 s', 'ok', 'none'));
+  // A robot's own must-not limits (RFC-0014 3.4.8: a speed cap, a clearance) are optional: none of its own is a declared state. What it can enforce is its
+  // capabilities.guardrails; only a robot that has neither leaves every goal's guardrails unenforced, and that is the warning.
+  const can = r.capabilities && Array.isArray(r.capabilities.guardrails) ? r.capabilities.guardrails : [];
   out.push(!Array.isArray(r.guardrails) ? row('guardrails', 'Guardrails declared', 'unknown', 'the robot view carries none')
     : r.guardrails.length ? row('guardrails', 'Guardrails declared', 'ok', `${r.guardrails.length} must-not rule${r.guardrails.length === 1 ? '' : 's'}`)
-    : row('guardrails', 'Guardrails declared', 'warn', 'none declared'));
+    : can.length ? row('guardrails', 'Guardrails declared', 'ok', `none of its own; it can enforce ${can.join(', ')}`)
+    : row('guardrails', 'Guardrails declared', 'warn', 'none declared, and it can enforce none'));
   out.push(!has(r.profile) ? row('profile', 'Settings known', 'unknown', 'the robot view carries no profile')
     : r.profile === null ? row('profile', 'Settings known', 'neutral', "the robot's own file")
     : row('profile', 'Settings known', 'ok', r.profile.version != null ? `version ${r.profile.version}, ${r.profile.variant} variant` : `the robot's own file, ${r.profile.variant} variant`));

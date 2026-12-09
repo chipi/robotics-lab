@@ -95,16 +95,15 @@ with sync_playwright() as p:
     boot(page, BASE + "/", "window.__mc && window.__mc.ready")
     no_scroll = lambda: page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
-    # One verdict: the header chip follows the Readiness card's overall status (ok, warn, error, unknown). duck-1's profile declares no guardrail (a warning), so its idle
-    # baseline is "warn" with exactly the guardrails row as its reason; its battery is ok (the server's rule, 100 %).
-    IDLE = "warn"
-    NO_GUARDRAIL = "none declared"
+    # One verdict: the header chip follows the Readiness card's overall status (ok, warn, error, unknown). duck-1's profile sets no limit of its own but declares the
+    # guardrails it can enforce (capabilities.guardrails): that is a declared state, so its idle baseline is "ok"; its battery is ok (the server's rule, 100 %).
+    IDLE = "ok"
 
     def fit(pg=None):
         pg = pg or page
         wait(pg, "!!document.querySelector('#verdict[data-status]') && !!document.querySelector('#readiness-checks')")
         rows_ = pg.locator("#readiness-checks li[data-status=error], #readiness-checks li[data-status=warn]").all_inner_texts()
-        return pg.locator("#verdict").get_attribute("data-status"), [t for t in rows_ if NO_GUARDRAIL not in t]
+        return pg.locator("#verdict").get_attribute("data-status"), rows_
 
     def fit_is(want, timeout=8000, pg=None):
         wait(pg or page, "([w]) => document.querySelector('#verdict')?.dataset.status === w", timeout, [want])
@@ -201,8 +200,13 @@ with sync_playwright() as p:
     with soft("Overview"):
         f, reasons = fit()
         reasons_rows = page.locator("#readiness-checks li[data-status=unknown]").evaluate_all("(els) => els.map((e) => e.dataset.check)")
-        check("must fail: online and free: no error, the guardrails warning, the battery ok from the server's rule, and the header says check first in words", f == IDLE and reasons == []
-              and reasons_rows == [] and page.locator("#readiness-checks li[data-check=battery]").get_attribute("data-status") == "ok" and "check first" in page.locator("#verdict").inner_text().lower() and page.locator("#readiness-checks li[data-check=guardrails]").get_attribute("data-status") == "warn", (f, reasons, reasons_rows))
+        word = page.locator("#verdict").inner_text().lower()
+        guard = page.locator("#readiness-checks li[data-check=guardrails]")
+        check("must fail: online and free: nothing to warn of, the battery ok from the server's rule, and the header says ready in words", f == IDLE and reasons == []
+              and reasons_rows == [] and page.locator("#readiness-checks li[data-check=battery]").get_attribute("data-status") == "ok" and "ready" in word
+              and "not ready" not in word and "check first" not in word, (f, reasons, reasons_rows, word))
+        check("must fail: a robot that sets no limit of its own but declares the guardrails it can enforce is ok, and the row says both (N5: none of its own is a declared state)",
+              guard.get_attribute("data-status") == "ok" and "none of its own" in guard.inner_text() and "max_speed" in guard.inner_text(), guard.inner_text())
         # the header follows the card on the next render: wait for it before comparing
         wait(page, "(() => { const v = document.getElementById('verdict'), o = document.getElementById('readiness-overall'); return v.dataset.status === o.dataset.status && v.innerText.trim() === o.innerText.trim(); })()")
         check("the header verdict is the card's own: the same status and the same word", page.locator("#verdict").get_attribute("data-status") == page.locator("#readiness-overall").get_attribute("data-status")
@@ -249,7 +253,7 @@ with sync_playwright() as p:
         check("must fail: the Alarms card lists the last minute's alarms of this robot by their word, and counts them", "critical" in al and "minor" in al and "joint_overload" in al
               and page.locator("#rp-alarms-sum").inner_text() == "2 alarms", (al, page.locator("#rp-alarms-sum").inner_text()))
         check("must fail: a failed check says so in words, not only in colour, and the summary counts the passes", "error" in page.locator("#readiness-checks li[data-check=alarms]").inner_text().lower()
-              and page.locator("#rp-readiness-sum").inner_text() == "7 of 9" and "not ready" in page.locator("#verdict").inner_text().lower())
+              and page.locator("#rp-readiness-sum").inner_text() == "8 of 9" and "not ready" in page.locator("#verdict").inner_text().lower())
         page.evaluate("() => { for (const x of window.__mc.S.alarms) x.at -= 61; window.__mc.renderRobotPage(); }")
         fit_is(IDLE)
         check("must fail: an alarm older than a minute is no longer a reason", fit() == (IDLE, []))

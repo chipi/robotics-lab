@@ -629,7 +629,9 @@ is disabled while a run's `watch` is null. A robot's card links to its page, `#r
 (RFC-0023 D3): six sections, of which Overview (the Readiness card and the header verdict that
 follows it, one verdict: ready, check first, not ready or not known, each check with a glyph and a
 word: online, its gate, held, the link, the battery (the server's `battery` rule), a status flag, a
-major or critical alarm in the last minute, guardrails, settings; an absent field is unknown, never
+major or critical alarm in the last minute, guardrails (ok when the robot's file sets its own
+limits, or when it sets none but declares the guardrails it can enforce, `capabilities.guardrails`;
+a warning only for a robot with neither), settings; an absent field is unknown, never
 ok; from `GET /robots/{id}` and the alarm feed) and Parts (the profile's subsystems, and who holds
 the robot)
 work, Modules lists the profile's four plugins (`plugins`, each with the block it answers for and

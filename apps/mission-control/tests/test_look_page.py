@@ -589,6 +589,7 @@ with sync_playwright() as p:
                     held: names({id: 'x', online: true, lock: {holder: null}, status: {battery_pct: 40, link: 'usb', flags: {}}, battery: {pct: 40, low: false, low_pct: 20, clear_pct: 25}, alarms: {worst: null}, guardrails: [{name: 'g'}], profile: null}),
                     links: Object.fromEntries(['fake', 'duck-gate', 'usb', 'bluetooth', 'sim', 'carrier-pigeon', '', 0].map((l) => [String(l), m.checks({id: 'x', status: {link: l}}, fit).find((c) => c.id === 'link').status])),
                     bare: names({id: 'x', guardrails: []}),
+                    enforces: names({id: 'x', guardrails: [], capabilities: {guardrails: ['stuck']}}),
                     nolock: names({id: 'x', online: false, lock: {unreachable: true}}),
                     over: m.overall(m.checks({id: 'x'}, fit))};
             }""")
@@ -596,6 +597,8 @@ with sync_playwright() as p:
             check(f"{view}: and the verdict is unknown, not ok", miss["over"]["status"] == "unknown", miss["over"])
             check(f"{view}: fields present read as themselves: an own-file profile is neutral, no declared guardrail a warning", miss["held"]["online"] == "ok" and miss["held"]["free"] == "ok"
                   and miss["held"]["link"] == "ok" and miss["held"]["profile"] == "neutral" and miss["held"]["guardrails"] == "ok" and miss["bare"]["guardrails"] == "warn", (miss["held"], miss["bare"]))
+            check(f"{view}: no limit of its own is a declared state when the robot declares the guardrails it can enforce (ok); with neither it is the warning",
+                  miss["enforces"]["guardrails"] == "ok" and miss["bare"]["guardrails"] == "warn", (miss["enforces"], miss["bare"]))
             check(f"{view}: the link check knows the adapters' values (fake, duck-gate, usb, bluetooth, sim) and reads any other unknown, never ok", all(miss["links"][k] == "ok" for k in ("fake", "duck-gate", "usb", "bluetooth", "sim"))
                   and all(miss["links"][k] == "unknown" for k in ("carrier-pigeon", "", "0")), miss["links"])
             check(f"{view}: an unreachable gate is an error and says nothing about who holds it", miss["nolock"]["gate"] == "error" and miss["nolock"]["free"] == "unknown" and miss["nolock"]["online"] == "error", miss["nolock"])

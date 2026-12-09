@@ -92,8 +92,9 @@ Mission Control and Observatory on free ports.
     ![The robots overview](../assets/screenshots/guides/mission-control/01-robot-list.png)
 
 2. **Open a robot's page** (the card's link, or `#robot/duck-1`). The Overview tab has
-   *Readiness*: each named check with its value. The verdict here is `check first` because the
-   fake declares no guardrails, and an unknown is not a pass. *Alarms, last 60 s* lists what the
+   *Readiness*: each named check with its value. The verdict is `check first` for a warning (a
+   robot held by someone, or one that declares no guardrail at all, neither its own limits nor
+   any it can enforce), and an unknown is not a pass. *Alarms, last 60 s* lists what the
    robot's software flagged; a major or critical alarm makes the robot not ready for 60 s.
    *Parts* lists the robot's subsystems; the fake reports no state for them.
 
