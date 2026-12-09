@@ -1,6 +1,7 @@
 """Mission Control's page, the gaps of the acceptance pass of 2026-12-09 that are the page's own, in headless Chromium (the real server, two fake robots,
 an answer rewritten by the browser's own route where the check is how the page says what the server sent):
 
+  D1     the home map draws the robot, and during a goal the goal point and the plan, with no site chosen (as the acceptance pass saw it with the duck)
   N7(b)  a goal run that ended `refused` after it had moved is said "stopped after N s: no path on the map", not "refused"; one that never started stays refused
 
 Runs in the viewer's environment (see test_page.py): make test-control-page"""
@@ -103,6 +104,39 @@ with sync_playwright() as p:
 
     def go(pg, hash_=""):
         boot(pg, BASE + "/" + hash_, "window.__mc && window.__mc.ready")
+
+    # --- D1: the home map during a goal --------------------------------------------------------------------------------------------
+    PROBE = """(spec) => {
+      window.__mc.draw();
+      const cv = document.getElementById('map'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1, css = getComputedStyle(document.documentElement);
+      const rgb = (v) => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = css.getPropertyValue(v).trim(); g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
+      const near = (x, y, want) => { const [sx, sy] = window.__mc.toScreen(x, y);
+        for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const d = ctx.getImageData(Math.round(sx * dpr) + dx, Math.round(sy * dpr) + dy, 1, 1).data;
+          if (Math.abs(d[0] - want[0]) < 12 && Math.abs(d[1] - want[1]) < 12 && Math.abs(d[2] - want[2]) < 12) return true; }
+        return false; };
+      return spec.map(([x, y, v]) => near(x, y, rgb(v)));
+    }"""
+    pg = newpage()
+    go(pg, "")
+    wait(pg, "!!window.__mc.S.robots.find((r) => r.id === 'fake-1' && r.status && r.status.pose) && window.__mc.S.robot === 'fake-1'")
+    check("D1: the robot has no site", pg.evaluate("window.__mc.S.site") is None)
+    pose = pg.evaluate("window.__mc.S.robots.find((r) => r.id === 'fake-1').status.pose")
+    check("D1: the robot's pose is drawn on the map with no site chosen", pg.evaluate(PROBE, [[pose["x"], pose["y"], "--data-truth"]]) == [True], pose)
+    goal = [pose["x"] + 3.0, pose["y"]]
+    rid = call("POST", "/goal-runs", {"goal": {**POINT, "params": {"x": goal[0], "y": goal[1]}, "sim_first": True}, "robots": ["fake-1"]})["run"]["id"]
+    wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'running' && r.progress && r.progress.pose)", 15000)
+    holds(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.progress && r.progress.plan)", 5000)       # a navigator that reports none never gets here: the check below fails
+    run = pg.evaluate(f"window.__mc.S.runs.find((r) => r.id === {rid})")
+    along = [[pose["x"] + 1.0 + 0.1 * i, pose["y"], "--data-plan"] for i in range(15)]       # the plan is dashed: some point of the stretch between is on a dash
+    got = pg.evaluate(PROBE, [[goal[0], goal[1], "--data-plan"], *along])
+    check("D1: during the goal the map draws the goal point", got[0] is True, got[0])
+    check("D1: during the goal the map draws the plan the navigator reports (progress.plan)", any(got[1:]) and len((run["progress"] or {}).get("plan") or []) >= 2,
+          (got[1:], (run["progress"] or {}).get("plan")))
+    call("POST", f"/goal-runs/{rid}/cancel")
+    wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'cancelled')", 15000)
+    after = pg.evaluate(PROBE, [[goal[0], goal[1], "--data-plan"]])
+    check("D1: the goal point is gone when the run has ended", after == [False], after)
+    close(pg)
 
     # --- N7(b): refused after it moved --------------------------------------------------------------------------------------------------
     for label, over, words, reason_text in (

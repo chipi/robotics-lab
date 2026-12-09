@@ -293,8 +293,11 @@ States: `queued`, `running`, then one of the navigator contract's ends
   up. A group's robots are held one by one (a child run refused).
 - `progress`: `elapsed_s`, `pose`, `area` (the area it believes it is in, by the operator's
   outlines,
-  or null), `guardrails_ok`, `distance_left_m`, and for exploring `waypoints_visited`,
-  `cells_explored`. Written at most once a second.
+  or null), `guardrails_ok`, `distance_left_m`, `plan` (additive, only when the navigator reports
+  one: `[[x, y], ...]`, the path it is following, in the frame of `pose`; the fake's is the
+  straight line to its target; the home map draws it, with the run's goal point and the robot,
+  while the run is live), and for exploring `waypoints_visited`, `cells_explored`. Written at
+  most once a second.
 - `result` by kind: `go_to_object` `{object: {id, kind, x, y, label, frame}, stand: {x, y, yaw,
   frame}}`
   (the id is the site's stable one); `inventory` `{areas: [{area, name, objects}], none_defined,

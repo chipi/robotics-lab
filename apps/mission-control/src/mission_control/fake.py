@@ -580,6 +580,7 @@ class FakeNavigator:
                 "area": area, "guardrails_ok": [g["name"] for g in r.spec["conditions"]["guardrails"]]}
         if r.target is not None:
             prog["distance_left_m"] = round(math.hypot(r.target[0] - x, r.target[1] - y), 3)
+            prog["plan"] = [[round(x, 3), round(y, 3)], [round(r.target[0], 3), round(r.target[1], 3)]]       # it drives straight at the target
         if r.spec["kind"] in ("explore", "inventory"):
             prog["waypoints_visited"] = r.visited
             prog["cells_explored"] = len(self.robot.explored)

@@ -353,7 +353,7 @@ async function loadRuns() {
   if (!rid) return;
   const runs = (await api("GET", `/goal-runs?robot=${rid}`)).runs.slice(0, 8);
   if (S.robot !== rid) return;
-  S.runs = runs;
+  S.runs = runs; requestDraw();
   if (!S.run) { const live = S.runs.find((r) => !TERMINAL.includes(r.state)); S.run = (live || S.runs[0] || {}).id || null; }
   renderRuns();
   if (S.run) await loadRunDetail(S.run);
@@ -1282,7 +1282,11 @@ const toScreen = (x, y) => [V.ox + x * V.scale, V.oy - y * V.scale];
 // and said under the map; before any dock ("unset") the selected robot's own frame is the only one there is, so it is drawn.
 function siteRobots() {
   const on = [], off = [];
-  if (!S.site) return { on, off };
+  if (!S.site) {      // no site, no frame to disagree with: the selected robot's pose is in the frame of its own map, which is what the map shows
+    const r = robot();
+    if (r && r.status && r.status.pose) on.push(r);
+    return { on, off };
+  }
   for (const r of S.robots) {
     if (r.site !== S.site) continue;
     const pose = r.status && r.status.pose;
@@ -1358,6 +1362,17 @@ function draw() {
     const [sx, sy] = toScreen(S.target[0], S.target[1]);
     ctx.strokeStyle = col("--data-plan"); ctx.lineWidth = 2; ctx.beginPath();
     ctx.moveTo(sx - 8, sy); ctx.lineTo(sx + 8, sy); ctx.moveTo(sx, sy - 8); ctx.lineTo(sx, sy + 8); ctx.stroke();
+  }
+  const live = S.runs.find((x) => !TERMINAL.includes(x.state)), plan = live && live.progress && live.progress.plan;
+  if (plan && plan.length > 1) {      // the plan the navigator reports for the run in progress
+    ctx.strokeStyle = col("--data-plan"); ctx.lineWidth = 2; ctx.setLineDash([6, 4]); poly(ctx, plan, true); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const gp = live && live.goal.kind === "point" ? live.goal.params : null;
+  if (gp) {      // where the run in progress is going: the same cross as a tapped target, ringed
+    const [sx, sy] = toScreen(gp.x, gp.y);
+    ctx.strokeStyle = col("--data-plan"); ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(sx - 8, sy); ctx.lineTo(sx + 8, sy); ctx.moveTo(sx, sy - 8); ctx.lineTo(sx, sy + 8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.stroke();
   }
   const sp = startPose();
   if (sp) {      // where the operator says the robot stands: a ring and the way it faces
