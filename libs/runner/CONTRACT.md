@@ -1,6 +1,6 @@
 # The navigator contract
 
-**Version 1.10.** What a navigator answers to its runner and to Mission Control: the duck's payload
+**Version 1.11.** What a navigator answers to its runner and to Mission Control: the duck's payload
 (`duck_lab.payload`, the courses' navigator) and its navigator API (`duck_lab.nav.server`, Mission
 Control's, behind `lab-nav-server`) both keep it, and another robot's navigator can. The names are in
 code once, in `runfile.navcontract`; the contract test (`robots/duck/tests/test_contract.py`) runs
@@ -17,7 +17,7 @@ Every navigator answers the goal methods:
 
 | Method | Answer |
 | --- | --- |
-| `hello {client?}` | `{name, version, contract, kinds, camera}`: `contract` is this file's version; `kinds` the goal kinds it takes; `camera` whether it was given one |
+| `hello {client?}` | `{name, version, contract, kinds, camera, senses}`: `contract` is this file's version; `kinds` the goal kinds it takes; `camera` whether it was given one; `senses {drops}` (1.11) what its robot's plugin set senses |
 | `goal.start {kind, params, budget, conditions, start_pose?, map?, ...}` | `{run_key, ...}` at once, or `{error: {code, message}}` when it will not start one |
 | `goal.status` | `{state, reason, result, broken, ...}` |
 | `goal.cancel {reason?}` | `{ok}`: the navigator stops the robot, the goal ends `cancelled` |
@@ -43,7 +43,7 @@ A side that reads `hello` refuses a navigator whose `contract` has another major
 own, saying both (`runfile.navcontract.check_hello`); a minor version adds and never changes.
 
 **The schema.** The params and the result of every method, payload and navigator API, are JSON
-Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.10.json`: one document, a `$defs`
+Schema 2020-12 in `libs/runfile/src/runfile/schemas/navigator-api-1.11.json`: one document, a `$defs`
 entry `<method>.params` and `<method>.result` for each. It is written by `runfile.navschema` from the
 names in `runfile.navcontract`; after a change to either, `make navigator-schema` rewrites it (a new
 contract version renames it). `make test-libs` fails while the file differs from what the module
@@ -100,6 +100,23 @@ only then reports the end, so the runner's truth and verdict are of the robot at
 `Navigator.come_to_rest`: still is under 2 mm and 1 degree over 0.2 s, the cap 2 s; its `rest`
 event has `held_s`, `still` and `odom_moved_m`. A robot with no odometry ends at once.
 
+## 1.11: `senses` and the `scene` map source (RFC-0038 step 10)
+
+Raised with the operator's go, 2026-12-09. Both changes are additive; a navigator below 1.11 sends
+no `senses` and takes no `scene` source, so a reader treats a `hello` without `senses` as one that
+did not say.
+
+- `hello` answers `senses {drops}`: what the robot's plugin set senses. `drops` is true when the
+  robot's range sensing reports drops (the duck's 8x8) and false when it cannot tell a drop from the
+  floor (the LEGO robots' ultrasonic, `range1d@1`). The range plugin owns the fact
+  (`navcore.contract.senses` reads `RangeSensing.drops`: a sensor that reports none gives
+  `NO_DROPS`); no profile key and no table in a runner holds a second copy. Both the payload and
+  the navigator API answer it, from the plugin set their goals run on.
+- A `map`'s `source` may be `scene` (`MAP_SOURCES`): the file is the simulator's scene as its
+  runner converted it (`map_mode: scene` below). The navigator reads it as any map and records its
+  `map` event as `{mode: "scene", source: "scene", ...}`, where any other source is `mode:
+  "prior"`.
+
 ## 1.10: `map` (RFC-0040 step S1)
 
 `goal.start` of the **navigator API** takes `map {path, sha256, source, anchor}`: a prior map to plan
@@ -110,7 +127,8 @@ none yet. The payload takes none.
 - `path` is the grid file's YAML (a ROS `map_server` PGM + YAML pair; the PGM is the YAML's `image`,
   in the same folder); `sha256` the pair's (`runfile.gridfile.pair_sha256`: the YAML's bytes, a NUL,
   the PGM's bytes), 64 lower-case hex digits; `source` one of `floor_plan`, `scan`, `grid_file`,
-  `live` (what the file is: recorded, not read differently); `anchor {x, y, yaw}` the pose of the
+  `live`, and from 1.11 `scene` (what the file is: recorded, and `scene` is the one that changes
+  the record's `mode`); `anchor {x, y, yaw}` the pose of the
   file's frame (the frame its YAML `origin` is given in) in the site frame, metres and radians.
 - A map is immutable: the navigator reads the pair once, from the bytes it hashed, and a pair that
   is not the `sha256` is refused, naming both. The file is read as RFC-0040 section 3.2.1 says: the
@@ -128,16 +146,16 @@ none yet. The payload takes none.
   section 3.3: no prior plus live in v1).
 - Both refusals come before the robot is leased and before a run exists.
 
-### `map_mode: scene`, the runner's (RFC-0040 step S2; no new version)
+### `map_mode: scene`, the runner's (RFC-0040 step S2)
 
 `goal.start` of the **runner** (`lab-nav-server`) takes `map_mode: "scene"`: plan on the simulator's
-scene as a known map. The navigator never sees it and the navigator's contract is unchanged: the
-runner converts the scene (`runfile.scenemap`: the boxes in the robot's band, the boxes below the
-floor and the drops occupied, the rest of the scene's bounds free; the cell is the profile's
-`localisation.grid_res_m`, the band its `footprint.height_m`), writes the PGM + YAML pair under its
-own `scene-maps` folder, removes `map_mode` and hands the navigator a `map` with `source:
-"grid_file"` and the identity anchor. A start pose is needed, as for any `map`. The four
-conditions of RFC-0040 section 3.5, each a refusal before the navigator is asked or a file written:
+scene as a known map. The navigator never sees the mode or the scene: the runner converts the scene
+(`runfile.scenemap`: the boxes in the robot's band, the boxes below the floor and the drops
+occupied, the rest of the scene's bounds free; the cell is the profile's `localisation.grid_res_m`,
+the band its `footprint.height_m`), writes the PGM + YAML pair under its own `scene-maps` folder,
+removes `map_mode` and hands the navigator a `map` with `source: "scene"` (1.11; `"grid_file"`
+before it) and the identity anchor. A start pose is needed, as for any `map`. The four conditions
+of RFC-0040 section 3.5, each a refusal before the navigator is asked or a file written:
 
 | Condition | Refused with |
 | --- | --- |
@@ -151,8 +169,8 @@ a robot whose profile has no cell or no height. The record: the answer to `goal.
 run's record and `runner.json` have `map {mode: "scene", scene, scene_sha256, map_path,
 map_sha256, resolution_m, band_m, extent, frame: "site"}` (the scene's checksum is the one in
 `evaluator_scene`); a goal with no `map_mode` has no such key. The navigator's own `map` event says
-`mode: "prior"`, `source: "grid_file"`: it was handed a file, and the runner's record is what says
-the file is the scene.
+`mode: "scene"`, `source: "scene"` (before 1.11 it said `mode: "prior"`, `source: "grid_file"`); the
+runner's record is the one that also names the scene and its checksum.
 
 ## 1.9
 

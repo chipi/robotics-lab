@@ -175,7 +175,7 @@ class PriorMap:
     def describe(self) -> dict:
         g = self._grid
         x0, y0 = g["origin"]
-        return {"mode": "prior", "source": self.source, "id": self.ident, "path": str(self.file.yaml_path), "sha256": self.file.sha256,
+        return {"mode": "scene" if self.source == "scene" else "prior", "source": self.source, "id": self.ident, "path": str(self.file.yaml_path), "sha256": self.file.sha256,
                 "anchor": dict(zip(("x", "y", "yaw"), self.anchor)), "resolution_m": self.res_m, "file_resolution_m": self.file.resolution_m,
                 "extent": [round(v, 3) for v in (x0, x0 + g["width"] * g["res_m"], y0, y0 + g["height"] * g["res_m"])], "frame": "site"}
 

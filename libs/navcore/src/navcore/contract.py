@@ -1,14 +1,21 @@
 """The duck's side of the navigator contract (libs/runner/CONTRACT.md): a goal's end from what its navigator did, one rule for
 the payload and the navigator API, and the goal's time and budget as the contract's goal shape gives them."""
 
+from navcore.interfaces import NO_DROPS
 from runfile.navcontract import CONTRACT
 
 DEFAULT_POINT_S = 60.0
 DEFAULT_MINUTES = 5.0
 
 
-def hello(name: str, version: str, kinds, camera: bool, **more) -> dict:
-    return {"name": name, "version": version, "contract": CONTRACT, "kinds": list(kinds), "camera": camera, **more}
+def senses(range_sensing) -> dict:
+    """What a robot's plugin set senses, for `hello` (contract 1.11). The range plugin owns the fact: a sensor that cannot tell a drop from
+    the floor gives NO_DROPS (navcore.interfaces), any other gives rules of its own."""
+    return {"drops": range_sensing.drops != NO_DROPS}
+
+
+def hello(name: str, version: str, kinds, camera: bool, senses: dict, **more) -> dict:
+    return {"name": name, "version": version, "contract": CONTRACT, "kinds": list(kinds), "camera": camera, "senses": senses, **more}
 
 
 def within_s(spec: dict, default: float = DEFAULT_POINT_S) -> float:

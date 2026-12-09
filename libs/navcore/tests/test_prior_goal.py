@@ -157,6 +157,9 @@ class Server(NavServer):
     def new_run(self, spec):
         return Goal(self, spec)
 
+    def range_sensing(self):
+        return KIT.load_plugins(prof)["range_sensing"]
+
 
 srv = Server({"robot": stub.robot_path, "depth": stub.depth_path}, data, tmp / "out", client="prior-goal-test")
 
@@ -249,6 +252,19 @@ try:
           seen and plans and max(p[1] for p in plans[0]["path"]) > 4.0 and plans[0]["path"][-1][0] > 2.9, plans and max(p[1] for p in plans[0]["path"]))
     check("... and the record has the anchor and the extent shifted by it", len(maps) == 1 and maps[0]["anchor"] == moved["anchor"]
           and maps[0]["extent"] == [0.5, 3.5, 1.5, 4.5], maps)
+
+    # ---- a map whose source is `scene` (contract 1.11, the runner's scene mode) is recorded as the scene, not as a prior map -------------------
+    scene_map = {**MAP, "source": "scene"}
+    answer, rows, first_move, seen, scene_run = run_goal(goal(map=scene_map))
+    maps = [r for r in rows if r.get("event") == "map"]
+    check("a map with source scene is taken and recorded as mode scene, source scene (the file's own fields are those of any map)",
+          seen and "run_key" in answer and len(maps) == 1 and maps[0]["mode"] == "scene" and maps[0]["source"] == "scene" and maps[0]["sha256"] == sha
+          and maps[0]["path"] == str(wall), maps)
+    in_run = [p for _, kind, p in mcapio.read(scene_run.runlog.dir, keep_raw=True) if kind == "event" and p.get("kind") == "map"]
+    check("... and the Observatory run's map event says scene too", len(in_run) == 1 and in_run[0]["raw"]["mode"] == "scene" and in_run[0]["raw"]["source"] == "scene", in_run)
+    hello = srv.call("hello", {})
+    check("hello (contract 1.11) says what the NXT's plugin set senses: no drops (its ultrasonic reports none)",
+          hello["contract"] == "1.11" and hello["senses"] == {"drops": False}, hello)
 
     # ---- a goal with no map is as before: the free box, straight ahead ---------------------------------------------------------------------
     answer, rows, first_move, seen, _ = run_goal(goal())

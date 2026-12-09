@@ -16,6 +16,7 @@ from pathlib import Path
 from duck_lab.nav import calibration, controller_args
 from duck_lab.nav.calibration import Calibration
 from duck_lab.nav.guardrails import RobotSide
+from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import RunLog
 from duck_lab.profile import load as load_profile
@@ -65,6 +66,9 @@ class NavServer(core.NavServer):
 
     def base_scale(self) -> float:
         return float(load_profile(self.variant, self.profile).localisation.odometry.scale)
+
+    def range_sensing(self):
+        return DUCK_KIT.load_plugins(load_profile(self.variant, self.profile))["range_sensing"]
 
     def map_grid(self) -> dict:
         rpc = Rpc(Path(self.links["map"]))         # its own connection: the goal's mapd connection is its navigator's alone

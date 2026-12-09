@@ -1,7 +1,7 @@
 """The navigator contract's names (libs/runner/CONTRACT.md): its version, its methods, a goal's states. The duck's payload and
 its navigator API answer by them; the runner and Mission Control check what a navigator answers against them."""
 
-CONTRACT = "1.10"    # 1.1 (2026-11-23): the navigator API's goal.status adds `anomalies` (phase 5 item 3 step 3);
+CONTRACT = "1.11"    # 1.1 (2026-11-23): the navigator API's goal.status adds `anomalies` (phase 5 item 3 step 3);
 #                      1.2 (2026-11-23): goal.start takes `not_enforced`, the guardrails its runner could not check;
 #                      1.3 (2026-11-23): the navigator API's calibration.* methods (phase 5 item 4a unit A3);
 #                      1.4 (2026-11-23): a not_enforced contact, fall or drop_clearance is checked by the navigator API's robot (B3)
@@ -11,6 +11,7 @@ CONTRACT = "1.10"    # 1.1 (2026-11-23): the navigator API's goal.status adds `a
 #                      1.8 (2026-11-26): the navigator API owns the odometry-to-site conversion: `site_pose`, and `map` with units "site" (review 2.b)
 #                      1.9 (2026-12-02): a point goal takes `conditions.clearance_m`, its own lethal ring in place of the profile's
 #                      1.10 (2026-12-09): goal.start takes `map {path, sha256, source, anchor}`, a prior map to plan on (RFC-0040 S1)
+#                      1.11 (2026-12-09): hello adds `senses {drops}`, what the robot's plugin set senses; a map's `source` may be `scene` (RFC-0038 step 10)
 
 # A goal's states: `idle` before the first goal, `running`, then one end. Each end's meaning is in CONTRACT.md.
 ENDS = ("reached", "done", "refused", "not_found", "timeout", "stalled", "stopped_by_guardrail", "cancelled", "interrupted",
@@ -26,8 +27,9 @@ GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
 # the versions of the navigator's other seams (RFC-0033 §3.4, gap 3): a reader takes its major and refuses another
 CAMERA_CONTRACT = 1       # the camera socket's methods: hello, camera.info, camera.detect
 TICKS_VERSION = 1         # ticks.jsonl: its first line, the calibration event, carries it
-# what a goal's `map` may say it is (RFC-0040 section 3.1): a floor plan or a scan converted, an exported grid, a saved live map
-MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live")
+# what a goal's `map` may say it is (RFC-0040 section 3.1): a floor plan or a scan converted, an exported grid, a saved live map, and (1.11) the
+# simulator's scene as its runner converted it (`map_mode: scene`, RFC-0040 3.5): the navigator records such a map as mode `scene`
+MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live", "scene")
 # the kinds that need a map that grows while the robot moves (RFC-0040 section 3.3): refused on a prior map in v1
 LIVE_MAP_KINDS = ("explore", "inventory", "go_to_object")
 GUARDRAILS = ("contact", "fall", "stuck", "time_limit", "max_speed", "drop_clearance", "no_go_area")

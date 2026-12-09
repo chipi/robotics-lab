@@ -16,7 +16,7 @@ it back at the end of the run; STOP never goes through it. Every goal run is als
 which names its goal run in the run record (`goal_run`, apps/observatory/CONTRACT.md), and `goal.start` answers with its key at once.
 
 It keeps the navigator contract (libs/runner/CONTRACT.md) as a navigator API. Methods:
-  hello -> {name, version, contract, kinds, camera}
+  hello -> {name, version, contract, kinds, camera, senses {drops}}  (senses since contract 1.11: what its robot's plugin set senses)
   goal.start {kind, params, budget, conditions {done_when, guardrails}, seed {objects, areas}, goal_run {id, name, kind}, scene?,
       not_enforced?}  (not_enforced since contract 1.2: guardrails its runner cannot check, one harness anomaly each, except from 1.4
       the contact, fall and drop_clearance this navigator checks by the robot's own sensors: guardrails.RobotSide;
@@ -608,6 +608,11 @@ class NavServer:
         """The odometry scale of the profile this server hands its goals (the profile's localisation.odometry.scale); 1.0 for a robot with none."""
         return 1.0
 
+    def range_sensing(self):
+        """The range plugin of the plugin set a goal's navigator loads, built from the profile this server hands its goals and not opened:
+        `hello` says what it senses (`contract.senses`) before any goal has a navigator."""
+        raise NotImplementedError("a robot's NavServer gives the range plugin its goals run on")
+
     def map_grid(self) -> dict | None:
         """The robot's map as its localisation's map service draws it at 0.05 m (its own connection: the goal's is its navigator's alone),
         or None for a robot that serves none."""
@@ -642,7 +647,7 @@ class NavServer:
         if method not in self.METHODS:
             raise UnknownMethod(method)
         if method == "hello":
-            return contract.hello(self.name, self.version, GOAL_KINDS, bool(self.links.get("camera")))
+            return contract.hello(self.name, self.version, GOAL_KINDS, bool(self.links.get("camera")), contract.senses(self.range_sensing()))
         if method.startswith("calibration."):
             return self.calibrate(method, p)
         if method == "goal.start":

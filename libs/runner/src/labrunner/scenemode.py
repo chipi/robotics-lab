@@ -11,9 +11,9 @@ Allowed only when all four of 3.5's conditions hold, each a refusal with its own
      `goal.start` answer, so a known-map run is never taken for an exploring or a prior-map one
 
 Beyond the four: a `map_mode` that is not `scene` (a prior map is named by `map`, not by a mode) and a goal that also names a `map` are
-refused as `bad_map_mode`; a profile with no cell or no height to convert by is refused naming the key. What the navigator is told is a plain
-prior map (`source: "grid_file"`, the identity anchor: the scene's frame is the site's here): it records `mode: "prior"` in its own `map` event,
-and the runner's record, which is the one that says `scene`, is the evidence of the mode."""
+refused as `bad_map_mode`; a profile with no cell or no height to convert by is refused naming the key. What the navigator is told is a map file
+with `source: "scene"` (contract 1.11) and the identity anchor (the scene's frame is the site's here): it records `mode: "scene"`, `source: "scene"`
+in its own `map` event, beside the runner's record, which also names the scene and its checksum."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from runfile.scenefile import Scene, SceneError
 
 MODES = ("scene",)
 CELL_KEY, HEIGHT_KEY = "localisation.grid_res_m", "footprint.height_m"     # the profile's planner cell (navcore.universal.CELL) and robot height
-SOURCE = "grid_file"                                                      # what the navigator is told the file is: contract 1.10's `source`
+SOURCE = "scene"                                                          # what the navigator is told the file is: contract 1.11's `source`
 IDENTITY = {"x": 0.0, "y": 0.0, "yaw": 0.0}
 
 

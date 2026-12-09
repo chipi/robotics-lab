@@ -5,10 +5,12 @@ No simulator. Run: cd robots/duck && uv run python tests/test_server_defaults.py
 
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 from navcore import payload as core_payload
 from navcore import server as core_server
+from navcore.interfaces import NO_DROPS
 
 failures = []
 
@@ -21,9 +23,16 @@ def check(name, cond, detail=""):
 
 tmp = Path(tempfile.mkdtemp(prefix="server-defaults-"))
 srv = core_server.NavServer({"robot": tmp / "gate.sock", "depth": tmp / "depth.sock"}, tmp / "data", tmp / "out")
+try:
+    srv.call("hello", {})
+    said = "answered"
+except NotImplementedError as exc:
+    said = str(exc)
+check("hello of a server that gives no range plugin says so, and does not make up what its robot senses (1.11)", "range plugin" in said, said)
+srv.range_sensing = lambda: types.SimpleNamespace(drops=NO_DROPS)
 hello = srv.call("hello", {})
 check("hello names the core's server, with no camera", hello["name"] == "navigator-server" and hello["version"] == "0.2.0"
-      and hello["camera"] is False, hello)
+      and hello["camera"] is False and hello["senses"] == {"drops": False}, hello)
 check("a robot that serves no map answers `map` with no_map", srv.call("map", {}) == {"error": {"code": "no_map", "message": "this robot serves no map"}},
       srv.call("map", {}))
 check("calibration.list lists none", srv.call("calibration.list", {}) == {"procedures": []})

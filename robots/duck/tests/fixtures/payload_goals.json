@@ -482,13 +482,16 @@
     "hello",
     {
      "camera": false,
-     "contract": "1.10",
+     "contract": "1.11",
      "kinds": [
       "point",
       "explore"
      ],
      "name": "duck-lab",
      "scale": 1.0,
+     "senses": {
+      "drops": true
+     },
      "version": "0.2.0"
     }
    ],

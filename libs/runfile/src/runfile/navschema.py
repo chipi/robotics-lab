@@ -136,7 +136,8 @@ def _methods() -> dict:
     return {
         "hello": (_obj([], client=_STR), _note(_obj(
             ["name", "version", "contract", "kinds", "camera"], name=_STR, version=_STR,
-            contract={"type": "string", "pattern": r"^\d+\.\d+$"}, kinds=_list(_enum(GOAL_KINDS)), camera=_BOOL),
+            contract={"type": "string", "pattern": r"^\d+\.\d+$"}, kinds=_list(_enum(GOAL_KINDS)), camera=_BOOL,
+            senses=_note(_obj(["drops"], drops=_BOOL), "Since 1.11: what the robot's plugin set senses; absent from an older navigator's answer.")),
             "`contract` is the contract's version the navigator speaks; a reader refuses another major (navcontract.check_hello).")),
         "goal.start": (_goal_start_params(), _answer_or_error(_obj(["run_key"], run_key=_STR, profile=_PROFILE, placed=_PLACED))),
         "goal.status": (_obj([], decisions_since=_INT, objects_since=_INT, anomalies_since=_INT), _goal_status_result()),

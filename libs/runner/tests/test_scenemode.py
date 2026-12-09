@@ -65,8 +65,8 @@ check("the goal is not changed in place", GOAL == before)
 check("map_mode is gone and the rest of the goal is as it was", "map_mode" not in out and {k: v for k, v in out.items() if k != "map"} ==
       {k: v for k, v in GOAL.items() if k != "map_mode"}, out)
 m = out["map"]
-check("the navigator is handed a plain prior map: path, sha256 of the pair, source grid_file, the identity anchor (the scene's frame is the site's)",
-      set(m) == {"path", "sha256", "source", "anchor"} and m["source"] == "grid_file" and m["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0}
+check("the navigator is handed a map: path, sha256 of the pair, source scene (contract 1.11), the identity anchor (the scene's frame is the site's)",
+      set(m) == {"path", "sha256", "source", "anchor"} and m["source"] == "scene" and m["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0}
       and m["sha256"] == gridfile.read(m["path"]).sha256, m)
 g = gridfile.read(m["path"], m["sha256"])
 want = scenemap.to_grid(apt, 0.05, 0.12)

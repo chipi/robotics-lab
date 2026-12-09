@@ -73,7 +73,7 @@ class Payload:
         return getattr(self, self.METHODS[method])(p)
 
     def _hello(self, _p: dict) -> dict:
-        return contract.hello(self.name, self.version, self.kinds, self.camera is not None, scale=self.nav.scale)
+        return contract.hello(self.name, self.version, self.kinds, self.camera is not None, contract.senses(self.nav.range), scale=self.nav.scale)
 
     def _localise(self, _p: dict) -> dict:
         nav = self.nav

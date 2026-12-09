@@ -155,8 +155,8 @@ try:
     reply = r.call("goal.start", {**POINT, "map_mode": "scene"})
     sent = started()[-1]
     check("a point goal on a host with a truth is taken: a run key", "run_key" in reply, reply)
-    check("the navigator is handed a plain `map` (path, sha256, source, anchor) and never `map_mode`",
-          "map_mode" not in sent and set(sent["map"]) == {"path", "sha256", "source", "anchor"} and sent["map"]["source"] == "grid_file", sent)
+    check("the navigator is handed a `map` (path, sha256, source scene, anchor) and never `map_mode`",
+          "map_mode" not in sent and set(sent["map"]) == {"path", "sha256", "source", "anchor"} and sent["map"]["source"] == "scene", sent)
     g = gridfile.read(sent["map"]["path"], sent["map"]["sha256"])
     check("the file is the evaluator's scene converted for this robot (cell 0.05, height 0.2), under the runner's own folder",
           (g.width, g.height, g.resolution_m) == (160, 120, 0.05) and Path(sent["map"]["path"]).is_relative_to(tmp / "truth" / "scene-maps"), sent["map"]["path"])

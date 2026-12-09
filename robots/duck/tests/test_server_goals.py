@@ -143,7 +143,7 @@ for with_camera in (False, True):
     sockets = {"robot": Path("/x/r"), "depth": Path("/x/d"), "map": Path("/x/m"), **({"camera": Path("/x/c")} if with_camera else {})}
     hello = server.NavServer(sockets, Path("/x/data"), Path("/x/out")).call("hello", {})
     check(f"hello: the duck's server's name and version, camera {with_camera}", hello["name"] == "duck-nav-server" and hello["version"] == "0.2.0"
-          and hello["camera"] is with_camera and hello["contract"] == "1.10", hello)
+          and hello["camera"] is with_camera and hello["contract"] == "1.11" and hello["senses"] == {"drops": True}, hello)
 asked = []
 real_rpc = server.Rpc
 server.Rpc = lambda path, **k: types.SimpleNamespace(call=lambda m, p=None: (asked.append((m, p)), {"res_m": 0.05, "origin": [0.0, 0.0], "cells": ""})[1], close=lambda: None)
