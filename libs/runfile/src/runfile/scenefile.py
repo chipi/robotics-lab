@@ -202,3 +202,40 @@ def layout_from_boxes(raw: dict) -> dict:
         return {"name": b["name"], "type": "box", "pos": [b["cx"], b["cy"], b["z0"] + hz], "size": [b["hx"], b["hy"], hz],
                 "yaw": b.get("yaw", 0.0), "collides": True}
     return {"scene": raw.get("id"), "geoms": [g(b) for b in raw.get("boxes") or ()]}
+
+
+def describe_layout(path: Path) -> dict:
+    """The simulator layout a run was simulated in, as the run records it (`evaluator_layout`): {name, path, checksum}. The checksum is
+    the sha256 of the layout's JSON with sorted keys and no spacing, and names the copy `provide_layout` writes."""
+    raw = json.loads(Path(path).read_text())
+    return {"name": raw.get("scene"), "path": str(path), "checksum": _layout_checksum(raw)}
+
+
+def _layout_checksum(raw: dict) -> str:
+    return "sha256:" + hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def provide_layout(recorded: dict, data: Path) -> Path:
+    """The recorded layout's copy in a data folder (data/layouts/<sha256>.json), written when there is none: named by its content, so a
+    layout that changes later is another file and a recorded run's is never rewritten (ADR-0034)."""
+    p = Path(data) / "layouts" / (recorded["checksum"].split(":", 1)[1] + ".json")
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(json.loads(Path(recorded["path"]).read_text()), separators=(",", ":")))
+        tmp.replace(p)
+    return p
+
+
+def recorded_layout(recorded: dict | None, data: Path) -> tuple:
+    """(path, layout) of the layout a run recorded, from the data folder's copy; (None, None) when the run recorded none, the copy is
+    missing or its content is not the recorded checksum."""
+    sha = str((recorded or {}).get("checksum") or "")
+    if not sha.startswith("sha256:") or not sha[7:].isalnum():
+        return None, None
+    p = Path(data) / "layouts" / (sha[7:] + ".json")
+    try:
+        raw = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None, None
+    return (p, raw) if isinstance(raw, dict) and _layout_checksum(raw) == sha else (None, None)

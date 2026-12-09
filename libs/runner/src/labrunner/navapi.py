@@ -47,7 +47,7 @@ from pathlib import Path
 import simhost
 from labrunner import robots, scenemode
 from labrunner.camera import CameraServer
-from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, impairment_in_force,
+from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, evaluator_layout, impairment_in_force,
                               evaluator_truth, navigator_env, refuse_controller_unless_sim, truth_connections)
 from labrunner.rpc import Rpc
 from labrunner.guard import TRUTH, TruthGuard
@@ -97,7 +97,8 @@ class GoalWatch:
         self.copy = TruthCopy(keys.run_dir(runner.payload_data, key), keys.run_dir(runner.data, key), key,
                               self.truth_log.nearest if self.truth_log else no_truth,
                               run={"evaluator_profile": self.evaluator, "evaluator_scene": runner.evaluator_scene,
-                                   "evaluator_truth": self.evaluator_truth, "build": self.build, **({"map": map_record} if map_record else {})})
+                                   "evaluator_truth": self.evaluator_truth, "build": self.build, **({"map": map_record} if map_record else {}),
+                                   **({"evaluator_layout": layout} if (layout := getattr(runner, "evaluator_layout", None)) else {})})
         self.guard = TruthGuard(guardrails, profile=evaluator, scene=runner.scene) if runner.has_truth else None
         self.broken = None
         self.state = None
@@ -249,6 +250,7 @@ class NavRunner:
         refuse_controller_unless_sim(local_controller, self.variant)
         self.local_controller = local_controller                # every goal's navigator runs with it, and every run's build names it
         self.host, self.data, self.out = host, Path(data), Path(out)
+        self.evaluator_layout = evaluator_layout(self.scene.path, self.data)     # the simulator's own layout, read once: the same for every goal
         scenefile.provide(self.scene, self.data)                # the Observatory draws the scene the run was evaluated in, with no manual step
         self.out.mkdir(parents=True, exist_ok=True)
         self.payload_data = self.out / "payload-data"           # the navigator's own runs: not the Observatory's data folder

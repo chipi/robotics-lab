@@ -26,6 +26,11 @@ PIT = {**ROOM, "id": "pit", "hazards": [{"name": "pit", "kind": "drop", "x0": 0.
                                          "depth": 0.4}]}
 
 
+def _write(path: Path, text: str) -> Path:
+    path.write_text(text)
+    return path
+
+
 def write(scene: dict, root: Path = tmp) -> Path:
     p = root / scene["id"] / "scene.json"
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -120,4 +125,27 @@ put.write_text(json.dumps({**apt.raw, "name": "edited"}))
 scenefile.provide(apt, data)
 check("provide: a copy already there is left as it is (the checksum runs recorded stays the one they were evaluated by)",
       json.loads(put.read_text())["name"] == "edited")
+
+LAYOUT = {"scene": "scene_x.xml", "geoms": [{"name": "ball_0_geom", "type": "sphere", "pos": [0.5, 0.0, 0.03], "size": [0.03, 0.0, 0.0],
+                                           "yaw": 0.0, "collides": True}]}
+lay = tmp / "sim" / "apartment_layout.json"
+lay.parent.mkdir()
+lay.write_text(json.dumps(LAYOUT, indent=1))
+rec = scenefile.describe_layout(lay)
+check("describe_layout: its name, its path and a checksum that is the same across spacing and key order",
+      rec["name"] == "scene_x.xml" and rec["path"] == str(lay) and rec["checksum"].startswith("sha256:")
+      and rec["checksum"] == scenefile.describe_layout(_write(tmp / "sim" / "again.json", json.dumps(dict(reversed(list(LAYOUT.items()))))))["checksum"], rec)
+copy_ = scenefile.provide_layout(rec, data)
+check("provide_layout: the layout is copied into the data folder under its checksum, and read back whole",
+      copy_ == data / "layouts" / (rec["checksum"][7:] + ".json") and scenefile.recorded_layout(rec, data) == (copy_, LAYOUT), copy_)
+lay.write_text(json.dumps({**LAYOUT, "scene": "scene_y.xml"}))
+rec2 = scenefile.describe_layout(lay)
+scenefile.provide_layout(rec2, data)
+check("provide_layout: a layout that changed is another file, and the first run's copy is as it was",
+      rec2["checksum"] != rec["checksum"] and scenefile.recorded_layout(rec, data)[1] == LAYOUT and scenefile.recorded_layout(rec2, data)[1]["scene"] == "scene_y.xml")
+copy_.write_text(json.dumps({**LAYOUT, "scene": "edited"}))
+check("recorded_layout: a copy whose content is not the recorded checksum is not read", scenefile.recorded_layout(rec, data) == (None, None))
+check("recorded_layout: none recorded, no copy, or a checksum that leaves the folder is not read",
+      scenefile.recorded_layout(None, data) == (None, None) and scenefile.recorded_layout({"checksum": "sha256:" + "0" * 64}, data) == (None, None)
+      and scenefile.recorded_layout({"checksum": "sha256:../scenes/apartment/scene"}, data) == (None, None))
 check.done()

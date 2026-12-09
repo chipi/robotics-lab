@@ -267,8 +267,12 @@ def scene_layout(data, run: dict) -> tuple:
     recorded (`evaluator_scene`), its boxes as a layout, what the simulator ran: a scene the runner built (kind `challenge`) is exactly that;
     a scene the repository describes (the apartment) is what the runner evaluates a robot with no simulator files of its own (the NXT)
     against (labrunner.guard.load_layout), less what passes over the robot's head; a robot with its own simulator (the duck) is read
-    against that simulator's layout, which `--layout` or OBSERVATORY_LAYOUT names. `why` says why a scene file was not used. `run` is the
-    run's record."""
+    against that simulator's layout, which the run recorded, else `--layout` or OBSERVATORY_LAYOUT names. `why` says why a scene file was not used. `run` is the
+    run's record. A run that recorded the layout its simulator ran (`evaluator_layout`, the duck's) reads the data folder's copy of that, whole:
+    the free bodies at their start poses and the landmarks too."""
+    path, recorded = scenefile.recorded_layout(run.get("evaluator_layout"), data)
+    if recorded is not None:
+        return [str(path)], [recorded], None
     sid = str(run.get("scene") or "")
     if not sid or "/" in sid or "\\" in sid or sid.startswith("."):
         return [], [], f"the run's scene {sid!r} is not a scene id"

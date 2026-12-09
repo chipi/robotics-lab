@@ -191,6 +191,18 @@ with tempfile.TemporaryDirectory() as tmp:
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec}))
     check("must fail: the duck has a simulator of its own, whose layout holds more than the scene's boxes: its run in a described scene is not read from them (unchanged)",
           not layouts and why == f"{hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)
+    # the duck's run records the layout its simulator ran (the runner's `evaluator_layout`): read whole from the data folder's copy, a free ball too
+    sim = Path(__file__).resolve().parents[3] / "robots" / "duck" / "sim" / "apartment_layout.json"
+    lrec = scenefile.describe_layout(sim)
+    scenefile.provide_layout(lrec, data)
+    duck_run = make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "evaluator_layout": lrec})
+    paths, layouts, why = cli._truth_layouts(args, duck_run)
+    near_ball = A.Truth.from_layouts(layouts).clearance(-2.9, 0.0) if layouts else None
+    check("a duck run in a described scene reads the layout it recorded, with no layout named: its free ball is an obstacle the scene's boxes lack",
+          why is None and len(paths) == 1 and paths[0].startswith(str(data / "layouts")) and near_ball and near_ball[1] == "ball_0_geom", (paths, why, near_ball))
+    _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": hrec, "evaluator_layout": {**lrec, "checksum": "sha256:" + "0" * 64}}))
+    check("must fail: a recorded layout whose copy is missing is not guessed: the duck's run falls back to naming the simulator's layout",
+          not layouts and why == f"{hpath} describes the scene, not what duck's own simulator ran: name the simulator's layout", why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "evaluator_scene": {**hrec, "checksum": "sha256:0"}, "robot": nxt}))
     check("must fail: a described scene that changed since the run is not used, and said", not layouts and "changed" in why, why)
     _, layouts, why = cli._truth_layouts(args, make(ticks, [], extra={"scene": "home", "robot": nxt}))

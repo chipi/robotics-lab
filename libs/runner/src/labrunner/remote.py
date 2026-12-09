@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 import simhost
-from labrunner import robots
+from labrunner import geometry, robots
 from labrunner.rpc import Rpc
 from runfile import build as runbuild
 from runfile import keys, scenefile
@@ -203,6 +203,23 @@ def evaluator_scene(scene: str, path: Path | None = None) -> dict | None:
     return scenefile.describe(path) if path.exists() else None
 
 
+def evaluator_layout(scene_file: Path | None, data: Path) -> dict | None:
+    """The layout of the simulator a run is simulated in, as the run records it (runfile.scenefile.describe_layout), its copy provided in
+    the data folder for the Observatory (it holds what the scene's boxes do not: the free bodies, the landmarks). None for a robot with no
+    simulator files (the NXT's: its simulator reads the scene's own boxes), for a scene the runner built (`kind: challenge`: its boxes
+    are what ran) and when the robot's simulator has no layout file."""
+    if robots.get().SIM is None:
+        return None
+    try:
+        if scene_file is not None and json.loads(Path(scene_file).read_text()).get("kind") == "challenge":
+            return None
+        recorded = scenefile.describe_layout(geometry.layout_path())
+    except (OSError, ValueError):
+        return None
+    scenefile.provide_layout(recorded, Path(data))
+    return recorded
+
+
 def evaluator_truth(host, unenforced=()) -> dict:
     """What a run records about the truth it was evaluated by, beside evaluator_profile and evaluator_scene: whether the host had any
     (simhost.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
@@ -253,6 +270,9 @@ class Remote:
         self.clearance_m = clearance_m
         run = {**(run or {}), "evaluator_profile": describe(robots.profile_file()), "evaluator_scene": evaluator_scene(scene, scene_file),
                "evaluator_truth": evaluator_truth(host), "build": self.build}
+        layout = evaluator_layout(Path(run["evaluator_scene"]["path"]) if run["evaluator_scene"] else None, Path(data))
+        if layout:
+            run["evaluator_layout"] = layout
         if run["evaluator_scene"]:
             given = Path(run["evaluator_scene"]["path"])
             if given != Path(data) / "scenes" / scene / "scene.json":         # a challenge's own file is already there
