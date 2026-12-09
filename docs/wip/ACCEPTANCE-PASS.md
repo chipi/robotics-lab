@@ -33,6 +33,11 @@ angle and target included.
 4. **A second review** that walks every gap again and closes them all.
 5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
    S6, Workshop Phase 0, the navigator's bench.
+   - Step 11 holds (the operator, 2026-12-10): ev3-base's joint names, motor ports, power and
+     speed (the D7 sheet's "not sent yet"), its guardrails (N5: what the gate enforces, the
+     lease, the 0.6 s deadman, the 15 cm stop, an always-accepted STOP), and the connector
+     reading its gate; and a profile each for ev3-track3r and ev3-spike3r, which have a URDF and
+     meshes but no profile (factsheet, kind and `body.drive`, motors, sensors, guardrails).
 
 ## Setup (the same for every robot)
 
