@@ -100,8 +100,16 @@ Mission Control and Observatory on free ports.
 
     ![A robot's page: readiness, alarms, parts](../assets/screenshots/guides/mission-control/02-robot-readiness.png)
 
-3. **Body tab.** The robot drawn from its description, posed from its joints, with a joint list.
-   Joints with a recent alarm change colour. This needs the robot's meshes on the machine
+3. **Body tab.** The robot drawn from its description, posed from its joints. Each part has a dot
+   on the model, a traffic light (green ok, yellow no data or a minor alarm, red a major alarm);
+   labels with leader lines name the parts, and the Labels button hides them. Point at a dot,
+   label, tile or the model to light the part (orange) and see its angle, target and current;
+   click to pin it in the **part sheet** beside the view: its angle in rad and degrees, target and
+   error, the URDF limits with the angle on them, velocity and current, a 20 s trace of angle and
+   target, its chain, hardware, meshes and the alarms of the last minute. Each value says where it
+   comes from (LIVE from the robot's state, DESCRIPTION from `robot.urdf`, PROFILE) and what the
+   robot does not send says NOT YET. A strip of tiles under the view lists every part. A joint with
+   a recent alarm also changes colour on the model. This needs the robot's meshes on the machine
    (`make robots`); without them the Overview card says so and nothing is drawn.
 
     ![The Body tab](../assets/screenshots/guides/mission-control/03-robot-body.png)

@@ -10,6 +10,7 @@ Runs in the viewer's environment (see test_page.py): make test-control-page"""
 
 import atexit
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -161,6 +162,15 @@ with sync_playwright() as p:
         page.set_viewport_size({"width": 1500, "height": 900})
         wait("document.querySelectorAll('#rp-strip .tile').length === %d && /target [+\\u2212]0\\.\\d+/.test(document.querySelector('#rp-partsheet .ps-target')?.textContent || '')" % len(names))
         page.wait_for_timeout(500)
+        for k in range(10):
+            fake.joints = {**angles, names[0]: round(angles[names[0]] + 0.1 * math.sin(k / 2), 3)}
+            fake.joint_extra["joint_targets"] = {**fake.joint_extra["joint_targets"], names[0]: round(angles[names[0]] + 0.1 * math.sin((k + 1) / 2), 3)}
+            page.wait_for_timeout(500)
+        check("the sheet of the first part has its trace of the last seconds: the angle and the target lines, from the page's own history of the state stream", page.locator("#rp-partsheet .tr-a").count() == 1
+              and page.locator("#rp-partsheet .tr-g").count() == 1 and len(page.locator("#rp-partsheet .tr-a").get_attribute("points").split(" ")) >= 6, page.locator("#rp-partsheet .ps-trace").inner_text())
+        fake.joints = angles
+        fake.joint_extra["joint_targets"] = {n: round(a + 0.04, 3) for n, a in angles.items()}
+        page.wait_for_timeout(800)
         insp = lambda: body()["overlay"]
         rgb = lambda name: page.evaluate("(n) => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", name)
         sheet = lambda: page.locator("#rp-partsheet").inner_text()

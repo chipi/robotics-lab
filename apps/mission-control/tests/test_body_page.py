@@ -337,6 +337,33 @@ with sync_playwright() as p:
               and page.locator("#rp-strip .tile[data-part=left_knee]").get_attribute("aria-pressed") == "true", body())
         sel_, pal_ = rgb("status-alert"), lambda part: page.evaluate("(p) => getComputedStyle(document.querySelector(`#rp-strip .tile[data-part=${p}]`)).borderTopColor", part)
         check("must fail: orange (the alert token) marks only the selected tile", pal_("left_knee") == sel_ and pal_("left_hip_pitch") != sel_, (pal_("left_knee"), pal_("left_hip_pitch"), sel_))
+        # the trace: the last 20 s of the angle and the target, kept in the page from the state stream
+        page.locator("#rp-strip .tile[data-part=left_hip_pitch]").click()
+        for k in range(6):
+            duck.joints = {"left_hip_pitch": round(0.1 * (k + 1), 2), "left_knee": round(-0.1 * (k + 1), 2)}
+            duck.joint_extra = {"joint_targets": {"left_hip_pitch": round(0.1 * (k + 1) + 0.05, 2), "left_knee": -0.2}}
+            page.wait_for_timeout(700)
+        wait("(document.querySelector('#rp-partsheet .tr-a')?.getAttribute('points') || '').split(' ').length >= 5")
+        pts = lambda cls: [tuple(map(float, q.split(","))) for q in (page.locator(f"#rp-partsheet .{cls}").first.get_attribute("points") or "").split(" ") if q]
+        ta, tg = pts("tr-a"), pts("tr-g")
+        check("must fail: the sheet has a trace of the angle over the last 20 s: a polyline of the samples the page kept, oldest on the left, ending at now (the right edge)",
+              len(ta) >= 5 and all(a[0] < b[0] for a, b in zip(ta, ta[1:])) and ta[-1][0] > 340 and "Last 20 s" in page.locator("#rp-partsheet .ps-trace").inner_text(), ta)
+        check("must fail: the angle rose from 0.1 to 0.6 rad over the last samples, so the line climbs: its last point is the highest on the chart (smallest y) and well above the sample five before it",
+              ta[-1][1] == min(y for _, y in ta) and ta[-1][1] < ta[-6][1] - 10, (ta[-6], ta[-1]))
+        check("must fail: where the robot sends a target the trace has a second, dashed line for it, and the legend names it", len(tg) >= 5 and page.locator("#rp-partsheet .tr-lg").count() == 1
+              and abs(tg[-1][1] - ta[-1][1]) > 0, (len(tg), ta[-1], tg[-1]))
+        page.locator("#rp-strip .tile[data-part=left_knee]").click()
+        wait("document.querySelector('#rp-partsheet .ps-name')?.textContent === 'Left knee'")
+        tk = pts("tr-a")
+        check("must fail: the trace follows the pinned part: the knee, which went from -0.1 to -0.6 rad, falls", len(tk) >= 5 and tk[-1][1] > tk[0][1] + 20, (tk[0], tk[-1]))
+        duck.joint_extra = {}
+        wait("/target not sent yet/.test(document.querySelector('#rp-partsheet .ps-big')?.textContent || '')")
+        page.wait_for_timeout(2000)
+        ta, tg = pts("tr-a"), pts("tr-g")
+        check("must fail: when the robot stops sending a target the sheet says so, and the dashed line stops where the robot did (a second or more before the angle line's end), not carried on",
+              "target not sent yet" in page.locator("#rp-partsheet .ps-big").inner_text() and len(tg) >= 5 and tg[-1][0] < ta[-1][0] - 20, (tg[-1], ta[-1]))
+        duck.joint_extra = {"joint_targets": {"left_hip_pitch": 0.45, "left_knee": -0.2}, "joint_velocities": {"left_hip_pitch": -0.32, "left_knee": 0.05}, "joint_currents_ma": {"left_hip_pitch": 12.5}}
+        duck.joints = {"left_hip_pitch": 0.5, "left_knee": -0.3}
         check("must fail: a joint's dot is a traffic light from the token colours: green with data and no alarm", tone_("left_hip_pitch") == "ok" and dot_("left_hip_pitch") == rgb("status-ok"), (tone_("left_hip_pitch"), dot_("left_hip_pitch")))
         anomaly("duck-1", "minor", "joint_tracking", "left_knee", 8)
         wait("document.querySelector('#rp-strip .tile[data-part=left_knee] .dot')?.dataset.tone === 'unsure'")

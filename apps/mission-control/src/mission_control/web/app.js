@@ -28,6 +28,25 @@ const S = {
 // not move them out of the window. The server's time minus the browser's is at least what an event shows (it is older by the time it travels), so the largest
 // of the last few is the best guess; a replay after a reconnect brings old events and cannot pull it back.
 const nowS = () => Date.now() / 1000 + S.skew;
+
+// The last HIST_S seconds of each joint's angle and target, kept from the state events for the Body tab's trace: S.hist[robot][joint] = { a: [[t, rad]], g: [[t, rad]] }.
+// Held in the page only; the server keeps no joint history.
+const HIST_S = 40;
+S.hist = {};
+function noteJoints(id, e) {
+  const t = typeof e.t === "number" ? e.t : nowS(), robot = (S.hist[id] ||= {});
+  const push = (src, key) => {
+    for (const [joint, v] of Object.entries(src || {})) {
+      if (typeof v !== "number" || !Number.isFinite(v)) continue;
+      const list = ((robot[joint] ||= { a: [], g: [] })[key]);
+      if (list.length && list[list.length - 1][0] >= t) continue;
+      list.push([t, v]);
+      while (list.length && list[0][0] < t - HIST_S) list.shift();
+    }
+  };
+  push(e.joints, "a");
+  push(e.joint_targets, "g");
+}
 function noteServerTime(t) {
   if (typeof t !== "number") return;
   S.skewSamples.push(t - Date.now() / 1000);
@@ -715,7 +734,7 @@ function paintBody(r) {
       h("div", { class: "dim" }, "A joint turns the warn or the error colour for a minute after an alarm names it, and is listed by name.")]);
   if (routeTab() !== "body" || !drawable) { if (bodyFor) closeBody(); return; }
   if (bodyFor !== r.id) { openBody(r.id); return; }
-  if (bodyMod) bodyMod.update(live, alarms, now, ALARM_WINDOW_S, { robot: r, status: r.status || {}, fresh: freshOf(r) === "fresh", robotLabel: r.label || r.id });
+  if (bodyMod) bodyMod.update(live, alarms, now, ALARM_WINDOW_S, { robot: r, status: r.status || {}, hist: S.hist[r.id], fresh: freshOf(r) === "fresh", robotLabel: r.label || r.id });
 }
 
 function closeBody() {
@@ -1598,6 +1617,7 @@ function onEvent(e) {
     case "state":
       if (r) {
         r.state_at = Date.now();
+        noteJoints(r.id, e);
         r.driven_by = e.driven_by;
         r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, sensors: e.sensors, program: e.program };
         later("robots-render", async () => renderRobots(), 150); requestDraw();
