@@ -620,21 +620,23 @@ start and is not used.
   (1.0, 2.3) across the bedroom wall, the plan through the door gap; (b) a prior map, a floor plan
   written as a file of its own (`source: floor_plan`), (-0.4, 2.3) to (1.0, 2.0), the plan through
   the same gap. Each is reached by nxt-web's truth (`/api/sim/truth`: the runner's samples end
-  within the profile's `evaluator.reached_m` 0.35 m of the goal and so does nxt-web's truth
+  within the profile's `evaluator.reached_m` 0.30 m of the goal and so does nxt-web's truth
   afterwards; the runner's truth guard finds no contact and no approach to the stairs; the stairs'
   rectangle is never entered), the Observatory's catalog loads each run with no reject, range
   frames kept as a `sensors.range` stream and no depth frame, and the map record says
   scene/`scene` or prior/`floor_plan`. The free box, for the NXT on the apartment, is refused by
   the runner's API with `free_box_blind_hazard` naming the robot, the scene, the stairs and what to
   give, and Mission Control's client reports it as a refused goal; the robot does not move and
-  the runner counts no goal. **`evaluator.reached_m` is 0.35, not the duck's 0.25, and why:** the
+  the runner counts no goal. **`evaluator.reached_m` is 0.30, not the duck's 0.25, and why:** the
   navigator stops within `goal_tol_m` 0.15 of where it believes it is, and a robot with no
   localisation but its tracks' dead reckoning is further off by truth. With 0.25 the e2e passed 10
   of 10 runs per engine, then missed in 1 of 5 kinematic runs (0.256 m by truth; 5 of 5 MuJoCo);
   the truth's end distances over 60 goal runs were 0.07 to 0.26 m (kinematic prior-map course:
   median 0.22). The number is the profile's, assumed like the rest, and the profile's `measured`
-  says so; the navigator never reads it. With 0.35: kinematic 8 of 8 and MuJoCo 8 of 8 runs
-  passed (30 checks each), end distances up to 0.254 m. A bathroom prior-map course, with a floor
+  says so; the navigator never reads it. With 0.35 (the agent's first choice): kinematic 8 of 8
+  and MuJoCo 8 of 8 runs passed (30 checks each), end distances up to 0.254 m; the operator chose
+  0.30 (2026-12-09), above the worst 0.26 m seen, with less slack: at 0.30 kinematic 5 of 5 and
+  MuJoCo 5 of 5 runs passed, every check. A bathroom prior-map course, with a floor
   plan that has a wall the room does not, missed the 0.25 m in 4 of 25 MuJoCo runs (the
   navigator said reached, nxt-web's truth said 0.27 to 0.30 m away, the dead-reckoned heading
   having turned about 0.2 rad more than the robot); it was replaced by the door course above, and
@@ -667,7 +669,7 @@ start and is not used.
   `make test-control-page` ran and passed but has no NXT goal test); the Observatory's pages on
   an NXT run (the catalog loaded it; no page, no `sensors.range` viewer); the odometry's accuracy
   (the profile's numbers and the connector's geometry are assumed, the sim's own; the truth ends
-  up to 0.26 m from the goal on the kinematic prior-map course, so `reached_m` 0.35 leaves 0.09
+  up to 0.26 m from the goal on the kinematic prior-map course, so `reached_m` 0.30 leaves 0.04
   m, chosen from 60 runs, not from a model of the error); a scene other than the apartment; the
   NXT's profile numbers (all `assumed`); the `evaluator` block's other numbers (copied from the
   duck); the stale-profile case (a profile version changed between `hello` and the goal) on the
