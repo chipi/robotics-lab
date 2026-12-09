@@ -265,6 +265,25 @@ try:
     fake.PROFILE = own
     robots._resolved.clear()
 
+    # --- a goal the navigator started that the runner cannot watch is cancelled, not left running (a SystemExit from the guard, as a robot with no layout) ----
+    real_guard = navapi.TruthGuard
+
+    class NoLayout:
+        def __init__(self, *a, **k):
+            raise SystemExit("robot 'rover' has no simulator files")
+
+    navapi.TruthGuard = NoLayout
+    r = runner(True, "unwatched")
+    try:
+        r.call("goal.start", {**POINT, "map_mode": "scene"})
+        said = "answered"
+    except RuntimeError as exc:
+        said = str(exc)
+    navapi.TruthGuard = real_guard
+    check("a guard that cannot be built (SystemExit) after the navigator took the goal: the goal is cancelled and the answer says why, not a dead connection",
+          "could not watch" in said and "no simulator files" in said and [m for m, _ in made["api"]][-2:] == ["goal.start", "goal.cancel"], (said, made["api"][-2:]))
+    r.close()
+
     # --- condition 1: a host with no truth is a real robot's: refused ------------------------------------------------------------------
     r = runner(False, "notruth")
     calls = len(made["api"])

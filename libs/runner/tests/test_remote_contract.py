@@ -109,6 +109,23 @@ check("must fail: a payload speaking another major version of the contract is re
       and CONTRACT in said, said)
 
 nav = payload("1.0", "stopped_by_guardrail", 2)
+argv = []
+real_popen = remote.subprocess.Popen
+remote.subprocess.Popen = lambda cmd, *a, **kw: (argv.append(list(cmd)), real_popen(cmd, *a, **kw))[1]
+no_map = payload("1.0", "reached", 21)
+check("a robot whose profile names no localisation source (the LEGO robots') is given no --map: the host's map socket is the localisation's, and the NXT's host has none",
+      "--map" not in argv[-1] and "--depth" in argv[-1], argv[-1])
+no_map.close()
+profile_map = {**profile, "localisation": {"source": "mapd"}, "plugins": {**profile["plugins"], "localisation": "mapd@1"}}
+own.write_text(json.dumps(profile_map))
+robots._resolved.clear()
+with_map = payload("1.0", "reached", 22)
+check("must fail: a robot whose profile names one (the duck's mapd) is given --map with the host's map socket, as it was",
+      "--map" in argv[-1] and argv[-1][argv[-1].index("--map") + 1] == str(tmp / "m.sock"), argv[-1])
+with_map.close()
+own.write_text(json.dumps(profile))
+robots._resolved.clear()
+remote.subprocess.Popen = real_popen
 nav.break_goal("contact", "touched the box")
 out = nav.go_to((1.5, -0.5), 7)
 calls = seen()

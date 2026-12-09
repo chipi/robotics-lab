@@ -30,6 +30,7 @@ class Kind:
     socket: Callable         # (host, name) -> the Path of the robot's Unix socket of that name (robot, depth, map, gate, camera), or None: the kind has none
     simulates: tuple         # sensor kinds the simulator makes readings for (RFC-0025 §3.9); recorded, not yet enforced
     engine: str | None = None   # the physics the simulator runs on, where a kind has a choice (the NXT's: kinematic or mujoco); None: one only
+    gate_is_robot: bool = False  # the kind has no `gate` socket because its robot socket is the gate: the LEGO connector relays `gate.*` on it (the NXT's)
 
 
 def _duck_address(host):
@@ -46,7 +47,7 @@ KINDS = {
                             _duck_address, lambda host: Body(_duck_address(host)), contactsource.duck, lambda host: host.microduck_rl,
                             lambda host, name: host.sockets.get(name), ("tof8x8", "camera")),
     "nxt-kinematic-sim": Kind(nxt.parse, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
-                              lambda host: None, nxt.socket_of, ("range",), nxt.ENGINES["nxt-kinematic-sim"]),
+                              lambda host: None, nxt.socket_of, ("range",), nxt.ENGINES["nxt-kinematic-sim"], gate_is_robot=True),
 }
 KINDS["nxt-mujoco-sim"] = dataclasses.replace(KINDS["nxt-kinematic-sim"], engine=nxt.ENGINES["nxt-mujoco-sim"])      # the same contract; only the engine differs
 KINDS["ev3-mujoco-sim"] = Kind(ev3.parse, ev3.world, ev3.reset, ev3.down, lambda host: True, ev3.address, ev3.Truth, ev3.contacts, lambda host: None,
@@ -106,6 +107,16 @@ def socket(host, name):
     NXT's has robot and depth only, the LEGO connector's, and only with a connector block in its host file; its gate is TCP, through its
     connections; the EV3's has none). What a caller that can do without it asks: no camera, no zero move."""
     return KINDS[host.kind].socket(host, name)
+
+
+def gate(host):
+    """The Unix socket a navigator takes the robot's lease at: the host's `gate` socket; for a kind whose robot socket is the gate (the NXT's:
+    lego-connect relays `gate.*` and the robot protocol on it, RFC-0038 step 9) that `robot` socket; None when the host has neither. A kind
+    that has a gate and none named is not given its `robot` socket, which for the duck is robotd's, a robot with no lease."""
+    path = socket(host, "gate")
+    if path is None and KINDS[host.kind].gate_is_robot:
+        return socket(host, "robot")
+    return path
 
 
 def require_socket(host, name):

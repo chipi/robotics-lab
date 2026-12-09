@@ -7,8 +7,11 @@ in-process gate (open, close, handle, who, tick), as the duck's `RemoteGate` doe
 client, the lease its own and ended with it, `hello {client}` checked with `check_protocol`. nxt-web does not push a lost lease, so
 `who()`, which the runtime calls at every poll, looks for a connection whose lease is gone and tells that client.
 
-The NXT has no pose, no map and no navigator: its state is the tracks and the battery, and it takes no goals (its robot file says
-so, and a goal is refused for lack of a navigator). Mission Control reaches it only through nxt-web; never through a device."""
+The NXT has no pose and no map of its own: its state is the tracks and the battery. A robot file that points at the registered NXT takes
+the profile's `capabilities.navigator` and so a navigator: the core's, behind lab-nav-server (RFC-0038 step 10), reached by the duck's
+client at `navigator` (the robot file's adapter block, else the installation's `robots.<robot>.navigator`, else 127.0.0.1:8061). The old
+robot file that holds the robot itself declares none, and a goal for it is refused for lack of a navigator. Mission Control reaches the
+brick only through nxt-web; never through a device."""
 
 import socket
 import threading
@@ -18,11 +21,12 @@ from robotgate import PROTOCOL, GateError, ProtocolError
 from runfile import installation
 
 from .battery import BatteryRule
-from .duck import CALL_TIMEOUT_S, _Wire
+from .duck import CALL_TIMEOUT_S, DuckNavigatorClient, _Wire
 from .errors import ApiError
 
 GATE_NAME = "mission-control"
 DEFAULT_GATE = "127.0.0.1:8001"      # nxt-web's own default (--gate-host, --gate-port)
+DEFAULT_NAVIGATOR = "127.0.0.1:8061"      # lab-nav-server's own default (--listen), the duck's too
 FULL = 100          # nxt-web drives the tracks in percent, -100 to 100
 BATTERY_EMPTY_MV, BATTERY_FULL_MV = 6000, 8400      # 0 % and 100 %: where the brick gives up, and a charged rechargeable pack; fresh alkalines read above
 
@@ -270,6 +274,8 @@ class NxtAdapter:
                               f"\"gate\": \"host:port\" (nxt-web's --gate-port, default 8001) in the adapter block instead of \"url\"")
         gate = options.get("gate") or self._connection(cfg, ConfigError) or DEFAULT_GATE
         self.gate_address = self._address(cfg.id, gate, ConfigError)
+        self.nav_address = options.get("navigator") or self._navigator(cfg, ConfigError) or DEFAULT_NAVIGATOR
+        self.navigator_declared = bool(cfg.capabilities.get("navigator"))
         self.max_vx = options.get("full_speed_mps") or locomotion.get("cruise_mps") or limits.get("maximumSpeed")
         self.max_vyaw = options.get("full_turn_rps") or locomotion.get("yaw_max_rad_s") or limits.get("maximumAngularSpeed")
         if not self.max_vx or not self.max_vyaw:
@@ -310,6 +316,19 @@ class NxtAdapter:
                         f"reaches its gate socket now (RFC-0033 gap 4): add robots.{cfg.robot}.connections.nxt-gate, host:port")
         return r.connections.get("nxt-gate") if r is not None else None
 
+    @staticmethod
+    def _navigator(cfg, error) -> str | None:
+        """lab-nav-server's address from this machine's installation (`robots.<robot>.navigator`, as the duck's), for a robot file that points
+        at a registered robot; None when it names none."""
+        if cfg.robot is None:
+            return None
+        try:
+            inst = installation.load(required=False)
+        except installation.InstallationError as exc:
+            raise error(f"{cfg.id}: {exc}") from None
+        r = inst.robot(cfg.robot) if inst is not None else None
+        return r.navigator if r is not None else None
+
     @property
     def address_text(self) -> str:
         return f"{self.gate_address[0]}:{self.gate_address[1]}"
@@ -342,8 +361,13 @@ class NxtAdapter:
     def make_watcher(self) -> NxtWatcher:
         return NxtWatcher()
 
-    def make_navigator(self, gate, clock=time.monotonic):
-        raise ApiError(501, "not_built", "the NXT has no navigator")
+    def make_navigator(self, gate, clock=time.monotonic) -> DuckNavigatorClient:
+        """The navigator API of RFC-0014 §3.7 over TCP to lab-nav-server, as the duck's: the same client, since the server in front of the
+        navigator is the same one (RFC-0038 step 10). Only a robot whose profile declares a navigator capability is given it (RobotRuntime);
+        asked for one on a robot file that declares none, it says so (501), as it did."""
+        if not self.navigator_declared:
+            raise ApiError(501, "not_built", "this NXT's robot file declares no navigator capability")
+        return DuckNavigatorClient(self.nav_address, clock)
 
     def watch_url(self, run_key):
         return None

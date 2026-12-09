@@ -30,8 +30,13 @@ def check(name, cond, detail=""):
 REPO = Path(__file__).resolve().parents[3]
 tmp = Path(tempfile.mkdtemp(prefix="no-navigator-"))
 atexit.register(shutil.rmtree, tmp, True)
+REAL_REGISTRATION = REPO / "robots" / "nxt-shooterbot" / "registration.json"
+# a robot registered with no navigator: the NXT's profile under a registration of its own, since the NXT's real one names a navigator now (step 10)
+bare = tmp / "bare" / "registration.json"
+bare.parent.mkdir()
+bare.write_text(json.dumps({"registration": 1, "name": "nxt-shooterbot", "profile": str(REPO / "robots" / "nxt-shooterbot" / "profile.json")}))
 inst = tmp / "installation.json"
-inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"registration": str(REPO / "robots" / "nxt-shooterbot" / "registration.json")}}}))
+inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"registration": str(bare)}}}))
 host_file = tmp / "host.json"
 host_file.write_text(json.dumps({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "state"),
                                  "nxt_web": {"url": "http://127.0.0.1:1", "project": str(tmp)}, "scene": str(REPO / "scenes" / "apartment" / "scene.json"),
@@ -82,6 +87,17 @@ apartment = scenefile.load("apartment")
 check("the nxt host's world for the apartment (a runfile Scene) is its own scene.json, and nothing is written for it",
       simhost.world(host, apartment, tmp / "world-out") == REPO / "scenes" / "apartment" / "scene.json" and not (tmp / "world-out").exists()
       and not (tmp / "state").exists(), simhost.world(host, apartment))
+
+# --- the NXT's real registration (RFC-0038 step 10): a navigator API, the core's, and still no payload (it takes no course) -------------------------
+real_inst = tmp / "real-installation.json"
+real_inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"registration": str(REAL_REGISTRATION)}}}))
+os.environ[installation.ENV] = str(real_inst)
+cmd = robots.navigator_command("NAVIGATOR_API")
+check("the NXT's registration names the core's navigator API: navcore's own python, `-m navcore.generic`",
+      cmd[1:] == ["-m", "navcore.generic"] and Path(cmd[0]) == (REPO / "robots" / "nxt-shooterbot" / "../../libs/navcore/.venv/bin/python"), cmd)
+said = refused(lambda: robots.navigator_command("PAYLOAD"))
+check("... and names no payload: a course for it is refused naming the robot", said is not None and "robot 'nxt-shooterbot' has no navigator API" in said
+      and "payload" in said, said)
 
 print("test_no_navigator", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

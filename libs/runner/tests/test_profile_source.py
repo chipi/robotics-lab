@@ -288,6 +288,20 @@ try:
     (tmp / "installation-nogate.json").write_text(json.dumps({"installation": 1, "robots": {"rover": {"navigator": "127.0.0.1:9"}}}))
     os.environ[installation.ENV] = str(tmp / "installation-nogate.json")
     check("the robot in the installation with no gate named: the host file's", robots.gate_socket(sim_host) == tmp / "host-gate.sock")
+
+    # a NXT host has no `gate` socket: its robot socket is the gate (RFC-0038 step 10); the duck's kind with none named is still refused
+    import simhost
+    nxt_host = simhost.parse({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-t", "state": str(tmp / "nxt-state"),
+                              "nxt_web": {"url": "http://127.0.0.1:9", "project": str(tmp), "gate": "127.0.0.1:10"}, "scene": str(tmp / "scene.json"),
+                              "start": [0, 0, 0], "connector": {"sprocket_diameter_m": 0.038, "track_width_m": 0.4}}, tmp / "nxt-host.json")
+    robot_sock = simhost.socket(nxt_host, "robot")
+    check("must fail: an NXT host has no gate socket of its own: the connector's robot socket is the gate (no HostError)",
+          robot_sock is not None and simhost.socket(nxt_host, "gate") is None and robots.gate_socket(nxt_host) == robot_sock, (robot_sock, robots.gate_socket(nxt_host)))
+    os.environ[installation.ENV] = str(tmp / "installation-gate.json")
+    check("and the installation's gate still wins over the NXT default", robots.gate_socket(nxt_host) == tmp / "inst-gate.sock")
+    check("the duck's kind is not an NXT kind: no `gate_is_robot`, so a duck host with a robot socket and no gate is never given robotd's",
+          simhost.KINDS["pollen-duck-sim"].gate_is_robot is False and simhost.KINDS["nxt-kinematic-sim"].gate_is_robot is True
+          and simhost.KINDS["nxt-mujoco-sim"].gate_is_robot is True and simhost.KINDS["ev3-mujoco-sim"].gate_is_robot is False)
 finally:
     robots.get = real_get
     os.environ.pop(installation.ENV, None)

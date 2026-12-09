@@ -127,6 +127,8 @@ class Stub:
             return {}
         if method == "robot.state":
             return self.state()
+        if method == "robot.health":       # what the connector passes on from nxt-web: its own shape, not robotd's (no `healthy`, no `motors`)
+            return {"ok": True, "error": None, "battery_mv": 7800, "link": "usb", "link_detail": None}
         raise jsonrpc.UnknownMethod(method)
 
     def close(self) -> None:
@@ -290,6 +292,11 @@ kinds = [r[1] for r in recs]
 ranges = [r for r in recs if r[1] == "range_frame"]
 check("a goal run of the NXT: the navigator reached the goal and the run is closed, in the data folder under nxt", out.get("status") == "reached"
       and final is not None and rl.error is None and final.parent == data / "runs" / "nxt" / "unmapped" / "goal1", (out, final, rl.error))
+check("... and the navigator never asked robot.health of the connector (a robot with no joint limits has no body whose health robotd reports, and the "
+      "answer passed on from nxt-web is not robotd's: read as one it records the robot unhealthy): no health thread, no robot_health event, no health signal",
+      all(m != "robot.health" for _, m in stub.calls) and not any(r[1] == "event" and r[2].get("kind") == "robot_health" for r in recs)
+      and not any(r[1] == "signals" and any(k.startswith("health_") for k in (r[2].get("values") or r[2])) for r in recs),
+      ([m for _, m in stub.calls if m == "robot.health"], [r[2] for r in recs if r[1] == "event" and r[2].get("kind") == "robot_health"][:1]))
 check("... the run record names the robot nxt, the goal run, the NXT's signals (no IMU, no body) and the writer; format 2",
       recs and recs[0][2]["robot"] == {"name": "nxt", "radius": prof.footprint.radius_m, "height": prof.footprint.height_m} and recs[0][2]["goal_run"]["id"] == 9 and recs[0][2]["format"] == 2
       and [s["name"] for s in recs[0][2]["signals"]] == ["nearest_mm", "block_m", "room_m", "turning", "move_limited_by"], recs and recs[0][2])

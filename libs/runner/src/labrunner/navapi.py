@@ -343,7 +343,14 @@ class NavRunner:
         if isinstance(reply, dict) and reply.get("run_key"):
             guardrails = (p.get("conditions") or {}).get("guardrails") or []
             theirs = reply.get("profile")
-            self.goal = GoalWatch(self, reply["run_key"], guardrails, evaluator, theirs, **({"map_record": map_record} if map_record else {})).start()
+            try:
+                self.goal = GoalWatch(self, reply["run_key"], guardrails, evaluator, theirs, **({"map_record": map_record} if map_record else {})).start()
+            except (Exception, SystemExit) as exc:      # SystemExit: robots.get() exits. A goal the navigator started must not run with no one watching it
+                try:
+                    self.api("goal.cancel")
+                except Exception:           # noqa: BLE001 - the navigator API gone: the gate stops the robot
+                    pass
+                raise RuntimeError(f"the runner could not watch {reply['run_key']}, so it is cancelled: {type(exc).__name__}: {exc}") from None
             if map_record:
                 reply = {**reply, "map": map_record}
             self.goals += 1

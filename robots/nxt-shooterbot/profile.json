@@ -91,9 +91,18 @@
   },
   "capabilities": {
     "recognisers": [],
-    "guardrails": [],
+    "guardrails": ["stuck", "time_limit", "max_speed"],
     "skills": [],
-    "description": "LEGO NXT 2.0 on tracks, behind nxt-web; no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full track command"
+    "navigator": {"goal_kinds": ["point"], "conditions": ["within_s"]},
+    "description": "LEGO NXT 2.0 on tracks, behind nxt-web; no map and no site pose; the core's navigator (navcore.generic, behind lab-nav-server) takes a point goal on a map it is given (a prior map or, in a simulator, the scene) and enforces the stuck, time limit and max speed guardrails; it senses no drops. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full track command"
+  },
+  "evaluator": {
+    "fall_z_m": 0.02,
+    "drop_margin_m": 0.15,
+    "reached_m": 0.25,
+    "bounds_margin_m": 0.05,
+    "measured": "assumed, not measured: reached_m, drop_margin_m and bounds_margin_m are the duck's (robots/duck/profile.json evaluator), the distances the runner's truth evaluation takes for a goal reached, a drop approached and the scene's bounds; fall_z_m 0.02 is under the root link's stand height (robot.json stand_z 0.052), where a tracked robot's body would be if it had tipped over",
+    "why": "the numbers a runner evaluates a goal run of this robot by, against the simulator's truth (labrunner.evaluator, the truth guard): the navigator never reads them (RFC-0038 step 10: the runner's TruthGuard is built from this block at every goal.start on a host with a truth)"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
   "plugins": {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none", "local_controller": "rules@1"},
@@ -109,9 +118,10 @@
       "sensors": {"colour": null},
       "capabilities": {
         "recognisers": [],
-        "guardrails": [],
+        "guardrails": ["stuck", "time_limit", "max_speed"],
         "skills": [],
-        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a world read from scene.json, on the 2D kinematic engine or on MuJoCo, RFC-0037; the numbers of either are assumptions); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No pose, no map, no navigator: status, drive and STOP only"
+        "navigator": {"goal_kinds": ["point"], "conditions": ["within_s"]},
+        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a world read from scene.json, on the 2D kinematic engine or on MuJoCo, RFC-0037; the numbers of either are assumptions); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No map and no site pose; a point goal on a given map (or the scene's), through the core's navigator; it senses no drops"
       }
     },
     "real": {}

@@ -602,8 +602,11 @@ class Navigator:
     def _start_health(self) -> None:
         """A run asks robotd's health every HEALTH_S on a connection of its own (the control loop's is not shared across threads),
         kept as signals; robotd's verdict (healthy, degraded, reason) as a `robot_health` event when it changes, the first answer
-        included. Only while a run is written."""
-        if not (self.runlog or self._stops) or HEALTH_S <= 0:
+        included. Only while a run is written, and only for a robot with a body to watch (joint limits in its profile, `_body`): the answer
+        is robotd's (healthy, degraded, the joints' temperatures), and a robot with none has no such answer and declares no health signals.
+        The LEGO connector passes `robot.health` on to nxt-web, which answers its own shape (`{ok, battery_mv, link}`): read as robotd's it
+        would record the robot unhealthy, and its signals are undeclared in that robot's run (RFC-0038 step 10)."""
+        if self._body is None or not (self.runlog or self._stops) or HEALTH_S <= 0:
             return
         self._health_thread = threading.Thread(target=self._health, daemon=True)
         self._health_thread.start()

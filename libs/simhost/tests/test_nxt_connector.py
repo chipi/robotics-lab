@@ -87,6 +87,8 @@ def run(kind: str) -> None:
     robot, depth = simhost.socket(h, "robot"), simhost.socket(h, "depth")
     check(f"{kind}: the host names a robot and a depth socket, no map and no gate socket (the NXT has no map; nxt-web's gate is TCP)",
           robot is not None and depth is not None and simhost.socket(h, "map") is None and simhost.socket(h, "gate") is None, (robot, depth))
+    check(f"{kind}: simhost.gate, the socket a navigator takes the lease at, is the robot socket (the connector relays gate.* on it), and the plain `socket` still has no gate",
+          simhost.gate(h) == robot and simhost.socket(h, "gate") is None, (simhost.gate(h), robot))
     second = (0, 0)
     try:
         simhost.reset(h)

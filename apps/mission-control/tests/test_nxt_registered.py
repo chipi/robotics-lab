@@ -14,6 +14,7 @@ from pathlib import Path
 from common import check, finish
 
 from mission_control import description
+from mission_control.errors import ApiError
 from mission_control.robots import ConfigError, RobotConfig, load_robot_files
 from mission_control.nxt import NxtAdapter
 from runfile import installation
@@ -61,7 +62,9 @@ check("the range entry: its port, its source connection and its range, no cone (
       {k: v for k, v in sim.capabilities["sensors"][0].items() if k not in ("measured", "why")} == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
                                          "mount": {"x_m": 0.1, "y_m": 0.0, "z_m": 0.08}, "emergency_mm": 150, "reflex_ahead_m": 0.35,
                                          "reflex_margin_m": 0.0}, sim.capabilities["sensors"])
-check("it has no navigator, as the old file said", not sim.capabilities.get("navigator"))
+check("it declares a navigator (RFC-0038 step 10): the point kind, checked by within_s, with the guardrails the core's navigator enforces for it",
+      sim.capabilities.get("navigator") == {"goal_kinds": ["point"], "conditions": ["within_s"]}
+      and sim.capabilities["guardrails"] == ["stuck", "time_limit", "max_speed"], (sim.capabilities.get("navigator"), sim.capabilities.get("guardrails")))
 
 install("real.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})
 real = RobotConfig(POINTER)
@@ -75,6 +78,24 @@ a = NxtAdapter(RobotConfig(POINTER))
 check("the adapter takes 0.3 m/s and 1.5 rad/s from the profile; the robot file names neither", (a.max_vx, a.max_vyaw) == (0.3, 1.5) and "full_speed_mps" not in POINTER["adapter"], (a.max_vx, a.max_vyaw))
 check("full forward and a half turn make the track percents the old file's numbers did", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.5) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.5)))
 check("nxt-web's gate socket is the installation's connection, not a localhost in the code", a.address_text == GATE, a.address_text)
+nav = a.make_navigator(None)
+check("make_navigator is the duck's client to lab-nav-server (RFC-0038 step 10, no longer a 501): at its own default address when nothing names one",
+      type(nav).__name__ == "DuckNavigatorClient" and nav.address == ("127.0.0.1", 8061) and a.nav_address == "127.0.0.1:8061", (type(nav).__name__, nav.address))
+install("navigator.json", variant="sim", connections={"nxt-gate": GATE}, navigator="127.0.0.1:18061")
+a2 = NxtAdapter(RobotConfig(POINTER))
+check("the installation's robots.<robot>.navigator is lab-nav-server's address", a2.nav_address == "127.0.0.1:18061"
+      and a2.make_navigator(None).address == ("127.0.0.1", 18061), a2.nav_address)
+install("navigator-block.json", variant="sim", connections={"nxt-gate": GATE}, navigator="127.0.0.1:18061")
+blk = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "navigator": "127.0.0.1:19999"}}))
+check("an adapter block that names a navigator wins over the installation's", blk.nav_address == "127.0.0.1:19999", blk.nav_address)
+old_file = load_robot_files(CONTROL / "robots.nxt")[0]
+try:
+    NxtAdapter(old_file).make_navigator(None)
+    said = "made one"
+except ApiError as exc:
+    said = f"{exc.status} {exc.code}"
+check("a robot file that holds the robot itself declares no navigator, and its adapter still refuses one with the 501", said == "501 not_built", said)
+install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 install("noconn.json", variant="sim")
 check("with the installation naming no connection the adapter keeps its old default", NxtAdapter(RobotConfig(POINTER)).address_text == "127.0.0.1:8001")
 install("httponly.json", variant="sim", connections={"nxt-web": "http://127.0.0.1:8000"})

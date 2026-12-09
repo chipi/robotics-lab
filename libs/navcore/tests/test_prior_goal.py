@@ -193,17 +193,24 @@ def wait_for(cond, seconds=20.0):
     return None
 
 
+def ticks(path) -> list:
+    """The log's complete lines: the navigator is writing it while this reads, and a loaded machine shows a line half written (a JSONDecodeError
+    in the gate twice running); the last line is only a row once it ends with its newline."""
+    text = path.read_text()
+    return [json.loads(line) for line in text[:text.rfind("\n") + 1].splitlines()]
+
+
 def run_goal(spec: dict) -> tuple:
     """Start `spec` through the API, wait for its first plan, cancel; (the answer, the log's rows, the wall-clock of the first move or None)."""
     stub.moves.clear()
     answer = srv.call("goal.start", spec)
     assert "run_key" in answer, answer
     run = srv.run
-    seen = wait_for(lambda: [r for r in map(json.loads, (run.out / "ticks.jsonl").read_text().splitlines()) if r.get("event") == "plan"])
+    seen = wait_for(lambda: [r for r in ticks(run.out / "ticks.jsonl") if r.get("event") == "plan"])
     first_move = min(stub.moves) if stub.moves else None
     srv.call("goal.cancel", {})
     wait_for(lambda: srv.call("goal.status", {})["state"] in ("cancelled", "reached", "failed", "stalled", "stopped_by_guardrail", "timeout"))
-    rows = [json.loads(line) for line in (run.out / "ticks.jsonl").read_text().splitlines()]
+    rows = ticks(run.out / "ticks.jsonl")
     return answer, rows, first_move, bool(seen), run
 
 

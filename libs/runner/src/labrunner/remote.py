@@ -270,7 +270,7 @@ class Remote:
         self._stop = threading.Event()
         cmd = (list(payload) if payload else robots.navigator_command("PAYLOAD")) + [     # the robot's navigator, or any that keeps the contract
                "--robot", str(robot or simhost.require_socket(host, "robot")), "--depth", str(simhost.require_socket(host, "depth")),
-               "--map", str(simhost.require_socket(host, "map")),
+               *(["--map", str(simhost.require_socket(host, "map"))] if robots.declares_map(variant) else []),     # the map socket is the localisation's (RFC-0038 9b)
                "--listen", str(self.sock), "--out", str(self.run_out), "--data", str(self.payload_data),
                "--scene", scene, "--name", name, "--variant", variant] + (["--camera", str(camera)] if camera else []) + \
             (["--client", client] if client else []) + (["--profile", str(profile)] if profile else []) + \

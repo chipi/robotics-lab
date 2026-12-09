@@ -11,8 +11,9 @@ import json
 import math
 from pathlib import Path
 
-from labrunner import geometry
+from labrunner import geometry, robots
 from labrunner.geometry import footprint_distance, obstacles
+from runfile import scenefile
 from runfile.navcontract import TRUTH_GUARDRAILS
 from runfile.scenefile import Scene
 from worldmodel.site import inside
@@ -26,9 +27,13 @@ def drop_distance(scene: Scene, p) -> float:
     return min((footprint_distance(p, g) for g in scene.drop_geoms()), default=math.inf)
 
 
-def load_layout(scene: Scene, path: Path | None = None) -> tuple:
+def load_layout(scene: Scene, path: Path | None = None, height_m: float | None = None) -> tuple:
     """(obstacles of the simulator's layout (`path`, else the robot's: labrunner.geometry), the scene's drops); no obstacles when
-    there is no layout: no truth to check against."""
+    there is no layout: no truth to check against. A robot that has no simulator files of its own (the NXT's: its simulator, nxt-web, reads
+    the scene's own scene.json) is checked against the scene's boxes, which are exactly what was simulated; what is higher than the robot's
+    `height_m` passes over it."""
+    if path is None and robots.get().SIM is None and height_m is not None:
+        return obstacles(scenefile.layout_from_boxes(scene.raw), landmarks=False, overhead_clear_m=height_m), scene.drop_geoms()
     try:
         obs = obstacles(json.loads(Path(path or geometry.layout_path()).read_text()))
     except OSError:
@@ -50,7 +55,7 @@ class TruthGuard:
                 self.by_name.setdefault(g["name"], []).append(g)
         if layout is None and scene is None:
             raise ValueError("a truth guard needs the scene (its drops) or a layout")
-        self.obs, self.drops = layout if layout is not None else load_layout(scene)
+        self.obs, self.drops = layout if layout is not None else load_layout(scene, height_m=p.get("footprint.height_m"))
         self.checked = list(self.by_name)
 
     def check(self, pose: tuple, z: float) -> tuple | None:

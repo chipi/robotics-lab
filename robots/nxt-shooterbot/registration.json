@@ -2,5 +2,6 @@
   "registration": 1,
   "name": "nxt-shooterbot",
   "profile": "profile.json",
+  "navigator_api": ["../../libs/navcore/.venv/bin/python", "-m", "navcore.generic"],
   "placements": ["workstation"]
 }
