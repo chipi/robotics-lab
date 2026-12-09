@@ -117,7 +117,7 @@
   "variants": {
     "sim": {
       "subsystems": [
-        {"name": "nxt-web", "what": "the connector, run with --sim: the kinematic world, its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
+        {"name": "nxt-web", "what": "the connector, run with --sim: a simulated world (the 2D kinematic engine, or MuJoCo with --engine mujoco; Facts says which), its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
       ],
       "sensors": {"colour": null},
       "capabilities": {

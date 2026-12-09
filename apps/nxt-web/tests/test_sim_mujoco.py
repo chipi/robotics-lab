@@ -192,6 +192,8 @@ try:
     status = http(base, "/api/status")[1]
     check("status: connected, link sim, the engine in the link's detail",
           status["connected"] and status["link"] == "sim" and "mujoco simulator" in status["link_detail"], status["link_detail"])
+    check("N2: status says the engine is mujoco, and the brick is not named 'fake'",
+          status.get("simulator") == {"engine": "mujoco"} and status["name"] != "fake", {k: status.get(k) for k in ("name", "simulator")})
     code, truth = http(base, "/api/sim/truth")
     check("GET /api/sim/truth: the chassis' pose at the start given",
           code == 200 and abs(truth["pose"][1] - 2.0) < 1e-3 and abs(truth["pose"][2] - math.pi / 2) < 1e-3, truth)

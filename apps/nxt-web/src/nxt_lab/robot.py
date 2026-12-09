@@ -451,6 +451,9 @@ class SimRobot(FakeRobot):
         super().__init__(config, link)
         self.link_detail = f"{getattr(world, 'engine', 'kinematic')} simulator, world {world.scene_id or 'unnamed'}"
 
+    def info(self) -> dict:
+        return {**super().info(), "name": "sim"}
+
     def set_deadman(self, on: bool) -> None:
         if on == self.deadman:
             return

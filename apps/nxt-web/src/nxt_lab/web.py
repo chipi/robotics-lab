@@ -235,6 +235,7 @@ class Controller:
         out = {
             "connected": robot is not None,
             "fake": self.fake,
+            **({"simulator": {"engine": getattr(self.world, "engine", "kinematic")}} if self.world else {}),      # --sim: what simulates the brick, which `fake` does not say
             "error": self.error,
             "program": self.recorder.program,
             "recording": None if rec is None else {"name": rec["name"], "rows": rec["rows"], "miniview": self.recorder.run_status()},

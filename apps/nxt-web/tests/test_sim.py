@@ -255,6 +255,8 @@ try:
     status = http(base, "/api/status")[1]
     check("status: connected, a fake, link sim, the deadman running",
           status["connected"] and status["fake"] and status["link"] == "sim" and status["deadman"]["running"], status)
+    check("N2: status says what simulates it (the engine), and the brick is not named 'fake'",
+          status.get("simulator") == {"engine": "kinematic"} and status["name"] != "fake", {k: status.get(k) for k in ("name", "simulator")})
     code, truth = http(base, "/api/sim/truth")
     check("GET /api/sim/truth: the model's pose and the wall clock, open without the lock (simhost's truth reader)",
           code == 200 and abs(truth["pose"][1] - 2.0) < 1e-6 and abs(truth["pose"][2] - math.pi / 2) < 1e-6
@@ -290,6 +292,8 @@ try:
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     try:
         fake.stdout.readline()
+        fstatus = http(f"http://127.0.0.1:{port + 1}", "/api/status")[1]
+        check("N2: a plain --fake says no simulator, and its brick is the fake", "simulator" not in fstatus and fstatus["name"] == "fake", {k: fstatus.get(k) for k in ("name", "simulator")})
         check("outside --sim there is no truth: /api/sim/truth is a 404", http(f"http://127.0.0.1:{port + 1}", "/api/sim/truth")[0] == 404)
     finally:
         fake.terminate()

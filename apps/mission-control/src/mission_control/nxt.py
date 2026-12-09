@@ -443,10 +443,16 @@ class NxtAdapter:
 
     action_kinds = {"fire": "effector"}
 
+    @staticmethod
+    def _what_simulates(st: dict) -> dict:
+        """What nxt-web says stands in for the brick: the engine under --sim, else whether it is the plain fake (nothing moves)."""
+        sim = st.get("simulator")
+        return {"simulated": True, "engine": sim.get("engine")} if sim else {"fake": bool(st.get("fake"))}
+
     def facts(self) -> dict:
         st = self._status()
         out = {"identity": {"model": "NXT", "name": st.get("name")},
-               "software": [], "interface": {"link": st.get("link"), "link_detail": st.get("link_detail"), "fake": bool(st.get("fake")), "via": "nxt-web"},
+               "software": [], "interface": {"link": st.get("link"), "link_detail": st.get("link_detail"), **self._what_simulates(st), "via": "nxt-web"},
                "battery": {"mv": st.get("battery_mv"), "pct": self.battery_pct(st.get("battery_mv"))},
                "behaviours": [{"slot": "program", "artefact": {"kind": "rxe", "origin": "local", "name": st["program"]}}] if st.get("program") else [],
                "absent": []}
