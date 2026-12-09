@@ -281,6 +281,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     for why, over, code in (("no name", {"name": ...}, "invalid"), ("a blank name", {"name": " "}, "invalid"), ("no yaml", {"yaml": ...}, "bad_map"),
                             ("no pgm", {"pgm": ...}, "bad_map"), ("a pgm that is not base64", {"pgm": "###"}, "bad_map"),
+                            ("a pgm with one character in it that is not base64 (a lenient reader would drop it and take the rest)", {"pgm": a["pgm"][:8] + "!" + a["pgm"][8:]}, "bad_map"),
                             ("a YAML key outside the subset", {"yaml": a["yaml"] + "mode_x: 1\n"}, "bad_map"),
                             ("a YAML with no resolution", {"yaml": a["yaml"].replace("resolution", "res")}, "bad_map"),
                             ("a turned origin", {"yaml": a["yaml"].replace("0.0, 0.0, 0.0", "0.0, 0.0, 0.5")}, "bad_map"),
@@ -311,6 +312,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # names and ids
     check("a map's name is unique in its site, case-insensitively", refusal(ms.import_map, "flat", {**upload(tmp, "second"), "name": "FIRST walk"}).code == "name_taken")
+    distinct, before_folders = upload(tmp, "Distinct", cells=".#.#.#.#.#.#"), folders(maps_dir)
+    e = refusal(ms.import_map, "flat", {**distinct, "name": "first WALK"})
+    check("... and the refusal keeps nothing: the pair of a refused import (a new pair) is not on disk", e.code == "name_taken" and folders(maps_dir) == before_folders, folders(maps_dir))
+    e, _ = refused_import(pgm="###")
+    check("a pgm that is not base64 says so", "base64" in str(e), e)
     b = ms.import_map("flat", upload(tmp, "Second", cells="#.#.#.#.#.#.", origin=(-1.0, -0.5)))
     check("a second map of the site: another id, another sha256, its own origin as stored", b["id"] == "second" and b["sha256"] != m["sha256"] and b["origin"] == [-1.0, -0.5])
     check("the list is the site's maps, oldest first", [x["id"] for x in ms.maps("flat")] == ["first-walk", "second"] and ms.get("flat")["maps"] == 2)

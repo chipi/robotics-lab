@@ -23,9 +23,9 @@ is `{"ok": false, "error": {"code", "message", ...data}}` with an honest status 
 | 401 | `unauthorized` (tokens are required and the call has none, or one that is not valid) |
 | 404 | `not_found` (`what`, `id`), `no_route`, `no_map`, `no_recogniser`, `no_sighting` (the duck's camera runs with a goal), `no_profile` (the robot's file holds the robot itself: no versions), `no_calibration` (the navigator does not calibrate), `no_calibration_run`, `no_facts` and `no_actions` (RFC-0032: the robot's adapter reads no facts, or it reports no actions and its robot file names none) |
 | 405 | `method_not_allowed` |
-| 409 | `held` (`holder`, `since`), `lease_ended` (`reason`), `no_lease`, `not_holder`, `unknown_connection` (the gate's: that connection is closed), `robot_busy`, `run_ended`, `goal_running`, `name_taken`, `label_taken`, `site_in_use`, `area_in_use`, `already_revoked` (a token), `real_runs_not_allowed` (a drive or a calibration on a real robot whose file lacks `allow_real_runs`; a goal run is `refused` instead); the profile versions: `installation` (the installation file is wrong), `no_store` (no version store on this machine), `profile` (the stored profile cannot be read), `profile_not_writable`; a calibration: `calibration_running`, `not_done`, `reference_by_truth`, `already_kept`, `no_value`, `implausible` (`value`), and the navigator's own refusal under its own code (`refused` when it gives none; `holder`) |
-| 413 | `too_large` |
-| 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
+| 409 | `held` (`holder`, `since`), `lease_ended` (`reason`), `no_lease`, `not_holder`, `unknown_connection` (the gate's: that connection is closed), `robot_busy`, `run_ended`, `goal_running`, `name_taken`, `label_taken`, `site_in_use`, `area_in_use`, `map_in_use` (`runs`: the ids of the queued or running goal runs that name the map), `map_files_damaged` (`sha256`: a map's stored files are no longer the map they were kept as), `already_revoked` (a token), `real_runs_not_allowed` (a drive or a calibration on a real robot whose file lacks `allow_real_runs`; a goal run is `refused` instead); the profile versions: `installation` (the installation file is wrong), `no_store` (no version store on this machine; also a map import when Mission Control has no state folder to keep the file in), `profile` (the stored profile cannot be read), `profile_not_writable`; a calibration: `calibration_running`, `not_done`, `reference_by_truth`, `already_kept`, `no_value`, `implausible` (`value`), and the navigator's own refusal under its own code (`refused` when it gives none; `holder`) |
+| 413 | `too_large` (a body over 1 MB; the one call that takes a map file, `POST /sites/{s}/maps`, takes 16 MB) |
+| 422 | `invalid` (also a drive `vx`/`vyaw` that is null or not finite, and a `site` that is not text), `stand_turn_below_floor` (a hand drive, `min_rad_s`), `bad_goal`, `unknown_kind`, `bad_guardrail`, `bad_outline`, `bad_bundle`, `bad_map` (a map import the reader refuses: its message names the file and the rule), `bad_anchor`, `bad_start_pose`, `bad_params` (a calibration's), `profile` (a profile that does not validate) |
 | 500 | `internal` (a bug: the server's stderr has the line) |
 | 501 | `not_built` (`share: split`, RFC-0014 step 10; an NXT robot file that declares no navigator) |
 | 502 | `planner_failed` (the LLM planner did not answer, or not with goals) |
@@ -285,8 +285,11 @@ when it does. **Only the operator's calls create, change or delete an area;** a 
 
 | Call | Meaning |
 | --- | --- |
-| `GET`, `POST /sites` | list, create `{name, kind}` |
+| `GET`, `POST /sites` | list, create `{name, kind}`. A site is `{id, name, kind, frame, dock_pose, counts: {areas, objects, labelled}, maps, default_map}`: `maps` the number of its maps (retired ones not counted), `default_map` the id of its default map or null (RFC-0040, "A site's maps" below) |
 | `GET`, `PUT`, `DELETE /sites/{s}` | read, change `{name?, kind?}`, retire (refused while a robot is at it) |
+| `GET`, `POST /sites/{s}/maps` | a site's maps (below): list `{site, frame, maps: [map]}` (`?retired=1` includes the retired ones); import a grid file `{name, yaml, pgm, sha256?, anchor?, provenance?}`, `201 {map}` |
+| `GET`, `PUT`, `DELETE /sites/{s}/maps/{m}` | read `{map}` (a retired map too); change `{name?, default?, anchor?}`; retire (never a delete) |
+| `GET /sites/{s}/maps/{m}/files/yaml`, `.../files/pgm` | the stored pair, as it was uploaded (`text/yaml`, `image/x-portable-graymap`) |
 | `GET`, `POST /sites/{s}/areas` | list (with the object ids in each), create `{name, type?, outline}` |
 | `GET`, `PUT`, `DELETE /sites/{s}/areas/{a}` | read, change `{name?, type?, outline?}`, delete |
 | `POST /sites/{s}/areas/{a}/merge` | `{other, name?, type?, outline?}`: `other` is folded in; the outline is the convex hull of both unless given |
@@ -295,7 +298,7 @@ when it does. **Only the operator's calls create, change or delete an area;** a 
 | `GET /sites/{s}/objects` | `[{id, kind, label, x, y, frame, parts, confirmed, landmark, confidence, n, unique, first_seen, last_seen, seen_by, evidence, area}]` |
 | `POST /sites/{s}/objects/{id}/label` | `{label}` (null clears); unique in the site, case-insensitively |
 | `GET /sites/{s}/inventory` | the confirmed objects by area, and `none_defined` |
-| `POST /sites/{s}/export` | the site, the operator's areas, its labelled objects and its guardrails as one JSON document: `{bundle}` with `format: "mission-control-site"`, `version: 1`, `site`, `areas`, `objects`, `guardrails` (no-go areas by name). Objects nobody named are not in it |
+| `POST /sites/{s}/export` | the site, the operator's areas, its labelled objects and its guardrails as one JSON document: `{bundle}` with `format: "mission-control-site"`, `version: 1`, `site`, `areas`, `objects`, `guardrails` (no-go areas by name), and `maps` (additive: `[{name, sha256, source}]` of the site's maps, a list only: no file is in it, the pair downloads from `.../files`; an import ignores it). Objects nobody named are not in it |
 | `POST /sites/{s}/import` | `{bundle}` (or the bundle as the body), merged into this site, all or nothing. An area of the same name has its type and outline replaced; a labelled object joins an unnamed object of its kind within the association gate and names it, else becomes a new confirmed object; a label another object here has is skipped and reported; the guardrails are added. Returns `{imported: {areas: {created, updated}, objects: {created, labelled, skipped}, guardrails}}`; a file that is not a site file is `422 bad_bundle` |
 | `GET`, `PUT /sites/{s}/guardrails` | `{guardrails: [...]}`, including `no_go_area`; an area that a guardrail names is not deleted, merged away or split |
 
@@ -309,6 +312,61 @@ Objects get Mission Control's own stable ids (`obj-1`, ...). A run's objects are
 site's:
 the same kind within 0.5 m (1.5 m for a kind the navigator calls unique) is the same object, and a
 label is never touched by a merge.
+
+### A site's maps
+
+A map (RFC-0040 section 3.1, step S3) belongs to one site: a record and a pair of files, a ROS
+`map_server` PGM and YAML. It never changes. Its name, whether it is the site's default and where
+it sits in the site frame (`anchor`) can be changed; its files cannot, and a revision is a new map.
+The pair is kept exactly as uploaded in `<state>/site-maps/<sha256>/` (read-only; `--state`), under
+the sha256 of the pair (the YAML's bytes, a NUL, the PGM's bytes: `runfile.gridfile.pair_sha256`),
+so the same pair imported twice, under any name, anchor or site, is one folder, never written
+over. A site has any number of maps and at most one default. A retired map leaves the list and the
+site's count and is never the default again; its record and its files stay, since a run's record
+names the map it used by its sha256.
+
+| Field of a `map` | Meaning |
+| --- | --- |
+| `id`, `site`, `name` | the id is a slug of the name, unique in the site for good (a retired map's id is not reused); names are unique among the site's maps that are not retired, case-insensitively |
+| `source` | `grid_file`, an exported occupancy grid, the only one a call imports so far; `floor_plan`, `scan` and `live` are the later steps' (S4 to S6) |
+| `original` | `{format, sha256}`: the file as received; for a grid file it is the stored pair |
+| `format`, `frame` | `"pgm+yaml"`; `"site"`, always |
+| `anchor` | `{x, y, yaw, by}`: the pose of the file's frame (where its YAML `origin` is given) in the site frame, metres and radians; `by` is `identity` (the import gave none: the file's frame is the site's) or `hand` |
+| `resolution_m`, `width`, `height`, `origin` | the grid as stored: metres a cell, cells, and `[x, y]` of the lower-left corner in the file's frame |
+| `created_at`, `sha256` | when it was imported (wall clock) and the pair's sha256 |
+| `provenance` | the object the import gave, as given (`{}` when none) |
+| `parent` | the map this was revised from, or null (no call sets it yet: step S6) |
+| `default`, `retired` | booleans |
+
+**Import** (`POST /sites/{s}/maps`): `name` (required), `yaml` (the YAML file's text, UTF-8) and
+`pgm` (the PGM file, base64 in the standard alphabet with no line breaks), both required; `source` (`grid_file`, the default); `sha256`
+(optional: the pair's as the sender computed it, refused unless it is the pair received);
+`anchor` (`{x, y, yaw?}`, placed by hand; else the identity); `provenance` (an object). Any other
+key is refused. The pair is read whole by `runfile.gridfile` before anything is kept: the YAML
+subset it takes (six flat keys, trinary mode, `origin` with a yaw of 0), a binary 8-bit `P5` PGM
+whose size is the header's. This call alone takes a body of up to 16 MB (the others 1 MB). The
+answer is `201 {map}`. **Change** (`PUT`): `name`, `default` (true makes it the site's default and
+takes the default from the map that had it; false leaves the site with none) and `anchor`
+(`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. **Retire** (`DELETE`):
+`200 {ok: true}`; `409 map_in_use` while a queued or running goal run of the site names the map in
+its `conditions.map` (no call sets it yet: step S4), `404` for a map already retired. A retired map
+can still be read (`GET`) and its files downloaded.
+
+| Answer | When |
+| --- | --- |
+| `404 not_found` | the site or the map (`what: "map"`), a retired map for a change or a retire, a file that is not `yaml` or `pgm` |
+| `409 name_taken` | an import or a rename to the name of a map the site has |
+| `409 no_store` | an import when Mission Control has no state folder to keep the file in |
+| `409 map_files_damaged` | an import of a pair whose folder exists and no longer reads as its sha256, or a download of such a map: nothing is overwritten or served |
+| `409 map_in_use` | a retire (above) |
+| `413 too_large` | a body over 16 MB (over 1 MB for the other calls) |
+| `422 bad_map` | a field of the import that is missing or not of its type, a key it does not take, `pgm` that is not base64, a YAML or PGM the reader refuses (the message names the file and the rule), a `sha256` that is not the pair's (the message gives both), a `source` that is not `grid_file` |
+| `422 bad_anchor` | an anchor that is not `{x, y, yaw?}` of finite numbers |
+| `422 invalid` | an empty `name`, `default` that is not a boolean, a key a change does not take |
+
+Not in this step: the PNG preview (`.../image`), `POST /sites/{s}/maps/save` (a run's live map,
+step S6), a floor plan or a scan import (S4, S5), the run's `map` and `map_mode` (S4) and the
+site's extent for a robot with no map. The MCP server calls none of these.
 
 ## The event stream
 

@@ -24,6 +24,9 @@ LIB = Path(__file__).resolve().parents[4] / "libs" / "web"       # the web libra
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 MAX_BODY = 1_000_000
+# A map's PGM is a picture: 1100 x 1100 cells (55 m a side at 5 cm) is a megabyte and a third in base64. The one call that takes a map has its own bound.
+MAX_MAP_BODY = 16_000_000
+BODY_LIMITS = {"maps_import": MAX_MAP_BODY}
 KEEPALIVE_S = 15.0
 REQUEST_TIMEOUT_S = 30.0      # a client that stalls mid-request is dropped (the Observatory's bound)
 STREAM_TIMEOUT_S = 60.0       # the event stream's own: its keepalive comes every KEEPALIVE_S, so only a client that stops reading hits it
@@ -433,6 +436,40 @@ def site_import(c: Ctx):
     return {"ok": True, "imported": c.mc.sites.import_site(c.args["s"], bundle)}
 
 
+@route("GET", "/sites/{s}/maps")
+def maps_list(c: Ctx):
+    return {"ok": True, "site": c.args["s"], "frame": "site", "maps": c.mc.sites.maps(c.args["s"], bool(_whole(c.q("retired"), "retired", 0, 1)))}
+
+
+@route("POST", "/sites/{s}/maps")
+def maps_import(c: Ctx):
+    return 201, {"ok": True, "map": c.mc.sites.import_map(c.args["s"], c.body)}
+
+
+@route("GET", "/sites/{s}/maps/{m}")
+def map_get(c: Ctx):
+    return {"ok": True, "map": c.mc.sites.get_map(c.args["s"], c.args["m"])}
+
+
+@route("PUT", "/sites/{s}/maps/{m}")
+def map_put(c: Ctx):
+    return {"ok": True, "map": c.mc.sites.update_map(c.args["s"], c.args["m"], c.body)}
+
+
+@route("DELETE", "/sites/{s}/maps/{m}")
+def map_delete(c: Ctx):
+    c.mc.sites.retire_map(c.args["s"], c.args["m"])
+    return {"ok": True}
+
+
+@route("GET", "/sites/{s}/maps/{m}/files/{which}")
+def map_file(c: Ctx):
+    if c.args["which"] not in ("yaml", "pgm"):
+        raise not_found("file", c.args["which"])
+    path, ctype = c.mc.sites.map_file(c.args["s"], c.args["m"], c.args["which"])
+    return "file", path, ctype
+
+
 @route("GET", "/sites/{s}/areas")
 def areas_list(c: Ctx):
     return {"ok": True, "frame": "site", "areas": c.mc.sites.areas(c.args["s"])}
@@ -674,15 +711,15 @@ class Handler(BaseHTTPRequestHandler):
         token = auth[len("Bearer "):] if auth.startswith("Bearer ") else (query.get("token") or [None])[0]
         return self.server.mc.tokens.verify(token) if token else None
 
-    def _body(self):
+    def _body(self, limit: int = MAX_BODY):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = -1
         if length < 0:
             raise ApiError(400, "bad_length", "Content-Length is a count of bytes")
-        if length > MAX_BODY:
-            raise ApiError(413, "too_large", f"a body is at most {MAX_BODY} bytes")
+        if length > limit:
+            raise ApiError(413, "too_large", f"a body is at most {limit} bytes")
         if length == 0:
             return {}
         def not_json(name):
@@ -723,7 +760,7 @@ class Handler(BaseHTTPRequestHandler):
             body = {}
             if method in ("POST", "PUT", "DELETE"):
                 try:
-                    body = self._body()
+                    body = self._body(BODY_LIMITS.get(r.fn.__name__, MAX_BODY))
                 except ApiError:
                     if r.fn.__name__ not in ("stop", "stop_all"):
                         raise                  # STOP is accepted whatever the body says (RFC-0017 §3.4): the client falls back to X-Client

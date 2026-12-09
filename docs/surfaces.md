@@ -68,9 +68,11 @@ behind the Observatory at `/control/`.
 /sites/{s}/objects/{o}/label`, `GET /sites/{s}/inventory` and `GET /sites/{s}/guardrails`: the MCP
 server only (its allow-list, `mcp_server.py` `ALLOWED`). `PUT/DELETE /sites/{s}`, `PUT
 /sites/{s}/guardrails`, `POST .../areas/{a}/merge` and `.../split`: no client in this repository.
-`GET/POST/DELETE /tokens`: the `mission-control token` command (over HTTP a client makes and revokes
-its own name's tokens only, `403 forbidden_client` otherwise). `GET /events/recent`: the MCP server
-only (`get_events`). The page does not subscribe to the stream's `error` and `gap` events.
+The site's maps (`GET/POST /sites/{s}/maps`, `GET/PUT/DELETE .../maps/{m}`, `GET
+.../maps/{m}/files/{yaml,pgm}`; RFC-0040 step S3): no client yet, the Maps panel (step S4) will be
+theirs. `GET/POST/DELETE /tokens`: the `mission-control token` command (over HTTP a client makes and
+revokes its own name's tokens only, `403 forbidden_client` otherwise). `GET /events/recent`: the MCP
+server only (`get_events`). The page does not subscribe to the stream's `error` and `gap` events.
 
 ### The MCP server
 

@@ -98,6 +98,12 @@ goal opts out of its rehearsal.
 | GET | `/sites/{s}/inventory` | the confirmed objects by area | `get_inventory` | covered |
 | GET | `/sites/{s}/guardrails` | the site's guardrails | `get_site_guardrails` | covered |
 | PUT | `/sites/{s}/guardrails` | set the site's guardrails | none | excluded (R3; a guardrail is a limit) |
+| GET | `/sites/{s}/maps` | the site's maps | none | not covered (RFC-0040 step S3, 2026-12-09: no tool yet; a read, so R3 does not exclude it) |
+| POST | `/sites/{s}/maps` | import a grid file as a map | none | excluded (R3: the operator's) |
+| GET | `/sites/{s}/maps/{m}` | one map | none | not covered (as the list) |
+| PUT | `/sites/{s}/maps/{m}` | rename, make default, place by hand | none | excluded (R3) |
+| DELETE | `/sites/{s}/maps/{m}` | retire a map | none | excluded (R3) |
+| GET | `/sites/{s}/maps/{m}/files/{yaml,pgm}` | the stored pair | none | not covered (as the list) |
 | GET | `/tokens` | the tokens, whether they are required | none | excluded (R6) |
 | POST | `/tokens` | make a token (over HTTP: for the caller's own client only, never a takeover name; 403 `forbidden_client`) | none | excluded (R6) |
 | DELETE | `/tokens/{id}` | revoke a token (over HTTP: the caller's own client's only) | none | excluded (R6) |
