@@ -20,9 +20,11 @@ It keeps the navigator contract (libs/runner/CONTRACT.md) as a navigator API. Me
   goal.start {kind, params, budget, conditions {done_when, guardrails}, seed {objects, areas}, goal_run {id, name, kind}, scene?,
       not_enforced?}  (not_enforced since contract 1.2: guardrails its runner cannot check, one harness anomaly each, except from 1.4
       the contact, fall and drop_clearance this navigator checks by the robot's own sensors: guardrails.RobotSide;
-      start_pose? {x, y, yaw} since 1.5: where the operator says the robot stands on the map, which sets the goal's frame)
+      start_pose? {x, y, yaw} since 1.5: where the operator says the robot stands on the map, which sets the goal's frame;
+      map? {path, sha256, source, anchor}, RFC-0040 S1 (libs/runner/CONTRACT.md): a prior map to plan on)
       -> {run_key, profile, placed? {pose, frame}}, or {error} when another client holds the robot (the gate's own refusal), a goal is
-      running here, or the start pose is not a pose or is inside a no-go area (bad_start_pose)
+      running here, the start pose is not a pose or is inside a no-go area (bad_start_pose), or the map cannot be planned on (bad_map;
+      a map and no start pose: map_needs_start_pose), the last two before the robot is leased
   goal.status {decisions_since, objects_since, anomalies_since} -> {state, reason, progress, result, broken, run_key, decisions: [...],
       decisions_n, anomalies: [...], anomalies_n, objects: [...] | null, objects_v}  (anomalies since contract 1.1)
   goal.cancel {reason?} -> {ok}
@@ -47,6 +49,7 @@ look for objects (go_to_object, inventory, explore) need the camera's socket."""
 
 import json
 import math
+import re
 import socketserver
 import threading
 import time
@@ -59,10 +62,12 @@ from navcore.decision import decision
 from navcore.explorer import Explorer
 from navcore.frames import compose, move_grid
 from navcore.guardrails import ROBOT_SIDE, Guard, RobotSide
+from navcore.mapsource import PriorMap, anchor_of
 from navcore.navigator import NO_MAP
-from runfile import jsonrpc
+from navcore.universal import CELL
+from runfile import gridfile, jsonrpc
 from runfile.jsonrpc import UnknownMethod
-from runfile.navcontract import CALIBRATION_METHODS, ENDS, GOAL_KINDS, HARNESS_ANOMALIES
+from runfile.navcontract import CALIBRATION_METHODS, ENDS, GOAL_KINDS, HARNESS_ANOMALIES, LIVE_MAP_KINDS, MAP_SOURCES
 from worldmodel.objects import load_kinds
 from worldmodel.semantic_map import CONFIRM_N, SemanticMap
 from worldmodel.site import Area, inside
@@ -81,6 +86,42 @@ def bad_start_pose(spec: dict) -> str | None:
         if g.get("name") == "no_go_area" and g.get("outline") and inside((sp["x"], sp["y"]), [tuple(p) for p in g["outline"]]):
             return f"the start pose ({sp['x']:.2f}, {sp['y']:.2f}) is inside the no-go area {g.get('area')}"
     return None
+
+
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def map_refusal(spec: dict) -> tuple:
+    """(the grid file, None) for a goal's `map` that can be planned on, (None, None) for a goal with none, (None, {code, message}) for one
+    that cannot be taken, before anything is leased or moves (RFC-0040 step S1). The refusals: a field that is not {path, sha256, source,
+    anchor}; a kind that explores (it needs a map that grows: no prior plus live in v1); no `start_pose` (the robot must stand at a known
+    pose in the map's frame: the plan starts from it); a file the reader refuses, or whose pair is not the `sha256` named. The pair is read once
+    here, from the bytes the sha256 is of, and the run plans on that."""
+    m = spec.get("map")
+    if m is None:
+        return None, None
+
+    def refuse(code: str, why: str) -> tuple:
+        return None, {"code": code, "message": why}
+
+    if not isinstance(m, dict) or not isinstance(m.get("path"), str) or not m["path"] or not isinstance(m.get("sha256"), str) \
+            or not SHA256.match(m["sha256"]):
+        return refuse("bad_map", "map is {path, sha256, source, anchor}: path the grid file's YAML, sha256 the pair's as 64 lower-case hex digits")
+    if m.get("source") not in MAP_SOURCES:
+        return refuse("bad_map", f"map.source is one of {', '.join(MAP_SOURCES)}, not {m.get('source')!r}")
+    try:
+        anchor_of(m.get("anchor"))
+    except ValueError as exc:
+        return refuse("bad_map", str(exc))
+    if spec.get("kind") in LIVE_MAP_KINDS:
+        return refuse("bad_map", f"a goal of kind {spec['kind']} explores and needs a map that grows while the robot moves: a prior map is not for it (RFC-0040 3.3)")
+    if spec.get("start_pose") is None:
+        return refuse("map_needs_start_pose", "a prior map needs the robot placed on it: give a start_pose {x, y, yaw}, where the robot stands in the "
+                      "map's frame (the site's); no sensor finds it there, so a plan on the map from an unplaced robot would start from nowhere")
+    try:
+        return gridfile.read(m["path"], m["sha256"]), None
+    except gridfile.GridFileError as exc:
+        return refuse("bad_map", str(exc))
 
 
 def interior_point(polygon: list) -> tuple:
@@ -146,6 +187,8 @@ def seed_map(objects: list, kinds: dict) -> tuple:
 class GoalRun:
     """One goal: its Observatory run, its navigator, its thread."""
 
+    prior_file = None        # the goal's `map`, read and checked (`map_refusal`) by the server that made this run: the grid file it plans on
+
     def __init__(self, server: "NavServer", spec: dict):
         self.server, self.spec = server, spec
         self.kind = spec["kind"]
@@ -193,6 +236,7 @@ class GoalRun:
         self.nav.on_self_stop = self._noted
         self.out = out
         try:
+            self._plan_on_prior_map()
             self.placed = self._place()
         except BaseException:
             self.nav.close()
@@ -219,6 +263,15 @@ class GoalRun:
     def new_robot_side(self, guardrails: list, enforce, cfg) -> RobotSide:
         """The robot-side guardrails of this goal: the core's, with the robot's vocabulary of the localisation's `lost` reasons if it has one."""
         return RobotSide(guardrails, enforce, cfg)
+
+    def _plan_on_prior_map(self) -> None:
+        """`map` (contract, RFC-0040 S1): the planner's grid is the file's, resampled to the robot's cell and placed in the site frame by the
+        anchor, instead of the localisation's live map or the free box `configure` chose. Nothing has asked the map source yet: the first
+        plan is made after the robot is placed, and `_tell_map` records what this is (`map {mode: "prior", ...}`) then."""
+        if self.prior_file is None:
+            return
+        m = self.spec["map"]
+        self.nav.map_source = PriorMap(self.prior_file, m["anchor"], float(self.nav.profile.get(CELL)), sha256=m["sha256"], source=m["source"])
 
     def _place(self) -> dict | None:
         """`start_pose` (contract 1.5): the robot's belief takes the operator's word for where it stands on the map. What it says is
@@ -663,10 +716,14 @@ class NavServer:
             why = bad_start_pose(spec)
             if why:
                 return {"error": {"code": "bad_start_pose", "message": why}}
+            prior, refused = map_refusal(spec)
+            if refused:
+                return {"error": refused}
             holder = self._gate_holder()
             if holder not in (None, self.client, self.client + "-probe"):
                 return {"error": {"code": "held", "message": f"driven by {holder}", "holder": holder}}
             run = self.new_run(spec)
+            run.prior_file = prior
             try:
                 key = run.start()
             except LeaseLost as exc:

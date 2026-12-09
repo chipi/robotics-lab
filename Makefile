@@ -227,7 +227,7 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }
 	@echo "test-unit PASS"
 
-LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_dead_reckoning.py tests/test_plugin_sets.py tests/test_plugin_load.py tests/test_core_nxt.py
+LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_dead_reckoning.py tests/test_plugin_sets.py tests/test_plugin_load.py tests/test_core_nxt.py tests/test_prior_goal.py
 
 .PHONY: test-lego
 test-lego: libs-sync nxt-sync ## The capability plugins in navcore.plugins (RFC-0038 steps 9 and 7a), in navcore's own environment: each on numbers, the NXT and EV3 sets against navcore's Protocols, and the NXT's set in front of lego-connect and nxt-web --sim on free loopback ports (no duck, no brick)

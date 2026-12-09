@@ -18,7 +18,7 @@ Every navigator answers the goal methods:
 | Method | Answer |
 | --- | --- |
 | `hello {client?}` | `{name, version, contract, kinds, camera}`: `contract` is this file's version; `kinds` the goal kinds it takes; `camera` whether it was given one |
-| `goal.start {kind, params, budget, conditions, start_pose?, ...}` | `{run_key, ...}` at once, or `{error: {code, message}}` when it will not start one |
+| `goal.start {kind, params, budget, conditions, start_pose?, map?, ...}` | `{run_key, ...}` at once, or `{error: {code, message}}` when it will not start one |
 | `goal.status` | `{state, reason, result, broken, ...}` |
 | `goal.cancel {reason?}` | `{ok}`: the navigator stops the robot, the goal ends `cancelled` |
 | `goal.break {name, detail}` | `{ok}`: a guardrail its runner checks by the truth broke; the goal ends `stopped_by_guardrail` |
@@ -99,6 +99,36 @@ A goal with a place ends when the robot has stopped, not when it is told to stop
 only then reports the end, so the runner's truth and verdict are of the robot at rest. The duck's
 `Navigator.come_to_rest`: still is under 2 mm and 1 degree over 0.2 s, the cap 2 s; its `rest`
 event has `held_s`, `still` and `odom_moved_m`. A robot with no odometry ends at once.
+
+## Next minor: `map` (RFC-0040 step S1, built, not yet numbered)
+
+`goal.start` of the **navigator API** takes `map {path, sha256, source, anchor}`: a prior map to plan
+on before the robot has been anywhere. Additive. The version is held at 1.9: raising it to 1.10
+changes the duck payload's `hello` and so a duck fixture
+(`robots/duck/tests/fixtures/payload_goals.json`, and `test_server_goals.py`), which waits for the
+operator's go. Until it is raised, `hello` does not say whether a navigator takes `map`, a navigator
+that does not ignores it, and Mission Control sends none. The payload takes none.
+
+- `path` is the grid file's YAML (a ROS `map_server` PGM + YAML pair; the PGM is the YAML's `image`,
+  in the same folder); `sha256` the pair's (`runfile.gridfile.pair_sha256`: the YAML's bytes, a NUL,
+  the PGM's bytes), 64 lower-case hex digits; `source` one of `floor_plan`, `scan`, `grid_file`,
+  `live` (what the file is: recorded, not read differently); `anchor {x, y, yaw}` the pose of the
+  file's frame (the frame its YAML `origin` is given in) in the site frame, metres and radians.
+- A map is immutable: the navigator reads the pair once, from the bytes it hashed, and a pair that
+  is not the `sha256` is refused, naming both. The file is read as RFC-0040 section 3.2.1 says: the
+  trinary mode, a PGM of `P5`, a YAML subset of six flat keys, no turned `origin`; anything else is
+  refused naming it.
+- The navigator plans on the map in the site frame (the file resampled to the robot's cell, the
+  profile's `localisation.grid_res_m`) and records a `map` event, once, at the first plan: `{mode:
+  "prior", source, id, path, sha256, anchor, resolution_m, file_resolution_m, extent, frame:
+  "site"}`.
+- A goal with a `map` needs a `start_pose`, the robot placed on the map's frame: without one the
+  answer is `{error: {code: "map_needs_start_pose"}}`.
+- A map that cannot be taken answers `{error: {code: "bad_map", message}}`: the shape of the field,
+  an unreadable or refused file, a `sha256` that is not the pair's, and a goal of kind `explore`,
+  `inventory` or `go_to_object`, which need a map that grows while the robot moves (RFC-0040
+  section 3.3: no prior plus live in v1).
+- Both refusals come before the robot is leased and before a run exists.
 
 ## 1.9
 

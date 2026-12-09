@@ -25,6 +25,10 @@ GOAL_KINDS = ("point", "go_to_object", "go_to_area", "explore", "inventory")
 # the versions of the navigator's other seams (RFC-0033 §3.4, gap 3): a reader takes its major and refuses another
 CAMERA_CONTRACT = 1       # the camera socket's methods: hello, camera.info, camera.detect
 TICKS_VERSION = 1         # ticks.jsonl: its first line, the calibration event, carries it
+# what a goal's `map` may say it is (RFC-0040 section 3.1): a floor plan or a scan converted, an exported grid, a saved live map
+MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live")
+# the kinds that need a map that grows while the robot moves (RFC-0040 section 3.3): refused on a prior map in v1
+LIVE_MAP_KINDS = ("explore", "inventory", "go_to_object")
 GUARDRAILS = ("contact", "fall", "stuck", "time_limit", "max_speed", "drop_clearance", "no_go_area")
 # the ones evaluated by the truth, the runner's evaluator (no_go_area: the robot inside it)
 TRUTH_GUARDRAILS = ("contact", "fall", "drop_clearance", "no_go_area")
