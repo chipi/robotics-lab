@@ -228,6 +228,21 @@ with sync_playwright() as p:
                     else:
                         ok = ("75 %" in sheet() and "the root of the body" in sheet())
                     check(f"[{variant}] clicking the tile of {pid} puts it on the sheet with what the NXT really sends and what it does not", ok and nb()["selected"] == pid, sheet()[:500])
+                page.locator("#rp-strip .tile[data-part=root\\:chassis]").click()
+                check(f"[{variant}] must fail: the root's sheet has the battery in volts and percent, the footprint from the profile with its PROFILE tag, and a NOT SENT YET block (the NXT sends no pose)",
+                      "7.8 V \u00b7 75 %" in sheet() and "r 0.1 m" in sheet() and page.locator("#rp-partsheet .ps-card", has_text="Footprint").locator(".ps-src").get_attribute("data-src") == "profile"
+                      and "NOT SENT YET" in sheet() and "sends no pose" in sheet(), sheet()[:600])
+                page.locator("#rp-strip .tile[data-part=sensor\\:ultrasonic]").click()
+                check(f"[{variant}] must fail: the ultrasonic's sheet says what uses it, from the profile: range1d@1", page.locator("#rp-partsheet .ps-card", has_text="Used by").inner_text().find("range1d@1") >= 0, sheet()[:500])
+                if variant == "real":
+                    page.locator("#rp-strip .tile[data-part=sensor\\:colour]").click()
+                    check("[real] must fail: the colour sensor is used by nothing (no plugin of the profile reads it), though nxt-web reads its colour; it sends a reading, so no NOT SENT YET block",
+                          "nothing" in page.locator("#rp-partsheet .ps-card", has_text="Used by").inner_text() and "NOT SENT YET" not in sheet(), sheet()[:500])
+                page.locator("#rp-strip .tile[data-part=left]").click()
+                check(f"[{variant}] must fail: the view has its legend", "SELECTED AND ITS LINK" in page.locator("#rp-body-view .bl-legend").inner_text())
+                page.evaluate("window.scrollTo(0, 0)")
+                cols = page.evaluate("""() => { const l = document.querySelector('.bodycol').getBoundingClientRect(), r = document.querySelector('.sidecard').getBoundingClientRect(); return [l.top, l.bottom, r.top, r.bottom]; }""")
+                check(f"[{variant}] at 1500x900 the right column ends on the same line as the left one (within 2 px) and starts level with it, with the NXT's long sheets inside it", abs(cols[3] - cols[1]) <= 2 and abs(cols[2] - cols[0]) <= 2, cols)
                 names = page.eval_on_selector_all("#rp-strip .tile .tile-name", "(els) => els.map((e) => e.textContent)")
                 check(f"[{variant}] must fail: the parts are named by what they are on a tracked robot: Left track, Right track, Left idler, Right idler, Shooter",
                       {"Left track", "Right track", "Left idler", "Right idler", "Shooter"} <= set(names), names)

@@ -120,7 +120,7 @@ class StubRobotd:
                 self.vx = self.vyaw = 0.0
                 send({"jsonrpc": "2.0", "id": req["id"], "result": {"ok": True}})
             elif m == "robot.health":
-                send({"jsonrpc": "2.0", "id": req["id"], "result": {"battery": {"percent": 63.0, "volts": 7.4}}})
+                send({"jsonrpc": "2.0", "id": req["id"], "result": {"battery": {"percent": 63.0, "volts": 7.4}, "motors": {"hottest": "left_hip_yaw", "max_c": 32.0, "mean_c": 28.5}}})
             elif m in ("robot.modelApi", "robot.policies", "robot.skills") and not self.facts_down:
                 send({"jsonrpc": "2.0", "id": req["id"], "result": POLLEN[m]})
             elif m == "robot.subscribe":
@@ -297,6 +297,8 @@ check("the duck has a pose in its state (the bound is long: the machine is loade
 st = robot()["status"]
 check("its state is in the page's shape: pose in the site frame, mode, flags, battery from robot.health",
       st["pose"]["frame"] == "site" and st["mode"] == "idle" and st["flags"]["fall"] is False and st["battery_pct"] == 63.0 and st["link"] == "duck-gate", st)
+check("must fail: the battery's volts and the hottest motor are in its state beside the percent (whole-body values: robot.health names the hottest motor, not each one's temperature)",
+      st.get("battery_v") == 7.4 and st.get("motor_temp") == {"hottest": "left_hip_yaw", "max_c": 32.0, "mean_c": 28.5}, [st.get("battery_v"), st.get("motor_temp")])
 joint_names = json.loads((Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.json").read_text())["joints"]["names"]
 check("must fail: its joint angles are in its state by the profile's joint names, in robotd's order (the body page poses from them)",
       st.get("joints") == {n: round(0.01 * k, 2) for k, n in enumerate(joint_names)} and len(st["joints"]) == 15, st.get("joints"))

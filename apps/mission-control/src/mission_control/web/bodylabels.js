@@ -5,7 +5,7 @@
 import { partText } from './bodypanels.js';
 import { sgn, kicker, currentText, CURRENT_TAG } from './bodyparts.js';
 
-const CARD_W = 156, CARD_H = 78, GAP = 8, PAD = 10, STUB = 16, TOP = 52, APART = 20, DRIFT = 34;
+const CARD_W = 156, CARD_H = 78, GAP = 8, PAD = 10, STUB = 16, TOP = 12, FOOT = 46, APART = 20, DRIFT = 34;      // FOOT: room for the legend and the toolbar when the view does not say how much they take
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
@@ -13,6 +13,14 @@ export function createOverlay(box, on) {
   const root = el('div', 'bl'), svg = document.createElementNS(NS, 'svg'), dots = el('div', 'bl-dots'), cards = el('div', 'bl-cards'), tip = el('div', 'bl-tip');
   svg.setAttribute('class', 'bl-lines'); svg.setAttribute('aria-hidden', 'true');
   tip.hidden = true; tip.setAttribute('aria-hidden', 'true');
+  const legend = el('div', 'bl-legend');
+  for (const [tone, text] of [['ok', 'OK'], ['unsure', 'CHECK / NO DATA'], ['bad', 'FAULT']]) {
+    const i = el('i'); i.dataset.tone = tone;
+    const w = el('span'); w.append(i, text);
+    legend.append(w);
+  }
+  const line = el('span'); line.append(el('b', 'bl-lline'), 'SELECTED AND ITS LINK');
+  legend.append(line);
   root.append(svg, cards, dots, tip);
   box.append(root);
   let parts = [], items = new Map(), labelled = [], showLabels = true, last = { W: 0, H: 0, anchors: new Map() };
@@ -47,7 +55,7 @@ export function createOverlay(box, on) {
       const it = items.get(p.id), rd = rds.get(p.id), lt = lts.get(p.id), t = partText(p, rd, state.sim);
       it.dot.dataset.tone = lt.tone; it.card.dataset.tone = lt.tone;
       it.val.textContent = t.val;
-      it.flag.textContent = p.kind === 'joint' && rd.angle != null ? (rd.target != null ? 'tgt ' + sgn(rd.target, 2) + ' · ' : '') + lt.why : lt.why;
+      it.flag.textContent = p.kind === 'joint' && rd.angle != null && rd.current != null ? lt.why + ' · ' + currentText(rd.current, state.sim) : lt.why;
       it.bar.hidden = t.mark == null;
       if (t.mark) {
         it.fill.style.left = Math.min(t.mark.at, t.mark.zero) + '%'; it.fill.style.width = Math.abs(t.mark.at - t.mark.zero) + '%';
@@ -109,9 +117,9 @@ export function createOverlay(box, on) {
   // The places: `anchors` is a Map id -> { x, y, ok } in pixels of the view, `rank` the ids in the order they earn a label. Labels fill the two gutters
   // (as many as fit under the toolbar), each on the side its dot is, in the order of its dot's height, pushed apart until none overlaps; the rest keep a dot.
   function place(truth, W, H, rank, state) {
-    const anchors = apart(truth);
+    const anchors = apart(truth), BOTTOM = state.bottom ?? FOOT;
     last = { W, H, anchors };
-    const room = Math.max(0, Math.floor((H - TOP - PAD + GAP) / (CARD_H + GAP)));
+    const room = Math.max(0, Math.floor((H - TOP - BOTTOM + GAP) / (CARD_H + GAP)));
     const mid = W / 2, side = { L: [], R: [] };
     const fits = showLabels && W >= 480;
     labelled = [];
@@ -126,9 +134,9 @@ export function createOverlay(box, on) {
     }
     for (const [name, ids] of Object.entries(side)) {
       ids.sort((p, q) => anchors.get(p).y - anchors.get(q).y);
-      const ys = ids.map((id) => Math.min(Math.max(anchors.get(id).y - CARD_H / 2, TOP), H - PAD - CARD_H));
+      const ys = ids.map((id) => Math.min(Math.max(anchors.get(id).y - CARD_H / 2, TOP), H - BOTTOM - CARD_H));
       for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + CARD_H + GAP);
-      if (ys.length) ys[ys.length - 1] = Math.min(ys[ys.length - 1], H - PAD - CARD_H);
+      if (ys.length) ys[ys.length - 1] = Math.min(ys[ys.length - 1], H - BOTTOM - CARD_H);
       for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - CARD_H - GAP);
       ids.forEach((id, i) => labelled.push({ id, side: name, x: name === 'L' ? PAD : W - PAD - CARD_W, y: ys[i] }));
     }
@@ -153,7 +161,7 @@ export function createOverlay(box, on) {
   }
 
   return {
-    build, paint, place,
+    build, paint, place, legend,
     setLabels(on_) { showLabels = on_; },
     state: () => ({ labels: labelled.map((l) => l.id), dots: parts.filter((p) => { const a = last.anchors.get(p.id); return a && a.ok; }).map((p) => p.id), tip: !tip.hidden }),
     dispose() { root.remove(); },

@@ -10,6 +10,7 @@ Runs in the viewer's environment (see test_page.py): make test-control-page"""
 
 import atexit
 import json
+import re
 import math
 import os
 import shutil
@@ -177,6 +178,15 @@ with sync_playwright() as p:
         check("the strip has a tile for each of the duck's 14 joints and the sheet pins the first with an angle", page.locator("#rp-strip .tile").count() == len(names) == 14 and body()["selected"] == names[0] or body()["selected"] in names, body()["selected"])
         check("the glance line counts the joints and names the reported joint the model has no link for (the profile's 15th, mouth)", "14 joints" in page.locator("#rp-glance").inner_text()
               and "mouth reported, not in the model" in page.locator("#rp-glance").inner_text(), page.locator("#rp-glance").inner_text())
+        flags = page.eval_on_selector_all("#rp-body-view .bl-card:not([hidden]) .bl-flag", "(els) => els.map((e) => e.textContent)")
+        check("must fail: a label's flag is its state word and its current where the robot sends it (the target stays on the sheet), as in the mockup: ok, then the force of the simulated duck",
+              flags and all(re.fullmatch(r"ok \u00b7 \d+\.\d sim force", f) for f in flags), flags[:3])
+        page.evaluate("window.getSelection().selectAllChildren(document.querySelector('#rp-partsheet .ps-ident'))")
+        picked = page.evaluate("window.getSelection().toString()")
+        page.wait_for_timeout(2600)
+        check("must fail: the sheet is not rebuilt while nothing on it changes, so a selection in it survives the state stream (2 s of it here)",
+              picked != "" and page.evaluate("window.getSelection().toString()") == picked, (picked, page.evaluate("window.getSelection().toString()")))
+        page.mouse.click(5, 5)
         check("every part has a dot on the model", sorted(insp()["dots"]) == sorted(names), insp()["dots"])
         labelled = insp()["labels"]
         check("labels with leader lines for the parts that fit the gutters (at least ten of the 14 at this size), each with a line", len(labelled) >= 10 and page.locator("#rp-body-view .bl-card:not([hidden])").count() == len(labelled)
@@ -187,6 +197,8 @@ with sync_playwright() as p:
         view = page.evaluate("(() => { const r = document.getElementById('rp-body-view').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()")
         overlap = [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]]
         check("no two labels overlap, and every label is inside the view", overlap == [] and all(b[0] >= view[0] and b[2] <= view[2] and b[1] >= view[1] and b[3] <= view[3] for b in boxes), (overlap, view))
+        foot = page.evaluate("(() => { const r = document.querySelector('#rp-body-view .bodyfoot').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()")
+        check("must fail: no label runs into the legend or the toolbar at the foot of the view", all(b[3] <= foot[1] + 1 for b in boxes), (foot, [b for b in boxes if b[3] > foot[1] + 1][:2]))
         part_of = {j["name"]: j for j in moving}
         deg = lambda r: ("\u2212" if r < 0 else "+") + f"{abs(r) * 180 / 3.141592653589793:.0f}\u00b0"
         for how, sel_for in (("its tile", lambda n: f"#rp-strip .tile[data-part={n}]"), ("its dot", lambda n: f"#rp-body-view .bl-dot[data-part={n}]"), ("its label", lambda n: f"#rp-body-view .bl-card[data-part={n}]")):
@@ -225,6 +237,8 @@ with sync_playwright() as p:
         tip = page.locator("#rp-body-view .bl-tip")
         check("hovering a dot lights its link on the model and shows the small card with angle, target and current", body()["hover"] == names[5] and body()["lit"] == part_of[names[5]]["child"]
               and tip.is_visible() and all(w in tip.inner_text() for w in ("angle", "target", "current", "Click to pin")), (body()["hover"], body()["lit"], tip.inner_text()))
+        check("the body is ghosted (see-through, dimmed) while the dot is hovered", body()["style"] == "ghost", body().get("style"))
+        page.locator("#rp-body-view").screenshot(path=str(SHOTS / "d7-duck-view-hover-ghost.png"))
         page.mouse.move(5, 5)
         # the model answers the pointer too: a point on the body that is no dot and no label lights the part under it, and a click there pins it
         found = None

@@ -62,7 +62,11 @@ export function buildParts(desc, robot) {
   walk(desc.root);
   const sensors = ((robot && robot.capabilities && robot.capabilities.sensors) || []).filter((s) => s && s.id);
   const parts = [];
-  for (const s of sensors) parts.push({ id: 'sensor:' + s.id, kind: 'sensor', name: words(s.id) + ' sensor', link: desc.root, parent: desc.root, children: [], sensor: s, meshes: meshesOf(desc.root), meshTotal: total(desc.root) });
+  // a sensor hangs from the link its `frame` names in the profile, else from the root (the frame its mount is given in)
+  for (const s of sensors) {
+    const at = s.frame && links[s.frame] ? s.frame : desc.root;
+    parts.push({ id: 'sensor:' + s.id, kind: 'sensor', name: words(s.id) + ' sensor', link: at, parent: at, children: [], sensor: s, meshes: meshesOf(at), meshTotal: total(at) });
+  }
   if (sensors.length) parts.push({ id: 'root:' + desc.root, kind: 'root', name: words(desc.root), link: desc.root, parent: null, children: (kids[desc.root] || []).map((j) => j.child), meshes: meshesOf(desc.root), meshTotal: total(desc.root) });
   const servo = (link) => meshesOf(link).some((m) => /^xl330/i.test(m));
   const kind = bodyKind(robot, desc), named = robot && robot.body && Array.isArray(robot.body.joints) ? robot.body.joints : null;
@@ -88,7 +92,7 @@ export function readout(part, status) {
         current: !!(st.joint_currents_ma && part.joint in st.joint_currents_ma) } };
   }
   if (part.kind === 'sensor') return { sensor: (st.sensors && st.sensors[part.sensor.id]) || null };
-  return { battery: num(st.battery_pct) ? st.battery_pct : null };
+  return { battery: num(st.battery_pct) ? st.battery_pct : null, volts: num(st.battery_v) ? st.battery_v : num(st.battery_mv) ? st.battery_mv / 1000 : null, pose: st.pose != null };
 }
 
 // the one-line reading of a sensor, from what nxt-web reports under the id the profile gave it: null when the robot reports none
@@ -126,7 +130,12 @@ export function light(part, rd, states, fresh) {
 // what this part has not got from the robot: [{ key, label, unit, why }]; the sheet lists them and each card says NOT YET
 export function missing(part, rd, robotLabel) {
   const out = [];
-  if (part.kind !== 'joint') return out;
+  if (part.kind === 'sensor') { if (!rd.sensor) out.push({ key: 'reading', label: 'Reading', unit: '', why: `${robotLabel} sends no reading for ${part.sensor.id}` }); return out; }
+  if (part.kind === 'root') {
+    if (rd.battery == null) out.push({ key: 'battery', label: 'Battery', unit: '%', why: `${robotLabel} sends no battery` });
+    if (!rd.pose) out.push({ key: 'pose', label: 'Pose', unit: '', why: `${robotLabel} sends no pose` });
+    return out;
+  }
   if (rd.angle == null) out.push({ key: 'angle', label: 'Angle', unit: 'rad', why: `${robotLabel}: ${NO_ANGLE} for ${part.joint}` + (part.role === 'idler' ? ' (no motor, no encoder)' : '') });
   for (const [key, label, unit, what] of FIELDS) if (!rd.sends[key]) out.push({ key, label, unit, why: `${robotLabel} does not send ${what} of ${part.joint}` });
   if (rd.angle == null) out.push({ key: 'temperature', label: 'Temperature', unit: '°C', why: 'no robot sends a joint\'s temperature yet' });      // a part with an angle has the Temperature card, which says it

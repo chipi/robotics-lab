@@ -38,7 +38,7 @@ function frame(v) {
   renderer.render(scene, camera);
   v.labels = v.labelsUser ?? w >= 640;                            // labels need room: off on a phone until the viewer asks, on a desktop until they say no
   v.overlay.setLabels(v.labels);
-  if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds, sim: simOf(v.ctx.robot) });
+  if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds, sim: simOf(v.ctx.robot), bottom: v.foot ? v.foot.offsetHeight + 16 : undefined });
 }
 
 // where each part is on the screen, in pixels of the view: its link's middle on the model (a sensor: its mount from the profile, in the root link's frame)
@@ -127,9 +127,16 @@ function syncTools(v) {
   v.labelsBtn.setAttribute('aria-pressed', String(v.labels));
 }
 
+// how the body is drawn: see-through when the viewer asks (x-ray), ghosted (dimmed, the same see-through) while a part is pointed at so the lit part and
+// its dots stand out, else solid
+function drawStyle(v) {
+  const mode = v.xray ? 'xray' : v.hover != null ? 'ghost' : 'solid';
+  if (mode !== v.mode) { v.mode = mode; v.body.setStyle({ mode }); }
+}
+
 function setXray(v, on) {
   v.xray = on;
-  v.body.setStyle({ mode: on ? 'xray' : 'solid' });
+  drawStyle(v);
   syncTools(v);
   draw(v);
 }
@@ -141,6 +148,7 @@ function refresh(v) {
   const part = v.hover != null ? v.parts.find((p) => p.id === v.hover) : null;
   v.litLink = part && part.kind !== 'sensor' ? part.link : null;
   v.body.highlight(v.litLink, { color: tokenColors().alert });
+  drawStyle(v);
   v.shown = v.panels.paint(v.parts, { ...v.ctx, sel: v.sel, hover: v.hover, states: v.states });
   v.overlay.paint(v.shown.rds, v.shown.lts, { sel: v.sel, hover: v.hover, sim: simOf(v.ctx.robot) });
   draw(v);
@@ -205,7 +213,7 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
+  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, mode: 'solid', moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
   tools(v);
   v.panels = createPanels({ sheet: document.getElementById('rp-partsheet'), strip: document.getElementById('rp-strip'), glance: document.getElementById('rp-glance') },
     { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
@@ -218,8 +226,13 @@ export async function mount(box, id, desc, api, init) {
   v.media = matchMedia('(prefers-color-scheme: dark)');
   v.mediaFn = () => retheme(v);
   v.media.addEventListener('change', v.mediaFn);
-  box.replaceChildren(renderer.domElement, v.tools);
+  box.replaceChildren(renderer.domElement);
   v.overlay = createOverlay(box, { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
+  const foot = document.createElement('div');
+  foot.className = 'bodyfoot';
+  foot.append(v.overlay.legend, v.tools);
+  box.append(foot);
+  v.foot = foot;
   pointing(v);
   view = v;
   controls.target.copy(centre);

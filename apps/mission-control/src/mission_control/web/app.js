@@ -1642,7 +1642,7 @@ function onEvent(e) {
         r.state_at = Date.now();
         noteJoints(r.id, e);
         r.driven_by = e.driven_by;
-        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, joint_ports: e.joint_ports, sensors: e.sensors, program: e.program };
+        r.status = { pose: e.pose, velocity: e.velocity, mode: e.mode, battery_pct: e.battery_pct, battery_mv: e.battery_mv, battery_v: e.battery_v, motor_temp: e.motor_temp, link: e.link, flags: e.flags, joints: e.joints, joint_targets: e.joint_targets, joint_velocities: e.joint_velocities, joint_currents_ma: e.joint_currents_ma, joint_ports: e.joint_ports, sensors: e.sensors, program: e.program };
         later("robots-render", async () => renderRobots(), 150); requestDraw();
         if (routeId() === r.id) { paintBody(r); later("robot-facts", () => paintFacts(S.robots.find((x) => x.id === r.id) || r), 150); }
       }

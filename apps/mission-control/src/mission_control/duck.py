@@ -501,7 +501,7 @@ class DuckAdapter:
         self.profile = cfg.profile
         self._stream = None
         self._stream_at = 0.0
-        self._health = (0.0, None)
+        self._health = (0.0, {})
         self._gate = None
         # the names robotd shows as `move.source` for what is ours: the gate's own, and the robot file's `own_sources` if it names more
         self.own_sources = (GATE_UPSTREAM_NAME, *options.get("own_sources", ()))
@@ -594,7 +594,9 @@ class DuckAdapter:
                "flags": {"fall": bool(safety.get("fallen")), "picked_up": bool(safety.get("picked_up")), "limp": bool(safety.get("limp"))},
                # who moved it last and whether its own autonomy is on, as robotd names them (RFC-0032 section 3.2): robotd leaves `autonomous` out when false
                **({"move": {"source": s["move"]["source"]}} if isinstance((s.get("move") or {}).get("source"), str) else {}), "autonomous": bool(s.get("autonomous"))}
-        out["battery_pct"] = self._battery()
+        vitals = self._vitals()
+        out["battery_pct"] = vitals.get("battery_pct")
+        out.update({k: vitals[k] for k in ("battery_v", "motor_temp") if k in vitals})
         names, angles = list(self.profile.joints.names), s.get("joints") or []
         if len(angles) == len(names):                       # robotd's JOINT_NAMES order, the profile's `joints.names`; none reported: no key
             out["joints"] = {n: round(a, 4) for n, a in zip(names, angles)}
@@ -605,11 +607,22 @@ class DuckAdapter:
                 out[field] = {n: round(v, 4) for n, v in zip(names, vals)}
         return out
 
-    def _battery(self):
+    def _vitals(self) -> dict:
+        """What robot.health says of the body as a whole, polled every HEALTH_EVERY_S: the battery's percent and volts and the hottest motor
+        (`motor_temp`: its name and the hottest and mean temperatures: whole-body values, robotd sends no temperature per motor). The last
+        answer is kept when a poll fails."""
         at, value = self._health
         if self.clock() - at >= HEALTH_EVERY_S and self._gate is not None:
             try:
-                value = round(self._gate.health().get("battery", {}).get("percent"), 1)
+                h = self._gate.health()
+                new = {"battery_pct": round(h.get("battery", {}).get("percent"), 1)}
+                volts = h.get("battery", {}).get("volts")
+                if isinstance(volts, (int, float)) and not isinstance(volts, bool):
+                    new["battery_v"] = round(volts, 2)
+                m = h.get("motors") or {}
+                if isinstance(m.get("hottest"), str) and isinstance(m.get("max_c"), (int, float)):
+                    new["motor_temp"] = {"hottest": m["hottest"], "max_c": m["max_c"], "mean_c": m.get("mean_c")}
+                value = new
             except Exception:                                  # noqa: BLE001 - the battery is information
                 pass
             self._health = (self.clock(), value)

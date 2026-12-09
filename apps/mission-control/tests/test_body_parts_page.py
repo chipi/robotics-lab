@@ -71,6 +71,15 @@ async () => {
   out.currentReal = Q.partText(by.left, rd('left', withCurrent), false).sub;
   out.currentSim = Q.partText(by.left, rd('left', withCurrent), true).sub;
   out.simOf = [P.simOf({ profile: { variant: 'sim' } }), P.simOf({ profile: { variant: 'real' } }), P.simOf({}), P.simOf(null)];
+  const arm = { ...nxt, links: [...nxt.links, link('arm')], joints: [...nxt.joints, { name: 'arm_joint', type: 'revolute', parent: 'chassis', child: 'arm', axis: [0, 1, 0], lower: -1, upper: 1 }] };
+  const framed = P.buildParts(arm, robot({ capabilities: { sensors: [{ id: 'cam', kind: 'camera', frame: 'arm' }, { id: 'ultrasonic', kind: 'range' }, { id: 'ghost', kind: 'range', frame: 'nowhere' }] } }));
+  out.frames = Object.fromEntries(framed.filter((p) => p.kind === 'sensor').map((p) => [p.id, [p.link, p.parent]]));
+  out.missingSensor = [P.missing(by['sensor:colour'], P.readout(by['sensor:colour'], {}), 'NXT Shooterbot').map((m) => m.key), P.missing(by['sensor:colour'], P.readout(by['sensor:colour'], { sensors: { colour: { label: 'red' } } }), 'x').map((m) => m.key)];
+  const root = by['root:chassis'];
+  out.missingRoot = [P.missing(root, P.readout(root, {}), 'NXT Shooterbot').map((m) => m.key), P.missing(root, P.readout(root, { battery_pct: 75, pose: { x: 0 } }), 'x').map((m) => m.key)];
+  out.volts = [P.readout(root, { battery_mv: 7800, battery_pct: 75 }).volts, P.readout(root, { battery_v: 7.4, battery_pct: 63 }).volts, P.readout(root, {}).volts];
+  const hot = { battery_pct: 63, battery_v: 7.4, joints: {}, motor_temp: { hottest: 'left_hip_yaw', max_c: 32, mean_c: 28.5 } };
+  out.glanceHot = Q.glanceText(dparts, { status: hot, robot: { kind: 'duck', factsheet: { typeSpecification: { mobileRobotKinematics: 'LEGGED' } } } });
   return out;
 }
 """
@@ -110,6 +119,13 @@ with sync_playwright() as p:
         check("must fail: a real robot's current is in mA, a simulated one's is the actuator force and says so, never mA",
               "13.1 mA" in r["currentReal"] and "13.1 sim force" in r["currentSim"] and "mA" not in r["currentSim"], [r["currentReal"], r["currentSim"]])
         check("must fail: a robot is simulated when its profile's variant is sim", r["simOf"] == [True, False, False, False], r["simOf"])
+        check("must fail: a sensor hangs from the link the profile names in its frame, else from the root; a frame the description lacks is the root too",
+              r["frames"] == {"sensor:cam": ["arm", "arm"], "sensor:ultrasonic": ["chassis", "chassis"], "sensor:ghost": ["chassis", "chassis"]}, r["frames"])
+        check("must fail: a sensor with no reading lists it under NOT SENT YET, one that reads has nothing missing", r["missingSensor"] == [["reading"], []], r["missingSensor"])
+        check("must fail: the root lists what it does not send (the battery, the pose), and nothing when it sends both", r["missingRoot"] == [["battery", "pose"], []], r["missingRoot"])
+        check("must fail: the battery's volts are the robot's battery_v, or the NXT's battery_mv in volts, else none", r["volts"] == [7.8, 7.4, None], r["volts"])
+        check("must fail: the glance has the hottest motor, said to be a whole-body value, and the battery in volts and percent",
+              "hottest motor 32 \u00b0C (left_hip_yaw, whole-body value only)" in r["glanceHot"] and "battery 7.4 V \u00b7 63 %" in r["glanceHot"], r["glanceHot"])
         check("must fail: a part that reports its angle and sends its fields has no NOT SENT YET entry for the temperature the card already says",
               "temperature" not in dict(r["missingLive"]), r["missingLive"])
     finally:

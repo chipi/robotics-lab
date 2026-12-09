@@ -91,13 +91,18 @@ function sheet(part, parts, ctx, rd, lt) {
   } else if (part.kind === 'sensor') {
     const text = sensorText(part, rd), s = part.sensor;
     body.push(el('div', 'ps-big', el('span', 'ps-angle num' + (text == null ? ' none' : ''), text == null ? '—' : text)));
-    body.push(el('div', 'ps-cards2',
+    const declared = s.fov_deg != null || s.mount, body_ = ctx.robot && ctx.robot.body, used = body_ ? (body_.used_by || {})[s.id] || [] : null;
+    body.push(el('div', 'ps-cards3',
       text != null ? card('Reading now', text, 'live', 'status.sensors.' + s.id) : card('Reading', '—', 'none', 'not sent', true),
-      card('Cone, mount', [s.fov_deg != null ? s.fov_deg + '°' : null, s.mount ? `${s.mount.x_m} m fwd` : null].filter(Boolean).join(' · ') || '—', s.fov_deg != null || s.mount ? 'profile' : 'none', s.fov_deg != null || s.mount ? 'sensors.' + s.id : 'not declared', !(s.fov_deg != null || s.mount))));
+      card('Cone, mount', [s.fov_deg != null ? s.fov_deg + '°' : null, s.mount ? `${s.mount.x_m} m fwd` : null].filter(Boolean).join(' · ') || '—', declared ? 'profile' : 'none', declared ? 'sensors.' + s.id : 'not declared', !declared),
+      used == null ? card('Used by', '—', 'none', 'no profile', true) : card('Used by', used.length ? used.join(', ') : 'nothing', 'profile', 'plugins')));
   } else {
-    body.push(el('div', 'ps-cards2',
-      rd.battery != null ? card('Battery', rd.battery.toFixed(0) + ' %', 'live', 'status.battery_pct') : card('Battery', '—', 'none', 'not sent', true),
-      card('Hangs from it', `${part.children.length} links, ${parts.filter((x) => x.kind === 'sensor').length} sensors`, 'desc', 'robot.urdf')));
+    const fp = ctx.robot && ctx.robot.body && ctx.robot.body.footprint, hangs = card('Hangs from it', `${part.children.length} links, ${parts.filter((x) => x.kind === 'sensor').length} sensors`, 'desc', 'robot.urdf');
+    const volts = rd.volts != null ? rd.volts.toFixed(1) + ' V \u00b7 ' : '';
+    const print = fp && fp.radius_m != null ? card('Footprint', `r ${fp.radius_m} m`, 'profile', 'footprint') : null;
+    if (print && fp.measured) print.title = fp.measured;
+    body.push(el('div', print ? 'ps-cards3' : 'ps-cards2',
+      rd.battery != null ? card('Battery', volts + rd.battery.toFixed(0) + ' %', 'live', 'status.battery_pct') : card('Battery', '—', 'none', 'not sent', true), print, hangs));
   }
   const gone = missing(part, rd, ctx.robotLabel);
   if (gone.length) body.push(el('div', 'ps-notyet', el('div', 'ps-nk', 'NOT SENT YET'), el('ul', 'ps-nl', gone.map((m) => el('li', null, el('b', null, m.label + ': '), m.why)))));
@@ -161,14 +166,17 @@ export function glanceText(parts, ctx) {
   const what = wheeled ? [motors.length ? n(motors.length, 'motor', 'motors') : null, idlers.length ? n(idlers.length, 'idler', 'idlers') : null, plain.length ? n(plain.length, 'joint', 'joints') : null]
     : [n(joints.length, 'joint', 'joints')];
   const reports = joints.length ? (!wheeled && angles === joints.length ? 'all report an angle' : `${angles} report an angle`) : null;
+  const hot = st.motor_temp && typeof st.motor_temp.max_c === 'number' ? `hottest motor ${st.motor_temp.max_c.toFixed(0)} \u00b0C (${st.motor_temp.hottest}, whole-body value only)` : null;
+  const volts = typeof st.battery_v === 'number' ? st.battery_v : typeof st.battery_mv === 'number' ? st.battery_mv / 1000 : null;
+  const battery = typeof st.battery_pct === 'number' ? `battery ${volts != null ? volts.toFixed(1) + ' V \u00b7 ' : ''}${st.battery_pct.toFixed(0)} %` : volts != null ? `battery ${volts.toFixed(1)} V` : null;
   const bits = [...what, sensors.length ? n(sensors.length, 'sensor', 'sensors') : null, reports,
-    stray.length ? `${stray.join(', ')} reported, not in the model` : null, typeof st.battery_pct === 'number' ? `battery ${st.battery_pct.toFixed(0)} %` : null,
+    stray.length ? `${stray.join(', ')} reported, not in the model` : null, hot, battery,
     'temperature per joint: not sent yet'];
   return bits.filter(Boolean).join(' \u00b7 ');
 }
 
 export function createPanels(hosts, on) {
-  let ids = null, tiles = new Map(), lastSig = null;
+  let ids = null, tiles = new Map(), lastSig = null, lastTrace = null;
   return {
     paint(parts, ctx) {
       const states = ctx.states, rds = new Map(parts.map((p) => [p.id, readout(p, ctx.status)])), lts = new Map(parts.map((p) => [p.id, light(p, rds.get(p.id), states, ctx.fresh)]));
@@ -183,10 +191,17 @@ export function createPanels(hosts, on) {
       const part = parts.find((p) => p.id === ctx.sel) || parts[0];
       if (!part) { hosts.sheet.replaceChildren(el('div', 'empty', 'This robot has no parts to show.')); return { rds, lts }; }
       const rd = rds.get(part.id), lt = lts.get(part.id);
-      const key = JSON.stringify([part.id, rd, lt, ctx.alarms.length, ctx.fresh, ctx.hist && ctx.hist[part.joint], Math.floor(ctx.now)]);
-      if (key !== lastSig) { lastSig = key; hosts.sheet.dataset.part = part.id; hosts.sheet.replaceChildren(...sheet(part, parts, ctx, rd, lt)); }
+      const key = JSON.stringify([part.id, rd, lt, alarmsOf(part, ctx.alarms, ctx.now, ctx.within), ctx.fresh, ctx.robotLabel, simOf(ctx.robot), ctx.robot && ctx.robot.body]);
+      // the sheet is rebuilt only when what it says changes (a rebuild drops a selection in it); its trace slides every second, so only that block is redrawn
+      const traceKey = JSON.stringify([ctx.hist && ctx.hist[part.joint], Math.floor(ctx.now)]);
+      if (key !== lastSig) { lastSig = key; lastTrace = traceKey; hosts.sheet.dataset.part = part.id; hosts.sheet.replaceChildren(...sheet(part, parts, ctx, rd, lt)); }
+      else if (traceKey !== lastTrace) {
+        lastTrace = traceKey;
+        const old = hosts.sheet.querySelector('.ps-trace');
+        if (old) old.replaceWith(traceBlock(part, ctx, WINDOW_S, el));
+      }
       return { rds, lts };
     },
-    clear() { ids = null; lastSig = null; tiles = new Map(); hosts.strip.replaceChildren(); hosts.sheet.replaceChildren(); hosts.glance.textContent = ''; },
+    clear() { ids = null; lastSig = null; lastTrace = null; tiles = new Map(); hosts.strip.replaceChildren(); hosts.sheet.replaceChildren(); hosts.glance.textContent = ''; },
   };
 }

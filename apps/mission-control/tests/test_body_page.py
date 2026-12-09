@@ -323,9 +323,22 @@ with sync_playwright() as p:
               and "mA" not in page.locator("#rp-body-view .bl-cards").inner_text(), page.locator("#rp-partsheet .ps-card", has_text="Current").inner_text())
         page.locator("#rp-strip .tile[data-part=left_hip_pitch]").hover()
         page.wait_for_timeout(200)
+        duck.status_extra = {"battery_v": 7.4, "motor_temp": {"hottest": "left_knee", "max_c": 41.0, "mean_c": 35.5}}
+        wait("/hottest motor/.test(document.getElementById('rp-glance').textContent)")
+        check("must fail: the glance names the hottest motor and says it is a whole-body value, and gives the battery in volts and percent",
+              "hottest motor 41 \u00b0C (left_knee, whole-body value only)" in page.locator("#rp-glance").inner_text() and "7.4 V" in page.locator("#rp-glance").inner_text(), page.locator("#rp-glance").inner_text())
+        check("must fail: the view has a legend: the three traffic lights and the pinned part's line",
+              all(w in page.locator("#rp-body-view .bl-legend").inner_text() for w in ("OK", "CHECK / NO DATA", "FAULT", "SELECTED AND ITS LINK")), page.locator("#rp-body-view .bl-legend").inner_text())
+        box_ = page.evaluate("(() => { const v = document.getElementById('rp-body-view').getBoundingClientRect(), t = document.querySelector('#rp-body-view .bodytools').getBoundingClientRect(), l = document.querySelector('#rp-body-view .bl-legend').getBoundingClientRect(); return [v.top + v.height / 2, t.top, l.top, t.left, l.right, l.bottom]; })()")
+        check("must fail: the toolbar is at the bottom of the view with the legend, as the mockup has it (the legend left, the toolbar right, or one above the other when the view is narrow: never over each other)", box_[1] > box_[0] and box_[2] > box_[0] and (box_[3] >= box_[4] - 1 or box_[5] <= box_[1] + 1), box_)
+        check("must fail: no tile clips its second line: the unit shows in full", page.evaluate("[...document.querySelectorAll('#rp-strip .tile-sub')].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)"),
+              page.eval_on_selector_all("#rp-strip .tile-sub", "(els) => els.map((e) => [e.textContent, e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight])"))
         check("must fail: the hover card says the same for its current row", "sim force" in page.locator("#rp-body-view .bl-tip").inner_text() and "mA" not in page.locator("#rp-body-view .bl-tip").inner_text(),
               page.locator("#rp-body-view .bl-tip").inner_text())
+        check("must fail: while a part is hovered the body is ghosted (see-through, dimmed)", body()["style"] == "ghost", body().get("style"))
         page.mouse.move(5, 5)
+        wait("window.__mc.body.state().style === 'solid'")
+        check("must fail: and solid again when the pointer leaves it", body()["style"] == "solid", body().get("style"))
         check("must fail: the first part with an angle is pinned at first: the sheet names it, its link and joint, and says it is a revolute joint",
               st_["selected"] == "left_hip_pitch" and "Left hip pitch" in sheet_() and "link thigh" in sheet_() and "joint left_hip_pitch" in sheet_() and "revolute" in sheet_(), sheet_()[:300])
         check("must fail: the sheet shows the angle in rad and degrees, the target and the error from the robot's state",
