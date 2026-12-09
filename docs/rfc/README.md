@@ -131,5 +131,9 @@ the work was in use.
 - [RFC-0041 — Language and vision models in the lab: one configuration, a flag per use, and never
   in the motion loop](RFC-0041-language-models-in-the-lab.md) (Proposed, 2026-12-08; built after
   the current navigator work, RFC-0038 through step 10)
+- [RFC-0042 — The Workshop: a bench for every sensor, its seams and its
+  phases](RFC-0042-the-workshop.md) (Proposed, 2026-12-09)
+- [RFC-0043 — Sensor profiles and units: one page per model, one record per unit, the robot
+  profile refers to both](RFC-0043-sensor-profiles-and-units.md) (Proposed, 2026-12-09)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

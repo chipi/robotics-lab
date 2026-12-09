@@ -1,7 +1,8 @@
 # The Workshop: plan
 
 **Status:** plan, accepted by the operator 2026-12-09 (timing and phases). The PRD and RFCs below
-are not written yet; nothing is built. Mockup:
+are drafted (Proposed); nothing is built. The stages a sensor goes through, and the fourteen gaps a
+walk-through found: [Onboarding a sensor](SENSOR-ONBOARDING.md). Mockup:
 <https://claude.ai/artifact/GaQCaduKNDyq88t3TSakJg> (inventory, the ultrasonic's bench, kinds,
 live compare, sessions, profiles).
 
@@ -83,7 +84,9 @@ The full answer, with why the navigator has no UI of its own, is in
 
 - Sensor pictures: rendered from 3D models (LDraw for LEGO; the makers' CAD where official). A STEP
   converter would be a new dependency.
-- Writing sim adapters: a conformance test per kind, scaffolds, golden recordings, noise fitting,
-  Claude writing to a failing conformance test.
 - Missing for full use: hardware discovery, time sync and latency, rigs (extrinsics), checkerboard
-  calibration (OpenCV, a new dependency), conditions, CI re-runs of the sim benches, a report.
+  calibration (OpenCV, a new dependency).
+
+Settled since: writing simulator adapters (RFC-0042 section 3.6, the mockup's Adapters board);
+CI re-runs of the simulator benches and a report per session (RFC-0042 sections 3.4 and 3.5); a
+bench that moves the robot is Mission Control's calibration (the operator, 2026-12-09).

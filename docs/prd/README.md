@@ -15,3 +15,5 @@ surface ([How we decide and document](../process.md), [the surface map](../surfa
   platform](PRD-004-robot-integration.md) (Accepted, 2026-12-08; drafted 2026-11-30)
 - [PRD-005 — Training and evaluation: making a plugin, evaluating it, adopting
   it](PRD-005-training-and-evaluation.md) (Accepted, 2026-12-08; drafted 2026-11-30)
+- [PRD-007 — The Workshop: every sensor we own, on a bench, in each simulator and
+  live](PRD-007-workshop.md) (Proposed, 2026-12-09)

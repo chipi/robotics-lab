@@ -127,6 +127,8 @@ nav:
     - RFC-0039 — Sensor kits for the LEGO robots: rfc/RFC-0039-lego-sensor-kits.md
     - RFC-0040 — Locations and prior maps: rfc/RFC-0040-locations-and-prior-maps.md
     - "RFC-0041 — Language and vision models in the lab": rfc/RFC-0041-language-models-in-the-lab.md
+    - "RFC-0042 — The Workshop": rfc/RFC-0042-the-workshop.md
+    - "RFC-0043 — Sensor profiles and units": rfc/RFC-0043-sensor-profiles-and-units.md
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md
@@ -134,6 +136,7 @@ nav:
     - PRD-003 — The Observatory: prd/PRD-003-observatory.md
     - PRD-004 — Robot integration: prd/PRD-004-robot-integration.md
     - PRD-005 — Training and evaluation: prd/PRD-005-training-and-evaluation.md
+    - PRD-007 — The Workshop: prd/PRD-007-workshop.md
   - UX specs (UXS):
     - Overview: uxs/README.md
     - UXS-001 — The Observatory (was miniview): uxs/UXS-001-miniview.md
@@ -182,6 +185,7 @@ nav:
     - "Handover: the MVP 1 wrap-up, for the next session": wip/HANDOVER.md
     - "The acceptance pass after RFC-0038 step 10": wip/ACCEPTANCE-PASS.md
     - "The Workshop: plan": wip/WORKSHOP-PLAN.md
+    - "Onboarding a sensor: the stages and the fourteen gaps": wip/SENSOR-ONBOARDING.md
     - "The learning arc: the plan and its gates": wip/LEARNING-ARC-PLAN.md
     - "The learning arc: findings": wip/LEARNING-ARC-FINDINGS.md
     - "The Observatory: roadmap to the real robots": wip/OBSERVATORY-ROADMAP.md
