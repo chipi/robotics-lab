@@ -27,7 +27,7 @@ choices behind it, one line each:
 | [ADR-0035](adr/ADR-0035-a-robot-is-a-type-of-robot.md) | One navigator for every robot: plugins by capability, the map is the core's, a location is a site |
 | [ADR-0020](adr/ADR-0020-robots-behind-our-own-interfaces.md) | Robots sit behind our own interfaces; robotd and ROS 2 are peer robot types |
 | [ADR-0024](adr/ADR-0024-who-can-stop-or-act.md) | One gate per robot, STOP always works, irreversible acts are the operator's |
-| [ADR-0025](adr/ADR-0025-three-surfaces.md) | Mission Control operates, the Observatory explains, the operator's stack keeps |
+| [ADR-0038](adr/ADR-0038-apps-on-one-platform.md) | Apps on one platform: one writer per kind of state, a small STOP path, viewers never command (supersedes ADR-0025) |
 | [ADR-0026](adr/ADR-0026-goals-are-the-unit-of-operation.md) | Goals are the unit of operation; an LLM never moves a robot |
 | [ADR-0027](adr/ADR-0027-simulator-first.md) | A simulator is a host kind; the platform keeps wall time; real runs rehearse first |
 | [ADR-0028](adr/ADR-0028-the-learning-lifecycle.md) | The method moves between robots, a model is its checksums, the operator promotes |

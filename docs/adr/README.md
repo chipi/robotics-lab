@@ -52,7 +52,8 @@ their time: miniview is now the Observatory (RFC-0018), and the run file's wire 
 - One run record: [ADR-0004 — MCAP the record of truth, a derived
   index](ADR-0004-runs-in-mcap-with-derived-index.md) and
   [ADR-0007 — The run file, format 2](ADR-0007-run-file-format-2.md) (Accepted)
-- [ADR-0025 — Three surfaces, one job each](ADR-0025-three-surfaces.md) (Accepted)
+- [ADR-0025 — Three surfaces, one job each](ADR-0025-three-surfaces.md) (Superseded by ADR-0038,
+  2026-12-09)
 - [ADR-0026 — Goals are the unit of operation, and an LLM never moves the
   robot](ADR-0026-goals-are-the-unit-of-operation.md) (Accepted; missions Accepted in
   [RFC-0030](../rfc/RFC-0030-missions.md), amended 2026-12-08, not built)
@@ -80,7 +81,7 @@ their time: miniview is now the Observatory (RFC-0018), and the run file's wire 
 The repository's layout and its import rule (`apps/`, `libs/`, `robots/`; who may import whom,
 checked by `scripts/check_boundaries.py` on every `make lint`;
 [RFC-0018](../rfc/RFC-0018-lab-projects-and-seams.md), [RFC-0022](../rfc/RFC-0022-platform-layout-and-names.md))
-hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own.
+hold ADR-0022's and ADR-0038's boundaries in code; they have no ADR of their own.
 
 ## Design records
 
@@ -126,5 +127,7 @@ hold ADR-0022's and ADR-0025's boundaries in code; they have no ADR of their own
 - [ADR-0037 — A robot is onboarded by procedures that write its measured error budget into its
   profile, in two rounds](ADR-0037-onboarding-writes-the-error-budget.md) (Accepted, 2026-12-03,
   written 2026-12-08)
+- [ADR-0038 — Apps on one platform: one writer per kind of state, a small STOP path, viewers
+  never command](ADR-0038-apps-on-one-platform.md) (Accepted, 2026-12-09; supersedes ADR-0025)
 
 Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here, or rows of the inventory.

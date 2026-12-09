@@ -12,7 +12,7 @@ The piece and layer of each view are an assignment, not a fact read from the cod
 
 ## The surfaces at a glance
 
-| Surface | Job ([ADR-0025](adr/ADR-0025-three-surfaces.md)) | Code | PRD | UX spec | Contract | Guide |
+| Surface | Job ([ADR-0038](adr/ADR-0038-apps-on-one-platform.md)) | Code | PRD | UX spec | Contract | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
 | Mission Control (page) | Operate: robots, goals, sites, profiles, calibration, STOP | `apps/mission-control/src/mission_control/web/` | [PRD-002](prd/PRD-002-mission-control.md) | none | [`apps/mission-control/CONTRACT.md`](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md) | [Mission Control](guides/mission-control.md) |
 | Mission Control (MCP) | The same API for an agent, simulator by default, no fire | `mission_control/mcp_server.py` (43 tools) | with PRD-002 | n/a | the same, "MCP" | none |

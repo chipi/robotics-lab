@@ -6,7 +6,7 @@ the mockup the same day; the plan, its timing and its phases accepted by the ope
 
 - **Authors**: drafted by an agent for Marko Dragoljevic
 - **Surfaces**: the Workshop (new; [RFC-0042](../rfc/RFC-0042-the-workshop.md) section 3.1 places it
-  against [ADR-0025](../adr/ADR-0025-three-surfaces.md)), Mission Control (leases, the Body
+  under [ADR-0038](../adr/ADR-0038-apps-on-one-platform.md)), Mission Control (leases, the Body
   inspector later), the Observatory (bench cases, sessions as runs)
 - **Related RFCs**: [RFC-0042](../rfc/RFC-0042-the-workshop.md) (the app, its seams, its phases),
   [RFC-0043](../rfc/RFC-0043-sensor-profiles-and-units.md) (sensor profiles, units, schemas),
@@ -208,10 +208,9 @@ session can be run against it.
 
 ## Open questions for the operator
 
-1. **The third app.** ADR-0025 says "no third app, container or origin for a new feature unless a
-   named trigger fires", and makes Mission Control "the only surface that changes anything"
-   (calibration included). RFC-0042 section 3.1 proposes the trigger and an amendment; this PRD
-   assumes it is accepted.
+1. **The third app.** Decided by the operator 2026-12-09: ADR-0025 is superseded by
+   [ADR-0038](../adr/ADR-0038-apps-on-one-platform.md): an app is added by the kind of state it
+   owns, and the Workshop owns units and sensor-page proposals (RFC-0042 section 3.1).
 2. **Where a unit's record lives.** The installation file (per machine, not in the repository), as
    assumed here, or a store the Workshop owns.
 3. **Who writes an accepted unit calibration.** The Workshop, or Mission Control (today's owner of

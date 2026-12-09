@@ -26,10 +26,11 @@ drafted 2026-11-30; its open questions decided by the operator the same day.
 
 Mission Control is where the operator, and an agent acting for the operator, make robots do
 things: pick a robot, see whether it is fit to go, give it a goal, watch it, and stop it. It is the
-only surface that changes anything ([ADR-0025](../adr/ADR-0025-three-surfaces.md)); the Observatory
-explains what happened and never sends a command. It has two faces on one API: a web page and an
-MCP server. Today it operates the simulated duck, the NXT and a fake robot, and has an adapter for
-the real duck (`duck_real.py`, refused until a robot file sets `allow_real_runs`; no real duck has
+only surface that changes a robot or what it runs
+([ADR-0038](../adr/ADR-0038-apps-on-one-platform.md)); the Observatory explains what happened
+and never sends a command. It has two faces on one API: a web page and an MCP server. Today it
+operates the simulated duck, the NXT and a fake robot, and has an adapter for the real duck
+(`duck_real.py`, refused until a robot file sets `allow_real_runs`; no real duck has
 run it); in MVP 2 it also
 operates the TurtleBot3 Burger (simulated first, real at the end).
 

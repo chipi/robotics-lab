@@ -146,7 +146,7 @@ nav:
     - ADR-0022 — The truth rule: adr/ADR-0022-the-truth-rule.md
     - ADR-0023 — The layer model: adr/ADR-0023-the-layer-model.md
     - ADR-0024 — Who can stop or act: adr/ADR-0024-who-can-stop-or-act.md
-    - ADR-0025 — Three surfaces, one job each: adr/ADR-0025-three-surfaces.md
+    - "ADR-0025 — Three surfaces, one job each (superseded)": adr/ADR-0025-three-surfaces.md
     - ADR-0026 — Goals are the unit of operation: adr/ADR-0026-goals-are-the-unit-of-operation.md
     - ADR-0027 — Simulator first: adr/ADR-0027-simulator-first.md
     - ADR-0028 — The learning lifecycle: adr/ADR-0028-the-learning-lifecycle.md
@@ -180,6 +180,7 @@ nav:
     - ADR-0020 — Robots behind our own interfaces: adr/ADR-0020-robots-behind-our-own-interfaces.md
     - ADR-0021 — One design system and one 3D stage: adr/ADR-0021-one-design-system-and-3d-stage.md
     - ADR-0037 — Onboarding writes the error budget: adr/ADR-0037-onboarding-writes-the-error-budget.md
+    - ADR-0038 — Apps on one platform: adr/ADR-0038-apps-on-one-platform.md
   - In progress:
     - Overview: wip/README.md
     - "Handover: the MVP 1 wrap-up, for the next session": wip/HANDOVER.md

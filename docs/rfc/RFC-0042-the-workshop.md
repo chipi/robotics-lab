@@ -5,8 +5,8 @@ same day ([the plan](../wip/WORKSHOP-PLAN.md)); the product is
 [PRD-007](../prd/PRD-007-workshop.md); the sensor profile and unit formats are
 [RFC-0043](RFC-0043-sensor-profiles-and-units.md). Nothing here is built.
 **Date:** 2026-12-09
-**Builds on:** [ADR-0025](../adr/ADR-0025-three-surfaces.md) (three surfaces; amended by this RFC
-if accepted, section 3.1), [RFC-0033](RFC-0033-seams-and-standards.md) (the seam register),
+**Builds on:** [ADR-0038](../adr/ADR-0038-apps-on-one-platform.md) (apps on one platform,
+section 3.1), [RFC-0033](RFC-0033-seams-and-standards.md) (the seam register),
 [RFC-0039](RFC-0039-lego-sensor-kits.md) (the sensor kits),
 [RFC-0038](RFC-0038-navigator-for-any-robot.md) (`range1d@1`),
 [ADR-0021](../adr/ADR-0021-one-design-system-and-3d-stage.md) (one design system and 3D stage).
@@ -32,7 +32,7 @@ it runs, what it reads and writes, which seams it uses or adds, and in what orde
   none (`apps/mission-control/CONTRACT.md:90-100`).
 - **Runs**: format 2, written by every writer and read by the Observatory
   (`apps/observatory/CONTRACT.md`, "Runs on disk"). Mission Control reaches the Observatory only
-  through its API (ADR-0025 decision 4).
+  through its API (ADR-0038 rule 4).
 - **Simulators**: `libs/simhost` (host kind, seam 5), scene files `runfile.scenefile` (seam 12),
   the LEGO robots in MuJoCo ([RFC-0037](RFC-0037-lego-in-mujoco.md)).
 - **Apps**: `apps/mission-control`, `apps/observatory`, `apps/nxt-web`, `apps/ev3-gate`; one web
@@ -40,23 +40,21 @@ it runs, what it reads and writes, which seams it uses or adds, and in what orde
 
 ## 3. Proposal
 
-### 3.1 A third job, and the trigger ADR-0025 asks for
+### 3.1 Its place under ADR-0038
 
-ADR-0025: "No third app, container or origin for a new feature unless a named trigger fires", and
-Mission Control "is the only surface that changes anything: robots, goals, sites and areas, profile
-versions, calibration, STOP".
+[ADR-0038](../adr/ADR-0038-apps-on-one-platform.md) (accepted 2026-12-09, superseding ADR-0025)
+adds an app by the state it owns. The Workshop's job is neither operating a robot nor explaining a
+run: it is **testing a sensor**, and most of its sensors are not on a robot (a camera on the desk,
+a lidar on order). Under its rules:
 
-The Workshop's job is neither operating a robot nor explaining a run: it is **testing a sensor**,
-and most of its sensors are not on a robot (a camera on the desk, a lidar on order). Proposed
-amendment, the trigger named:
-
-1. **The trigger:** a job with its own objects (sensor models, units, benches, sessions) that
-   exist without a robot. The Workshop is the third job: "the Workshop tests sensors".
-2. **Same platform:** one more process behind the same origin and shell (`/workshop/`, forwarded
-   as `/control/` is), the same `libs/web`, ADR-0021's design system. No new container.
-3. **What it may change:** sensor pages and unit records only, and only as proposals the operator
-   accepts (section 3.7). It never drives, never holds STOP, never edits a robot profile's
-   robot-side numbers (port, mount, reflex), never writes a profile version.
+1. **The state it owns (rule 7):** units, and proposals to change sensor pages, bench files and
+   adapters (whose writer is the repository, by reviewed change). Bench sessions are runs; the
+   program that records them writes them.
+2. **Same platform (rule 5):** one more process behind the same origin and shell (`/workshop/`,
+   forwarded as `/control/` is), the same `libs/web`, ADR-0021's design system. No new container.
+3. **What it never does (rules 1 to 3):** drive, hold STOP, write a profile version, or edit a
+   robot profile's robot-side numbers (port, mount, reflex). It asks Mission Control for a lease or
+   a motion bench (rule 2).
 4. **Robot calibration stays Mission Control's** (odometry, the error budget's terms), and so does
    every bench that needs the robot to move: **decided by the operator 2026-12-09**, a bench file
    that says `needs_motion` is run by Mission Control as a calibration under a lease; the Workshop
@@ -140,7 +138,7 @@ were walked through with the NXT ultrasonic, the EV3 gyro, the OAK-D Lite and th
   `held_out`), the readings, the truth, the settings used, a result per step and the score, and a
   report (`report.json` and renders of the bench scene: the sensor, its beam,
   frustum or rays, the targets, the hits). The Observatory lists and opens sessions like any run;
-  the Workshop links to them (ADR-0025 decision 5).
+  the Workshop links to them (ADR-0038 rule 6).
 - **Unit confirmation:** a live session starts by confirming its units: from the serial where the
   device reports one (the cameras' SDKs, the lidar), by the operator where it has none (LEGO
   sensors, by the label on the unit).
@@ -214,8 +212,8 @@ Ordered as the operator accepted, 2026-12-09 ([the plan](../wip/WORKSHOP-PLAN.md
 
 ## 5. Open questions
 
-1. **ADR-0025.** Decided by the operator 2026-12-09: amend it as section 3.1 says (a third job,
-   "the Workshop tests sensors", behind the same origin); ADR-0025 carries the amendment.
+1. **The platform rule.** Decided by the operator 2026-12-09: ADR-0025 is superseded by
+   ADR-0038 (apps added by the state they own); section 3.1 places the Workshop under it.
 2. **Unit calibration's owner.** The Workshop (recommended: it is a sensor's, not a robot's) or
    Mission Control (today's owner of calibration).
 3. **Where units live.** The installation file (recommended: per machine, the operator's, nothing
@@ -232,7 +230,7 @@ Ordered as the operator accepted, 2026-12-09 ([the plan](../wip/WORKSHOP-PLAN.md
 ## 6. Alternatives considered
 
 - **Workshop pages in Mission Control.** No new process; but Mission Control holds the lock and
-  STOP, and ADR-0025 keeps the heavy readers out of that process. Benches render 3D scenes and
+  STOP, and ADR-0038 rule 1 keeps the heavy work off that path. Benches render 3D scenes and
   replay recordings.
 - **Workshop pages in the Observatory.** Breaks ADR-0005: the Observatory sends no commands, and
   live mode and proposals are actions.
