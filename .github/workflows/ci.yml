@@ -53,7 +53,8 @@ jobs:
 
   pages:
     name: Observatory pages (Chromium)
-    runs-on: ubuntu-latest
+    # ubuntu-latest images from 20261207 (26.04) lack fonts playwright --with-deps installs
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -102,7 +103,7 @@ jobs:
 
   compat:
     name: A run opens in Rerun and the Observatory (Lichtblick skipped)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
