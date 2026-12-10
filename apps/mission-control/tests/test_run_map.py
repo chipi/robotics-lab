@@ -174,6 +174,21 @@ end(b["run"])
 st, b = call("POST", f"/goals/{gid}/runs", {"robots": ["nxt-sim"], "start_pose": SP, "map_mode": "prior", "map": {"id": third["id"]}})
 check("a library goal's run takes a prior map too", st == 201 and SEEN["nxt-sim"][-1].get("map", {}).get("sha256") == third["sha256"], (st, b))
 end(b["run"])
+# a saved live map from a run that was not placed has no place in the site frame (RFC-0040 3.4, step S6): not planned on until it is placed by hand
+own = mc.sites.save_live_map("flat", name="Own frame", grid={"res_m": 0.05, "origin": [0.0, 0.0], "width": 4, "height": 3, "cells": "#...#.?..#.?"},
+                             placed=False, provenance={"goal_run": 0})
+before = runs_count()
+st, b = call("POST", "/goal-runs", {"goal": POINT, "robots": ["nxt-sim"], "start_pose": SP, "map_mode": "prior", "map": {"id": own["id"]}})
+check("a map whose frame is not the site's (saved from a run with no start pose) is refused as a prior map: 422 map_not_placed, no run",
+      code((st, b)) == (422, "map_not_placed") and runs_count() == before, (st, b))
+check("... and the Goal panel's choice does not offer it", "prior:own-frame" not in [c["key"] for c in call("GET", "/robots/nxt-sim/map-choices")[1]["choices"]])
+call("PUT", f"/sites/flat/maps/{own['id']}", {"anchor": {"x": 0.0, "y": 0.0, "yaw": 0.0}})
+st, b = call("POST", "/goal-runs", {"goal": POINT, "robots": ["nxt-sim"], "start_pose": SP, "map_mode": "prior", "map": {"id": own["id"]}})
+check("... placed by hand it is planned on, with the anchor the hand gave", st == 201 and SEEN["nxt-sim"][-1].get("map", {}).get("sha256") == own["sha256"]
+      and SEEN["nxt-sim"][-1]["map"]["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0}, (st, b))
+end(b["run"])
+check("... and the Goal panel's choice offers it from then on", "prior:own-frame" in [c["key"] for c in call("GET", "/robots/nxt-sim/map-choices")[1]["choices"]])
+call("DELETE", f"/sites/flat/maps/{own['id']}")
 st, b = call("POST", "/goal-runs", {"goal": POINT, "robots": ["nxt-sim"], "start_pose": SP, "map_mode": "prior", "map": {"id": "no-such-map"}})
 check("an unknown map: 404 not_found, no run", code((st, b)) == (404, "not_found") and b["error"]["what"] == "map", (st, b))
 annex_map = import_map("annex", "Annex plan")

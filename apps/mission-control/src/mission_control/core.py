@@ -19,7 +19,7 @@ from .alarms import RecentAlarms
 from .auth import Tokens
 from .events import EventBus
 from .robots import RobotRuntime, make_adapter
-from .sites import Sites
+from .sites import UNPLACED, Sites
 from .telemetry import make as make_telemetry_hook
 from .store import Store, dumps, loads
 
@@ -410,6 +410,8 @@ class MissionControl:
         row = self.sites.get_map(site_id, mid)
         if row["retired"]:
             raise conflict("map_retired", f"the map {mid!r} of the site {site_id!r} is retired", site=site_id, map=mid)
+        if row["anchor"].get("by") is None:
+            raise invalid(UNPLACED, "map_not_placed")
         path, _ = self.sites.map_file(site_id, mid, "yaml")
         anchor = {k: row["anchor"][k] for k in ("x", "y", "yaw")}
         return {"mode": "prior", "id": mid, "map": {"path": str(path), "sha256": row["sha256"], "source": row["source"], "anchor": anchor}}
@@ -437,7 +439,7 @@ class MissionControl:
         if runner and not self._real(rt, "sim"):
             choices.append({"key": "scene", "mode": "scene", "label": "the simulator's scene (a known map)"})
         if runner and site_id is not None:
-            maps = self.sites.maps(site_id)
+            maps = [m for m in self.sites.maps(site_id) if m["anchor"].get("by")]      # a map with no place in the site frame is refused as a prior map
             for m in sorted(maps, key=lambda m: not m["default"]):
                 choices.append({"key": f"prior:{m['id']}", "mode": "prior", "map": {"site": site_id, "id": m["id"]},
                                 "label": m["name"] + (" (the site's default)" if m["default"] else "")})

@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import calibration, description, profiles
+from . import calibration, description, mapsave, profiles
 from .auth import unauthorized
 from .core import MissionControl
 from .errors import ApiError, invalid, not_found
@@ -454,6 +454,11 @@ def maps_list(c: Ctx):
 @route("POST", "/sites/{s}/maps")
 def maps_import(c: Ctx):
     return 201, {"ok": True, "map": c.mc.sites.import_map(c.args["s"], c.body)}
+
+
+@route("POST", "/sites/{s}/maps/save")
+def maps_save(c: Ctx):
+    return 201, {"ok": True, "map": mapsave.save_run_map(c.mc, c.args["s"], c.body)}
 
 
 @route("GET", "/sites/{s}/maps/{m}")
