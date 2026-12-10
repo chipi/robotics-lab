@@ -30,6 +30,7 @@ GAP = (0.35, 0.60, 1.55, 2.05)
 
 def remember(poses_and_ranges) -> Navigator:
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.range = plugins.load(prof)["range_sensing"]
     nav.layer_m, nav.fp, nav.goal_clearance_m = nav.range.layer_m, prof.footprint, None
     nav.blocked, nav._seen, nav._low, nav._map_raw = [], set(), {}, SCENE

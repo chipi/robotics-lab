@@ -25,6 +25,7 @@ def check(name, cond, detail=""):
 def walking_after(vx):
     sent = []
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.frames_on, nav.speed_cap, nav.controller = False, None, types.SimpleNamespace(lateral=False)
     nav.localisation = types.SimpleNamespace(commanded=lambda *a: None, pose=lambda: None)
     nav.locomotion = types.SimpleNamespace(command=lambda vx, vyaw, vy: sent.append((vx, vyaw, vy)))

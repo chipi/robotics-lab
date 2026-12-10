@@ -53,6 +53,7 @@ class Latest:
 def navigator(pose):
     """A Navigator with its sockets replaced: commands are collected, the log is in memory."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.robot, nav.loc, nav.state, nav.body = Calls(), Pose(pose), Latest(), None
     nav.localisation = nav.loc
     nav.locomotion = DuckWalk(load("sim"))
@@ -131,6 +132,7 @@ check("a state with only an IMU adds no odometry", "odom_raw" not in rows(partia
 from duck_lab.nav.runlog import JOINTS, SIGNALS  # noqa: E402
 
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 nav._fv, nav.range, nav.sense = None, None, {}
 angles = [round(0.01 * i, 2) for i in range(15)]
 v = nav._signal_values({"joints": angles})

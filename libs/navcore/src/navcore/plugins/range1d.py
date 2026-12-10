@@ -74,10 +74,11 @@ class RangeView:
             p["state_t_ns"] = int(self.state["t_ns"])
             if self.dt_ms is not None:
                 p["pair_dt_ms"] = round(self.dt_ms, 3)
-        if self.ok and self.pose is not None:
-            p["pose"] = list(self.pose[:3])
-            p["derived"] = {"points": self.points, "drop_points": [], "block_m": self.block} if self.block is not None else \
-                {"points": self.points, "drop_points": []}
+        if self.ok:
+            if self.pose is not None:
+                p["pose"] = list(self.pose[:3])
+            pts = self.points or []         # a frame not placed has no points in map metres, but its blocking distance is the reflex's and is kept
+            p["derived"] = {"points": pts, "drop_points": [], "block_m": self.block} if self.block is not None else {"points": pts, "drop_points": []}
         if self.capture is not None:
             p["capture"] = self.capture
         return p

@@ -80,6 +80,7 @@ def frame(drops=(), block=None):
 
 def navigator(script, vx=0.3, nearest_mm=600, pose=(1.0, 2.5, 0.0)):
     nav = Scripted.__new__(Scripted)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc({"res_m": 0.05, "origin": [0.0, 0.0], "width": 100, "height": 100, "cells": "." * 10000})
     nav.configure(REAL)
     nav.localisation.bind(nav.mapd)

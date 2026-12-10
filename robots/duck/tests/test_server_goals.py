@@ -161,6 +161,7 @@ check("a running goal's progress carries the plan it follows, in the pose's fram
       and abs(plans[0][-1][0] - 3.0) < 0.2 and abs(plans[0][-1][1] - 2.5) < 0.2, [seen[:2], len(seen)])
 check("a finished goal's progress carries no plan", "plan" not in got["point"]["status"]["progress"], got["point"]["status"]["progress"])
 long_nav = server.Navigator.__new__(server.Navigator)
+long_nav._init_capture()
 long_nav._following = ([(0.01 * i, 0.0, 0.0) for i in range(1000)], types.SimpleNamespace(target_index=100))
 thin = long_nav.plan_ahead()
 check("a long path is thinned to at most 200 points, from where the robot is, the goal kept",

@@ -149,6 +149,7 @@ import threading  # noqa: E402
 from duck_lab.nav.run import Navigator  # noqa: E402
 
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 nav.semantic, nav._sem_lock, nav.blocked = None, threading.Lock(), []
 check("no semantic map: no points for the cost map", nav.semantic_points() == [])
 nav.semantic = m

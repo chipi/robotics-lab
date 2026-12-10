@@ -283,6 +283,7 @@ check("the duck can look", head.capable is True and head.settled() is False)
 
 # a robot that cannot look: the navigator leaves the spot unseen, not blocked
 nv = Navigator.__new__(Navigator)
+nv._init_capture()
 nv.configure(P)
 rows2 = []
 nv.record = lambda **kw: rows2.append(kw)

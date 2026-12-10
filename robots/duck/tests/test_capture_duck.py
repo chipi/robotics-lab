@@ -46,6 +46,7 @@ def line(a, b, f):
 
 def navigator():
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(P)
     nav.scale, nav.loc = 1.0, Localizer(P.localisation.fix)
     nav.localisation.belief = nav.loc

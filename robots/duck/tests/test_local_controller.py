@@ -104,6 +104,7 @@ def make_grid(width, height, res=0.05):
 
 def navigator(controller=None, pose=(1.0, 2.5, 0.0), nearest_mm=600, cap=None, profile=REAL):
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc(make_grid(100, 100))
     nav.configure(profile)
     nav.localisation.bind(nav.mapd)

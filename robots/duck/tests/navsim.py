@@ -126,6 +126,7 @@ class Scenario(Navigator):
 
 def navigator(clock, sim, pose, blocked=(), drops=(), script=None, hook=None, fixes=(), recover=False, cap=None, nearest_mm=600, tweak=None, suspected=()):
     nav = Scenario.__new__(Scenario)
+    nav._init_capture()
     nav.robot, nav.mapd, nav.state, sim.nav, nav.client = sim, sim, sim, nav, None
     nav.configure(REAL)
     nav.localisation.bind(sim)

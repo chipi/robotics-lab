@@ -247,6 +247,7 @@ class Rpc:
 def navigator(nearest_mm=600, pose=(1.0, 2.5, 0.0)):
     """A Navigator in the real duck's variant, its sockets replaced; the pose (1.0, 2.5) facing +x on a 5 m square of floor."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc({"res_m": 0.05, "origin": [0.0, 0.0], "width": 100, "height": 100, "cells": "." * 10000})
     nav.configure(REAL)
     nav.localisation.bind(nav.mapd)
@@ -379,6 +380,7 @@ class Odometry:
 
 def rest_nav(state, lease_lost_after=None):
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.state, nav.commands, nav.rows = state, [], []
     nav.record = lambda **e: nav.rows.append(e)
     nav.locomotion = DuckWalk(REAL)

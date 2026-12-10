@@ -126,9 +126,9 @@ class FrameView:
                           "tof": {"pos": list(st["frames"]["tof"]["pos"]), "quat": list(st["frames"]["tof"]["quat"])}}
             if self.pose is not None:
                 p["pose"] = list(self.pose[:3])          # as it was used, not rounded: a replay places the points with it
-                p["derived"] = {"points": self.points, "drop_points": [list(d) for d in self.drops]}
-                if self.block is not None:
-                    p["derived"]["block_m"] = self.block
+            p["derived"] = {"points": self.points or [], "drop_points": [list(d) for d in self.drops]}      # a frame not placed keeps its pose-free fields
+            if self.block is not None:
+                p["derived"]["block_m"] = self.block
         if self.capture is not None:
             p["capture"] = self.capture
         return p

@@ -218,6 +218,7 @@ for label, spec in PLUGIN_SETS.items():
         check(f"{tag} pinned: obstacle_points 32, low_points 8, below_counts and unseen_ahead answers",
               answers == (32, 8, True, False, True, False, (0.2, 0.0)), answers)
         nav = Navigator.__new__(Navigator)
+        nav._init_capture()
         nav.configure(profile)
         read = {k: getattr(nav, k) for k in ("pivot_drop_m", "pivot_edge_m", "pivot_obstacle_m", "tight_pivot_m", "arc_clear_mm",
                                              "reflex_ahead_m", "reflex_half_w_m", "emergency_mm", "scale")}
@@ -250,6 +251,7 @@ check("streams: sockets with no depth socket give state only", streams({"robot":
 def watched(profile, **kw):
     """Run the real `_watchdog` loop over a navigator configured with `kw`, every stream already past its limit; which streams it says."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(profile, **kw)
     said, stopped = [], []
     nav.anomaly = lambda kind, why, **extra: said.append(extra["values"]["stream"])

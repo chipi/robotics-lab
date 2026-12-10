@@ -31,6 +31,7 @@ GAP = (0.35, 0.60, 1.55, 2.05)       # x0, x1, y0, y1: the gap in the bedroom wa
 
 def navigator(p) -> Navigator:
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.range = plugins.load(p)["range_sensing"]
     nav.layer_m, nav.fp, nav.goal_clearance_m = nav.range.layer_m, p.footprint, None
     nav.blocked, nav._seen, nav._low, nav._map_raw = [], set(), {}, SCENE

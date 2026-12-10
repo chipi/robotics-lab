@@ -222,9 +222,7 @@ class Navigator:
         self._states = collections.deque(maxlen=STATE_KEEP)     # (t_ns, robot state), newest last: what a frame is paired with
         self._ranges = collections.deque(maxlen=RANGE_KEEP)     # (arrival time, depth frame), newest last: the local controller's history
         self._fv = None          # the newest depth frame, paired and derived (FrameView): the reflex and the drop guard read it, placed or not
-        self._pending = collections.deque()                     # (FrameView, capture ns, arrival s) waiting for the state after the capture time; at most PENDING_KEEP
-        self._placed = collections.deque(maxlen=PLACED_KEEP)    # frames placed at their capture time, taken by the tick (_take_placed) for the memory
-        self._capture_lock = threading.Lock()                   # the depth stream's thread places a frame, the state stream's thread places the pending ones
+        self._init_capture()
         self.sense = {}          # what go_to decides on this tick (room_m, turning), for the signals; empty outside go_to
         self._logging_failed = False
 
@@ -809,7 +807,7 @@ class Navigator:
                                                           target=list(target)))
             return {"status": "unseen"}
         hold = self._hold
-        view = lambda: self._fv                    # noqa: E731
+        view = self._newest_view
         self.glanced.append(tuple(target))
         look = self.looking.look_at(target, pose, hold, view, TICK_S)
         if "failed" in look:
@@ -923,16 +921,15 @@ class Navigator:
         """Remember a frame's obstacle points within the range sensor's layer_m, placed with the pose of the state the frame was paired with
         (fv.pose), the tick's only when the frame has none: frames come at 15 Hz and ticks at 10 Hz, and during a pivot at
         0.8 rad/s the tick's pose is up to 0.08 rad off, a point at 0.6 m some 5 cm (the review of 2026-11-16)."""
-        if not self._is_placed(fv):
+        if not fv.ok or not self._is_placed(fv):
             return []               # no pose at its capture time (navcore.capture): a wrong point is worse than a missing one the next frame replaces
         pose = fv.pose or tick_pose     # the tick's only for a frame nobody placed (placed None) and derived with no pose
         pts = self.range.obstacle_points(fv.frame, fv.state, within_m=self.layer_m)
         explains = getattr(self.range, "map_explains", None)       # only a sensor whose echo can come from off its axis (range1d@1's cone) has it
         if pts and explains is not None and explains(fv.frame, pose, self._map_raw or self.mapd_grid(), self.ring_m):
             pts = []       # the map's own surface, which the planner grows already: a point on the beam's axis would be a wall where there is none
-        return self._remember(pts, pose) + \
-            self._remember_low(self.range.low_points(fv.frame, fv.state, within_m=self.layer_m), pose,
-                               (fv.frame.get("seq"), fv.frame.get("t_ns")))
+        return self._remember(pts, pose) + (
+            self._remember_low(self.range.low_points(fv.frame, fv.state, within_m=self.layer_m), pose, (fv.frame.get("seq"), fv.frame.get("t_ns"))) if self._low_counts else [])
 
     def _remember_low(self, pts: list, pose: tuple, frame_key) -> list:
         """Low-band points (cliff.low_points) join the memory once LOW_FRAMES different frames saw their LOW_CELL_M
@@ -948,6 +945,7 @@ class Navigator:
         if self._pending:
             with self._capture_lock:
                 self._resolve()
+            self._run_effects()
         if self._beat:
             self._beat["state"].seen(time.monotonic())
             self._check_head(s)
@@ -987,18 +985,16 @@ class Navigator:
         t, st = min(states, key=lambda e: abs(e[0] - t_ns))
         return st, (t - t_ns) / 1e6
 
-    def __getattr__(self, name: str):
-        """The frame placing's three members are made on first use, so a navigator built without __init__ (the tests build them by hand, a list of members each)
-        has them; any other member that is not there is the AttributeError it always was."""
-        if name == "_pending":
-            self.__dict__[name] = collections.deque()
-        elif name == "_placed":
-            self.__dict__[name] = collections.deque(maxlen=PLACED_KEEP)
-        elif name == "_capture_lock":
-            self.__dict__[name] = threading.Lock()
-        else:
-            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
-        return self.__dict__[name]
+    _low_counts = True       # False while the tick remembers the placed frames before the newest: the low band's persistence counts one frame a tick
+
+    def _init_capture(self) -> None:
+        """The members of the frame placing (navcore.capture). __init__ calls it; a test that builds a navigator with __new__ calls it too."""
+        self._pending = collections.deque()      # (FrameView, capture ns, arrival s) waiting for the state after the capture time; at most PENDING_KEEP
+        self._placed = collections.deque(maxlen=PLACED_KEEP)    # frames placed at their capture time, taken by the tick (_take_placed) for the memory
+        self._capture_lock = threading.Lock()    # decisions only: the depth thread appends a frame, the state thread resolves the waiting ones. No I/O under it
+        self._effects = collections.deque()      # decided frames whose side effects (memory feeds, the run log) are still to run, in decision order
+        self._effects_lock = threading.Lock()    # one thread at a time applies them; a thread that finds it taken leaves its entries to that one
+        self._last_placed = None                 # the newest frame placed: what the reflex's geometry and the glance read while _fv still waits
 
     @staticmethod
     def _is_placed(fv) -> bool:
@@ -1023,14 +1019,8 @@ class Navigator:
         self._fv = fv
         if self._ranges is not None:
             self._ranges.append((time.monotonic(), fv.frame))
-        if not stamp or state is None:      # a frame with no stamp, or before any state: paired as it always was
-            pose = None
-            if state is not None:
-                try:
-                    pose = self.localisation.to_map(odom_pose(state))
-                except (KeyError, TypeError, ValueError):
-                    pass
-            self._decide(fv, arrived, pose, capture.capture_ns(stamp, 0.0), "unstamped" if not stamp else "no state yet", [])
+        if not stamp or state is None:
+            self._unstamped(fv, state, arrived, stamp)
             return
         cap_t = capture.capture_ns(stamp, getattr(self.range, "latency_ms", 0.0))
         with self._capture_lock:
@@ -1039,43 +1029,76 @@ class Navigator:
                 self._decide(old[0], old[2], None, old[1], f"pushed out: {PENDING_KEEP} frames were waiting for a state", [])
             self._pending.append((fv, cap_t, arrived))
             self._resolve()
+        self._run_effects()
+
+    def _unstamped(self, fv, state, arrived: float, stamp: int) -> None:
+        """A frame with no stamp, or before any state, has no capture time to place by, and is kept as it always was: with the pose of the state it is paired
+        with, or when that is not there (no state, or no belief to map it) with the tick's pose at the tick that remembers it. The record says which."""
+        pose = None
+        if state is not None:
+            try:
+                pose = self.localisation.to_map(odom_pose(state))
+            except (KeyError, TypeError, ValueError):
+                pass
+        why = "unstamped" if not stamp else "no state yet"
+        if pose is not None:
+            with self._capture_lock:
+                self._decide(fv, arrived, pose, capture.capture_ns(stamp, 0.0), why + ": placed with the paired state's pose, as before", [])
+        else:
+            fv.placed = None            # not decided by navcore.capture: the tick remembers it with its own pose, as before
+            fv.capture = {"ns": capture.capture_ns(stamp, 0.0), "latency_ms": 0.0, "placed": False, "why": why + ": no pose; remembered with the tick's pose, as before", "states": []}
+            with self._capture_lock:
+                self._effects.append((fv, arrived, None))
+        self._run_effects()
 
     def _resolve(self) -> None:
-        """Place the pending frames whose capture time the states now bracket (the lock held). A frame whose capture is later than the newest state waits;
-        one earlier than the oldest state held, or in a bracket wider than the cap, or across a restart of the odometry (`epoch`), is not placed."""
-        states = list(self._states)
+        """Place the pending frames whose capture time the states now bracket (the capture lock held). A frame whose capture is later than the newest state waits;
+        one earlier than the oldest state held, or in a bracket wider than the cap, or across a restart of the odometry (`epoch`), is not placed. Each frame leaves
+        the queue before it is decided, so an exception cannot make the next call decide it twice; the states are sorted, so one that arrived out of order cannot
+        bracket wrongly (the frames are taken in arrival order, which is the order their effects run in: floor and suspects count frames, not times)."""
+        states = sorted(self._states.copy(), key=lambda x: x[0])
         keep = collections.deque()
-        for fv, cap_t, arrived in self._pending:
-            if not states or cap_t > states[-1][0]:
-                keep.append((fv, cap_t, arrived))
-                continue
-            before = [(t, st) for t, st in states if t <= cap_t]
-            after = next(((t, st) for t, st in states if t >= cap_t), None)
-            pose, why, seen = None, "", []
-            if not before:
-                why = "earlier than the oldest state held"
-            else:
-                tb, sb = before[-1]
-                ta, sa = after
-                seen = [{"t_ns": tb, "odom": list(odom_pose(sb))}] + ([{"t_ns": ta, "odom": list(odom_pose(sa))}] if ta != tb else [])
-                if sb.get("epoch") != sa.get("epoch"):
-                    why = "the odometry restarted between the two states"
+        try:
+            while self._pending:
+                item = self._pending.popleft()
+                fv, cap_t, arrived = item
+                if not states or cap_t > states[-1][0]:
+                    keep.append(item)
+                    continue
+                before = [(t, st) for t, st in states if t <= cap_t]
+                after = next(((t, st) for t, st in states if t >= cap_t), None)
+                pose, why, seen = None, "", []
+                if not before:
+                    why = "earlier than the oldest state held"
                 else:
-                    cap = capture.bracket_cap_ns([(t, None) for t, _ in states])
-                    odom = capture.pose_at([(tb, odom_pose(sb)), (ta, odom_pose(sa))], cap_t, max_bracket_ns=cap)
-                    if odom is None:
-                        why = f"the bracket, {(ta - tb) / 1e6:.0f} ms, is wider than the cap, {cap / 1e6:.0f} ms"
+                    tb, sb = before[-1]
+                    ta, sa = after
+                    seen = [{"t_ns": tb, "odom": list(odom_pose(sb))}] + ([{"t_ns": ta, "odom": list(odom_pose(sa))}] if ta != tb else [])
+                    if sb.get("epoch") != sa.get("epoch"):
+                        why = "the odometry restarted between the two states"
                     else:
-                        try:
-                            pose = self.localisation.to_map(odom)
-                        except (KeyError, TypeError, ValueError):
-                            pose = None
-                        why = ("at a state's stamp" if ta == tb else "interpolated") if pose is not None else "no belief to map the odometry with"
-            self._decide(fv, arrived, pose, cap_t, why, seen)
-        self._pending = keep
+                        cap = capture.bracket_cap_ns([(t, None) for t, _ in states])
+                        odom = capture.pose_at([(tb, odom_pose(sb)), (ta, odom_pose(sa))], cap_t, max_bracket_ns=cap)
+                        if odom is None:
+                            why = f"the bracket, {(ta - tb) / 1e6:.0f} ms, is wider than the cap, {cap / 1e6:.0f} ms"
+                        else:
+                            try:
+                                pose = self.localisation.to_map(odom)
+                            except (KeyError, TypeError, ValueError):
+                                pose = None
+                            why = ("at a state's stamp" if ta == tb else "interpolated") if pose is not None else "no belief to map the odometry with"
+                try:
+                    self._decide(fv, arrived, pose, cap_t, why, seen)
+                except Exception:
+                    fv.placed = False
+                    raise
+        finally:
+            keep.extend(self._pending)
+            self._pending = keep
 
     def _decide(self, fv, arrived: float, pose, cap_t: int, why: str, seen: list) -> None:
-        """A frame's pose is decided, once: placed (its points, the floor it shows, the side-drop suspects, the frame queue the tick takes) or not placed; logged."""
+        """A frame's pose is decided, once, under the capture lock, with no I/O: placed (the frame joins the queue the tick takes, and is the newest placed) or
+        not placed. What follows from it (the floor it shows, the suspects, the returns, the run log) is queued as an effect for `_run_effects`, in this order."""
         fv.capture = {"ns": cap_t, "latency_ms": getattr(self.range, "latency_ms", 0.0), "placed": pose is not None, "why": why, "states": seen}
         if pose is None:
             fv.placed = False
@@ -1083,19 +1106,43 @@ class Navigator:
             fv.place(pose)
             fv.placed = True
             self._placed.append(fv)
-            # not while the memory still sits in the frame before the belief's last move: these points would be moved twice
-            if fv.ok and not (self.frames_on and self.loc.memory_pending()):
-                c, s_ = math.cos(pose[2]), math.sin(pose[2])
-                seen_floor = []
-                for ax, ay, h, kind in fv.rel:
-                    if kind == "floor" or (kind == "below" and self.range.below_counts(h, math.hypot(ax, ay))):
-                        x, y = pose[0] + c * ax - s_ * ay, pose[1] + s_ * ax + c * ay
-                        seen_floor.append((x, y, kind))
-                        if kind == "floor":
-                            self.floor_seen.add((round(x / FLOOR_CELL_M), round(y / FLOOR_CELL_M)))
-                self.suspects.add_frame(seen_floor)
-                if self._returns is not None and fv.points:
-                    self._returns.add(arrived, fv.points)
+            self._last_placed = fv
+        self._effects.append((fv, arrived, pose))
+
+    def _run_effects(self) -> None:
+        """Run the queued effects, outside the capture lock, one thread at a time and in the order they were decided: a thread that finds the effects lock taken
+        leaves its entries to the thread that holds it (which looks again before it lets go), so the state thread never waits on the depth thread's disk, nor the
+        reverse, and the reflex path takes neither lock."""
+        while True:
+            if not self._effects_lock.acquire(blocking=False):
+                return
+            try:
+                while True:
+                    try:
+                        item = self._effects.popleft()
+                    except IndexError:
+                        break
+                    self._apply(*item)
+            finally:
+                self._effects_lock.release()
+            if not self._effects:
+                return
+
+    def _apply(self, fv, arrived: float, pose) -> None:
+        """The effects of a decided frame: when it was placed, the floor it shows, the side-drop suspects and the returns; and its record."""
+        # not while the memory still sits in the frame before the belief's last move: these points would be moved twice
+        if pose is not None and fv.ok and not (self.frames_on and self.loc.memory_pending()):
+            c, s_ = math.cos(pose[2]), math.sin(pose[2])
+            seen_floor = []
+            for ax, ay, h, kind in fv.rel:
+                if kind == "floor" or (kind == "below" and self.range.below_counts(h, math.hypot(ax, ay))):
+                    x, y = pose[0] + c * ax - s_ * ay, pose[1] + s_ * ax + c * ay
+                    seen_floor.append((x, y, kind))
+                    if kind == "floor":
+                        self.floor_seen.add((round(x / FLOOR_CELL_M), round(y / FLOOR_CELL_M)))
+            self.suspects.add_frame(seen_floor)
+            if self._returns is not None and fv.points:
+                self._returns.add(arrived, fv.points)
         if self.runlog and not self._logging_failed:
             try:
                 self.runlog.frame(self._sid, arrived, fv.payload())
@@ -1104,29 +1151,49 @@ class Navigator:
                 print(f"depth frames not logged: {type(e).__name__}: {e}", file=sys.stderr)
 
     def _take_placed(self, tick_pose: tuple) -> list:
-        """The tick's frames: every frame placed since the tick last took them, remembered as _remember_frame does (a frame still waiting for its state is
-        taken by the tick after it is placed, not lost). Returns the new points."""
-        new = []
+        """The tick's frames: every frame placed since the tick last took them, whether or not the newest frame is usable. Their obstacle points are all
+        remembered; the low band's persistence counts the newest of them only, once per tick, as it did when the tick took one frame (LOW_FRAMES of these is
+        then about the same time as before). The tick record's depth is the newest placed frame's returns. A frame still waiting for its state is taken by the
+        tick after it is placed, not lost. Returns the new points."""
+        frames = []
         while self._placed:
             try:
-                fv = self._placed.popleft()
+                frames.append(self._placed.popleft())
             except IndexError:
                 break
-            new += self._remember_frame(fv, tick_pose)
+        new = []
+        for k, fv in enumerate(frames):
+            self._low_counts = k == len(frames) - 1
+            try:
+                new += self._remember_frame(fv, tick_pose)
+            finally:
+                self._low_counts = True
+        for fv in reversed(frames):
+            if fv.points:
+                self._depth = fv.points
+                break
         fv = self._fv
         if fv is not None and getattr(fv, "placed", None) is None and fv.ok:       # a frame nobody asked navcore.capture to place (a test's, a replay's): as it always was
             new += self._remember_frame(fv, tick_pose)
         return new
 
+    def _newest_view(self):
+        """The frame the geometry is read from (the reflex's obstacle points, the glance): the newest frame when it has its pose, else the newest placed one,
+        which is at most a frame or two older; the newest frame alone still serves what needs no pose (block, drops, the nearest echo)."""
+        fv, lp = self._fv, self._last_placed
+        return fv if (fv is None or lp is None or self._is_placed(fv)) else lp
+
     def _drop_pose(self, fv, tick_pose: tuple) -> tuple:
-        """Where a cliff stop's drops are placed: the frame's pose, or when the frame is not placed the pose of the state nearest its stamp: drop memory is never
-        lost (a drop seen is a drop to keep out of), and the record says which it was."""
+        """(where a cliff stop's drops are placed, how): the frame's pose when it has one; else the pose of the state it was paired with, which is what the
+        drops are relative to (not the newest placed frame's, which is another frame): drop memory is never lost (a drop seen is a drop to keep out of). `how`
+        is "frame", "paired_state" (the frame still waits for its state) or "nearest_state" (it was not placed); the record carries the last two."""
         if self._is_placed(fv):
-            return fv.pose or tick_pose
+            return (fv.pose or tick_pose), "frame"
+        how = "paired_state" if fv.placed == "waiting" else "nearest_state"
         try:
-            return self.localisation.to_map(odom_pose(fv.state)) or tick_pose
+            return (self.localisation.to_map(odom_pose(fv.state)) or tick_pose), how
         except (KeyError, TypeError, ValueError):
-            return tick_pose
+            return tick_pose, how
 
     def _tilt(self) -> list | None:
         """The trunk's pitch and roll (deg) by the IMU: trial 12's false drop needs a 5 deg pitch
@@ -1476,26 +1543,27 @@ class Navigator:
                 if fv is not self._drop_frame:      # count frames, not ticks
                     self._drop_frame = fv
                     self._block = fv.block
-                    self._depth = fv.points
+                    if getattr(fv, "placed", None) is None:       # a frame nobody places: its returns are there at once; a placed frame's are taken by _take_placed
+                        self._depth = fv.points
                     self._drop_streak = guards.next_streak(self._drop_streak, pts)
                 pts = guards.confirmed(pts, self._drop_streak, self.drop_frames)
-                new = self._take_placed(pose)
-                ahead = path[st.target_index:] if path else []
-                if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
-                    self.record(event="replan_new_obstacle", points=len(new), pose=pose,
-                                decision=decision("replan_new_obstacle", "new obstacle points on the path ahead",
-                                                  points=len(new), margin_m=self.ring_m + 0.05))
-                    path = None
-                    continue
+            new = self._take_placed(pose)       # whatever the newest frame is: the frames placed since the last tick must not pile up
+            ahead = path[st.target_index:] if path else []
+            if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
+                self.record(event="replan_new_obstacle", points=len(new), pose=pose,
+                            decision=decision("replan_new_obstacle", "new obstacle points on the path ahead",
+                                              points=len(new), margin_m=self.ring_m + 0.05))
+                path = None
+                continue
             cliff = guards.cliff_stop(tw.vx, pts, self.cliff_stop_m, self._drop_streak, self.drop_frames)
             if cliff:
                 self.move(Twist())
-                at = self._drop_pose(fv, pose)        # the drops were seen in that frame: placed with its pose, or its nearest state's when it has none
+                at, how = self._drop_pose(fv, pose)        # the drops were seen in that frame: placed with its pose, or its paired state's when it has none
                 edge, placed = memory.place_drops(pts, at, self.beyond_m)
                 self.drops.extend(placed)
                 self.record(event="cliff_stop", drop_m=cliff.drop_m, zones=cliff.zones, pose=pose,
                             drops=[[round(v, 2) for v in d] for d in self.drops], decision=cliff.decision,
-                            **({} if self._is_placed(fv) else {"drops_pose": "nearest_state"}))
+                            **({} if how == "frame" else {"drops_pose": how}))
                 self.look_along(edge, at[2], pose)
                 self.survey()
                 path = None
@@ -1561,8 +1629,9 @@ class Navigator:
             if reflex:
                 reflex_stops += 1
                 self.move(Twist())
-                seen = self.range.obstacle_points(fv.frame, fv.state) if fv is not None and fv.ok and self._is_placed(fv) else []
-                self._remember(seen, (fv.pose or pose) if seen else pose)       # placed with the frame's pose; a frame with none leaves the pose-free branch below
+                gv = self._newest_view()       # the newest frame with its pose: the newest placed one while the newest still waits (its block and echo set the stop, not its geometry)
+                seen = self.range.obstacle_points(gv.frame, gv.state) if gv is not None and gv.ok and self._is_placed(gv) else []
+                self._remember(seen, (gv.pose or pose) if seen else pose)       # placed with the frame's pose; with no placed frame at all the pose-free branch below
                 if not seen:   # no geometry (no state yet): the nearest return straight ahead
                     ahead = near / 1000.0
                     self.blocked.append((pose[0] + ahead * math.cos(pose[2]), pose[1] + ahead * math.sin(pose[2])))

@@ -72,6 +72,7 @@ class Replay:
 def navigator(fixes, tick_pose=None):
     """A Navigator with its sockets left out, the memory as the run had it before the stand, glancing at the recorded stand."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(P)
     nav.scale, nav.loc = 1.0, Localizer(P.localisation.fix)
     nav.localisation.belief, nav.localisation.scale = nav.loc, 1.0

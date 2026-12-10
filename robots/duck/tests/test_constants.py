@@ -82,6 +82,7 @@ def frame(drops=()):
 
 def navigator(profile, script, vx=0.3, pose=(1.0, 2.5, 0.0)):
     nav = Scripted.__new__(Scripted)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc({"res_m": 0.05, "origin": [0.0, 0.0], "width": 100, "height": 100, "cells": "." * 10000})
     nav.configure(profile)
     nav.localisation.bind(nav.mapd)
@@ -132,6 +133,7 @@ for variant, profile in PROFILES.items():
 
     # ---- the rest's limits, as the leg's rest hands them to the locomotion plugin ----------------------------------------------------
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(profile)
     nav.locomotion = spy = Spy()
     nav.record = lambda **e: None

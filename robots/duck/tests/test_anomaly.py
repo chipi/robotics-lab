@@ -134,6 +134,7 @@ def make_grid(width, height, walls=(), res=0.05):
 def navigator(grid=None, pose=(1.0, 2.5, 0.0), nearest_mm=600, profile=REAL):
     """A Navigator in the real duck's variant: scale 1, its plugins built, nothing connected; the log is in memory."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc(grid)
     nav.configure(profile)
     nav.localisation.bind(nav.mapd)

@@ -35,6 +35,7 @@ def other(**fields):
 # ---- the joints ----------------------------------------------------------------------------------------------------------------------
 Joints = other(joints=("a", "b"))
 nav = Joints.__new__(Joints)
+nav._init_capture()
 nav.range, nav._fv, nav.sense = None, None, {}
 vals = nav._signal_values({"joints": [0.25, 0.5]})
 check("the signals name the kit's joints: two joints given, two joint_ values with those names", vals.get("joint_a") == 0.25 and vals.get("joint_b") == 0.5
@@ -53,6 +54,7 @@ check("... and not a list of the duck's length", heard == [], heard)
 
 Duck = Navigator
 nav = Duck.__new__(Duck)
+nav._init_capture()
 nav.range, nav._fv, nav.sense = None, None, {}
 check("the duck's own kit gives the duck's fifteen joints", len([k for k in nav._signal_values({"joints": [0.0] * 15}) if k.startswith("joint_")]) == 15)
 
@@ -146,6 +148,7 @@ mine = types.SimpleNamespace(name="mine", version=1, ident="mine@1", lateral=Fal
 Plug = other(load_plugins=lambda p: (asked.append(("load", p.id)), DUCK_KIT.load_plugins(p))[1],
              local_controller=lambda p, setting, tick_s: (asked.append(("controller", setting, tick_s)), mine)[1])
 nav = Plug.__new__(Plug)
+nav._init_capture()
 nav.configure(REAL, {"name": "x"})
 check("configure builds its plugins and its local controller through the kit (the controller is handed the run's override and the tick)",
       asked == [("load", "duck"), ("controller", {"name": "x"}, 0.1)] and nav.controller is mine and nav.locomotion is nav.plugins["locomotion"], asked)
@@ -157,14 +160,17 @@ check("... one that is rules@1 (the core's RULES) adds nothing", nav._local_reco
 # ---- the sensor's mount ------------------------------------------------------------------------------------------------------------------
 Mount = other(calibration=lambda p: {"sensor": {"pitch_offset_deg": 9.0, "range_kind": "mine"}})
 nav = Mount.__new__(Mount)
+nav._init_capture()
 nav.configure(REAL)
 check("the calibration event's extra keys are the kit's, under the key it names", nav.cal_fields == {"sensor": {"pitch_offset_deg": 9.0, "range_kind": "mine"}},
       nav.cal_fields)
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 nav.configure(REAL)
 check("... and the duck's is `tof`, the profile's sensors.tof8x8.mount", nav.cal_fields == {"tof": {"pitch_offset_deg": 3.0, "range_kind": "axial"}}, nav.cal_fields)
 Bare = other(calibration=no_calibration)
 nav = Bare.__new__(Bare)
+nav._init_capture()
 nav.configure(REAL)
 check("... a kit that gives none adds none: no `tof` and no `sensor`", nav.cal_fields == {}, nav.cal_fields)
 
@@ -177,11 +183,13 @@ check("the planner's grid is its map source's alone (RFC-0038 step 6e): with the
       Navigator.mapd_grid(types.SimpleNamespace(map_source=LiveMap(loc), **base)) == {"from": "localisation"}
       and args == [("localisation", (True, (1.0, 0.1, 0.2), True, 5.0))], args)
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 nav.configure(REAL)
 check("the duck's map source, once configured, is the core's LiveMap over its own mapd localisation, and it is live",
       isinstance(nav.map_source, LiveMap) and nav.map_source.localisation is nav.localisation and nav.map_source.live is True
       and nav.localisation.live_map is True and nav.map_source.ident == "live_map@1", nav.map_source)
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 mine = types.SimpleNamespace(grid=lambda *a: {})
 nav.map_source = mine
 nav.configure(REAL)

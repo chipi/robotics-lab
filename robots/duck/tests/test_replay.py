@@ -69,6 +69,7 @@ def frame_for(st, t_ns, seq, floor_until_m=None, drop_m=0.3):
 def navigator(runlog=None):
     """A Navigator with its sockets left out: what the stream threads call, and what they need."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(P)
     nav.scale, nav.loc = 1.0, Localizer(FIX)
     nav.localisation.belief = nav.loc

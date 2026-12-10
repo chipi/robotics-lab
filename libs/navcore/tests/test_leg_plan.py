@@ -16,6 +16,7 @@ def check(name, cond, detail=""):
 
 PATH = [(0.0, 0.0, 0.0), (0.5, 0.0, 0.0), (1.0, 0.0, 0.0)]
 nav = Navigator.__new__(Navigator)
+nav._init_capture()
 nav.fp = types.SimpleNamespace(lethal_m=0.1)
 nav.recover_refusals, nav.abort, nav.goal_clearance_m = True, None, None
 nav.kit = types.SimpleNamespace(recovery=types.SimpleNamespace(MAX_ATTEMPTS=2, pose_refusal=lambda out: out["status"] == "refused"))

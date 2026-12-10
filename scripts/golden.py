@@ -138,6 +138,7 @@ def make_run(data: Path) -> None:
 
     rl = RunLog(data, "apartment", "explore99", "exploration", None)
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(profile)
     nav.scale, nav.loc = 1.0, Localizer(profile.localisation.fix)
     nav.localisation.belief = nav.loc

@@ -32,6 +32,7 @@ def check(name, cond, detail=""):
 
 def configured(variant, streams=None):
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.configure(load(variant)) if streams is None else nav.configure(load(variant), None, streams)
     return nav
 

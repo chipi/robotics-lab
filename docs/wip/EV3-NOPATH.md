@@ -651,6 +651,62 @@ points of two sides to meet across a 0.5 m door, and it occurred once in the nin
 and in none of the 12 closed-loop EV3 runs here. The doorway rule of stage 3 (option 3 or 6) is
 not built and not decided by these numbers.
 
+### Changes after an independent review
+
+Eight findings, read against the code; all were right. What changed (each with a test in
+`test_capture_replay.py`, run in `make test-lego`):
+
+- **Depth in the tick record.** `_depth` was copied from the newest frame, which usually waits and
+  has no points, and the drop guard then marked it seen. It is now the newest placed frame's
+  returns, set by `_take_placed`.
+- **The newest frame is usually "waiting", and three consumers wanted its geometry.**
+  `_last_placed` is published by `_decide`; `_newest_view()` gives the newest frame when it has
+  its pose and else the newest placed one. The reflex's obstacle points and the glance
+  (`duck_head`'s `look_at`) read that view; `_fv` stays pose-free for the blocking distance, the
+  drops and the nearest echo, so the stop's timing is unchanged. **One place differs from the
+  review's wording:** the cliff stop's drops are placed with the pose of the state the frame was
+  **paired with** (what the drops are relative to), not with `_last_placed`'s pose, which belongs
+  to another frame; the record says `drops_pose: "paired_state"` (the frame still waits) or
+  `"nearest_state"` (it was not placed). Glance: 10 frames, each followed by its state, give 10
+  distinct frames with a pose through the view.
+- **No I/O under the capture lock.** `_decide` is decisions only (the pose, `placed`, the queues)
+  and queues an effect; `_run_effects` runs them after the lock is released: the floor, the
+  suspects, the returns and the run log. Order: effects are queued in decision order, one thread
+  at a time applies them (a second lock, taken without waiting), and a thread that finds it taken
+  leaves its entries to the holder, which looks at the queue again before it lets go; a test
+  records the log's order for six frames and that the capture lock was free for every write.
+- **`_resolve` is exception-safe.** A frame leaves the pending deque before it is decided, and the
+  rest is put back in a `finally`; the frame that raised is flagged not placed. A test makes one
+  decision raise and checks no frame is decided twice.
+- **Order.** The states are sorted by stamp (`self._states.copy()`, as `_pair` does) so a state
+  that arrives out of order cannot bracket wrongly; pending frames are decided in arrival order,
+  which is the order their effects run in: the floor and the suspects count frames, not times.
+- **The unstamped path.** Unchanged in behaviour and now said in the record: a frame with no stamp
+  (or before any state) is placed with the paired state's pose when it can be mapped; when it
+  cannot (no state, or no belief) it keeps `placed` unset and the tick remembers it with the
+  tick's pose, as before, and `capture.why` says so.
+- **Placed frames at the tick.** All obstacle points of every placed frame are remembered; the low
+  band's persistence (`LOW_FRAMES`) counts the newest placed frame once per tick, as before (a
+  test); frames are drained whether or not the newest frame is usable.
+- **A frame not placed keeps its pose-free fields** in the record: `derived.block_m` and
+  `drop_points`, empty `points`, no `pose`.
+- **`__getattr__` is gone.** `Navigator._init_capture()` (called by `__init__`) creates the
+  members, the locks eagerly; the tests, `scripts/golden.py` and `navsim.py` that build a
+  navigator with `__new__` call it.
+- **Tests.** The 40-interleaving threaded test is replaced by a deterministic one (an event
+  between the frame's append and the state, both orders) and by six frames against two states (the
+  4-deep waiting, the push-out, the order).
+
+The replay on the frozen corpus after these changes: the same numbers (EV3 gap points 37, 26 and
+20 recorded; `plan()` 139 of 139; heading error p90 median 0.208 and 0.047).
+
+The duck on the simulator, `sim_duck.py --only drop`, once per arm (bd2ad029 and this tree, under
+`sim-lock`, load 20 to 25): both runs reached, the same 10 checks pass, and neither made a cliff
+stop (0 `cliff_stop` and 0 `reflex_stop` records in both), so this scenario does **not** exercise
+the changed cliff or reflex paths; those are covered by `test_drop_memory.py`,
+`test_stop_guards.py` and the local-controller tests in `make test-duck`, which pass. The tick
+records with a `depth` field: 152 of 304 ticks on the baseline, 151 of 282 after.
+
 ### The LEGO-only alternative
 
 For the LEGO robots alone, frame and state could travel in one message (the connector stamps a

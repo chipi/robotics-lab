@@ -35,6 +35,7 @@ RING = float(prof.get("footprint.lethal_m"))
 def navigator(p, grid) -> Navigator:
     """A navigator with only what the memory and the plan read: no sockets, no robot."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.range = plugins.load(p)["range_sensing"]
     nav.layer_m, nav.fp, nav.goal_clearance_m = nav.range.layer_m, p.footprint, None
     nav.blocked, nav._seen, nav._low, nav._map_raw = [], set(), {}, grid

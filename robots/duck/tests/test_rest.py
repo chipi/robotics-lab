@@ -53,6 +53,7 @@ class Odometry:
 
 def nav_with(state, lease_lost_after=None):
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.state, nav.commands, nav.rows = state, [], []
     nav.record = lambda **e: nav.rows.append(e)
     nav.locomotion = DuckWalk(load(None))      # the rest is the locomotion plugin's now (RFC-0038 step 5c)

@@ -40,6 +40,7 @@ check("the numbers pinned below: 3 low frames, 5 cm low cells, 5 suspect frames,
 
 def bare():
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.blocked, nav._seen, nav._low = [], set(), {}
     return nav
 
@@ -209,6 +210,7 @@ def frame(drops=(), block=None, pose=None):
 
 def navigator(script, vx=0.3, nearest_mm=600, pose=(1.0, 2.5, 0.0)):
     nav = Scripted.__new__(Scripted)
+    nav._init_capture()
     nav.robot, nav.mapd = Rpc(), Rpc({"res_m": 0.05, "origin": [0.0, 0.0], "width": 100, "height": 100, "cells": "." * 10000})
     nav.configure(REAL)
     nav.localisation.bind(nav.mapd)
@@ -400,6 +402,7 @@ class Look:
 
 def glancer(look):
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.looking, nav.rows = look, []
     nav.record = lambda **row: nav.rows.append(row)
     nav._hold = lambda: None

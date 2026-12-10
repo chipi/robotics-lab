@@ -284,6 +284,7 @@ from duck_lab.nav.run import Navigator  # noqa: E402
 def leg_nav(results, flag=True):
     """A navigator with only go_to's loop real: each _go_to answers the next of `results`, recover counts its attempts."""
     nav = Navigator.__new__(Navigator)
+    nav._init_capture()
     nav.abort, nav.sense, nav.recover_refusals = None, {}, flag
     nav.fp, nav.record = load().footprint, lambda **e: None
     nav.locomotion = DuckWalk(load())      # go_to ends with the plugin's rest (RFC-0038 step 5c); no state stream: nothing to hold
