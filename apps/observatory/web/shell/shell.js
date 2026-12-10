@@ -458,7 +458,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     return { ...sensorFromTrunk(pos, quat), source: 'estimated', t: M.fr.t[i] };
   }
   const sgn = (v, d = 2) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
-  const valText = (v) => (v == null ? 'none' : typeof v === 'number' ? fx(v, Number.isInteger(v) ? 0 : 3) : esc(String(v)));
+  // a decision's value as words: a dict of numbers as its pairs by size, the most first (the votes), any other dict in its order, a list as its items, a number as fx gives it
+  const valPlain = (v) => (v == null ? 'none' : typeof v === 'number' ? fx(v, Number.isInteger(v) ? 0 : 3) : Array.isArray(v) ? v.map(valPlain).join(', ')
+    : typeof v === 'object' ? Object.entries(v).sort((a, b) => (typeof a[1] === 'number' && typeof b[1] === 'number' ? b[1] - a[1] : 0)).map(([k, x]) => `${k} ${valPlain(x)}`).join(' · ') : String(v));
+  const valText = (v) => (typeof v === 'number' ? valPlain(v) : esc(valPlain(v)));
   // the HUD shows only recorded values or values computed from them: the tick's command, the newest event and the numbers its
   // decision compared, this frame's returns by kind, the raw distances
   // the alert: what the robot did that RFC-0012 would call attention, from the recorded event and its decision's values
@@ -1345,13 +1348,13 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
   // the rule that fired and the values it compared (ADR-0014): the reason, then each value
   const decisionRows = (d) => `<div class="decision" data-rule="${esc(d.rule)}"><div class="why"><span class="faint">${esc(d.rule)}</span> ${esc(d.reason)}</div>`
-    + Object.entries(d.values).map(([k, v]) => kv(esc(k), v == null ? 'none' : typeof v === 'number' ? fx(v, Number.isInteger(v) ? 0 : 3) : esc(String(v)), '', v == null ? 'na' : '')).join('') + '</div>';
+    + Object.entries(d.values).map(([k, v]) => kv(esc(k), valText(v), '', v == null ? 'na' : '')).join('') + '</div>';
   // the robot's record of an anomaly (RFC-0019): what, how bad, who said so, the summary, how far past its limit and for how long, the values compared
   const anomalyRows = (a) => `<div class="anomaly" data-anomaly="${esc(a.anomaly ?? '')}" data-severity="${esc(a.severity ?? '')}"><div class="why">${esc(a.summary ?? '')}</div>`
     + kv('Anomaly', esc(a.anomaly ?? '—')) + kv('Severity', a.severity ? badge('severity', a.severity) : '—')
     + kv('Source', esc([a.source, a.module, a.detector].filter(Boolean).join(' · ') || '—'))
     + (a.margin != null ? kv('Margin', fx(a.margin, 3), esc(a.values?.margin_unit || 'm')) : '') + (a.duration_s ? kv('Duration', fx(a.duration_s, 2), 's') : '')
-    + Object.entries(a.values || {}).filter(([k]) => k !== 'margin_unit').map(([k, v]) => kv(esc(k), v == null ? 'none' : typeof v === 'number' ? fx(v, Number.isInteger(v) ? 0 : 3) : esc(typeof v === 'object' ? JSON.stringify(v) : String(v)))).join('') + '</div>';
+    + Object.entries(a.values || {}).filter(([k]) => k !== 'margin_unit').map(([k, v]) => kv(esc(k), valText(v))).join('') + '</div>';
   // the values of the robot's signals at the playhead (ADR-0013), one row each, in the left panel's order (a joint in Body,
   // the IMU in Senses, then the rest)
   function signalsSection(sg) {
@@ -1408,7 +1411,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
         const sty = styleOf(d.stream), id = d.stream;
         el.innerHTML = isec('s', esc(cap(d.detail || d.kind)), sty.c, kv('x', fx(d.p[0]), 'm') + kv('y', fx(d.p[1]), 'm') + kv('Height z', fx(d.height), 'm')
           + (d.yaw != null ? kv('Yaw', fx(deg(d.yaw), 1), '°') : '') + (d.res ? kv('Cell size', fx(d.res, 4), 'm') : '') + kv('Frame tick', `${d.tick + 1} of ${M.run.ticks}`) + kv('Time', fx(d.t, 2), 's')
-          + (d.rows || []).map(([k, v]) => kv(esc(k), v == null ? '—' : esc(String(v)), '', v == null ? 'na' : '')).join(''), `<span class="fchip">${esc(d.frame)}</span>`)
+          + (d.rows || []).map(([k, v]) => kv(esc(k), v == null ? '—' : esc(valPlain(v)), '', v == null ? 'na' : '')).join(''), `<span class="fchip">${esc(d.frame)}</span>`)
           + `<div class="evnav" style="padding-top:8px"><button id="toRow" data-stream="${esc(id)}" title="${esc(id)}">${svgI('chev', 12)} Select the stream</button></div>`;
       }
     }
