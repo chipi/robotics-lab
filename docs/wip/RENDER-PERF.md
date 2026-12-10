@@ -271,3 +271,119 @@ runner at 2 frames/s.
   here), phone widths with a hovered part (390 px hovered was measured once per version,
   3.5 to 12.5 /s), why the three red CI runs began at 9df36cb, and the GPU process's own CPU
   (unreliable here, see above).
+
+## Part 3. Stage C: a lighter duck for the web views (plan only, nothing built)
+
+Approved by the operator after Part 1 (item 3 was first deferred, then not). This is the plan he
+sees before it is built.
+
+### What the prototype measured
+
+Not committed code: `lod_proto.py` in the scratchpad reads the built STLs, clusters vertices on a
+grid with a quadric-error representative per cell (numpy only), and writes a light set to scratch
+(`lightduck/`, with the duck's real `robot.urdf` beside it). The same measurement scripts then
+ran against it, full and light alternating, one at a time, the host at load 22 to 27 (the Body
+rows at a quieter moment).
+
+| What | Full set | Light set |
+| --- | --- | --- |
+| Triangles in the 38 files | 431,802 | 25,776 (6 %) |
+| Triangles a view draws (70 visuals) | 797k | about 50k |
+| Observatory Look, Top, playing: triangles per draw (body and ghost) | 1.79M and 1.82M | 99k and 100k |
+| Observatory Top, ms per draw | 439 and 538 | 89 and 104 |
+| Observatory Top, playing, draws per second | 2.7 and 2.3 | 10.3 and 8.3 |
+| Observatory Three (three panes), ms per draw | 1260 and 1656 | 138 and 133 |
+| Observatory Three, playing, draws per second | 1.3 and 1.0 | 7.7 and 7.3 |
+| Body tab, ms per frame while a joint moves (quiet host, 1500 px) | 25.6 and 22.5 | 16.8 and 12.8 |
+
+A frame's cost is mostly vertex work and it scales with load: the playing Look page gains 4x to
+10x on a loaded host, the Body tab only 1.5x on a quiet one (it was 300+ ms only under load; its
+fix was the redraw rule, not this). On a real GPU none of it matters; this is for the software-GL
+machines the tests and CI run on, and for a laptop without a GPU.
+
+Distance of the prototype from the original (a crude bound: original vertices to samples of the
+simplified surface; the real check must use true point-to-triangle distance): worst part 5.3 mm
+(an `xl330` servo, 4126 to 242 triangles), worst bounding-box shift 2.3 mm. The duck is about
+0.25 m tall.
+
+### How the light set is made
+
+- **Tool:** numpy, which `robots/duck/from_mjcf.py` already imports (it comes with MuJoCo in
+  `DUCK_VENV`). No trimesh, scipy, open3d or meshoptimizer is in any lock file, so none is added.
+  The simplifier is about 60 lines (the prototype's `cluster`/`simplify`), added to `from_mjcf.py`
+  as `lighten(verts, faces, budget)`, run on MuJoCo's compiled `mesh_vert`/`mesh_face` (already
+  indexed, so no dedupe step) and written with the existing `write_stl`.
+- **Target:** at most 50,000 triangles over the 70 visuals a view draws (the prototype: 26k over
+  the 38 files, shared between visuals); each mesh gets its share of the budget by its triangle
+  count, never fewer than 160 (a part of 12 triangles keeps its 12).
+- **Two folders:** `meshes/` stays exactly as today (23 MB, not committed) for the video engine
+  and as the reference; `meshes_light/` (about 1.3 MB) is new, same file names, not committed.
+- **Checks the generator makes and fails on:** per mesh, bounding box within 3 mm of the
+  original, the one-sided Hausdorff distance (2,000 sampled points each way, point to triangle)
+  within 5 mm, and the signed volume within 5 %. The numbers are the operator's to change; they
+  are the budget of the look, not of the physics. The joint frames cannot change: they come from
+  MuJoCo's bodies, not from meshes, and `robot.urdf` and `fk_fixture.json` stay byte-identical,
+  which the CI step below proves on every run.
+- A one-off picture check (not in CI): the Observatory's Top view of the same pose with the full
+  and the light set, overlaid; the silhouette's symmetric difference as a share of the body's
+  area, reported with the screenshots.
+
+### Which views use which
+
+- **Light:** every web view of the duck: Mission Control's Body tab (picking and the labels'
+  anchors included: they use the meshes' boxes, and the boxes move by under 3 mm), the
+  Observatory's Look page in all its views, Explore's body, Watch.
+- **Full:** the Observatory's video engine (`video/engines/blender_engine.py`), which renders
+  pictures for people and is not interactive; anything that asks `?detail=full`.
+- **Never:** physics. MuJoCo loads Pollen's own model (`DUCK_MJCF`); no simulator reads
+  `robots/duck/meshes`.
+- **How:** `robot.json` names `"display_meshes": "meshes_light"` when that folder exists; the two
+  apps' mesh endpoints (`mission_control/api.py`, `observatory/server.py`) serve from it first and
+  fall back to `meshes/`; the URL stays `robots/<id>/meshes/<file>`, so no page code changes and
+  the committed `robot.urdf` is untouched. The description's `meshes_missing` keeps checking the
+  full folder (a machine with only the light set would report them missing: the light set is made
+  from the full one in the same run, so they come and go together).
+
+### Tests and CI
+
+- `fk_fixture.json`: unchanged (poses only). `test_kinematics` unchanged.
+- Mesh-count tests: the duck's file count (38) and visual count (70) in `test_body_duck_page`
+  stay; no test hardcodes the duck's triangle counts (grep: only the 12-triangle stand-in arm).
+  `test_body_page`'s check that a served mesh equals the file stays true (its stand-in robot
+  has no display set).
+- New: a small test that the endpoint serves the display set when `robot.json` names one and the
+  full set with `?detail=full`, in both apps (stand-in robot, no duck needed); one for the
+  generator's budget and checks on a synthetic mesh (a subdivided box, a sphere): within the
+  distance bound, fewer triangles, same bounding box.
+- CI: `make robots-duck && git diff --exit-code -- robot.urdf fk_fixture.json` stays, and gains a
+  committed `robots/duck/meshes_light.manifest.json` (per file: triangle count and bounding box
+  to 0.1 mm; counts and boxes are stable across numpy versions where bytes are not). It then also
+  fails when the simplifier's output changes, which is what "meaningful" needs.
+- The duck's tests that skip without meshes still skip on the same condition (full set).
+
+### Pictures that move
+
+The simplified surface is visibly coarser only at close zoom; at the views' sizes the silhouette
+moves by under 3 mm (a pixel is about 2 mm at 1440 px). Which pictures change: the docs' guide
+screenshots of the duck (`docs/assets/screenshots/guides/mission-control/03-robot-body.png`, the
+Observatory's `02-run-3d`, `03-belief-truth`, `07-eye`, `09-watch` and the README's, retaken by
+`make screenshots`, which runs `scripts/look_shots.py` against the fixture run); the tests' own
+pictures in `~/.cache/robotics-lab-tests` (not in git); the acceptance shots under
+`/work/robotics-lab-acceptance2` (read only, not retaken). No test compares pixels against a
+stored image of the duck.
+
+### Risks of the lighter duck
+
+- Faceting on curved parts (the shells, the sole) shows in the Body tab's close views and under
+  X-ray; the budget is a number, and the picture check says by how much.
+- A second mesh folder is a second thing that can be stale. It is made in the same run as the
+  first and listed in the manifest the CI diffs, so a stale one fails a gate, but a developer
+  who copies robot files by hand can miss it (the fallback to `meshes/` keeps it working).
+- A machine that runs the MCP or video features on the light set would draw less detail than
+  expected: those paths are named above and keep the full one.
+- Vertex clustering does not preserve thin parts (the speaker, a bearing's rim) as well as an
+  edge-collapse simplifier would; the per-mesh minimum of 160 triangles and the bounding-box check
+  catch the worst, not every case.
+- Measured on a loaded host with software GL; on a quiet one the Body tab gained 1.5x, not 10x.
+- The generator becomes the part of `from_mjcf.py` that takes the longest to review; the
+  prototype is 90 lines and ran in under a minute for all 38 meshes.
