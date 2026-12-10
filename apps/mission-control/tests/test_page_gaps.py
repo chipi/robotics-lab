@@ -187,6 +187,11 @@ with sync_playwright() as p:
         pg = newpage()
         go(pg)
         wait(pg, "!!document.getElementById('robot-fake-1')")
+        # A run an earlier section left going ends while this one holds a request: its goal-run event makes the page reload its robots 120 ms later, and
+        # that GET, not the one this section asked for, takes the held slot below (seen as "refreshRobot: the older refresh's late answer ... [STALE]"). The
+        # page's stream is closed, so no event reaches it, and its debounced reloads are let out before anything is held.
+        pg.evaluate("window.__mc.S.es.close()")
+        pg.wait_for_load_state("networkidle")
         kinds = lambda: pg.evaluate("window.__mc.S.objects.map((o) => o.kind)")   # noqa: E731
 
         # loadSite: the answer for the site left behind comes last
