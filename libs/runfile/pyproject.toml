@@ -9,6 +9,11 @@ dependencies = [
     "protobuf>=7.36.2",
 ]
 
+# Mission Control only (RFC-0040 Q5, Q7: the operator approved Pillow for the floor plan import): the converters import it inside the function that needs it,
+# so the navigator, the duck, the connectors and the Pi never carry it. The PGM+YAML reader stays standard library only.
+[project.optional-dependencies]
+maps = ["pillow>=11"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

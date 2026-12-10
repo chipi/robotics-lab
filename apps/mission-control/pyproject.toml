@@ -5,7 +5,7 @@ description = "Mission Control (RFC-0014): one API for every robot, goals, sites
 requires-python = ">=3.10"
 dependencies = [
     "robotgate",
-    "runfile",
+    "runfile[maps]",
     "missions",
     "mcp>=2.3.0",
     "opentelemetry-sdk>=1.45,<2",
