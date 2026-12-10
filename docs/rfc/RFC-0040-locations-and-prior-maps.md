@@ -704,7 +704,7 @@ the Jetson wait for their hardware.
   `map_mode`, a stored map run end to end against the runner (its spec is tested at the client's
   seam; only the scene went all the way), the Maps panel and the rest of S4.
 
-- **S6, save a live map (seven commits on `s6-save-map`; the plan is `docs/wip/RFC-0040-S6.md`):**
+- **S6, save a live map (nine commits on `s6-save-map`; the plan is `docs/wip/RFC-0040-S6.md`):**
   `POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps a finished goal run's last live
   map as a site map, `source: "live"`. **Where the grid comes from** (ADR-0038 rule 4: Mission Control
   reads runs through the Observatory's API, never its files): the Observatory's `GET /runs/{key}`
