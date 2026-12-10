@@ -116,7 +116,7 @@ through one function; Explore's `exploreView().frames`). The test:
 
 No threshold on seconds or frames per second anywhere; it passes at load 60 and at 2 fps.
 
-### Risks
+### Risks of the plan
 
 - A missed repaint source on the Body tab leaves a stale picture. Mitigated by narrowing only the
   two per-event callers and by the positive controls.
@@ -253,7 +253,7 @@ keeps its screenshot unchanged). It counts work, not time:
 No wall-clock threshold anywhere, and no frame rate; it holds on a host at load 60 and on a
 runner at 2 frames/s.
 
-## Risks
+## Risks of the Body tab fix
 
 - **A missed repaint source** leaves the picture stale: a change that today rides on the
   unconditional `draw` (the alarm window expiring, the fresh/stale flag if it ever tints the
