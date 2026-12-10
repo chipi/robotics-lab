@@ -31,7 +31,7 @@ from navcore.server import GoalRun, NavServer
 from runfile import gridfile
 
 from mapfiles import write_map
-from support import REPO, ROBOTS, check, finish, profile
+from support import REPO, ROBOTS, check, finish, profile, ticks_rows
 
 NXT_WEB = os.environ.get("NXT_WEB", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
 LEGO_CONNECT = os.environ.get("LEGO_CONNECT", str(REPO / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"))
@@ -146,7 +146,7 @@ def prove(engine: str) -> None:
         check(f"{engine}: goal.start with a start pose and a map is taken: a run key, and the robot placed at the start pose",
               "run_key" in answer and answer.get("placed", {}).get("pose", {}).get("y") == 2.3, answer)
         run = srv.run
-        plan = wait_for(lambda: next((r for r in map(json.loads, (run.out / "ticks.jsonl").read_text().splitlines()) if r.get("event") == "plan"), None), 30)
+        plan = wait_for(lambda: next((r for r in ticks_rows(run.out / "ticks.jsonl") if r.get("event") == "plan"), None), 30)
         check(f"{engine}: the first plan is made, from the placed pose (0, 2.3), and it goes round the wall's south end: its lowest y is under 1.5 (a free grid is straight, y 2.3)",
               plan and math.dist(plan["pose"][:2], START[:2]) < 0.05 and min(p[1] for p in plan["path"]) < 1.5 and plan["path"][-1][0] > 0.9,
               plan and (plan["pose"], min(p[1] for p in plan["path"])) or (srv.call("goal.status", {})["state"], srv.call("goal.status", {})["reason"],
@@ -156,7 +156,7 @@ def prove(engine: str) -> None:
         check(f"{engine}: the robot had not moved when that plan was written: the simulator's truth, sampled {n_before} times before it, is at its start to 5 mm and 0.02 rad",
               plan and n_before >= 10 and (moved_at is None or moved_at > plan["wall_ns"]),
               (n_before, plan and moved_at and (moved_at - plan["wall_ns"]) / 1e6))
-        rows = [json.loads(line) for line in (run.out / "ticks.jsonl").read_text().splitlines()]
+        rows = ticks_rows(run.out / "ticks.jsonl")
         maps = [r for r in rows if r.get("event") == "map"]
         check(f"{engine}: the run recorded its map once, before that plan: prior, the file's sha256 and path, the anchor and the extent",
               len(maps) == 1 and maps[0]["mode"] == "prior" and maps[0]["sha256"] == sha and maps[0]["path"] == str(wall) and maps[0]["source"] == "grid_file"

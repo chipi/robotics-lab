@@ -36,7 +36,7 @@ from navcore.navigator import Navigator
 from navcore.server import GoalRun, NavServer
 from runfile import gridfile, scenefile, scenemap
 
-from support import REPO, ROBOTS, check, finish, profile
+from support import REPO, ROBOTS, check, finish, profile, ticks_rows
 
 NXT_WEB = os.environ.get("NXT_WEB", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
 LEGO_CONNECT = os.environ.get("LEGO_CONNECT", str(REPO / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"))
@@ -152,7 +152,7 @@ def prove(engine: str) -> None:
         check(f"{engine}: goal.start with a start pose and the scene's map is taken: a run key, and the robot placed at the start pose",
               "run_key" in answer and answer.get("placed", {}).get("pose", {}).get("y") == 2.3, answer)
         run = srv.run
-        plan = wait_for(lambda: next((r for r in map(json.loads, (run.out / "ticks.jsonl").read_text().splitlines()) if r.get("event") == "plan"), None), 30)
+        plan = wait_for(lambda: next((r for r in ticks_rows(run.out / "ticks.jsonl") if r.get("event") == "plan"), None), 30)
         through = plan and [p for p in plan["path"] if abs(p[0] - 0.5) < 0.08]
         check(f"{engine}: the first plan is made, from the placed pose (0, 2.3), and it goes through the door gap: at the wall (x 0.5) its y is under 2.1, "
               f"clear of the wall's end at 2.2, and over 1.5, clear of the wall below (a free grid is straight, y 2.3), and it ends at the goal",
@@ -166,7 +166,7 @@ def prove(engine: str) -> None:
               f"to 5 mm and 0.02 rad",
               plan and n_before >= 10 and (moved_at is None or moved_at > plan["wall_ns"]),
               (n_before, plan and moved_at and (moved_at - plan["wall_ns"]) / 1e6))
-        rows = [json.loads(line) for line in (run.out / "ticks.jsonl").read_text().splitlines()]
+        rows = ticks_rows(run.out / "ticks.jsonl")
         maps = [r for r in rows if r.get("event") == "map"]
         check(f"{engine}: the run recorded its map once, before that plan: the file's sha256 and path, source grid_file, the extent of the scene's bounds "
               f"(the runner's record, not the navigator's, is what says `scene`)",

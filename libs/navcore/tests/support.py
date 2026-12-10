@@ -1,5 +1,6 @@
 """What the LEGO plugin tests share: the two robots' profiles (the repository's own files) and the check/summary pair."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -34,3 +35,13 @@ class StubRobot:
     def call(self, method, params=None):
         self.calls.append((method, params))
         return {}
+
+
+def ticks_rows(path) -> list:
+    """The rows of a ticks.jsonl that may still be written to: the whole lines, as the importer's follow reads them. A last line with no newline is
+    a row the writer has not finished (its append is not one atomic write to a reader), not a row that is wrong."""
+    try:
+        text = Path(path).read_text()
+    except FileNotFoundError:
+        return []
+    return [json.loads(line) for line in text[:text.rfind("\n") + 1].splitlines()]
