@@ -174,6 +174,63 @@ with sync_playwright() as p:
         wait("Math.abs(window.__mc.body?.state()?.links?.thigh?.quat?.[2] - Math.sin(-0.2)) < 1e-4", 8000)
         check("must fail: and it follows the next state", abs(quat(body(), "thigh")[2] - math.sin(-0.2)) < 1e-4, body().get("links"))
 
+        # --- the body is drawn when a pixel can differ, not once per state event (docs/wip/RENDER-PERF.md): counted in GL draw calls and state events, never in seconds ---
+        page.evaluate("""() => {
+          window.__draws = 0; window.__n = 0;
+          for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) for (const f of ['drawArrays', 'drawElements']) {
+            const o = C.prototype[f]; C.prototype[f] = function (...a) { window.__draws++; return o.apply(this, a); };
+          }
+          new EventSource('api/v1/events').addEventListener('state', (e) => { if (JSON.parse(e.data).robot === 'duck-1') window.__n++; });
+        }""")
+        page.wait_for_function("window.__n >= 1")
+        frames_of = lambda: page.evaluate("window.__draws")
+        settle = lambda: page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+
+        def events(k):
+            n0 = page.evaluate("window.__n")
+            page.wait_for_function("(n) => window.__n >= n", arg=n0 + k, timeout=30000)
+            settle()
+
+        settle(); events(3)
+        d0 = frames_of()
+        events(8)
+        check("must fail: eight state events with nothing changed draw nothing: the robot's state arrives, the picture is the same, no GL draw call is made",
+              frames_of() == d0, frames_of() - d0)
+        base_pose = dict(duck.joints)
+        duck.joints = {**base_pose, "left_knee": round(base_pose["left_knee"] + 5e-5, 6)}
+        events(4)
+        check("a joint that moves by 5e-5 rad (a hundredth of a pixel) draws nothing", frames_of() == d0, frames_of() - d0)
+        duck.joints = {**base_pose, "left_knee": round(base_pose["left_knee"] + 0.05, 6)}
+        page.wait_for_function("(v) => Math.abs(window.__mc.body.state().pose.left_knee - v) < 1e-4", arg=base_pose["left_knee"] + 0.05)
+        events(2)
+        d1 = frames_of()
+        check("must fail: a joint that moves by 0.05 rad is drawn", d1 > d0, (d0, d1))
+        events(6)
+        check("and then the picture rests again: six more events at the new pose draw nothing", frames_of() == d1, frames_of() - d1)
+        page.hover("#rp-strip .tile[data-part=left_knee]")
+        page.wait_for_function("window.__mc.body.state().style === 'ghost'")
+        events(2)
+        d2 = frames_of()
+        check("hovering a part (the body goes ghost) is drawn", d2 > d1, (d1, d2))
+        page.mouse.move(5, 5)
+        page.wait_for_function("window.__mc.body.state().style === 'solid'")
+        events(2)
+        d3 = frames_of()
+        check("and leaving it is drawn", d3 > d2, (d2, d3))
+        page.evaluate("window.__mc.body.select('left_hip_pitch')")
+        events(4)
+        check("must fail: pinning another part changes the sheet, the tile and the label but not the body: no GL draw call",
+              frames_of() == d3 and body()["selected"] == "left_hip_pitch", (frames_of() - d3, body()["selected"]))
+        page.set_viewport_size({"width": 420, "height": 800})
+        events(2)
+        d4 = frames_of()
+        check("a resize of the window is drawn", d4 > d3, (d3, d4))
+        page.set_viewport_size({"width": 390, "height": 800})
+        events(2)
+        duck.joints = base_pose
+        wait("Math.abs(window.__mc.body?.state()?.pose?.left_knee - 0.2) < 1e-4")
+        events(2)
+
         own = {k: J(b0)[k].get("color") for k in ("left_hip_pitch", "left_knee")}
         err, warn = css_hex("status-error"), css_hex("status-warn")
         check("must fail: with no alarm every joint is ok and keeps its own colour", all(J(b0).get(k, {}).get("state") == "ok" for k in own) and len({err, warn, *own.values()}) == 4, (own, err, warn))
