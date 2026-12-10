@@ -737,13 +737,14 @@ the Jetson wait for their hardware.
     Show, rename, Make default, Place, Retire with the two presses; an import of a `.yaml` with its
     `.pgm`, or one picture), a **Stored map** choice in the Map card's bar that draws the map in the
     site frame under the areas and objects (the PNG, unknown transparent, placed by the anchor,
-    turned maps included) and follows the Goal panel's Map choice both ways (`prior:<id>`; none is
-    `live`), place by hand (x, y, turn: the map drawn at them over the shown one as you type), and
-    the floor plan steps on a canvas (two ends of a length and its metres, the origin, `+x`
-    optional, a point inside; Preview draws the converted grid over the picture, with the size, the
-    free area and whether it leaks; "import anyway" for a leak). *Into a new site* is the ad hoc
-    site: a name and a file, and the selected robot put there when its box is ticked. A change of
-    the maps reads the Goal panel's choices again.
+    turned maps included; it follows the Goal panel's Map choice one way: picking a map there shows
+    it here (`prior:<id>`; `live` shows none), while this choice only changes the canvas and never
+    the run's map, the operator's decision), place by hand (x, y, turn: the map drawn at them over
+    the shown one as you type), and the floor plan steps on a canvas (two ends of a length and its
+    metres, the origin, `+x` optional, a point inside; Preview draws the converted grid over the
+    picture, with the size, the free area and whether it leaks; "import anyway" for a leak). *Into a
+    new site* is the ad hoc site: a name and a file, and the selected robot put there when its box
+    is ticked. A change of the maps reads the Goal panel's choices again.
   - *Where the RFC was silent, the smallest rule:* Q5 as the operator decided (Pillow on the server,
     the page sends the file as it is; the sixty-line PNG reader is not written); the anchor is
     identity at import and placed by hand afterwards (the picture's origin is rarely the site's);

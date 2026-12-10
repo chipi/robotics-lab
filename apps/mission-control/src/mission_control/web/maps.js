@@ -130,12 +130,10 @@ const Maps = {
     sel.value = MP.show || "";
   },
 
-  // the shown map, and the Goal panel's Map choice with it, when the robot is offered that map (`prior:<id>`; none is the robot's own live map)
+  // the Stored map selector only changes what the canvas shows; the Goal panel's Map choice (the run's map) is the operator's own, and follows nothing here
   choose(id) {
     MP.show = id || null;
     Maps.warm().then(() => { Maps.render(); requestDraw(); });
-    const g = $("g-map"), want = id ? "prior:" + id : "live";
-    if (g && [...g.options].some((o) => o.value === want) && g.value !== want) { g.value = want; g.dispatchEvent(new Event("change")); }
   },
   followChoice(key) {
     if (key && key.startsWith("prior:") && MP.maps.some((m) => m.id === key.slice(6))) { MP.show = key.slice(6); Maps.warm().then(() => { Maps.render(); requestDraw(); }); }

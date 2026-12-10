@@ -205,7 +205,9 @@ Mission Control and Observatory on free ports.
 
     The map's frame is the picture's origin until you *Place* it: its x, y and turn in the site's
     frame, drawn over the shown map as you type. *Show* and the *Stored map* choice beside the Site
-    choice draw a map under the areas and objects; *Make default* is the map a run takes when it
+    choice draw a map under the areas and objects. The *Stored map* choice shows a map; the Goal
+    panel's *Map* chooses what the run plans on (picking a map there shows it here, not the other
+    way round). *Make default* is the map a run takes when it
     names none; *Retire* hides it (the files stay, since a run names its map by a hash). *Into a
     new site* makes the site and its map in one step (an ad hoc site: a name and a file), and puts
     the selected robot there if its box is ticked.
