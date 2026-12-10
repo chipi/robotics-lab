@@ -60,6 +60,27 @@ try:
                                              "/api/v1/robots/arm/meshes/..%2F..%2F..%2Fsecret.stl")}
     check("unknown robot, a folder with no description, a missing mesh, a file that is not a mesh, a path out of the folder: 404",
           set(refused.values()) == {404}, refused)
+
+    # a robot with a lighter display set: robot.json names the folder, the pages get its files by default and the full ones when they ask
+    lamp = TMP / "robots" / "lamp"
+    (lamp / "meshes").mkdir(parents=True)
+    (lamp / "meshes_light").mkdir()
+    (lamp / "robot.urdf").write_text(ARM.replace('name="arm"', 'name="lamp"'))
+    (lamp / "robot.json").write_text(json.dumps({"label": "Lamp", "display_meshes": "meshes_light"}))
+    (lamp / "meshes" / "base.stl").write_bytes(b"solid full\nendsolid full\n")
+    (lamp / "meshes" / "upper.stl").write_bytes(b"solid full upper\nendsolid\n")
+    (lamp / "meshes_light" / "base.stl").write_bytes(b"solid light\nendsolid light\n")        # no light upper.stl: the full one is served for it
+    code, got, _ = get(base, "/api/v1/robots/lamp/meshes/base.stl")
+    check("must fail: a robot that names a display set serves its light mesh by default", code == 200 and "solid light" in got, (code, got))
+    code, got, _ = get(base, "/api/v1/robots/lamp/meshes/base.stl?detail=full")
+    check("must fail: and the full one with ?detail=full", code == 200 and "solid full" in got, (code, got))
+    code, got, _ = get(base, "/api/v1/robots/lamp/meshes/upper.stl")
+    check("a mesh the display set lacks falls back to the full one", code == 200 and "full upper" in got, (code, got))
+    code, got, _ = get(base, "/api/v1/robots/arm/meshes/base.stl")
+    check("a robot with no display set serves its meshes as before", code == 200 and "solid base" in got, (code, got))
+    (lamp / "robot.json").write_text(json.dumps({"label": "Lamp", "display_meshes": "../arm/meshes"}))
+    code, got, _ = get(base, "/api/v1/robots/lamp/meshes/base.stl")
+    check("a display folder that names a path, not a folder of the robot's own, is ignored", code == 200 and "solid full" in got, (code, got))
 finally:
     httpd.shutdown()
 

@@ -63,9 +63,11 @@ reg = tmp / "duck-folder"
 shutil.copy(DUCK_REGISTRATION, reg / "registration.json")
 shutil.copy(DUCK_REGISTRATION.parent / "profile.json", reg / "profile.json")
 (reg / "robot.urdf").write_text(URDF)
-(reg / "robot.json").write_text('{"label": "Stand-in", "stand_z": 0.05}')
+(reg / "robot.json").write_text('{"label": "Stand-in", "stand_z": 0.05, "display_meshes": "meshes_light"}')
+(reg / "meshes_light").mkdir()
 for name, dims in (("trunk", (0.12, 0.12, 0.1)), ("thigh", (0.03, 0.03, 0.15)), ("shin", (0.03, 0.03, 0.12))):
     (reg / "meshes" / f"{name}.stl").write_bytes(box_stl(*dims))
+(reg / "meshes_light" / "trunk.stl").write_bytes(b"light".ljust(80, b" ") + box_stl(0.12, 0.12, 0.1)[80:])      # the display set's trunk: the same box, other bytes
 (reg / "secret.txt").write_text("not a mesh")
 (tmp / "outside.stl").write_bytes(box_stl(0.1, 0.1, 0.1))       # an .stl beside the robot's folder, not in it
 
@@ -95,7 +97,11 @@ check("must fail: each visual has a URL under the API, and none is missing", des
       and all(v["url"].startswith("robots/duck-1/meshes/") for l in desc["links"] for v in l["visuals"]), desc and desc["links"][0])
 mesh_url = desc["links"][0]["visuals"][0]["url"] if desc else "robots/duck-1/meshes/trunk.stl"
 st, hd, raw = get("/api/v1/" + mesh_url)
-check("must fail: a mesh is served as a binary STL, as the Observatory serves it", st == 200 and hd["Content-Type"] == "model/stl" and raw == (reg / "meshes" / "trunk.stl").read_bytes(), (st, hd.get("Content-Type")))
+check("must fail: a mesh is served as a binary STL, as the Observatory serves it: the display set's file when robot.json names one", st == 200 and hd["Content-Type"] == "model/stl"
+      and raw == (reg / "meshes_light" / "trunk.stl").read_bytes(), (st, hd.get("Content-Type")))
+st, hd, raw = get("/api/v1/" + mesh_url + "?detail=full")
+check("must fail: and the full file with ?detail=full; a mesh the display set lacks (thigh) is the full one", st == 200 and raw == (reg / "meshes" / "trunk.stl").read_bytes()
+      and get("/api/v1/robots/duck-1/meshes/meshes%2Fthigh.stl")[2] == (reg / "meshes" / "thigh.stl").read_bytes(), st)
 check("a mesh outside the description's folder, or not an .stl, is a 404", get("/api/v1/robots/duck-1/meshes/..%2Fsecret.txt")[0] == 404 and get("/api/v1/robots/duck-1/meshes/..%2F..%2Fprofile.json")[0] == 404
       and get("/api/v1/robots/duck-1/meshes/..%2Foutside.stl")[0] == 404 and get("/api/v1/robots/duck-1/meshes/nope.stl")[0] == 404 and get("/api/v1/robots/duck-1/meshes/%2Fetc%2Fpasswd")[0] == 404)
 st, hd, raw = get("/api/v1/robots/fake-1/description")
