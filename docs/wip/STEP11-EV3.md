@@ -74,3 +74,23 @@ before the code; the end of the file is filled in as the steps land.
 - The ev3-base profile's `locomotion.why` says "No navigator has driven this robot yet":
   rewritten.
 - Real hardware is untouched: nothing here ran on a brick.
+
+## Outcome
+
+Steps 1 to 5 and 7 are built (the commits are in `git log step11-ev3`, `RFC-0038` has the Built
+note). Step 6, Mission Control, waits for the Mission Control agent's changes to land on main:
+
+- `ev3.py`: `joint_ports` from the gate's `motors`, `joint_velocities` from its `joint_velocities`,
+  `joint_powers` from its `powers` (a power in percent, never in `joint_targets`, which holds
+  angles), `make_navigator` for a robot whose profile declares a navigator.
+- `web/*`: the Body tab's motors and ports, power and speed for the EV3.
+- `apps/mission-control/CONTRACT.md`: the three additive keys, and the EV3's navigator.
+- The Mission Control level of `test_ev3_navigator_sim.py` (its `rt.navigator` and `POST
+  /goal-runs`), as the NXT's test has it.
+
+What differed from the plan: the connector adopts the ports from the gate's `motors` and rebuilds
+its odometry when they change; the first runs of the navigator on the EV3 turned it left and right
+by turns, and the profile's turn numbers (yaw_gain 3.0, pivot band 60 over 30 degrees) were changed
+for it (RFC-0038 step 11's Built note has the runs); the installation file had to learn an
+`ev3-gate` connection. `capabilities.guardrails` is the goal vocabulary: the gate's own rules are
+in the description, `control` and `sensors.range.emergency_mm`.

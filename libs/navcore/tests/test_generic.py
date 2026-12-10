@@ -59,8 +59,9 @@ ev3_srv.profile = lambda: generic.load("sim", ROBOTS["ev3"])
 ev3_rl = generic.GoalRun(ev3_srv, {"kind": "point", "params": {"x": 1.0, "y": 0.0}, "goal_run": {"id": 5, "name": "g"}}).new_runlog(
     "mc5-test", tmp / "out" / "mc5-test", {"id": 5, "name": "g", "kind": "point"})
 ev3_names = [s["name"] for s in mcapio.read(ev3_rl.finish().parent, keep_raw=True)[0][2]["signals"]]
-check("the EV3's run declares no joints (its profile names none: its gate reports `positions`, not the `tacho` the connector dead-reckons from, so the connector cannot carry `joints` for it)",
-      ev3_names == ["nearest_mm", "block_m", "room_m", "turning", "move_limited_by"] and generic.kit(generic.load("sim", ROBOTS["ev3"])).joints == (), ev3_names)
+check("the EV3's run declares the joints its profile names (the two wheels, in radians: the connector carries them from the gate's `joints`; the caster is fixed and has none)",
+      ev3_names == ["nearest_mm", "block_m", "room_m", "turning", "joint_left", "joint_right", "move_limited_by"]
+      and generic.kit(generic.load("sim", ROBOTS["ev3"])).joints == ("left", "right"), ev3_names)
 
 try:
     generic.NavServer(links, tmp / "data", tmp / "out", "apartment", "t", "sim", None)
