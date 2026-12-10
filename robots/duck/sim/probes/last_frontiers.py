@@ -12,7 +12,7 @@ from pathlib import Path
 
 import legacy_rows
 
-from duck_lab.nav import explore
+from navcore import explore
 from runfile import scenefile
 
 room_of = scenefile.load("apartment").room_of

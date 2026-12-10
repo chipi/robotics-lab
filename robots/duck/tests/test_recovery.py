@@ -4,7 +4,7 @@ import math
 import sys
 
 from duck_lab.nav import recovery
-from duck_lab.nav.explore_run import Explorer
+from navcore.explorer import Explorer
 from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.profile import load
 
@@ -107,7 +107,7 @@ ex.attempts = 0                                          # a leg was reached
 check("a reached leg gives the recoveries back", ex.recovered(no_room) and ex.nav.recoveries == [0, 0])
 
 # --- the motions (Navigator._walk, on a stand-in whose pose follows the commands at 10 Hz) --------------------------------
-from duck_lab.nav.follow import Twist  # noqa: E402
+from navcore.follow import Twist  # noqa: E402
 from duck_lab.nav.run import Navigator  # noqa: E402
 from duck_lab.plugins.duck_walk import DuckWalk  # noqa: E402
 
@@ -206,8 +206,8 @@ w = _Walker()
 check("a walk that has not got there when the time is out says so", w._walk(0.0, 5.0, 0.2, 0.0, 0.0) == "time")
 
 # --- Navigator.recover end to end on the stand-in: the choice, the walk, the survey, the event --------------------------------
-from duck_lab.nav.grid import CostGrid  # noqa: E402
-from duck_lab.nav.side_drops import SuspectMemory  # noqa: E402
+from navcore.grid import CostGrid  # noqa: E402
+from navcore.side_drops import SuspectMemory  # noqa: E402
 
 
 class _Recoverer(_Walker):

@@ -14,7 +14,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
-from duck_lab.nav.frames import compose, inverse  # noqa: E402
+from navcore.frames import compose, inverse  # noqa: E402
 from duck_lab.nav.run import Navigator, host_links  # noqa: E402
 import simhost  # noqa: E402
 

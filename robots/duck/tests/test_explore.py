@@ -3,7 +3,7 @@
 import math
 import sys
 
-from duck_lab.nav.explore import frontiers, pick
+from navcore.explore import frontiers, pick
 
 failures = []
 
@@ -111,7 +111,7 @@ check("... a frontier cell within 0.3 m of an obstacle point is no way on", not 
 # Retired frontier cells (a target with no path on the map) take out only themselves, not AVOID_M round each (b6 r1:
 # three refusals retired 190 cells, their 0.4 m discs covered all 11 clusters, 446 cells, and the run ended "no frontier
 # left" with the kitchen and the living room unseen)
-from duck_lab.nav.explore import RETIRED_M, without_retired  # noqa: E402
+from navcore.explore import RETIRED_M, without_retired  # noqa: E402
 
 line = [(1.0, y * 0.05) for y in range(20)]               # a frontier 1 m ahead, y 0-0.95
 retired = line[:7]                                        # its first 0.3 m retired

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from navsim import build, norm
 from duck_lab import payload
-from duck_lab.nav.explore_run import Explorer
+from navcore.explorer import Explorer
 from runfile.jsonrpc import UnknownMethod
 
 HOME_E = sys.modules[Explorer.run.__module__]

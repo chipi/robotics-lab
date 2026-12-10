@@ -19,7 +19,7 @@ import simhost
 from labrunner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator, host_links
 
 BAR_X, WALK_MPS, WALK_S, TICK_S = 0.6, 0.3, 30.0, 0.1

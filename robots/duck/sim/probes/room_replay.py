@@ -14,7 +14,7 @@ from pathlib import Path
 
 import legacy_rows
 
-from duck_lab.nav.grid import CostGrid, clearance
+from navcore.grid import CostGrid, clearance
 from duck_lab.profile import load as load_profile
 
 PROFILE = load_profile("sim")

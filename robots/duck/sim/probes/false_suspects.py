@@ -15,7 +15,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab.nav.side_drops import SuspectMemory, cell_of
+from navcore.side_drops import SuspectMemory, cell_of
 from duck_lab.profile import load as load_profile
 
 _SD = load_profile("sim").sensors.tof8x8.side_drops

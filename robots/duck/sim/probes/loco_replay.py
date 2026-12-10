@@ -58,7 +58,7 @@ def main() -> int:
     ap.add_argument("--base", type=Path, required=True)
     ap.add_argument("--pivot-vx", type=float, default=-0.06)
     args = ap.parse_args()
-    from duck_lab.nav.follow import FollowState, step as new_step
+    from navcore.follow import FollowState, step as new_step
     from duck_lab.plugins.duck_walk import DuckWalk
     from duck_lab.profile import load
     old = load_old(args.base)

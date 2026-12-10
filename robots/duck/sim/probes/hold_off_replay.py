@@ -10,7 +10,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab.nav.grid import CostGrid, nearest_free, path_length, plan
+from navcore.grid import CostGrid, nearest_free, path_length, plan
 from duck_lab.profile import load as load_profile
 
 PROFILE = load_profile("sim")

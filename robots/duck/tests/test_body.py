@@ -113,7 +113,7 @@ check("must fail: a failed ask is said once, the connection is opened again afte
       and events[-1] == (False, True, "bus: servo 3 missing") and len(opened) == 3, (events, opened))
 
 # the body's anomalies (phase 5 item 3 step 3): body.BodyWatch at the profile's joints.limits
-from duck_lab.nav import anomaly as anom  # noqa: E402
+from navcore import anomaly as anom  # noqa: E402
 
 LIM = {"current_ma": 100, "current_s": 1.0, "tracking_rad": 0.5, "tracking_s": 1.0, "hot_c": 60.0, "loop_min_hz": 45.0, "loop_slow_s": 2.0}
 KNEE = JOINTS.index("left_knee")

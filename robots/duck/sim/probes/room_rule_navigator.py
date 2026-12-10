@@ -1,4 +1,4 @@
-"""K36: room_rule.py's measurement again with the navigator's own function (`duck_lab.nav.anomaly.room_verdict` and `Returns`, the profile's
+"""K36: room_rule.py's measurement again with the navigator's own function (`navcore.anomaly.room_verdict` and `Returns`, the profile's
 numbers) in place of the probe's own loop. Each recording is replayed in time order: every depth frame's derived points go into `Returns`
 as `Navigator._on_frame` puts them, the latest `world` record is the map (its grid and remembered points), and at each "no room to turn"
 refusal the verdict is the function's, called with the belief pose the refusal recorded. Printed as room_rule.py prints its table, to be
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from runfile import mcapio
 
-from duck_lab.nav import anomaly as anom
+from navcore import anomaly as anom
 from duck_lab.profile import load
 from map_range import distance
 

@@ -4,7 +4,7 @@ odometry that slides on after the zero command, on a stand-in clock. Run: cd rob
 import math
 import sys
 
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load

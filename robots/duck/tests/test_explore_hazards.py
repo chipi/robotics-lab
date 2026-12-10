@@ -8,10 +8,10 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from duck_lab.nav import explore
-from duck_lab.nav.explore import frontiers, pick, rim_unseen
-from duck_lab.nav.explore_run import Explorer
-from duck_lab.nav.grid import LETHAL_COST, CostGrid
+from navcore import explore
+from navcore.explore import frontiers, pick, rim_unseen
+from navcore.explorer import Explorer
+from navcore.grid import LETHAL_COST, CostGrid
 from duck_lab.nav.run import Navigator
 
 failures = []

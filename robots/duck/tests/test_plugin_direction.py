@@ -1,9 +1,10 @@
 """The import direction between the navigator and its plugins (RFC-0038 step 2; no simulator). Run:
 cd robots/duck && uv run python tests/test_plugin_direction.py
 
-One way only: the navigator (duck_lab.nav.*) asks the plugins through the loader (`duck_lab.plugins`, `.interfaces`) and never imports a
-plugin module's own names; a plugin imports only the neutral nav modules (NEUTRAL; `client` aside, step 3 moved them to libs/navcore and
-their duck_lab.nav names are shims until step 8) or navcore itself, and nothing that imports `nav.run`. Checked on the source (every import statement, nested ones too) and at run time (what importing the plugins loads).
+One way only: the navigator (duck_lab.nav.*) asks the plugins through the loader (`duck_lab.plugins`; the interfaces are navcore's) and never
+imports a plugin module's own names; a plugin imports no duck_lab.nav module (the neutral ones, client, follow, grid, frames and decision, are
+navcore's since steps 3 and 6; that navcore imports no duck's module is scripts/check_boundaries.py's). Checked on the source (every import
+statement, nested ones too) and at run time (what importing the plugins loads).
 """
 
 import ast
@@ -14,8 +15,7 @@ from pathlib import Path
 import duck_lab
 
 SRC = Path(duck_lab.__file__).resolve().parent      # the package under test, so a copy on PYTHONPATH is what is checked
-NEUTRAL = {"duck_lab.nav.client", "duck_lab.nav.follow", "duck_lab.nav.grid", "duck_lab.nav.frames", "duck_lab.nav.decision"}
-LOADER = {"duck_lab.plugins", "duck_lab.plugins.interfaces"}
+LOADER = {"duck_lab.plugins"}
 
 failures = []
 
@@ -41,22 +41,17 @@ def imports(path: Path) -> list:
 plugin_files = sorted((SRC / "plugins").glob("*.py"))
 nav_files = sorted((SRC / "nav").glob("*.py"))
 
-bad = [f"{p.name}:{n} imports {m}" for p in plugin_files for n, m in imports(p) if m.startswith("duck_lab.nav") and m not in NEUTRAL | {"duck_lab.nav"}]
-check("a plugin imports only the neutral nav modules (client, follow, grid, frames, decision)", not bad, bad)
+bad = [f"{p.name}:{n} imports {m}" for p in plugin_files for n, m in imports(p) if m.startswith("duck_lab.nav") and m != "duck_lab.nav"]
+check("a plugin imports no nav module (the neutral ones are navcore's)", not bad, bad)
 
 bad = [f"{p.name}:{n} imports {m}" for p in nav_files for n, m in imports(p)
        if m.startswith("duck_lab.plugins.") and m not in LOADER]
-check("the navigator imports no plugin module's own names (the loader and the interfaces only)", not bad, bad)
-
-neutral_files = [SRC / "nav" / (m.rsplit(".", 1)[1] + ".py") for m in sorted(NEUTRAL)]
-bad = [f"{p.name}:{n} imports {m}" for p in neutral_files for n, m in imports(p)
-       if m.startswith("duck_lab.plugins") or m in ("duck_lab.nav.run", "duck_lab.nav.runlog", "duck_lab.nav.server")]
-check("a neutral nav module imports no plugin and not nav.run, runlog or server", not bad, bad)
+check("the navigator imports no plugin module's own names (the loader only)", not bad, bad)
 
 probe = ("import sys, duck_lab.plugins, duck_lab.plugins.learned\n"
          "print(' '.join(sorted(m for m in sys.modules if m.startswith('duck_lab.nav.'))))")
 loaded = set(subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout.split())
-check("importing every plugin loads no nav module beyond the neutral ones", loaded <= NEUTRAL, sorted(loaded - NEUTRAL))
+check("importing every plugin loads no nav module", not loaded, sorted(loaded))
 
 print("PLUGIN DIRECTION", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

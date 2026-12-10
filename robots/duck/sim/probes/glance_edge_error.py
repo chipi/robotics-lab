@@ -20,7 +20,7 @@ from pathlib import Path
 from runfile.mcapio import Follower
 
 from duck_lab import replay
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glance_from_run import DATA, glances, replay_glance  # noqa: E402

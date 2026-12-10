@@ -7,11 +7,11 @@ import sys
 import time
 import types
 
-from duck_lab.nav.anomaly import Returns
-from duck_lab.nav.frames import Localizer, compose, move_grid, move_xy
-from duck_lab.nav.grid import LETHAL_COST, CostGrid
+from navcore.anomaly import Returns
+from navcore.frames import Localizer, compose, move_grid, move_xy
+from navcore.grid import LETHAL_COST, CostGrid
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import SuspectMemory
+from navcore.side_drops import SuspectMemory
 from duck_lab.plugins.mapd import Mapd
 from navcore.memory import LOW_CELL_M
 from duck_lab.profile import load

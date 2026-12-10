@@ -16,7 +16,7 @@ from pathlib import Path
 import legacy_rows
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from duck_lab.nav.frames import compose, inverse  # noqa: E402
+from navcore.frames import compose, inverse  # noqa: E402
 
 PHANTOM_M = 0.10
 LAYOUT = Path(__file__).resolve().parents[1] / "apartment_layout.json"

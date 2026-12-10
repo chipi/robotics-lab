@@ -10,7 +10,7 @@ import math
 import sys
 from pathlib import Path
 
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 from labrunner import challenges
 
 OUT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "ch22_rim_pick.json"

@@ -28,11 +28,11 @@ from duck_lab import payload, plugins
 from duck_lab.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav import server
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import JOINTS
-from duck_lab.nav.side_drops import SuspectMemory
-from duck_lab.plugins import interfaces
+from navcore.side_drops import SuspectMemory
+from navcore import interfaces
 from duck_lab.plugins.learned import (DEFAULT, FLOOR_VALIDITY_M, MODEL_STEP_S, NAV_JOINTS, Learned, ResidualCommand, axial_factors, brake_action,
                                       far_floor, observation)
 from navcore.plugins.rules import Rules

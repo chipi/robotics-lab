@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from navsim import RES, build, norm, runs, summary
-from duck_lab.nav.explore_run import Explorer
+from navcore.explorer import Explorer
 
 HOME_E = sys.modules[Explorer.run.__module__]       # the module the explorer's code runs in: where its clock is patched
 FIXTURE = Path(__file__).parent / "fixtures" / "explorer_scenarios.json"

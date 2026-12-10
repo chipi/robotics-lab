@@ -17,7 +17,7 @@ from pathlib import Path
 from duck_lab import payload as payload_mod
 from duck_lab.nav import body as body_mod
 from duck_lab.nav import server as server_mod
-from duck_lab.nav.client import LeaseLost
+from navcore.client import LeaseLost
 from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.nav.run import Navigator as RealNavigator
 from duck_lab.profile import load as load_profile
@@ -470,7 +470,7 @@ import json  # noqa: E402
 import socket  # noqa: E402
 import threading  # noqa: E402
 
-from duck_lab.nav.client import Rpc  # noqa: E402
+from navcore.client import Rpc  # noqa: E402
 from robotgate import ProtocolError  # noqa: E402
 
 

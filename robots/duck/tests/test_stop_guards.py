@@ -12,9 +12,9 @@ import time
 import types
 
 from duck_lab.nav import run as nav_run
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import SuspectMemory
+from navcore.side_drops import SuspectMemory
 from duck_lab.profile import load
 
 failures = []

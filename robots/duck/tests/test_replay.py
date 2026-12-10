@@ -19,13 +19,13 @@ from runfile.mcapio import Follower
 from duck_lab import replay
 from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.plugins.tof8x8 import rotate
-from duck_lab.nav.frames import Localizer
+from navcore.frames import Localizer
 from duck_lab.nav.run import Navigator, load_tof
 from navcore.decision import decision
 from navcore.goals import NO_PROGRESS_S, Progress
 from duck_lab.plugins.tof8x8 import FrameView
 from duck_lab.nav.runlog import RunLog, SIGNALS
-from duck_lab.nav.side_drops import SuspectMemory
+from navcore.side_drops import SuspectMemory
 from duck_lab.profile import load as load_profile
 
 P = load_profile("sim")
@@ -419,7 +419,7 @@ check("a look that saw nothing or failed: the hole is taken to go on (challenge 
 # challenge 11 seed 1 (2026-11-17): a glance confirmed the pit 0.30 m to the duck's right; turning left, away from it,
 # was refused because any drop within 0.6 m in a 60 deg cone ahead vetoed every turn.
 import functools  # noqa: E402
-from duck_lab.nav.grid import CostGrid as _CG  # noqa: E402
+from navcore.grid import CostGrid as _CG  # noqa: E402
 
 grid_of = functools.partial(_CG.from_map_grid, lethal_m=P.footprint.lethal_m, inflate_m=P.footprint.inflate_m)
 

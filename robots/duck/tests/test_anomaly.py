@@ -14,14 +14,15 @@ import threading
 import time
 import types
 
-from duck_lab.nav import anomaly as anom, explore_run, run, server
-from duck_lab.nav.client import LeaseLost
-from duck_lab.nav.follow import Twist
-from duck_lab.nav.frames import Localizer
+from duck_lab.nav import run, server
+from navcore.client import LeaseLost
+from navcore.follow import Twist
+from navcore.frames import Localizer
 from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import JOINTS
-from duck_lab.nav.side_drops import SuspectMemory
+from navcore.side_drops import SuspectMemory
 from duck_lab.profile import load
+from navcore import anomaly as anom, explorer
 from navcore.goals import goal_ring
 
 failures = []
@@ -416,7 +417,7 @@ check("a goal in a walled box, the start in the open with nothing within 0.30 m:
       and r[0]["severity"] == "minor" and r[0]["values"]["clear_m"] == 0.30 and r[0]["values"]["goal"] == [4.0, 4.0], (out, r))
 # RFC-0035 section 11: challenge 24's refusals did not replay from the last world row (written only when the map changed, after the
 # plan); the refused row carries the map the plan refused on, and a plan rebuilt from the row alone refuses too
-from duck_lab.nav.grid import CostGrid, plan  # noqa: E402
+from navcore.grid import CostGrid, plan  # noqa: E402
 ref = next(x for x in rows(nav) if x.get("event") == "refused")
 g = ref.get("grid") or {}
 cg = CostGrid.from_map_grid(g, explained_by=[tuple(p) for p in ref["blocked"]], lethal_m=ref["ring_m"],
@@ -615,7 +616,7 @@ check("a correction is not a refusal: nothing said", anomalies(nav) == [] and an
 # ---- the explorer's refusal burst -------------------------------------------------------------------------------------------------------
 log = []
 fake = types.SimpleNamespace(anomaly=lambda kind, summary, severity=None, **f: log.append((kind, summary, f)), on_move=None)
-ex = explore_run.Explorer(fake, None)
+ex = explorer.Explorer(fake, None)
 refused_leg = {"status": "refused", "why": "no room to turn (0.10 m to an obstacle, 1.0 m to a drop)"}
 for k in range(5):
     ex.watch_burst(refused_leg, (1.0, 1.0 + 0.01 * k, 0.0), k + 1)
@@ -628,10 +629,10 @@ check("a leg reached ends the streak: three more refusals say it again", len(log
 import inspect  # noqa: E402
 
 check("the explorer's run loop hands each leg's outcome to the burst watch (a source check: the loop itself needs the simulator)",
-      "self.watch_burst(out, pose, legs)" in inspect.getsource(explore_run.Explorer._run))
+      "self.watch_burst(out, pose, legs)" in inspect.getsource(explorer.Explorer._run))
 check("the navigator starts its watchdog when it is built (a source check: its constructor opens the sockets)",
       "self._start_watchdog()" in inspect.getsource(next(c for c in Navigator.__mro__ if "_start_watchdog" in vars(c)).__init__))
-ex = explore_run.Explorer(fake, None)
+ex = explorer.Explorer(fake, None)
 log.clear()
 for k in range(6):
     ex.watch_burst(refused_leg, (1.0 + 0.3 * k, 1.0, 0.0), k)
@@ -705,7 +706,7 @@ check("the duck's profile holds the accepted limits",
        an.room_disagrees_floor_slack_m, an.head_off_walk_rad, an.head_off_walk_s, an.unexplained_clear_m, an.state_stale_s, an.depth_stale_s)
       == (3, 0.10, 0.10, 5.0, 4.0, 20.0, 0.6, 1.5, 0.08, 0.02, 0.30, 1.0, 0.30, 3.0, 3.0))
 lim = types.SimpleNamespace(refusal_burst_n=5, refusal_burst_moved_m=0.2, same_place_moved_m=0.5, same_place_gap_s=9.0)
-ex5 = explore_run.Explorer(types.SimpleNamespace(anomaly=lambda *a, **f: None, on_move=None, anomalies=lim), None)
+ex5 = explorer.Explorer(types.SimpleNamespace(anomaly=lambda *a, **f: None, on_move=None, anomalies=lim), None)
 check("the explorer's burst takes its limits from the profile", (ex5.burst.n, ex5.burst.moved_m) == (5, 0.2), (ex5.burst.n, ex5.burst.moved_m))
 b.__dict__.pop("_gates", None)
 b.anomalies = lim

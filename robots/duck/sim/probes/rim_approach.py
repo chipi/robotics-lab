@@ -11,9 +11,9 @@ import math
 import sys
 from pathlib import Path
 
-from duck_lab.nav import explore
-from duck_lab.nav.explore import rim_unseen
-from duck_lab.nav.frames import compose, inverse
+from navcore import explore
+from navcore.explore import rim_unseen
+from navcore.frames import compose, inverse
 from labrunner import challenges
 from labrunner.geometry import footprint_distance
 

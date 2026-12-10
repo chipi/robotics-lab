@@ -8,9 +8,9 @@ import sys
 import types
 
 from navsim import REAL, run
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import cell_of
+from navcore.side_drops import cell_of
 
 failures = []
 

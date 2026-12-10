@@ -103,11 +103,11 @@ finally:
     srv.close()
     other.close()
 
-from duck_lab.nav import explore_run  # noqa: E402
+from navcore import explorer  # noqa: E402
 from labrunner import explore_score  # noqa: E402
 
 check("the runner reads the explorer's end events by the names the explorer writes (one copy each side, RFC-0022)",
-      explore_run.ENDS == explore_score.ENDS, (explore_run.ENDS, explore_score.ENDS))
+      explorer.ENDS == explore_score.ENDS, (explorer.ENDS, explore_score.ENDS))
 
 print()
 print("FAIL: " + ", ".join(failures) if failures else "all passed")

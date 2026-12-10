@@ -44,7 +44,7 @@ from duck_lab import plugins
 from duck_lab.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav.run import Navigator
-from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
+from navcore.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
 from duck_lab.profile import load
 from navcore.interfaces import DropRules
 from navcore.navigator import streams

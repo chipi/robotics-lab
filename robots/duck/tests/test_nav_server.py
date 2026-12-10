@@ -54,7 +54,7 @@ mapd(tmp / "map.sock")
 nav = server.NavServer({"robot": tmp / "gate.sock", "depth": tmp / "depth.sock", "map": tmp / "map.sock"}, tmp / "data", tmp / "out")
 check("between goals the navigator API answers `map` from mapd itself", nav.call("map", {}) == GRID and asked == ["map.grid"], asked)
 from duck_lab.profile import load as load_profile  # noqa: E402
-from duck_lab.nav.frames import compose  # noqa: E402
+from navcore.frames import compose  # noqa: E402
 
 BASE_SCALE = float(load_profile("sim").localisation.odometry.scale)
 ODOM = {"x": 1.0, "y": 0.5, "yaw": 0.3}

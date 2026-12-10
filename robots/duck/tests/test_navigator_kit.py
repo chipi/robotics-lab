@@ -57,8 +57,8 @@ nav.range, nav._fv, nav.sense = None, None, {}
 check("the duck's own kit gives the duck's fifteen joints", len([k for k in nav._signal_values({"joints": [0.0] * 15}) if k.startswith("joint_")]) == 15)
 
 # ---- the recovery ---------------------------------------------------------------------------------------------------------------------
-from duck_lab.nav.follow import Twist  # noqa: E402
-from duck_lab.nav.grid import EmptyMap  # noqa: E402
+from navcore.follow import Twist  # noqa: E402
+from navcore.grid import EmptyMap  # noqa: E402
 
 calls = []
 

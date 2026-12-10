@@ -11,7 +11,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab.nav.stuck import StuckWatch
+from navcore.stuck import StuckWatch
 from duck_lab.profile import load as load_profile
 
 STUCK = load_profile("sim").locomotion.stuck

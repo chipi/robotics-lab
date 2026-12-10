@@ -12,7 +12,7 @@ from pathlib import Path
 
 import simhost
 from simhost.duckworld import world_file
-from duck_lab.nav.follow import FollowState, step
+from navcore.follow import FollowState, step
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load as load_profile
 

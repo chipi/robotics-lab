@@ -14,7 +14,7 @@ from pathlib import Path
 
 import simhost
 from labrunner.camera import CameraServer
-from duck_lab.nav.camera import CameraClient
+from navcore.camera import CameraClient
 from labrunner.sim_camera import SimCamera
 from runfile.navcontract import CAMERA_CONTRACT
 from worldmodel.semantic_map import Detection

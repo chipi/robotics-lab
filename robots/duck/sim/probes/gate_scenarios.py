@@ -26,7 +26,7 @@ from pathlib import Path
 
 from labrunner.gate import Proxy
 import simhost
-from duck_lab.nav.client import LeaseLost, Rpc
+from navcore.client import LeaseLost, Rpc
 from runfile.profile import open_methods
 
 DUCK_READS = open_methods(Path(__file__).resolve().parents[4] / "robots" / "duck" / "profile.json")   # the duck's own reads, from its profile (RFC-0033 gap 5)

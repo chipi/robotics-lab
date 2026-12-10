@@ -10,11 +10,11 @@ import math
 import sys
 
 from duck_lab import plugins
-from duck_lab.nav.follow import FollowState, Twist
+from navcore.follow import FollowState, Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_head import DuckHead
 from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.plugins.interfaces import Localisation, Locomotion, Looking, RangeSensing
+from navcore.interfaces import Localisation, Locomotion, Looking, RangeSensing
 from duck_lab.plugins.mapd import Mapd
 from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.profile import load
@@ -212,7 +212,7 @@ mr.fix(lambda **kw: None)
 check("a profile without a table keeps its one scale at every speed (the real duck's 1.0)", abs(mr.pose()[0] - 1.0) < 1e-9, mr.pose())
 
 # ---- placed on the map (contract 1.5: the operator's start pose; no truth reads it) --------------------------------------------------
-from duck_lab.nav.frames import move_grid  # noqa: E402
+from navcore.frames import move_grid  # noqa: E402
 # the real duck (scale 1): mapd's pose is (1, 2, 0.5) and the operator says the robot stands at (4, 1, pi/2) on the map
 rpcp = Mapd_RPC()
 mq = Mapd(REAL)
@@ -246,7 +246,7 @@ check("mapd with no pose yet starts its map at the robot's first stop, which is 
 
 # ---- the walk's steering deadband (off in the profile: K1) ----------------------------------------------------------------------
 import copy  # noqa: E402
-from duck_lab.nav.follow import FollowState  # noqa: E402
+from navcore.follow import FollowState  # noqa: E402
 
 check("the profile has no deadband: steering is proportional, as it was", DuckWalk(P).deadband == 0.0)
 data = copy.deepcopy(P.data)

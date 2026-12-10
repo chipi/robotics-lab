@@ -8,7 +8,7 @@ import json
 import sys
 import time
 
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
 from navcore.plugins.rules import Rules

@@ -14,11 +14,11 @@ from pathlib import Path
 
 import legacy_rows
 
-from duck_lab.nav import grid as G
+from navcore import grid as G
 from duck_lab.profile import load as load_profile
 
 PROFILE = load_profile("sim")
-from duck_lab.nav.grid import CostGrid, clearance, path_length, plan
+from navcore.grid import CostGrid, clearance, path_length, plan
 
 FLAT = lambda d, lethal_m, inflate_m: G.MARGIN_COST  # noqa: E731
 GRADED = G.margin_cost

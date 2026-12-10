@@ -298,7 +298,7 @@ check("a verdict is JSON (it is written to result.json)", json.loads(json.dumps(
 # ---- challenges 21-23: ten goals in a row, a room with a drop, two rooms (RFC-0008) -----------------------------------------
 from labrunner import explore, floor, sequence  # noqa: E402
 from labrunner.challenges import _walled  # noqa: E402
-from duck_lab.nav.frames import compose  # noqa: E402
+from navcore.frames import compose  # noqa: E402
 
 
 def rect_gap(p, b: Box) -> float:

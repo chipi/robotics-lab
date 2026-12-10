@@ -2,8 +2,8 @@
 
 import sys
 
-from duck_lab.nav import pace
-from duck_lab.nav.grid import CostGrid
+from navcore import pace
+from navcore.grid import CostGrid
 from duck_lab.profile import load
 
 P = load("sim")

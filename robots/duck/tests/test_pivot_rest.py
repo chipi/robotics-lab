@@ -14,11 +14,11 @@ import threading
 import time
 import types
 
-from duck_lab.nav.client import LeaseLost
-from duck_lab.nav.follow import FollowState, Twist
-from duck_lab.nav.grid import CostGrid
+from navcore.client import LeaseLost
+from navcore.follow import FollowState, Twist
+from navcore.grid import CostGrid
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import SuspectMemory
+from navcore.side_drops import SuspectMemory
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
 from navcore.navigator import TICK_S

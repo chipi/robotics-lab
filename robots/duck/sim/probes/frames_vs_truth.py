@@ -23,7 +23,7 @@ from labrunner import geometry
 from labrunner.geometry import footprint_distance
 
 LAYOUT = geometry.layout_path()
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 
 NEAR_M = 1.0
 layout = json.loads(LAYOUT.read_text())

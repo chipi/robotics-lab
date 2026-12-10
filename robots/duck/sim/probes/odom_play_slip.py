@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from duck_lab.nav.client import StateStream  # noqa: E402
+from navcore.client import StateStream  # noqa: E402
 import simhost  # noqa: E402
 from simhost import simulator  # noqa: E402
 

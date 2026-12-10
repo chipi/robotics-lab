@@ -13,7 +13,7 @@ import types
 from pathlib import Path
 
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import SuspectMemory, cell_of
+from navcore.side_drops import SuspectMemory, cell_of
 from duck_lab.plugins import mapd as mapd_plugin
 from duck_lab.profile import load
 

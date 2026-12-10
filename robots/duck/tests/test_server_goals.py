@@ -17,7 +17,7 @@ from pathlib import Path
 
 from navsim import build, norm
 from duck_lab.nav import server
-from duck_lab.nav.explore_run import Explorer
+from navcore.explorer import Explorer
 
 HOME_E = sys.modules[Explorer.run.__module__]
 FIXTURE = Path(__file__).parent / "fixtures" / "server_goals.json"

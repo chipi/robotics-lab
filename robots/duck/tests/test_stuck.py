@@ -2,7 +2,7 @@
 
 import sys
 
-from duck_lab.nav.stuck import MIN_SAMPLES, StuckWatch
+from navcore.stuck import MIN_SAMPLES, StuckWatch
 from duck_lab.profile import load
 
 STUCK = load("sim").locomotion.stuck

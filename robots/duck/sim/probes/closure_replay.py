@@ -26,8 +26,8 @@ from pathlib import Path
 
 import legacy_rows
 
-from duck_lab.nav import frames as new_frames
-from duck_lab.nav.frames import compose, inverse
+from navcore import frames as new_frames
+from navcore.frames import compose, inverse
 from duck_lab.profile import load as load_profile
 from worldmodel.objects import load_kinds
 from worldmodel.relocalise import Relocaliser

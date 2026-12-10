@@ -14,7 +14,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
-from duck_lab.nav.client import StateStream  # noqa: E402
+from navcore.client import StateStream  # noqa: E402
 import simhost  # noqa: E402
 
 vx = float(sys.argv[1]) if len(sys.argv) > 1 else 0.3

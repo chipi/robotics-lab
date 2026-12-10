@@ -14,9 +14,9 @@ import time
 import types
 
 from duck_lab.nav import run as nav_run
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
-from duck_lab.nav.side_drops import (CONTINUES_M, RIM_GAP_M, UNSEEN_RIM_MIN, SuspectMemory, cell_of, continues, edge_from_glance)
+from navcore.side_drops import (CONTINUES_M, RIM_GAP_M, UNSEEN_RIM_MIN, SuspectMemory, cell_of, continues, edge_from_glance)
 from duck_lab.profile import load
 from navcore.memory import LOW_CELL_M, LOW_FRAMES
 

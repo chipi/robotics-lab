@@ -17,7 +17,7 @@ from labrunner.geometry import footprint_distance
 
 FOOTPRINT_M = geometry.profile().footprint.radius_m
 LAYOUT = geometry.layout_path()
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 
 
 def main() -> None:

@@ -21,7 +21,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 from duck_lab.profile import load as load_profile
 
 LAYOUT = Path(__file__).resolve().parents[1] / "apartment_layout.json"

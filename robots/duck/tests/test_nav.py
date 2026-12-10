@@ -4,8 +4,8 @@ import math
 import functools
 import sys
 
-from duck_lab.nav.follow import FollowState, step
-from duck_lab.nav.grid import LETHAL_COST, MARGIN_COST, CostGrid, plan, thin
+from navcore.follow import FollowState, step
+from navcore.grid import LETHAL_COST, MARGIN_COST, CostGrid, plan, thin
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
 
@@ -51,7 +51,7 @@ check("walls at 10 cm cells, by edge distance: cell 1 lethal (5 cm), 2-3 margin 
       (g.at(1, 10), g.at(2, 10), g.at(3, 10), g.at(4, 10)))
 # The ring is graded, not flat (grid.margin_cost): a flat ring let plans hug the lethal edge round corners (exploring b5
 # r2 touched the corridor console's corner at 0.075 m after plans passed it at 0.115 m).
-from duck_lab.nav.grid import MARGIN_EDGE_COST, margin_cost  # noqa: E402
+from navcore.grid import MARGIN_EDGE_COST, margin_cost  # noqa: E402
 
 check("the margin costs most at the lethal edge and falls to free at its outer edge",
       margin_cost(0.12, 0.12, 0.28) == MARGIN_EDGE_COST and margin_cost(0.28, 0.12, 0.28) == 1.0
@@ -221,7 +221,7 @@ check("a path that escapes a lethal zone never re-enters one",
 
 # Unknown beside a known obstacle (exploration trial 7: a path along a cabinet's unseen face wedged
 # the duck): costs more than open unknown, so the plan goes round on seen floor when it can.
-from duck_lab.nav.grid import SHADOW_COST, UNKNOWN_COST  # noqa: E402
+from navcore.grid import SHADOW_COST, UNKNOWN_COST  # noqa: E402
 
 rows_sh = []
 for cy in range(20):
@@ -232,7 +232,7 @@ check("unknown next to a known obstacle costs more than open unknown",
       sh.at(17, 10) >= SHADOW_COST and sh.at(21, 6) == UNKNOWN_COST, (sh.at(17, 10), sh.at(21, 6)))   # >=: also in a graded margin
 
 # Replan hysteresis (phase 1 run 11, goal 20: two routes flipped for 12 s at the office doorway).
-from duck_lab.nav.grid import keep_current  # noqa: E402
+from navcore.grid import keep_current  # noqa: E402
 
 here = (0.5, 1.0, 0.0)
 north = [(0.5 + 0.1 * i, 1.0 + 0.02 * i) for i in range(1, 21)]      # ~2.0 m, clear
@@ -242,7 +242,7 @@ check("a current path that became lethal is dropped",
       not keep_current(open_room.with_blocked([north[5]]), north, here, south))
 check("a much shorter new path wins", not keep_current(open_room, north + [(2.5, 2.5), (2.5, 1.4)], here, south))
 
-from duck_lab.nav.grid import clearance  # noqa: E402
+from navcore.grid import clearance  # noqa: E402
 
 check("clearance: 5 cm cells, a point 5 cells from a wall cell is 0.225 m from its edge; open floor reads the search radius",
       abs(clearance(gap_grid(9), (0.775, 0.1), 0.3) - 0.225) < 0.03 and clearance(fine, (1.5, 1.0), 0.3) == 0.3,
@@ -321,7 +321,7 @@ check("covering() keeps the points and moves their cells with the grid's new ori
       and grown.cell(0.3, 0.205) in grown.point_cells)
 
 # Frames: map <- odom from one fix, then odometry carries the pose.
-from duck_lab.nav.frames import Localizer, compose, inverse  # noqa: E402
+from navcore.frames import Localizer, compose, inverse  # noqa: E402
 
 a = (1.0, 2.0, math.radians(30))
 back = compose(a, inverse(a))
@@ -394,7 +394,7 @@ check("the total correction is capped", math.hypot(*n.offset) <= 1.0 + 1e-9, n.o
 
 # A goal inside a drop's ring: the duck goes as close as is safe (the operator, 2026-11-17), so the planner needs the free
 # cell nearest the goal within reach; none within it (a goal across a drop) leaves the refusal.
-from duck_lab.nav.grid import nearest_free  # noqa: E402
+from navcore.grid import nearest_free  # noqa: E402
 
 ring = grid_of({"res_m": 0.05, "origin": [0.0, 0.0], "width": 40, "height": 20, "cells": "." * 800})
 ring = ring.with_blocked([(1.0, 0.75)], 0.32, 0.5)              # a drop point; the goal 0.3 m from it, inside its ring
@@ -405,7 +405,7 @@ check("a goal inside a ring: the nearest free cell, within reach of it, out of t
 check("none within reach: no hold-off (refused as before)", nearest_free(ring, (1.0, 0.75), 0.2) is None)
 check("a free goal is its own nearest free cell", math.dist(nearest_free(ring, (0.3, 0.3), 0.2), (0.3, 0.3)) < 0.05)
 # A goal inside an object (exploring b3 r1: the office shelf): held off where the duck can still turn, not 11 cm from it.
-from duck_lab.nav.grid import clearance as _clear  # noqa: E402
+from navcore.grid import clearance as _clear  # noqa: E402
 
 shelf = grid_of(room(w=40, h=40))       # 4 x 4 m at 10 cm, walls round it
 shelf = shelf.with_points([(1.0 + i * 0.05, 1.0 + j * 0.05) for i in range(4) for j in range(4)])   # a 0.2 m object

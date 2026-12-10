@@ -7,7 +7,7 @@ import json
 import math
 import sys
 
-from duck_lab.nav.grid import CostGrid, plan
+from navcore.grid import CostGrid, plan
 from duck_lab.profile import load
 
 P = load("sim")

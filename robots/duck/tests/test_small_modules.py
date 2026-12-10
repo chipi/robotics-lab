@@ -11,7 +11,8 @@ import threading
 import time
 
 from duck_lab.joints import JOINTS
-from duck_lab.nav import anomaly as anom, body, guardrails, recovery
+from duck_lab.nav import body, guardrails, recovery
+from navcore import anomaly as anom
 from duck_lab.nav.guardrails import Guard, RobotSide, keepout_points
 from runfile.navcontract import GUARDRAILS
 

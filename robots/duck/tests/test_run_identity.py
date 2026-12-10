@@ -16,7 +16,7 @@ from duck_lab import payload
 from duck_lab.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 from duck_lab.nav import server
-from duck_lab.nav.follow import Twist
+from navcore.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import RunLog
 from duck_lab.plugins.tof8x8 import Tof8x8
