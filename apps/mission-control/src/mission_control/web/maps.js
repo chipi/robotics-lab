@@ -250,7 +250,7 @@ function mpFpDraw() {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hh * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); }
   const ctx = cv.getContext("2d"), css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = col("--surface-field"); ctx.fillRect(0, 0, w, hh);
+  ctx.fillStyle = col("--surface-paper"); ctx.fillRect(0, 0, w, hh);
   ctx.drawImage(fp.img, 0, 0, w, hh);
   if (fp.prevImg) {
     const p = fp.prev, c = Math.cos(p.rotation_rad), sn = Math.sin(p.rotation_rad), r = p.resolution_m, s = p.metres_per_pixel, [ox, oy] = p.origin, top = oy + p.height * r;

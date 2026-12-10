@@ -89,6 +89,7 @@ def cell(g, x, y):
 errors = []
 canvas, meta = room()
 (tmp / "room.png").write_bytes(canvas.png())
+(tmp / "clear.png").write_bytes(canvas.rgba_png())
 leaky_c, leaky_meta = room()
 leaky_c.rect(346, 100, 350, 140, 255)
 (tmp / "leaky.png").write_bytes(leaky_c.png())
@@ -236,6 +237,12 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 400, "height": 900})
     page.evaluate("document.getElementById('map-import').scrollIntoView()")
     check("the panel fits a phone at 400 px", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), page.evaluate("[document.documentElement.scrollWidth, innerWidth]"))
+    page.set_viewport_size({"width": 1280, "height": 1000})
+    page.set_input_files("#mi-file", str(tmp / "clear.png"))
+    wait(page, "document.getElementById('fp-canvas').clientWidth > 100 && document.getElementById('fp-canvas').height > 50")
+    wait(page, "document.getElementById('mi-name').value === 'clear'")
+    paper = page.evaluate("""() => { const c = document.getElementById('fp-canvas'), d = c.getContext('2d').getImageData(Math.round(c.width * 0.2), Math.round(c.height * 0.25), 1, 1).data; return [d[0], d[1], d[2]]; }""")
+    check("dark theme: a plan with a transparent background is shown on white paper, as the server flattens it", min(paper) >= 250, paper)
     ctx.close()
     browser.close()
 

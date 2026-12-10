@@ -32,6 +32,7 @@
   --surface-0: #1b1c1f; --surface-1: #202125; --surface-2: #2a2b2f; --surface-3: #323338;
   --surface-field: #1f2023; --surface-hover: #34363b; --surface-press: #3a3c42; --surface-selected: #2f4a72;
   --surface-section: #2e2f34; --surface-section-hover: #33353a; --surface-tip: #101114;
+  --surface-paper: #ffffff;       /* the paper a drawing is shown on, as the server reads it (a floor plan's transparency is flattened on white): white in every theme */
   /* lines: the control-* tokens, not these, are the boundaries of a control (3:1) */
   --line-subtle: #303238; --line: #3b3d43; --line-strong: #4a4d55; --line-hover: #4f525a; --line-focus: #4a8bf0;
   --hairline-1: #ffffff08; --hairline-2: #ffffff12; --hairline-3: #ffffff1c; --hairline-4: #ffffff22; --hairline-5: #ffffff55;
@@ -82,6 +83,7 @@
   --surface-0: #e4e6ea; --surface-1: #f6f7f9; --surface-2: #f0f1f4; --surface-3: #e1e3e8;
   --surface-field: #ffffff; --surface-hover: #e6e8ed; --surface-press: #d6d9e0; --surface-selected: #cfe0fb;
   --surface-section: #e8eaef; --surface-section-hover: #dfe2e8; --surface-tip: #ffffff;
+  --surface-paper: #ffffff;
   --line-subtle: #d8dbe1; --line: #c9ccd3; --line-strong: #b3b7c0; --line-hover: #aab0ba; --line-focus: #2f6fe0;
   --hairline-1: #0000000a; --hairline-2: #00000014; --hairline-3: #0000001c; --hairline-4: #00000026; --hairline-5: #00000055;
   --veil-1: rgba(240, 241, 244, .86); --veil-2: rgba(240, 241, 244, .84); --veil-scrim: #0000006a; --elev-shadow: #00000033;
@@ -123,6 +125,7 @@
     --surface-0: #e4e6ea; --surface-1: #f6f7f9; --surface-2: #f0f1f4; --surface-3: #e1e3e8;
     --surface-field: #ffffff; --surface-hover: #e6e8ed; --surface-press: #d6d9e0; --surface-selected: #cfe0fb;
     --surface-section: #e8eaef; --surface-section-hover: #dfe2e8; --surface-tip: #ffffff;
+    --surface-paper: #ffffff;
     --line-subtle: #d8dbe1; --line: #c9ccd3; --line-strong: #b3b7c0; --line-hover: #aab0ba; --line-focus: #2f6fe0;
     --hairline-1: #0000000a; --hairline-2: #00000014; --hairline-3: #0000001c; --hairline-4: #00000026; --hairline-5: #00000055;
     --veil-1: rgba(240, 241, 244, .86); --veil-2: rgba(240, 241, 244, .84); --veil-scrim: #0000006a; --elev-shadow: #00000033;
