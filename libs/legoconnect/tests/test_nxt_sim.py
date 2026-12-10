@@ -1,4 +1,4 @@
-"""The LEGO connector in front of nxt-web --sim (RFC-0038 section 3.4): nxt-web runs the kinematic engine in the apartment on a free
+"""The LEGO connector in front of nxt-web --sim (RFC-0038 section 3.4): nxt-web runs MuJoCo in the apartment on a free
 loopback port, the connector in front of its gate socket, and this test speaks to the connector's Unix socket with the client the
 duck's navigator is built on (runfile.jsonrpc's Client and Stream, as navcore.client wraps them: hello {client}, gate.acquire,
 robot.move {vx, vyaw}, robot.subscribe). The truth is read from nxt-web's own /api/sim/truth, which the connector never sees.
@@ -90,10 +90,11 @@ def truth() -> tuple:
         return tuple(json.loads(r.read())["pose"])
 
 
-# The kinematic world's own tachos' geometry: it reads its tachos back as its commanded motion at 0.3 m/s over 9 deg/s per percent
-# on a 0.4 m effective width (nxt_lab.world.WorldParams.track_geometry); the speeds are the profile's.
+# The MuJoCo model's own tachos' geometry (MjWorld.track_geometry): the sprocket reads 0.3 m/s over 9 deg/s per percent, and the track width is the one
+# MjWorld measures from the model (0.1599 m, as test_nxt_navigator_sim has it); the speeds are the profile's.
 D = 0.3 / (100 * 9.0) * 360.0 / math.pi
-robot = settings.load(None, PROFILE, sprocket_diameter_m=D, track_width_m=0.4)
+W = 0.15986157215339955
+robot = settings.load(None, PROFILE, sprocket_diameter_m=D, track_width_m=W)
 SOCK = tmp / "robot.sock"
 
 nxt = start_nxt_web()
@@ -134,7 +135,7 @@ try:
         check("a move with no lease is refused as LeaseLost (no_lease), the gate's own", False)
     except LeaseLost as exc:
         check("a move with no lease is refused as LeaseLost (no_lease), the gate's own", exc.code == "no_lease", exc.code)
-    check("and the robot did not move", truth()[1] == 2.3)
+    check("and the robot did not move (it rests on the floor to a millimetre)", abs(truth()[1] - 2.3) < 1e-3)
     try:
         a.call("robot.dance")
         check("an unknown method is -32601", False)
@@ -174,9 +175,9 @@ try:
     j = s.get("joints") or []
     check("the state carries the measured joints, in the profile's order (left, right, shooter), in radians: the left track backwards, the right forward, the shooter at rest, "
           "and the sprockets' turn says the yaw the odometry has", len(j) == 3 and j[0] < -1.0 and j[1] > 1.0 and j[2] == 0.0
-          and abs((j[1] - j[0]) * D / 2 / 0.4 - s["odom"]["yaw"]) < 0.02, (j, s["odom"]["yaw"]))
-    check("the odometry counts what the tracks were told, the truth what the world made of it (it turns slower than commanded)",
-          0.9 < s["odom"]["yaw"] / turned < 1.3, (s["odom"]["yaw"], turned))
+          and abs((j[1] - j[0]) * D / 2 / W - s["odom"]["yaw"]) < 0.02, (j, s["odom"]["yaw"]))
+    check("on the model's own track width the odometry's turn is the truth's, within 10 percent",
+          0.9 < s["odom"]["yaw"] / turned < 1.1, (s["odom"]["yaw"], turned))
     check("a turn on the spot does not move the odometry's position", math.hypot(*s["odom"]["position"][:2]) < 0.03, s["odom"])
     drive(0.0, -1.0, 1.0)
     s = settled()
@@ -235,7 +236,7 @@ try:
     # a command-line connector: the same, started the way it is run
     cli_sock = tmp / "cli.sock"
     cli = subprocess.Popen([sys.executable, "-m", "legoconnect.cli", "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(cli_sock),
-                            "--profile", str(PROFILE), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"],
+                            "--profile", str(PROFILE), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", str(W)],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     procs.append(cli)
     cli.stdout.readline()

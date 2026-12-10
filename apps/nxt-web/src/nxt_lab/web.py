@@ -549,9 +549,9 @@ def main() -> None:
     parser.add_argument("--fake", action="store_true", help="simulated brick, nothing moves")
     parser.add_argument("--sim", action="store_true", help="simulated brick in a world (needs --world): it drives, hits walls, and its ultrasonic sees them")
     parser.add_argument("--world", type=Path, help="the scene for --sim, e.g. scenes/apartment/scene.json")
-    parser.add_argument("--engine", choices=("kinematic", "mujoco"), default="kinematic",
-                        help="the physics of --sim: the 2D kinematic world (default), or MuJoCo (RFC-0037: needs `uv sync --extra mujoco` and the meshes of "
-                             "`make robots-lego`; the world's turn_rad_s and turn_slip do not apply to it)")
+    parser.add_argument("--engine", choices=("kinematic", "mujoco"),
+                        help="the physics of --sim: MuJoCo (default; needs `uv sync --extra mujoco` and the meshes of `make robots-lego`), or the 2D kinematic "
+                             "world (going: ADR-0039)")
     parser.add_argument("--start", type=float, nargs=3, metavar=("X", "Y", "YAW_DEG"), default=(0.0, 0.0, 0.0),
                         help="the simulated robot's start pose: metres, metres, degrees counter-clockwise (default 0 0 0)")
     parser.add_argument("--sim-params", type=Path, help="JSON file overriding the world's parameters (nxt_lab.world.WorldParams): speeds, turn slip, the ultrasonic's cone")
@@ -565,7 +565,7 @@ def main() -> None:
         parser.error("--sim takes --world and is not combined with --fake")
     if (args.world or args.sim_params) and not args.sim:
         parser.error("--world and --sim-params only go with --sim")
-    if args.engine != "kinematic" and not args.sim:
+    if args.engine and not args.sim:
         parser.error("--engine only goes with --sim")
     # bound first: a port in use stops the start before the brick is touched
     gate_port = args.port + 1 if args.gate_port is None else args.gate_port
@@ -580,7 +580,7 @@ def main() -> None:
         params = WorldParams.from_dict(json.loads(args.sim_params.read_text())) if args.sim_params else None
         x, y, yaw_deg = args.start
         start = (x, y, math.radians(yaw_deg))
-        if args.engine == "mujoco":
+        if args.engine != "kinematic":
             try:
                 from nxt_lab.mj_world import MjWorld
             except ImportError as exc:

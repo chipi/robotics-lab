@@ -56,7 +56,7 @@ def drive_for(base, session, seconds, left, right):
 
 tmp = Path(tempfile.mkdtemp(prefix="nxt-sim-rec-"))
 atexit.register(shutil.rmtree, tmp, True)
-mv, port = tmp / "mv", 8774
+mv, port = tmp / "mv", 9183
 cfgmod.save(Config(sample_hz=10.0), tmp / "config.json")        # no wheel geometry: the sim's own is used
 env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(mv))
 proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--gate-port", "0", "--config", str(tmp / "config.json")],
@@ -73,7 +73,7 @@ try:
     check("a second start says it was already recording (Mission Control then does not own it)", again["already"] is True and again["recording"] == r["recording"], again)
     session = call(base, "/api/lock", {"action": "acquire", "client": "sim-rec"})[1]["session"]
     drive_for(base, session, 1.2, 60, 60)
-    drive_for(base, session, 1.6, -50, 50)                       # a spin to the left: the sim turns at 0.9 of what the tachos count
+    drive_for(base, session, 1.6, -50, 50)                       # a spin to the left
     call(base, "/api/record/stop", {})
     run_dir = keys.run_dir(mv, key)
     records = mcapio.read(run_dir, keep_raw=True)
@@ -85,7 +85,7 @@ try:
     check("it records which scene file it was in: the id, the file's sha256 (D2's), and runfile's checksum and path",
           js.get("id") == "apartment" and js.get("sha256") == hashlib.sha256(raw).hexdigest() and js.get("checksum") == scenefile.describe(APARTMENT)["checksum"]
           and js.get("path") == str(APARTMENT.resolve()), js)
-    check("the run says which engine made it (the kinematic world's: nxt-web's default)", run.get("simulator") == {"engine": "kinematic"}, run.get("simulator"))
+    check("the run says which engine made it (MuJoCo, nxt-web's default)", run.get("simulator") == {"engine": "mujoco"}, run.get("simulator"))
     check("with no geometry in the config the run still has a belief, from the sim's own numbers, and says so",
           run["odometry"]["source"] == "sim world" and not run.get("no_pose"), run.get("odometry"))
     ticks = [(t, p) for t, k, p in records if k == "tick"]
@@ -102,8 +102,8 @@ try:
           last["truth"][1] > first["truth"][1] + 0.15 and last["belief"][0] > 0.15, (first["truth"], last["truth"], last["belief"]))
     seen = compose(m2w, tuple(last["belief"]))
     spin = abs(math.remainder(seen[2] - last["truth"][2], math.tau))
-    check("the sim's turn slip is in the run: the belief, put in the world, is not where the truth is (heading apart, about a tenth of the turn)",
-          spin > 0.05, (seen, last["truth"]))
+    check("the belief rides on the model's own measured geometry: put in the world, its heading is the truth's to 0.1 rad",
+          spin < 0.1, (seen, last["truth"]))
     check("the CSV is still there", (tmp / "runs" / f"{name}.csv").exists())
     listed = call(base, "/api/runs")[1]["runs"][0]
     check("the run list links the finished run's mcap, in its scene", listed["mcap"] == f"{name}.mcap", listed)
@@ -119,12 +119,12 @@ finally:
 # came before the epoch (seen under load, 2026-11-24). In process, with the start made at exactly that moment.
 from nxt_lab.robot import SimRobot
 from nxt_lab.web import Controller
-from nxt_lab.world import World
+from nxt_lab.mj_world import MjWorld
 
 tmp2 = Path(tempfile.mkdtemp(prefix="nxt-rec-race-", dir=os.environ.get("TMPDIR")))
 try:
     cfg = Config.from_dict({})
-    world = World.from_scene(APARTMENT, None, (0.0, 2.0, math.pi / 2))
+    world = MjWorld.from_scene(APARTMENT, None, (0.0, 2.0, math.pi / 2))
     ctl = Controller(cfg, fake=True, config_path=tmp2 / "config.json", miniview_data=tmp2 / "mv", world=world)
     ctl.recorder.runs_dir = tmp2 / "runs"
     ctl.robot = SimRobot(cfg, world=world)

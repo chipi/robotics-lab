@@ -1,5 +1,5 @@
 """The NXT's plugins against the connector in front of nxt-web --sim (RFC-0038 step 9; no navigator, no simulator of the duck, no brick).
-nxt-web runs the kinematic engine in the apartment on a free loopback port; `lego-connect` (libs/legoconnect's own environment, started as
+nxt-web runs MuJoCo in the apartment on a free loopback port; `lego-connect` (libs/legoconnect's own environment, started as
 a process: this package never imports it) serves the robot socket and the depth socket in front of its gate. diffdrive@1 sends a move over
 the robot socket, dead_reckoning@1 follows the states' odometry, range1d@1 reads the depth socket's frames; the truth is nxt-web's own
 /api/sim/truth, which the plugins never see. Needs nxt-web's venv (make nxt-sync) and the connector's (make libs-sync); NXT_WEB and
@@ -75,8 +75,9 @@ def truth() -> tuple:
         return tuple(json.loads(r.read())["pose"])
 
 
-# The kinematic world's own tachos' geometry: the same numbers libs/legoconnect/tests/test_nxt_sim.py gives its connector.
+# The MuJoCo model's own tachos' geometry: the same numbers libs/legoconnect/tests/test_nxt_sim.py gives its connector.
 D = 0.3 / (100 * 9.0) * 360.0 / math.pi
+W = 0.15986157215339955
 prof = profile("nxt")
 stream = rpc = plugins = None
 try:
@@ -84,7 +85,7 @@ try:
            "--config", str(tmp / "config.json")], env=env)
     ROBOT, DEPTH = tmp / "robot.sock", tmp / "depth.sock"
     start([LEGO_CONNECT, "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(ROBOT), "--depth-socket", str(DEPTH),
-           "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"])
+           "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", str(W)])
 
     plugins = capability_plugins.load(prof)
     lw, rs, loc = plugins["locomotion"], plugins["range_sensing"], plugins["localisation"]
@@ -163,7 +164,7 @@ try:
             break
         e = wrap(math.pi / 2 - loc.pose()[2])
         tw = lw.drive(e, loc.pose()[2], time.monotonic(), st, False, True, False)
-        drive(0.0, tw.vyaw, 0.2)
+        drive(0.0, tw.vyaw * 0.25, 0.2)       # a quarter of the turn rate: MuJoCo's tracks coast, and a full-rate step overshoots the 0.1 rad band
     check("steered on the spot with drive()'s turn back to face the wall, within 0.1 rad", abs(wrap(loc.pose()[2] - math.pi / 2)) < 0.1, loc.pose())
     stopped, reflex = False, False
     end = time.monotonic() + 15

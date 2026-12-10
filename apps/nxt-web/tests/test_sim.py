@@ -246,7 +246,7 @@ bad = subprocess.run([NXT_WEB, "--sim", "--fake", "--world", str(APARTMENT)], ca
 check("--sim with --fake is refused", bad.returncode == 2, bad.stderr[-120:])
 
 (tmp / "config.json").write_text(json.dumps(Config().to_dict()))
-port = 8767
+port = 9182
 proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port), "--gate-port", "0", "--config", str(tmp / "config.json")],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
 try:
@@ -256,10 +256,10 @@ try:
     check("status: connected, a fake, link sim, the deadman running",
           status["connected"] and status["fake"] and status["link"] == "sim" and status["deadman"]["running"], status)
     check("N2: status says what simulates it (the engine), and the brick is not named 'fake'",
-          status.get("simulator") == {"engine": "kinematic"} and status["name"] != "fake", {k: status.get(k) for k in ("name", "simulator")})
+          status.get("simulator") == {"engine": "mujoco"} and status["name"] != "fake", {k: status.get(k) for k in ("name", "simulator")})
     code, truth = http(base, "/api/sim/truth")
     check("GET /api/sim/truth: the model's pose and the wall clock, open without the lock (simhost's truth reader)",
-          code == 200 and abs(truth["pose"][1] - 2.0) < 1e-6 and abs(truth["pose"][2] - math.pi / 2) < 1e-6
+          code == 200 and abs(truth["pose"][1] - 2.0) < 1e-3 and abs(truth["pose"][2] - math.pi / 2) < 1e-3
           and abs(truth["wall_ns"] - time.time_ns()) < 5e9, truth)
     session = http(base, "/api/lock", {"action": "acquire", "client": "sim-test"})[1]["session"]
     deadline = time.monotonic() + 8.0

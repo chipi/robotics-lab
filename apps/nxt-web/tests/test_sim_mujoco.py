@@ -161,7 +161,7 @@ check("truth() is (wall_ns, (x, y, yaw)) and is the model's pose", isinstance(t_
 check("odometry from the wheels' tachos and truth differ: the robot's real track is narrower than the width the 2D world implies",
       abs(odom.pose()[2] - belief_yaw) < 0.05 and abs(pose[2] - odom.pose()[2]) > 0.3, (pose, odom.pose()))
 
-# ---- the server: --sim --engine mujoco over HTTP, once, in real time -----------------------------------------------------
+# ---- the server: --sim over HTTP (MuJoCo is its default), once, in real time -----------------------------------------------------
 def http(base, path, body=None):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(base + path, data=data, method="POST" if body is not None else "GET",
@@ -182,8 +182,8 @@ bad = subprocess.run([NXT_WEB, "--sim", "--engine", "bullet", "--world", str(APA
 check("an unknown engine is refused", bad.returncode == 2 and "bullet" in bad.stderr, bad.stderr[-120:])
 
 (tmp / "config.json").write_text(json.dumps(Config().to_dict()))
-port = 8777
-proc = subprocess.Popen([NXT_WEB, "--sim", "--engine", "mujoco", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port),
+port = 9181
+proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2", "90", "--port", str(port),
                          "--gate-port", "0", "--config", str(tmp / "config.json")],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
 try:

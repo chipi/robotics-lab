@@ -1,6 +1,6 @@
 """The NXT on Mission Control's robot page (phase 5 item 4d, unit D4), in headless Chromium: the registered NXT (robots/nxt-shooterbot) behind
 a pointer robot file, the real server, nxt-web --fake as its connector (the installation's `connections.nxt-gate` names its gate socket; never a
-real brick: --fake, a scratch data folder, a free loopback port). The sim variant runs against nxt-web --sim (D2: the kinematic world, the apartment's
+real brick: --fake, a scratch data folder, a free loopback port). The sim variant runs against nxt-web --sim (D2: the MuJoCo world, the apartment's
 north wall 2 m ahead of the start), the real variant against --fake. Parts, Body (the built Shooterbot description: every mesh loaded, none
 failed), Modules and Settings open for it, in the sim variant and in the real one, and the page logs no error.
 
