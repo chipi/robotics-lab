@@ -1,15 +1,15 @@
 """The simulated duck as a ROS 2 robot (RFC-0015 §3.2, the spike's first version): robotd's state and the depth sensor in,
 /cmd_vel out. Runs in the nav2 container, `--network host`, with ~/.cache/duck-sim at /duck-sim and the repository's duck/ at
-/duck (read-only). It reuses duck_lab's own sensor geometry (nav/cliff.py), so both brains read the same depth.
+/duck (read-only). It reuses duck_lab's own sensor geometry (plugins/tof8x8.py, mounted by the duck's profile), so both brains read the same depth.
 
 Publishes (all stamped with this node's clock, use_sim_time false):
   /odom and tf odom -> base_link   odometry x, y by the calibration's scale (0.91), yaw as is; base_link is the trunk's
                                    level frame ON THE FLOOR (z 0 = floor), not the trunk's centre 0.116 m up: the depth
-                                   points come from cliff.depth_points already in it, with their height above the floor
+                                   points come from Tof8x8.depth_points already in it, with their height above the floor
   /depth/obstacles                 PointCloud2 in base_link: the returns that are obstacles (marking)
   /depth/floor                     PointCloud2 in base_link: the returns that are floor, heights near 0 (clearing, RFC-0015
                                    §3.2's floor-band cloud)
-  /drops                           PointCloud2 in base_link: where the floor should have been (cliff.drop_points)
+  /drops                           PointCloud2 in base_link: where the floor should have been (Tof8x8.drop_points)
 Subscribes /cmd_vel (Twist) and sends robot.move at 10 Hz through the locomotion adapter (RFC-0015 §3.3, steps d, c, b; the
 kick (a) is not built): no backwards, no forward walk under 0.2 m/s, a pivot creeps with vx -0.06; 0.3 s of silence is
 one explicit zero.
@@ -33,7 +33,8 @@ from rclpy.node import Node  # noqa: E402
 from sensor_msgs.msg import PointCloud2, PointField  # noqa: E402
 from tf2_ros import TransformBroadcaster  # noqa: E402
 
-from duck_lab.nav import cliff  # noqa: E402
+from duck_lab.plugins.tof8x8 import Tof8x8  # noqa: E402
+from duck_lab.profile import load as load_profile  # noqa: E402
 from navcore.client import Rpc, StateStream, odom_pose  # noqa: E402
 
 SIM = Path("/duck-sim")
@@ -57,7 +58,7 @@ def cloud(stamp, points: list) -> PointCloud2:
 class Bridge(Node):
     def __init__(self):
         super().__init__("duck_bridge")
-        cliff.configure(**{"pitch_offset_deg": CAL["tof"]["pitch_offset_deg"], "range_kind": CAL["tof"]["range"]})
+        self.tof = Tof8x8(load_profile("sim"))      # the mount (pitch offset, range kind) is the profile's, as the navigator reads it
         self.odom_pub = self.create_publisher(Odometry, "/odom", 10)
         self.tf = TransformBroadcaster(self)
         self.obstacles = self.create_publisher(PointCloud2, "/depth/obstacles", 10)
@@ -111,8 +112,8 @@ class Bridge(Node):
                 continue
             fr, st = msg["params"], self.state
             try:
-                pts = cliff.depth_points(fr, st)
-                drops = cliff.drop_points(fr, st)
+                pts = self.tof.depth_points(fr, st)
+                drops = self.tof.drop_points(fr, st)
             except (KeyError, TypeError, ValueError):
                 continue
             stamp = self.get_clock().now().to_msg()
