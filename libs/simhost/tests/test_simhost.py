@@ -119,7 +119,18 @@ try:
 except RuntimeError as e:
     msg = str(e)
 check("an unpatched duck-sim (sudo on every down) is refused, the patch named", "duck-sim-sudo-free-down.patch" in msg, msg)
-sim_script.write_text('        if systemctl is-active --quiet "$name" 2>/dev/null; then\n')
+ether_bare = "    # radio\n    sudo -n systemctl stop duck-ether 2>/dev/null || true\n"
+ether_guarded = ("    if systemctl is-active --quiet duck-ether 2>/dev/null; then\n"
+                 "        sudo -n systemctl stop duck-ether 2>/dev/null || true\n    fi\n")
+sim_script.write_text('        if systemctl is-active --quiet "$name" 2>/dev/null; then\n' + ether_bare)
+try:
+    simhost.duck_sim(h)
+    msg = ""
+except RuntimeError as e:
+    msg = str(e)
+check("a duck-sim whose down runs sudo for the radio unit unasked is refused, the patch named",
+      "duck-sim-sudo-free-ether.patch" in msg, msg)
+sim_script.write_text('        if systemctl is-active --quiet "$name" 2>/dev/null; then\n' + ether_guarded)
 check("a patched duck-sim is used, from the host's microduck checkout", simhost.duck_sim(h) == str(sim_script))
 
 # Stopping mapd: the pid file's process is stopped only when it is mapd, and it is known on a host with no /proc (macOS: on

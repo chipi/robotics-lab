@@ -12,7 +12,7 @@ The steps:
   2. Pollen's microduck and microduck_rl, cloned at the commits in robots/duck/sim/pollen-pins.json (an existing checkout
      at another commit is not moved: that is the person's decision, said and stopped).
   3. mapd built (cargo build -p mapd; duck-sim builds its other daemons itself); the simulator's environment (uv sync).
-  4. our patch to duck-sim (robots/duck/sim/patches/duck-sim-sudo-free-down.patch), our patch to robotd's odometry (its scale by
+  4. our patches to duck-sim (robots/duck/sim/patches/duck-sim-sudo-free-down.patch and -ether.patch), our patch to robotd's odometry (its scale by
      speed, robots/duck/sim/patches/robotd-odometry-scale.patch, RFC-0035), our patch to the body server (the simulator's
      touches, robots/duck/sim/patches/body-server-touches.patch: the evaluator's contact, ADR-0029) and our apartment scene in Pollen's tree.
   5. our environments (make duck-sync observatory-sync control-sync).
@@ -34,10 +34,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "libs" / "simhost" / "src"))
 import simhost  # noqa: E402
-from simhost.simulator import SUDO_ASK  # noqa: E402
+from simhost.simulator import SUDO_ASK, SUDO_ETHER  # noqa: E402
 
 PINS = json.loads((ROOT / "robots" / "duck" / "sim" / "pollen-pins.json").read_text())
 PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "duck-sim-sudo-free-down.patch"
+ETHER_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "duck-sim-sudo-free-ether.patch"
 # macOS only: Pollen's configd reads CLOCK_BOOTTIME, which macOS has not (since Pollen's 2026-11-13 wifi-ssh change), so
 # duck-sim up cannot build it on a Mac; ours uses CLOCK_MONOTONIC there and leaves Linux as it is
 MAC_PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "configd-macos-clock.patch"
@@ -146,6 +147,10 @@ def main() -> int:
         say("4 ours", "duck-sim already patched, nothing to do")
     else:
         run("4 ours", [git, "-C", paths["microduck"], "apply", PATCH])
+    if script.exists() and SUDO_ETHER not in script.read_text():
+        say("4 ours", "duck-sim's radio stop already patched, nothing to do")
+    else:
+        run("4 ours", [git, "-C", paths["microduck"], "apply", ETHER_PATCH])
     odometry = paths["microduck"] / "odometry" / "src" / "lib.rs"
     if odometry.exists() and ODOMETRY_PATCHED in odometry.read_text():
         say("4 ours", "robotd's odometry scale already patched, nothing to do")

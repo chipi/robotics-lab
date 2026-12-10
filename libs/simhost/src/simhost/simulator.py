@@ -19,6 +19,10 @@ DEFAULT_SCENE = "apartment_backlash"
 # (2026-11-16: locked all day by the challenge runs). docs/wip/DUCK-SIM-FOR-AGENTS.md has the patch and the check.
 SUDO_ASK = 'if sudo systemctl is-active --quiet "$name"'
 PATCH = "robots/duck/sim/patches/duck-sim-sudo-free-down.patch"
+# The plain `down` also stopped the container mode's radio unit with `sudo -n`: never a lockout, but a refused sudo in the
+# journal on every reset (24 on 2026-12-10). Our second patch asks without sudo first.
+SUDO_ETHER = "\n    sudo -n systemctl stop duck-ether 2>/dev/null || true"
+ETHER_PATCH = "robots/duck/sim/patches/duck-sim-sudo-free-ether.patch"
 PROC = Path("/proc")      # where a process's command line is read, when the host has it (a test points it elsewhere)
 # RFC-0035: robotd's settings the lab adds to every simulated duck (its measured odometry scale), appended by duck-sim (our patch,
 # patches/robotd-odometry-scale.patch). robotd scales the odometry before mapd builds from it, so the navigator no longer does.
@@ -28,9 +32,13 @@ ODOMETRY_PATCH = "robots/duck/sim/patches/robotd-odometry-scale.patch"
 
 def duck_sim(host: Host) -> str:
     script = host.microduck / "scripts" / "duck-sim"
-    if SUDO_ASK in script.read_text():
+    text = script.read_text()
+    if SUDO_ASK in text:
         raise RuntimeError(f"{script} still asks sudo on every down, which locks the user's sudo when run from a script: "
                            f"apply {PATCH} (docs/wip/DUCK-SIM-FOR-AGENTS.md)")
+    if SUDO_ETHER in text:
+        raise RuntimeError(f"{script} still runs sudo on every down for a radio unit this host has not: "
+                           f"apply {ETHER_PATCH} (docs/wip/DUCK-SIM-FOR-AGENTS.md)")
     return str(script)
 
 

@@ -1,0 +1,16 @@
+diff --git i/scripts/duck-sim w/scripts/duck-sim
+--- i/scripts/duck-sim
++++ w/scripts/duck-sim
+@@ -180,7 +180,11 @@ down() {
+         i=$((i + 1))
+     done
+     # The container-mode radio is a unit, not a pidfile — see `boot`.
+-    sudo -n systemctl stop duck-ether 2>/dev/null || true
++    # Asked without sudo first, as for the containers: with no unit (the plain mode) every `down`
++    # from a script logged a refused sudo (robotics-lab, 2026-12-10: 24 in a day).
++    if systemctl is-active --quiet duck-ether 2>/dev/null; then
++        sudo -n systemctl stop duck-ether 2>/dev/null || true
++    fi
+     rm -f "$SOCK"
+     # Verified, not assumed: `down` reporting success while a MuJoCo window is still open is worse
+     # than saying nothing, and is exactly what the subshell bug above produced.

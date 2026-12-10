@@ -24,7 +24,12 @@ looked like a forgotten password. `su marko -c true` accepted the same password,
 fell between the lockouts.
 
 The `duck-ether` stop in plain `down` uses `sudo -n`, which fails without asking and is not
-counted. Only `down_containers` locks.
+counted. Only `down_containers` locks. It still broke the rule below: every reset logged a refused
+sudo in the journal (24 on 2026-12-10, from the S6 and step-11 runs). A second patch,
+[`duck-sim-sudo-free-ether.patch`](https://github.com/chipi/robotics-lab/blob/main/robots/duck/sim/patches/duck-sim-sudo-free-ether.patch),
+asks `systemctl is-active duck-ether` without sudo first; with no such unit (the plain mode) sudo
+is never reached. `simhost.duck_sim()` refuses a `duck-sim` without it, and `scripts/host-setup`
+applies it.
 
 ## The rule
 
