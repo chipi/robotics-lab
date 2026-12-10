@@ -477,6 +477,87 @@ with tempfile.TemporaryDirectory() as tmp:
           and s2.map_file("office", "floor", "yaml")[0].read_bytes().startswith(b"image: flat.pgm"))
     s2.store.close()
 
+# --- a live map saved (RFC-0040 step S6): the grid a run built, kept as an import is --------------------------
+LIVE = {"res_m": 0.05, "origin": [-0.1, -0.05], "width": 4, "height": 3, "cells": "#...#.?..#.?"}
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    maps_dir = tmp / "site-maps"
+    ls = Sites(Store(None), clock, maps_dir=maps_dir)
+    ls.create("Flat", "apartment")
+    ls.create("Annex", "garage")
+
+    def save(sid="flat", name="Run 1 map", run=1, placed=True, **kw):
+        return ls.save_live_map(sid, name=name, grid=kw.pop("grid", LIVE), placed=placed, provenance={"goal_run": run, "robot": "duck-sim"}, **kw)
+
+    m = save()
+    pair = gridfile.encode(LIVE["cells"], 4, 3, 0.05, (-0.1, -0.05), "map")
+    check("a saved live map is a record of source live, in the site frame, with the grid as the run built it",
+          m["source"] == "live" and m["frame"] == "site" and m["id"] == "run-1-map" and m["format"] == "pgm+yaml"
+          and (m["width"], m["height"], m["resolution_m"], m["origin"]) == (4, 3, 0.05, [-0.1, -0.05]), m)
+    check("... the sha256 of the pair, the provenance as given, no parent, not the default, the original's format and sha256",
+          m["sha256"] == gridfile.pair_sha256(*pair) and m["provenance"] == {"goal_run": 1, "robot": "duck-sim"} and m["parent"] is None
+          and m["default"] is False and m["original"] == {"format": "pgm+yaml", "sha256": m["sha256"]}, m)
+    check("a run that was placed is in the site frame already: the anchor is the identity, by identity", m["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": "identity"}, m["anchor"])
+    stored = ls.map_file("flat", "run-1-map", "yaml")[0]
+    g = gridfile.read(stored, sha256=m["sha256"])
+    check("the stored pair is the encoded one and reads back as the grid (cells, cell, origin)",
+          stored.parent.name == m["sha256"] and (g.cells, g.width, g.height, g.resolution_m, g.origin) == (LIVE["cells"], 4, 3, 0.05, (-0.1, -0.05))
+          and stored.read_bytes() == pair[0] and (stored.parent / g.image).read_bytes() == pair[1])
+    check("the site counts it and still has no default (Q6: a revisit does not replace the default)", ls.get("flat")["maps"] == 1 and ls.get("flat")["default_map"] is None)
+
+    def refused_save(**kw):
+        before = (sorted(p.name for p in maps_dir.iterdir()), len(ls.maps("flat", True)))
+        e = refusal(save, **kw)
+        return e, before == (sorted(p.name for p in maps_dir.iterdir()), len(ls.maps("flat", True)))
+
+    e, same = refused_save(run=1, name="Again")
+    check("the same run saved twice is refused naming the map it is, and nothing is kept", e is not None and e.status == 409 and e.code == "already_saved"
+          and e.data["map"] == "run-1-map" and same, e)
+    e, same = refused_save(run=2, name="run 1 MAP")
+    check("a name in use is refused as an import's is, and nothing is kept", e is not None and e.status == 409 and e.code == "name_taken" and same, e)
+    ls.retire_map("flat", "run-1-map")
+    check("once its map is retired the run can be saved again, under the name that is free", save(run=1)["id"] == "run-1-map-2")
+    check("a run saved at another site is that site's own record: the same run id is not already saved there", save("annex", name="Annex only", run=1)["site"] == "annex")
+
+    for why, kw, code, status in (("a site that is not there", {"sid": "nope"}, "not_found", 404),
+                                  ("a parent that is not a map of the site", {"parent": "nope", "run": 5, "name": "P1"}, "not_found", 404),
+                                  ("another site's map as its parent", {"parent": "annex-only", "run": 6, "name": "P2"}, "not_found", 404),
+                                  ("a grid of no known cell: nothing was mapped", {"grid": {**LIVE, "cells": "?" * 12}, "run": 7}, "no_live_map", 422),
+                                  ("a grid whose cells are not its size", {"grid": {**LIVE, "cells": LIVE["cells"][:-1]}, "run": 8}, "bad_map", 422),
+                                  ("a grid with no resolution", {"grid": {k: v for k, v in LIVE.items() if k != "res_m"}, "run": 9}, "bad_map", 422),
+                                  ("an empty name", {"name": " ", "run": 10}, "invalid", 422)):
+        e = refusal(save, **kw)
+        check(f"must fail: a save with {why} is {e.status if e else 'accepted'} {e.code if e else ''}", e is not None and e.status == status and e.code == code, e)
+    check("... none of them kept a map", len(ls.maps("flat", True)) == 2 and len(ls.maps("annex", True)) == 1)
+
+    child = save(run=11, name="Revisit", parent="run-1-map")
+    check("a revision names its parent, a map of the site (a retired one too: the record is still there)", child["parent"] == "run-1-map" and ls.get_map("flat", "run-1-map")["retired"], child)
+    check("the same grid saved from another run is one folder, as an import of one pair is", child["sha256"] == m["sha256"] and sorted(p.name for p in maps_dir.iterdir()).count(m["sha256"]) == 1)
+
+    # the anchor rule (RFC-0040 3.4): a map with no place in the site frame is not made the default
+    free = save(run=12, name="Own frame", placed=False)
+    check("a run that was not placed is in the robot's own frame: its anchor has no `by`, the map is kept and shown", free["anchor"] == {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": None}, free["anchor"])
+    e, same = refused_save(run=13, name="Own default", placed=False, default=True)
+    check("must fail: saving it as the default is refused, 422 map_not_placed, and nothing is kept", e is not None and e.status == 422 and e.code == "map_not_placed" and same, e)
+    e = refusal(ls.update_map, "flat", "own-frame", {"default": True})
+    check("must fail: making it the default afterwards is refused the same way", e is not None and e.status == 422 and e.code == "map_not_placed"
+          and ls.get_map("flat", "own-frame")["default"] is False, e)
+    check("a rename or a default false does not need a place", ls.update_map("flat", "own-frame", {"name": "Walk, own frame", "default": False})["name"] == "Walk, own frame")
+    placed = ls.update_map("flat", "own-frame", {"anchor": {"x": 1.0, "y": 0.5, "yaw": 0.1}, "default": True})
+    check("placed by hand it can be the default, in the same change", placed["anchor"]["by"] == "hand" and placed["default"] and ls.get("flat")["default_map"] == "own-frame", placed)
+    d = save(run=14, name="Default now", default=True)
+    check("a placed map saved with default takes the default from the one that had it, in the same call",
+          d["default"] is True and ls.get("flat")["default_map"] == "default-now" and not ls.get_map("flat", "own-frame")["default"], d)
+    check("an imported map's anchor has a `by`, as before", ls.import_map("flat", upload(tmp, "Imported"))["anchor"]["by"] == "identity")
+    check("the list's order is the order they were made", [x["id"] for x in ls.maps("flat")] == ["run-1-map-2", "revisit", "own-frame", "default-now", "imported"],
+          [x["id"] for x in ls.maps("flat")])
+
+    bare = Sites(Store(None), clock)
+    bare.create("S", "x")
+    e = refusal(bare.save_live_map, "s", name="n", grid=LIVE, placed=True, provenance={"goal_run": 1})
+    check("a store in memory has nowhere to keep a file: no_store, nothing recorded", e is not None and e.status == 409 and e.code == "no_store" and bare.maps("s") == [], e)
+    ls.store.close()
+
 # --- persistence ------------------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "db" / "mc.sqlite"

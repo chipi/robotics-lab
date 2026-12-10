@@ -32,7 +32,9 @@ MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live")
 MAP_IMPORTS = ("grid_file",)
 MAP_FORMAT = "pgm+yaml"
 MAP_YAML = "map.yaml"
+MAP_IMAGE = "map"       # a saved live map's image is map.pgm: the pair is the grid alone, so one grid is one pair whoever saved it
 MAP_PGM_TYPE = "image/x-portable-graymap"
+UNPLACED = "this map has no place in the site frame: its run was not placed with a start pose, so its grid is in the robot's own frame; place it by hand (anchor) first"
 
 
 def _slug(text: str) -> str:
@@ -273,19 +275,57 @@ class Sites:
             raise invalid(f"the image is called {MAP_YAML!r}, the name the stored YAML has: rename the PGM", "bad_map")
         with self.store.transaction():
             self._check_map_name(sid, name)
-            self._keep_pair(grid.sha256, yaml_bytes, pgm_bytes, grid.image)
-            ids = {r["id"] for r in self.store.all("SELECT id FROM site_maps WHERE site_id = ?", (sid,))}     # retired ids are not reused
-            mid, n = _slug(name), 1
-            while mid in ids:
-                n += 1
-                mid = f"{_slug(name)}-{n}"
-            now = self._wall()
-            self.store.execute(
-                "INSERT INTO site_maps (site_id, id, name, source, format, anchor, resolution_m, width, height, origin, sha256, original,"
-                " provenance, parent, is_default, retired, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (sid, mid, name, source, MAP_FORMAT, dumps(anchor), grid.resolution_m, grid.width, grid.height, dumps(list(grid.origin)),
-                 grid.sha256, dumps({"format": MAP_FORMAT, "sha256": grid.sha256}), dumps(provenance), None, 0, 0, now, now))
+            return self._store_map(sid, name, source, anchor, provenance, None, False, grid, yaml_bytes, pgm_bytes)
+
+    def _store_map(self, sid, name, source, anchor, provenance, parent, default, grid, yaml_bytes, pgm_bytes) -> dict:
+        """The pair kept and the record written, in the caller's transaction (the name already checked): what an import and a saved live
+        map have in common, so the two are stored one way."""
+        self._keep_pair(grid.sha256, yaml_bytes, pgm_bytes, grid.image)
+        ids = {r["id"] for r in self.store.all("SELECT id FROM site_maps WHERE site_id = ?", (sid,))}     # retired ids are not reused
+        mid, n = _slug(name), 1
+        while mid in ids:
+            n += 1
+            mid = f"{_slug(name)}-{n}"
+        if default:
+            self.store.execute("UPDATE site_maps SET is_default = 0 WHERE site_id = ? AND is_default = 1", (sid,))
+        now = self._wall()
+        self.store.execute(
+            "INSERT INTO site_maps (site_id, id, name, source, format, anchor, resolution_m, width, height, origin, sha256, original,"
+            " provenance, parent, is_default, retired, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (sid, mid, name, source, MAP_FORMAT, dumps(anchor), grid.resolution_m, grid.width, grid.height, dumps(list(grid.origin)),
+             grid.sha256, dumps({"format": MAP_FORMAT, "sha256": grid.sha256}), dumps(provenance), parent, int(default), 0, now, now))
         return self.get_map(sid, mid)
+
+    def save_live_map(self, sid: str, *, name, grid: dict, placed: bool, provenance: dict, parent=None, default: bool = False) -> dict:
+        """A run's live map kept as a site map (RFC-0040 step S6): `grid` is the core's dict (`res_m`, `origin`, `width`, `height`, `cells`),
+        written as a PGM + YAML pair and stored as an import is. `placed`: the run's belief was placed in the site frame (it had a
+        start pose), so the grid is in it and the anchor is the identity; else the grid is in the robot's own frame, the anchor has no `by`,
+        and the map is not made the default until it is placed by hand (3.4). `parent`: a map of this site (retired too) this one revises.
+        `provenance["goal_run"]`, when given, is saved once per site: a map not retired already made from that run is a 409."""
+        self._row(sid)
+        name = _name(name, "name")
+        if not isinstance(default, bool):
+            raise invalid("default is true or false")
+        anchor = {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": "identity" if placed else None}
+        if default and not placed:
+            raise invalid(UNPLACED, "map_not_placed")
+        try:
+            yaml_bytes, pgm_bytes = gridfile.encode(grid["cells"], grid["width"], grid["height"], grid["res_m"], tuple(grid["origin"]), MAP_IMAGE)
+            parsed = gridfile.parse(yaml_bytes, pgm_bytes, "live map")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise invalid(f"the live map is not a grid in the core's layout: {exc}", "bad_map") from None
+        if set(parsed.cells) <= {"?"}:
+            raise invalid("the run's map has no cell that is known: nothing was mapped", "no_live_map")
+        with self.store.transaction():
+            self._check_map_name(sid, name)
+            if parent is not None:
+                self._map_row(sid, parent, retired_ok=True)
+            run = provenance.get("goal_run")
+            if run is not None:
+                for r in self.store.all("SELECT id, provenance FROM site_maps WHERE site_id = ? AND retired = 0 AND source = 'live'", (sid,)):
+                    if loads(r["provenance"]).get("goal_run") == run:
+                        raise conflict("already_saved", f"goal run {run} was saved at this site as the map {r['id']!r}", map=r["id"])
+            return self._store_map(sid, name, "live", anchor, provenance, parent, default, parsed, yaml_bytes, pgm_bytes)
 
     def update_map(self, sid: str, mid: str, changes: dict) -> dict:
         """The record's name, its place (`anchor`, by hand) and whether it is the site's default; nothing of the files. Making a map the
@@ -299,6 +339,8 @@ class Sites:
         if not isinstance(default, bool):
             raise invalid("default is true or false")
         anchor = _anchor(changes["anchor"]) if "anchor" in changes else loads(row["anchor"])
+        if default and anchor.get("by") is None:
+            raise invalid(UNPLACED, "map_not_placed")
         with self.store.transaction():
             self._check_map_name(sid, name, mid)
             if default:
