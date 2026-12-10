@@ -1300,7 +1300,7 @@ class Navigator:
                                 grid={k: self._map_raw[k] for k in ("res_m", "origin", "width", "height", "cells")},
                                 objects=[[round(v, 2) for v in p] for p in guard_extra], ring_m=ring, aim=list(aim),
                                 decision=decision("refused", why, start_cost=start_cost, goal_cost=goal_cost,
-                                                  lethal_cost=LETHAL_COST))
+                                                  lethal_cost=LETHAL_COST, time_s=round(now - start, 1)))
                     self._check_unexplained(grid, pose, goal, why, start_cost, goal_cost)
                     return {"status": "refused", "why": why, "time_s": round(now - start, 1),
                             "start_lethal": start_cost >= LETHAL_COST}
@@ -1411,7 +1411,8 @@ class Navigator:
                             path=[[round(v, 2) for v in q] for q in (path or [])[:8]],
                             decision=decision("refused", "no room to turn", room_m=round(room, 3), min_room_m=self.tight_pivot_m,
                                               nearest_drop_m=round(nearest_drop, 3), drop_clear_m=self.pivot_drop_m, edge_clear_m=self.pivot_edge_m,
-                                              nearest_mm=self.range.nearest_mm(), arc_clear_mm=self.arc_clear_mm))
+                                              nearest_mm=self.range.nearest_mm(), arc_clear_mm=self.arc_clear_mm,
+                                              time_s=round(now - start, 1)))
                 self._check_room(room, nearest_drop)
                 return {"status": "refused", "why": f"no room to turn ({room:.2f} m to an obstacle, "
                         f"{nearest_drop:.2f} m to a drop)", "time_s": round(now - start, 1)}

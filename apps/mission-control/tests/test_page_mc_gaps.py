@@ -4,7 +4,7 @@ an answer rewritten by the browser's own route where the check is how the page s
   D1     the home map draws the robot, and during a goal the goal point and the plan, with no site chosen (as the acceptance pass saw it with the duck)
   N6     a robot with no live map and no pose of its own (the NXT in the simulator): its card says why it has no pose, shows the navigator's belief while a goal
          runs, and the map shows the scene it was offered
-  N7(b)  a goal run that ended `refused` after it had moved is said "stopped after N s: no path on the map", not "refused"; one that never started stays refused
+  N7(b)  a goal run that ended `refused` after it had moved is said "stopped after N s: no path on the map", not "refused", N the navigator's result.time_s (the Observatory's run page says it too); one that never started stays refused
 
 Runs in the viewer's environment (see test_page.py): make test-control-page"""
 
@@ -226,7 +226,10 @@ with sync_playwright() as p:
 
     # --- N7(b): refused after it moved --------------------------------------------------------------------------------------------------
     for label, over, words, reason_text in (
-        ("moved 22 s", {"state": "refused", "reason": "no path on the map", "progress": {"elapsed_s": 22.0}}, "stopped", "stopped after 22 s: no path on the map"),
+        ("moved 22 s", {"state": "refused", "reason": "no path on the map", "result": {"status": "refused", "time_s": 22.0}, "progress": {"elapsed_s": 24.0}},
+         "stopped", "stopped after 22 s: no path on the map"),
+        ("no time_s but a progress time", {"state": "refused", "reason": "no path on the map", "result": {"status": "refused"}, "progress": {"elapsed_s": 22.0}},
+         "refused", "no path on the map"),
         ("never moved", {"state": "refused", "reason": "no path on the map", "progress": {"elapsed_s": 0.0}}, "refused", "no path on the map"),
         ("no progress at all", {"state": "refused", "reason": "start boxed in", "progress": None}, "refused", "start boxed in"),
     ):

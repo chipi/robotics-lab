@@ -41,13 +41,16 @@ export function eventOf(d) {
 // the evaluator's verdict in one word, as store.py's outcome_of: the run list's and the run badge's (STABILIZE-E, E1b)
 export const outcomeOf = (raw) => (raw.no_verdict || raw.pass == null ? 'no_verdict' : raw.pass ? 'pass' : 'fail');
 // a goal the navigator refused after it had moved is "stopped after N s: <why>", not "refused" (the contract's word is for a goal that would not
-// start or go on; acceptance pass N7b). The refusal's own event gives N (its time from the run's start) and the reason it recorded; a run
-// with no such event (a list row has a count of them, not them) has its span for N (a run ends at its refusal: `length_s` of a row, else `t1 - t0`) and no reason.
+// start or go on; acceptance pass N7b). N is the one Mission Control says: the navigator's `time_s`, from the goal's start to the refusal, which the
+// refusal's decision records (a run recorded before that has the refusal's time from the run's start). A run list row has a count of events, not
+// them, so it has no N: it says "stopped: refused" for a run that ran (`length_s` of a row) and `refused` for one that did not.
 export const endWord = (r) => {
   if (r.verdict !== 'refused') return r.verdict;
   const ev = (Array.isArray(r.events) ? r.events : []).findLast((e) => e.kind === 'refused');
-  const s = Math.round((ev && typeof ev.t === 'number' ? ev.t - r.t0 : r.length_s ?? r.t1 - r.t0) * 10) / 10;
-  return s > 0 ? `stopped after ${s} s: ${ev?.decision?.reason || 'refused'}` : r.verdict;
+  if (!ev) return (r.length_s ?? r.t1 - r.t0) > 0 ? 'stopped: refused' : r.verdict;
+  const rec = ev.decision?.values?.time_s;
+  const s = Math.round((typeof rec === 'number' ? rec : typeof ev.t === 'number' ? ev.t - r.t0 : 0) * 10) / 10;
+  return s > 0 ? `stopped after ${s} s: ${ev.decision?.reason || 'refused'}` : r.verdict;
 };
 const idle = () => new Promise((r) => setTimeout(r, 0));
 

@@ -219,8 +219,8 @@ function stateBadge(state, id, word = state) {
 // The navigator took the cancel but the run has not ended: it is still `running` with cancel_requested_at set. A server that does not send the field shows the state.
 const runState = (r) => (r.cancel_requested_at && !TERMINAL.includes(r.state) ? "cancelling" : r.state);
 // The contract's `refused` is the word for a goal that would not start or go on. One that refused after it had moved is said as it was: it stopped, after the
-// time the refusal carries (the run's `result.time_s` when it has one, else the time the run ran: `progress.elapsed_s`).
-const movedS = (r) => { const t = r.state === "refused" ? ((r.result || {}).time_s ?? (r.progress || {}).elapsed_s) : null; return t > 0 ? t : null; };
+// time the refusal carries (the run's `result.time_s`: the navigator's, from the goal's start to the refusal, the number the Observatory's run page says).
+const movedS = (r) => { const t = r.state === "refused" ? (r.result || {}).time_s : null; return t > 0 ? t : null; };
 const stateWord = (r) => (movedS(r) ? "stopped" : runState(r));
 const reasonText = (r) => (movedS(r) ? `stopped after ${movedS(r)} s: ${r.reason}` : r.reason);
 
