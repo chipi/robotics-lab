@@ -237,8 +237,15 @@ with tempfile.TemporaryDirectory() as tmp:
               and mark.get("visible") is True, mark)
         lg = probe(tp, "[...document.querySelectorAll('#legend span')].map((e) => [e.textContent, e.querySelector('i').className])") or []
         check("must fail: the legend keys it with its own shape", ["Tightest point", "tg"] in lg, lg)
-        xy = probe(tp, f"window.miniview.internals.adapter.project({[0.0, 0.39, 0.05]})")
         call(tp, "window.miniview.setTime(1.0)")
+        PROJECT = f"window.miniview.internals.adapter.project({[0.0, 0.39, 0.05]})"
+        xy = probe(tp, PROJECT)
+        for _ in range(40):                    # the pane is laid out after the page is ready: the click goes where the point is once the view stops moving, not where it was at the first read
+            tp.wait_for_timeout(250)
+            again = probe(tp, PROJECT)
+            if again == xy:
+                break
+            xy = again
         if isinstance(xy, list):
             tp.mouse.click(xy[0], xy[1])
         until(tp, "Math.abs(window.miniview.state().t - 2.4) < 0.06", 5000)
