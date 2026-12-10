@@ -15,7 +15,7 @@ from pathlib import Path
 from helpers import Checks, catalog, get, import_fixture, make_run, run_record, scene, serve, tick, wait_until
 from observatory import query, server
 from runfile import keys, mcapio, scenefile
-from runfile.catalog import FOLLOW_EVERY_S
+from runfile.catalog import FOLLOW_EVERY_S, Catalog
 
 check = Checks("SERVER")
 
@@ -25,7 +25,28 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 pages = sorted(WEB.glob("*/*.html"))
 check("must fail: every page names an icon, so the browser asks no /favicon.ico",
       pages and all('rel="icon"' in p.read_text() for p in pages), [str(p.relative_to(WEB)) for p in pages if 'rel="icon"' not in p.read_text()])
-MARGIN = 3 * FOLLOW_EVERY_S          # what a record may take to reach a stream: three rounds of the follower
+ROUNDS = 3          # what a record may take to reach a stream: three rounds of the follower, counted as they complete
+# The bound is in rounds, not seconds: the follower sleeps FOLLOW_EVERY_S between rounds and promises nothing about the clock ("about this", catalog.py),
+# and a process that is stalled as a whole (the host's disk or CPU) stalls the follower and the test's writer and readers alike. What the product
+# does control is the work a round does, so that is bounded in seconds: a round that waits on the disk would show here.
+done_rounds, work_s = [0], []
+
+
+def counted(name):
+    real = getattr(Catalog, name)
+
+    def wrapper(self, *a, **k):
+        t = time.monotonic()
+        try:
+            return real(self, *a, **k)
+        finally:
+            work_s.append(time.monotonic() - t)
+            done_rounds[0] += name == "follow_once"
+    setattr(Catalog, name, wrapper)
+
+
+for _name in ("follow_once", "scan"):
+    counted(_name)
 HEAD = [(0.0, "epoch", {"map_to_world": [1.0, 0.0, 0.0]})]
 
 
@@ -52,12 +73,12 @@ class Stream:
                     elif line.startswith("event: "):
                         ev = line[7:]
                     elif line.startswith("data: "):
-                        self.events.append((ev, eid, json.loads(line[6:]), time.monotonic()))
+                        self.events.append((ev, eid, json.loads(line[6:]), done_rounds[0]))
                         ev = eid = None
                     elif line.startswith(": "):
-                        self.events.append(("heartbeat", None, line[2:], time.monotonic()))
+                        self.events.append(("heartbeat", None, line[2:], done_rounds[0]))
         except Exception as e:
-            self.events.append(("error", None, repr(e), time.monotonic()))
+            self.events.append(("error", None, repr(e), done_rounds[0]))
         finally:
             self.connected.set()
             self.closed.set()
@@ -215,11 +236,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("HEAD on a live stream returns its headers and ends (it does not stream)", hr.status == 200
           and hr.getheader("Content-Type") == "text/event-stream" and hr.read() == b"")
     a, b = Stream(base, "duck/empty-floor/live1", since=lr["seq"]), Stream(base, "duck/empty-floor/live1", since=lr["seq"])
-    t_write = time.monotonic()
+    t_write = done_rounds[0]
     rec.add(*tick(1.1, 0.03))
     wait_until(lambda: all(any(k == "tick" for k, *_ in s.events) for s in (a, b)), 5, what="both viewers to get the tick")
     latency = max(next(e[3] for e in s.events if e[0] == "tick") for s in (a, b)) - t_write
-    check(f"two viewers each get the new tick within three follower rounds ({MARGIN:.2f} s)", latency < MARGIN, f"{latency:.2f} s")
+    check(f"two viewers each get the new tick within {ROUNDS} follower rounds", latency <= ROUNDS, f"{latency} rounds")
     rec.add(1.2, "event", {"kind": "cliff_stop", "text": "cliff_stop"})
     rec.add(*tick(1.3, 0.09))
     wait_until(lambda: len(a.records()) >= 3 and len(b.records()) >= 3, 5, what="three records on both streams")
@@ -238,10 +259,12 @@ with tempfile.TemporaryDirectory() as tmp:
     stamps = {}
     for i in range(40):
         rec.add(*tick(2.0 + i * 0.01, 0.1))
-        stamps[i] = time.monotonic()
+        stamps[i] = done_rounds[0]
         wait_until(lambda: len([r for r in burst.records() if r[0] == "tick"]) > i, 3, every=0.001, what=f"burst record {i}")
     lat = [e[3] - stamps[i] for i, e in enumerate([e for e in burst.events if e[0] == "tick"])]
-    check(f"40 records written one after another: each reaches the stream within three follower rounds ({MARGIN:.2f} s)", max(lat) < MARGIN, f"max {max(lat):.3f} s")
+    check(f"40 records written one after another: each reaches the stream within {ROUNDS} follower rounds", max(lat) <= ROUNDS, f"max {max(lat)} rounds")
+    check(f"a follower round's own work (a poll of the live runs, a scan of the folder) is far inside its period ({FOLLOW_EVERY_S} s): it waits on no disk",
+          max(work_s) < FOLLOW_EVERY_S, f"max {max(work_s):.3f} s of {len(work_s)}")
     check("a stream pins its run in the cache while it is open", cat.get("duck/empty-floor/live1").pins >= 4 and not a.closed.is_set())
     # a heartbeat
     server.HEARTBEAT_S = 0.2
