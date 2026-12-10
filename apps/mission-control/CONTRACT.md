@@ -343,6 +343,7 @@ when it does. **Only the operator's calls create, change or delete an area;** a 
 | `GET`, `PUT`, `DELETE /sites/{s}` | read, change `{name?, kind?}`, retire (refused while a robot is at it) |
 | `GET`, `POST /sites/{s}/maps` | a site's maps (below): list `{site, frame, maps: [map]}` (`?retired=1` includes the retired ones); import a grid file `{name, yaml, pgm, sha256?, anchor?, provenance?}`, `201 {map}` |
 | `GET`, `PUT`, `DELETE /sites/{s}/maps/{m}` | read `{map}` (a retired map too); change `{name?, default?, anchor?}`; retire (never a delete) |
+| `POST /sites/{s}/maps/save` | keep a finished goal run's live map as a map of the site: `{run, name?, parent?, default?}`, `201 {map}` ("Save a run's live map" below) |
 | `GET /sites/{s}/maps/{m}/files/yaml`, `.../files/pgm` | the stored pair, as it was uploaded (`text/yaml`, `image/x-portable-graymap`) |
 | `GET`, `POST /sites/{s}/areas` | list (with the object ids in each), create `{name, type?, outline}` |
 | `GET`, `PUT`, `DELETE /sites/{s}/areas/{a}` | read, change `{name?, type?, outline?}`, delete |
@@ -382,14 +383,14 @@ names the map it used by its sha256.
 | Field of a `map` | Meaning |
 | --- | --- |
 | `id`, `site`, `name` | the id is a slug of the name, unique in the site for good (a retired map's id is not reused); names are unique among the site's maps that are not retired, case-insensitively |
-| `source` | `grid_file`, an exported occupancy grid, the only one a call imports so far; `floor_plan`, `scan` and `live` are the later steps' (S4 to S6) |
+| `source` | `grid_file`, an exported occupancy grid, the only one the import takes; `live`, a goal run's map, from the save call (S6); `floor_plan` and `scan` are the later steps' (S4, S5) |
 | `original` | `{format, sha256}`: the file as received; for a grid file it is the stored pair |
 | `format`, `frame` | `"pgm+yaml"`; `"site"`, always |
-| `anchor` | `{x, y, yaw, by}`: the pose of the file's frame (where its YAML `origin` is given) in the site frame, metres and radians; `by` is `identity` (the import gave none: the file's frame is the site's) or `hand` |
+| `anchor` | `{x, y, yaw, by}`: the pose of the file's frame (where its YAML `origin` is given) in the site frame, metres and radians; `by` is `identity` (the import gave none: the file's frame is the site's; or the run was placed with a start pose: below), `hand` (placed by the operator), or null (a saved live map of a run that was not placed: no place in the site frame yet) |
 | `resolution_m`, `width`, `height`, `origin` | the grid as stored: metres a cell, cells, and `[x, y]` of the lower-left corner in the file's frame |
 | `created_at`, `sha256` | when it was imported (wall clock) and the pair's sha256 |
-| `provenance` | the object the import gave, as given (`{}` when none) |
-| `parent` | the map this was revised from, or null (no call sets it yet: step S6) |
+| `provenance` | the object the import gave, as given (`{}` when none); for a saved live map, the save's (below) |
+| `parent` | the map this was revised from, or null (a save sets it: below) |
 | `default`, `retired` | booleans |
 
 **Import** (`POST /sites/{s}/maps`): `name` (required), `yaml` (the YAML file's text, UTF-8) and
@@ -402,7 +403,7 @@ subset it takes (six flat keys, trinary mode, `origin` with a yaw of 0), a binar
 whose size is the header's. This call alone takes a body of up to 16 MB (the others 1 MB). The
 answer is `201 {map}`. **Change** (`PUT`): `name`, `default` (true makes it the site's default and
 takes the default from the map that had it; false leaves the site with none) and `anchor`
-(`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. **Retire** (`DELETE`):
+(`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. A map whose `anchor.by` is null is not made the default (`422 map_not_placed`) until an anchor is given, in this call or an earlier one. **Retire** (`DELETE`):
 `200 {ok: true}`; `409 map_in_use` while a queued or running goal run of the site names the map in
 its `conditions.map` (a run with `map_mode: "prior"` sets it: "Goals" above), `404` for a map
 already retired. A retired map can still be read (`GET`) and its files downloaded, but a run cannot
@@ -419,10 +420,58 @@ name it (`409 map_retired`).
 | `422 bad_map` | a field of the import that is missing or not of its type, a key it does not take, `pgm` that is not base64, a YAML or PGM the reader refuses (the message names the file and the rule), a `sha256` that is not the pair's (the message gives both), a `source` that is not `grid_file` |
 | `422 bad_anchor` | an anchor that is not `{x, y, yaw?}` of finite numbers |
 | `422 invalid` | an empty `name`, `default` that is not a boolean, a key a change does not take |
+| `422 map_not_placed` | `default: true` on a map whose `anchor.by` is null, in a change or a save; and a run naming such a map as its prior map (`POST /goal-runs`, `/goals/{id}/runs`). The Goal panel's Map choice does not offer one |
 
-Not in this step: the PNG preview (`.../image`), `POST /sites/{s}/maps/save` (a run's live map,
-step S6), a floor plan or a scan import (S4, S5) and the site's extent for a robot with no map. The
-MCP server calls none of these, and its run tools take no `map_mode` or `map`.
+#### Save a run's live map
+
+`POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps the map a finished goal run built as a
+map of the site (RFC-0040 3.2.5, 3.4, step S6): `201 {map}`, `source: "live"`. `run` is a goal run's id
+(Mission Control's, a whole number); `name` defaults to `"<robot> run <id>"` and is unique as an import's
+is; `parent` is the id of a map of this site (a retired one too) that this one revises, never inferred;
+`default: true` makes it the site's default in the same call (default false: a revisit does not replace
+the default, the operator's click does, Q6).
+
+Where the grid comes from: Mission Control asks the Observatory (ADR-0038 rule 4: runs are read through
+its API, never its files) for the run's `state` (the last tick and the map in force at it, `world_index`)
+and then the `frames` of that tick, which hold the map: the last grid the navigator recorded, in the
+belief's frame, `?` unknown, `.` free, `#` occupied, row-major from the lowest y. The Observatory is the
+robot adapter's `observatory` (the duck's), else the installation file's; it is read on this machine's
+network, so a save needs one running. The grid is written as a PGM and YAML (`runfile.gridfile.encode`,
+the image `map.pgm`) and stored exactly as an import is, so the same grid saved from two runs is one
+folder.
+
+The anchor rule: a run that was given a `start_pose` had its belief placed in the site frame, so its grid
+is in the site frame already and the anchor is `{x: 0, y: 0, yaw: 0, by: "identity"}`. A run with none
+is in the robot's own frame: its anchor is the same numbers with `by: null`, the map is saved and listed,
+and it is not made the default or planned on until the operator gives it an anchor
+(`PUT .../maps/{m}`, `by` becomes `hand`). A robot whose run set the site's dock is not treated as
+placed (only a start pose is).
+
+The map's `provenance`: `{goal_run, run_key, robot, start_pose, from: {t, world}, observatory, mapper}`:
+the run, its Observatory key, its start pose (or null), the tick and map index the grid was read at, where
+the Observatory was, and the robot's profile `localisation.source` (the duck's `mapd`; null when not
+known).
+
+| Answer | When |
+| --- | --- |
+| `201 {ok, map}` | saved |
+| `404 not_found` | the site, the goal run or the `parent` map |
+| `409 run_not_finished` | the goal run is queued or running: its map is not final |
+| `409 already_saved` | a map of this site not retired was saved from this run (`map`: its id) |
+| `409 no_run_key` | the goal run never started, so the Observatory has no run |
+| `409 no_observatory` | none is named for the robot or in the installation file |
+| `409 run_not_in_observatory` | the Observatory has no such run |
+| `409 name_taken`, `409 no_store` | as an import's |
+| `422 bad_run` | `run` missing or not a whole number; the run is of another site |
+| `422 not_a_live_map` | the run planned on a map it was given (`conditions.map_mode` `prior` or `scene`), its robot has no map of its own, or it is a group |
+| `422 no_live_map` | no map in force at the run's last tick, no ticks, or a map with no known cell |
+| `422 map_not_placed` | `default: true` for a run with no start pose |
+| `422 invalid` | a key the call does not take, `name` or `parent` that is not text, `default` that is not a boolean |
+| `502 observatory_unreachable`, `502 observatory_bad_answer` | the Observatory did not answer (the message names where), or its answer is not the `state` and `frames` the Observatory's contract gives |
+
+Not in this step: the PNG preview (`.../image`), a floor plan or a scan import (S4, S5), the page's
+"Save this run's map" button (S4) and the site's extent for a robot with no map. The MCP server calls
+none of these, and its run tools take no `map_mode` or `map`.
 
 ## The event stream
 
