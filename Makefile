@@ -144,11 +144,14 @@ OBSERVATORY_PAGE_TESTS   := tests/test_live_page.py tests/test_store_page.py tes
 CONTROL_TESTS       := tests/test_geometry.py tests/test_goals.py tests/test_vocabulary.py tests/test_sites.py tests/test_site_maps_migration.py tests/test_fake.py tests/test_core.py tests/test_api.py tests/test_api_site_maps.py tests/test_run_map.py tests/test_mcp.py tests/test_duck_adapter.py tests/test_teams.py tests/test_planner.py tests/test_planning.py tests/test_characterise_missions.py tests/test_tokens.py tests/test_nxt_adapter.py tests/test_ev3_adapter.py tests/test_adapter_contract.py tests/test_nxt_registered.py tests/test_nxt_facts_sim.py tests/test_robotfile.py tests/test_profile_api.py tests/test_calibration_api.py tests/test_sim_first.py tests/test_duck_real.py tests/test_telemetry.py tests/test_telemetry_hook.py tests/test_cancel_unsent.py tests/test_cancel_bounded.py tests/test_tick_stall.py tests/test_ev3_facts_sim.py
 
 .PHONY: test-control test-duck test-observatory test-observatory-pages
-test-control: control-sync nxt-sync libs-sync ## Mission Control against the fake robot: rules, store, core, the HTTP API and its event stream; then the NXT's navigator in nxt-web --sim on free loopback ports (RFC-0038 step 10: no duck, no sim-lock, no robot)
+test-control: control-sync nxt-sync libs-sync ## Mission Control against the fake robot: rules, store, core, the HTTP API and its event stream; then the NXT's navigator in nxt-web --sim and the EV3's in the EV3 gate on MuJoCo (RFC-0038 steps 10 and 11), on free loopback ports (no duck, no sim-lock, no robot)
 	$(call run_tests,$(CONTROL_DIR),$(CONTROL_TESTS),)
 	@log=$$(mktemp); \
 	  if (cd $(CONTROL_DIR) && uv run --frozen python tests/test_nxt_navigator_sim.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS apps/mission-control/tests/test_nxt_navigator_sim.py"; \
 	  else echo "FAIL apps/mission-control/tests/test_nxt_navigator_sim.py"; cat $$log; rm -f $$log; echo "test-control FAIL"; exit 1; fi; rm -f $$log
+	@log=$$(mktemp); \
+	  if (cd $(CONTROL_DIR) && uv run --frozen python tests/test_ev3_navigator_sim.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS apps/mission-control/tests/test_ev3_navigator_sim.py"; \
+	  else echo "FAIL apps/mission-control/tests/test_ev3_navigator_sim.py"; cat $$log; rm -f $$log; echo "test-control FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-control PASS"
 
 .PHONY: telemetry-send-check

@@ -46,12 +46,14 @@ for tag, prof, cruise, slowest, yaw_max, radius in (("nxt", NXT, 0.3, 0.1, 1.5, 
     check(f"{tag}: the walk's turn is capped at the robot's turn rate", abs(tw.vyaw) <= yaw_max, tw)
 
     st = FollowState()
-    tw = d.drive(math.radians(45), 0.0, 5.0, st, False, True, False)
-    check(f"{tag}: past pivot_first_deg (30): a turn on the spot to the left at the full turn rate, no creep",
+    first, done = round(math.degrees(d.pivot_first_rad), 6), round(math.degrees(d.pivot_done_rad), 6)
+    check(f"{tag}: the pivot band is the profile's: pivot_first_deg {first:g} over pivot_done_deg {done:g}", first > done > 0 and (first, done) == ((30.0, 15.0) if tag == "nxt" else (60.0, 30.0)), (first, done))
+    tw = d.drive(math.radians(first + 15), 0.0, 5.0, st, False, True, False)
+    check(f"{tag}: past pivot_first_deg ({first:g}): a turn on the spot to the left at the full turn rate, no creep",
           st.turning and tw == Twist(0.0, yaw_max) and st.turn_started == 5.0, (tw, st))
-    tw = d.drive(math.radians(20), 0.0, 5.1, st, False, True, False)
-    check(f"{tag}: it keeps turning until within pivot_done_deg (15)", st.turning and tw.vx == 0.0 and tw.vyaw == yaw_max, (tw, st))
-    tw = d.drive(math.radians(14), 0.0, 5.2, st, False, True, False)
+    tw = d.drive(math.radians(done + 5), 0.0, 5.1, st, False, True, False)
+    check(f"{tag}: it keeps turning until within pivot_done_deg ({done:g})", st.turning and tw.vx == 0.0 and tw.vyaw == yaw_max, (tw, st))
+    tw = d.drive(math.radians(done - 1), 0.0, 5.2, st, False, True, False)
     check(f"{tag}: ... and then walks again", not st.turning and tw.vx == cruise and tw.vyaw > 0, (tw, st))
     st = FollowState()
     tw = d.drive(-math.radians(90), 0.0, 0.0, st, False, True, False)
@@ -59,7 +61,8 @@ for tag, prof, cruise, slowest, yaw_max, radius in (("nxt", NXT, 0.3, 0.1, 1.5, 
     st = FollowState()
     tw = d.drive(math.radians(90), 0.0, 0.0, st, False, False, False)
     check(f"{tag}: turning with no room to pivot: the slowest walk with the full turn (an arc)", tw == Twist(slowest, yaw_max), tw)
-    tw = d.drive(math.radians(25), 0.0, 0.0, FollowState(), True, True, False)
+    hard = 1.2 * (yaw_max / 2) / d.yaw_gain         # a heading error whose proportional turn is past half the turn rate, and still under the pivot
+    tw = d.drive(hard, 0.0, 0.0, FollowState(), True, True, False)
     check(f"{tag}: near an obstacle in a hard turn: the slowest speed; in a gentle one the cruise",
           tw.vx == slowest and d.drive(math.radians(2), 0.0, 0.0, FollowState(), True, True, False).vx == cruise, tw)
 
