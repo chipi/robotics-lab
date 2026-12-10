@@ -274,3 +274,184 @@ state history and checks the frame's pose is the interpolated one and the rememb
 the gap; plus a pure unit test of the interpolation at a constant yaw rate (0.21 rad of 50 ms at
 4.2 rad/s) and of its edges (no later state, a stopped robot). `test_range_memory_ev3_live.py` as
 written stays the statement of the symptom and is rewritten to feed frames through the pairing.
+
+## Stage 4: the pose at capture time, for every sensor (measurements, inventory, interface, failing tests)
+
+The operator chose the shared fix: place every frame with the pose at the time it describes, in
+navcore. Stage 4 measures, writes the failing tests and a replay harness; nothing of the fix is
+built. Numbers below are from run records (the scripts are in the scratchpad `ev3-nopath/`:
+`measure.py`, `replay.py`, `residual.py`); each says where it is from.
+
+### What the lag is, per robot (from the run records)
+
+| | EV3 (MuJoCo, 4 fresh runs, 823 frames) | NXT (MuJoCo 623 frames; kinematic 897) | duck (6 recorded runs of 2026-11, 44,058 frames) |
+| --- | --- | --- | --- |
+| frame period | 50.4 ms (19.9 Hz) = the state period | 50.4 ms (19.8 Hz) | 67.8 ms (14.8 Hz); states arrive 60 ms apart (median), p90 62, max 1071 |
+| `pair_dt_ms` (state stamp minus frame stamp) | median -50.3, p10 -50.4, p90 0.0, min -54 | median -50.3, p90 0.0 | median -32.0, p10 -56.2, p90 -8.0, min -264, max +27.5 |
+| frames with the paired state more than 25 ms older | 61.5% (13 runs) | 59.5% (6 runs) | 61.7% |
+| frames with a state newer than the frame | 0.0% | 0.0% | 0.1% |
+| turn rate at the frames (truth) | median 0.55, p90 4.15, max 5.09 rad/s; 300 of 807 above 1 | MuJoCo: p90 1.78, max 2.00 (95 of 611 above 1); kinematic max 0.74 | median 0.04, p90 0.44, p99 1.0, p99.9 4.1 rad/s |
+| heading lag (truth at capture minus truth at the paired state) | median 0.006, p90 0.206, max 0.296 rad; frames above 1 rad/s: median 0.112 | MuJoCo p90 0.089, max 0.105; kinematic p90 0.034, max 0.037 | median 0.001, p90 0.018, p99 0.045, p99.9 0.215 rad |
+| point misplacement at 0.5 m (range x heading lag + position lag) | median 1.2 cm, p90 10.5 cm, max 15.2 cm (0.7 m: p90 14.7, max 21.1) | MuJoCo p90 4.5 cm, max 5.5 cm; kinematic p90 1.7, max 3.3 cm | median 0.1 cm, p90 1.5 cm |
+
+What these say:
+
+- The pair is a race between two sockets. The connector stamps a range frame and its state alike
+  (one gate sample, `legoconnect/state.py` `range_frame(gate, state["t_ns"], ..)`), the frame
+  comes on the depth socket and the state on the robot socket, and the navigator pairs a frame
+  with the nearest state it has received: about 60% of the time the frame is first and the nearest
+  is the previous state, 50 ms old. One of four EV3 runs had a median of 0 (the state won the race
+  most of the time): the lag is not constant, it is the order two threads happen to deliver in.
+- EV3: the lag is large in a pivot (4.2 rad/s: 0.21 rad a state). NXT on MuJoCo: smaller (the
+  pivot is slower), still 4.5 cm at 0.5 m at p90. NXT on the kinematic engine: at most 3 cm at 0.7
+  m, too small to make a failing test of (see below). Duck: the median frame is 1 mm off; the
+  heading lag is above 0.05 rad in 0.68% of frames and above 0.1 rad in 0.15%; those are in
+  `phase1-mac` and `p4b-eval20`, the second with truth jumps up to 1.67 m (falls or resets), so
+  the tail is not attributed. The duck's pair is the same code (`navigator._pair`); its error is
+  small because it turns slowly, not because the pairing is better.
+- The duck records of 2026-11 carry no pose per frame and no per-state odometry (only the ticks'
+  `odom_raw` at 10 Hz), so no recorded duck frame can be replayed through `_on_frame`. Together
+  with the numbers above (median 1 mm, p99 0.045 rad of heading lag), the duck's replay row is
+  dropped, not forced; see the list of tests.
+
+### The repeated finding: constant-velocity extrapolation is not enough
+
+`residual.py` takes every frame of the corpus, pairs it as the navigator does, and replaces the
+stale pose with the pose extrapolated from the last two states to the frame's stamp. Against the
+stale pose advanced by the truth's own motion over the lag:
+
+- EV3: heading lag today p90 0.210, max 0.270 rad; after extrapolation p90 0.081, max 0.374. For
+  frames turning above 1 rad/s that carry a lag over 0.02 rad (841): median 0.201 today, 0.047
+  after, p90 0.199 after, max 0.374: it halves the median and does not help the tail, because the
+  pivot is bang-bang: the heading rate steps by 3 to 8 rad/s between two states (sequences such as
+  0.0 then 4.98, 4.98 then 8.04 rad/s in `prior-lz9e9k0p`).
+- NXT on MuJoCo: no gain (median 0.093 today, 0.095 after; p90 0.277).
+
+So the interface below places a frame by interpolation between the states round its capture time
+when it can, and a frame whose state has not arrived waits for it (at most the cap) before it is
+placed; extrapolation is the fallback, not the method. For the LEGO robots the state of the
+frame's own sample arrives within a state period, so interpolation is exact; for the duck the
+bracketing state is the next one, at most one state period later (60 ms median).
+
+### Inventory: what each sensor's stamp is, from the code and the records
+
+| Sensor (robot) | Feeds | Stamp today, and who sets it | Rate | Latency (what is known) |
+| --- | --- | --- | --- | --- |
+| EV3 ultrasonic, `sensors.range` (ev3-base) | `_on_frame` (obstacle memory, reflex block) | The connector's wall clock at receipt of the gate's `robot.state` sample, the same value as the state's `t_ns` (`legoconnect/state.py`, `connector.py` `_publish`); so the stamp is later than the capture by the connector's RPC to the gate. | 20 Hz: `POLL_HZ` 20, measured 50.4 ms | Sound flight: 2 d / c = 4 ms at 0.7 m, 15 ms at the 2.55 m range limit (physics, c = 343 m/s assumed). The sensor's own measurement interval: unknown (datasheet not checked). The simulated sensor reads the MuJoCo rays at the gate's sample: no latency of its own. Gate to connector transport: not measured. |
+| NXT ultrasonic, `sensors.ultrasonic` (nxt-shooterbot) | the same | The same connector, in front of nxt-web (2D or MuJoCo): same stamp. | 19.8 Hz measured | As above; nxt-web's `us_cone_deg` and rate are from memory of the data sheet (SENSOR-ONBOARDING.md); the NXT's real ultrasonic update interval: unknown. Bluetooth transport: not measured (docs/wip/PHASE5-NEXT-PLAN.md D10 names it). |
+| duck tof8x8 (VL53L5CX, 8x8) | `_on_frame` (obstacle and floor memory, drops, side-drop suspects, reflex), the cliff stop | the frame and the state carry stamps (`frame_t_ns`, `state_t_ns`) on one clock that is not wall time; who sets the frame's stamp, and whether it is the capture or the publish: unknown (Pollen's code is not in this repo). | 14.8 Hz measured; 15 Hz is the VL53L5CX's 8x8 maximum (ARCHITECTURE-INPUTS.md, datasheet not checked) | mapd's mapper has `tof_latency_ms`, default 60 (docs/wip/RESEARCH-R1-R2.md, from Pollen's `mapper.rs:184`, read, not measured here); integration time unknown; the simulated impairment `depth_impairment.latency_frames_max: 1` (one frame, 67 ms) is a prior from NVIDIA's recipe, not measured. |
+| duck camera (`navcore.camera`) | `enable_objects`: the semantic map, not the obstacle memory | No stamp: `camera.detect` is an RPC; the navigator places the detections with the belief taken right before the look (`navigator.py`, `enable_objects`), period 0.5 s. | 2 Hz | Exposure and pipeline: unknown. Not through `_on_frame`; out of this fix (listed so it is not forgotten). |
+| Gyro (EV3) | the state (heading), not a frame | in the state | with the state | The heading is already the gyro's at the state's stamp. |
+
+Consumers of the frame's pose that the same fix covers, since they all read `fv.pose`: the
+obstacle memory (`_remember_frame`), the floor and drop points (`floor_seen`, `drops`), the
+side-drop suspects (`suspects.add_frame`), the cliff stop. The stuck watch and the pose the plan
+starts from use the tick's belief, not a frame, and are not touched.
+
+### The loop rates, and what they imply
+
+- LEGO robots: the state and the frame come from one gate poll at 20 Hz; the largest gap between
+  two states is 50.4 ms (arrival gaps up to 71 to 76 ms measured). A frame is bracketed by its own
+  sample's state, which follows within one period: the interpolation gap is one state period (50
+  ms), and extrapolation is needed only if the next state is late, by up to the next period.
+- Duck: states 20 Hz by Pollen's robotd (ARCHITECTURE-INPUTS.md), arriving 60 ms apart in the
+  records (stalls up to 1 s), frames 14.8 Hz, navigator tick 10 Hz (`TICK_S` 0.1). A frame is
+  bracketed by two states one period (50 to 60 ms) apart; the pairing is 8 to 56 ms behind for 90%
+  of frames, and 100 ms or more (twice the median spacing) for under 0.05%.
+- The navigator's tick (10 Hz) is slower than both frame streams; it remembers the newest frame at
+  each tick (and, during pivots and surveys, more).
+
+### The proposed interface (not built)
+
+- **Declared latency.** `sensors.<id>.latency_ms` (a number, default 0) and
+  `sensors.<id>.latency_measured` (one line: measured with where, datasheet with which, or
+  unknown) in the profile, for every sensor that feeds the memory. The range plugin and the duck's
+  tof8x8 read it as `latency_ms`. Defaults: 0 for the LEGO ultrasonics (the stamp is the sample's;
+  the flight time is under 15 ms and the transport is not measured), "unknown" stated; the duck's:
+  0 until measured, with Pollen's 60 ms named as the open number, not taken.
+- **Capture time.** `capture_ns(stamp_ns, latency_ms)` = the stamp less the latency, in integer
+  nanoseconds (the stamps are 1.8e18: a float loses 256 ns, which put the capture a hair after its
+  own state in the first prototype and made the exact pose unreachable).
+- **The pose.** `pose_at(states, capture_ns)`: linear between the two states round the capture
+  time (the yaw the short way round); a frame whose capture is past the newest state waits for the
+  state that brackets it, at most `extrapolation_cap_ns` = two median state spacings (100 ms at 20
+  Hz, about 120 ms at the duck's 60 ms); if the wait would pass the cap it is placed by constant
+  velocity from the last two states, up to the cap. Why two spacings: one spacing is the normal
+  wait (the race), the second absorbs one late or dropped state; the measured pair_dt of the three
+  robots is within it for all but 0.1% of frames.
+- **Beyond the cap.** The frame is flagged (`fv.placed` False, no pose) and its points are not
+  remembered; its reflex distance (`block`) still counts, since the reflex does not need a pose.
+  Dropped from the memory, not placed with a stale pose: a wrong point is worse than a missing one
+  that the next frame, 50 to 67 ms later, replaces.
+- **Not a tuned 50 ms:** nothing in it names 50 ms; the cap and the wait come from the states' own
+  spacing, the latency from the profile.
+
+### The failing tests (committed, none in the Makefile)
+
+All fail today, for the reasons below; a throwaway prototype in the scratchpad (a `capture.py` and
+a 25-line change to `_on_frame`, `_on_state` and `_remember_frame`, in a worktree of its own, not
+committed) makes every check of the first two pass (the third needs the profiles edited), so each
+can be passed.
+
+| Test | What it covers | Today |
+| --- | --- | --- |
+| `libs/navcore/tests/test_capture_pose.py` | `capture_ns`, `extrapolation_cap_ns`, `pose_at`: the stamp less latency (0, 60, 12.5 ms, and a 1.8e18 stamp in integers), interpolation, extrapolation to the cap and refusal past it, an explicit cap, a pivot at 4.2 rad/s, the wrap at +-pi (both ways), a start and a stop inside the gap | FAIL: `No module named 'navcore.capture'` |
+| `libs/navcore/tests/test_capture_replay.py` + `capture_cases.json` | recorded frames and the states round them through `_on_state` and `_on_frame` with the profile's own plugin: the EV3 (13 gap frames) and the NXT on MuJoCo (15 turning frames), zero latency and a declared 25 and 60 ms, the 13 gap frames leave at most 5 points in the door gap, a frame 4 spacings past the newest state is not placed, a control with the state first | FAIL, 9 of 10 checks (the control passes): EV3 zero latency, 8 of 10 lagged frames off by up to 0.31 rad (and 0.011 m); the points 0.22 m off; NXT 3 of 15 off by up to 0.375 rad; the EV3 with 25 ms 8 of 10 (0.16 rad), the NXT with 60 ms 4 of 15; the gap holds 12 points, not at most 5; both too-old frames unflagged |
+| `libs/navcore/tests/test_capture_profiles.py` | every sensor that feeds the memory (ev3-base `range`, nxt-shooterbot `ultrasonic`, duck `tof8x8`) declares `latency_ms` and a `latency_measured` line | FAIL: all three declare neither |
+
+Tolerances: 1 mm and 1 mrad on the pose (the expected pose is a recorded belief, or the straight
+line between two, not a truth), 2 mm on the point. The expected 5 gap points with the exact pose
+is a measured number (13 EV3 frames: 12 at the stale pose, 5 at the pose of their own sample): the
+fix halves the gap points of those frames, it does not remove them. What remains is the belief's
+own position and heading error against the wall end (the two position-drift points and three
+others of stage 3), the case for option 3 or 6 of stage 3, a separate step.
+
+Dropped, with the numbers: (1) the duck's tof8x8 replay, because the records carry no pose per
+frame (above) and the measured lag is 1 mm at the median, 1.5 cm at p90 (0.5 m), 4.5 cm of heading
+at p99; (2) the NXT on the kinematic engine, whose lag is at most 3.7 cm at 0.7 m; (3) the camera,
+which has no stamp and does not go through `_on_frame`. A duck replay would need the run record to
+log the paired pose per frame (the navigator already has it: `RangeView.record`); that is a
+recording change, listed for stage 5.
+
+### The replay harness and its baseline
+
+`replay.py` (scratchpad, not committed): per run of a frozen corpus (13 EV3 runs: the nine
+prior-map runs of stage 3 and four fresh; 6 NXT runs: both engines, each with the scene, prior-map
+and free-box goals), it builds the states from the run's own frames (frame k records the state it
+was paired with, so every state and its pose is known), feeds the frames through the navigator's
+`_on_frame` and `_remember_frame` (ticks: the newest frame at each tick; frames: every frame, a
+superset for what pivots and surveys remember), and reports the memory against the run's recorded
+memory, the gap points, the placement lag error against the truth-advanced reference, and whether
+`plan()` finds a path from the recorded tick poses on the replay's memory (every tenth tick). The
+code under test is the `navcore` it imports: the baseline is a git worktree at bd2ad029, the
+commit before the fix (`PYTHONPATH=<worktree>/libs/navcore/src`); after the fix the same command
+on the fix's worktree.
+
+Baseline, on bd2ad029 (`baseline.txt`, `baseline.json`):
+
+- Does it reproduce the recorded memories? Per frame: EV3 86 of 103 recorded points (all of them
+  in 10 of the 13 runs; the three older runs, which are the ones with 21 to 35 points, 13 of 21,
+  31 of 33, 28 of 35), NXT 17 of 17 (6 of 6 runs); every frame as a source also adds points the
+  run did not remember (115 EV3, 31 NXT: the frames between ticks). Per tick (the newest frame at
+  each tick, the loop's rule): EV3 76 of 103, NXT 12 of 17; it misses the frames a pivot loop
+  remembers. So the replay reproduces the recorded gap points as a superset (per frame: 20
+  recorded, 37 replayed), not the whole memory of every run: it is a superset for the frame path,
+  and a lower bound per tick.
+- The refused run (`prior-mtg6kn02`, before the cone): the replay finds no path at t = 4.5 s and
+  5.7 s on its memory, the refusal the run made at 6.25 s. All other runs: a path at every checked
+  tick (EV3 137 of 139 ticks, NXT 73 of 73).
+- Placement lag against the truth-advanced reference: EV3 p90 0.075 to 0.23 rad, max 0.26 to 0.27
+  (runs whose state won the race: median 0); NXT MuJoCo p90 0.07 to 0.09, max 0.10; NXT kinematic
+  max 0.035.
+
+Stage 5 compares the same corpus replayed on the fix, and closed-loop runs of the same scenes,
+starts and goals, several per robot, as rates (reached, gap points per run, final error).
+
+### Open for the operator
+
+- The field names (`latency_ms`, `latency_measured`) and the cap (two median spacings) are
+  proposals; the cap's only evidence is the measured pair_dt.
+- The wait for the bracketing state changes when `fv` is complete by up to a state period; the
+  reflex distance can be set at once (it needs no pose).
+- The duck's latency number is unknown; the profile check accepts a stated 0 with the word
+  "unknown" and nothing more.
