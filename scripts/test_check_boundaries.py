@@ -337,9 +337,10 @@ check("must fail: an old alias path or duck_lab.nav.cliff in a .py, .js, .json, 
 got = run(lambda r: (put(r, "robots/duck/a.py", "from duck_lab.nav import frames\n"),
                      put(r, "robots/duck/b.py", "from duck_lab.nav import (\n    body,\n    sweep as sw,\n)\n"),
                      put(r, "robots/duck/c.py", "from duck_lab.plugins import interfaces\n"),
-                     put(r, "robots/duck/d.py", "import duck_lab.nav.grid as g\n")))
-check("must fail: `from duck_lab.nav import <alias>` fails too, in one line or in a parenthesis (the line of the name), and from duck_lab.plugins import interfaces",
-      len(got) == 4 and any("a.py:1" in g for g in got) and any("b.py:3" in g for g in got) and any("c.py:1" in g for g in got)
+                     put(r, "robots/duck/d.py", "import duck_lab.nav.grid as g\n"),
+                     put(r, "nav2/bridge.py", "from duck_lab.nav import cliff\n")))
+check("must fail: `from duck_lab.nav import <alias>` or `cliff` fails too, in one line or in a parenthesis (the line of the name), and from duck_lab.plugins import interfaces",
+      len(got) == 5 and any("bridge.py:1" in g for g in got) and any("a.py:1" in g for g in got) and any("b.py:3" in g for g in got) and any("c.py:1" in g for g in got)
       and any("d.py:1" in g for g in got), got)
 
 kept = ("docs/history/h.md", "docs/adr/a.md", "docs/rfc/r.md", "docs/prd/p.md", "docs/wip/w.md", "docs/wip/sub/w.py",

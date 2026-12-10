@@ -265,7 +265,7 @@ def removed_paths(root: Path) -> list:
                 for node in ast.walk(tree) if tree else ():
                     if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in ("duck_lab.nav", "duck_lab.plugins"):
                         for a in node.names:
-                            if (node.module == "duck_lab.nav" and a.name in REMOVED) or (node.module == "duck_lab.plugins" and a.name == "interfaces"):
+                            if (node.module == "duck_lab.nav" and (a.name in REMOVED or a.name in GONE)) or (node.module == "duck_lab.plugins" and a.name == "interfaces"):
                                 hits.setdefault(a.lineno, f"{node.module}.{a.name}")
             for n, path in sorted(hits.items()):
                 gone = path.rsplit(".", 1)[-1]

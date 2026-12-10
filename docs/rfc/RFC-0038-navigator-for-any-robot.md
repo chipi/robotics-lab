@@ -790,15 +790,26 @@ start and is not used.
   are navcore's). **The guard:** `scripts/check_boundaries.py` has a text rule, run by `make lint`,
   that fails on any of those fifteen paths or `duck_lab.nav.cliff` in a `*.py`, `*.js`, `*.json`,
   `*.toml`, `*.md`, the `Makefile` or `.github/workflows`, and on `from duck_lab.nav import
-  <alias>` in a `*.py`; `docs/history`, `adr`, `rfc`, `prd` and `wip` keep the old paths as written;
-  its self-test has a hit per file kind and the allowed places. **Not covered:** no simulator run
+  <alias>` (or `cliff`) in a `*.py`; `docs/history`, `adr`, `rfc`, `prd` and `wip` keep the old
+  paths as written; its self-test has a hit per file kind and the allowed places.
+  **Not covered:** no simulator run
   (no alias was reached by a string a running stack resolves; `registration.json` names
   `duck_lab.nav.server`, which stays), so the duck's navigator is covered by `test-duck` and
-  `test-control` only; `nav2/bridge.py` imports `duck_lab.nav.cliff`, which has not existed since
-  `b90731dd`, so the Nav2 spike's bridge cannot run and was only repointed (its `client` import),
-  not repaired; the guard reads dotted names, not slash paths (`closure_replay.py` and
+  `test-control` only; the guard reads dotted names, not slash paths (`closure_replay.py` and
   `loco_replay.py` read `duck_lab/nav/frames.py` and `follow.py` from an old git revision or base
   checkout, as they were).
+  **The Nav2 bridge:** `nav2/bridge.py` had imported `duck_lab.nav.cliff`, which has not existed
+  since `b90731dd`, so it could not import. It now builds `Tof8x8(load_profile("sim"))` (the
+  mount is the profile's 2.5 degrees, radial, which is `calibration/sim.json`'s `tof` block) and
+  calls its `depth_points` and `drop_points`; on 200 random frames the old `nav/cliff.py` and the
+  plugin gave the same points. `test_nav2_bridge.py` runs the bridge's depth loop on a flat frame
+  and one with a drop, with the ROS modules stubbed. **Not covered:** ROS itself (rclpy is in the
+  Nav2 container only), the bridge's sockets, odometry and `send`, and the container: nothing
+  provides `navcore`, `runfile` or the duck's profile there, so the spike's image is not shown
+  to run it.
+  **The probes:** `test_probe_imports.py`, in `make test-duck`, looks up every import of every
+  file under `robots/duck/sim` with `find_spec`; `mujoco` and `scipy` are the simulator python's
+  and are skipped by name.
   **The other "until step 8" re-exports** went too, on the operator's go for all of step 8:
   `duck_lab.payload` no longer re-exports `KINDS`, `Handler` or `Server`, `duck_lab.nav.server` no
   longer re-exports `Handler`, `Server`, `SeededMap`, `UnixServer`, `bad_start_pose`,
