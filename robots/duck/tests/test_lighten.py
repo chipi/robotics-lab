@@ -64,6 +64,14 @@ check("a copy that is too coarse (a 60 cm sphere at the floor of 160 triangles) 
 out, report = L.lighten_all({"ball": (v, f), "bigball": (sphere(0.12, 4))}, 1000)
 check("lighten_all refines each mesh until it passes: both pass, both are lighter than the original", all(L.passes(r) for r in report.values())
       and all(len(out[k][1]) < 5120 for k in out), {k: (len(out[k][1]), report[k]) for k in out})
+tight = {"bbox_m": 0.0026, "hausdorff_m": 0.001, "volume": 0.01}
+check("the published bounds and the generator's stricter targets are two thresholds: a file at 2.6 mm of box shift is inside the first and outside the second",
+      L.passes(tight) and not L.passes(tight, refine=True) and L.REFINE_VOLUME < L.VOLUME and L.REFINE_HAUSDORFF_M < L.HAUSDORFF_M and L.REFINE_BBOX_M < L.BBOX_M)
+check("margin: a pass is as far from flipping as its smallest slack, a fail as its largest excess, in units of 0.25 mm and 0.25 % volume",
+      abs(L.margin({"bbox_m": 0.0, "hausdorff_m": 0.0, "volume": 0.0375}) - 1.0) < 1e-9 and abs(L.margin({"bbox_m": 0.0, "hausdorff_m": 0.0045, "volume": 0.0}) - 2.0) < 1e-9
+      and L.margin({"bbox_m": 0.0, "hausdorff_m": 0.0, "volume": 0.0}) >= 9.9, [L.margin({"bbox_m": 0.0, "hausdorff_m": 0.0, "volume": 0.0375}), L.margin({"bbox_m": 0.0, "hausdorff_m": 0.0045, "volume": 0.0})])
+check("lighten_all leaves no knife-edge decision: every file's smallest margin is at least 1, and every file is inside the published bounds",
+      all(r["margin"] >= 1 and L.passes(r) for r in report.values()), {k: round(r["margin"], 2) for k, r in report.items()})
 box_v = np.array([[x, y, z] for x in (0, .1) for y in (0, .1) for z in (0, .1)], dtype=float)
 box_f = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
 bv, bf = L.lighten(box_v, box_f, 5)

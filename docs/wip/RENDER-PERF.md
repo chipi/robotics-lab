@@ -392,9 +392,22 @@ stored image of the duck.
 
 Built as planned, with one number that moved: the generator refines any file that fails its
 checks, and the volume bound (5 %) made some thin parts keep more triangles than the proration
-gave them, so the 38 files are **53,393** triangles (from 431,802), not 26,000; a frame's 70
+gave them, and a second rule (below) added more, so the 38 files are **56,490** triangles
+(from 431,802), not 26,000; a frame's 70
 visuals draw about 170,000 (the Observatory's body and its ghost) instead of the 1.8 million.
-Worst file: surface 3.51 mm (bound 5), bounding box 1.31 mm (bound 3), volume 5.0 % (bound 5).
+Worst file: surface 3.51 mm (bound 5), bounding box 1.31 mm (bound 3), volume 3.7 % (bound 5).
+
+The refine decision and the check are two thresholds: a file is refined until it is inside
+2.5 mm of box, 4 mm of surface and 4 % of volume, and the check holds it to the published 3 mm,
+5 mm and 5 %. So no file ends at a bound, and a float that differs in its last bits on another
+numpy cannot turn a pass into a fail. Every refine decision is also scored by how far it is from
+flipping (a pass: its smallest slack; a fail: its largest excess), in units of 0.25 mm and
+0.25 % volume; a file with a decision under 1 is refined on another schedule (another first
+share, another growth) until none is, and the generator stops if none is found. First pass: two of
+the 38 files (`upper_leg_left` at 0.37, `yaw_roll_motion` at 0.07) were knife-edge; after the
+schedules, the smallest margin is **1.08** (`ankle_right`, volume 3.73 % against 4 %), the next
+1.42 (`seeed_bearing__configuration__22x16x4`) and 1.97 (`xl330`). `make robots-duck` twice gives
+the same bytes (manifest, every light STL, the URDF and the fixture).
 `robots/duck/lighten.py` is numpy only; `from_mjcf.py` writes `meshes_light/` (2.7 MB, not
 committed) and the committed `meshes_light.manifest.json`; the output is byte-identical on a
 second run, and `robot.urdf` and `fk_fixture.json` do not change. The CI step's

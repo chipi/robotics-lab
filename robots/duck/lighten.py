@@ -9,8 +9,14 @@ two surfaces both ways (exact point to triangle distances for points sampled on 
 
 import numpy as np
 
+GROWTHS = (1.35, 1.3, 1.4, 1.25, 1.45, 1.2, 1.5)      # how much finer the next attempt is; another is tried for a file whose attempts included a knife-edge decision
+SCHEDULES = [(st, g) for st in (1.0, 0.9, 1.1, 0.8, 1.2, 0.7) for g in GROWTHS]       # (the first attempt's share of the file's budget, the growth)
 MIN_TRIANGLES = 160        # a mesh with fewer keeps what it has
-BBOX_M, HAUSDORFF_M, VOLUME = 0.003, 0.005, 0.05
+BBOX_M, HAUSDORFF_M, VOLUME = 0.003, 0.005, 0.05                 # the published bounds: what `check` holds every file to
+# what the generator refines to: stricter than the bounds, so that no file ends at a bound and no refine decision sits on one (a float that differs
+# in its last bits on another numpy must not change which file is refined, hence the manifest the CI diffs)
+REFINE_BBOX_M, REFINE_HAUSDORFF_M, REFINE_VOLUME = 0.0025, 0.004, 0.04
+MARGIN_M, MARGIN_VOLUME = 0.00025, 0.0025                        # a decision is knife-edge when moving a metric by this much would flip it
 
 
 def _cluster(v: np.ndarray, f: np.ndarray, h: float) -> tuple:
@@ -119,26 +125,41 @@ def measure(v0: np.ndarray, f0: np.ndarray, v1: np.ndarray, f1: np.ndarray, samp
     return {"bbox_m": bbox, "hausdorff_m": float(max(to_copy.max(), to_orig.max())), "volume": float(vol)}
 
 
-def passes(m: dict) -> bool:
-    return m["bbox_m"] <= BBOX_M and m["hausdorff_m"] <= HAUSDORFF_M and m["volume"] <= VOLUME
+def passes(m: dict, refine: bool = False) -> bool:
+    """Whether a measure is inside the published bounds, or (refine=True) inside the stricter targets the generator refines to."""
+    b, h, v = (REFINE_BBOX_M, REFINE_HAUSDORFF_M, REFINE_VOLUME) if refine else (BBOX_M, HAUSDORFF_M, VOLUME)
+    return m["bbox_m"] <= b and m["hausdorff_m"] <= h and m["volume"] <= v
+
+
+def margin(m: dict) -> float:
+    """How far a refine decision is from flipping, in units of the margins (MARGIN_M, MARGIN_VOLUME): a pass flips when any one metric rises to its
+    target, so it is the smallest slack; a fail flips when every failing metric falls to its target, so it is the largest excess. Under 1 is knife-edge."""
+    d = [((REFINE_BBOX_M - m["bbox_m"]) / MARGIN_M), ((REFINE_HAUSDORFF_M - m["hausdorff_m"]) / MARGIN_M), ((REFINE_VOLUME - m["volume"]) / MARGIN_VOLUME)]
+    return min(d) if all(x >= 0 for x in d) else max(-x for x in d if x < 0)
 
 
 def lighten_all(meshes: dict, total: int) -> tuple:
-    """{name: (v, f)} -> ({name: (v, f)}, {name: measure}): each mesh gets its share of `total` triangles by its own triangle count, and is made
-    finer (by a third at a time) until it passes `passes`; a mesh that cannot pass even with every triangle is returned whole."""
+    """{name: (v, f)} -> ({name: (v, f)}, {name: measure + "margin"}): each mesh gets its share of `total` triangles by its own triangle count, and is
+    made finer (by GROWTHS[0] at a time; another start or growth, SCHEDULES, when that leaves a knife-edge decision) until it is inside the refine targets; a mesh that cannot get there even with every triangle is returned whole.
+    The measure of a file is its last; its "margin" is the smallest `margin` over every refine decision taken for it (under 1: a knife-edge decision)."""
     have = sum(len(f) for _, f in meshes.values())
     out, report = {}, {}
     for name, (v, f) in meshes.items():
-        target = max(MIN_TRIANGLES, int(len(f) * total / have))
-        while True:
-            nv, nf = lighten(v, f, target)
-            if len(nf) >= len(f):
-                nv, nf = np.asarray(v, dtype=np.float64), np.asarray(f, dtype=np.int64)
-                m = {"bbox_m": 0.0, "hausdorff_m": 0.0, "volume": 0.0}
+        for start, growth in SCHEDULES:             # the first schedule of attempts none of whose decisions is knife-edge
+            target = max(MIN_TRIANGLES, int(len(f) * total * start / have))
+            worst = float("inf")
+            while True:
+                nv, nf = lighten(v, f, target)
+                if len(nf) >= len(f):
+                    nv, nf = np.asarray(v, dtype=np.float64), np.asarray(f, dtype=np.int64)
+                    m = {"bbox_m": 0.0, "hausdorff_m": 0.0, "volume": 0.0}
+                    break
+                m = measure(v, f, nv, nf)
+                worst = min(worst, margin(m))
+                if passes(m, refine=True):
+                    break
+                target = int(target * growth) + 1
+            if worst >= 1:
                 break
-            m = measure(v, f, nv, nf)
-            if passes(m):
-                break
-            target = int(target * 1.35) + 1
-        out[name], report[name] = (nv, nf), m
+        out[name], report[name] = (nv, nf), {**m, "margin": worst}
     return out, report
