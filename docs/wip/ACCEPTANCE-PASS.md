@@ -143,3 +143,30 @@ the journal had no `pam_unix(sudo:auth)` line.
 | D5 | Robot page, Body (and every 3D view's Iso) | **Fixed** in 5136ee5: the Body view opens from a front three-quarter (`front3q`), Front ¾ is its first preset. The default view looks at the robot's back: `libs/web/stage/camera.js` puts Iso at `[-5.5, -7.5, 6.5]`, behind and left of a robot that faces +x. The operator wants the front by default; the Front preset (`[1, 0, 0]`) is right. Fix: a front three-quarter default. | `duck/shots/mc/desktop-dark-02-body.png` |
 | D6 | Mission Control, start | **Reconnect fixed** in e296d8b: after the gate comes back a client's next command is the gate's `no_lease`, not an internal error (the advisor's review found the ledger claimed it untested). **Fixed** in 5d5ca85: the robot starts offline with the reason and comes online when the socket appears; a lease held on the old connection is lost on reconnect, as with the real duck. With a duck robot file whose gate socket is missing, `mission-control serve` exits (`FileNotFoundError` in `duck.py` `_open`) instead of starting with that robot offline. | `front-mc` log, 2026-12-09 |
 | D7 | Robot page, Body inspector | **Built**, 97e6fef..eae0921: labels, leader lines, dots, hover ghost, pin by label, dot or tile, the part sheet with limits and the angle and target trace, the legend; with the operator's review: Part sheet and Joints tabs, the column as tall as the left, parts named by robot kind (tracks, idlers, motors), `--status-unsure` yellow, every mockup difference but the trace's clock axis. Not tried on a live robot or the EV3. The inspector is a plain table. The operator's idea (mockup: <https://claude.ai/artifact/J6vLEQZqCJDvvNJAB48o1o>): hover highlights the part on the model, labels with leader lines give an overview, a pinned part sheet shows live values against its limits, a trace, its chain and hardware, and what is not sent yet. | the operator, 2026-12-09 |
+
+## The second review, 2026-12-10
+
+Two walks on main at `1a196cc` (the NXT and the duck, then the missing items and the EV3 base on
+MuJoCo; evidence under `/work/robotics-lab-acceptance2/`).
+
+- **Closed by evidence:** N2, N3, N5 (NXT), N6, N7 a (one run), N7 b (both apps: a duck goal
+  "stopped after 34.3 s: no path on the map"), N8, N10, N12, N13, D1 (the NXT's plan is delivered
+  and drawn, 30 points down to 4), D3, D4, D5, D6 (live on the duck: the old session gets
+  `no_lease`, a fresh lock works), D7 (the operator's bar, on the NXT).
+- **Partly:** N1 (an NXT goal with no start pose is refused; the box is further down the panel),
+  N4 (no calibration procedure for the NXT; the button says why), N9 (the duck's ring is about
+  6 px), N11 (the NXT's tightest point names no obstacle).
+- The duck's two stalled goals did not reproduce from the page; both targets are tight but
+  reachable.
+
+| # | Where | What | Seen in |
+| --- | --- | --- | --- |
+| N14 | Robot page, header and Readiness | While its own goal run holds the lease the duck reads "check first" (the "Nobody holds it" row warns). The operator: a robot busy with its own goal reads busy, not a warning. | `duck/shots/item2/` |
+| N15 | Observatory, Decided | `votes [object Object]` for every `area_type` decision. | `duck/shots/item6/desktop-tab-Decided.txt` |
+| N16 | Robot page, Overview (EV3 on MuJoCo) | Facts say "link local · ev3dev, on the brick · fake false" for a simulation; readiness calls the link "local" unknown. | `ev3/shots/mc/` |
+| N17 | Robot page, Calibration (EV3) | The page asks for `/calibration` and logs a 404 in the console. | `ev3/shots/mc/` |
+| N18 | Mission Control and the Observatory | One run's stop reads three different N (34.3, 33.9 and 33.4 s). | `duck/shots/item3b*/` |
+| N19 | Observatory, Top and Chase | Scene labels overlap; N9's ring is about 6 px for the duck; the phone header is cut off. | `duck/shots/item6/` |
+| N20 | Robot page, Body (NXT) | A continuous joint reads unwrapped: "+316.498 rad · +18134°". | `nxt/shots/` (first walk) |
+| N21 | Robot page, Body (EV3) | The wheels read as idlers ("Motors 0 · idlers 2"): its profile names no motors. RFC-0038 step 11. | `ev3/shots/body/` |
+| N22 | Tests on a loaded host | Six tests failed only under load. Four fixed (05ca18e, 708c709, 29f6b10 with 745ca91, and the two-thread tick without WAL); the `test_mcp` and `test_duck_real` timeouts not reproduced; a stalled store write still holds readers (one connection). | the flaky-tests report |
