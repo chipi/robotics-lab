@@ -257,10 +257,13 @@ test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 
 	@echo "test-lego-connector PASS"
 
 .PHONY: test-simhost-nxt
-test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b): after a reset a live robot socket answers hello and a depth socket streams range.frame, on the kinematic world and, where the meshes are built (make ldraw-fetch robots-lego), on MuJoCo; down leaves no process and no socket (free loopback ports; no duck, no brick)
+test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b), and the EV3's in front of its gate on MuJoCo (step 11): after a reset a live robot socket answers hello and a depth socket streams range.frame, on the kinematic world and, where the meshes are built (make ldraw-fetch robots-lego), on MuJoCo; down leaves no process and no socket (free loopback ports; no duck, no brick)
 	@log=$$(mktemp); \
 	  if (cd libs/simhost && uv run --frozen python tests/test_nxt_connector.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/simhost/tests/test_nxt_connector.py"; \
 	  else echo "FAIL libs/simhost/tests/test_nxt_connector.py"; cat $$log; rm -f $$log; echo "test-simhost-nxt FAIL"; exit 1; fi; rm -f $$log
+	@log=$$(mktemp); \
+	  if (cd libs/simhost && uv run --frozen python tests/test_ev3_connector.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/simhost/tests/test_ev3_connector.py"; \
+	  else echo "FAIL libs/simhost/tests/test_ev3_connector.py"; cat $$log; rm -f $$log; echo "test-simhost-nxt FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-simhost-nxt PASS"
 
 .PHONY: test-ev3

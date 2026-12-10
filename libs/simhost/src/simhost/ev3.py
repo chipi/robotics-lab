@@ -74,6 +74,9 @@ def _answers(host: Ev3Host) -> bool:
 def stop(host: Ev3Host) -> None:
     """The gate our reset started, stopped: the pid file's process, only if it is the EV3 gate (a pid can be reused). SIGTERM takes the
     gate's own stop-the-motors path."""
+    nxt._stop_pid(host.state / "lego-connect.pid", "lego-connect")        # first: it must not reconnect to a gate that is going away
+    for path in host.connector_sockets.values():
+        path.unlink(missing_ok=True)
     pid_file = host.state / "ev3-gate.pid"
     if not pid_file.exists():
         return
@@ -107,10 +110,31 @@ def _at_start(host: Ev3Host) -> bool:
         abs(math.remainder(host.start[2] - pose[2], math.tau)) <= POSE_TOL[2]
 
 
+def _start_connector(host: Ev3Host, cmd: list) -> None:
+    """lego-connect started after the gate (the NXT's, nxt._start_connector, but a failure stops this kind's processes), returned when both its sockets
+    answer and `robot.state` has the gate's first state."""
+    log = open(host.state / "lego-connect.log", "w")
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    (host.state / "lego-connect.pid").write_text(str(proc.pid))
+    deadline = time.monotonic() + nxt.SETTLE_S
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            stop(host)
+            raise RuntimeError(f"lego-connect exited ({proc.returncode}) on start:\n{(host.state / 'lego-connect.log').read_text()[-800:]}")
+        if nxt._connector_ready(host):
+            return
+        time.sleep(0.1)
+    tail = (host.state / "lego-connect.log").read_text()[-800:]
+    stop(host)
+    raise RuntimeError(f"lego-connect did not answer on {host.connector_sockets['robot']} within {nxt.SETTLE_S:.0f} s:\n{tail}")
+
+
 def reset(host: Ev3Host, scene=None) -> None:
     """The gate restarted on the simulator at the host's start pose; `scene` (a scene.json path) replaces the host's for this start. Returns
-    when it answers and its truth reads the start pose. Raises if it does not."""
+    when it answers and its truth reads the start pose and, for a host with a connector block, when lego-connect, started after it, answers on
+    the robot and depth sockets and has the gate's first state. Raises if it does not."""
     cmd = _command(host, scene)
+    connector = nxt._connector_command(host)
     stop(host)
     if _answers(host):
         raise RuntimeError(f"something already answers at {host.gate} that this reset did not start: stop it first")
@@ -123,6 +147,8 @@ def reset(host: Ev3Host, scene=None) -> None:
         if proc.poll() is not None:
             raise RuntimeError(f"the EV3 gate exited ({proc.returncode}) on start:\n{(host.state / 'ev3-gate.log').read_text()[-800:]}")
         if _at_start(host):
+            if connector is not None:
+                _start_connector(host, connector)
             return
         time.sleep(0.1)
     stop(host)
@@ -140,4 +166,5 @@ def address(host: Ev3Host) -> tuple:
 
 world = nxt.world
 contacts = nxt.contacts
-__all__ = ["ENGINE", "Truth", "address", "contacts", "down", "parse", "read_truth", "reset", "stop", "world"]
+socket_of = nxt.socket_of
+__all__ = ["ENGINE", "Truth", "address", "contacts", "down", "parse", "read_truth", "reset", "socket_of", "stop", "world"]

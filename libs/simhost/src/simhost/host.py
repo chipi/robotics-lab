@@ -41,6 +41,9 @@ A fourth kind, `ev3-mujoco-sim` (LEGO-V1 step 2), is read into an Ev3Host: the E
 
 `ev3_gate.gate` is where the gate listens and Mission Control reaches it; `project` is the nxt-web checkout whose venv runs it (MuJoCo,
 nxt_lab). The optional `program` and `model` (the gate's file, robots/ev3-base/robot.xml) default to the checkout's neighbours.
+An EV3 host file may carry the NXT's `connector` block too (RFC-0038 step 11): a reset then starts `lego-connect` in front of the gate, with the
+robot and depth sockets, and the profile defaults to robots/ev3-base/profile.json; the block names the wheels' effective geometry
+(the gate's `sim.geometry` measures it), which the connector never guesses.
 
 Where it is read from: `--host` where a command takes one, else $ROBOTICS_LAB_HOST, else
 ~/.config/robotics-lab/host.json. A missing or wrong file is an error that says which file and why; there is no
@@ -65,7 +68,7 @@ KEYS = {"host", "kind", "robot", "pollen", "state", "truth_port", "cargo_bin", "
 NXT_KEYS = {"host", "kind", "robot", "state", "nxt_web", "scene", "start", "params", "takeover_names", "connector"}
 CONNECTOR_KEYS = {"sprocket_diameter_m", "track_width_m", "program", "profile", "robot_file"}
 CONNECTOR_SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock"}      # the duck's names (SOCKETS), for the two the connector serves
-EV3_KEYS = {"host", "kind", "robot", "state", "ev3_gate", "scene", "start"}
+EV3_KEYS = {"host", "kind", "robot", "state", "ev3_gate", "scene", "start", "connector"}
 
 
 class HostError(ValueError):
@@ -174,18 +177,31 @@ class Ev3Host:
     model: Path             # robots/ev3-base/robot.xml
     scene: Path             # scene.json for --world
     start: tuple            # x, y, yaw: metres, metres, radians
+    connector: Connector | None = None      # started in front of the gate on reset (RFC-0038 step 11); None: no robot or depth socket
 
     @property
     def truth_port(self) -> int:
         return int(self.gate.rpartition(":")[2])
 
+    @property
+    def connector_sockets(self) -> dict:
+        """The connector's two Unix sockets (robot, depth), as the NXT host's; empty without a connector."""
+        if self.connector is None:
+            return {}
+        return {k: self.state / pattern.format(robot=self.robot) for k, pattern in CONNECTOR_SOCKETS.items()}
+
     def connections(self) -> dict:
         return {"ev3-gate": self.gate}
 
     def as_json(self) -> dict:
-        return {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
-                "ev3_gate": {"gate": self.gate, "project": str(self.project), "program": str(self.program), "model": str(self.model)},
-                "scene": str(self.scene), "start": list(self.start)}
+        d = {"host": VERSION, "kind": self.kind, "robot": self.robot, "state": str(self.state),
+             "ev3_gate": {"gate": self.gate, "project": str(self.project), "program": str(self.program), "model": str(self.model)},
+             "scene": str(self.scene), "start": list(self.start)}
+        if self.connector is not None:
+            c = self.connector
+            d["connector"] = {"sprocket_diameter_m": c.sprocket_diameter_m, "track_width_m": c.track_width_m, "program": str(c.program),
+                              "profile": str(c.profile), "robot_file": None if c.robot_file is None else str(c.robot_file)}
+        return d
 
 
 def where(path: str | Path | None = None) -> Path:
@@ -259,7 +275,7 @@ def parse_nxt(d: dict, source: Path) -> NxtHost:
                    None if names is None else _path(names), gate, _connector(d.get("connector"), project, bad))
 
 
-def _connector(c, project: Path, bad) -> Connector | None:
+def _connector(c, project: Path, bad, robot: str = "nxt-shooterbot") -> Connector | None:
     if c is None:
         return None
     if not isinstance(c, dict) or not {"sprocket_diameter_m", "track_width_m"} <= set(c) <= CONNECTOR_KEYS:
@@ -274,7 +290,7 @@ def _connector(c, project: Path, bad) -> Connector | None:
     repo = project.parents[1]          # <repo>/apps/nxt-web: the checkout's own neighbours are the defaults
     return Connector(float(c["sprocket_diameter_m"]), float(c["track_width_m"]),
                      _path(c["program"]) if c.get("program") else repo / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect",
-                     _path(c["profile"]) if c.get("profile") else repo / "robots" / "nxt-shooterbot" / "profile.json",
+                     _path(c["profile"]) if c.get("profile") else repo / "robots" / robot / "profile.json",
                      _path(c["robot_file"]) if c.get("robot_file") else None)
 
 
@@ -306,7 +322,7 @@ def parse_ev3(d: dict, source: Path) -> Ev3Host:
     program = _path(gate["program"]) if "program" in gate else project.parent / "ev3-gate" / "ev3_gate.py"
     model = _path(gate["model"]) if "model" in gate else project.parents[1] / "robots" / "ev3-base" / "robot.xml"
     return Ev3Host(source, d["kind"], robot, _path(d["state"]), gate["gate"], project, program, model, _path(d["scene"]),
-                   tuple(float(v) for v in start))
+                   tuple(float(v) for v in start), _connector(d.get("connector"), project, bad, "ev3-base"))
 
 
 def parse_duck(d: dict, source: Path) -> Host:
