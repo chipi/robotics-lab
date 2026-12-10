@@ -144,6 +144,12 @@ class Ev3Adapter(NxtAdapter):
                 **({"joints": joints} if joints else {}),
                 "flags": {"deadman_stop": bool(stops.get("deadman_stop")), "obstacle_stop": bool(stops.get("obstacle_stop"))}}
 
+    @staticmethod
+    def _what_simulates(st: dict) -> dict:
+        """What the gate says stands in for the brick (`simulator.engine`, under --sim-mujoco), else whether it is the plain fake."""
+        sim = st.get("simulator")
+        return {"simulated": True, "engine": sim.get("engine")} if sim else {"fake": bool(st.get("fake"))}
+
     def facts(self) -> dict:
         st = self._status()
         health = self._read("robot.health")
@@ -151,7 +157,7 @@ class Ev3Adapter(NxtAdapter):
         hello = wire.hello if wire is not None else {}
         return {"identity": {"model": "EV3", "name": st.get("name")},
                 "software": [{"name": hello.get("name", "ev3-gate"), "running": hello.get("version"), "installed": None}],
-                "interface": {"link": st.get("link"), "link_detail": health.get("link_detail"), "fake": bool(st.get("fake")), "via": "ev3-gate"},
+                "interface": {"link": st.get("link"), "link_detail": health.get("link_detail"), **self._what_simulates(st), "via": "ev3-gate"},
                 "battery": {"mv": st.get("battery_mv"), "pct": self.battery_pct(st.get("battery_mv"))},
                 "behaviours": [], "absent": []}
 

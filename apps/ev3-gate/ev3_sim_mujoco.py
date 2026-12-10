@@ -46,6 +46,7 @@ class MujocoHardware(object):
 
     fake = False
     simulated = True
+    engine = "mujoco"
 
     def __init__(self, robot_xml, scene=None, start=(0.0, 0.0, 0.0), clock=time.monotonic):
         robot_xml = Path(robot_xml)

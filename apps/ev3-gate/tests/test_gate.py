@@ -212,4 +212,25 @@ bare = g.Gate(g.FakeHardware(gyro=False, ranger=False))
 bare.tick()
 st = bare.call(g.Conn(), "robot.state", {})
 check("with no gyro and no range sensor the state has neither", st["gyro"] is None and st["range_m"] is None and st["has_range"] is False, st)
+
+# --- a simulated brick says which engine, and that there is no brick (the facts of Mission Control read it) -------------------------------
+class SimStub(g.FakeHardware):
+    """The shape of ev3_sim_mujoco.MujocoHardware as the gate reads it, with no physics."""
+
+    fake = False
+    simulated = True
+    engine = "mujoco"
+
+
+sim = g.Gate(SimStub())
+sim.tick()
+st = sim.call(g.Conn(), "robot.state", {})
+hl = sim.call(g.Conn(), "robot.health", {})
+check("a simulated gate says its engine in robot.state, beside simulated", st["simulated"] is True and st.get("simulator") == {"engine": "mujoco"}, st)
+check("and robot.health says it is a simulator, not that it is on the brick", hl["link_detail"] == "mujoco simulator", hl)
+real = g.Gate(g.FakeHardware())
+real.tick()
+check("the plain fake and the brick carry no simulator block; the brick's link detail is as it was",
+      "simulator" not in real.call(g.Conn(), "robot.state", {}) and real.call(g.Conn(), "robot.health", {})["link_detail"] == "ev3dev, on the brick")
+
 finish("test_gate")

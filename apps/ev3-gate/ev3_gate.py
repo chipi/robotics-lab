@@ -18,7 +18,7 @@ pass --host with the address of the USB or Wi-Fi link, on a network you trust.
 | `gate.release` | yes | `{protocol, ok}` |
 | `robot.move {left, right}` | yes | `{ok}`: each side in percent, -100 to 100 |
 | `robot.stop` | no | `{ok, confirmed, errors}` |
-| `robot.state` | no | the two duty cycles, positions, joints, gyro, range, battery, mode |
+| `robot.state` | no | the two duty cycles, positions, joints, gyro, range, battery, mode, `fake`, `simulated`, and `simulator {engine}` under --sim-mujoco only |
 | `robot.health` | no | `{ok, error, battery_mv, link, link_detail}` |
 | `fake.set {...}` | no | `{ok}`: with --fake only, sets the simulated sensors and wheel positions |
 | `sim.truth`, `sim.geometry` | no | with --sim-mujoco only (ev3_sim_mujoco.py): the chassis pose from the world; the wheel diameter and track width |
@@ -443,6 +443,8 @@ class Gate(object):
                 "range_m": None if cm is None else round(cm / 100.0, 3), "has_range": bool(r.get("has_range")),
                 "battery_mv": r.get("battery_mv"), "link": "local", "stops": dict(self.stops),
                 "mode": "moving" if moving else "stopped" if halted else "idle"}
+        if out["simulated"]:
+            out["simulator"] = {"engine": getattr(self.hw, "engine", None)}
         if out["fake"]:
             out["fake_hardware"] = {"duty": list(self.hw.duty), "braked": self.hw.braked}      # what the motors were told, not what the gate thinks
         return out
@@ -450,7 +452,8 @@ class Gate(object):
     def _health(self):
         r = self.reading or {}
         error = self.read_error or self.last_error
-        return {"ok": self.read_error is None, "error": error, "battery_mv": r.get("battery_mv"), "link": "local", "link_detail": "ev3dev, on the brick"}
+        detail = "{} simulator".format(getattr(self.hw, "engine", None) or "a") if getattr(self.hw, "simulated", False) else "ev3dev, on the brick"
+        return {"ok": self.read_error is None, "error": error, "battery_mv": r.get("battery_mv"), "link": "local", "link_detail": detail}
 
 
 # --- the socket ------------------------------------------------------------------------------------------------------------------------
