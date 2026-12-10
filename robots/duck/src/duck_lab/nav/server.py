@@ -6,9 +6,8 @@
 The server, its methods and its goal runs are navcore.server's (its docstring is the API); this module gives them what is the duck's:
 its name, its run log (`duck/<scene>/mc<id>-...`, `robot: duck`), its navigator built on its profile (the variant, the version a runner
 chose, the simulator's depth impairment and learned local controller), the robot-side guardrails with mapd's `lost` reasons, the
-odometry scale of that profile, mapd's map and its calibration procedures (duck_lab.nav.calibration), and the command line. The names the
-duck's tests and tools import from here are re-exported until step 8. `Navigator`, `RunLog` and `GoalRun` are looked up in this module at
-each use, so a test that patches them here reaches the server."""
+odometry scale of that profile, mapd's map and its calibration procedures (duck_lab.nav.calibration), and the command line.
+`Navigator`, `RunLog` and `GoalRun` are looked up in this module at each use, so a test that patches them here reaches the server."""
 
 import argparse
 from pathlib import Path
@@ -22,8 +21,6 @@ from duck_lab.nav.runlog import RunLog
 from duck_lab.profile import load as load_profile
 from navcore import server as core
 from navcore.client import Rpc
-from navcore.server import Handler, Server, SeededMap, UnixServer, bad_start_pose, interior_point, seed_map      # noqa: F401
-from runfile.navcontract import ENDS, GOAL_KINDS      # noqa: F401
 
 NAME, VERSION = "duck-nav-server", "0.2.0"
 

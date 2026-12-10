@@ -12,6 +12,7 @@ import threading
 from pathlib import Path
 
 from duck_lab import payload
+from navcore import payload as core_payload
 
 failures = []
 
@@ -34,7 +35,7 @@ class Stand:
 
 
 sock = Path(tempfile.mkdtemp(prefix="payload-replies-")) / "payload.sock"
-srv = socketserver.ThreadingUnixStreamServer(str(sock), payload.Handler)
+srv = socketserver.ThreadingUnixStreamServer(str(sock), core_payload.Handler)
 srv.daemon_threads = True
 srv.payload = Stand()
 threading.Thread(target=srv.serve_forever, daemon=True).start()

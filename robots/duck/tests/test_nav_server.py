@@ -13,6 +13,7 @@ import types
 from pathlib import Path
 
 from duck_lab.nav import server
+from navcore.server import Server as CoreServer
 from navschema_check import Watch
 
 failures = []
@@ -127,7 +128,7 @@ reply = nav.call("goal.start", {"kind": "point", "params": {"x": 1, "y": 0}, "st
 check("... and one outside it is taken", "placed" in reply, reply)
 
 # --- over the socket: only an unknown method is "no method"; a KeyError inside a handler is an internal error (review 3.c) ---
-srv = server.Server(("127.0.0.1", 0), nav)
+srv = CoreServer(("127.0.0.1", 0), nav)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 

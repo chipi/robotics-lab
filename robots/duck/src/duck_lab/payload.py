@@ -4,9 +4,8 @@
 
 The payload, its methods and its goal kinds are navcore.payload's (its docstring is the contract); this module gives them what is the
 duck's: its name, its run log, its navigator built on its profile (the variant, the version a runner chose, the simulator's depth
-impairment and learned local controller), the folder of its sites, and the command line. The names the duck's tests and tools import from
-here are re-exported until step 8. `Navigator` and `RunLog` are looked up in this module at each use, so a test that patches them here
-reaches the payload."""
+impairment and learned local controller), the folder of its sites, and the command line. `Navigator` and `RunLog` are looked up in this module at each use,
+so a test that patches them here reaches the payload."""
 
 import argparse
 from pathlib import Path
@@ -17,7 +16,6 @@ from duck_lab.nav.runlog import RunLog
 from duck_lab.robot import SITES
 from navcore import payload as core
 from navcore.goals import NAV_FIXES, nav_fixes
-from navcore.payload import KINDS, Handler, Server      # noqa: F401
 
 NAME, VERSION = "duck-lab", "0.2.0"
 

@@ -519,10 +519,11 @@ check("every end of the contract is a state", all(check_state(s) == s for s in E
 
 # --- one vocabulary (RFC-0033 §4): what the duck's navigators take and check is named by the contract ---
 from duck_lab.nav import guardrails as guardrails_mod  # noqa: E402
+from navcore import payload as core_payload, server as core_server  # noqa: E402
 from runfile.navcontract import GOAL_KINDS, GUARDRAILS  # noqa: E402
 
-check("the payload's goal kinds are contract kinds", set(payload_mod.KINDS) <= set(GOAL_KINDS), payload_mod.KINDS)
-check("the navigator API's goal kinds are the contract's", server_mod.GOAL_KINDS == GOAL_KINDS, server_mod.GOAL_KINDS)
+check("the payload's goal kinds are contract kinds", set(core_payload.KINDS) <= set(GOAL_KINDS), core_payload.KINDS)
+check("the navigator API's goal kinds are the contract's", core_server.GOAL_KINDS == GOAL_KINDS, core_server.GOAL_KINDS)
 check("the guardrails the navigator and the robot's sensors check are contract guardrails",
       set(guardrails_mod.NAVIGATOR) | set(guardrails_mod.ROBOT_SIDE) | set(guardrails_mod.MAPD_BREAKS.values()) <= set(GUARDRAILS),
       (guardrails_mod.NAVIGATOR, guardrails_mod.ROBOT_SIDE))
@@ -530,7 +531,7 @@ check("the guardrails the navigator and the robot's sensors check are contract g
 # --- the schema (runfile.navschema, RFC-0033 section 3.5): the methods the sections above did not reach, then every request and reply ---
 from worldmodel.objects import load_kinds  # noqa: E402
 
-seeded, _ = server_mod.seed_map([{"id": "obj-1", "kind": "fridge", "x": 1.0, "y": 2.0, "n": 3, "label": "the fridge",
+seeded, _ = core_server.seed_map([{"id": "obj-1", "kind": "fridge", "x": 1.0, "y": 2.0, "n": 3, "label": "the fridge",
                                   "parts": [[1.0, 2.0, 0.4, 0.3, 0.0, 0.0, 1.7]]}], load_kinds())
 
 

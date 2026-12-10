@@ -13,7 +13,6 @@ from runfile.mcapio import WriterBusy
 
 from duck_lab.joints import JOINTS
 from navcore import runlog as core
-from navcore.runlog import HOLD_S, NOWHERE  # noqa: F401 - re-exported: the names the duck's tests and probes read here
 
 # The robot's named values (ADR-0013's generic signals; ADR-0014): the IMU per state sample, and what the navigator decides on as it last
 # had it, in the same sample; the measured joint angles (ADR-0016), in robotd's order (duck_lab.joints; the plugins read it there), so a
