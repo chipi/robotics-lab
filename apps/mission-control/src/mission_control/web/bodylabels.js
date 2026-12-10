@@ -3,7 +3,7 @@
 // that get one, a label in a gutter at the side with a leader line to the dot. A dot, a label and a tile all do the same two things: hover lights the
 // part, a click pins it in the part sheet. Orange (--sel) marks only the part the pointer is on or that is pinned, with its leader line.
 import { partText } from './bodypanels.js';
-import { sgn, kicker, currentText, CURRENT_TAG } from './bodyparts.js';
+import { sgn, kicker, currentText, wrapped, turnsText, CURRENT_TAG } from './bodyparts.js';
 
 const CARD_W = 156, CARD_H = 78, GAP = 8, PAD = 10, STUB = 16, TOP = 12, FOOT = 46, APART = 20, DRIFT = 34;      // FOOT: room for the legend and the toolbar when the view does not say how much they take
 const NS = 'http://www.w3.org/2000/svg';
@@ -75,7 +75,8 @@ export function createOverlay(box, on) {
     if (!p || !state.rds) { tip.hidden = true; return; }
     const rd = state.rds.get(p.id), a = last.anchors.get(p.id);
     if (!a || !a.ok) { tip.hidden = true; return; }
-    const rows = p.kind === 'joint' ? [['angle', rd.angle != null ? sgn(rd.angle, 3) : '—'], ['target', rd.target != null ? sgn(rd.target, 3) : '—'], ['current', rd.current != null ? currentText(rd.current, state.sim) : '—']]
+    const w = p.kind === 'joint' && rd.angle != null ? wrapped(rd.angle, p.type) : null;
+    const rows = p.kind === 'joint' ? [['angle', w ? sgn(w.angle, 3) + (w.turns ? ' · ' + turnsText(w.turns) : '') : '—'], ['target', rd.target != null ? sgn(rd.target, 3) : '—'], ['current', rd.current != null ? currentText(rd.current, state.sim) : '—']]
       : p.kind === 'sensor' ? [['reading', partText(p, rd).val]] : [['battery', rd.battery != null ? rd.battery.toFixed(0) + ' %' : '—']];
     tip.replaceChildren();
     const k = el('div', 'bl-tk'); k.textContent = kicker(p) + (p.joint ? ' · ' + p.joint : '');

@@ -665,6 +665,7 @@ $("rp-robotfacts-refresh").addEventListener("click", guard(async () => { if (rou
 // Posed from the robot's live joint angles, each joint coloured by the worst alarm in the last minute that names it. The joint table and the
 // Overview's Body card read the same states and need no three.js: only /lib/body/body.js, which holds the rule.
 const descs = {}, descErr = {}, descBusy = {}, bodyErr = {};      // robot id -> its description (null when it has none), why it could not be read
+const angleText = (a, type) => { const w = partsMod ? partsMod.wrapped(a, type) : { angle: a, turns: 0 }; return w.angle.toFixed(2) + " rad" + (w.turns ? " \u00b7 " + partsMod.turnsText(w.turns) : ""); };     // a continuous joint wrapped to (-pi, pi] with its turns (bodyparts.js)
 let bodyMod = null, bodyFor = null, partsMod = null;        // the module once loaded; the robot whose body is mounted or being mounted
 let jointMod = null, jointErr = null, jointBusy = false;
 
@@ -728,7 +729,7 @@ function paintBody(r) {
     ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, [noun[0], "Angle", "State"].map((x) => h("th", {}, x)))),
       h("tbody", {}, names.map((j) => { const s = states[j], a = live[j];
         return h("tr", { "data-joint": j, "data-state": s ? s.state : "ok", class: "jrow" }, h("td", { class: "k" }, j),
-          h("td", { class: "v inh" }, typeof a === "number" ? a.toFixed(2) + " rad" : partsMod ? partsMod.NO_ANGLE : "no angle sent"),
+          h("td", { class: "v inh" }, typeof a === "number" ? angleText(a, d && (d.joints.find((x) => x.name === j) || {}).type) : partsMod ? partsMod.NO_ANGLE : "no angle sent"),
           h("td", { class: s ? (s.state === "error" ? "bad" : "warn") : "ok" }, s ? `${s.state}, ${s.anomaly}` : "ok")); })))
     : h("div", { class: "empty" }, "This robot reports no joints."));
   syncKids($("rp-body-sum"), note ? h("div", { class: "dim" }, note)

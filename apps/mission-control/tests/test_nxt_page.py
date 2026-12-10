@@ -240,6 +240,21 @@ with sync_playwright() as p:
                           "nothing" in page.locator("#rp-partsheet .ps-card", has_text="Used by").inner_text() and "NOT SENT YET" not in sheet(), sheet()[:500])
                 page.locator("#rp-strip .tile[data-part=left]").click()
                 check(f"[{variant}] must fail: the view has its legend", "SELECTED AND ITS LINK" in page.locator("#rp-body-view .bl-legend").inner_text())
+                # --- a track that has turned 50 times (the encoder's count, 316 rad) reads wrapped, with its turns; the trace is the raw series -------------------------
+                page.evaluate("""() => { const mc = window.__mc; window.__far = setInterval(() => { const r = mc.S.robots.find((x) => x.id === 'nxt-1');
+                  if (r && r.status && r.status.joints) { r.status.joints.left = 316.498; r.status.joints.right = -316.498; } mc.renderRobotPage(); }, 80); }""")
+                try:
+                    page.wait_for_function("document.querySelector('#rp-strip .tile[data-part=left] .tile-val')?.textContent.includes('2.34')", timeout=8000)
+                except Exception:
+                    pass
+                tile_val, tile_sub = (page.locator("#rp-strip .tile[data-part=left] .tile-val").inner_text(), page.locator("#rp-strip .tile[data-part=left] .tile-sub").inner_text())
+                check(f"[{variant}] a track at 316.498 rad reads +2.34 rad on its tile, with its degrees and 50 turns, not +316.50 rad / +18134°", tile_val == "+2.34 rad"
+                      and "+134°" in tile_sub and "50 turns" in tile_sub and "18134" not in tile_sub, (tile_val, tile_sub))
+                check(f"[{variant}] the part sheet says it too, and so does the Motors table", "+2.339" in sheet() and "50 turns" in sheet() and "+316.498" not in sheet()
+                      and "2.34 rad · 50 turns" in page.locator("#rp-joints-body tr[data-joint=left]").inner_text(), (sheet()[:300], page.locator("#rp-joints-body tr[data-joint=left]").inner_text()))
+                page.screenshot(path=str(SHOTS / f"n6-track-turns-{variant}.png"), full_page=True)
+                page.evaluate("clearInterval(window.__far)")
+
                 page.evaluate("window.scrollTo(0, 0)")
                 cols = page.evaluate("""() => { const l = document.querySelector('.bodycol').getBoundingClientRect(), r = document.querySelector('.sidecard').getBoundingClientRect(); return [l.top, l.bottom, r.top, r.bottom]; }""")
                 check(f"[{variant}] at 1500x900 the right column ends on the same line as the left one (within 2 px) and starts level with it, with the NXT's long sheets inside it", abs(cols[3] - cols[1]) <= 2 and abs(cols[2] - cols[0]) <= 2, cols)

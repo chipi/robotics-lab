@@ -9,7 +9,7 @@ export function traceBlock(part, ctx, windowS, el) {
   const rec = (ctx.hist && ctx.hist[part.joint]) || {}, t0 = ctx.now - windowS;
   const within = (list) => (list || []).filter(([t]) => t >= t0 && t <= ctx.now + 1);
   const a = within(rec.a), g = within(rec.g);
-  const head = el('div', 'tr-head', el('span', null, `Last ${windowS} s · `, el('b', 'tr-la', 'angle'), g.length ? [' · ', el('b', 'tr-lg', 'target')] : [' · ', el('span', 'none', 'target not sent yet')]),
+  const head = el('div', 'tr-head', el('span', null, `Last ${windowS} s · `, el('b', 'tr-la', 'angle'), part.type === 'continuous' ? el('span', 'none', ' (unwrapped)') : null, g.length ? [' · ', el('b', 'tr-lg', 'target')] : [' · ', el('span', 'none', 'target not sent yet')]),
     el('span', 'mono', `−${windowS} s … now`));
   if (a.length < 2) return el('div', 'ps-trace', head, el('div', 'tr-wait none', `Collecting: ${a.length} of the 2 samples a line needs (the robot reports about twice a second)`));
   const vals = [...a, ...g].map(([, v]) => v);

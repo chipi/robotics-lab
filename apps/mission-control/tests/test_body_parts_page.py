@@ -80,6 +80,13 @@ async () => {
   out.volts = [P.readout(root, { battery_mv: 7800, battery_pct: 75 }).volts, P.readout(root, { battery_v: 7.4, battery_pct: 63 }).volts, P.readout(root, {}).volts];
   const hot = { battery_pct: 63, battery_v: 7.4, joints: {}, motor_temp: { hottest: 'left_hip_yaw', max_c: 32, mean_c: 28.5 } };
   out.glanceHot = Q.glanceText(dparts, { status: hot, robot: { kind: 'duck', factsheet: { typeSpecification: { mobileRobotKinematics: 'LEGGED' } } } });
+  out.wrap = [P.wrapped(316.498, 'continuous'), P.wrapped(-316.498, 'continuous'), P.wrapped(Math.PI, 'continuous'), P.wrapped(-Math.PI, 'continuous'), P.wrapped(7, 'revolute'), P.wrapped(0.5, 'continuous')];
+  const far = { joints: { left: 316.498 } }, farNeg = { joints: { left: -316.498 } }, near = { joints: { left: 0.5 } };
+  out.farTile = Q.partText(by.left, rd('left', far)), out.farNegTile = Q.partText(by.left, rd('left', farNeg)), out.nearTile = Q.partText(by.left, rd('left', near));
+  out.farRevolute = Q.partText({ ...by.left, type: 'revolute' }, rd('left', far));
+  const sheetOf = (part, st) => [...Q.sheet(part, parts, { robot: robot(), status: st, alarms: [], now: 100, within: 60, hist: { left: { a: [[90, 316.0], [99, 316.498]] } }, robotLabel: 'NXT Shooterbot' }, P.readout(part, st), { word: 'ok', tone: 'ok', why: '' })].map((e) => e.textContent).join(' | ');
+  out.farSheet = sheetOf(by.left, far);
+  out.nearSheet = sheetOf(by.left, near);
   return out;
 }
 """
@@ -128,6 +135,19 @@ with sync_playwright() as p:
               "hottest motor 32 \u00b0C (left_hip_yaw, whole-body value only)" in r["glanceHot"] and "battery 7.4 V \u00b7 63 %" in r["glanceHot"], r["glanceHot"])
         check("must fail: a part that reports its angle and sends its fields has no NOT SENT YET entry for the temperature the card already says",
               "temperature" not in dict(r["missingLive"]), r["missingLive"])
+        check("a continuous joint's angle is wrapped to (-pi, pi] with the whole turns apart: 316.498 rad is 2.339 rad and 50 turns, a half turn is pi, no turn is itself, a revolute joint is never wrapped",
+              abs(r["wrap"][0]["angle"] - 2.33873) < 1e-4 and r["wrap"][0]["turns"] == 50 and abs(r["wrap"][1]["angle"] + 2.33873) < 1e-4 and r["wrap"][1]["turns"] == -50
+              and abs(r["wrap"][2]["angle"] - 3.14159) < 1e-4 and r["wrap"][2]["turns"] == 0 and abs(r["wrap"][3]["angle"] - 3.14159) < 1e-4
+              and r["wrap"][4] == {"angle": 7, "turns": 0} and r["wrap"][5] == {"angle": 0.5, "turns": 0}, r["wrap"])
+        check("the tile of a track that has turned 50 times reads the wrapped angle, its degrees and the turns, not +316.50 rad",
+              r["farTile"]["val"] == "+2.34 rad" and r["farTile"]["sub"].startswith("+134°") and "50 turns" in r["farTile"]["sub"] and "316" not in r["farTile"]["val"], r["farTile"])
+        check("the other way: -50 turns, a minus sign", r["farNegTile"]["val"] == "−2.34 rad" and "−50 turns" in r["farNegTile"]["sub"], r["farNegTile"])
+        check("a track that has not turned a whole turn says no turns, as it did", r["nearTile"]["val"] == "+0.50 rad" and "turn" not in r["nearTile"]["sub"], r["nearTile"])
+        check("a revolute joint is shown as it is, never wrapped", r["farRevolute"]["val"] == "+316.50 rad" and "turn" not in r["farRevolute"]["sub"], r["farRevolute"])
+        check("the part sheet reads the wrapped angle, its degrees and the turns; the trace says it is the raw series",
+              "+2.339" in r["farSheet"] and "+134.0°" in r["farSheet"] and "50 turns" in r["farSheet"] and "+316.498" not in r["farSheet"] and "18134" not in r["farSheet"]
+              and "unwrapped" in r["farSheet"], r["farSheet"])
+        check("the sheet of a track within a turn has no turns", "+0.500" in r["nearSheet"] and "turn" not in r["nearSheet"].replace("turns without end", ""), r["nearSheet"])
     finally:
         browser.close()
 

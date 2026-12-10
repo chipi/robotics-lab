@@ -12,6 +12,15 @@ export const CURRENT_TAG = 'sim stand-in (actuator force)';
 export const sgn = (v, d) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
 export const deg = (rad, d = 1) => sgn(rad * DEG, d) + '°';
 export const pct = (v, lo, hi) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
+// A continuous joint's angle is its motor's encoder count (CONTRACT: status.joints), so it grows with every turn the track ever made: +316.498 rad reads as
+// nothing. It is shown wrapped to (-pi, pi] with the whole turns beside it; any other joint is as it is. The trace keeps the raw series (a time series, which
+// does not jump where the wrap does) and says so.
+export function wrapped(rad, type) {
+  if (type !== 'continuous' || !Number.isFinite(rad)) return { angle: rad, turns: 0 };
+  const k = Math.ceil((rad - Math.PI) / (2 * Math.PI));
+  return { angle: rad - k * 2 * Math.PI, turns: k };
+}
+export const turnsText = (k) => (k ? `${k < 0 ? '−' : ''}${Math.abs(k)} turn${Math.abs(k) === 1 ? '' : 's'}` : null);
 const num = (x) => typeof x === 'number' && Number.isFinite(x);
 
 const words = (s) => { const t = s.replace(/_/g, ' '); return t[0].toUpperCase() + t.slice(1); };

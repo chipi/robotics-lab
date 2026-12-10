@@ -1,7 +1,7 @@
 // The Body tab's part sheet, the strip of part tiles under the view and the "body at a glance" line (acceptance gap D7), painted from bodyparts.js's
 // readouts. Every value says where it comes from: LIVE (the robot's state), DESCRIPTION (robot.urdf), PROFILE (the robot's profile) or NOT YET (no robot
 // sends it). Text goes in by textContent. A tile is built once per set of parts and updated in place, so a focused tile stays focused at 2 Hz.
-import { sgn, deg, pct, readout, sensorText, light, missing, alarmsOf, bodyKind, NO_ANGLE, simOf, currentText, CURRENT_TAG } from './bodyparts.js';
+import { sgn, deg, pct, wrapped, turnsText, readout, sensorText, light, missing, alarmsOf, bodyKind, NO_ANGLE, simOf, currentText, CURRENT_TAG } from './bodyparts.js';
 import { traceBlock } from './bodytrace.js';
 
 const el = (tag, cls, ...kids) => {
@@ -69,7 +69,7 @@ function ident(part) {
 }
 
 // the sheet for one part: a fresh element each time its numbers change
-function sheet(part, parts, ctx, rd, lt) {
+export function sheet(part, parts, ctx, rd, lt) {
   const live = part.kind === 'joint' && rd.angle != null;
   const top = el('div', 'ps-top', el('span', 'ps-kicker', 'PART SHEET'), el('span', 'ps-code', `${part.code} of ${parts.length}`), el('span', 'ps-sp'), (() => { const b = el('span', 'ps-state', lt.word); b.dataset.tone = lt.tone; return b; })());
   const head = el('div', 'ps-head', el('h3', 'ps-name', part.name), el('p', 'ps-ident mono', ident(part)));
@@ -77,7 +77,8 @@ function sheet(part, parts, ctx, rd, lt) {
   if (live) {
     const target = rd.target != null ? [el('div', 'ps-target num', 'target ' + sgn(rd.target, 3)), el('div', 'ps-err num', 'error ' + sgn(rd.error, 3) + ' rad')]
       : [el('div', 'ps-target none', 'target not sent yet')];
-    body.push(el('div', 'ps-big', el('span', 'ps-angle num', sgn(rd.angle, 3)), el('span', 'ps-unit num', 'rad · ' + deg(rd.angle)), el('span', 'ps-sp'), el('div', 'ps-tcol', target)));
+    const w = wrapped(rd.angle, part.type), turns = turnsText(w.turns);
+    body.push(el('div', 'ps-big', el('span', 'ps-angle num', sgn(w.angle, 3)), el('span', 'ps-unit num', 'rad · ' + deg(w.angle) + (turns ? ' · ' + turns : '')), el('span', 'ps-sp'), el('div', 'ps-tcol', target)));
     body.push(src('live', 'status.joints'));
     body.push(limits(part, rd));
     body.push(el('div', 'ps-cards3',
@@ -130,10 +131,11 @@ function makeTile(part, on) {
 export function partText(part, rd, sim = false) {
   let val, sub, mark = null;
   if (part.kind === 'joint') {
-    val = rd.angle != null ? sgn(rd.angle, 2) + ' rad' : '\u2014';
+    const w = rd.angle != null ? wrapped(rd.angle, part.type) : null;
+    val = w ? sgn(w.angle, 2) + ' rad' : '\u2014';
     const bits = [];
     if (rd.angle == null) bits.push(NO_ANGLE);
-    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(rd.angle, 0)); if (rd.current != null) bits.push(currentText(rd.current, sim)); }
+    else { bits.push(rd.target != null ? 'tgt ' + sgn(rd.target, 2) : deg(w.angle, 0)); if (w.turns) bits.push(turnsText(w.turns)); if (rd.current != null) bits.push(currentText(rd.current, sim)); }
     sub = bits.join(' \u00b7 ');
     if (rd.angle != null && part.lower != null && part.upper != null && part.type !== 'continuous') mark = { at: pct(rd.angle, part.lower, part.upper), target: rd.target != null ? pct(rd.target, part.lower, part.upper) : null, zero: pct(0, part.lower, part.upper) };
   } else if (part.kind === 'sensor') { val = sensorText(part, rd) ?? '\u2014'; sub = 'sensor'; }

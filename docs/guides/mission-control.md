@@ -107,7 +107,9 @@ Mission Control and Observatory on free ports.
    labels with leader lines name the parts, and the Labels button hides them; a legend in the
    corner of the view names the three lights. Point at a dot, label, tile or the model to light
    the part (orange; the rest of the body turns see-through) and see its angle, target and
-   current; click to pin it in the **part sheet** beside the view: its angle in rad and degrees,
+   current; click to pin it in the **part sheet** beside the view: its angle in rad and degrees (a
+   continuous joint, a track or a wheel, is wrapped to a turn with the whole turns beside it:
+   `+2.339 rad · +134.0° · 50 turns`; its trace is the raw angle, unwrapped),
    target and error, the URDF limits with the angle on them, velocity and current, a 20 s trace of
    angle and target, its chain, hardware, meshes and the alarms of the last minute. Each value
    says where it comes from (LIVE from the robot's state, DESCRIPTION from `robot.urdf`, PROFILE)
