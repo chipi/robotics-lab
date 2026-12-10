@@ -87,6 +87,9 @@ const Maps = {
     await Promise.all([...new Set(want)].map((id) => mpBitmap(MP.site, MP.maps.find((m) => m.id === id)).catch(() => null)));
   },
 
+  // A change of the site's maps (an import, a rename, a default, a retire) is a change of what the Goal panel's Map choice offers the robot, so both are read again.
+  async changed() { await Maps.load(); await loadMapChoices(); },
+
   extent() {
     const out = [];
     for (const m of MP.maps) {
@@ -101,7 +104,7 @@ const Maps = {
   // Drawn by app.js's draw() after the grid lines, under the robot's own map, the areas and the objects.
   paint(ctx, col, view) {
     if (!MP.site || MP.site !== S.site) return;
-    const colours = [col("--data-occupied"), col("--data-free")], skip = S.map && S.map.map;
+    const colours = [col("--data-occupied"), col("--data-free")], skip = $("layer-grid").checked && S.map && S.map.map;      // the Map layer draws the given map itself when it is on
     const one = (m, a, alpha) => {
       const key = mpKey(MP.site, m);
       if (MP.ready[key]) mpPlace(ctx, mpTint(MP.ready[key], colours, key), m, a, view, alpha);
@@ -154,15 +157,15 @@ const Maps = {
     const a = m.anchor, W = (m.width * m.resolution_m).toFixed(2), H = (m.height * m.resolution_m).toFixed(2);
     const name = h("input", { class: "grow", value: m.name, "aria-label": "Map name", "data-map": m.id, onchange: guard(async (ev) => {
       try { await api("PUT", `/sites/${MP.site}/maps/${m.id}`, { name: ev.target.value }); } catch (e) { ev.target.value = m.name; throw e; }
-      await Maps.load();
+      await Maps.changed();
     }) });
     const show = h("button", { class: "btn sm", type: "button", "data-map": m.id, "data-action": "show", "aria-pressed": String(m.id === MP.show), onclick: () => Maps.choose(m.id === MP.show ? null : m.id) }, m.id === MP.show ? "Shown" : "Show");
     const def = h("button", { class: "btn sm", type: "button", "data-map": m.id, "data-action": "default", disabled: m.default, onclick: guard(async () => {
-      await api("PUT", `/sites/${MP.site}/maps/${m.id}`, { default: true }); await Promise.all([loadSites(), Maps.load()]); toast(`${m.name} is the default map of this site.`);
+      await api("PUT", `/sites/${MP.site}/maps/${m.id}`, { default: true }); await Promise.all([loadSites(), Maps.changed()]); toast(`${m.name} is the default map of this site.`);
     }) }, m.default ? "Default" : "Make default");
     const place = h("button", { class: "btn sm", type: "button", "data-map": m.id, "data-action": "place", onclick: () => Maps.startPlace(m) }, "Place");
     const retire = dangerous(h("button", { class: "btn sm danger", type: "button", "data-map": m.id, "data-action": "retire" }, "Retire"),
-      async () => { await api("DELETE", `/sites/${MP.site}/maps/${m.id}`); await Promise.all([loadSites(), Maps.load()]); toast(`${m.name} is retired. Its files are kept: a run that used it still names it.`); });
+      async () => { await api("DELETE", `/sites/${MP.site}/maps/${m.id}`); await Promise.all([loadSites(), Maps.changed()]); toast(`${m.name} is retired. Its files are kept: a run that used it still names it.`); });
     const orig = m.original && m.original.file ? h("a", { class: "open", href: `${API}/sites/${MP.site}/maps/${m.id}/files/original`, target: "_blank", rel: "noopener" }, "picture") : null;
     return h("li", { "data-map-row": m.id },
       h("div", { class: "row" }, name, show, def, place, retire),
@@ -319,7 +322,7 @@ async function mpImport(body) {
       S.site = siteId; resetForm(); await refreshRobot(r.id); await Promise.all([loadSite(), loadMapChoices()]);
     }
     toast(`Site ${j.site.name} created with the map ${j.map.name}.` + (S.site === siteId ? "" : " Pick it above to put the robot there."));
-  } else { toast(`Map ${j.map.name} imported.`); await Maps.load(); }
+  } else { toast(`Map ${j.map.name} imported.`); await Maps.changed(); }
   MP.fp.file = null; MP.grid = null; $("fp-wizard").hidden = true; $("gi-box").hidden = true; $("mi-file").value = ""; setKids($("mi-file-name")); $("mi-name").value = ""; $("mi-newname-in").value = "";
   return j;
 }

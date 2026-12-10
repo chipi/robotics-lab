@@ -90,6 +90,16 @@ with sync_playwright() as p:
           page.locator("#map-list").inner_text())
     check("the selector offers 'none: explore' and nothing else", page.locator("#map-sel option").all_inner_texts() == ["none: explore"] and page.locator("#map-sel").is_enabled())
 
+    choice_reads = []
+
+    def reads_over(n, seconds=4.0):
+        end = time.time() + seconds
+        while len(choice_reads) <= n and time.time() < end:
+            page.wait_for_timeout(30)
+        return len(choice_reads) > n
+
+    page.on("request", lambda r: choice_reads.append(r.url) if "/map-choices" in r.url else None)
+
     # --- import a grid file by choosing both of its files ----------------------------------------------------------------------------------
     page.locator("#map-import summary").click()
     yaml, pgm = make_pair("first")
@@ -103,12 +113,19 @@ with sync_playwright() as p:
           and call("GET", "/sites/flat")["site"]["default_map"] == "first")
     row = page.locator("[data-map-row='first']").inner_text()
     check("the row says what it is: source, cells, metres, how it was placed", "grid file" in row and "8 x 6 cells of 0.5 m (4.00 x 3.00 m)" in row and "as the file says" in row, row)
+    check("a map imported puts the Goal panel's Map choice up to date: the robot's choices are read again (a prior map is offered the moment it exists)", reads_over(0), choice_reads)
     check("the selector lists it, selected, with (default)", page.locator("#map-sel option").all_inner_texts() == ["none: explore", "first (default)"] and page.input_value("#map-sel") == "first")
     wait(page, "Object.keys(window.__mc.maps.state().ready).length === 1")
     check("the map is drawn under the grid in the site frame: a wall cell is a wall, a free cell free, an unknown cell the paper, beyond it paper",
           (px(0.25, 1.5), px(1.25, 1.25), px(1.75, 1.75), px(4.6, 1.3)) == ("wall", "free", "paper", "paper"), (px(0.25, 1.5), px(1.25, 1.25), px(1.75, 1.75), px(4.6, 1.3)))
     check("the view includes the map: its far corner (3.75, 2.75) is a wall on the canvas, in the box", px(3.75, 2.75) == "wall" and 0 <= page.evaluate("window.__mc.toScreen(3.75, 2.75)[0]") <= page.evaluate("document.getElementById('map').clientWidth"))
     check("one request for the picture, kept: the list reloading does not fetch it again", page.evaluate("performance.getEntriesByType('resource').filter(e => e.name.includes('/image')).length") == 1)
+
+    # --- a robot with no live map is shown the stored map through the Map layer; with that layer off the stored map is still drawn, once -------------------------------
+    page.evaluate("window.__mc.S.map = {kind: 'occupancy_grid', origin: [20, 20], width: 1, height: 1, resolution_m: 1, data: [-1], map: 'first', sha256: 'x'}")
+    check("the map the robot was given (the Map layer's, drawn by that layer when it is on) is not drawn twice, and with the layer off it is the stored map that shows: still drawn",
+          px(0.25, 1.5) == "wall", px(0.25, 1.5))
+    page.evaluate("window.__mc.S.map = null")
 
     # --- the selector -------------------------------------------------------------------------------------------------------------------
     page.select_option("#map-sel", "")
@@ -129,12 +146,16 @@ with sync_playwright() as p:
     check("the second is listed and shown; the first is still the default", page.locator("[data-map-row='annex-survey'] [data-action=show]").get_attribute("aria-pressed") == "true"
           and call("GET", "/sites/flat")["site"]["default_map"] == "first" and page.locator("[data-map-row='first'] [data-action=default]").is_disabled())
     check("... an all-free map is drawn all free: the first's wall cell is no longer a wall on the canvas", px(0.25, 1.5) == "free")
+    n = len(choice_reads)
     page.fill("[data-map-row='annex-survey'] input[aria-label='Map name']", "Annex")
     page.press("[data-map-row='annex-survey'] input[aria-label='Map name']", "Enter")
     wait(page, "window.__mc.maps.state().maps.some(m => m.name === 'Annex')")
     check("rename: a change of the name field is a PUT and the list follows", call("GET", "/sites/flat/maps/annex-survey")["map"]["name"] == "Annex")
+    check("... and the Goal panel's choices are read again, for its label is the map's name", reads_over(n), (n, len(choice_reads)))
+    n = len(choice_reads)
     page.click("[data-map-row='annex-survey'] [data-action=default]")
     wait(page, "window.__mc.maps.state().maps.find(m => m.id === 'annex-survey').default")
+    check("make default: the Goal panel's choices are read again (the default is offered first)", reads_over(n), (n, len(choice_reads)))
     check("make default: the server's default moves, the old row's button is live again, the selector says (default) on the new one",
           call("GET", "/sites/flat")["site"]["default_map"] == "annex-survey" and page.locator("[data-map-row='first'] [data-action=default]").is_enabled()
           and "Annex (default)" in page.locator("#map-sel option").all_inner_texts())
@@ -177,6 +198,7 @@ with sync_playwright() as p:
     page.click("[data-map-row='annex-survey'] [data-action=retire]")
     page.click("[data-map-row='annex-survey'] [data-action=retire]")
     wait(page, "document.querySelectorAll('#map-list li').length === 0")
+    check("retired maps are no longer offered: the choices were read again after each retire", len(choice_reads) >= 6, len(choice_reads))
     check("with none left the panel says so and the selector is 'none: explore'", "No maps yet" in page.locator("#map-list").inner_text() and page.input_value("#map-sel") == "")
 
     # --- the Goal panel's Map choice and the selector follow each other ------------------------------------------------------------------------

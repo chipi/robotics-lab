@@ -154,6 +154,11 @@ test-control: control-sync nxt-sync libs-sync ## Mission Control against the fak
 	  else echo "FAIL apps/mission-control/tests/test_ev3_navigator_sim.py"; cat $$log; rm -f $$log; echo "test-control FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-control PASS"
 
+.PHONY: test-floor-plan-sim
+test-floor-plan-sim: control-sync nxt-sync libs-sync observatory-sync ## RFC-0040 S4's acceptance: the simulated apartment's floor plan imported by hand in the page, a goal planned on it as a prior map in nxt-web --sim (kinematic; FP_ENGINE=mujoco for MuJoCo, which wants the simulator lock: scripts/sim-lock -- make test-floor-plan-sim FP_ENGINE=mujoco), the run read in the Observatory
+	@log=$$(mktemp); if (cd $(CONTROL_DIR) && uv run --frozen python tests/test_floor_plan_sim.py $(if $(FP_ENGINE),--engine $(FP_ENGINE))) >$$log 2>&1; then cat $$log; rm -f $$log; echo "test-floor-plan-sim PASS"; \
+	  else cat $$log; rm -f $$log; echo "test-floor-plan-sim FAIL"; exit 1; fi
+
 .PHONY: telemetry-send-check
 telemetry-send-check: control-sync ## Send one metric, span and log to the real Victoria stack and poll until each arrives (needs the tailnet; not in CI)
 	@cd $(CONTROL_DIR) && uv run --frozen python ../../scripts/telemetry_send_check.py
@@ -177,8 +182,8 @@ test-observatory-pages: observatory-sync ## the Observatory's page in headless C
 	@echo "test-observatory-pages PASS"
 
 .PHONY: test-control-page
-test-control-page: observatory-sync ## Mission Control's page in headless Chromium at phone and desktop width, light and dark (the Observatory's Playwright and OBSERVATORY_CHROMIUM; control has no browser dependency)
-	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_parts_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish test_page_fleet test_page_mc_gaps test_ev3_page; do log=$$(mktemp); \
+test-control-page: observatory-sync control-sync ## Mission Control's page in headless Chromium at phone and desktop width, light and dark (the Observatory's Playwright and OBSERVATORY_CHROMIUM; control has no browser dependency; the floor plan test starts Mission Control in its own environment, where Pillow is)
+	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_parts_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish test_page_fleet test_page_mc_gaps test_ev3_page test_maps_page test_floor_plan_page; do log=$$(mktemp); \
 	  if (cd $(OBSERVATORY_DIR) && PYTHONPATH=$(abspath $(CONTROL_DIR))/src:$(abspath libs/gate)/src:$(abspath libs/missions)/src uv run --frozen python $(abspath $(CONTROL_DIR))/tests/$$t.py) >$$log 2>&1; then if grep -q "^SKIP" $$log; then grep "^SKIP" $$log; else echo "PASS $(CONTROL_DIR)/tests/$$t.py"; fi; \
 	  else echo "FAIL $(CONTROL_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; exit 1; fi; rm -f $$log; done
 	@echo "test-control-page PASS"
@@ -376,7 +381,7 @@ ci-fast: lint test-sim-lock test-deploy test-makefile test-libs test-lego-connec
 	@echo "ci-fast PASS"
 
 .PHONY: ci
-ci: ci-fast test-observatory-pages test-control-page test-nxt-page test-run-compat test-integration test-observatory-image test-control-image nxt-programs docs-lint docs-build ## What every merge must pass (full gate)
+ci: ci-fast test-observatory-pages test-control-page test-floor-plan-sim test-nxt-page test-run-compat test-integration test-observatory-image test-control-image nxt-programs docs-lint docs-build ## What every merge must pass (full gate)
 	@echo "ci PASS"
 
 # ---- NXT: run and package ----------------------------------------------------
