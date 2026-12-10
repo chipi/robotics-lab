@@ -2,9 +2,9 @@
 
 **Status:** Accepted, 2026-12-08: the operator answered the ten questions one by one (section 9;
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
-[RFC-0038](RFC-0038-navigator-for-any-robot.md)
-revision 3 (D11, D12) and [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5)
-leave to a separate RFC. **Built:** steps S0 (2026-12-08), S1, S2 and S3 (2026-12-09; section 4,
+[RFC-0038](RFC-0038-navigator-for-any-robot.md) revision 3 (D11, D12) and
+[ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5) leave to a separate RFC.
+**Built:** steps S0 (2026-12-08), S1, S2 and S3 (2026-12-09) and S6 (2026-12-10; section 4,
 "Built"); nothing else here is. The advisor's review of the same day and the operator's eight
 answers amend Q7, `goal.start`'s `map`, Q10 and S0's place (section 9, last part).
 **Date:** 2026-12-08
@@ -445,7 +445,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 | S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire). **Built 2026-12-09** (section 4, "Built"); the page's Maps panel, the PNG preview, `maps/save` and the free box's site extent are not | `test_sites`; the migration test; the page's contract | yes |
 | S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
 | S5 | The iPhone import: OBJ and PLY slicing; the operator's scan of a room | a real scan, the free check RFC-0039 2.5 names; USDZ only if Q4 says so | waits |
-| S6 | Save a live map: `POST /sites/{s}/maps/save`, `parent`, the anchor rule | a duck exploring run saved and then planned on as a prior map, in the site frame | yes |
+| S6 | Save a live map: `POST /sites/{s}/maps/save`, `parent`, the anchor rule. **Built 2026-12-10** (section 4, "Built") | a duck exploring run saved and then planned on as a prior map, in the site frame | yes |
 | S7 | Prior plus live; scan-matching placement; map alignment help; SLAM Toolbox's and nvblox's saved maps | each needs its robot or sensor running | waits |
 
 **v1 is S0 to S4 and S6.** The motivating case needs S1, S3 and S4 (a floor plan, a site, a run
@@ -703,6 +703,86 @@ the Jetson wait for their hardware.
   `map` in `runner.json`; Mission Control keeps the two `conditions` keys), the MCP tools'
   `map_mode`, a stored map run end to end against the runner (its spec is tested at the client's
   seam; only the scene went all the way), the Maps panel and the rest of S4.
+
+- **S6, save a live map (seven commits on `s6-save-map`; the plan is `docs/wip/RFC-0040-S6.md`):**
+  `POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps a finished goal run's last live
+  map as a site map, `source: "live"`. **Where the grid comes from** (ADR-0038 rule 4: Mission Control
+  reads runs through the Observatory's API, never its files): the Observatory's `GET /runs/{key}`
+  (read only once its `status` is `ended` or `stopped`: a goal run ends before the Observatory has
+  followed the run's `end` record, and a live run is served as a prefix; `live` is `409
+  run_not_final`, `broken` `409 run_broken`), then `state` (the last tick's `t` and `world_index`)
+  and `frames?from=t&to=t` for that world's grid (`res`, `w`, `h`, `origin`, `cells`). No Observatory
+  route was added. This is not 3.2.5's wording ("the navigator already serves `map` between goals"):
+  that call is mapd's current grid in the latest placed goal's frame, not the finished run's, so the
+  recorded `world` is what a save reads; in substance both are the same grid. The grid is written by
+  `runfile.gridfile.encode` (new; `write` is encode and two file writes, the same bytes) as `map.pgm`
+  and `map.yaml` and stored by the path an import takes (`Sites._store_map`, factored out of
+  `import_map`: one folder named for the pair's sha256; the same grid saved from two runs is one
+  folder). **The anchor rule (3.4):** a run with a `start_pose` had its belief placed in the site
+  frame, so its grid is in it: anchor `{0, 0, 0, by: "identity"}`; a run with none is in the robot's
+  own frame: the same numbers with `by: null`. A map with no `by` is saved and listed, and is refused
+  as the default (`422 map_not_placed`, at save and in `PUT`) and as a run's prior map
+  (`MissionControl._map_choice`, the one change in `core.py`), and the Goal panel's choice does not
+  offer it; placing it by hand (`PUT` with an `anchor`, `by: "hand"`) lifts all three. A run whose
+  robot set the site's dock (`robot_frame` `dock`) is not treated as placed: only a start pose is.
+  **Refusals** (all before the Observatory is asked, or before anything is kept): unknown site, run
+  or parent; a run of another site; a group; queued or running; a run that planned on a map it was
+  given (`conditions.map_mode` `prior` or `scene`: the world event records the map source's grid,
+  so a save would store the prior again) or whose robot has no `map` capability (the free box is
+  all free cells and would pass the known-cell check); no run key, no Observatory (the robot
+  adapter's `observatory`, else the installation file's), an Observatory that is down or answers
+  something else; no map in force at the last tick, or a map with no known cell; the same run twice
+  at a site (`409 already_saved`); a name in use. `parent` is the operator's word, never inferred
+  (a prior run builds no live map: 3.3), and it may name a retired map. `default: true` in the
+  body, beyond the row's "`parent`, the anchor rule", is the operator's act in the same call;
+  Q6's "revisit does not replace the default" holds when it is left false. The provenance is
+  `{goal_run, run_key, robot, start_pose, from: {t, world}, observatory, mapper}` (`mapper`: the
+  profile's `localisation.source`, `mapd` for the duck; the version 3.1 asks for is not recorded).
+  The call is in `apps/mission-control/CONTRACT.md` ("Save a run's live map").
+- **Proof (S6):** `test_gridfile.py` (`encode`: 4 checks), `test_sites.py` (about 30 more: the
+  record, the stored pair, the anchor rule at save and in `PUT`, `parent`, the duplicate, each
+  refusal keeping nothing), `test_map_save.py` (52 checks over a real socket against a stand-in
+  Observatory that answers the three routes in the Observatory's documented shape: the happy path,
+  the exact calls made, 29 refusals each leaving the map list and the folders as they were, an
+  Observatory that is down, none named), `test_run_map.py` (an unplaced map refused as a prior map,
+  not offered, offered once placed), and `tests/sim_savemap.py` (`make sim-savemap`, under
+  `scripts/sim-lock`, not in CI), the row's proof on the real stack: the duck in the simulator, the
+  real navigator behind `lab-nav-server`, an Observatory of its own on a free port, Mission
+  Control. Run `duck/apartment/mc1-20261210-094916`: `explore` with a start pose (the duck's true
+  pose, read by the test, so the site frame is the simulator's world), 2 minutes, `done`, 2885
+  cells; saved as `first-walk`, sha256
+  `6465b078254bb0583296a1a608f9c26eb60feafb6943bef1245b91789236cd3d`, 97 x 110 cells at 0.05 m,
+  anchor identity by identity, provenance `mapper: mapd`, equal cell for cell to the Observatory's
+  last map of the run; made the default; the simulator reset; run `duck/apartment/mc2-20261210-095131`:
+  a `point` goal 2.89 m from the start with `map_mode: prior` and the site's default map, `reached`,
+  the simulator's truth 0.20 m from the goal in the site frame. The Observatory's first map of the
+  second run is the saved map cell for cell (size, cell, origin to 1e-6) and its first plan runs
+  from the start pose (0.02 m) to the goal (under 1 mm); the navigator's own record
+  (`ticks.jsonl`) has one `map` event: mode `prior`, source `live`, the saved sha256, the identity
+  anchor, frame `site`.
+  Of five runs of the harness, the fifth passed and four failed: the goal-picker wanted a clearance
+  the dock's pocket does not have (runs 1 and 3), the second timed out on a `GET` of the goal run
+  under load 50 to 100 (the 30 s client bound; "Cannot operate on a closed database" in the server as
+  the harness shut it down; not diagnosed, not seen in the next three), the third compared a start
+  pose Mission Control had normalised by 1e-17 exactly, and the fourth asserted that the Observatory
+  lists the navigator's `map` event, which it does not (below). Every other check passed in the
+  fourth run, the whole chain included.
+- **Not covered (S6):** the page's "Save this run's map" button and the maps panel (S4); a run
+  whose last `world` was recorded after its last tick (the Observatory has no route that serves it;
+  the navigator writes a tick after every world, except when the localisation has no pose); a robot
+  other than the duck's mapd (SLAM Toolbox's and nvblox's maps: S7); the `mapper`'s version; a
+  second Observatory host (the call is a client of its HTTP API; a firewall or a proxy between is
+  untested); a revisit saved with a `parent` on the real stack (the unit tests save one against the
+  stand-in); `anchor` for a run whose frame is the dock's, not a start pose's; the real duck; a
+  second run planned on the saved map that is not a `point` goal (`explore`, `inventory` and
+  `go_to_object` are refused on a prior map, 3.3); the map's use in the duck after a long walk (the
+  harness did one 25 to 32 s goal); mutants (S1 to S3 ran them; this step did not). **The
+  Observatory does not list the navigator's `map` event** (its reader's `EVALUATOR_FIELDS` has no
+  `map`, as S2 noted): the second run's record of its map is in the navigator's `ticks.jsonl` and,
+  indirectly, in the first `world` the Observatory serves; showing the event there, and the
+  scoreboard's "never pooled" rule, are still not built. The harness's reset runs `sudo -n systemctl
+  stop duck-ether` (18 lines "a password is required" in the journal over the five runs of this
+  step, no `pam_faillock` entry; it is `robots/duck/sim/reset_sim.py`'s, as for `sim-duck`).
 
 ## 5. Open questions
 

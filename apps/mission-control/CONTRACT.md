@@ -394,20 +394,20 @@ names the map it used by its sha256.
 | `default`, `retired` | booleans |
 
 **Import** (`POST /sites/{s}/maps`): `name` (required), `yaml` (the YAML file's text, UTF-8) and
-`pgm` (the PGM file, base64 in the standard alphabet with no line breaks), both required;
-`source` (`grid_file`, the default); `sha256` (optional: the pair's as the sender computed it,
-refused unless it is the pair received);
-`anchor` (`{x, y, yaw?}`, placed by hand; else the identity); `provenance` (an object). Any other
-key is refused. The pair is read whole by `runfile.gridfile` before anything is kept: the YAML
-subset it takes (six flat keys, trinary mode, `origin` with a yaw of 0), a binary 8-bit `P5` PGM
-whose size is the header's. This call alone takes a body of up to 16 MB (the others 1 MB). The
-answer is `201 {map}`. **Change** (`PUT`): `name`, `default` (true makes it the site's default and
-takes the default from the map that had it; false leaves the site with none) and `anchor`
-(`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. A map whose `anchor.by` is null is not made the default (`422 map_not_placed`) until an anchor is given, in this call or an earlier one. **Retire** (`DELETE`):
-`200 {ok: true}`; `409 map_in_use` while a queued or running goal run of the site names the map in
-its `conditions.map` (a run with `map_mode: "prior"` sets it: "Goals" above), `404` for a map
-already retired. A retired map can still be read (`GET`) and its files downloaded, but a run cannot
-name it (`409 map_retired`).
+`pgm` (the PGM file, base64 in the standard alphabet with no line breaks), both required; `source`
+(`grid_file`, the default); `sha256` (optional: the pair's as the sender computed it, refused unless
+it is the pair received); `anchor` (`{x, y, yaw?}`, placed by hand; else the identity); `provenance`
+(an object). Any other key is refused. The pair is read whole by `runfile.gridfile` before anything
+is kept: the YAML subset it takes (six flat keys, trinary mode, `origin` with a yaw of 0), a binary
+8-bit `P5` PGM whose size is the header's. This call alone takes a body of up to 16 MB (the others 1
+MB). The answer is `201 {map}`. **Change** (`PUT`): `name`, `default` (true makes it the site's
+default and takes the default from the map that had it; false leaves the site with none) and
+`anchor` (`{x, y, yaw?}`, so `by` becomes `hand`); anything else is `422 invalid`. A map whose
+`anchor.by` is null is not made the default (`422 map_not_placed`) until an anchor is given, in this
+call or an earlier one. **Retire** (`DELETE`): `200 {ok: true}`; `409 map_in_use` while a queued or
+running goal run of the site names the map in its `conditions.map` (a run with `map_mode: "prior"`
+sets it: "Goals" above), `404` for a map already retired. A retired map can still be read (`GET`)
+and its files downloaded, but a run cannot name it (`409 map_retired`).
 
 | Answer | When |
 | --- | --- |
@@ -424,34 +424,34 @@ name it (`409 map_retired`).
 
 #### Save a run's live map
 
-`POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps the map a finished goal run built as a
-map of the site (RFC-0040 3.2.5, 3.4, step S6): `201 {map}`, `source: "live"`. `run` is a goal run's id
-(Mission Control's, a whole number); `name` defaults to `"<robot> run <id>"` and is unique as an import's
-is; `parent` is the id of a map of this site (a retired one too) that this one revises, never inferred;
-`default: true` makes it the site's default in the same call (default false: a revisit does not replace
-the default, the operator's click does, Q6).
+`POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps the map a finished goal run
+built as a map of the site (RFC-0040 3.2.5, 3.4, step S6): `201 {map}`, `source: "live"`. `run` is a
+goal run's id (Mission Control's, a whole number); `name` defaults to `"<robot> run <id>"` and is
+unique as an import's is; `parent` is the id of a map of this site (a retired one too) that this one
+revises, never inferred; `default: true` makes it the site's default in the same call (default
+false: a revisit does not replace the default, the operator's click does, Q6).
 
-Where the grid comes from: Mission Control asks the Observatory (ADR-0038 rule 4: runs are read through
-its API, never its files) for the run (it is read once its `status` is `ended` or `stopped`: a goal run ends
-before the Observatory has followed the run to its end record), its `state` (the last tick and the map in
-force at it, `world_index`) and then the `frames` of that tick, which hold the map: the last grid the navigator recorded, in the
-belief's frame, `?` unknown, `.` free, `#` occupied, row-major from the lowest y. The Observatory is the
-robot adapter's `observatory` (the duck's), else the installation file's; it is read on this machine's
-network, so a save needs one running. The grid is written as a PGM and YAML (`runfile.gridfile.encode`,
-the image `map.pgm`) and stored exactly as an import is, so the same grid saved from two runs is one
-folder.
+Where the grid comes from: Mission Control asks the Observatory (ADR-0038 rule 4: runs are read
+through its API, never its files) for the run (it is read once its `status` is `ended` or `stopped`:
+a goal run ends before the Observatory has followed the run to its end record), its `state` (the
+last tick and the map in force at it, `world_index`) and then the `frames` of that tick, which hold
+the map: the last grid the navigator recorded, in the belief's frame, `?` unknown, `.` free, `#`
+occupied, row-major from the lowest y. The Observatory is the robot adapter's `observatory` (the
+duck's), else the installation file's; it is read on this machine's network, so a save needs one
+running. The grid is written as a PGM and YAML (`runfile.gridfile.encode`, the image `map.pgm`) and
+stored exactly as an import is, so the same grid saved from two runs is one folder.
 
-The anchor rule: a run that was given a `start_pose` had its belief placed in the site frame, so its grid
-is in the site frame already and the anchor is `{x: 0, y: 0, yaw: 0, by: "identity"}`. A run with none
-is in the robot's own frame: its anchor is the same numbers with `by: null`, the map is saved and listed,
-and it is not made the default or planned on until the operator gives it an anchor
+The anchor rule: a run that was given a `start_pose` had its belief placed in the site frame, so its
+grid is in the site frame already and the anchor is `{x: 0, y: 0, yaw: 0, by: "identity"}`. A run
+with none is in the robot's own frame: its anchor is the same numbers with `by: null`, the map is
+saved and listed, and it is not made the default or planned on until the operator gives it an anchor
 (`PUT .../maps/{m}`, `by` becomes `hand`). A robot whose run set the site's dock is not treated as
 placed (only a start pose is).
 
-The map's `provenance`: `{goal_run, run_key, robot, start_pose, from: {t, world}, observatory, mapper}`:
-the run, its Observatory key, its start pose (or null), the tick and map index the grid was read at, where
-the Observatory was, and the robot's profile `localisation.source` (the duck's `mapd`; null when not
-known).
+The map's `provenance`: `{goal_run, run_key, robot, start_pose, from: {t, world}, observatory,
+mapper}`: the run, its Observatory key, its start pose (or null), the tick and map index the grid
+was read at, where the Observatory was, and the robot's profile `localisation.source` (the duck's
+`mapd`; null when not known).
 
 | Answer | When |
 | --- | --- |
