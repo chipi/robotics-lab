@@ -200,17 +200,24 @@ def trinary(pixel: int, maxval: int, negate: bool, occupied_thresh: float, free_
 PIXEL = {"#": 0, ".": 254, "?": 205}     # map_saver's values; read back with `negate: 0`, 0.65 and 0.196 as occupied, free, unknown
 
 
-def write(folder, name: str, cells: str, width: int, height: int, resolution_m: float, origin: tuple) -> Path:
-    """The pair for a grid in the core's layout (`cells` row-major from the lowest y): `<name>.pgm` (the image's first row the top) and
-    `<name>.yaml` in `folder`, the YAML's path. The bytes depend on the arguments alone, so the same grid is the same pair, sha256 and all."""
+def encode(cells: str, width: int, height: int, resolution_m: float, origin: tuple, name: str) -> tuple:
+    """The pair for a grid in the core's layout (`cells` row-major from the lowest y) as bytes, `(yaml, pgm)`, the YAML naming `<name>.pgm` as its image
+    (the PGM's first row the top). The bytes depend on the arguments alone, so the same grid is the same pair, sha256 and all."""
     if len(cells) != width * height or width < 1 or height < 1 or set(cells) - set(PIXEL):
         raise GridFileError(f"{name}: {width} x {height} needs {width * height} cells of # . ?, not {len(cells)}")
+    rows = [cells[r * width:(r + 1) * width] for r in range(height)]
+    yaml = (f"image: {name}.pgm\nresolution: {float(resolution_m)!r}\norigin: [{float(origin[0])!r}, {float(origin[1])!r}, 0.0]\n"
+            f"negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n")
+    return yaml.encode(), f"P5\n{width} {height}\n255\n".encode() + bytes(PIXEL[c] for row in reversed(rows) for c in row)
+
+
+def write(folder, name: str, cells: str, width: int, height: int, resolution_m: float, origin: tuple) -> Path:
+    """`encode`'s pair as files: `<name>.pgm` and `<name>.yaml` in `folder`, the YAML's path."""
+    yaml, pgm = encode(cells, width, height, resolution_m, origin, name)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    rows = [cells[r * width:(r + 1) * width] for r in range(height)]
-    (folder / f"{name}.pgm").write_bytes(f"P5\n{width} {height}\n255\n".encode() + bytes(PIXEL[c] for row in reversed(rows) for c in row))
-    (folder / f"{name}.yaml").write_text(f"image: {name}.pgm\nresolution: {float(resolution_m)!r}\norigin: [{float(origin[0])!r}, {float(origin[1])!r}, 0.0]\n"
-                                         f"negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n")
+    (folder / f"{name}.pgm").write_bytes(pgm)
+    (folder / f"{name}.yaml").write_bytes(yaml)
     return folder / f"{name}.yaml"
 
 

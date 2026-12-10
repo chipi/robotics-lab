@@ -176,4 +176,13 @@ for why, args in (("a cell count that is not the size", (cells[:-1], 3, 4)), ("a
     ok, said = refused("needs", lambda: gridfile.write(tmp / "w4", "grid", args[0], args[1], args[2], 0.05, (0.0, 0.0)))
     check(f"must fail: write refuses {why}", ok, said)
 
+# encode: the pair's bytes without the files (step S6: a live map Mission Control saves is stored as an upload is)
+ey, ep = gridfile.encode(cells, 3, 4, 0.05, (-1.5, 0.25), "grid")
+check("encode: the pair `write` writes, byte for byte (the YAML's text and the PGM's bytes)", ey == w1.read_bytes() and ep == (tmp / "w1" / "grid.pgm").read_bytes())
+check("encode: parses as the grid it was made from, with the sha256 the written pair has",
+      gridfile.parse(ey, ep).cells == cells and gridfile.parse(ey, ep).sha256 == g.sha256)
+check("encode: the image is named as asked", b"image: other.pgm\n" in gridfile.encode(cells, 3, 4, 0.05, (0.0, 0.0), "other")[0])
+ok, said = refused("needs", lambda: gridfile.encode(cells[:-1], 3, 4, 0.05, (0.0, 0.0), "grid"))
+check("must fail: encode refuses a cell count that is not the size", ok, said)
+
 check.done()
