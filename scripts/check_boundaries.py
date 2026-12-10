@@ -28,6 +28,13 @@ It is a lint for honest code, not a wall. It does not catch `getattr` with a var
 name, `vars(host)`, `operator.attrgetter`, `dataclasses.asdict`, `.as_json` reached by `getattr` or kept as a bound method, nor reading the
 host file's JSON directly, and it does not scan scripts/ (no project there).
 
+The paths RFC-0038 step 8 removed are a text rule, because an alias is named in strings, comments, JSON, a Makefile and the docs, not only in
+imports: the fifteen `duck_lab.nav.<name>` and `duck_lab.plugins.interfaces` aliases (REMOVED) and `duck_lab.nav.cliff` (gone since the numbers
+moved to the duck's profile) fail anywhere in a `*.py`, `*.js`, `*.json`, `*.toml`, `*.md`, the Makefile and `.github/workflows`, in a project or
+not (scripts/, nav2/); in a `*.py` also `from duck_lab.nav import <alias>` (one line or a parenthesis) and `from duck_lab.plugins import
+interfaces`. A path with slashes (`duck_lab/nav/frames.py`, an old file read from git or a base checkout) is not read. The history folders (HISTORY_DIRS)
+keep the paths as they were when written; this file and its self-test name them and are not read.
+
 What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
 trick, an import in a file outside a project's folders. It reads imports, not behaviour.
 
@@ -35,6 +42,8 @@ Two lists record what the table does not allow yet: EXCEPTIONS (permanent, each 
 (to be removed; an entry no longer needed is a failure too, so the list only shrinks)."""
 
 import ast
+import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -127,6 +136,21 @@ PROBES = ("robots", "duck", "sim", "probes")
 
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", ".git", "site"}
 
+# RFC-0038 step 8: what was a module alias of a navcore module, with the module that stands in its place (duck_lab.nav.explore_run is
+# navcore.explorer); duck_lab.nav.cliff is no module at all (its numbers are the duck's profile: sensors.tof8x8.mount)
+REMOVED = {"anomaly": "navcore.anomaly", "camera": "navcore.camera", "client": "navcore.client", "contract": "navcore.contract",
+           "decision": "navcore.decision", "explore": "navcore.explore", "explore_run": "navcore.explorer", "follow": "navcore.follow",
+           "frames": "navcore.frames", "grid": "navcore.grid", "pace": "navcore.pace", "side_drops": "navcore.side_drops",
+           "stuck": "navcore.stuck", "sweep": "navcore.sweep"}
+GONE = {"cliff": "the duck's profile (sensors.tof8x8.mount)"}
+_REMOVED_RX = re.compile(r"duck_lab\.nav\.(" + "|".join(sorted(list(REMOVED) + list(GONE), key=len, reverse=True)) + r")\b|duck_lab\.plugins\.interfaces\b")
+# the paths as they were when written: history, decisions, RFCs, PRDs and work in progress (and what is not the repository's own)
+HISTORY_DIRS = {("docs", "history"), ("docs", "adr"), ("docs", "rfc"), ("docs", "prd"), ("docs", "wip")}
+NOT_SCANNED_DIRS = {".claude"}
+SELF = {("scripts", "check_boundaries.py"), ("scripts", "test_check_boundaries.py")}
+TEXT_SUFFIXES = {".py", ".js", ".json", ".toml", ".md"}
+MAX_TEXT_BYTES = 2_000_000
+
 
 def unit_of(module: str):
     parts = module.split(".")
@@ -213,8 +237,45 @@ def body_uses(tree: ast.AST):
             yield node.lineno
 
 
+def removed_paths(root: Path) -> list:
+    """RFC-0038 step 8: "file:line: ..." for every line of a live text file that names a removed alias or duck_lab.nav.cliff."""
+    out = []
+    for dirpath, dirs, files in os.walk(root):
+        here = Path(dirpath).relative_to(root).parts
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS | NOT_SCANNED_DIRS and here + (d,) not in HISTORY_DIRS)
+        for name in sorted(files):
+            rel = here + (name,)
+            f = Path(dirpath) / name
+            workflow = here[:2] == (".github", "workflows")
+            if rel in SELF or not (f.suffix in TEXT_SUFFIXES or name == "Makefile" or workflow) or f.is_symlink():
+                continue
+            if f.stat().st_size > MAX_TEXT_BYTES:
+                continue
+            text = f.read_text(errors="replace")
+            hits = {}
+            for n, line in enumerate(text.splitlines(), 1):
+                m = _REMOVED_RX.search(line)
+                if m:
+                    hits[n] = m.group(0)
+            if f.suffix == ".py":
+                try:
+                    tree = ast.parse(text, str(f))
+                except SyntaxError:
+                    tree = None
+                for node in ast.walk(tree) if tree else ():
+                    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in ("duck_lab.nav", "duck_lab.plugins"):
+                        for a in node.names:
+                            if (node.module == "duck_lab.nav" and a.name in REMOVED) or (node.module == "duck_lab.plugins" and a.name == "interfaces"):
+                                hits.setdefault(a.lineno, f"{node.module}.{a.name}")
+            for n, path in sorted(hits.items()):
+                gone = path.rsplit(".", 1)[-1]
+                now = GONE.get(gone) or REMOVED.get(gone) or "navcore.interfaces"
+                out.append(f"{'/'.join(rel)}:{n}: names {path}, removed (RFC-0038 step 8): it is {now}")
+    return out
+
+
 def check(root: Path) -> list:
-    problems, used_baseline = [], set()
+    problems, used_baseline = removed_paths(root), set()
     provided = {}
     projs = projects(root)
     for p in projs:

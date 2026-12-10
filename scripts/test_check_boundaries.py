@@ -309,5 +309,52 @@ check("must fail: importing or naming simhost.truth.Body outside simhost fails (
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)
 
+# RFC-0038 step 8: the removed duck_lab.nav aliases and duck_lab.nav.cliff are named nowhere that is live (text, not imports: a string, a
+# comment, a JSON value, a Makefile line, a live doc); the history folders keep the paths as they were when written
+def put(r: Path, rel: str, text: str):
+    f = r / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+
+
+OLD = "duck_lab.nav.client"
+got = run(lambda r: (put(r, "scripts/golden.py", "from duck_lab.nav.frames import Localizer\n"),
+                     put(r, "nav2/bridge.py", "import duck_lab.nav.explore_run as x\n"),
+                     put(r, "apps/observatory/web/shell/eye.js", "// duck_lab.nav.cliff's default\n"),
+                     put(r, "robots/duck/profiles.json", '{"about": "see duck_lab.plugins.interfaces"}\n'),
+                     put(r, "robots/duck/extra.toml", '# duck_lab.nav.side_drops\n'),
+                     put(r, "Makefile", "t:\n\tpython -m duck_lab.nav.sweep\n"),
+                     put(r, ".github/workflows/ci.yml", "run: python -m duck_lab.nav.stuck\n"),
+                     put(r, "apps/observatory/CONTRACT.md", "the navigator's `duck_lab.nav.anomaly`\n"),
+                     put(r, "docs/guides/g.md", "`duck_lab.nav.camera`, `duck_lab.nav.contract`, `duck_lab.nav.decision`\n"),
+                     put(r, "docs/architecture.md", "duck_lab.nav.follow, duck_lab.nav.grid, duck_lab.nav.pace, duck_lab.nav.explore\n"),
+                     put(r, "robots/duck/README.md", "duck_lab.nav.client\n")))
+check("must fail: an old alias path or duck_lab.nav.cliff in a .py, .js, .json, .toml, the Makefile, a workflow or a live doc fails (file:line)",
+      len(got) == 11 and all("duck_lab.nav" in g or "duck_lab.plugins" in g for g in got)
+      and any("scripts/golden.py:1" in g for g in got) and any("eye.js:1" in g and "cliff" in g for g in got) and any("Makefile:2" in g for g in got)
+      and any("ci.yml:1" in g for g in got) and any("CONTRACT.md:1" in g for g in got) and any("profiles.json:1" in g for g in got), got)
+
+got = run(lambda r: (put(r, "robots/duck/a.py", "from duck_lab.nav import frames\n"),
+                     put(r, "robots/duck/b.py", "from duck_lab.nav import (\n    body,\n    sweep as sw,\n)\n"),
+                     put(r, "robots/duck/c.py", "from duck_lab.plugins import interfaces\n"),
+                     put(r, "robots/duck/d.py", "import duck_lab.nav.grid as g\n")))
+check("must fail: `from duck_lab.nav import <alias>` fails too, in one line or in a parenthesis (the line of the name), and from duck_lab.plugins import interfaces",
+      len(got) == 4 and any("a.py:1" in g for g in got) and any("b.py:3" in g for g in got) and any("c.py:1" in g for g in got)
+      and any("d.py:1" in g for g in got), got)
+
+kept = ("docs/history/h.md", "docs/adr/a.md", "docs/rfc/r.md", "docs/prd/p.md", "docs/wip/w.md", "docs/wip/sub/w.py",
+        "apps/x/.venv/lib/m.py", "site/g/index.html", ".claude/s.md")
+got = run(lambda r: [put(r, rel, "duck_lab.nav.client, duck_lab.nav.cliff, duck_lab.plugins.interfaces\n") for rel in kept])
+check("an old path stays in docs/history, adr, rfc, prd and wip and in .venv, site and .claude (what was written then)", got == [], got)
+
+got = run(lambda r: (put(r, "robots/duck/ok.py", "from duck_lab.nav import server, body, kit, run, runlog\nimport duck_lab.nav.server\n"
+                                                  "import duck_lab.nav.explorer_x, duck_lab.nav.client_x\nfrom navcore import client, explorer\n"),
+                     put(r, "docs/guides/ok.md", "`navcore.client`, `duck_lab.nav.server`, `duck_lab.nav.kit`, `duck_lab.plugins.mapd`\n")))
+check("the real duck modules, the navcore names and the look-alikes (duck_lab.nav.client_x) pass", got == [], got)
+
+# the checker names the paths itself, and its self-test holds them as samples: neither is scanned
+got = run(lambda r: [put(r, rel, "OLD = 'duck_lab.nav.client'\n") for rel in ("scripts/check_boundaries.py", "scripts/test_check_boundaries.py")])
+check("scripts/check_boundaries.py and its self-test name the old paths and are not flagged", got == [], got)
+
 print("test_check_boundaries", "FAIL" if failures else "PASS")
 sys.exit(1 if failures else 0)
