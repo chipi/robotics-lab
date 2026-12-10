@@ -765,15 +765,18 @@ the Jetson wait for their hardware.
     leaks into cells the picture does not cover, an origin rounded not floored, transparency not
     flattened, the threshold's comparison, an eight-connected fill, a scale from one axis, and the
     preview's row order and shades, each now a check).
-  - *The acceptance* (`test_floor_plan_sim.py`, `make test-floor-plan-sim`; MuJoCo under
-    `scripts/sim-lock`): the page, in a headless Chromium, imports the simulated apartment's plan
-    (walls and the stairs drawn from `scenes/apartment/scene.json`, 100 px a metre, furniture left
-    off: `tests/floorplan_fixture.py`) by hand: the picture, the south wall's two ends and 8 m, the
-    origin at the outer wall's south-west corner, a point in the corridor, Preview ("185 x 145 cells
-    of 0.05 m, 43.08 m2 free, 3095 wall cells"), Import, Place at (-4, -3) (the scene's corner, so
-    the site frame is the scene's), Make default; picks it in the Goal panel's Map choice, places
-    the NXT at (-0.4, 2.3) facing north, sets the goal (1.0, 2.0) across the bedroom's wall and
-    presses Run now. The imported map is `floor-plan-of-the-apartment`, sha256
+  - *The acceptance* (`test_floor_plan_sim.py`; `make test-floor-plan-sim` is in `make ci` with the
+    kinematic engine, the quick version; the MuJoCo proof below was run once by hand under
+    `scripts/sim-lock`, and is run again with `scripts/sim-lock -- make test-floor-plan-sim
+    FP_ENGINE=mujoco` (needs `make robots-lego`); MuJoCo is not in CI): the page, in a headless
+    Chromium, imports the simulated apartment's plan (walls and the stairs drawn from
+    `scenes/apartment/scene.json`, 100 px a metre, furniture left off: `tests/floorplan_fixture.py`)
+    by hand: the picture, the south wall's two ends and 8 m, the origin at the outer wall's
+    south-west corner, a point in the corridor, Preview ("185 x 145 cells of 0.05 m, 43.08 m2 free,
+    3095 wall cells"), Import, Place at (-4, -3) (the scene's corner, so the site frame is the
+    scene's), Make default; picks it in the Goal panel's Map choice, places the NXT at (-0.4, 2.3)
+    facing north, sets the goal (1.0, 2.0) across the bedroom's wall and presses Run now. The
+    imported map is `floor-plan-of-the-apartment`, sha256
     `a2fbcc4bb9c3944cde410c2e285b025341dc35f9842f040707ca598655198114` (the same in both runs: the
     page's clicks landed on the same pixels both times). Goal run 1, state `reached`, as expected,
     `conditions.map_mode` `prior`, `conditions.map` that id. MuJoCo: run key
@@ -792,18 +795,21 @@ the Jetson wait for their hardware.
     and the stored map was not drawn when the Map layer was off for a robot given that map. The
     guide step and its two shots (`make screenshots-guides`, the guide's 19 and 20; 01 and 06 to 10
     retaken for the Stored map choice) are in `docs/guides/mission-control.md`.
-  - *Not covered (S4):* a real flat's plan, a photographed or perspective-skewed one, a PDF (the
-    page says to save it as a picture), a plan with a scale bar; the marks by keyboard (the canvas
-    takes clicks and taps only); two maps of one site aligned (the overlay is by eye); a plan over
-    1500 cells a side (refused, the limit tested on a small one) and the time of the fill on one (a
-    184 x 144 plan converts in about 0.01 s); the duck on a prior map (its mapd is still its map);
-    the real NXT or EV3; a token on the new routes; a stored map drawn over the robot's live map
-    (the live layer is above, and the two are never merged: prior plus live is S7); `kind` on an old
-    site; the Observatory drawing the prior under a run (its reader drops the `map` event's content:
-    the run is found by its key and the record read from the file); `POST /sites/{s}/maps/save` and
-    S6; the Observatory's reason text and the other agents' edits to `app.js`; the browser's EXIF
-    turn in a real phone photo (the server's turn is tested on a JPEG with the tag, not against a
-    browser's).
+  - *Not covered (S4):* a drawn door's leaf and swing: the converter takes every dark pixel as wall
+    (the table in section 3.2 says drawn doors' leaves are not), so a doorway drawn with its swing
+    is closed and the leak check cannot see it; the guide and the wizard say to erase door arcs or
+    lower `wall_below` first, and no detection is built; a real flat's plan, a photographed or
+    perspective-skewed one, a PDF (the page says to save it as a picture), a plan with a scale bar;
+    the marks by keyboard (the canvas takes clicks and taps only); two maps of one site aligned (the
+    overlay is by eye); a plan over 1500 cells a side (refused, the limit tested on a small one) and
+    the time of the fill on one (a 184 x 144 plan converts in about 0.01 s); the duck on a prior map
+    (its mapd is still its map); the real NXT or EV3; a token on the new routes; a stored map drawn
+    over the robot's live map (the live layer is above, and the two are never merged: prior plus
+    live is S7); `kind` on an old site; the Observatory drawing the prior under a run (its reader
+    drops the `map` event's content: the run is found by its key and the record read from the file);
+    `POST /sites/{s}/maps/save` and S6; the Observatory's reason text and the other agents' edits to
+    `app.js`; the browser's EXIF turn in a real phone photo (the server's turn is tested on a JPEG
+    with the tag, not against a browser's).
   - *Slips:* the first run of the floor plan page test and the guide's Mission Control subprocess
     read the operator's installation file (`ROBOTICS_LAB_INSTALLATION` was unset), which could name
     a telemetry stack (`sink_from_installation` reads it); fixed (both now get a scratch

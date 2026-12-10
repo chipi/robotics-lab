@@ -196,7 +196,10 @@ Mission Control and Observatory on free ports.
     the flat. *Preview* draws the result over the picture: walls are the dark pixels, the free
     space is filled from your point up to the walls (a gap in an outer wall lets it leak, and the
     preview says so; the import refuses it unless you tick *import anyway*), and everything else is
-    unknown. *Import* stores it with the picture and your marks.
+    unknown. *Import* stores it with the picture and your marks. Every dark pixel is a wall, a
+    drawn door swing (the arc and its leaf) included, so a doorway drawn with its swing is closed
+    and the leak check cannot see it: erase the door arcs from the picture, or lower *wall darker
+    than*, before you import.
 
     ![The floor plan steps with the preview over the picture](../assets/screenshots/guides/mission-control/19-floor-plan-import.png)
 
