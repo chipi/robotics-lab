@@ -1,12 +1,13 @@
 # RFC-0038: A navigator for any robot: the duck's navigator split into a core and plugins
 
-**Status:** Accepted, revision 3, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
+**Status:** Built (2026-12-10: every step, 0 to 11; step 8, the last, removed the shims).
+Accepted, revision 3, 2026-12-08: the operator accepted D1 to D7 as recommended ("I
 accept them all"), after the advisor's review (section 8). The operator decided to do the split
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
-step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b, 9c and 10 (the NXT in a simulator, not
-on a brick) and 11 (the EV3 in MuJoCo, not on a brick, with Mission Control's adapter); not
-built: 8.
+step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 8, 9, 9b, 9c and 10 (the NXT in a simulator, not
+on a brick) and 11 (the EV3 in MuJoCo, not on a brick, with Mission Control's adapter); nothing
+is left unbuilt.
 **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just a type of robot
 amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
@@ -769,6 +770,37 @@ start and is not used.
   the NXT and kept, the six runs ended within 0.15; Track3r's and Spike3r's profiles are read from
   the LDraw file, no robot was built or measured, and no gate drives them (the EV3 gate has two
   wheel motors).
+- **Step 8 (the shims, 2026-12-10; the operator's go: "you have my explicit go for step 8", after
+  being shown the files it deletes):** the plan is `docs/wip/STEP8-SHIMS.md`. The fifteen alias
+  files are deleted: `duck_lab.nav.{anomaly, camera, client, contract, decision, explore,
+  explore_run, follow, frames, grid, pace, side_drops, stuck, sweep}` and
+  `duck_lab.plugins.interfaces` (the duck's `nav` package keeps `body`, `calibration`,
+  `controller_args`, `guardrails`, `kit`, `recovery`, `run`, `runlog` and `server`). `run.py` no
+  longer re-exports `LeaseLost`, `decision`, the goal rules (`NAV_FIXES`, `nav_fixes`,
+  `goal_ring`, `goal_rings`, `plan_narrowing`, `Progress`, `NO_PROGRESS_S`, `PROGRESS_M`,
+  `STALLED_WHY`), `LOW_CELL_M`, `LOW_FRAMES`, the navigator's constants or `streams`; what used
+  them imports `navcore`. The duck's source, `scripts/golden.py`, `scripts/stabilize/*`,
+  `nav2/bridge.py`, every test and every probe import the navcore module (`explore_run` is
+  `navcore.explorer`, `plugins.interfaces` is `navcore.interfaces`), and the stale references are
+  gone: `duck_lab.nav.cliff`, removed by `b90731dd`, was still named in the Observatory's
+  `eye.js`, `exploredepth.js`, `CONTRACT.md` and `test_eye_pages.py`, now the duck's profile
+  (`sensors.tof8x8.mount.pitch_offset_deg`). So the "alias until step 8" remarks in step 3, 6 and
+  7a above say what was true when written. `test_plugin_direction.py` says what is true now: a
+  plugin imports no `duck_lab.nav` module and importing the plugins loads none (the neutral modules
+  are navcore's). **The guard:** `scripts/check_boundaries.py` has a text rule, run by `make lint`,
+  that fails on any of those fifteen paths or `duck_lab.nav.cliff` in a `*.py`, `*.js`, `*.json`,
+  `*.toml`, `*.md`, the `Makefile` or `.github/workflows`, and on `from duck_lab.nav import
+  <alias>` in a `*.py`; `docs/history`, `adr`, `rfc`, `prd` and `wip` keep the old paths as written;
+  its self-test has a hit per file kind and the allowed places. **Not covered:** no simulator run
+  (no alias was reached by a string a running stack resolves; `registration.json` names
+  `duck_lab.nav.server`, which stays), so the duck's navigator is covered by `test-duck` and
+  `test-control` only; `nav2/bridge.py` imports `duck_lab.nav.cliff`, which has not existed since
+  `b90731dd`, so the Nav2 spike's bridge cannot run and was only repointed (its `client` import),
+  not repaired; the guard reads dotted names, not slash paths (`closure_replay.py` and
+  `loco_replay.py` read `duck_lab/nav/frames.py` and `follow.py` from an old git revision or base
+  checkout, as they were); the payload's, the server's and `runlog`'s own re-exports
+  ("re-exported until step 8" in their docstrings: `KINDS`, `Handler`, `Server`, `HOLD_S`,
+  `NOWHERE` and others) are not in the plan and stay.
 
 ## 5. Not in this RFC
 
