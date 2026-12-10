@@ -77,10 +77,18 @@ def description(name: str, root: Path = ROOT) -> dict | None:
     return desc
 
 
-def mesh(name: str, rel: list, root: Path = ROOT) -> Path | None:
-    """A mesh file of the robot's description, never a path outside its folder."""
+def mesh(name: str, rel: list, root: Path = ROOT, detail: str = "display") -> Path | None:
+    """A mesh file of the robot's description, never a path outside its folder. When robot.json names a `display_meshes` folder (a lighter set
+    of the same files, for the pages), that file is the answer unless `detail` is "full" or the set lacks the file."""
     if name not in names(root) or not rel or not rel[-1].lower().endswith(".stl"):
         return None
     folder = (root / name).resolve()
     p = (folder / "/".join(rel)).resolve()
-    return p if folder in p.parents and p.is_file() else None
+    if not (folder in p.parents and p.is_file()):
+        return None
+    light = _entry(folder).get("display_meshes")
+    if detail != "full" and rel[0] == "meshes" and isinstance(light, str) and light.isidentifier():      # a folder's name, not a path
+        q = (folder / light / "/".join(rel[1:])).resolve()
+        if (folder / light).resolve() in q.parents and q.is_file():
+            return q
+    return p

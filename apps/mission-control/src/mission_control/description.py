@@ -4,6 +4,7 @@ libs/web/body draws either), and its meshes. The robot's folder is the one its r
 registered by entry point); `robot.urdf` and the meshes it names are beside the file. Standard library only; the pages do the
 forward kinematics."""
 
+import json
 import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -85,11 +86,23 @@ def describe_folder(where: Path, robot_id: str) -> dict:
     return {"name": tree.get("name", where.name), "root": roots[0], "links": links, "joints": ordered, "meshes_missing": missing}
 
 
-def mesh_file(robot: str, rel: str) -> Path | None:
-    """A mesh of the robot's description: an .stl inside its folder, never a path outside it."""
+def mesh_file(robot: str, rel: str, detail: str = "display") -> Path | None:
+    """A mesh of the robot's description: an .stl inside its folder, never a path outside it. When the robot's robot.json names a `display_meshes`
+    folder of its own (a lighter set of the same files, for the pages), that file is the answer unless `detail` is "full" or it lacks the file."""
     where = folder(robot)
     if where is None or not rel.lower().endswith(".stl"):
         return None
     where = where.resolve()
     p = (where / rel).resolve()
-    return p if where in p.parents and p.is_file() else None
+    if not (where in p.parents and p.is_file()):
+        return None
+    if detail != "full" and rel.startswith("meshes/"):
+        try:
+            light = json.loads((where / "robot.json").read_text()).get("display_meshes")
+        except (OSError, ValueError, AttributeError):
+            light = None
+        if isinstance(light, str) and light.isidentifier():                 # a folder's name, not a path
+            q = (where / light / rel[len("meshes/"):]).resolve()
+            if (where / light).resolve() in q.parents and q.is_file():
+                return q
+    return p

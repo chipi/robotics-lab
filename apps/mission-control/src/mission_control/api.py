@@ -255,7 +255,7 @@ def robot_description(c: Ctx):
 @route("GET", "/robots/{id}/meshes/{file}")
 def robot_mesh(c: Ctx):
     _, name = _registered_name(c)
-    p = description.mesh_file(name, unquote(c.args["file"])) if name else None
+    p = description.mesh_file(name, unquote(c.args["file"]), c.q("detail", "display")) if name else None
     if p is None:
         raise not_found("mesh", c.args["file"])
     return ("file", p, "model/stl")

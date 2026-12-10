@@ -87,8 +87,8 @@ jobs:
             ~/opt/microduck_rl
             ~/.cache/robotics-lab/duck-mujoco-venv
           key: duck-${{ steps.duck.outputs.sha }}-mujoco-${{ steps.duck.outputs.mujoco }}
-      - name: "The duck's meshes (make robots-duck): test_body_duck_page skips without them"
-        run: make robots-duck && git diff --exit-code -- robots/duck/robot.urdf robots/duck/fk_fixture.json
+      - name: "The duck's meshes and their lighter display set (make robots-duck): test_body_duck_page skips without them; the manifest says nothing changed"
+        run: make robots-duck && git diff --exit-code -- robots/duck/robot.urdf robots/duck/fk_fixture.json robots/duck/meshes_light.manifest.json
       - name: make test-control-page
         run: |
           # no pipe: the runner's default bash has no pipefail, so a failed make would not fail the step

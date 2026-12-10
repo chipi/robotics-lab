@@ -3,3 +3,4 @@ runs/
 sites/
 __pycache__/
 meshes/
+meshes_light/

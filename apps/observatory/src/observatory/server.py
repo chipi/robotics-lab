@@ -608,7 +608,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise HttpError(404, f"no robot {parts[1]!r}")
             return self._json(desc)
         if len(parts) > 2 and parts[0] == "robots":
-            p = robots.mesh(parts[1], parts[2:])
+            p = robots.mesh(parts[1], parts[2:], detail=q.get("detail", "display"))
             if p is None:
                 raise HttpError(404, "no such mesh")
             return self._file(p, "model/stl")
