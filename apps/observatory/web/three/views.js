@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { C, RES } from './build.js';
+import { C, RES, declutterLabels } from './build.js';
 import { presetPose, fitPose, followPose, snapFromGizmo, moveTo } from '/lib/stage/camera.js';
 
 // after the top (or bottom) view the camera keeps z up, tipped this far (rad) off the vertical so the orbit has a defined azimuth: 0.03 degrees, far
@@ -377,6 +377,7 @@ export class Views {
       r.setViewport(s.x, this.H - s.y - s.h, s.w, s.h);
       r.setScissor(s.x, this.H - s.y - s.h, s.w, s.h);
       RES.value.set(s.w, s.h);
+      declutterLabels(this.scene, s.camera, s.w, s.h);
       r.render(this.scene, s.camera);
       s.frame.visible = this.coords;
       s.lr.render(s.frame, s.camera);

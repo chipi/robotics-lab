@@ -587,6 +587,21 @@ const adapter = {
   // the semantic map as drawn at the playhead, in the world frame: how many objects and confirmed ones (labelled), and the current sighting
   semantic: () => (RW ? { ...RW.semantic, objectsVisible: RW.obj['semantic.objects'].visible && S.shown('semantic.objects'),
     sightingVisible: RW.obj['semantic.sighting'].visible && S.shown('semantic.sighting'), labelPx: labelPx() } : null),
+  // the labels drawn in each pane, as boxes in the pane's pixels (for this repository's tests): [{pane, text, x, y, w, h}], from the sprites' own state (shown, anchor)
+  // and the camera, not from the pass that places them
+  labelBoxes: () => views.slots.flatMap((s) => {
+    const out = [];
+    const walk = (o) => {
+      if (!o.visible) return;
+      if (o.isSprite && o.userData.text && o.material.visible && s.camera.layers.test(o.layers)) {
+        const v = o.getWorldPosition(new THREE.Vector3()).project(s.camera), a = o.userData.aspect, p0 = o.getWorldPosition(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.camera.quaternion), h = (Math.abs(p0.clone().add(up.multiplyScalar(o.scale.y)).project(s.camera).y - v.y) / 2) * s.h;
+        if (v.z > -1 && v.z < 1) out.push({ pane: s.name, text: o.userData.text, x: ((v.x + 1) / 2) * s.w - o.center.x * h * a, y: ((1 - v.y) / 2) * s.h - (1 - o.center.y) * h, w: h * a, h });
+      }
+      o.children.forEach(walk);
+    };
+    walk(scene);
+    return out;
+  }),
   // the anomaly pins as drawn in the frame being looked at: [{t, severity, source, belief, truth, past}] (past: at or before the playhead, drawn at full strength; for this repository's tests), and whether they are shown
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // what the analysis found, as pinned in the frame being looked at: [{t, anomaly, detector, severity, belief, truth, past}] (for this repository's tests)

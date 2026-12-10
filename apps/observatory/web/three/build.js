@@ -220,7 +220,7 @@ export function buildScene(sc, cut = 0.5) {
 // screen (LABEL_PX tall, whatever the zoom or the distance), set at each draw for the pane being drawn: sized in metres it was a few pixels
 // high at the default view's 11 m.
 const LABEL_PX = 20, _lp = new THREE.Vector3();
-function labelSprite(text, hex) {
+function labelSprite(text, hex, prio = 0) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), px = 28;
   g.font = `600 ${px}px ui-monospace, monospace`;
   const w = Math.ceil(g.measureText(text).width) + 20;
@@ -233,6 +233,7 @@ function labelSprite(text, hex) {
   s.scale.set((0.15 * c.width) / c.height, 0.15, 1);
   s.renderOrder = 9; s.userData.text = text;
   const aspect = c.width / c.height;
+  s.userData.aspect = aspect; s.userData.prio = prio;
   s.onBeforeRender = (renderer, scene, cam) => {
     const metresPerPx = cam.isOrthographicCamera ? (cam.top - cam.bottom) / cam.zoom / RES.value.y
       : (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(0.01, -s.getWorldPosition(_lp).applyMatrix4(cam.matrixWorldInverse).z)) / RES.value.y;
@@ -241,6 +242,30 @@ function labelSprite(text, hex) {
     s.updateMatrixWorld();                      // the sprite's shader reads the scale from its world matrix, which was built before this call
   };
   return s;
+}
+// Labels are a fixed size on the screen, so they crowd wherever objects are close at the pane's zoom. Before a pane is drawn each label, the higher priority first (an
+// object, then a detection, then an area's name), takes its own spot if no label placed before it covers it, else the spot a label's height above or below it, else it is
+// not drawn: zooming in spreads them and brings the rest back. A label is moved on the screen by its sprite's anchor, not its place in the scene.
+const GAP_PX = 3, SPOTS = [0, -1, 1];
+export function declutterLabels(scene, cam, w, h) {
+  const labels = [];
+  const walk = (o) => { if (!o.visible) return; if (o.isSprite && o.userData.prio !== undefined && cam.layers.test(o.layers)) labels.push(o); o.children.forEach(walk); };
+  walk(scene);
+  labels.sort((a, b) => b.userData.prio - a.userData.prio);
+  const placed = [], bh = LABEL_PX + GAP_PX;
+  for (const sp of labels) {
+    const v = sp.getWorldPosition(_lp).project(cam), bw = LABEL_PX * sp.userData.aspect + GAP_PX;
+    let spot = null;
+    if (v.z > -1 && v.z < 1) {
+      const cx = ((v.x + 1) / 2) * w, cy = ((1 - v.y) / 2) * h;
+      for (const k of SPOTS) {
+        const box = [cx - bw / 2, cy + k * bh - bh / 2, cx + bw / 2, cy + k * bh + bh / 2];
+        if (!placed.some((q) => box[0] < q[2] && q[0] < box[2] && box[1] < q[3] && q[1] < box[3])) { spot = k; placed.push(box); break; }
+      }
+    } else spot = 0;
+    sp.material.visible = spot !== null;
+    sp.center.set(0.5, 0.5 + (spot ?? 0) * (bh / LABEL_PX));
+  }
 }
 const disposeAll = (group) => {
   for (const o of [...group.children]) {
@@ -418,7 +443,7 @@ export function buildRun(run, fr, world) {
       }
       if (solid) {
         L.semantic.confirmed++;
-        if (anchor) { const s = labelSprite(o.kind, hex); s.position.set(anchor[0], anchor[1], top + 0.1); objects.add(s); L.semantic.labels.push(o.kind); }
+        if (anchor) { const s = labelSprite(o.kind, hex, 3); s.position.set(anchor[0], anchor[1], top + 0.1); objects.add(s); L.semantic.labels.push(o.kind); }
       }
     }
     for (const [k, { hex, solid, tri }] of faces) {
@@ -441,7 +466,7 @@ export function buildRun(run, fr, world) {
       const pts = a.polygon.map(([x, y]) => f(x, y));
       pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; pos.push(p[0], p[1], 0.012, q[0], q[1], 0.012); });
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-      const s = labelSprite(a.name, C.area); s.position.set(cx, cy, 0.05); areas.add(s);
+      const s = labelSprite(a.name, C.area, 1); s.position.set(cx, cy, 0.05); areas.add(s);
       L.semantic.areas.push(a.name);
     }
     const e = segs(pos, C.area); e.frustumCulled = false; areas.add(e);
@@ -638,7 +663,7 @@ export function buildRun(run, fr, world) {
       boxEdges(ed, b, z0, z1);
       const box = segs(ed, C.seen); box.frustumCulled = false; box.renderOrder = 8; box.material.depthTest = false;
       sightings.add(box);
-      const text = d.confidence == null ? d.kind : `${d.kind} ${Math.round(100 * d.confidence)}%`, lab = labelSprite(text, C.seen);
+      const text = d.confidence == null ? d.kind : `${d.kind} ${Math.round(100 * d.confidence)}%`, lab = labelSprite(text, C.seen, 2);
       lab.position.set(wx, wy, z1 + 0.2); sightings.add(lab);
       seen.push({ kind: d.kind, label: text, map: [mx, my], world: [wx, wy] });
     }
