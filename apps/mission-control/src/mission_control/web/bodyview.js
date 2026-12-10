@@ -26,7 +26,13 @@ const fitTo = (v, b, name) => fitPose(v.camera, b, name === 'front3q' ? { dir: F
 // the grid's metres per line: about ten to twenty lines across the floor, whatever the robot's size
 const gridStep = (half) => [0.02, 0.05, 0.1, 0.25, 0.5, 1].find((s) => half / s <= 10) ?? 1;
 
-function frame(v) {
+// A frame is two jobs: the GL render, which is what costs (the duck is 800k triangles, 300 ms a frame in software GL), and the placement of the labels, which is
+// DOM only. A request says which it needs; the render is asked for only when a pixel can differ (docs/wip/RENDER-PERF.md).
+const GL = 1, PLACE = 2;
+// a joint that moved less than this since it was last posed (rad: 10 micrometres on a duck's link) is not drawn; the next move is measured from what was drawn
+const POSE_EPS = 1e-4;
+
+function render(v) {
   const { renderer, scene, camera, box } = v;
   const w = box.clientWidth, h = box.clientHeight;
   if (w && h) {
@@ -36,6 +42,12 @@ function frame(v) {
   }
   v.shadow.update();
   renderer.render(scene, camera);
+  v.frames++;
+}
+
+function place(v) {
+  const { box } = v;
+  const w = box.clientWidth;
   v.labels = v.labelsUser ?? w >= 640;                            // labels need room: off on a phone until the viewer asks, on a desktop until they say no
   v.overlay.setLabels(v.labels);
   if (v.parts && v.shown) v.overlay.place(anchors(v), box.clientWidth, box.clientHeight, v.rank, { sel: v.sel, hover: v.hover, rds: v.shown.rds, sim: simOf(v.ctx.robot), bottom: v.foot ? v.foot.offsetHeight + 16 : undefined });
@@ -73,10 +85,16 @@ function locate(v) {
   v.rank = [...v.parts].sort((a, b) => tier(a) - tier(b) || (big.get(b.id) || 0) - (big.get(a.id) || 0)).map((p) => p.id);
 }
 
-function draw(v) {
+function frame(v, what = GL | PLACE) {
+  if (what & GL) render(v);
+  place(v);
+}
+
+function draw(v, what = GL | PLACE) {
+  v.need |= what;
   if (v.queued) return;
   v.queued = true;
-  requestAnimationFrame(() => { v.queued = false; if (view === v) frame(v); });
+  requestAnimationFrame(() => { v.queued = false; const need = v.need; v.need = 0; if (view === v) frame(v, need); });
 }
 
 const robotBox = (v) => new THREE.Box3().setFromObject(v.body.root);
@@ -131,7 +149,10 @@ function syncTools(v) {
 // its dots stand out, else solid
 function drawStyle(v) {
   const mode = v.xray ? 'xray' : v.hover != null ? 'ghost' : 'solid';
-  if (mode !== v.mode) { v.mode = mode; v.body.setStyle({ mode }); }
+  if (mode === v.mode) return false;
+  v.mode = mode;
+  v.body.setStyle({ mode });
+  return true;
 }
 
 function setXray(v, on) {
@@ -146,12 +167,14 @@ function setXray(v, on) {
 function refresh(v) {
   if (!v.parts || !v.ctx) return;
   const part = v.hover != null ? v.parts.find((p) => p.id === v.hover) : null;
-  v.litLink = part && part.kind !== 'sensor' ? part.link : null;
-  v.body.highlight(v.litLink, { color: tokenColors().alert });
-  drawStyle(v);
+  const lit = part && part.kind !== 'sensor' ? part.link : null;
+  const moved = lit !== v.litLink;
+  v.litLink = lit;
+  if (moved) v.body.highlight(v.litLink, { color: tokenColors().alert });
+  const restyled = drawStyle(v);
   v.shown = v.panels.paint(v.parts, { ...v.ctx, sel: v.sel, hover: v.hover, states: v.states });
   v.overlay.paint(v.shown.rds, v.shown.lts, { sel: v.sel, hover: v.hover, sim: simOf(v.ctx.robot) });
-  draw(v);
+  draw(v, moved || restyled ? GL | PLACE : PLACE);          // a pinned part or new readouts change the labels, not the body
 }
 
 function pick(v, id) { v.sel = id; refresh(v); }
@@ -187,6 +210,7 @@ function retheme(v) {
   v.stage.setTheme();
   v.body.health(v.states, tokenColors());
   refresh(v);
+  draw(v);                                                        // the colours of the body changed whatever the parts say
 }
 
 // Mount the body of robot `id` (its description `desc`, meshes under API `api`) in `box`; the same robot again keeps what is there.
@@ -213,7 +237,7 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, preset: 'front3q', xray: false, mode: 'solid', moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
+  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, need: 0, frames: 0, posed: {}, healthSig: null, preset: 'front3q', xray: false, mode: 'solid', moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
   tools(v);
   v.panels = createPanels({ sheet: document.getElementById('rp-partsheet'), strip: document.getElementById('rp-strip'), glance: document.getElementById('rp-glance') },
     { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
@@ -297,8 +321,13 @@ export function update(joints, alarms, now, within, ctx) {
   if (!view) return {};
   const states = jointStates(alarms, now, within);
   view.pose = joints || {};
-  view.body.pose(view.pose);
-  view.body.health(states, tokenColors());
+  // the body is posed and drawn again only when a joint moved or a joint's health changed: the robot's state arrives several times a second whether or not it did
+  const names = new Set([...Object.keys(view.pose), ...Object.keys(view.posed)]);
+  const moved = [...names].some((n) => (typeof view.pose[n] === 'number') !== (typeof view.posed[n] === 'number') || Math.abs(view.pose[n] - view.posed[n]) > POSE_EPS);
+  const sig = JSON.stringify(states);
+  const recoloured = sig !== view.healthSig;
+  if (moved) { view.posed = { ...view.pose }; view.body.pose(view.pose); }
+  if (recoloured) { view.healthSig = sig; view.body.health(states, tokenColors()); }
   view.states = states;
   if (ctx) {
     view.ctx = { ...ctx, alarms, now, within };
@@ -310,7 +339,7 @@ export function update(joints, alarms, now, within, ctx) {
     }
     refresh(view);
   }
-  draw(view);
+  if (moved || recoloured) draw(view);
   return states;
 }
 
@@ -318,7 +347,7 @@ export function update(joints, alarms, now, within, ctx) {
 export function state() {
   if (!view) return null;
   const size = new THREE.Box3().setFromObject(view.body.root).getSize(new THREE.Vector3());
-  return { drawn: view.body.drawn(), meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
+  return { drawn: view.body.drawn(), frames: view.frames, meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
     stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, parts: (view.parts || []).map((p) => p.id), selected: view.sel, hover: view.hover, lit: view.litLink ?? null, overlay: view.overlay.state(), labels: view.labels,
     links: Object.fromEntries(Object.entries(view.body.links).map(([n, g]) => [n, { quat: [g.quaternion.w, g.quaternion.x, g.quaternion.y, g.quaternion.z].map((x) => +x.toFixed(5)) }])) };
 }

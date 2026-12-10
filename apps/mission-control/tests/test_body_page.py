@@ -203,10 +203,11 @@ with sync_playwright() as p:
         duck.joints = {**base_pose, "left_knee": round(base_pose["left_knee"] + 0.05, 6)}
         page.wait_for_function("(v) => Math.abs(window.__mc.body.state().pose.left_knee - v) < 1e-4", arg=base_pose["left_knee"] + 0.05)
         events(2)
-        d1 = frames_of()
+        d1, f1 = frames_of(), body()["frames"]
         check("must fail: a joint that moves by 0.05 rad is drawn", d1 > d0, (d0, d1))
         events(6)
-        check("and then the picture rests again: six more events at the new pose draw nothing", frames_of() == d1, frames_of() - d1)
+        check("and then the picture rests again: six more events at the new pose draw nothing, and the body's own frame counter stands still with the GL calls", frames_of() == d1 and body()["frames"] == f1,
+              (frames_of() - d1, body()["frames"] - f1))
         page.hover("#rp-strip .tile[data-part=left_knee]")
         page.wait_for_function("window.__mc.body.state().style === 'ghost'")
         events(2)
