@@ -65,6 +65,9 @@ with tempfile.TemporaryDirectory() as tmp:
     s = settings.load(robot, profile)
     check("the geometry may be the robot file's own (nxt-web's config names)", (s.full_speed_mps, s.sprocket_diameter_m, s.track_width_m, s.full_turn_rps)
           == (0.4, 0.04, 0.3, 1.5), s)
+ev3_profile = REPO / "robots" / "ev3-base" / "profile.json"
+check("a profile that declares a gyro sensor turns the gyro path on; the NXT's, with none, leaves it off",
+      settings.load(None, ev3_profile, **geometry).gyro is True and settings.load(None, profile, **geometry).gyro is False)
 try:
     settings.load(mc_file, profile)
     check("no wheel geometry is refused, never guessed", False)

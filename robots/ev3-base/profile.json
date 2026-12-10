@@ -93,6 +93,10 @@
     "description": "LEGO EV3 two-wheel base (MOC-155950) with an ultrasonic in front and a gyro behind, behind the EV3 gate (apps/ev3-gate/ev3_gate.py on ev3dev); no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full wheel command"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
+  "joints": {
+    "names": ["left", "right"],
+    "why": "the joints of robot.urdf that this robot measures, in the order of the `joints` list its state carries: the two wheels' motors, which have a tacho; the caster is a fixed joint in the URDF and has no motor or encoder, so it is not named. The motors' ports are the gate's own configuration (its --left and --right, outB and outC by default), sent in its state as `motors` and shown by Mission Control as status.joint_ports, as nxt-web's are: the profile holds the names, not the ports. A tacho counts its motor's shaft and the wheel sits on it, so each angle is the wheel's"
+  },
   "plugins": {"locomotion": "diffdrive@1", "range_sensing": "range1d@1", "localisation": "dead_reckoning@1", "looking": "looking@none", "local_controller": "rules@1"},
   "subsystems": [
     {"name": "ev3-gate", "what": "the program on the brick: the motors, the sensors, the stop when commands stop and the stop at 15 cm", "check": {"kind": "none"}}

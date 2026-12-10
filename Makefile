@@ -247,10 +247,13 @@ test-lego: libs-sync nxt-sync ## The capability plugins in navcore.plugins (RFC-
 	@echo "test-lego PASS"
 
 .PHONY: test-lego-connector
-test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 3.4) in front of nxt-web --sim on a free loopback port: states, a move, the 15 cm stop, the deadman, the lease, a new epoch (no simulator of the duck, no brick; uses nxt-web's venv for the gate)
+test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 3.4) in front of nxt-web --sim and, where the meshes are built, of the EV3 gate on MuJoCo (tacho, ports, gyro heading), on free loopback ports: states, a move, the 15 cm stop, the deadman, the lease, a new epoch (no simulator of the duck, no brick; uses nxt-web's venv for the gate)
 	@log=$$(mktemp); \
 	  if (cd libs/legoconnect && NXT_WEB=$(abspath $(NXT_DIR))/.venv/bin/nxt-web uv run --frozen python tests/test_nxt_sim.py) >$$log 2>&1; then echo "PASS libs/legoconnect/tests/test_nxt_sim.py"; \
 	  else echo "FAIL libs/legoconnect/tests/test_nxt_sim.py"; cat $$log; rm -f $$log; echo "test-lego-connector FAIL"; exit 1; fi; rm -f $$log
+	@log=$$(mktemp); \
+	  if (cd libs/legoconnect && NXT_PY=$(abspath $(NXT_DIR))/.venv/bin/python uv run --frozen python tests/test_ev3_sim.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/legoconnect/tests/test_ev3_sim.py"; \
+	  else echo "FAIL libs/legoconnect/tests/test_ev3_sim.py"; cat $$log; rm -f $$log; echo "test-lego-connector FAIL"; exit 1; fi; rm -f $$log
 	@echo "test-lego-connector PASS"
 
 .PHONY: test-simhost-nxt

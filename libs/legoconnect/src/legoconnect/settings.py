@@ -2,7 +2,8 @@
 
 None is hard-coded: they come from the robot file's adapter block and the robot's profile, the two places Mission Control's NXT
 adapter reads the same speeds from (`mission_control/nxt.py`), and the wheel geometry from the adapter block or the caller.
-`joints` are the profile's `joints.names`: the joints the robot's state carries angles for, in the order of its `joints` list (state.py).
+`joints` are the profile's `joints.names`: the joints the robot's state carries angles for, in the order of its `joints` list (state.py). `gyro` is
+true when the profile declares a sensor of kind `gyro`: the heading is then the gate's gyro, not the tachos' difference (state.py).
 `full_speed_mps` and `full_turn_rps` say what a full track command is: a forward speed of full_speed_mps is both tracks at 100, a
 turn of full_turn_rps is the tracks 50 apart each way. The geometry is the effective one, the numbers that read the robot's own
 tachos back as its motion (apps/nxt-web ADR-0013); never guessed: a connector without them cannot dead-reckon and refuses to start."""
@@ -30,6 +31,7 @@ class Settings:
     invert_left: bool = False
     invert_right: bool = False
     joints: tuple = ()
+    gyro: bool = False
 
     def __post_init__(self):
         for name in ("full_speed_mps", "full_turn_rps", "sprocket_diameter_m", "track_width_m"):
@@ -77,5 +79,7 @@ def load(robot_file: Path | None = None, profile: Path | None = None, **given) -
         value = pick(key, adapter.get(key))
         if value is not None:
             values[key] = value
-    values["joints"] = tuple(json.loads(Path(profile).read_text()).get("joints", {}).get("names", ())) if profile else ()
+    declared = json.loads(Path(profile).read_text()) if profile else {}
+    values["joints"] = tuple(declared.get("joints", {}).get("names", ()))
+    values["gyro"] = any(isinstance(v, dict) and v.get("kind") == "gyro" for v in declared.get("sensors", {}).values())
     return Settings(**values)

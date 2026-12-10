@@ -4,7 +4,9 @@
                     never goes back
     epoch           counts the times the dead-reckoning frame restarted (the gate was lost and came back: its tachos start again, so
                     odom restarts at the origin); a consumer pairing states across a reset reads it
-    odom            {"position": [x, y, 0.0], "yaw"}: the tachos by dead reckoning, counter-clockwise positive, as the recorder's
+    odom            {"position": [x, y, 0.0], "yaw"}: the tachos by dead reckoning, counter-clockwise positive, as the recorder's; the
+                    heading from the gate's gyro instead (settings.gyro, the EV3's: its angle is clockwise positive, so the yaw is its change
+                    reversed, from the first sample), the distance still the tachos'
     move            {"applied": [vx, 0.0, vyaw], "limited_by": [...]}: the tracks' powers as a twist (zero when the gate stopped
                     itself), and what stopped it
     safety          {"obstacle_stop", "deadman_stop"}: the gate's own stops, its 15 cm forward stop and its deadman, as flags
@@ -14,6 +16,7 @@
 
 Everything else the gate reports is left out: the core reads the rest with `.get`."""
 
+import dataclasses
 import math
 
 from runfile.adapters import nxt as nxt_run
@@ -51,17 +54,66 @@ def range_frame(gate: dict, t_ns: int, seq: int) -> dict | None:
     return {"t_ns": t_ns, "range_m": m, "seq": seq} if has else None
 
 
+class GyroOdometry(nxt_run.Odometry):
+    """The tachos' distance along a heading the gyro gives: the gyro's change since the last sample, reversed (its angle counts clockwise), is the
+    yaw turned. A sample with no gyro reading, or the first after a gap in them, turns by the tachos' own difference: the gyro's angle across
+    a gap is not a turn the robot made while it was unseen."""
+
+    def __init__(self, g):
+        super().__init__(g)
+        self._angle = None
+
+    def step(self, tacho: dict, angle=None) -> tuple:
+        g = self.g
+        cur = (tacho.get(g.left), tacho.get(g.right))
+        if None in cur:
+            return self.pose()
+        if self.last is not None:
+            dl = (cur[0] - self.last[0]) * (-1 if g.invert_left else 1) * self.m_per_deg
+            dr = (cur[1] - self.last[1]) * (-1 if g.invert_right else 1) * self.m_per_deg
+            dyaw = -math.radians(angle - self._angle) if angle is not None and self._angle is not None else (dr - dl) / g.track_width_m
+            d = (dl + dr) / 2.0
+            self.x += d * math.cos(self.yaw + dyaw / 2.0)
+            self.y += d * math.sin(self.yaw + dyaw / 2.0)
+            self.yaw += dyaw
+        self.last, self._angle = cur, angle
+        return self.pose()
+
+
+def _angle(gate: dict):
+    """The gate's gyro angle in degrees, or None when it sends none or not a finite number."""
+    gyro = gate.get("gyro")
+    a = gyro.get("angle") if isinstance(gyro, dict) else None
+    return float(a) if isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) else None
+
+
 class StateBuilder:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.epoch = 0
         self._t_ns = 0
+        self._seen = False
         self._new_odometry()
 
     def _new_odometry(self) -> None:
         s = self.settings
-        self.odom = nxt_run.Odometry(nxt_run.Geometry(s.sprocket_diameter_m, s.track_width_m, s.left, s.right,
-                                                      s.invert_left, s.invert_right, "connector settings"))
+        make = GyroOdometry if s.gyro else nxt_run.Odometry
+        self.odom = make(nxt_run.Geometry(s.sprocket_diameter_m, s.track_width_m, s.left, s.right,
+                                          s.invert_left, s.invert_right, "connector settings"))
+
+    def _ports(self, gate: dict) -> None:
+        """The ports are the gate's own when it says them (`motors`, the EV3's and nxt-web's status): the odometry reads its tachos by port, and
+        the settings' defaults are the NXT's. Adopted at the first sample; a gate that later says otherwise starts a new epoch."""
+        motors = gate.get("motors")
+        if not isinstance(motors, dict) or not all(isinstance(motors.get(k), str) and motors[k] for k in ("left", "right")):
+            return
+        if (motors["left"], motors["right"]) != (self.settings.left, self.settings.right):
+            moved = self._seen
+            self.settings = dataclasses.replace(self.settings, left=motors["left"], right=motors["right"])
+            if moved:
+                self.new_epoch()
+            else:
+                self._new_odometry()
 
     def new_epoch(self) -> None:
         """The gate's counters start again: the dead-reckoning frame does too."""
@@ -72,7 +124,9 @@ class StateBuilder:
         tacho = gate.get("tacho")
         if not isinstance(tacho, dict):
             raise NoTachos("the gate's robot.state has no `tacho` (nxt-web before the connector): no odometry to give")
-        x, y, yaw = self.odom.step(tacho)
+        self._ports(gate)
+        x, y, yaw = self.odom.step(tacho, _angle(gate)) if self.settings.gyro else self.odom.step(tacho)
+        self._seen = True
         stops = gate.get("stops") or {}
         flags = {k: bool(stops.get(k)) for k in STOPS}
         halted = any(flags.values())        # a brick that stopped itself is not moving, whatever was last commanded

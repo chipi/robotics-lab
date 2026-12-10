@@ -159,5 +159,83 @@ check("a gate state with no joints gives no list", "joints" not in named.build(g
 check("a connector whose profile names no joints carries none, whatever the gate says",
       "joints" not in StateBuilder(S).build({**gs, "joints": {"left": 1.5, "right": 0.0, "shooter": 0.0}}, 1))
 
+# the EV3's gate (RFC-0038 step 11): `tacho` by the ports its `motors` name (B left, C right: the reverse of the NXT's default), and a gyro
+class Ev3Gate:
+    """A gate's robot.state as ev3_gate.py sends it: the wheels' degrees by port, the ports, and the gyro (degrees, clockwise positive)."""
+
+    def __init__(self, gyro=True):
+        self.b = self.c = 0.0
+        self.angle = 0.0
+        self.gyro = gyro
+
+    def move(self, dl_m, dr_m):
+        self.b += dl_m * DEG_PER_M
+        self.c += dr_m * DEG_PER_M
+
+    def state(self):
+        return {"connected": True, "motors": {"left": "B", "right": "C"}, "tacho": {"B": int(round(self.b)), "C": int(round(self.c))},
+                "gyro": {"angle": self.angle, "rate": 0.0} if self.gyro else None, "stops": {"deadman_stop": False, "obstacle_stop": False},
+                "left": 0, "right": 0}
+
+
+def ev3_drive(builder, gate, dl, dr, turned_deg=0.0, steps=50):
+    """The wheels travel dl and dr metres and the gyro reads `turned_deg` degrees clockwise, in `steps` samples."""
+    out = None
+    for _ in range(steps):
+        gate.move(dl / steps, dr / steps)
+        gate.angle += turned_deg / steps
+        out = builder.build(gate.state(), builder._t_ns + 10_000_000)
+    return out
+
+
+b, g = StateBuilder(S), Ev3Gate()
+b.build(g.state(), 1)
+st = ev3_drive(b, g, 0.0, W * math.pi / 4)
+check("the ports are the gate's `motors`, not the settings' (the NXT's C left, B right): the right wheel (C) alone forward turns left, counter-clockwise",
+      pose(st)[2] > 0.5, pose(st))
+b, g = StateBuilder(S), Ev3Gate()
+b.build(g.state(), 1)
+st = ev3_drive(b, g, 1.0, 1.0)
+check("without a gyro in the settings the EV3's tachos give the pose as the NXT's do: straight 1 m", close(pose(st), (1.0, 0.0, 0.0), 0.005), pose(st))
+st = ev3_drive(b, g, 0.0, 0.0, turned_deg=-90.0)
+check("and the gate's gyro is ignored: a gyro turn with the wheels still is no turn", abs(pose(st)[2]) < 1e-9, pose(st))
+
+SG = Settings(0.3, 1.5, D, W, gyro=True)
+b, g = StateBuilder(SG), Ev3Gate()
+b.build(g.state(), 1)
+st = ev3_drive(b, g, 0.0, 0.0, turned_deg=-90.0)
+check("with a gyro: it turned 90 degrees counter-clockwise (the gyro counts clockwise positive, so minus 90) with the wheels still: yaw +90, no travel",
+      close(pose(st), (0.0, 0.0, math.pi / 2), 1e-6), pose(st))
+st = ev3_drive(b, g, 1.0, 1.0)
+check("then 1 m straight goes north, by the gyro's heading", close(pose(st), (0.0, 1.0, math.pi / 2), 0.005), pose(st))
+st = ev3_drive(b, g, 1.0, 1.0, turned_deg=90.0)
+check("an arc of 1 m that the gyro says turned 90 degrees clockwise: the heading is the gyro's, not the wheels' (their yaw is nil), the midpoint heading carries the travel",
+      abs(wrap(pose(st)[2])) < 1e-6 and 0.6 < pose(st)[0] < 0.8 and 1.6 < pose(st)[1] < 1.8, pose(st))
+b, g = StateBuilder(SG), Ev3Gate()
+g.angle = 725.0
+first = b.build(g.state(), 1)
+check("the gyro's angle at the first sample is the origin, whatever it reads (a gate that started long before), and it is not wrapped", pose(first) == (0.0, 0.0, 0.0), pose(first))
+st = ev3_drive(b, g, 0.0, 0.0, turned_deg=-360.0)
+check("a full turn past 180 degrees accumulates: back to the same heading, not a jump", abs(wrap(pose(st)[2])) < 1e-6, pose(st))
+b, g = StateBuilder(SG), Ev3Gate(gyro=False)
+b.build(g.state(), 1)
+st = ev3_drive(b, g, -W * math.pi / 4, W * math.pi / 4)
+check("a gate that sends no gyro (null) falls back to the tachos' own yaw: 90 degrees counter-clockwise", close(pose(st), (0.0, 0.0, math.pi / 2), 0.005), pose(st))
+b, g = StateBuilder(SG), Ev3Gate()
+b.build(g.state(), 1)
+ev3_drive(b, g, 0.0, 0.0, turned_deg=-30.0)
+g.gyro = False
+ev3_drive(b, g, 0.0, 0.0, steps=3)
+g.gyro = True
+g.angle = 500.0
+st = b.build(g.state(), 10**9)
+check("a gyro that comes back after a gap does not turn the robot by what it missed: the sample after the gap takes the tachos' yaw (none)", abs(pose(st)[2] - math.radians(30)) < 1e-6, pose(st))
+for bad in (float("nan"), "x", True):
+    b, g = StateBuilder(SG), Ev3Gate()
+    b.build(g.state(), 1)
+    gs = g.state()
+    gs["gyro"] = {"angle": bad, "rate": 0.0}
+    check(f"a gyro angle that is not a finite number ({bad!r}) is no reading: the tachos' yaw", pose(b.build(gs, 2)) == (0.0, 0.0, 0.0))
+
 print("STATE", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)
