@@ -212,6 +212,18 @@ with sync_playwright() as p:
           (pg.locator("#readiness-checks [data-check=free]").inner_text(), pg.locator("#verdict").inner_text()))
     close(pg)
 
+    # --- R2: the link the EV3 reports ("local": its gate runs on the robot itself) is a link the card knows ---------------------------------
+    pg = newpage()
+    go(pg, "#robot/fake-2")
+    wait(pg, "!!document.querySelector('#readiness-checks [data-check=link]')")
+    pg.evaluate("""() => { const mc = window.__mc, r = mc.S.robots.find((x) => x.id === 'fake-2'); r.status = {...r.status, link: 'local'}; mc.renderRobotPage(); }""")
+    link = pg.locator("#readiness-checks [data-check=link]")
+    check("R2: link 'local' reads ok and says what it is, not unknown", link.get_attribute("data-status") == "ok" and "local" in link.inner_text()
+          and "does not know" not in link.inner_text(), link.inner_text())
+    pg.evaluate("""() => { const mc = window.__mc, r = mc.S.robots.find((x) => x.id === 'fake-2'); r.status = {...r.status, link: 'carrier-pigeon'}; mc.renderRobotPage(); }""")
+    check("R2: a link the card does not know is still unknown", link.get_attribute("data-status") == "unknown", link.inner_text())
+    close(pg)
+
     # --- N7(b): refused after it moved --------------------------------------------------------------------------------------------------
     for label, over, words, reason_text in (
         ("moved 22 s", {"state": "refused", "reason": "no path on the map", "progress": {"elapsed_s": 22.0}}, "stopped", "stopped after 22 s: no path on the map"),

@@ -2,9 +2,9 @@
 // A field the view does not carry reads "unknown", never ok: an absent value is not a pass. Loaded by app.js the first time a robot page opens, so
 // the phone overview (the page's first load) does not fetch it. Pure apart from paint(), which builds the card from what app.js hands it.
 
-// The link values the adapters report in status.link: the fake's, the duck's gate (sim and real), and nxt-web's (usb, bluetooth, or its own fake and sim). Any
+// The link values the adapters report in status.link: the fake's, the duck's gate (sim and real), nxt-web's (usb, bluetooth, or its own fake and sim) and the EV3 gate's (local). Any
 // other value is one this card does not know, so it reads unknown instead of passing.
-const LINKS = { fake: 'a simulated link', 'duck-gate': "the duck's gate", usb: 'USB', bluetooth: 'Bluetooth', sim: 'the simulator' };
+const LINKS = { fake: 'a simulated link', 'duck-gate': "the duck's gate", usb: 'USB', bluetooth: 'Bluetooth', sim: 'the simulator', local: 'local: its gate runs on the robot itself (the brick, or this host in the simulator)' };
 const has = (v) => v !== undefined;
 const row = (id, what, status, val, extra = {}) => ({ id, what, status, val, ...extra });
 
