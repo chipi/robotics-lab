@@ -616,9 +616,10 @@ exploreSnapshot() -> the body as a PNG data URL
     world; `setFrame("map")` is refused while one is on). `eye` is the depth sensor's camera at the
     playhead: the pose comes from the depth frame at or before it (`/sensor?t=`, `state` + `pose`,
     through the epoch in force: the navigator's own geometry, `web/shell/eye.js`, with the 3 degree
-    pitch offset of `duck_lab.nav.cliff`; `source: "recorded"`), else is **estimated** from the tick's
-    trunk pose (`truth_3d` and truth, else belief and tilt) and a nominal mount
-    (`eye.js` `NOMINAL_MOUNT`; `source: "estimated"`). While the frame is being asked for the camera
+    pitch offset of the duck's profile (`sensors.tof8x8.mount.pitch_offset_deg`; `source: "recorded"`),
+    else is **estimated** from the tick's trunk pose (`truth_3d` and truth, else belief and tilt)
+    and a nominal mount (`eye.js` `NOMINAL_MOUNT`; `source: "estimated"`). While the frame is being
+    asked for the camera
     stays where it was. The robot's own markers and body are not drawn in `eye`. Outside the sensor's
     45 degree square (`#eyecone`) the view is darkened. `chase` is 0.9 m behind and 0.55 m above the
     robot (truth, else belief). `watch` is the eye with the top view as an inset (`watch` layout).

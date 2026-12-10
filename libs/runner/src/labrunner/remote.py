@@ -65,7 +65,7 @@ def add_controller_args(ap) -> None:
 
 
 def add_recover_arg(ap) -> None:
-    """A challenge's goal legs only: an exploration keeps its own recovery (duck_lab.nav.explore_run)."""
+    """A challenge's goal legs only: an exploration keeps its own recovery (navcore.explorer)."""
     ap.add_argument("--recover-refusals", action="store_true",
                     help="any controller: a goal leg refused at its pose (no room to turn, start boxed in) recovers there and tries again, "
                          "up to three times; off, it ends at its first refusal")

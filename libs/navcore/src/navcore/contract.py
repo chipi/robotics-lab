@@ -49,7 +49,7 @@ def of_go_to(out: dict) -> tuple:
 
 
 def of_lease(exc) -> tuple:
-    """(state, reason) when the robot was taken from the navigator (duck_lab.nav.client.LeaseLost)."""
+    """(state, reason) when the robot was taken from the navigator (navcore.client.LeaseLost)."""
     reason = exc.reason or ""
     if reason.startswith("taken_over_by"):
         return "interrupted", f"the robot was {reason.replace('_', ' ')}"

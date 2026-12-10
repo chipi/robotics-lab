@@ -4,7 +4,7 @@ camera recognises, so the navigator gets what a real camera's detector would giv
 
     server = CameraServer(host, path).start()     # ...; server.stop()
 
-Newline JSON-RPC 2.0 on a unix socket (the robot's sockets' framing, duck_lab.nav.client.Rpc):
+Newline JSON-RPC 2.0 on a unix socket (the robot's sockets' framing, navcore.client.Rpc):
   hello         -> {name, version, contract}    contract: runfile.navcontract.CAMERA_CONTRACT
   camera.info   -> {hfov_deg, range_m, period_s}
   camera.detect -> {wall_ns, detections: [{kind, x, y, radius, z0, z1, range_m, confidence, source}]}   relative to the duck

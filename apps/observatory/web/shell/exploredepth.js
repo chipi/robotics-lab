@@ -9,7 +9,7 @@ import { seqScale, inkOn as rampInk } from './sigviz.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 export const RAW_VALID = [5, 9];            // the sensor's "range valid" statuses
-export const NO_TARGET = 255;               // "nothing out there" (duck_lab.nav.cliff)
+export const NO_TARGET = 255;               // "nothing out there" (the sensor's status, VL53L5CX)
 export const MAX_MM = 4000;                 // the colour scale's far end: the sensor's range
 export const KINDS = { f: ['floor', '--data-floor'], o: ['obstacle', '--data-depth-obstacle'], v: ['overhead', '--data-depth-overhead'], b: ['below the floor', '--data-depth-below'] };
 

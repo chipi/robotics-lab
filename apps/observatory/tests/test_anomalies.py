@@ -249,7 +249,7 @@ check("the detectors that are not on the default track say why", all(d.note for 
 
 # ---- tagged by the robot (RFC-0019 section 3.1): events of the run, read into the same record ----------------------------------------
 def robot_event(kind="stuck", severity="major", belief=(1.0, 2.0), truth=(1.3, 2.4, 0.1), duration=2.7, margin=0.05, module="navigator", detector="stuck_watch"):
-    """The raw of an `anomaly` event as the navigator writes it (duck_lab.nav.anomaly.record, plus the truth `record` adds to every row)."""
+    """The raw of an `anomaly` event as the navigator writes it (navcore.anomaly.record, plus the truth `record` adds to every row)."""
     return {"anomaly": kind, "source": "robot", "module": module, "severity": severity, "detector": detector, "version": 1,
             "summary": f"{kind} at {belief}", "values": {"moved_m": 0.01}, "margin": margin, "where": {"frame": "map", "belief": list(belief)},
             "evidence": {}, "related": [], "duration_s": duration, "truth": list(truth)}

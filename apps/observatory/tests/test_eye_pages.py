@@ -22,7 +22,7 @@ from observatory.shots import launch
 check = Checks("EYE PAGES")
 SHOTS = Path("/tmp/claude-1000/eye-pages") if os.environ.get("EYE_SHOTS", "1") != "0" else None
 EPOCH = [0.5, -0.2, 0.3]                      # map -> world: a shift and a turn, so a missing transform shows
-TOF_PITCH_OFFSET_DEG = 3.0                    # duck_lab.nav.cliff's default, the one eye.js applies
+TOF_PITCH_OFFSET_DEG = 3.0                    # the duck's profile (sensors.tof8x8.mount.pitch_offset_deg), the one eye.js applies
 MOUNT = ([0.08, 0.0, 0.11], 9.0)              # eye.js NOMINAL_MOUNT: where the sensor sits on the trunk, its pitch in degrees
 TICKS = 30
 SCENE = {"id": "pit-floor", "name": "Floor with a pit", "kind": "test", "bounds": [-1, 3, -1.5, 1.5], "boxes": [],

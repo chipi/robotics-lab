@@ -1,7 +1,7 @@
 // The robot's eye (RFC-0013 2.2): where the depth sensor was, in the world frame, from what the run recorded. Quaternions are
 // [w, x, y, z]; the trunk and the sensor have x ahead, y left, z up. Pure, so a page test can ask it directly.
 
-// duck_lab.nav.cliff's default: how much further down the sensor looks than the kinematics say (a run's calibration may differ)
+// the duck's profile (sensors.tof8x8.mount.pitch_offset_deg): how much further down the sensor looks than the kinematics say (a run's calibration may differ)
 export const TOF_PITCH_OFFSET_DEG = 3.0;
 // the sensor's field of view, square, as the navigator uses it (cliff.FOV_DEG)
 export const FOV_DEG = 45;

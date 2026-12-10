@@ -1,6 +1,6 @@
 """The LEGO connector in front of nxt-web --sim (RFC-0038 section 3.4): nxt-web runs the kinematic engine in the apartment on a free
 loopback port, the connector in front of its gate socket, and this test speaks to the connector's Unix socket with the client the
-duck's navigator is built on (runfile.jsonrpc's Client and Stream, as duck_lab.nav.client wraps them: hello {client}, gate.acquire,
+duck's navigator is built on (runfile.jsonrpc's Client and Stream, as navcore.client wraps them: hello {client}, gate.acquire,
 robot.move {vx, vyaw}, robot.subscribe). The truth is read from nxt-web's own /api/sim/truth, which the connector never sees.
 It drives, turns, goes quiet (the gate's deadman), drives at the wall (the gate's 15 cm stop), closes the client (the lease) and
 restarts nxt-web (a new epoch). Nothing touches a brick: --sim has none.
