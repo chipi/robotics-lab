@@ -120,7 +120,17 @@ try:
     back = truth(w)
     check("reversing is allowed under 15 cm, and the stop clears with it", back[1] < stopped[1] - 0.05 and w.call("robot.state")["stops"]["obstacle_stop"] is False,
           (stopped, back))
+    drive(w, -40, -40, 0.6)
+    moving = w.call("robot.state")
+    check("reversing, the measured speeds are negative degrees per second (the wheels at 40 percent: 300 to 450 a second) and joint_velocities are those in radians",
+          all(-450 < moving["speeds"][s] < -300 for s in ("left", "right"))
+          and all(abs(moving["joint_velocities"][s] - math.radians(moving["speeds"][s])) < 1e-4 for s in ("left", "right")), (moving["speeds"], moving["joint_velocities"]))
+    check("the powers are the commanded duty cycles by joint name, and the ports are B and C", moving["powers"] == {"left": -40, "right": -40} and moving["motors"] == {"left": "B", "right": "C"}
+          and moving["tacho"] == {"B": moving["positions"]["left"], "C": moving["positions"]["right"]}, {k: moving[k] for k in ("powers", "motors", "tacho")})
     w.call("robot.stop")
+    time.sleep(1.0)
+    rest = w.call("robot.state")
+    check("at rest the measured speeds are under 20 degrees per second", all(abs(rest["speeds"][s]) < 20 for s in ("left", "right")), rest["speeds"])
 
     # --- the gyro: the sign and the accumulation ------------------------------------------------------------------------------------------
     w.call("gate.acquire")

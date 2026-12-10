@@ -9,6 +9,8 @@ powers the motors had until now, then applies the call. A stalled process lags i
 What is read, and what it is not:
 - positions: the wheel joints' degrees, positive going forward (the tacho's degrees: the wheel sits on the motor's shaft).
   The gate's `joints` are the same angles in radians (ev3_gate.py).
+- speeds: the wheel joints' angular speed in degrees per second, positive going forward, as the tacho's `speed` is (counts per second on a
+  360-count motor).
 - gyro: the chassis yaw, accumulated (no wrap) from zero at start and at reset, in degrees and degrees per second, CLOCKWISE POSITIVE as
   ev3dev's gyro is believed to be (not verified on a brick), so a counter-clockwise turn (the world's positive yaw) reads negative. No drift
   and no noise: a real gyro has both.
@@ -57,6 +59,8 @@ class MujocoHardware(object):
         else:
             self.world = MjWorld([], None, WorldParams(), tuple(start), robot=robot_xml)
         self.has_gyro, self.has_range = True, True
+        self.ports = ["B", "C"]
+        self._wheel_dof = [int(self.world.model.jnt_dofadr[self.world._jid(side)]) for side in ("left", "right")]
         self.duty = [0, 0]
         self.braked = 0
         self.start = tuple(start)
@@ -102,7 +106,8 @@ class MujocoHardware(object):
             self._advance()
             cm = self.world.range_cm()
             rate = float(self.world.data.qvel[self._dof + 5])           # the body's z rate: the yaw rate, the model being level to a degree
-            return {"positions": [int(round(self.world.tacho_deg("left"))), int(round(self.world.tacho_deg("right")))],
+            speeds = [round(math.degrees(float(self.world.data.qvel[d])) * self.world._tacho_ratio, 1) for d in self._wheel_dof]
+            return {"positions": [int(round(self.world.tacho_deg("left"))), int(round(self.world.tacho_deg("right")))], "speeds": speeds,
                     "gyro": {"angle": -math.degrees(self._turned), "rate": -math.degrees(rate)},
                     "range_cm": None if cm >= 255 else float(cm), "has_range": True, "battery_mv": BATTERY_MV}
 

@@ -62,6 +62,18 @@ try:
     st = obs.call("robot.state")
     check("state's `joints` are the wheel motors' angles in radians by the URDF's joint names (360 degrees is 2 pi, -180 is -pi), beside the raw `positions`",
           st["positions"] == {"left": 360, "right": -180} and st["joints"] == {"left": 6.28319, "right": -3.14159}, (st["positions"], st.get("joints")))
+    check("state's `motors` are the ports the wheels' motors are on (the gate's own configuration, as nxt-web's status has), the letters without `out`",
+          st["motors"] == {"left": "B", "right": "C"}, st.get("motors"))
+    check("state's `tacho` is the same degrees keyed by those ports, the shape the NXT's gate reports (the connector's odometry reads it)",
+          st["tacho"] == {"B": 360, "C": -180}, st.get("tacho"))
+    check("state's `powers` are the commanded duty cycles by joint name, percent: a power, never an angle", st["powers"] == {"left": 30, "right": -50}, st.get("powers"))
+    check("a fake brick's wheels read 0 degrees per second until a test says otherwise",
+          st["speeds"] == {"left": 0.0, "right": 0.0} and st["joint_velocities"] == {"left": 0.0, "right": 0.0}, (st.get("speeds"), st.get("joint_velocities")))
+    obs.call("fake.set", {"speeds": {"left": 180, "right": -90}})
+    wait_until(lambda: obs.call("robot.state")["speeds"]["left"] == 180, 2.0)
+    st = obs.call("robot.state")
+    check("state's `speeds` are the tacho's measured degrees per second, and `joint_velocities` the same in radians per second by joint name",
+          st["speeds"] == {"left": 180.0, "right": -90.0} and st["joint_velocities"] == {"left": 3.14159, "right": -1.5708}, (st.get("speeds"), st.get("joint_velocities")))
     a.call("robot.move", {"left": 250, "right": -250})
     check("percent beyond 100 is held to 100", hw() == [100, -100], hw())
     check("a move that is not numbers is refused as bad_params", is_error(a.call("robot.move", {"left": "fast"}), -32000, "bad_params"))
@@ -232,5 +244,13 @@ real = g.Gate(g.FakeHardware())
 real.tick()
 check("the plain fake and the brick carry no simulator block; the brick's link detail is as it was",
       "simulator" not in real.call(g.Conn(), "robot.state", {}) and real.call(g.Conn(), "robot.health", {})["link_detail"] == "ev3dev, on the brick")
+
+moved = Brick("--left", "outD", "--right", "outA")
+try:
+    w = moved.wire("ports")
+    st = w.call("robot.state")
+    check("the ports are the command line's: --left outD --right outA read as D and A", st["motors"] == {"left": "D", "right": "A"} and sorted(st["tacho"]) == ["A", "D"], st)
+finally:
+    moved.stop()
 
 finish("test_gate")

@@ -18,7 +18,7 @@ pass --host with the address of the USB or Wi-Fi link, on a network you trust.
 | `gate.release` | yes | `{protocol, ok}` |
 | `robot.move {left, right}` | yes | `{ok}`: each side in percent, -100 to 100 |
 | `robot.stop` | no | `{ok, confirmed, errors}` |
-| `robot.state` | no | the two duty cycles, positions, joints, gyro, range, battery, mode, `fake`, `simulated`, and `simulator {engine}` under --sim-mujoco only |
+| `robot.state` | no | the two duty cycles, positions, joints, gyro, range, battery, mode, `fake`, `simulated`, and `simulator {engine}` under --sim-mujoco only; the ports `motors`, the NXT's `tacho` by port, `powers`, `speeds` and `joint_velocities` |
 | `robot.health` | no | `{ok, error, battery_mv, link, link_detail}` |
 | `fake.set {...}` | no | `{ok}`: with --fake only, sets the simulated sensors and wheel positions |
 | `sim.truth`, `sim.geometry` | no | with --sim-mujoco only (ev3_sim_mujoco.py): the chassis pose from the world; the wheel diameter and track width |
@@ -78,6 +78,11 @@ class UnknownMethod(Exception):
     pass
 
 
+def port_letter(address):
+    """ev3dev's address `outB` as the brick's own letter, `B`."""
+    return address[3:] if address.startswith("out") else address
+
+
 # --- the hardware: ev3dev's sysfs, or memory ---------------------------------------------------------------------------------------
 
 class FakeHardware(object):
@@ -85,10 +90,12 @@ class FakeHardware(object):
 
     fake = True
 
-    def __init__(self, gyro=True, ranger=True):
+    def __init__(self, gyro=True, ranger=True, left="outB", right="outC"):
+        self.ports = [port_letter(left), port_letter(right)]
         self.duty = [0, 0]
         self.braked = 0                     # how many times the motors were braked
         self.positions = [0, 0]
+        self.speeds = [0.0, 0.0]            # degrees per second
         self.battery_mv = 7400
         self.range_cm = None                # None: nothing in range
         self.has_gyro, self.has_range = gyro, ranger
@@ -105,7 +112,7 @@ class FakeHardware(object):
     def read(self):
         if self.failing:
             raise IOError(self.failing)
-        return {"positions": list(self.positions),
+        return {"positions": list(self.positions), "speeds": list(self.speeds),
                 "gyro": {"angle": self.gyro[0], "rate": self.gyro[1]} if self.has_gyro else None,
                 "range_cm": self.range_cm if self.has_range else None, "has_range": self.has_range,
                 "battery_mv": self.battery_mv}
@@ -118,6 +125,8 @@ class FakeHardware(object):
             self.battery_mv = int(params["battery_mv"])
         if "positions" in params:
             self.positions = [int(params["positions"]["left"]), int(params["positions"]["right"])]
+        if "speeds" in params:
+            self.speeds = [float(params["speeds"]["left"]), float(params["speeds"]["right"])]
         if "gyro_angle" in params:
             self.gyro[0] = float(params["gyro_angle"])
         if "gyro_rate" in params:
@@ -137,6 +146,7 @@ class Ev3devHardware(object):
 
     def __init__(self, left="outB", right="outC", root="/sys/class"):
         self.root = root
+        self.ports = [port_letter(left), port_letter(right)]
         self.motors = [self._find("tacho-motor", "address", left), self._find("tacho-motor", "address", right)]
         for m in self.motors:
             self._write(m, "stop_action", "brake")
@@ -187,6 +197,10 @@ class Ev3devHardware(object):
         if error:
             raise error
 
+    def _deg_per_s(self, motor):
+        """The tacho's `speed` is in counts per second; count_per_rot says how many counts a turn is (360 on the large and medium motors)."""
+        return float(self._read(motor, "speed")) * 360.0 / float(self._read(motor, "count_per_rot"))
+
     def _value(self, directory, index=0):
         return float(self._read(directory, "value{}".format(index))) / (10 ** int(self._read(directory, "decimals")))
 
@@ -202,7 +216,7 @@ class Ev3devHardware(object):
         if self.gyro_dir:
             gyro = {"angle": self._value(self.gyro_dir, 0), "rate": self._value(self.gyro_dir, 1)}
         mv = int(self._read(os.path.join(self.root, "power_supply", "lego-ev3-battery"), "voltage_now")) // 1000
-        return {"positions": [int(self._read(m, "position")) for m in self.motors], "gyro": gyro,
+        return {"positions": [int(self._read(m, "position")) for m in self.motors], "speeds": [self._deg_per_s(m) for m in self.motors], "gyro": gyro,
                 "range_cm": range_cm, "has_range": self.has_range, "battery_mv": mv}
 
 
@@ -434,11 +448,18 @@ class Gate(object):
         halted = self.stops["deadman_stop"] or self.stops["obstacle_stop"]
         moving = bool(self.duty[0] or self.duty[1])
         cm = r.get("range_cm")
+        ports = getattr(self.hw, "ports", ("B", "C"))
+        speeds = r.get("speeds") or [0.0, 0.0]
         out = {"connected": self.read_error is None, "error": self.read_error, "name": NAME, "fake": bool(getattr(self.hw, "fake", False)),
                 "simulated": bool(getattr(self.hw, "simulated", False)),
                 "left": self.duty[0], "right": self.duty[1],
                 "positions": {"left": r["positions"][0], "right": r["positions"][1]} if r else None,
                 "joints": {"left": round(math.radians(r["positions"][0]), 5), "right": round(math.radians(r["positions"][1]), 5)} if r else None,
+                "motors": {"left": ports[0], "right": ports[1]},
+                "tacho": {ports[0]: r["positions"][0], ports[1]: r["positions"][1]} if r else None,
+                "powers": {"left": self.duty[0], "right": self.duty[1]},
+                "speeds": {"left": speeds[0], "right": speeds[1]} if r else None,
+                "joint_velocities": {"left": round(math.radians(speeds[0]), 5), "right": round(math.radians(speeds[1]), 5)} if r else None,
                 "gyro": r.get("gyro"),
                 "range_m": None if cm is None else round(cm / 100.0, 3), "has_range": bool(r.get("has_range")),
                 "battery_mv": r.get("battery_mv"), "link": "local", "stops": dict(self.stops),
@@ -537,7 +558,7 @@ def main(argv=None):
         import ev3_sim_mujoco       # only here: it needs nxt-web's venv, which the brick does not have
         hardware = ev3_sim_mujoco.MujocoHardware(args.sim_mujoco, args.world, (args.start[0], args.start[1], math.radians(args.start[2])))
     else:
-        hardware = FakeHardware() if args.fake else Ev3devHardware(args.left, args.right)
+        hardware = FakeHardware(left=args.left, right=args.right) if args.fake else Ev3devHardware(args.left, args.right)
     gate = Gate(hardware, args.takeover)
     server = Server(args.host, args.port, gate)
     stop = threading.Event()

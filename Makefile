@@ -262,7 +262,7 @@ test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connec
 
 .PHONY: test-ev3
 test-ev3: nxt-sync ## The EV3's gate program (apps/ev3-gate) against its fake hardware, and on MuJoCo hardware where the meshes are built (test_sim_mujoco.py): the lease, the 0.6 s deadman, the 15 cm stop, the Python 3.5 syntax, the constants against robotgate and runfile (no brick, loopback only; uses nxt-web's venv for robotgate and runfile)
-	@for t in test_py35_syntax test_constants test_gate test_sim_mujoco; do log=$$(mktemp); \
+	@for t in test_py35_syntax test_constants test_ev3dev_sysfs test_gate test_sim_mujoco; do log=$$(mktemp); \
 	  if $(NXT_PY) $(EV3_DIR)/tests/$$t.py >$$log 2>&1; then echo "PASS $(EV3_DIR)/tests/$$t.py"; \
 	  else echo "FAIL $(EV3_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; echo "test-ev3 FAIL"; exit 1; fi; rm -f $$log; done
 	@echo "test-ev3 PASS"

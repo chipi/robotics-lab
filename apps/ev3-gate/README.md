@@ -35,6 +35,7 @@ seconds). `robot.state` says `simulated: true` and `fake: false`.
 What the simulated sensors are, none of it measured on a brick:
 
 - Positions: the wheel joints' degrees, positive going forward.
+- Speeds: the wheel joints' angular speed in degrees per second, positive going forward.
 - Gyro: the chassis yaw, accumulated without wrapping from zero at start, in degrees and degrees
   per second, clockwise positive (ev3dev's gyro is believed to count that way; not verified), so a
   left turn reads negative. No drift, no noise.
@@ -68,6 +69,16 @@ kind `ev3-mujoco-sim`, and `docs/wip/lego-v1/record_ev3_run.py` records a drive.
 - A range sensor (ultrasonic or IR) under 15 cm stops forward motion; turning and reversing stay
   allowed. A range sensor that cannot be read stops forward motion too.
 - STOP needs no lease and is never refused.
+
+## What `robot.state` carries about the motors
+
+`left` and `right` are the commanded duty cycles, percent, and `powers` is the same by joint name: a
+power, never an angle. `positions` and `joints` (radians) are the tacho's, by joint name. `motors` is
+the port each wheel's motor is on, the letter of ev3dev's `outB` (`--left`, `--right`), as nxt-web's
+status has it; `tacho` is `positions` keyed by those ports, the shape the NXT's gate reports, which
+`libs/legoconnect` dead-reckons from. `speeds` is the tacho's measured speed in degrees per second
+(ev3dev's `speed` is counts per second, read with `count_per_rot`), and `joint_velocities` the same in
+radians per second by joint name. All of it is added to the old keys; none is renamed.
 
 ## Not verified
 
