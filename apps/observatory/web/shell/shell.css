@@ -447,7 +447,11 @@ mark { background: color-mix(in srgb, var(--status-warn) 30%, transparent); colo
   .range { grid-column: 1; grid-row: 10; }
   .overlay { left: 0; top: 60px; }
 }
-@media (max-width: 600px) { .readout { display: none; } }
+@media (max-width: 600px) {
+  .readout { display: none; }
+  .vhead .vnote { display: none; }
+  .view { aspect-ratio: 1000 / 900; }       /* the map of a 390 px wide phone is 8:6; 760 left it 296 px high, under a 26 px header */
+}
 
 /* the Signals view (ADR-0013): a run with a robot's named values and no pose draws them as charts in the viewport */
 .app.signals-only #layoutSeg, .app.signals-only #frameSeg, .app.signals-only #ovBtn, .app.signals-only #fitBtn,

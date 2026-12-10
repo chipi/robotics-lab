@@ -29,6 +29,7 @@ export const LAYOUTS = {
   watch: [['eye', [0, 0, 1, 1]], ['top', [0.012, 0.5, 0.27, 0.42]]],        // the eye, the top view inset
 };
 
+const NARROW_PX = 600, HEAD_PX = 26;                          // a pane narrower than this is a phone's; the viewport header's height (shell.css .vhead)
 const rng = (b, a) => a === 'x' ? [b[0], b[1]] : a === 'y' ? [b[2], b[3]] : ZR;
 
 function label(text, pos, cls = '') {
@@ -260,9 +261,11 @@ export class Views {
       this.place3(s, { position: [-5.5 * k, -7.5 * k, 6.5 * k], target: [0, 0, 0], up: Z_UP });
       s.offset = null;
     } else {
-      const [h0, h1] = rng(b, v.h), [v0, v1] = rng(b, v.v), m = 0.7;
-      const cx = (h0 + h1) / 2, cy = (v0 + v1) / 2;
-      const hh = Math.max((h1 - h0) / 2 + m, ((v1 - v0) / 2 + m) * s.w / s.h), hv = hh * s.h / s.w;
+      // a phone's pane is 390 px wide: the metre of margin that suits a desktop pane is a tenth of the width there, and the header over its top row a tenth of the height
+      const narrow = s.w < NARROW_PX, head = narrow && s.rect[1] === 0 ? HEAD_PX : 0, m = narrow ? 0.4 : 0.7;
+      const [h0, h1] = rng(b, v.h), [v0, v1] = rng(b, v.v);
+      const hh = Math.max((h1 - h0) / 2 + m, ((v1 - v0) / 2 + m) * s.w / (s.h - head)), hv = hh * s.h / s.w;
+      const cx = (h0 + h1) / 2, cy = (v0 + v1) / 2 + (head / 2) * ((2 * hv) / s.h);
       cam.left = -hh; cam.right = hh; cam.top = hv; cam.bottom = -hv; cam.zoom = 1; cam.updateProjectionMatrix();
       const c = [0, 0, 0]; c['xyz'.indexOf(v.h)] = cx; c['xyz'.indexOf(v.v)] = cy;
       cam.position.set(c[0] + v.dir[0] * 50, c[1] + v.dir[1] * 50, c[2] + v.dir[2] * 50);

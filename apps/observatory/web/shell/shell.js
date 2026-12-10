@@ -1453,7 +1453,10 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     app.classList.toggle('signals-over', signalsAlso() && M.sigs);
     $('sigBtn').hidden = !signalsAlso();
     $('sigBtn').setAttribute('aria-pressed', String(signalsAlso() && M.sigs));
-    $('vt').innerHTML = signalsShown() ? '<b>Signals</b> · time series, click or drag to seek' : `<b>${frameName()}</b> · ${VIEW_NOTE[M.view] || M.view}`;
+    // a phone's header leaves the title room for the frame and the view's first word ("World · Three", "World · Top"): the rest of the note is dropped there
+    const [name, ...note] = (signalsShown() ? 'Signals · time series, click or drag to seek' : VIEW_NOTE[M.view] || M.view).split(' · '), [word, ...more] = name.split(' ');
+    const tail = [more.join(' '), ...note].filter(Boolean).join(' · ');
+    $('vt').innerHTML = (signalsShown() ? `<b>${word}</b>` : `<b>${frameName()}</b> · ${word}`) + (tail ? `<span class="vnote">${more.length ? ' ' : ' · '}${tail}</span>` : '');
     $('st-run').textContent = r ? `${M.sceneId} / ${r.id}` : 'no run open';
     $('st-live').textContent = live ? (M.follow ? 'live · following' : 'live') : r ? `${r.status} · ${endWord(r)}` : '';
     $('st-live').className = live ? 'live' : '';
