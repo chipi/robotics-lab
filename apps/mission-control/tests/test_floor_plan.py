@@ -176,6 +176,7 @@ check("too many pixels", refuses(lambda: plan(meta, c.png(), max_pixels=1000), "
 check("a map of more cells than the cap", refuses(lambda: plan(meta, c.png(), max_side=40), "80 x 60 cells", "over 40"))
 check("a cell outside 0.005 to 1 m", refuses(lambda: plan(meta, c.png(), resolution_m=0.001), "resolution_m"))
 check("an x_axis on the origin", refuses(lambda: plan(meta, c.png(), x_axis=meta["origin"]), "x_axis"))
+check("an x_axis outside the image", refuses(lambda: plan(meta, c.png(), x_axis=[900, 150]), "x_axis", "outside the image"))
 blank = Canvas(100, 100)
 check("a blank sheet has no wall: the fill covers all of it and leaks", convert(blank.png(), scale_from=[0, 50], scale_to=[100, 50], length_m=1.0, origin=[0, 100], inside=[50, 50]).leaks is True)
 

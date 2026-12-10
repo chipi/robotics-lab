@@ -114,6 +114,8 @@ def convert(data: bytes, *, scale_from, scale_to, length_m, origin, inside, x_ax
         theta = 0.0
     else:
         d = _point(x_axis, "x_axis")
+        if not (0 <= d[0] <= W and 0 <= d[1] <= H):
+            raise FloorPlanError(f"x_axis is at ({d[0]:g}, {d[1]:g}), outside the image ({W} x {H})")
         if math.hypot(d[0] - o[0], d[1] - o[1]) < 1.0:
             raise FloorPlanError("x_axis is less than a pixel from the origin: choose a point along +x, away from it")
         theta = math.atan2(-(d[1] - o[1]), d[0] - o[0])
