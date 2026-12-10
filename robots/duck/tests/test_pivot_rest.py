@@ -14,7 +14,6 @@ import threading
 import time
 import types
 
-from duck_lab.nav import run as nav_run
 from duck_lab.nav.client import LeaseLost
 from duck_lab.nav.follow import FollowState, Twist
 from duck_lab.nav.grid import CostGrid
@@ -22,6 +21,7 @@ from duck_lab.nav.run import Navigator
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
+from navcore.navigator import TICK_S
 from navcore.rest import Limits
 
 failures = []
@@ -360,7 +360,7 @@ class Clock:
 clock = Clock()
 HOME = __import__("sys").modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 HOME.time = clock
-TICK = nav_run.TICK_S
+TICK = TICK_S
 
 
 class Odometry:

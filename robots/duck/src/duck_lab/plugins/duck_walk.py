@@ -16,9 +16,9 @@ Numbers: the profile's `locomotion` block and the footprint's lethal ring (robot
 
 import math
 
-from duck_lab.nav.client import LeaseLost, odom_pose
-from duck_lab.nav.follow import Twist, wrap
 from navcore import pivot, rest
+from navcore.client import LeaseLost, odom_pose
+from navcore.follow import Twist, wrap
 
 
 class DuckWalk:

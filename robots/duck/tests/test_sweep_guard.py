@@ -19,10 +19,12 @@ import types
 from pathlib import Path
 
 from duck_lab.nav.follow import Twist
-from duck_lab.nav.run import NAV_FIXES, SWEEP_HORIZON_S, Navigator, nav_fixes
+from duck_lab.nav.run import Navigator
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.nav.sweep import sweep_hit
 from duck_lab.profile import load
+from navcore.goals import NAV_FIXES, nav_fixes
+from navcore.navigator import SWEEP_HORIZON_S
 from runfile.profile import Profile, validate_profile
 
 REAL = load(None)

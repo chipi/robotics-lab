@@ -22,6 +22,7 @@ from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import JOINTS
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.profile import load
+from navcore.goals import goal_ring
 
 failures = []
 
@@ -422,7 +423,7 @@ cg = CostGrid.from_map_grid(g, explained_by=[tuple(p) for p in ref["blocked"]], 
                             inflate_m=nav.fp.inflate_m).covering([ref["pose"][:2], ref["aim"]]) if g else None
 check("the refused row carries the grid it planned on, the objects' points, the ring and the aim: the plan rebuilt from it refuses too",
       set(g) == {"res_m", "origin", "width", "height", "cells"} and g["cells"] == nav._map_raw["cells"] and ref["objects"] == []
-      and ref["ring_m"] == run.goal_ring(nav.fp) and ref["aim"] == [4.0, 4.0] and plan(cg, tuple(ref["pose"][:2]), tuple(ref["aim"])) is None,
+      and ref["ring_m"] == goal_ring(nav.fp) and ref["aim"] == [4.0, 4.0] and plan(cg, tuple(ref["pose"][:2]), tuple(ref["aim"])) is None,
       {k: ref.get(k) for k in ("ring_m", "aim", "objects")})
 nav = navigator(make_grid(100, 100, walls=BOX + [(0.9, 0.0, 0.95, 5.0)]), pose=(1.0, 1.0, 0.0))
 out = nav.go_to((4.0, 4.0), 5.0)

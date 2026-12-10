@@ -2,7 +2,7 @@
 
 import sys
 
-from duck_lab.nav.run import NO_PROGRESS_S, PROGRESS_M, STALLED_WHY, Progress
+from navcore.goals import NO_PROGRESS_S, PROGRESS_M, STALLED_WHY, Progress
 
 failures = []
 

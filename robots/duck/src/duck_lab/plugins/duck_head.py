@@ -18,7 +18,7 @@ Numbers: the profile's `looking` block (`floor_z_m`, where the glance aims in th
 import math
 import time
 
-from duck_lab.nav.follow import wrap
+from navcore.follow import wrap
 from robotgate import LeaseLost
 
 SETTLE_FRAMES, SETTLE_TOL_DEG = 5, 3.0

@@ -7,7 +7,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from duck_lab.nav.grid import _near_square
+from navcore.grid import _near_square
 
 R6 = Path("/work/microduck-nav-runs/r6")
 SCALES = (0.98, 1.0, 1.02, 1.04, 1.06, 1.08)

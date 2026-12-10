@@ -11,9 +11,9 @@ procedure runs at a time, and never with a goal: either answers `busy` to the ot
 import threading
 import time
 
-from duck_lab.nav import contract
-from duck_lab.nav.client import LeaseLost, Rpc, StateStream
 from duck_lab.profile import load as load_profile
+from navcore import contract
+from navcore.client import LeaseLost, Rpc, StateStream
 
 TICK_S = 0.1            # a move every tick: robotd's deadman wants one inside 0.5 s
 SETTLE_S = 1.5          # standing still before the start mark, and after the walk before the end mark: the marks read a still robot

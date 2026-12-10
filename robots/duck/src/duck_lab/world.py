@@ -27,7 +27,7 @@ from pathlib import Path
 
 import rerun as rr
 
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 from runfile.navcontract import STOPS, stop_before
 
 LAYOUT = Path(__file__).resolve().parents[2] / "sim" / "apartment_layout.json"

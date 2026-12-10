@@ -12,7 +12,7 @@ from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.plugins.duck_head import DuckHead
 from duck_lab.plugins.mapd import Mapd
 from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.plugins.interfaces import LocalController
+from navcore.interfaces import LocalController
 from navcore import plugins as core
 from navcore.plugins import INTERFACES
 from navcore.plugins.rules import Rules

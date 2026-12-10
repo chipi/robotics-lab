@@ -31,7 +31,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 from duck_lab.world import ENDS, LAYOUT, STAIRS, apply
 
 LAYERS = ("apartment", "map", "memory", "depth", "plan", "belief", "truth")

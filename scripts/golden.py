@@ -105,10 +105,10 @@ def make_run(data: Path) -> None:
     import collections
     import math
 
-    from duck_lab.nav.frames import Localizer
+    from navcore.frames import Localizer
     from duck_lab.nav.run import Navigator
     from duck_lab.nav.runlog import RunLog
-    from duck_lab.nav.side_drops import SuspectMemory
+    from navcore.side_drops import SuspectMemory
     from duck_lab.plugins.tof8x8 import Tof8x8, rotate
     from duck_lab.profile import load as load_profile
 

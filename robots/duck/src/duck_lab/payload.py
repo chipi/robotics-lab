@@ -12,10 +12,11 @@ import argparse
 from pathlib import Path
 
 from duck_lab.nav import controller_args
-from duck_lab.nav.run import NAV_FIXES, Navigator, nav_fixes
+from duck_lab.nav.run import Navigator
 from duck_lab.nav.runlog import RunLog
 from duck_lab.robot import SITES
 from navcore import payload as core
+from navcore.goals import NAV_FIXES, nav_fixes
 from navcore.payload import KINDS, Handler, Server      # noqa: F401
 
 NAME, VERSION = "duck-lab", "0.2.0"

@@ -47,6 +47,7 @@ from duck_lab.nav.run import Navigator
 from duck_lab.plugins.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
 from duck_lab.profile import load
 from navcore.interfaces import DropRules
+from navcore.navigator import streams
 
 failures = []
 
@@ -242,8 +243,8 @@ for label, spec in PLUGIN_SETS.items():
 # ---- the staleness watchdog beats per stream the robot has (RFC-0038 section 8; run.py `streams`) ----------------------------------
 # The streams are the sockets the navigator is given: nothing in the profile or the registration declares them (the profile holds a
 # limit per stream, `anomalies.state_stale_s` / `depth_stale_s`, not which streams a robot has).
-check("streams: sockets with a depth socket give state and depth", nav_run.streams({"robot": "r", "depth": "d", "map": "m"}) == ("state", "depth"))
-check("streams: sockets with no depth socket give state only", nav_run.streams({"robot": "r", "map": "m"}) == ("state",))
+check("streams: sockets with a depth socket give state and depth", streams({"robot": "r", "depth": "d", "map": "m"}) == ("state", "depth"))
+check("streams: sockets with no depth socket give state only", streams({"robot": "r", "map": "m"}) == ("state",))
 
 
 def watched(profile, **kw):

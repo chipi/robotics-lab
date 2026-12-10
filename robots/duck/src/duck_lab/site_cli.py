@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from duck_lab.nav.frames import compose, inverse
+from navcore.frames import compose, inverse
 from runfile import scenefile
 from worldmodel.objects import load_kinds
 from worldmodel.site import Site

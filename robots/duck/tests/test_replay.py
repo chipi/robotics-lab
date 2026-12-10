@@ -20,7 +20,9 @@ from duck_lab import replay
 from duck_lab.plugins.tof8x8 import Tof8x8
 from duck_lab.plugins.tof8x8 import rotate
 from duck_lab.nav.frames import Localizer
-from duck_lab.nav.run import NO_PROGRESS_S, Navigator, Progress, decision, load_tof
+from duck_lab.nav.run import Navigator, load_tof
+from navcore.decision import decision
+from navcore.goals import NO_PROGRESS_S, Progress
 from duck_lab.plugins.tof8x8 import FrameView
 from duck_lab.nav.runlog import RunLog, SIGNALS
 from duck_lab.nav.side_drops import SuspectMemory
@@ -518,7 +520,7 @@ check("a glance ends by sending the head command it found (the default zeros), n
       heads[-1] if heads else None)
 
 # ---- a low cell is remembered once LOW_FRAMES different frames saw it (cliff.LOW_MARGIN_M) ---------------------------
-from duck_lab.nav.run import LOW_FRAMES  # noqa: E402
+from navcore.memory import LOW_FRAMES  # noqa: E402
 
 nv = navigator()
 nv.blocked, nv._seen, nv._low = [], set(), {}

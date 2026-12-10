@@ -3,8 +3,7 @@
 The loop, its constants and the goal rules moved to navcore (`navcore.navigator.Navigator`, `navcore.goals`); this module is what is the
 duck's: `Navigator`, which gives the core the duck's plugin loader, joints, recovery numbers and the calibration event's `tof` (duck_lab.nav.kit) and
 reads the duck's profile (robots/duck/profile.json, RFC-0020) in an environment, and the loaders of single numbers of that profile.
-The names the duck's tools, tests and probes import from here are re-exported until step 8 (`Rpc`, `StateStream`, `time` and `WATCHDOG_S`
-are not: a test that patches them patches the module the loop runs in, navcore.navigator).
+A test that patches `Rpc`, `StateStream`, `time` or `WATCHDOG_S` patches the module the loop runs in, navcore.navigator.
 """
 
 from pathlib import Path
@@ -12,12 +11,7 @@ from pathlib import Path
 from duck_lab.nav.kit import DUCK_KIT
 from duck_lab.nav.runlog import RunLog
 from duck_lab.profile import load as load_profile
-from navcore.client import LeaseLost      # noqa: F401 - the old name's users read it here
-from navcore.decision import decision      # noqa: F401
-from navcore.goals import (NAV_FIXES, NO_PROGRESS_S, PROGRESS_M, STALLED_WHY, Progress, goal_ring, goal_rings, nav_fixes,      # noqa: F401
-                           plan_narrowing)
-from navcore.memory import LOW_CELL_M, LOW_FRAMES      # noqa: F401
-from navcore.navigator import (FLOOR_CELL_M, FLOOR_NEAR_M, SWEEP_HORIZON_S, TICK_S, Navigator as CoreNavigator, streams)      # noqa: F401
+from navcore.navigator import Navigator as CoreNavigator
 
 
 def host_links(host, robot: str = "robot") -> dict:

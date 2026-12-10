@@ -9,7 +9,7 @@ import math
 import sys
 from pathlib import Path
 
-from duck_lab.nav.grid import LETHAL_COST, CostGrid
+from navcore.grid import LETHAL_COST, CostGrid
 
 R6 = Path("/work/microduck-nav-runs/r6")
 FP = json.loads(Path("/work/robotics-lab/main/robots/duck/profile.json").read_text())["footprint"]

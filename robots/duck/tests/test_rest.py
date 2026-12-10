@@ -4,12 +4,12 @@ odometry that slides on after the zero command, on a stand-in clock. Run: cd rob
 import math
 import sys
 
-from duck_lab.nav import run as _run
 from duck_lab.nav.follow import Twist
 from duck_lab.nav.run import Navigator
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load
 from navcore import rest
+from navcore.client import LeaseLost
 
 failures = []
 _r = load(None).locomotion.rest
@@ -60,7 +60,7 @@ def nav_with(state, lease_lost_after=None):
 
     def move(tw):
         if lease_lost_after is not None and len(nav.commands) >= lease_lost_after:
-            raise _run.LeaseLost("the lease ended", "lease_ended", "expired")
+            raise LeaseLost("the lease ended", "lease_ended", "expired")
         nav.commands.append(tw)
     nav.move = move
     return nav

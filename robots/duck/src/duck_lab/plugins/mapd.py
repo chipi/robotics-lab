@@ -21,8 +21,8 @@ or moves the belief far (the next jump shows its source: mapd's raw pose and its
 import math
 import time
 
-from duck_lab.nav.decision import decision
-from duck_lab.nav.frames import Localizer, compose, inverse, move_grid
+from navcore.decision import decision
+from navcore.frames import Localizer, compose, inverse, move_grid
 
 
 class Mapd:

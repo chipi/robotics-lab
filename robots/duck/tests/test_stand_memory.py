@@ -12,9 +12,10 @@ import sys
 from pathlib import Path
 
 from duck_lab.nav.frames import Localizer
-from duck_lab.nav.run import NAV_FIXES, Navigator, load_tof, nav_fixes
+from duck_lab.nav.run import Navigator, load_tof
 from duck_lab.nav.side_drops import SuspectMemory
 from duck_lab.plugins.tof8x8 import Tof8x8
+from navcore.goals import NAV_FIXES, nav_fixes
 from duck_lab.profile import load as load_profile
 from duck_lab.replay import state_of
 

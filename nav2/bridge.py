@@ -34,7 +34,7 @@ from sensor_msgs.msg import PointCloud2, PointField  # noqa: E402
 from tf2_ros import TransformBroadcaster  # noqa: E402
 
 from duck_lab.nav import cliff  # noqa: E402
-from duck_lab.nav.client import Rpc, StateStream, odom_pose  # noqa: E402
+from navcore.client import Rpc, StateStream, odom_pose  # noqa: E402
 
 SIM = Path("/duck-sim")
 CAL = json.loads(Path("/duck/calibration/sim.json").read_text())
