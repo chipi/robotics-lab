@@ -432,8 +432,9 @@ is; `parent` is the id of a map of this site (a retired one too) that this one r
 the default, the operator's click does, Q6).
 
 Where the grid comes from: Mission Control asks the Observatory (ADR-0038 rule 4: runs are read through
-its API, never its files) for the run's `state` (the last tick and the map in force at it, `world_index`)
-and then the `frames` of that tick, which hold the map: the last grid the navigator recorded, in the
+its API, never its files) for the run (it is read once its `status` is `ended` or `stopped`: a goal run ends
+before the Observatory has followed the run to its end record), its `state` (the last tick and the map in
+force at it, `world_index`) and then the `frames` of that tick, which hold the map: the last grid the navigator recorded, in the
 belief's frame, `?` unknown, `.` free, `#` occupied, row-major from the lowest y. The Observatory is the
 robot adapter's `observatory` (the duck's), else the installation file's; it is read on this machine's
 network, so a save needs one running. The grid is written as a PGM and YAML (`runfile.gridfile.encode`,
@@ -459,6 +460,8 @@ known).
 | `409 run_not_finished` | the goal run is queued or running: its map is not final |
 | `409 already_saved` | a map of this site not retired was saved from this run (`map`: its id) |
 | `409 no_run_key` | the goal run never started, so the Observatory has no run |
+| `409 run_not_final` | the Observatory still reads the run as `live`: try again in a moment |
+| `409 run_broken` | the Observatory reads the run as `broken` |
 | `409 no_observatory` | none is named for the robot or in the installation file |
 | `409 run_not_in_observatory` | the Observatory has no such run |
 | `409 name_taken`, `409 no_store` | as an import's |
@@ -467,7 +470,7 @@ known).
 | `422 no_live_map` | no map in force at the run's last tick, no ticks, or a map with no known cell |
 | `422 map_not_placed` | `default: true` for a run with no start pose |
 | `422 invalid` | a key the call does not take, `name` or `parent` that is not text, `default` that is not a boolean |
-| `502 observatory_unreachable`, `502 observatory_bad_answer` | the Observatory did not answer (the message names where), or its answer is not the `state` and `frames` the Observatory's contract gives |
+| `502 observatory_unreachable`, `502 observatory_bad_answer` | the Observatory did not answer (the message names where), or its answer is not the run, `state` and `frames` the Observatory's contract gives (or the run is another goal run's) |
 
 Not in this step: the PNG preview (`.../image`), a floor plan or a scan import (S4, S5), the page's
 "Save this run's map" button (S4) and the site's extent for a robot with no map. The MCP server calls

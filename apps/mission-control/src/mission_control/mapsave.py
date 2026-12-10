@@ -42,7 +42,7 @@ def _get(base: str, path: str, **query) -> dict:
     except urllib.error.HTTPError as exc:
         say = _said(exc)
         if exc.code == 404:
-            raise conflict("run_not_in_observatory", f"the Observatory at {base} has no run {path.rsplit('/', 1)[0]}: {say}") from None
+            raise conflict("run_not_in_observatory", f"the Observatory at {base} has nothing at /api/v1/runs/{path}: {say}") from None
         if exc.code == 409:
             raise invalid(f"the Observatory says the run has no map yet: {say}", "no_live_map") from None
         raise ApiError(502, "observatory_unreachable", f"the Observatory at {base} answered {exc.code} to {path}: {say}") from None
@@ -57,11 +57,21 @@ def _said(exc) -> str:
         return ""
 
 
-def read_grid(base: str, run_key: str) -> tuple:
-    """(the core's grid dict, `{t, world}`): the map in force at the run's last tick, as the Observatory serves it (`res`, `w`, `h`)."""
+def read_grid(base: str, run_key: str, goal_run: int) -> tuple:
+    """(the core's grid dict, `{t, world}`): the map in force at the run's last tick, as the Observatory serves it (`res`, `w`, `h`). The run is
+    read only once the Observatory has followed it to its end: Mission Control's goal run ends before the Observatory has read the run's `end`
+    record, and a live run is served as the prefix it has so far."""
     key = "/".join(urllib.parse.quote(p, safe="") for p in run_key.split("/"))
+    run = _get(base, key)
+    if run.get("status") == "live":
+        raise conflict("run_not_final", f"the Observatory is still reading the run {run_key} (status live): its map is final when it has the run's end; try again", run_key=run_key)
+    if run.get("status") == "broken":
+        raise conflict("run_broken", f"the Observatory reads the run {run_key} as broken: its map is not one to keep", run_key=run_key)
+    mine = (run.get("goal_run") or {}).get("id")
+    if mine is not None and mine != goal_run:
+        raise ApiError(502, "observatory_bad_answer", f"the Observatory's run {run_key} is goal run {mine}'s, not {goal_run}'s")
     state = _get(base, f"{key}/state")
-    t, index = state.get("t"), state.get("world_index")
+    t, index = state.get("t"), state.get("world_index", -1)
     if isinstance(index, bool) or not isinstance(index, int) or not isinstance(t, (int, float)):
         raise ApiError(502, "observatory_bad_answer", f"the Observatory's state of {run_key} has no `t` and `world_index`: {str(state)[:200]}")
     if index < 0:
@@ -112,7 +122,7 @@ def save_run_map(mc, sid: str, body: dict) -> dict:
     base = _observatory(mc, row["robot"])
     if name is None:
         name = f"{row['robot']} run {run}"
-    grid, source = read_grid(base, row["run_key"])
+    grid, source = read_grid(base, row["run_key"], run)
     provenance = {"goal_run": run, "run_key": row["run_key"], "robot": row["robot"], "start_pose": conditions.get("start_pose"), "from": source,
                   "observatory": base, "mapper": _mapper(rt)}
     return mc.sites.save_live_map(sid, name=name, grid=grid, placed="start_pose" in conditions, provenance=provenance, parent=parent, default=default)

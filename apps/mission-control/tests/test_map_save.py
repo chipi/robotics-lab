@@ -28,8 +28,8 @@ GRID = {"res": 0.05, "origin": [-0.1, -0.05], "w": 4, "h": 3, "cells": "#...#.?.
 LATER = {"res": 0.05, "origin": [-0.1, -0.05], "w": 4, "h": 3, "cells": "#.#.#.?.#.#."}
 
 
-def answer(world_index=2, t=12.5, grid=GRID):
-    return {"state": (200, {"run": "mc-1", "t": t, "tick": 7, "world_index": world_index}),
+def answer(world_index=2, t=12.5, grid=GRID, status="ended", **run):
+    return {"": (200, {"id": "mc-1", "status": status, **run}), "state": (200, {"run": "mc-1", "t": t, "tick": 7, "world_index": world_index}),
             "frames": (200, {"t": [t], "i0": 7, "ticks": 8, "world_at": [world_index],
                              "worlds": {str(world_index): {"t": t, "grid": grid, "obstacles": [], "drops": []}} if world_index >= 0 else {}})}
 
@@ -38,7 +38,8 @@ class Obs(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         ASKED.append((u.path, parse_qs(u.query)))
-        key, _, what = u.path.removeprefix("/api/v1/runs/").rpartition("/")
+        rest = u.path.removeprefix("/api/v1/runs/")
+        key, what = next(((rest[:-len(w) - 1], w) for w in ("state", "frames") if rest.endswith("/" + w)), (rest, ""))
         entry = OBS.get(key)
         status, body = entry[what] if entry and what in entry else (404, {"error": f"no run {key}"})
         data = json.dumps(body).encode()
@@ -113,8 +114,8 @@ check("... no parent, not the default", m["parent"] is None and m["default"] is 
 check("... the provenance: the goal run, its key, the robot, its start pose and the Observatory's map it was read from",
       m["provenance"] == {"goal_run": placed, "run_key": "duck/apartment/mc-1", "robot": "fake-1", "start_pose": {"x": 0.0, "y": 0.0, "yaw": 0.0},
                           "from": {"t": 12.5, "world": 2}, "observatory": OBS_URL, "mapper": None}, m["provenance"])
-check("the Observatory was asked for the run's state, then for the frames of its last tick, by the run's key, and nothing else",
-      [(p, q) for p, q in ASKED] == [("/api/v1/runs/duck/apartment/mc-1/state", {}),
+check("the Observatory was asked for the run (is it over?), its state, then the frames of its last tick, by the run's key, and nothing else",
+      [(p, q) for p, q in ASKED] == [("/api/v1/runs/duck/apartment/mc-1", {}), ("/api/v1/runs/duck/apartment/mc-1/state", {}),
                                     ("/api/v1/runs/duck/apartment/mc-1/frames", {"from": ["12.5"], "to": ["12.5"]})], ASKED)
 st, files = call("GET", "/sites/flat/maps/" + m["id"])
 g = gridfile.read(tmp / "state" / "site-maps" / m["sha256"] / "map.yaml", sha256=m["sha256"])
@@ -153,12 +154,20 @@ st, b = call("POST", "/sites/flat/maps/save", {"run": add_run(key="duck/apartmen
 check("a placed run saved with default: true takes the default in the same call",
       st == 201 and b["map"]["default"] and call("GET", "/sites/flat")[1]["site"]["default_map"] == b["map"]["id"], b)
 
+OBS["duck/apartment/mc-stopped"] = answer(status="stopped")
+st, b = call("POST", "/sites/flat/maps/save", {"run": add_run(key="duck/apartment/mc-stopped", start_pose={"x": 0, "y": 0, "yaw": 0}), "name": "Stopped run"})
+check("a run the Observatory reads as stopped (cancelled, repaired) is saved: its map is what the run had", st == 201 and b["map"]["name"] == "Stopped run", (st, b))
+
 # --- refusals: each before anything is kept --------------------------------------------------------------------------------
 OBS["duck/apartment/mc-empty"] = answer(world_index=-1)
 OBS["duck/apartment/mc-unknown"] = answer(grid={**GRID, "cells": "?" * 12})
-OBS["duck/apartment/mc-noticks"] = {"state": (409, {"error": "the run has no ticks yet"}), "frames": (200, {"t": [], "worlds": {}})}
-OBS["duck/apartment/mc-broken"] = {"state": (200, {"t": 1.0, "world_index": 0}), "frames": (200, {"worlds": {"0": {"grid": {"res": 0.05}}}})}
-OBS["duck/apartment/mc-nograd"] = {"state": (200, {"t": 1.0, "world_index": 0}), "frames": (200, {"t": [1.0], "worlds": {}})}
+OBS["duck/apartment/mc-live"] = answer(status="live")
+OBS["duck/apartment/mc-broken-run"] = answer(status="broken")
+OBS["duck/apartment/mc-other"] = answer(goal_run={"id": 424242})
+OBS["duck/apartment/mc-nostateworld"] = {"": (200, {"status": "ended"}), "state": (200, {"t": 1.0, "tick": None}), "frames": (200, {})}
+OBS["duck/apartment/mc-noticks"] = {"": (200, {"status": "ended"}), "state": (409, {"error": "the run has no ticks yet"}), "frames": (200, {"t": [], "worlds": {}})}
+OBS["duck/apartment/mc-broken"] = {"": (200, {"status": "ended"}), "state": (200, {"t": 1.0, "world_index": 0}), "frames": (200, {"worlds": {"0": {"grid": {"res": 0.05}}}})}
+OBS["duck/apartment/mc-nograd"] = {"": (200, {"status": "ended"}), "state": (200, {"t": 1.0, "world_index": 0}), "frames": (200, {"t": [1.0], "worlds": {}})}
 shared = add_run(key="duck/apartment/mc-1", state="reached", start_pose={"x": 0, "y": 0, "yaw": 0})
 cases = [
     ("a run that is not there", {"run": 99999}, 404, "not_found"),
@@ -178,6 +187,10 @@ cases = [
     ("a run that planned on a map it was given", {"run": add_run(map_mode="prior", map="first-walk", start_pose={"x": 0}), "name": "X"}, 422, "not_a_live_map"),
     ("a run on the simulator's scene as its map", {"run": add_run(map_mode="scene", start_pose={"x": 0}), "name": "X"}, 422, "not_a_live_map"),
     ("a run of a robot with no map of its own", {"run": add_run(robot="fake-nomap"), "name": "X"}, 422, "not_a_live_map"),
+    ("a run the Observatory is still reading (live): not final yet", {"run": add_run(key="duck/apartment/mc-live"), "name": "X"}, 409, "run_not_final"),
+    ("a run the Observatory reads as broken", {"run": add_run(key="duck/apartment/mc-broken-run"), "name": "X"}, 409, "run_broken"),
+    ("a key that is another goal run's in the Observatory", {"run": add_run(key="duck/apartment/mc-other"), "name": "X"}, 502, "observatory_bad_answer"),
+    ("a state with no map index (a run with signals and no ticks)", {"run": add_run(key="duck/apartment/mc-nostateworld"), "name": "X"}, 422, "no_live_map"),
     ("a run the Observatory has no record of", {"run": add_run(key="duck/apartment/mc-gone"), "name": "X"}, 409, "run_not_in_observatory"),
     ("a run with no map in force at its last tick", {"run": add_run(key="duck/apartment/mc-empty"), "name": "X"}, 422, "no_live_map"),
     ("a run with no ticks yet", {"run": add_run(key="duck/apartment/mc-noticks"), "name": "X"}, 422, "no_live_map"),
