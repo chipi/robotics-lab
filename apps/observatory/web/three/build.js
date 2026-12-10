@@ -306,6 +306,7 @@ function robotMesh(r, h, hex) {
       marker.updateMatrixWorld(true);       // the shader reads the matrix, which was built before this call
     };
     wedge.onBeforeRender = fit; marker.children[0].onBeforeRender = fit;
+    marker.traverse((o) => { o.raycast = () => {}; });       // a marker over the floor round the robot is not a thing to click: it covered what lies within 14 px of it
     g.add(ring(r), marker);
     g.userData.foot = { r, marker };
   }

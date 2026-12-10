@@ -4,6 +4,7 @@ ring and the heading wedge is drawn at least MARKER_PX in radius on the screen, 
 Desktop and phone widths.
 Run: cd apps/observatory && uv run python tests/test_footprint_marker_pages.py"""
 
+import math
 import tempfile
 from pathlib import Path
 
@@ -56,6 +57,12 @@ with tempfile.TemporaryDirectory() as tmp:
             d = radii_px(page)
             check(f"{tag}: at the default zoom the true ring is small (a dot)", d["true_px"] < MARKER_PX * 0.6 and d["r"] == RADIUS, d)
             check(f"must fail: {tag}: the footprint is drawn at least {MARKER_PX} px in radius at the default zoom", d["marker_px"] >= MARKER_PX - 0.5, d)
+            c = page.evaluate(f"window.miniview.internals.adapter.project({page.evaluate(FOOT)['at']})")
+            cy, sy = math.cos(POSE[2]), math.sin(POSE[2])
+            page.mouse.click(c[0] + 9 * cy - 3 * sy, c[1] - 9 * sy - 3 * cy)       # 9 px ahead and 3 px left of the robot: past its 6 px cylinder and off its heading line, inside the marker's wedge
+            page.wait_for_timeout(500)
+            sel = page.evaluate("window.miniview.state().selection")
+            check(f"must fail: {tag}: the marker is not a click target: a click inside the wedge, off the robot's own drawing, selects nothing", sel is None, sel)
             box = page.locator("#stage").bounding_box() if page.locator("#stage").count() else page.locator("canvas").first.bounding_box()
             page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             for _ in range(8):
