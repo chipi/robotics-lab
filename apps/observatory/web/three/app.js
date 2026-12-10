@@ -602,6 +602,8 @@ const adapter = {
     walk(scene);
     return out;
   }),
+  // the belief robot's footprint as drawn (for this repository's tests): where it is, its true radius, and the radius of the marker that never draws it smaller than MARKER_PX (m)
+  footprint: () => { const g = RW?.obj['belief.pose']; return g?.userData.foot ? { at: g.getWorldPosition(new THREE.Vector3()).toArray(), r: g.userData.foot.r, markerR: (g.userData.foot.marker?.scale.x ?? 1) * g.userData.foot.r } : null; },
   // the anomaly pins as drawn in the frame being looked at: [{t, severity, source, belief, truth, past}] (past: at or before the playhead, drawn at full strength; for this repository's tests), and whether they are shown
   anomalies: () => (R() ? { pins: R().anomalies, visible: R().obj.anomalies.visible && S.shown('anomalies') } : null),
   // what the analysis found, as pinned in the frame being looked at: [{t, anomaly, detector, severity, belief, truth, past}] (for this repository's tests)

@@ -220,6 +220,10 @@ export function buildScene(sc, cut = 0.5) {
 // screen (LABEL_PX tall, whatever the zoom or the distance), set at each draw for the pane being drawn: sized in metres it was a few pixels
 // high at the default view's 11 m.
 const LABEL_PX = 20, _lp = new THREE.Vector3();
+// the metres one screen pixel covers at a point, in the pane being drawn (RES is its size)
+const metresPerPx = (cam, p) => (cam.isOrthographicCamera ? (cam.top - cam.bottom) / cam.zoom / RES.value.y
+  : (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(0.01, -p.clone().applyMatrix4(cam.matrixWorldInverse).z)) / RES.value.y);
+const MARKER_PX = 14;
 function labelSprite(text, hex, prio = 0) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), px = 28;
   g.font = `600 ${px}px ui-monospace, monospace`;
@@ -235,9 +239,7 @@ function labelSprite(text, hex, prio = 0) {
   const aspect = c.width / c.height;
   s.userData.aspect = aspect; s.userData.prio = prio;
   s.onBeforeRender = (renderer, scene, cam) => {
-    const metresPerPx = cam.isOrthographicCamera ? (cam.top - cam.bottom) / cam.zoom / RES.value.y
-      : (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(0.01, -s.getWorldPosition(_lp).applyMatrix4(cam.matrixWorldInverse).z)) / RES.value.y;
-    const h = LABEL_PX * metresPerPx;
+    const h = LABEL_PX * metresPerPx(cam, s.getWorldPosition(_lp));
     s.scale.set(h * aspect, h, 1);
     s.updateMatrixWorld();                      // the sprite's shader reads the scale from its world matrix, which was built before this call
   };
@@ -284,14 +286,28 @@ function robotMesh(r, h, hex) {
   const dot = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, h], 3));
   g.add(new THREE.Points(dot, new THREE.PointsMaterial({ color: hex, size: 7, sizeAttenuation: false, toneMapped: false })));
   // the footprint on the floor, which the top view looks straight down on, where the cylinder's one-pixel edge and the dot were all there was
-  // of the robot: a ring of its radius, two pixels wide, and the heading as a wedge that points the way it faces (+x of the robot)
+  // of the robot: a ring of its radius, two pixels wide, true at any zoom. A small robot at a wide zoom is a dot (the duck's 0.083 m is about 6 px
+  // at the default view), so the heading wedge and a second ring are drawn at the true size or MARKER_PX in radius on the screen, whichever is bigger:
+  // zoomed out they stand round the true ring, zoomed in until the true ring is bigger they are the true ring and wedge. +x of the robot is its heading
   if (r > 0) {
-    const N = 48, circle = [];
-    for (let k = 0; k <= N; k++) circle.push(r * Math.cos((2 * Math.PI * k) / N), r * Math.sin((2 * Math.PI * k) / N), 0);
-    const edge = new ThickLine(hex, 2);
-    edge.set(new Float32Array(circle), N + 1); edge.range(0, N + 1);
-    const wedge = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([r, 0, 0, 0.1 * r, 0.55 * r, 0, 0.1 * r, -0.55 * r, 0], 3));
-    g.add(edge, new THREE.Mesh(wedge, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })));
+    const ring = (rad) => {
+      const N = 48, circle = [];
+      for (let k = 0; k <= N; k++) circle.push(rad * Math.cos((2 * Math.PI * k) / N), rad * Math.sin((2 * Math.PI * k) / N), 0);
+      const edge = new ThickLine(hex, 2);
+      edge.set(new Float32Array(circle), N + 1); edge.range(0, N + 1);
+      return edge;
+    };
+    const marker = new THREE.Group();
+    const wedge = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([r, 0, 0, 0.1 * r, 0.55 * r, 0, 0.1 * r, -0.55 * r, 0], 3)),
+      new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    marker.add(ring(r), wedge);
+    const fit = (renderer, scene, cam) => {
+      marker.scale.setScalar(Math.max(1, (MARKER_PX * metresPerPx(cam, marker.getWorldPosition(_lp))) / r));
+      marker.updateMatrixWorld(true);       // the shader reads the matrix, which was built before this call
+    };
+    wedge.onBeforeRender = fit; marker.children[0].onBeforeRender = fit;
+    g.add(ring(r), marker);
+    g.userData.foot = { r, marker };
   }
   return g;
 }
