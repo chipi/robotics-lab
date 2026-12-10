@@ -2,7 +2,7 @@
 sites. No HTTP in here: `api.py` is one client of this, a test is another.
 
 Time is injected (`clock` for durations, `wall` for stamps), and `tick()` is what moves things on: in
-service each robot has its own thread calling `tick_robot`, so a robot that stops answering holds up
+service each robot has two threads (one reads it, one drives its run), so a robot that stops answering holds up
 only itself (§3.3.1); a test calls `tick()` by hand with a fake clock."""
 
 import sys
@@ -117,8 +117,14 @@ class MissionControl:
             self.tick_robot(rt)
 
     def tick_robot(self, rt: RobotRuntime) -> None:
+        self._read_robot(rt)
+        self._drive_robot(rt)
+
+    def _read_robot(self, rt: RobotRuntime) -> None:
         rt.poll()
         rt.gate.tick()
+
+    def _drive_robot(self, rt: RobotRuntime) -> None:
         with rt.mutex:
             act, nav = rt.active, rt.navigator
             if nav is None or act is None:
@@ -127,28 +133,32 @@ class MissionControl:
             self._sync(rt, act)
 
     def start(self) -> None:
-        """One thread per robot."""
+        """Two threads per robot: one reads it, one drives its run. A run's record is written, with the robot's lock held, by the second
+        (and by requests), and a disk that stalls there must not stop the first: `online` is the age of the robot's last answer (RFC-0014
+        section 3.3.1), and a robot that answers is not offline because a commit is slow."""
         for rt in self.robots.values():
-            t = threading.Thread(target=self._loop, args=(rt,), name=f"robot-{rt.cfg.id}", daemon=True)
-            t.start()
-            self._threads.append(t)
+            for step, role in ((self._read_robot, "read"), (self._drive_robot, "drive")):
+                t = threading.Thread(target=self._loop, args=(rt, step, role), name=f"robot-{rt.cfg.id}-{role}", daemon=True)
+                t.start()
+                self._threads.append(t)
 
-    def _loop(self, rt: RobotRuntime) -> None:
+    def _loop(self, rt: RobotRuntime, step, role: str) -> None:
         while not self._stopping.is_set():
             try:
-                self.tick_robot(rt)
-                rt.said.pop("tick", None)
+                step(rt)
+                rt.said.pop(f"tick-{role}", None)
             except (OSError, GateError, ProtocolError) as exc:
                 self.bus.emit("error", robot=rt.cfg.id, message=f"{type(exc).__name__}: {exc}")
             except Exception as exc:        # a bug is said once per type, with its traceback; the loop lives on either way
-                rt.unexpected("tick", exc)
+                rt.unexpected(f"tick-{role}", exc)
             self._stopping.wait(TICK_S)
 
     def close(self) -> None:
         self._stopping.set()
         self.bus.wake()
+        deadline = time.monotonic() + 2.0
         for t in self._threads:
-            t.join(timeout=2.0)
+            t.join(timeout=max(0.0, deadline - time.monotonic()))
         self.store.close()
 
     # --- robots --------------------------------------------------------------------------------------

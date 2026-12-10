@@ -150,7 +150,8 @@ an area or corridor reservation, held by one run at a time, keeps them apart.
 
 Built already, which the first version listed as gaps (section 0):
 
-- A thread per robot (`core.py`, `robot-<id>`), so a slow robot never holds another's commands.
+- Two threads per robot (`core.py`, `robot-<id>-read` and `robot-<id>-drive`), so a slow robot never
+  holds another's commands.
 - STOP ALL sends to every robot at once and answers within 3 s (`STOP_ALL_WAIT_S`), robot by robot.
 - `allow_real_runs` is per robot, in its robot file (`robots.py`, `real_run_refusal`).
 
