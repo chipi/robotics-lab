@@ -122,6 +122,11 @@
         {"name": "nxt-web", "what": "the connector, run with --sim: a simulated world on MuJoCo (Facts says which engine), its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
       ],
       "sensors": {"colour": null},
+      "locomotion": {
+        "yaw_max_rad_s": 1.85,
+        "measured": "the MuJoCo model's value, not the brick's: the Shooterbot model's tracks turn about 1.85 rad/s at 50 percent each way (the value the MuJoCo robot file carried, RFC-0037 step 4; every number of the model is an assumption until D1 measures the brick). The real brick keeps the base 1.5, assumed, not measured (K16).",
+        "why": "what Mission Control turns a turn rate into a track command by in the simulator: with the real brick's 1.5 a commanded 1 rad/s would turn the MuJoCo robot by about half of it. simhost gives lego-connect the same number (simhost.nxt.MUJOCO_FULL_TURN_RPS), so the adapter and the connector agree"
+      },
       "capabilities": {
         "recognisers": [],
         "guardrails": ["stuck", "time_limit", "max_speed"],

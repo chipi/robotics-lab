@@ -79,8 +79,12 @@ check("with no variant named the pointer file's robot runs as real (the nxt-web 
 # --- the adapter: speeds from the profile, address from the installation -----------------------------------------------------------
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 a = NxtAdapter(RobotConfig(POINTER))
-check("the adapter takes 0.3 m/s from the profile and 1.85 rad/s, MuJoCo's full turn, from the robot file's full_turn_rps; the file names no speed", (a.max_vx, a.max_vyaw) == (0.3, 1.85) and "full_speed_mps" not in POINTER["adapter"] and POINTER["adapter"]["full_turn_rps"] == 1.85, (a.max_vx, a.max_vyaw))
+check("in the sim variant the adapter takes 0.3 m/s from the profile and 1.85 rad/s, MuJoCo's full turn, from the profile's sim variant; the robot file names neither", (a.max_vx, a.max_vyaw) == (0.3, 1.85) and "full_speed_mps" not in POINTER["adapter"] and "full_turn_rps" not in POINTER["adapter"], (a.max_vx, a.max_vyaw))
 check("full forward and a full turn make the track percents the old file's numbers did, with the turn at 1.85 rad/s", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.85) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.85)))
+install("real2.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})
+real_a = NxtAdapter(RobotConfig(POINTER))
+check("a real-brick registration gets the profile's 1.5 rad/s (assumed, not measured), never MuJoCo's 1.85", (real_a.max_vx, real_a.max_vyaw) == (0.3, 1.5) and real_a.tracks(0.0, 1.5) == (-50, 50), (real_a.max_vx, real_a.max_vyaw))
+install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 check("nxt-web's gate socket is the installation's connection, not a localhost in the code", a.address_text == GATE, a.address_text)
 nav = a.make_navigator(None)
 check("make_navigator is the duck's client to lab-nav-server (RFC-0038 step 10, no longer a 501): at its own default address when nothing names one",
@@ -132,7 +136,7 @@ prof["locomotion"]["cruise_mps"], prof["locomotion"]["yaw_max_rad_s"] = 0.2, 2.0
 (other / "registration.json").write_text(json.dumps({"registration": 1, "name": "nxt-shooterbot", "profile": "profile.json"}))
 install("other.json", registration=other / "registration.json", variant="sim")
 b = NxtAdapter(RobotConfig(POINTER))
-check("a profile with another speed drives the adapter's (the robot file's turn rate still wins over the profile's)", (b.max_vx, b.max_vyaw) == (0.2, 1.85), (b.max_vx, b.max_vyaw))
+check("a profile with another speed drives the adapter's (the sim variant's turn rate still wins over the base's)", (b.max_vx, b.max_vyaw) == (0.2, 1.85), (b.max_vx, b.max_vyaw))
 
 # --- the old file loads as it did --------------------------------------------------------------------------------------------------
 for label, setup in (("no installation names the NXT", lambda: os.environ.__setitem__(installation.ENV, str(tmp / "absent.json"))),

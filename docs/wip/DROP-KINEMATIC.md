@@ -9,8 +9,9 @@ built.
 
 1. `turn_rad_s`, `turn_slip` and `track_geometry` are refused by name in `--sim-params`
    (`WorldParams.from_dict`), saying they went with the kinematic engine. Test first.
-2. One robot folder: `robots.nxt-registered` (id `nxt-1`) takes MuJoCo's `full_turn_rps` 1.85;
-   `robots.nxt-mujoco` is removed and its users repointed.
+2. One robot folder: `robots.nxt-registered` (id `nxt-1`); `robots.nxt-mujoco` is removed and its
+   users repointed. (Later answer: the file keeps no turn rate, the real brick's 1.5 stays, and the
+   simulator path overrides it with MuJoCo's 1.85: commit 5.)
 3. The decision is ADR-0039 (the repo has no `docs/history/0002-decisions.md` and no D-NNNN
    entries).
 
@@ -50,10 +51,10 @@ runs, and stays as the record of how `COMPARISON.md` was made.
 
 ## Not covered
 
-- A real brick: the registered robot file now sets `full_turn_rps` 1.85 for every variant, so a
-  real NXT behind that file is commanded to turn at 1.85 rad/s for a full turn unless an
-  installation overrides the adapter block; the profile's own 1.5 is no longer what the file asks
-  for.
+- A real brick: the registered robot file names no turn rate, so a real NXT keeps the profile's 1.5
+  (assumed, not measured, as before). The simulator's 1.85 comes from the profile's `sim` variant
+  (Mission Control) and from `simhost.nxt.MUJOCO_FULL_TURN_RPS` (lego-connect); a test holds the two
+  equal. A connector started by hand on the sim without `--full-turn-rps` would resolve 1.5.
 - Docker: whether nxt-web's image carries MuJoCo was not checked; the image test runs `--fake`.
 - Other worktrees and `~/.config/robotics-lab` files that may name the removed kind were not read.
 

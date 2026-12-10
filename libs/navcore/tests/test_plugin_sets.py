@@ -36,7 +36,7 @@ PINNED = {
     "ev3": {"pivot_vx": 0.0, "pivot_drop_m": 0.11, "pivot_edge_m": 0.11, "tight_pivot_m": 0.11, "arc_clear_mm": 245,
             "reflex_ahead_m": 0.33, "reflex_half_w_m": 0.11, "emergency_mm": 150, "scale": 1.0},
 }
-STAND_TURN = {"nxt": 1.5, "ev3": 4.2}      # locomotion.yaw_max_rad_s of each profile
+STAND_TURN = {("nxt", "real"): 1.5, ("nxt", "sim"): 1.85, ("ev3", "real"): 4.2, ("ev3", "sim"): 4.2}      # locomotion.yaw_max_rad_s of each profile variant (the NXT's sim is the MuJoCo model's)
 STATE = {"t_ns": 1, "odom": {"position": [0.0, 0.0, 0.0], "yaw": 0.0}}
 FRAME = {"t_ns": 1, "range_m": 0.5, "seq": 1}
 
@@ -144,7 +144,7 @@ for robot, variants in SETS.items():
               (loc.landmarks, loc.closure_agree_m, loc.assoc_m, loc.unique_m) == (None, None, None, None))
         check(f"{tag} pinned: it turns on the spot at its profile's yaw_max_rad_s from the first moment, has no objects' step limit, looks along nothing, "
               f"surveys no turns and has no head footprint keys",
-              [lw.stand_turn_rate(t) for t in (0.0, 5.0)] == [STAND_TURN[robot]] * 2 and lw.step_over_m is None
+              [lw.stand_turn_rate(t) for t in (0.0, 5.0)] == [STAND_TURN[(robot, variant)]] * 2 and lw.step_over_m is None
               and (lk.along_m, lk.continue_m, lk.survey_steps, lk.survey_step_deg, lk.overhead_clear_m, lk.standoff_m) == (0.0, 0.0, 0, 0.0, None, None),
               ([lw.stand_turn_rate(t) for t in (0.0, 5.0)], lw.step_over_m))
         check(f"{tag} pinned: the ultrasonic reports no drop (NO_DROPS) and its obstacle memory reaches its own 0.8 m", rs.drops is NO_DROPS and rs.layer_m == 0.8,

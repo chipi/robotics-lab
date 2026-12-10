@@ -15,7 +15,8 @@ from support import StubRobot, check, finish, profile
 NXT, EV3 = profile("nxt"), profile("ev3")
 LIMITS = Limits(window_s=0.5, still_m=0.003, still_rad=0.01, max_s=3.0)
 
-for tag, prof, cruise, slowest, yaw_max, radius in (("nxt", NXT, 0.3, 0.1, 1.5, 0.10), ("ev3", EV3, 0.497, 0.17, 4.2, 0.11)):
+# the NXT profile here is the sim variant's (support.profile): its turn rate is the MuJoCo model's 1.85, the real brick's base is 1.5
+for tag, prof, cruise, slowest, yaw_max, radius in (("nxt", NXT, 0.3, 0.1, 1.85, 0.10), ("ev3", EV3, 0.497, 0.17, 4.2, 0.11)):
     d = DiffDrive(prof)
     check(f"{tag}: name, version and ident", (d.name, d.version, d.ident) == ("diffdrive", 1, "diffdrive@1"))
     check(f"{tag}: the speeds and turn rate are the profile's", (d.cruise_mps, d.slowest_mps, d.yaw_max_rad_s) == (cruise, slowest, yaw_max),

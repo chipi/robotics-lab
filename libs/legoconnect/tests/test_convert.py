@@ -50,9 +50,11 @@ check("to_twist reads the tracks back as a twist", to_twist(S, 50, 50) == (0.15,
 mc_file = REPO / "apps" / "mission-control" / "robots.nxt-registered" / "nxt-1.json"
 profile = REPO / "robots" / "nxt-shooterbot" / "profile.json"
 geometry = {"sprocket_diameter_m": 0.0382, "track_width_m": 0.16}
-s = settings.load(mc_file, profile, **geometry)
-check("the registered robot file's full_turn_rps (MuJoCo's turn) wins over the profile's yaw_max_rad_s, the speed is the profile's cruise_mps",
-      s.full_turn_rps == 1.85 and s.full_speed_mps == 0.3 and (s.sprocket_diameter_m, s.track_width_m) == (0.0382, 0.16), s)
+real = settings.load(mc_file, profile, **geometry)
+check("a real-brick connector: the registered robot file names no turn rate, so it is the profile's base yaw_max_rad_s 1.5, the speed the profile's cruise_mps",
+      real.full_turn_rps == 1.5 and real.full_speed_mps == 0.3 and (real.sprocket_diameter_m, real.track_width_m) == (0.0382, 0.16), real)
+s = settings.load(mc_file, profile, full_turn_rps=1.85, **geometry)          # the simulator host gives MuJoCo's turn on the command line
+check("the command line's 1.85 (simhost's MuJoCo turn) wins over the profile's 1.5", s.full_turn_rps == 1.85 and s.full_speed_mps == 0.3, s)
 check("with the profile alone: cruise_mps and yaw_max_rad_s", settings.load(None, profile, **geometry).full_turn_rps == 1.5)
 check("the command line wins over both", settings.load(mc_file, profile, full_turn_rps=2.0, **geometry).full_turn_rps == 2.0)
 check("the ports default to nxt-web's (C left, B right) and a given one wins", (s.left, s.right, s.invert_left) == ("C", "B", False)

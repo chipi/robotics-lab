@@ -24,6 +24,11 @@ from simhost.host import HostError, NxtHost, parse_nxt
 from simhost.simulator import command_of
 
 ENGINE = "mujoco"
+# What a full turn is on the MuJoCo model (the tracks 50 apart each way): about 1.85 rad/s, where the real brick's assumed 1.5 would turn the
+# model by about half a command. The connector resolves its turn rate from the robot file, then the profile's base locomotion (the brick's 1.5), so
+# the simulator host gives it this one on the command line; Mission Control gets the same number from the profile's sim variant. A real-brick
+# registration is never started here and keeps 1.5.
+MUJOCO_FULL_TURN_RPS = 1.85
 SETTLE_S = 15.0
 POSE_TOL = (1e-3, 1e-3, 1e-3)       # m, m, rad: the world's reset is exact; this is for the JSON round trip
 
@@ -155,7 +160,7 @@ def _connector_command(host: NxtHost) -> list | None:
     socks = host.connector_sockets
     return [str(c.program), "--gate", host.gate, "--socket", str(socks["robot"]), "--depth-socket", str(socks["depth"]),
             "--profile", str(c.profile), "--odom-sprocket-diameter-m", str(c.sprocket_diameter_m),
-            "--odom-track-width-m", str(c.track_width_m)] + (["--robot-file", str(c.robot_file)] if c.robot_file else [])
+            "--odom-track-width-m", str(c.track_width_m), "--full-turn-rps", str(MUJOCO_FULL_TURN_RPS)] + (["--robot-file", str(c.robot_file)] if c.robot_file else [])
 
 
 def _ask(path: Path, method: str, params: dict | None = None):
