@@ -2,9 +2,8 @@
 `hello` and `robot.state`, and a `depth` socket that streams `range.frame`, both through `simhost.socket`; a second reset restarts both;
 `down` stops the connector with nxt-web and leaves no socket. The truth stays nxt-web's own port (ADR-0022): nothing here reads it
 through the connector. Real nxt-web (--sim) and real lego-connect, on free loopback ports, nothing of the duck's, no brick.
-
-Both kinds are one code path (nxt.py); the kinematic world runs anywhere, the MuJoCo one where the meshes are built
-(make ldraw-fetch robots-lego), else it prints SKIP and says why. Needs nxt-web's venv (make nxt-sync) and the connector's
+The NXT's one kind runs nxt-web on MuJoCo, where the meshes are built
+(make ldraw-fetch robots-lego), else it prints SKIP and says why (CI turns a SKIP into a failure). Needs nxt-web's venv (make nxt-sync) and the connector's
 (make libs-sync). Run: make test-simhost-nxt, or `uv run python tests/test_nxt_connector.py` in libs/simhost."""
 
 import atexit
@@ -25,7 +24,7 @@ REPO = Path(__file__).resolve().parents[3]
 PROJECT = REPO / "apps" / "nxt-web"
 CONNECT = REPO / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
-D = 0.3 / (100 * 9.0) * 360.0 / math.pi          # the kinematic world's tachos' geometry; the odometry is not what this test judges
+D = 0.3 / (100 * 9.0) * 360.0 / math.pi          # the sprocket the tachos imply; the odometry is not what this test judges
 
 failures = []
 
@@ -83,7 +82,7 @@ def run(kind: str) -> None:
     h = simhost.parse({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(state),
                        "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(PROJECT), "gate": f"127.0.0.1:{gate}"},
                        "scene": str(REPO / "scenes" / "apartment" / "scene.json"), "start": [0, 2.3, math.pi / 2],
-                       "connector": {"sprocket_diameter_m": D, "track_width_m": 0.4}}, tmp / f"{kind}.json")
+                       "connector": {"sprocket_diameter_m": D, "track_width_m": 0.1599}}, tmp / f"{kind}.json")
     robot, depth = simhost.socket(h, "robot"), simhost.socket(h, "depth")
     check(f"{kind}: the host names a robot and a depth socket, no map and no gate socket (the NXT has no map; nxt-web's gate is TCP)",
           robot is not None and depth is not None and simhost.socket(h, "map") is None and simhost.socket(h, "gate") is None, (robot, depth))
@@ -119,7 +118,6 @@ def run(kind: str) -> None:
           and not nxt.command_of(second[0]) and not nxt.command_of(second[1]), [str(p) for p in pids if p.exists()])
 
 
-run("nxt-kinematic-sim")
 if not MESHES.is_file():
     print(f"SKIP nxt-mujoco-sim: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
 elif not nxt.has_mujoco(PROJECT):

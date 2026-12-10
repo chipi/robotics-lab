@@ -155,8 +155,8 @@ test-control: control-sync nxt-sync libs-sync ## Mission Control against the fak
 	@echo "test-control PASS"
 
 .PHONY: test-floor-plan-sim
-test-floor-plan-sim: control-sync nxt-sync libs-sync observatory-sync ## RFC-0040 S4's acceptance: the simulated apartment's floor plan imported by hand in the page, a goal planned on it as a prior map in nxt-web --sim (kinematic; FP_ENGINE=mujoco for MuJoCo, which wants the simulator lock: scripts/sim-lock -- make test-floor-plan-sim FP_ENGINE=mujoco), the run read in the Observatory
-	@log=$$(mktemp); if (cd $(CONTROL_DIR) && uv run --frozen python tests/test_floor_plan_sim.py $(if $(FP_ENGINE),--engine $(FP_ENGINE))) >$$log 2>&1; then cat $$log; rm -f $$log; echo "test-floor-plan-sim PASS"; \
+test-floor-plan-sim: control-sync nxt-sync libs-sync observatory-sync ## RFC-0040 S4's acceptance: the simulated apartment's floor plan imported by hand in the page, a goal planned on it as a prior map in nxt-web --sim (on MuJoCo, which wants the simulator lock: scripts/sim-lock -- make test-floor-plan-sim), the run read in the Observatory
+	@log=$$(mktemp); if (cd $(CONTROL_DIR) && uv run --frozen python tests/test_floor_plan_sim.py) >$$log 2>&1; then cat $$log; rm -f $$log; echo "test-floor-plan-sim PASS"; \
 	  else cat $$log; rm -f $$log; echo "test-floor-plan-sim FAIL"; exit 1; fi
 
 .PHONY: telemetry-send-check
@@ -255,7 +255,7 @@ test-lego: libs-sync nxt-sync ## The capability plugins in navcore.plugins (RFC-
 	@echo "test-lego PASS"
 
 .PHONY: test-lego-connector
-test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 3.4) in front of nxt-web --sim and, where the meshes are built, of the EV3 gate on MuJoCo (tacho, ports, gyro heading), on free loopback ports: states, a move, the 15 cm stop, the deadman, the lease, a new epoch (no simulator of the duck, no brick; uses nxt-web's venv for the gate)
+test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 3.4) in front of nxt-web --sim and of the EV3 gate, both on MuJoCo (tacho, ports, gyro heading), on free loopback ports: states, a move, the 15 cm stop, the deadman, the lease, a new epoch (no simulator of the duck, no brick; uses nxt-web's venv for the gate)
 	@log=$$(mktemp); \
 	  if (cd libs/legoconnect && NXT_WEB=$(abspath $(NXT_DIR))/.venv/bin/nxt-web uv run --frozen python tests/test_nxt_sim.py) >$$log 2>&1; then echo "PASS libs/legoconnect/tests/test_nxt_sim.py"; \
 	  else echo "FAIL libs/legoconnect/tests/test_nxt_sim.py"; cat $$log; rm -f $$log; echo "test-lego-connector FAIL"; exit 1; fi; rm -f $$log
@@ -265,7 +265,7 @@ test-lego-connector: libs-sync nxt-sync ## The LEGO connector (RFC-0038 section 
 	@echo "test-lego-connector PASS"
 
 .PHONY: test-simhost-nxt
-test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b), and the EV3's in front of its gate on MuJoCo (step 11): after a reset a live robot socket answers hello and a depth socket streams range.frame, on the kinematic world and, where the meshes are built (make ldraw-fetch robots-lego), on MuJoCo; down leaves no process and no socket (free loopback ports; no duck, no brick)
+test-simhost-nxt: libs-sync nxt-sync ## The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b), and the EV3's in front of its gate on MuJoCo (step 11): after a reset a live robot socket answers hello and a depth socket streams range.frame, on MuJoCo (the meshes: make ldraw-fetch robots-lego); down leaves no process and no socket (free loopback ports; no duck, no brick)
 	@log=$$(mktemp); \
 	  if (cd libs/simhost && uv run --frozen python tests/test_nxt_connector.py) >$$log 2>&1; then grep -E "^SKIP" $$log || true; echo "PASS libs/simhost/tests/test_nxt_connector.py"; \
 	  else echo "FAIL libs/simhost/tests/test_nxt_connector.py"; cat $$log; rm -f $$log; echo "test-simhost-nxt FAIL"; exit 1; fi; rm -f $$log
@@ -419,10 +419,6 @@ sim-savemap: control-sync duck-sync observatory-sync ## NOT in CI: RFC-0040 step
 .PHONY: sim-nxt
 sim-nxt: control-sync nxt-sync observatory-sync ## NOT in CI: Mission Control on the NXT simulator (phase 5 item 4d unit D7): simhost starts nxt-web --sim in the apartment, a client drives it by hand through the API, hits a wall, STOP, takeover, deadman, and the run it left opens in the Observatory with the truth (no Pollen, no brick, ~1 min); ARGS="--only wall,stop" picks scenarios
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py $(ARGS)
-
-.PHONY: sim-nxt-mujoco
-sim-nxt-mujoco: control-sync nxt-sync observatory-sync ## NOT in CI: sim-nxt on MuJoCo (RFC-0037 step 4): the host kind nxt-mujoco-sim starts nxt-web --sim --engine mujoco and robots.nxt-mujoco/nxt-mj-1.json is the robot; the same scenarios, and the run records its engine (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
-	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py --kind nxt-mujoco-sim $(ARGS)
 
 .PHONY: sim-ev3
 sim-ev3: control-sync nxt-sync ## NOT in CI: Mission Control on the EV3 base in MuJoCo (LEGO-V1 step 2): simhost starts the EV3 gate with --sim-mujoco (host kind ev3-mujoco-sim), robots.ev3-mujoco/ev3-mj-1.json is the robot; a client drives it by hand through the API, hits a wall, the deadman, a reset to the start pose (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)

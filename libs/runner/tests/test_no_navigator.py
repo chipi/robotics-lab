@@ -37,8 +37,11 @@ bare.parent.mkdir()
 bare.write_text(json.dumps({"registration": 1, "name": "nxt-shooterbot", "profile": str(REPO / "robots" / "nxt-shooterbot" / "profile.json")}))
 inst = tmp / "installation.json"
 inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"registration": str(bare)}}}))
+(tmp / ".venv" / "bin").mkdir(parents=True)          # nxt-web's interpreter: the NXT kind's parse asks it whether MuJoCo imports
+(tmp / ".venv" / "bin" / "python").write_text("#!/bin/sh\nexit 0\n")
+(tmp / ".venv" / "bin" / "python").chmod(0o755)
 host_file = tmp / "host.json"
-host_file.write_text(json.dumps({"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "state"),
+host_file.write_text(json.dumps({"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "state"),
                                  "nxt_web": {"url": "http://127.0.0.1:1", "project": str(tmp)}, "scene": str(REPO / "scenes" / "apartment" / "scene.json"),
                                  "start": [0, 2, 1.5707963], "params": None}))
 os.environ[installation.ENV] = str(inst)

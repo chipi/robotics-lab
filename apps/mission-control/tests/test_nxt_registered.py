@@ -79,8 +79,8 @@ check("with no variant named the pointer file's robot runs as real (the nxt-web 
 # --- the adapter: speeds from the profile, address from the installation -----------------------------------------------------------
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 a = NxtAdapter(RobotConfig(POINTER))
-check("the adapter takes 0.3 m/s and 1.5 rad/s from the profile; the robot file names neither", (a.max_vx, a.max_vyaw) == (0.3, 1.5) and "full_speed_mps" not in POINTER["adapter"], (a.max_vx, a.max_vyaw))
-check("full forward and a half turn make the track percents the old file's numbers did", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.5) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.5)))
+check("the adapter takes 0.3 m/s from the profile and 1.85 rad/s, MuJoCo's full turn, from the robot file's full_turn_rps; the file names no speed", (a.max_vx, a.max_vyaw) == (0.3, 1.85) and "full_speed_mps" not in POINTER["adapter"] and POINTER["adapter"]["full_turn_rps"] == 1.85, (a.max_vx, a.max_vyaw))
+check("full forward and a full turn make the track percents the old file's numbers did, with the turn at 1.85 rad/s", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.85) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.85)))
 check("nxt-web's gate socket is the installation's connection, not a localhost in the code", a.address_text == GATE, a.address_text)
 nav = a.make_navigator(None)
 check("make_navigator is the duck's client to lab-nav-server (RFC-0038 step 10, no longer a 501): at its own default address when nothing names one",
@@ -112,19 +112,16 @@ check("must fail: an installation that names only nxt-web's HTTP address is refu
       "connections.nxt-gate" in said and "RFC-0033" in said, said)
 install(variant="sim", connections={"nxt-gate": GATE})
 named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
-check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.5), (named.address_text, named.max_vx))
+check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.85), (named.address_text, named.max_vx))
 
-# the MuJoCo robot file (RFC-0037 step 4): the same registered robot, its own id and label, the turn rate MuJoCo's model has
+# one registered NXT robot file, on MuJoCo (ADR-0039): robots.nxt-mujoco, with its own id, is gone, and its turn rate is this file's
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
-mj_file = json.loads((CONTROL / "robots.nxt-mujoco" / "nxt-mj-1.json").read_text())
-mj = RobotConfig(mj_file)
-mja = NxtAdapter(mj)
-check("robots.nxt-mujoco/nxt-mj-1.json is the registered shooterbot in the sim variant, labelled MuJoCo, beside nxt-1 (a distinct id)",
-      mj.id == "nxt-mj-1" and mj.id != sim.id and "MuJoCo" in mj.label and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and mj.robot == "nxt-shooterbot", (mj.id, mj.label, mj.variant))
-check("it differs from nxt-1 only in the turn rate (MuJoCo's tracks turn 1.85 rad/s at 50 %, the 2D world's 0.675): speed and address are the profile's and the installation's",
-      (mja.max_vx, mja.max_vyaw, mja.address_text) == (0.3, 1.85, GATE) and mja.tracks(0.0, 1.85) == (-50, 50), (mja.max_vx, mja.max_vyaw, mja.address_text))
-check("the sim variant's description names both engines and says the numbers are assumptions",
-      "MuJoCo" in mj.capabilities["description"] and "assumptions" in mj.capabilities["description"], mj.capabilities["description"])
+mj = RobotConfig(POINTER)
+check("the one file is the registered shooterbot in the sim variant, with MuJoCo's turn rate, and no robots.nxt-mujoco folder or nxt-mj-1 file is left",
+      mj.id == "nxt-1" and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and NxtAdapter(mj).max_vyaw == 1.85
+      and not (CONTROL / "robots.nxt-mujoco").exists(), (mj.id, mj.variant))
+check("the sim variant's description names MuJoCo and says the numbers are assumptions",
+      "MuJoCo" in mj.capabilities["description"] and "assumptions" in mj.capabilities["description"] and "kinematic" not in mj.capabilities["description"], mj.capabilities["description"])
 
 # a profile of another number: the adapter reads the profile, not a constant of its own
 other = tmp / "nxt-other"
@@ -135,7 +132,7 @@ prof["locomotion"]["cruise_mps"], prof["locomotion"]["yaw_max_rad_s"] = 0.2, 2.0
 (other / "registration.json").write_text(json.dumps({"registration": 1, "name": "nxt-shooterbot", "profile": "profile.json"}))
 install("other.json", registration=other / "registration.json", variant="sim")
 b = NxtAdapter(RobotConfig(POINTER))
-check("a profile with other speeds drives the adapter's", (b.max_vx, b.max_vyaw) == (0.2, 2.0), (b.max_vx, b.max_vyaw))
+check("a profile with another speed drives the adapter's (the robot file's turn rate still wins over the profile's)", (b.max_vx, b.max_vyaw) == (0.2, 1.85), (b.max_vx, b.max_vyaw))
 
 # --- the old file loads as it did --------------------------------------------------------------------------------------------------
 for label, setup in (("no installation names the NXT", lambda: os.environ.__setitem__(installation.ENV, str(tmp / "absent.json"))),

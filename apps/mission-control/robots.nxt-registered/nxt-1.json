@@ -2,5 +2,5 @@
   "id": "nxt-1",
   "label": "NXT Shooterbot",
   "robot": "nxt-shooterbot",
-  "adapter": {"type": "nxt-web", "call_timeout_s": 5.0}
+  "adapter": {"type": "nxt-web", "call_timeout_s": 5.0, "full_turn_rps": 1.85}
 }

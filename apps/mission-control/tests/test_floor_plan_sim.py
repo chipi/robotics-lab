@@ -1,8 +1,8 @@
 """RFC-0040 step S4's acceptance: a floor plan of the simulated apartment imported BY HAND through the page, then a goal planned on it as a prior map in the
 simulator, recorded, and read in the Observatory.
 
-    cd apps/mission-control && uv run python tests/test_floor_plan_sim.py [--engine kinematic|mujoco] [--keep] [--shot FILE]
-    scripts/sim-lock -- sh -c 'cd apps/mission-control && uv run --frozen python tests/test_floor_plan_sim.py --engine mujoco'     (MuJoCo: through the lock)
+    cd apps/mission-control && uv run python tests/test_floor_plan_sim.py [--keep] [--shot FILE]
+    scripts/sim-lock -- sh -c 'cd apps/mission-control && uv run --frozen python tests/test_floor_plan_sim.py'     (MuJoCo, through the lock)
 
 The stack is test_nxt_navigator_sim.py's: nxt-web --sim in the apartment, `lego-connect` in front of it, `lab-nav-server` (the runner with the truth) and the
 navigator under it, all on free loopback ports and stopped by pid. Mission Control is this process, served on a port of 8891-8899, with a state folder. The
@@ -15,7 +15,7 @@ What is checked, against the simulator's truth and the Observatory's own reader:
 through the door gap the floor plan has (a free grid goes straight at y 2.0 across the wall) and never enters the stairs the plan drew; the run's `map` event
 says mode prior, source floor_plan and the sha256 of the stored pair; the Observatory's catalog loads it and its CLI lists it. The floor plan's own cells are
 compared with what the scene converter makes (the walls are the same where the scene has walls). Needs `make nxt-sync libs-sync control-sync observatory-sync`;
-the MuJoCo engine needs the built meshes (`make robots-lego`)."""
+it runs on MuJoCo, so it needs the built meshes (`make ldraw-fetch robots-lego`), else it prints SKIP (CI fails on one)."""
 
 import argparse
 import atexit
@@ -53,15 +53,14 @@ NXT_PROJECT = REPO / "apps" / "nxt-web"
 SCENE_FILE = REPO / "scenes" / "apartment" / "scene.json"
 REGISTRATION = REPO / "robots" / "nxt-shooterbot" / "registration.json"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
-ROBOT_FILES = {"kinematic": "robots.nxt-registered/nxt-1.json", "mujoco": "robots.nxt-mujoco/nxt-mj-1.json"}
-KINDS = {"kinematic": "nxt-kinematic-sim", "mujoco": "nxt-mujoco-sim"}
-GEOMETRY = {"kinematic": (0.03819718634205488, 0.4), "mujoco": (0.03819718634205488, 0.15986157215339955)}     # the simulator's own, as test_nxt_navigator_sim has them
+ROBOT_FILES = {"mujoco": "robots.nxt-registered/nxt-1.json"}
+KINDS = {"mujoco": "nxt-mujoco-sim"}
+GEOMETRY = {"mujoco": (0.03819718634205488, 0.15986157215339955)}     # the simulator's own (MjWorld.track_geometry), as test_nxt_navigator_sim has them
 START, GOAL = (-0.4, 2.3, math.pi / 2), (1.0, 2.0)
 GOAL_WITHIN_S = 150
 MAP_ID = "floor-plan-of-the-apartment"
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--engine", choices=sorted(KINDS))
 ap.add_argument("--keep", action="store_true")
 ap.add_argument("--shot", help="a screenshot of the page after the run (the stored map under the robot's goal)")
 ARGS = ap.parse_args()
@@ -290,11 +289,9 @@ def prove(engine: str) -> None:
             print(f"simhost.down: {exc}")
 
 
-engines = [ARGS.engine] if ARGS.engine else ["kinematic"]
-for e in engines:
-    if e == "mujoco" and not MESHES.is_file():
-        print(f"SKIP mujoco: no meshes in {MESHES.parent} (make robots-lego)")
-        continue
-    prove(e)
+if not MESHES.is_file():
+    print(f"SKIP mujoco: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
+else:
+    prove("mujoco")
 print(f"acceptance: {json.dumps(tally)}")
 finish("FLOOR PLAN IMPORTED BY HAND AND PLANNED ON IN THE SIMULATOR")

@@ -10,11 +10,11 @@ the gate's `<robot>-gate.sock` and the camera's `<robot>-camera.sock` there, unl
 map, gate, camera; the camera is served by the runner, RFC-0021 step 6). `truth_port` is the
 body server's (the evaluator's only); null on a host with no truth (the real duck behind its forwarded sockets).
 
-The host file above is the duck's (`pollen-duck-sim`). Its `kind` picks the reader (kinds.KINDS); the other kind,
-`nxt-kinematic-sim` (nxt-web --sim, no Pollen keys), is read into an NxtHost (docs/wip/NXT-D0.md); a third kind, `nxt-mujoco-sim` (RFC-0037),
-is the same file and contract with `--engine mujoco` (its parse refuses it when MuJoCo does not import in nxt-web's venv):
+The host file above is the duck's (`pollen-duck-sim`). Its `kind` picks the reader (kinds.KINDS); the NXT's kind, `nxt-mujoco-sim`
+(nxt-web --sim on MuJoCo, no Pollen keys; docs/wip/NXT-D0.md, RFC-0037, ADR-0039), is read into an NxtHost (its parse refuses a host when
+MuJoCo does not import in nxt-web's venv):
 
-    {"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": "~/.cache/nxt-sim",
+    {"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": "~/.cache/nxt-sim",
      "nxt_web": {"url": "http://127.0.0.1:8000", "project": "/work/robotics-lab/apps/nxt-web"},
      "scene": "scenes/apartment/scene.json", "start": [0, 0, 0], "params": null}
 
@@ -25,13 +25,13 @@ host:port of nxt-web's gate socket, where Mission Control reaches the robot (RFC
 
 An NXT host file with a `connector` block (RFC-0038 step 9b) also has the robot's `robot` and `depth` sockets, `<robot>.sock` and
 `<robot>-tof.sock` in `state`: a reset starts lego-connect in front of nxt-web's gate after nxt-web has settled, and stops it with nxt-web.
-The block names the effective wheel geometry of the simulated tachos (the engine's own: the kinematic world's, or MuJoCo's measured
-one), which the connector never guesses, and optionally `program` (default `libs/legoconnect/.venv/bin/lego-connect` beside the nxt-web
+The block names the effective wheel geometry of the simulated tachos (MuJoCo's own, measured from the model: about 0.16 m of track),
+which the connector never guesses, and optionally `program` (default `libs/legoconnect/.venv/bin/lego-connect` beside the nxt-web
 checkout), `profile` (default `robots/nxt-shooterbot/profile.json`) and `robot_file` (Mission Control's, whose adapter block's speeds win
 over the profile's). Without the block the host has neither socket and no connector is started. The truth stays nxt-web's own port:
 the connector never carries it (ADR-0022).
 
-    "connector": {"sprocket_diameter_m": 0.0382, "track_width_m": 0.4, "robot_file": "apps/mission-control/robots.nxt-mujoco/nxt-mj-1.json"}
+    "connector": {"sprocket_diameter_m": 0.0382, "track_width_m": 0.1599, "robot_file": "apps/mission-control/robots.nxt-registered/nxt-1.json"}
 
 A fourth kind, `ev3-mujoco-sim` (LEGO-V1 step 2), is read into an Ev3Host: the EV3's gate run with --sim-mujoco, in nxt-web's venv:
 
@@ -121,7 +121,7 @@ class Connector:
 
 @dataclass(frozen=True)
 class NxtHost:
-    """The host of `nxt-kinematic-sim`: nxt-web run with --sim (apps/nxt-web), nothing of Pollen's. A caller that reaches for
+    """The host of `nxt-mujoco-sim`: nxt-web run with --sim (apps/nxt-web), nothing of Pollen's. A caller that reaches for
     a duck field (microduck, sockets, scenarios) gets an AttributeError at once, not a wrong path."""
     source: Path
     kind: str
@@ -219,6 +219,8 @@ def parse(d: dict, source: Path):
         raise HostError(f"{source}: not a JSON object")
     if d.get("host") != VERSION:
         raise HostError(f"{source}: 'host' is {d.get('host')!r}, this reader knows version {VERSION}")
+    if d.get("kind") == "nxt-kinematic-sim":
+        raise HostError(f"{source}: the kind 'nxt-kinematic-sim' was removed with the kinematic engine (ADR-0039): the NXT's kind is 'nxt-mujoco-sim'")
     if d.get("kind") not in KINDS:
         raise HostError(f"{source}: 'kind' is {d.get('kind')!r}, known: {list(KINDS)}")
     return KINDS[d["kind"]].parse(d, source)

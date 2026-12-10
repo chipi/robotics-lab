@@ -39,7 +39,7 @@ check("full speed and a full turn the other way", to_tracks(S, 0.3, -1.5) == (10
 check("every output is a whole number in -100..100", all(isinstance(v, int) and -100 <= v <= 100
       for vx in (-9, -0.3, -0.07, 0, 0.11, 0.3, 9) for w in (-9, -1.5, -0.33, 0, 0.9, 1.5, 9) for v in to_tracks(S, vx, w)))
 
-# the turn scale is a setting: the MuJoCo robot file's 1.85 rad/s is a full turn there
+# the turn scale is a setting: the registered robot file's 1.85 rad/s (MuJoCo's) is a full turn there
 mj = Settings(0.3, 1.85, 0.038, 0.16)
 check("a turn of 1.85 rad/s is the full turn on the MuJoCo robot", to_tracks(mj, 0.0, 1.85) == (-50, 50))
 check("1 rad/s asked is 27 percent each way with 1.85, 33 with 1.5", to_tracks(mj, 0.0, 1.0) == (-27, 27) and to_tracks(S, 0.0, 1.0) == (-33, 33),
@@ -47,11 +47,11 @@ check("1 rad/s asked is 27 percent each way with 1.85, 33 with 1.5", to_tracks(m
 check("to_twist reads the tracks back as a twist", to_twist(S, 50, 50) == (0.15, 0.0) and to_twist(S, -25, 25) == (0.0, 0.75), to_twist(S, -25, 25))
 
 # the settings: from the robot file's adapter block and the profile, the command line over both
-mc_file = REPO / "apps" / "mission-control" / "robots.nxt-mujoco" / "nxt-mj-1.json"
+mc_file = REPO / "apps" / "mission-control" / "robots.nxt-registered" / "nxt-1.json"
 profile = REPO / "robots" / "nxt-shooterbot" / "profile.json"
 geometry = {"sprocket_diameter_m": 0.0382, "track_width_m": 0.16}
 s = settings.load(mc_file, profile, **geometry)
-check("the MuJoCo robot file's full_turn_rps wins over the profile's yaw_max_rad_s, the speed is the profile's cruise_mps",
+check("the registered robot file's full_turn_rps (MuJoCo's turn) wins over the profile's yaw_max_rad_s, the speed is the profile's cruise_mps",
       s.full_turn_rps == 1.85 and s.full_speed_mps == 0.3 and (s.sprocket_diameter_m, s.track_width_m) == (0.0382, 0.16), s)
 check("with the profile alone: cruise_mps and yaw_max_rad_s", settings.load(None, profile, **geometry).full_turn_rps == 1.5)
 check("the command line wins over both", settings.load(mc_file, profile, full_turn_rps=2.0, **geometry).full_turn_rps == 2.0)

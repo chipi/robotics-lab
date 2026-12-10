@@ -1,5 +1,5 @@
 """The row's proof for RFC-0040 step S1: a goal planned on a prior map before the robot moves, the NXT in a simulator. nxt-web runs the
-simulated NXT in the apartment (the kinematic engine, and MuJoCo where its meshes are built and nxt-web's venv has it: else a SKIP line says
+simulated NXT in the apartment (on MuJoCo, where its meshes are built and nxt-web's venv has it: else a SKIP line says
 so), lego-connect serves the robot and depth sockets in front of its gate, and the navigator API (NavServer, the NXT's profile and the core's
 LEGO plugin set, as test_prior_goal) is given `goal.start` with a start pose and a `map`: a wall only the file knows, across the way from the
 robot's start (0, 2.3) to the goal (1.0, 2.3), with its gap at the south end. The navigator is placed at the start pose by the operator's word
@@ -38,7 +38,8 @@ LEGO_CONNECT = os.environ.get("LEGO_CONNECT", str(REPO / "libs" / "legoconnect" 
 APARTMENT = REPO / "scenes" / "apartment" / "scene.json"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
 START = (0.0, 2.3, math.pi / 2)                 # the robot's start in the apartment, facing north, in the site frame (the apartment's)
-D = 0.3 / (100 * 9.0) * 360.0 / math.pi         # the kinematic world's tachos' geometry, as test_nxt_sim gives its connector
+D = 0.3 / (100 * 9.0) * 360.0 / math.pi         # the model's tachos' geometry, as test_nxt_sim gives its connector
+W = 0.15986157215339955
 
 for binary in (NXT_WEB, LEGO_CONNECT):
     if not Path(binary).is_file():
@@ -122,9 +123,9 @@ def prove(engine: str) -> None:
 
     try:
         cmd = [NXT_WEB, "--sim", "--world", str(APARTMENT), "--start", "0", "2.3", "90", "--port", str(http), "--gate-port", str(gate),
-               "--config", str(tmp / "config.json"), "--engine", engine]
+               "--config", str(tmp / "config.json")]
         for c in (cmd, [LEGO_CONNECT, "--gate", f"127.0.0.1:{gate}", "--socket", str(robot_sock), "--depth-socket", str(depth_sock),
-                       "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", "0.4"]):
+                       "--profile", str(ROBOTS["nxt"]), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", str(W)]):
             p = subprocess.Popen(c, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
             procs.append(p)
             p.stdout.readline()
@@ -180,11 +181,10 @@ def prove(engine: str) -> None:
                     p.kill()
 
 
-prove("kinematic")
 if not MESHES.is_file():
-    print(f"SKIP mujoco: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them): only the kinematic engine was run")
+    print(f"SKIP mujoco: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
 elif not list((REPO / "apps" / "nxt-web" / ".venv").glob("lib/python*/site-packages/mujoco")):
-    print("SKIP mujoco: nxt-web's venv has no mujoco (make nxt-sync): only the kinematic engine was run")
+    print("SKIP mujoco: nxt-web's venv has no mujoco (make nxt-sync)")
 else:
     prove("mujoco")
 

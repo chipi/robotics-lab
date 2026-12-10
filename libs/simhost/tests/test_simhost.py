@@ -296,17 +296,23 @@ check("a patched body server: the sampler asks for touches once at start (droppi
 check("... and each sample carries the touches taken since the sample before (here one, in the first sample)",
       [len(s.touches) for s in got_t[:2]] == [1, 0] and got_t[0].touches[0]["other"] == "wall", [s.touches for s in got_t[:2]])
 
-# ---- the host kind nxt-kinematic-sim (RFC-0025 §3.4, NXT-D0): nxt-web --sim; no Pollen keys; a restart; a truth over HTTP -------
+# ---- the host kind nxt-mujoco-sim (RFC-0025 §3.4, NXT-D0, RFC-0037 step 4): nxt-web --sim; no Pollen keys; a restart; a truth over HTTP -----
 import stat  # noqa: E402
 import urllib.error  # noqa: E402
 
 from simhost import nxt  # noqa: E402
 
-NXT = {"host": 1, "kind": "nxt-kinematic-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
+# nxt-web's own interpreter, which the parse asks whether MuJoCo imports (it does here: `exit 0`)
+_stub = tmp / "nxt-web" / ".venv" / "bin"
+_stub.mkdir(parents=True)
+(_stub / "python").write_text("#!/bin/sh\nexit 0\n")
+(_stub / "python").chmod(0o755)
+
+NXT = {"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
        "nxt_web": {"url": "http://127.0.0.1:8123", "project": str(tmp / "nxt-web")}, "scene": str(tmp / "scene.json"),
        "start": [0.5, -1, 1.5], "params": None}
 nh = simhost.load(write(NXT, "nxt.json"))
-check("an nxt host file loads as an NxtHost, the kind kept", isinstance(nh, simhost.NxtHost) and nh.kind == "nxt-kinematic-sim"
+check("an nxt host file loads as an NxtHost, the kind kept", isinstance(nh, simhost.NxtHost) and nh.kind == "nxt-mujoco-sim"
       and nh.start == (0.5, -1.0, 1.5) and nh.scene == tmp / "scene.json" and nh.params is None, nh)
 check("its truth port is nxt-web's, and it names two connections: its page and its gate socket (the port beside, unless the file says)",
       nh.truth_port == 8123 and nh.connections() == {"nxt-web": "http://127.0.0.1:8123", "nxt-gate": "127.0.0.1:8124"}, nh.connections())
@@ -332,9 +338,16 @@ check("takeover_names is read as a path, kept through its json, and absent means
 check("an nxt host has no Pollen fields: a duck field is an AttributeError at once",
       not any(hasattr(nh, a) for a in ("microduck", "sockets", "cargo_bin", "scenarios", "scene_dir")))
 check("the duck's host is the same class and fields as before", isinstance(h, simhost.Host) and h.kind == "pollen-duck-sim")
-check("the table has the four kinds, each with the sensor kinds it simulates",
-      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-kinematic-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"] and simhost.KINDS["nxt-kinematic-sim"].simulates == ("range",)
+check("the table has the three kinds, each with the sensor kinds it simulates",
+      list(simhost.KINDS) == ["pollen-duck-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"] and simhost.KINDS["nxt-mujoco-sim"].simulates == ("range",)
       and "tof8x8" in simhost.KINDS["pollen-duck-sim"].simulates)
+try:
+    simhost.parse({**NXT, "kind": "nxt-kinematic-sim"}, tmp / "gone.json")
+    said = ""
+except simhost.HostError as e:
+    said = str(e)
+check("the kind nxt-kinematic-sim is gone: a host file naming it is a HostError that says it was removed (ADR-0039) and what to use",
+      "nxt-kinematic-sim" in said and "removed" in said and "ADR-0039" in said and "nxt-mujoco-sim" in said, said)
 
 # what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
 check("the duck's host with a truth port has a truth, at loopback (where the body server listens) and that port",
@@ -618,7 +631,7 @@ web.server_close()
 
 # The reset: a stand-in nxt-web (a script of that name serving the two routes at --start) is started, answered, and found settled.
 proj = tmp / "nxt-web"
-(proj / ".venv" / "bin").mkdir(parents=True)
+(proj / ".venv" / "bin").mkdir(parents=True, exist_ok=True)
 exe = proj / ".venv" / "bin" / "nxt-web"
 exe.write_text(f"""#!{sys.executable}
 import json, math, sys, time
@@ -677,13 +690,10 @@ squatter.server_close()
 simhost.down(rh)
 check("down stops it and removes the pid file", not nxt.command_of(second_pid) and not (rh.state / "nxt-web.pid").exists())
 
-# ---- the host kind nxt-mujoco-sim (RFC-0037 step 4): the same contract; nxt-web is started with --engine mujoco ---------------------
-import dataclasses  # noqa: E402
-
-kin, mj = simhost.KINDS["nxt-kinematic-sim"], simhost.KINDS["nxt-mujoco-sim"]
-check("the two NXT kinds differ only in the engine they name",
-      kin.engine == "kinematic" and mj.engine == "mujoco" and dataclasses.replace(kin, engine="mujoco") == mj
-      and simhost.KINDS["pollen-duck-sim"].engine is None)
+# ---- MuJoCo is the NXT kind's one engine (RFC-0037 step 4, ADR-0039): the parse asks nxt-web's venv; nxt-web is started with no --engine -------
+mj = simhost.KINDS["nxt-mujoco-sim"]
+check("the NXT kind names its engine (mujoco), as the EV3's does, and the duck's names none",
+      mj.engine == "mujoco" and simhost.KINDS["ev3-mujoco-sim"].engine == "mujoco" and simhost.KINDS["pollen-duck-sim"].engine is None)
 pyexe = proj / ".venv" / "bin" / "python"           # nxt-web's own interpreter: the parse asks it whether MuJoCo imports
 MJ = {**NXT, "kind": "nxt-mujoco-sim", "state": str(tmp / "mj-state"), "nxt_web": {"url": f"http://127.0.0.1:{free}", "project": str(proj)}}
 
@@ -696,28 +706,23 @@ def refused(d):
     return ""
 
 
+pyexe.unlink()
 msg = refused(MJ)
-check("a mujoco host is refused when nxt-web's venv has no interpreter, naming the sync that installs MuJoCo",
+check("a host is refused when nxt-web's venv has no interpreter, naming the sync that installs MuJoCo",
       "MuJoCo" in msg and "uv sync --extra mujoco" in msg and str(proj) in msg, msg)
 pyexe.write_text("#!/bin/sh\nexit 1\n")             # `import mujoco` fails
 pyexe.chmod(pyexe.stat().st_mode | stat.S_IXUSR)
 msg = refused(MJ)
-check("a mujoco host is refused when MuJoCo does not import in nxt-web's venv", "MuJoCo" in msg and "uv sync --extra mujoco" in msg, msg)
-check("the kinematic kind is not asked: the same project parses as nxt-kinematic-sim",
-      simhost.parse({**MJ, "kind": "nxt-kinematic-sim"}, tmp / "k.json").kind == "nxt-kinematic-sim")
+check("a host is refused when MuJoCo does not import in nxt-web's venv", "MuJoCo" in msg and "uv sync --extra mujoco" in msg, msg)
 pyexe.write_text("#!/bin/sh\nexit 0\n")             # `import mujoco` works
 mh = simhost.parse(MJ, tmp / "mj.json")
-check("with MuJoCo importable it loads as an NxtHost of that kind, reads back from its json, and names its engine",
-      isinstance(mh, simhost.NxtHost) and mh.kind == "nxt-mujoco-sim" and simhost.parse(mh.as_json(), mh.source) == mh
-      and nxt.engine_of(mh) == "mujoco" and nxt.engine_of(rh) == "kinematic")
-cmd_mj, cmd_kin = nxt._command(mh, None), nxt._command(rh, None)
-engine_flag = lambda c: c[c.index("--engine") + 1] if "--engine" in c else None        # noqa: E731
-check("the command line it builds is nxt-web --sim --engine mujoco, the kinematic kind's with --engine kinematic, and nothing else differs",
-      engine_flag(cmd_mj) == "mujoco" and engine_flag(cmd_kin) == "kinematic"
-      and [a for a in cmd_mj if a != "mujoco"] == [a for a in cmd_kin if a != "kinematic"], (cmd_mj, cmd_kin))
+check("with MuJoCo importable it loads as an NxtHost, and reads back from its json",
+      isinstance(mh, simhost.NxtHost) and mh.kind == "nxt-mujoco-sim" and simhost.parse(mh.as_json(), mh.source) == mh)
+cmd_mj = nxt._command(mh, None)
+check("the command line it builds is nxt-web --sim, and names no engine (nxt-web has one)", "--sim" in cmd_mj and "--engine" not in cmd_mj, cmd_mj)
 simhost.reset(mh)
-check("reset of the mujoco kind starts nxt-web with --engine mujoco and settles at the start pose",
-      "--engine mujoco" in (mh.state / "nxt-web.log").read_text() and nxt._at_start(mh), (mh.state / "nxt-web.log").read_text())
+check("reset starts nxt-web and settles at the start pose", "--sim" in (mh.state / "nxt-web.log").read_text() and nxt._at_start(mh),
+      (mh.state / "nxt-web.log").read_text())
 simhost.down(mh)
 check("a host with no connector block starts no connector and has no robot or depth socket",
       not (mh.state / "lego-connect.pid").exists() and simhost.socket(mh, "robot") is None and simhost.socket(mh, "depth") is None
@@ -786,7 +791,7 @@ signal.pause()
 conn_exe.chmod(conn_exe.stat().st_mode | stat.S_IXUSR)
 (tmp / "cmode").write_text("ok")
 (tmp / "mode").write_text("ok")
-robot_file = tmp / "nxt-mj-1.json"
+robot_file = tmp / "nxt-1.json"
 ch = simhost.parse({**MJ, "state": str(tmp / "conn-state"), "connector": {**CONN, "robot_file": str(robot_file)}}, tmp / "conn.json")
 simhost.reset(ch)
 clog = (ch.state / "lego-connect.log").read_text()

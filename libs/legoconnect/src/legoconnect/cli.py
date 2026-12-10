@@ -1,6 +1,6 @@
 """lego-connect: the connector in front of one LEGO gate (RFC-0038 section 3.4).
 
-    lego-connect --gate 127.0.0.1:8001 --socket /run/lab/nxt-robot.sock --robot-file robots.nxt-mujoco/nxt-mj-1.json \
+    lego-connect --gate 127.0.0.1:8001 --socket /run/lab/nxt-robot.sock --robot-file robots.nxt-registered/nxt-1.json \
         --profile robots/nxt-shooterbot/profile.json --odom-sprocket-diameter-m 0.038 --odom-track-width-m 0.16
 
 The navigator's `sockets.robot` is then the --socket path."""

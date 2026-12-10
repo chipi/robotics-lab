@@ -1,9 +1,9 @@
 """Mission Control on the NXT simulator, end to end (phase 5 item 4d, unit D7): the NXT's `sim_duck`.
 
-    cd apps/mission-control && uv run python tests/sim_nxt.py [--kind nxt-mujoco-sim] [--only drive,wall,...]      # make sim-nxt, make sim-nxt-mujoco
+    cd apps/mission-control && uv run python tests/sim_nxt.py [--only drive,wall,...]      # make sim-nxt
 
 NOT in `make test-control`: it starts the simulator (nxt-web --sim, in the apartment) through simhost, the host kind
-`nxt-kinematic-sim` (the 2D world; the default) or, with `--kind nxt-mujoco-sim`, MuJoCo (RFC-0037; robots.nxt-mujoco), and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
+`nxt-mujoco-sim` (nxt-web on MuJoCo, RFC-0037, ADR-0039; robots.nxt-registered), and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
 nothing real. Everything it writes goes to a folder of its own in the system temp dir: nxt-web's data and config, the run recordings (a data
 folder with the Observatory's index), the test installation file, the host file, Mission Control's state.
 
@@ -47,17 +47,15 @@ CONTROL = REPO / "apps" / "mission-control"
 OBSERVATORY = REPO / "apps" / "observatory" / ".venv" / "bin" / "observatory"
 SCENE = REPO / "scenes" / "apartment" / "scene.json"
 START = (0.0, 2.0, math.pi / 2)           # facing north, down the corridor to the north wall
-KINDS = {"nxt-kinematic-sim": ("robots.nxt-registered", "nxt-1"), "nxt-mujoco-sim": ("robots.nxt-mujoco", "nxt-mj-1")}      # kind -> (robot folder, robot id)
 SCENARIOS = ("drive", "wall", "stop", "takeover", "deadman", "replay")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", help="comma separated: " + ", ".join(SCENARIOS) + " (replay needs a run, so it drives once itself when no scenario before it did)")
-ap.add_argument("--kind", choices=sorted(KINDS), default="nxt-kinematic-sim", help="the host kind simhost starts nxt-web as: the 2D kinematic world or MuJoCo (RFC-0037)")
 ap.add_argument("--keep", action="store_true", help="keep the working folder (nxt-web's log, the runs, Mission Control's state) to read after a failure")
 ARGS = ap.parse_args()
-KIND = ARGS.kind
-ROBOTS, RID = KINDS[KIND]
-ENGINE = simnxt.ENGINES[KIND]
+KIND = "nxt-mujoco-sim"
+ROBOTS, RID = "robots.nxt-registered", "nxt-1"      # the robot folder and id
+ENGINE = simnxt.ENGINE
 only = set(ARGS.only.split(",")) if ARGS.only else None
 if only is not None and only - set(SCENARIOS):
     raise SystemExit(f"--only takes {', '.join(SCENARIOS)}; not {sorted(only - set(SCENARIOS))}")
@@ -244,8 +242,8 @@ try:
         hold(sess, 0.0, 1.0, 1.0)
         c = truth()
         turned = math.remainder(c[2] - b[2], math.tau)
-        # not "about 1 rad": the adapter turns ±50 % tracks for its 1.5 rad/s, the world reads 1.5 rad/s as ±100 % (and slips 0.9), so 1 rad/s turns
-        # the sim about 0.45 rad. Which is right is the brick's to say (D1, K16); this checks the direction and that it turns on the spot
+        # the adapter turns ±54 % tracks for 1 rad/s of its 1.85 rad/s (MuJoCo's turn): about a radian, as the physics gives it. This checks the direction
+        # and that it turns on the spot
         check("a turn in place to the left for 1 s at 1 rad/s: the heading grew counter-clockwise (0.3 to 1.2 rad, printed) and the robot stayed within 3 cm",
               0.3 < turned < 1.2 and math.dist(c[:2], b[:2]) < 0.03, (b, c, f"turned {turned:.2f} rad"))
         check("a client that is not the holder is refused with the holder named", call("POST", f"/robots/{RID}/lock", {"client": "phone"})[1]["error"]["holder"] == "sim-nxt")

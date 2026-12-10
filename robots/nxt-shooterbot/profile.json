@@ -119,7 +119,7 @@
   "variants": {
     "sim": {
       "subsystems": [
-        {"name": "nxt-web", "what": "the connector, run with --sim: a simulated world (the 2D kinematic engine, or MuJoCo with --engine mujoco; Facts says which), its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
+        {"name": "nxt-web", "what": "the connector, run with --sim: a simulated world on MuJoCo (Facts says which engine), its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
       ],
       "sensors": {"colour": null},
       "capabilities": {
@@ -127,7 +127,7 @@
         "guardrails": ["stuck", "time_limit", "max_speed"],
         "skills": [],
         "navigator": {"goal_kinds": ["point"], "conditions": ["within_s"]},
-        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a world read from scene.json, on the 2D kinematic engine or on MuJoCo, RFC-0037; the numbers of either are assumptions); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No map and no site pose; a point goal on a given map (or the scene's), through the core's navigator; it senses no drops"
+        "description": "LEGO NXT 2.0 on tracks, behind nxt-web --sim (a world read from scene.json, on MuJoCo, RFC-0037 and ADR-0039; its numbers are assumptions); the ultrasonic is simulated, the colour sensor is not (the scene has no floor colour). No map and no site pose; a point goal on a given map (or the scene's), through the core's navigator; it senses no drops"
       }
     },
     "real": {}

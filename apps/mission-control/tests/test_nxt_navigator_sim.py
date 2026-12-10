@@ -1,7 +1,7 @@
 """The NXT's navigator, end to end in a simulator (RFC-0038 step 10): Mission Control's path to the core's navigator, the runner in front of it,
 nxt-web and the LEGO connector under it, and a goal judged by the simulator's truth.
 
-    cd apps/mission-control && uv run python tests/test_nxt_navigator_sim.py [--engine kinematic|mujoco] [--keep]
+    cd apps/mission-control && uv run python tests/test_nxt_navigator_sim.py [--keep]
 
 The processes, all started here on free loopback ports and stopped by pid at the end: nxt-web --sim in the apartment and `lego-connect` in front of
 it (simhost, the host kind's `reset`), `lab-nav-server` (labrunner.navapi, the runner with the truth) and, under it, the navigator the NXT's
@@ -26,7 +26,7 @@ Then the free box: a goal that names no map, on a host whose scene has stairs, f
 within the profile's evaluator.reached_m of the goal, and the runner's truth guard (labrunner.guard.TruthGuard, from the profile's evaluator block)
 finds no contact and no drop approached along the whole track. The run is read back as the Observatory reads it (runfile.catalog): range frames,
 no reject, the map record.
-Needs apps/nxt-web (make nxt-sync), libs/legoconnect and libs/navcore (make libs-sync); the MuJoCo engine needs the built meshes (make robots-lego)."""
+Needs apps/nxt-web (make nxt-sync), libs/legoconnect and libs/navcore (make libs-sync); it runs on MuJoCo: the built meshes (make ldraw-fetch robots-lego), else SKIP (CI fails on one)."""
 
 import argparse
 import atexit
@@ -62,17 +62,16 @@ NXT_PROJECT = REPO / "apps" / "nxt-web"
 SCENE_FILE = REPO / "scenes" / "apartment" / "scene.json"
 REGISTRATION = REPO / "robots" / "nxt-shooterbot" / "registration.json"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
-ROBOT_FILES = {"kinematic": "robots.nxt-registered/nxt-1.json", "mujoco": "robots.nxt-mujoco/nxt-mj-1.json"}
-KINDS = {"kinematic": "nxt-kinematic-sim", "mujoco": "nxt-mujoco-sim"}
-# the odometry geometry the simulator's own tachos imply (nxt_lab.world.WorldParams.track_geometry, MjWorld.track_geometry): the connector is given it
-# as a robot's calibration would give it; it is the sim's, not a measurement of the brick
-GEOMETRY = {"kinematic": (0.03819718634205488, 0.4), "mujoco": (0.03819718634205488, 0.15986157215339955)}
+ROBOT_FILES = {"mujoco": "robots.nxt-registered/nxt-1.json"}
+KINDS = {"mujoco": "nxt-mujoco-sim"}
+# the odometry geometry the simulator's own tachos imply (MjWorld.track_geometry): the connector is given it as a robot's calibration would give it;
+# it is the sim's, not a measurement of the brick
+GEOMETRY = {"mujoco": (0.03819718634205488, 0.15986157215339955)}
 SCENE_RUN = {"start": (0.0, 2.3, math.pi / 2), "goal": (1.0, 2.3)}
 PRIOR_RUN = {"start": (-0.4, 2.3, math.pi / 2), "goal": (1.0, 2.0)}
 GOAL_WITHIN_S = 150
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--engine", choices=sorted(KINDS), help="one engine (default: kinematic, and mujoco where the meshes are built)")
 ap.add_argument("--keep", action="store_true", help="keep the working folders to read after a failure")
 ARGS = ap.parse_args()
 
@@ -374,15 +373,11 @@ def prove(engine: str) -> None:
                     print(f"simhost.down: {exc}")
 
 
-engines = [ARGS.engine] if ARGS.engine else ["kinematic"]
-if not ARGS.engine:
-    if not MESHES.is_file():
-        print(f"SKIP mujoco: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them): only the kinematic engine was run")
-    elif not list((NXT_PROJECT / ".venv").glob("lib/python*/site-packages/mujoco")):
-        print("SKIP mujoco: nxt-web's venv has no mujoco (make nxt-sync): only the kinematic engine was run")
-    else:
-        engines.append("mujoco")
-for e in engines:
-    prove(e)
+if not MESHES.is_file():
+    print(f"SKIP mujoco: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
+elif not list((NXT_PROJECT / ".venv").glob("lib/python*/site-packages/mujoco")):
+    print("SKIP mujoco: nxt-web's venv has no mujoco (make nxt-sync)")
+else:
+    prove("mujoco")
 print(f"runs that reached their goal by the truth: {tally}")
 finish("NXT NAVIGATOR IN A SIMULATOR")
