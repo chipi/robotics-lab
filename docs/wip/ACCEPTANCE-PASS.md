@@ -37,7 +37,16 @@ angle and target included.
    were fixed (b2091b5..c6403bb, eae0921), N7's residual case documented, not changed.
 4. **A second review** that walks every gap again and closes them all.
 5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
-   S6, Workshop Phase 0, the navigator's bench.
+   S6, then an RFC on test tiers and the kinematic engine, then Workshop Phase 0, the navigator's
+   bench.
+   - The RFC on test tiers (the operator, 2026-12-10, after S4's review): which tier runs where
+     (the kinematic engine on every merge, MuJoCo by hand or nightly under the simulator lock,
+     the real robot by hand); whether the kinematic engine (today the NXT's only, nxt-web
+     `world.py`) becomes an engine any differential-drive profile can run; and its use as the
+     navigator bench's fast tier and as a reference model of motion (kinematics against MuJoCo
+     against the floor). Written, not built.
+   - From now on an agent stops after its plan; the plan is read, and the operator sees it,
+     before anything is built (S4 was built on a plan nobody had read).
    - Step 11 holds (the operator, 2026-12-10): ev3-base's joint names, motor ports, power and
      speed (the D7 sheet's "not sent yet"), its guardrails (N5: what the gate enforces, the
      lease, the 0.6 s deadman, the 15 cm stop, an always-accepted STOP), and the connector
