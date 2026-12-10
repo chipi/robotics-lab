@@ -204,15 +204,16 @@ function paintCalibration(r) {
   if (!r.profile) return setKids(box, h("div", { class: "empty" }, "No profile: this robot's file holds the robot itself, so nothing is measured here."));
   if (!ST.view || ST.robot !== r.id) return setKids(box, h("div", { class: "empty" }, "Loading"));
   if (CAL.robot !== r.id) { calForget(); CAL.robot = r.id; }
-  if (routeTab() === "calibration" && !CAL.data && !CAL.error && !CAL.loading) calLoad();     // asked for only when the tab is looked at
-  const sig = JSON.stringify([CAL.data, CAL.error, ST.view.running.checksum, r.id]);
+  const none = !!r.reads && r.reads.calibration === false;       // the robot view says its navigator drives no calibration (or it has none): asked for nothing, so no 404 for the console
+  if (!none && routeTab() === "calibration" && !CAL.data && !CAL.error && !CAL.loading) calLoad();     // asked for only when the tab is looked at
+  const sig = JSON.stringify([CAL.data, CAL.error, none, ST.view.running.checksum, r.id]);
   if (CAL.sig === sig && box.firstChild) return calSchedule();
   CAL.sig = sig;
   const d = CAL.data;
   keepFocus(box, () => setKids(box,
     h("div", { class: "modlist" },
       d ? d.procedures.map((p) => calCard(p, d.run))
-        : h("section", { class: "card" }, h("div", { class: "shead static" }, "Procedures"), h("div", { class: "empty", id: "cal-none" }, CAL.error ? `No procedures: ${CAL.error}` : "Loading")),
+        : h("section", { class: "card" }, h("div", { class: "shead static" }, "Procedures"), h("div", { class: "empty", id: "cal-none" }, none ? "No procedures: this robot has no navigator that calibrates, so nothing is driven here." : CAL.error ? `No procedures: ${CAL.error}` : "Loading")),
       calMeasured(ST.view.profile, r))));
   calSchedule();
 }

@@ -231,6 +231,14 @@ check("a navigator that lists none: not available, and why_not is the navigator'
       p0["available"] is False and p0["why_not"] == none_nav.calibration_why_none() and "or later" not in p0["why_not"], p0)
 del none_nav.calibration_list, none_nav.calibration_why_none
 
+# --- the robot view says whether it reads a calibration, so a page asks for none a navigator does not drive (the 404 a browser logs) ------
+check("reads.calibration: true for a robot whose navigator lists procedures", call("GET", "/robots/duck-1")["robot"]["reads"]["calibration"] is True)
+real_nav = mc.robot("duck-1").navigator
+mc.robot("duck-1").navigator = None
+check("reads.calibration: false for a robot with no navigator (and its GET answers 404 no_calibration, as the contract says)",
+      call("GET", "/robots/duck-1")["robot"]["reads"]["calibration"] is False and call("GET", "/robots/duck-1/calibration")["error"]["code"] == "no_calibration")
+mc.robot("duck-1").navigator = real_nav
+
 # --- the real variant: `{}` in the profile, no table ----------------------------------------------------------------------------
 STATE2 = tmp / "inst-state-real"
 Store(STATE2 / "profiles").seed("duck", REPO_FILE)       # a store the installation names is made before anything reads it

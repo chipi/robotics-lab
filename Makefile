@@ -175,7 +175,7 @@ test-observatory-pages: observatory-sync ## the Observatory's page in headless C
 
 .PHONY: test-control-page
 test-control-page: observatory-sync ## Mission Control's page in headless Chromium at phone and desktop width, light and dark (the Observatory's Playwright and OBSERVATORY_CHROMIUM; control has no browser dependency)
-	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_parts_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish test_page_fleet test_page_mc_gaps; do log=$$(mktemp); \
+	@for t in test_page test_robot_page test_settings_page test_calibration_page test_body_page test_body_parts_page test_body_duck_page test_nxt_page test_one_origin_page test_look_page test_page_review test_page_objects test_page_gaps test_page_polish test_page_fleet test_page_mc_gaps test_ev3_page; do log=$$(mktemp); \
 	  if (cd $(OBSERVATORY_DIR) && PYTHONPATH=$(abspath $(CONTROL_DIR))/src:$(abspath libs/gate)/src:$(abspath libs/missions)/src uv run --frozen python $(abspath $(CONTROL_DIR))/tests/$$t.py) >$$log 2>&1; then if grep -q "^SKIP" $$log; then grep "^SKIP" $$log; else echo "PASS $(CONTROL_DIR)/tests/$$t.py"; fi; \
 	  else echo "FAIL $(CONTROL_DIR)/tests/$$t.py"; cat $$log; rm -f $$log; exit 1; fi; rm -f $$log; done
 	@echo "test-control-page PASS"
