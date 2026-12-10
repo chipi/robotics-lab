@@ -21,15 +21,20 @@ angle and target included.
    readiness screenshot after N5, and whatever the milestone-1 reports leave open.
    - Done: the EV3's joint angles reach Mission Control (fb3fc29; an EV3 run carries none until
      the connector reads its gate, RFC-0038 step 11); the readiness screenshot (c33806c).
-   - Open: the `test_duck_adapter.py` flake. The ended-run ordering was ruled out (core.py holds
-     `rt.mutex` on every path) and the flake did not reproduce under load; the test now prints
-     the answer of a goal-run POST that holds no run (606694f), so the next failure names its
-     cause. The candidate, unverified: a stalled tick thread reads as `robot_offline`.
    - Done since: N11 for the duck (fbcca14: the run records the layout its simulator ran); D1's plan
      from the real navigators (a3c5400, navigator contract 1.12; no live run drew one yet).
-   - Also open: `test_prior_sim.py` read a `ticks.jsonl` mid-write once, and `test_page_gaps.py`
-     "late: refreshRobot" failed once under load; both passed on a rerun, causes unproven.
-3. **Milestone 2: D7**, the Body inspector, with N3's part details and D2 folded in.
+   - Open, for the second review (the operator, 2026-12-10: carry them): tests that fail on a
+     loaded host and pass alone. `test_duck_adapter.py` answers `robot_offline` (captured; the
+     tick thread was idle and the link answered again within milliseconds, so not CPU and not a
+     dead thread; c6403bb prints the link's age and the tick stacks next time);
+     `test_mcp.py` and `test_duck_real.py` time out on Mission Control for seconds (the same
+     signature); `test_observatory/test_server.py` took 1.133 s against 0.75 s at load 13
+     (0.24 s alone, three times); `test_prior_sim.py` read a `ticks.jsonl` mid-write once;
+     `test_page_gaps.py` "late: refreshRobot" once. The common signature is a process stalled
+     for seconds while the host's IO pressure was high (`full avg300` near 10 %); unproven.
+3. **Milestone 2: D7**, the Body inspector, with N3's part details and D2 folded in. Built
+   (row D7); after it the advisor (Fable) reviewed the whole session's work and its findings
+   were fixed (b2091b5..c6403bb, eae0921), N7's residual case documented, not changed.
 4. **A second review** that walks every gap again and closes them all.
 5. Only then the plan after the gaps: RFC-0038 step 11 and the EV3 pass, step 8, RFC-0040 S4 to
    S6, Workshop Phase 0, the navigator's bench.
