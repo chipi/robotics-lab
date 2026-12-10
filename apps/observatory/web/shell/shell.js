@@ -952,6 +952,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
       });
     }
     renderTransport();
+    if (!M.play.on) syncTime();                 // stopped: the work playback skipped is done once, at the playhead where it stopped
   }
   // the tick numbered k (0-based) of the run: when it is not loaded, the window around where it should be is loaded first
   async function gotoTick(k) {
@@ -1684,10 +1685,17 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   }
   function renderTimeline() { renderRuler(); renderMarkers(); renderLanes(); renderBand(); syncTime(); renderTransport(); }
 
+  // While the run plays, the work that only follows the playhead (the event under it in the lanes, the inspector) runs at most every HEAVY_MS: a frame of playback
+  // asks for it all and it was most of the main thread's time (the Eye view, 46 to 100 % busy). Paused or stopped, every call does it. Counted, for a test.
+  const HEAVY_MS = 125, work = { syncs: 0, heavy: 0 };
+  let heavyAt = -Infinity;
   function syncTime() {
     if (!M.run) return;
+    work.syncs++;
+    const now = performance.now(), heavy = !M.play.on || now - heavyAt >= HEAVY_MS;
+    if (heavy) { heavyAt = now; work.heavy++; }
     const ph = $('ph'), at = pct(M.t); ph.style.left = at + '%'; ph.firstChild.textContent = M.t.toFixed(2) + ' s';
-    if (M.rows) lanes.syncTime();
+    if (M.rows && heavy) lanes.syncTime();
     // the time label is centred on the playhead but kept inside the strip, by its measured width
     const head = ph.firstChild, hw = head.offsetWidth, sw = $('overlay').clientWidth, x = (at / 100) * sw;
     head.style.transform = 'none';
@@ -1701,7 +1709,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
     renderBand();
     paintAngles(); paintDecidedNow(); paintLinks();
     if (M.tab === 'explore') explore?.pose();
-    if (M.tab === 'moment' || M.sel) scheduleInsp();
+    if (heavy && (M.tab === 'moment' || M.sel)) scheduleInsp();
   }
   // the inspector follows the time at most once a frame; a script call flushes it before it says it is ready
   let inspDirty = false, inspRaf = false;
@@ -1848,7 +1856,7 @@ export function createShell(adapter, { title = 'miniview', eye = false, watch = 
   window.miniview.scenes = () => { scenesPage(); };
   window.miniview.setData = (d) => window.miniview.setFrame(d ? 'map' : 'world');
   // FOR THE TESTS OF THIS REPOSITORY ONLY: the model and the renderer's probes. Scripts use the functions above (load, state, config, ...).
-  window.miniview.internals = { M, adapter, store, raw, shell: () => shell, lanes: () => lanes.marks(), laneGaps: (id) => lanes.gaps(id) };
+  window.miniview.internals = { M, adapter, work: () => ({ ...work }), store, raw, shell: () => shell, lanes: () => lanes.marks(), laneGaps: (id) => lanes.gaps(id) };
 
   // ---- wiring ---------------------------------------------------------------------------------------
   const shell = {
