@@ -4,8 +4,8 @@
 four differ from the recommendations: Q3, Q4, Q5, Q10). Proposed the same day: the design
 [RFC-0038](RFC-0038-navigator-for-any-robot.md) revision 3 (D11, D12) and
 [ADR-0035](../adr/ADR-0035-a-robot-is-a-type-of-robot.md) (decision 5) leave to a separate RFC.
-**Built:** steps S0 (2026-12-08), S1, S2 and S3 (2026-12-09) and S6 (2026-12-10; section 4,
-"Built"); nothing else here is. The advisor's review of the same day and the operator's eight
+**Built:** steps S0 (2026-12-08), S1, S2, S3 (2026-12-09), S4 and S6 (2026-12-10; section 4,
+"Built"); S5 and S7 are not. The advisor's review of the same day and the operator's eight
 answers amend Q7, `goal.start`'s `map`, Q10 and S0's place (section 9, last part).
 **Date:** 2026-12-08
 **Builds on:** [RFC-0038](RFC-0038-navigator-for-any-robot.md) section 9 (D9 to D12, steps 6d and
@@ -443,7 +443,7 @@ section 10, D16): the order is 6c, 6d, 6e (= S0), 6m, 7a, 7, 9b, 9c, S1, S2, 10,
 | S1 | `PriorMap` from PGM+YAML: reader, resampler, YAML subset; `goal.start`'s optional `map`; the run's `map` record; the refusal for a prior map with no start pose. **Built 2026-12-09** (section 4, "Built"); the contract's minor is not raised yet | unit tests on fixture maps; a goal planned on a prior map before the robot moves (NXT in MuJoCo, `place` at a start pose) | yes |
 | S2 | The scene converter in `runfile`; `map_mode: scene` in the runner; the four conditions of 3.5. **Built 2026-12-09** (section 4, "Built"); the contract is not changed | a test that an explore goal and a real host refuse it; the record names the mode; `navcore` does not import it | yes |
 | S3 | Site storage: `site_maps`, the files, the migration, the calls of 3.1 (list, import a grid file, get, make default, retire). **Built 2026-12-09** (section 4, "Built"); the page's Maps panel, the PNG preview, `maps/save` and the free box's site extent are not | `test_sites`; the migration test; the page's contract | yes |
-| S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill) | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
+| S4 | Mission Control's library: the Maps panel, the Map selector, ad hoc site creation with a file, the floor plan import (scale, origin, flood fill). **Built 2026-12-10** (section 4, "Built") | page tests; a floor plan of the simulated apartment imported by hand and planned on in MuJoCo | yes |
 | S5 | The iPhone import: OBJ and PLY slicing; the operator's scan of a room | a real scan, the free check RFC-0039 2.5 names; USDZ only if Q4 says so | waits |
 | S6 | Save a live map: `POST /sites/{s}/maps/save`, `parent`, the anchor rule. **Built 2026-12-10** (section 4, "Built") | a duck exploring run saved and then planned on as a prior map, in the site frame | yes |
 | S7 | Prior plus live; scan-matching placement; map alignment help; SLAM Toolbox's and nvblox's saved maps | each needs its robot or sensor running | waits |
@@ -702,7 +702,114 @@ the Jetson wait for their hardware.
   recorded `map {mode, source, id, sha256, anchor}` of the run's header (the runner's own record is
   `map` in `runner.json`; Mission Control keeps the two `conditions` keys), the MCP tools'
   `map_mode`, a stored map run end to end against the runner (its spec is tested at the client's
-  seam; only the scene went all the way), the Maps panel and the rest of S4.
+  seam; only the scene went all the way: S4's acceptance has since taken a stored floor plan all the
+  way, and the navigator's `map` event is the run's record of it), the Maps panel and the rest of S4
+  (built: S4, below).
+
+- **S4, the library on the page (2026-12-10, branch `s4-maps-panel`; the plan is
+  `docs/wip/RFC-0040-S4.md`):**
+  - *The converter.* `runfile.floorplan` (Pillow imported inside `convert`: the approved
+    `runfile[maps]` extra, Mission Control's dependency only; `apps/mission-control/uv.lock` is the
+    one lock changed, and a test pins that importing the module loads no `PIL`). A picture's pixels
+    (u right, v down, after the EXIF turn: what a browser shows, so the page's clicks and the
+    server's reads are the same pixels) become the core's grid: scale `length_m / |p2 - p1|`, `+x`
+    by the optional third point (else the picture's right), the grid's corner the picture's corner
+    floored to a cell, each cell a wall when any of `ceil(cell / pixel)` samples a side is darker
+    than `wall_below` (128), a plan far finer than the cell reduced first so a thin line is not
+    skipped, transparency flattened on white. The free space is a four-connected flood fill from the
+    point marked inside, through cells that are not wall and have a picture under them (Q2);
+    everything else is unknown. `leaks` is the fill reaching the picture's edge: a gap in an outer
+    wall (the import is refused as `floor_plan_leaks` unless `accept_leak`). The pair is written by
+    `gridfile.encode` (new; `write` is now it plus the files), so a floor plan is stored exactly
+    like any grid file.
+  - *The calls* (`CONTRACT.md`, "A site's maps"): `POST /sites/{s}/maps` takes `source:
+    "floor_plan"` (the picture in base64, `scale {from, to, length_m}`, `origin`, `inside`, optional
+    `x_axis`, `resolution_m`, `wall_below`, `anchor`, `accept_leak`); `POST /floor-plans/preview`
+    (no site: an ad hoc site previews before it exists; nothing is stored); `POST /sites` takes
+    `kind` optional (`place`, Q9) and `map`, the site and its map in one transaction (a refused map
+    leaves no site, no name taken); `GET .../image` (a PNG of the stored grid,
+    `runfile.floorplan.preview_png`, standard library) and `.../files/original` (the picture as
+    received, kept read only in `<state>/site-originals/<sha256>.<ext>`). The record keeps `original
+    {format, name, sha256, bytes, file, width, height}` and a `provenance` of the operator's marks.
+    `POST /sites` and the preview take the 16 MB body bound the import has; the MCP allow-list still
+    has no map call.
+  - *The page* (`web/maps.js`, loaded before `app.js`, wired by `Maps.init()`): a Maps panel (list;
+    Show, rename, Make default, Place, Retire with the two presses; an import of a `.yaml` with its
+    `.pgm`, or one picture), a **Stored map** choice in the Map card's bar that draws the map in the
+    site frame under the areas and objects (the PNG, unknown transparent, placed by the anchor,
+    turned maps included) and follows the Goal panel's Map choice both ways (`prior:<id>`; none is
+    `live`), place by hand (x, y, turn: the map drawn at them over the shown one as you type), and
+    the floor plan steps on a canvas (two ends of a length and its metres, the origin, `+x`
+    optional, a point inside; Preview draws the converted grid over the picture, with the size, the
+    free area and whether it leaks; "import anyway" for a leak). *Into a new site* is the ad hoc
+    site: a name and a file, and the selected robot put there when its box is ticked. A change of
+    the maps reads the Goal panel's choices again.
+  - *Where the RFC was silent, the smallest rule:* Q5 as the operator decided (Pillow on the server,
+    the page sends the file as it is; the sixty-line PNG reader is not written); the anchor is
+    identity at import and placed by hand afterwards (the picture's origin is rarely the site's);
+    the fill's leak is a refusal with an override, not silent; the stored pair's name inside the
+    YAML is `floor_plan.pgm`; the image is the stored grid and the anchor is applied by the page, so
+    one picture serves any placement; the guide's shots and the acceptance use one more process of
+    Mission Control (below).
+  - *Proof:* `test_floor_plan.py` (65 checks: the scale from two points on any axis, the origin and
+    `+x`, a one-pixel wall at a 5 cm cell, the fill and a gap leaking, a turned room leaking, the
+    four-connected fill on a one-cell diagonal, the thresholds at their edge, grey, RGBA with black
+    transparent pixels, palette, JPEG, an EXIF turn, a 1 mm plan, every refusal, no Pillow: a
+    message naming `runfile[maps]`, the preview PNG's rows and shades), `test_api_floor_plan.py`
+    (49), the page tests `test_maps_page.py` (the panel in process: import, selector, rename,
+    default, retire, place by hand read back from the canvas's pixels, the Goal panel following, an
+    ad hoc site, a refused pair, 400 px) and `test_floor_plan_page.py` (the wizard against Mission
+    Control in its own process and environment: marks clicked on the canvas, preview, a leak refused
+    and then accepted, the apartment's plan, an ad hoc site with a plan). Mutants on scratch copies
+    of the converter: 17 of 17 killed after the first round (which left eight alive: a fill that
+    leaks into cells the picture does not cover, an origin rounded not floored, transparency not
+    flattened, the threshold's comparison, an eight-connected fill, a scale from one axis, and the
+    preview's row order and shades, each now a check).
+  - *The acceptance* (`test_floor_plan_sim.py`, `make test-floor-plan-sim`; MuJoCo under
+    `scripts/sim-lock`): the page, in a headless Chromium, imports the simulated apartment's plan
+    (walls and the stairs drawn from `scenes/apartment/scene.json`, 100 px a metre, furniture left
+    off: `tests/floorplan_fixture.py`) by hand: the picture, the south wall's two ends and 8 m, the
+    origin at the outer wall's south-west corner, a point in the corridor, Preview ("185 x 145 cells
+    of 0.05 m, 43.08 m2 free, 3095 wall cells"), Import, Place at (-4, -3) (the scene's corner, so
+    the site frame is the scene's), Make default; picks it in the Goal panel's Map choice, places
+    the NXT at (-0.4, 2.3) facing north, sets the goal (1.0, 2.0) across the bedroom's wall and
+    presses Run now. The imported map is `floor-plan-of-the-apartment`, sha256
+    `a2fbcc4bb9c3944cde410c2e285b025341dc35f9842f040707ca598655198114` (the same in both runs: the
+    page's clicks landed on the same pixels both times). Goal run 1, state `reached`, as expected,
+    `conditions.map_mode` `prior`, `conditions.map` that id. MuJoCo: run key
+    `nxt-shooterbot/apartment/mc1-20261210-105339`, 171 truth samples, the last (0.898, 1.977)
+    within the profile's 0.3 m of the goal, the runner's truth guard finds no contact and no drop
+    approached, the first plan goes through the door gap at (0.525, 1.825) (a free grid goes
+    straight across at y 2.0), the track never enters the stairs the plan drew, the run's `map`
+    event says mode `prior`, source `floor_plan`, that sha256, frame `site`, anchor (-4, -3);
+    `runfile.catalog` loads the run (ended, no reject), the validator takes every record, and
+    `observatory runs apartment --json` lists it. The kinematic engine passes the same 16 checks
+    (run key `.../mc1-20261210-105105`, 268 samples, last (0.995, 2.192)). The plan agrees with the
+    scene: 100% of 654 sampled points inside a wall box are occupied cells of the plan and no
+    occupied cell of the plan stands where the scene's own map for the NXT is free (a stair's edge
+    aside). The two page bugs the run found are fixed with page tests: the Goal panel's Map choice
+    was not read again after a map was imported, so the prior map was not offered until a reload;
+    and the stored map was not drawn when the Map layer was off for a robot given that map. The
+    guide step and its two shots (`make screenshots-guides`, the guide's 19 and 20; 01 and 06 to 10
+    retaken for the Stored map choice) are in `docs/guides/mission-control.md`.
+  - *Not covered (S4):* a real flat's plan, a photographed or perspective-skewed one, a PDF (the
+    page says to save it as a picture), a plan with a scale bar; the marks by keyboard (the canvas
+    takes clicks and taps only); two maps of one site aligned (the overlay is by eye); a plan over
+    1500 cells a side (refused, the limit tested on a small one) and the time of the fill on one (a
+    184 x 144 plan converts in about 0.01 s); the duck on a prior map (its mapd is still its map);
+    the real NXT or EV3; a token on the new routes; a stored map drawn over the robot's live map
+    (the live layer is above, and the two are never merged: prior plus live is S7); `kind` on an old
+    site; the Observatory drawing the prior under a run (its reader drops the `map` event's content:
+    the run is found by its key and the record read from the file); `POST /sites/{s}/maps/save` and
+    S6; the Observatory's reason text and the other agents' edits to `app.js`; the browser's EXIF
+    turn in a real phone photo (the server's turn is tested on a JPEG with the tag, not against a
+    browser's).
+  - *Slips:* the first run of the floor plan page test and the guide's Mission Control subprocess
+    read the operator's installation file (`ROBOTICS_LAB_INSTALLATION` was unset), which could name
+    a telemetry stack (`sink_from_installation` reads it); fixed (both now get a scratch
+    installation). I did not check whether this machine's file has a telemetry block, so I do not
+    know whether a metric was sent. One acceptance run listed runs with the Observatory's CLI before
+    its index was set, reading the operator's index (read only; fixed the same way).
 
 - **S6, save a live map (nine commits on `s6-save-map`; the plan is `docs/wip/RFC-0040-S6.md`):**
   `POST /sites/{s}/maps/save` `{run, name?, parent?, default?}` keeps a finished goal run's last live

@@ -427,22 +427,22 @@ and its files downloaded, but a run cannot name it (`409 map_retired`).
 | `422 invalid` | an empty `name`, `default` that is not a boolean, a key a change does not take |
 | `422 map_not_placed` | `default: true` on a map whose `anchor.by` is null, in a change or a save; and a run naming such a map as its prior map (`POST /goal-runs`, `/goals/{id}/runs`). The Goal panel's Map choice does not offer one |
 
-**A floor plan** (`source: "floor_plan"`, step S4, `runfile.floorplan`; Pillow, the `runfile[maps]` extra):
-`name`, `image` (the picture file in base64: PNG, JPEG and what Pillow reads; at most 40 million
-pixels), `scale {from: [u, v], to: [u, v], length_m}` (two points on the picture and the distance
-between them), `origin [u, v]` (the point that is the map's origin), `inside [u, v]` (a point in the
-middle of a room: the free space is a flood fill from it), and optional `x_axis [u, v]` (a point
-along +x from the origin; default the picture's right), `resolution_m` (the cell, default 0.05, 0.005
-to 1), `wall_below` (a grey level, 1 to 255, default 128: darker is wall), `image_name`, `anchor` as
-for a grid file and `accept_leak`. Points are the picture's own pixels, u right and v down from its
-top left corner, after the camera's EXIF turn (what a browser shows). Wall cells are occupied, the
-fill's cells free, everything else (outside the building, shut-off rooms, off the picture) unknown;
-a cell is a wall when any sample of it is. The result is stored as an ordinary pair (`floor_plan.pgm`
-and `map.yaml`), the picture beside it. A fill that reaches the picture's edge is `422
-floor_plan_leaks` unless `accept_leak: true`. Other answers: `422 bad_map` for a picture Pillow does
-not read, a scale of two equal points, a length not above zero, a point outside the picture or
-`inside` on a wall, a map of over 1500 cells a side, a key it does not take (`yaml`, `pgm` and
-`sha256` are a grid file's); `409 no_image_reader` when Pillow is not installed.
+**A floor plan** (`source: "floor_plan"`, step S4, `runfile.floorplan`; Pillow, the `runfile[maps]`
+extra): `name`, `image` (the picture file in base64: PNG, JPEG and what Pillow reads; at most 40
+million pixels), `scale {from: [u, v], to: [u, v], length_m}` (two points on the picture and the
+distance between them), `origin [u, v]` (the point that is the map's origin), `inside [u, v]` (a
+point in the middle of a room: the free space is a flood fill from it), and optional `x_axis [u, v]`
+(a point along +x from the origin; default the picture's right), `resolution_m` (the cell, default
+0.05, 0.005 to 1), `wall_below` (a grey level, 1 to 255, default 128: darker is wall), `image_name`,
+`anchor` as for a grid file and `accept_leak`. Points are the picture's own pixels, u right and v
+down from its top left corner, after the camera's EXIF turn (what a browser shows). Wall cells are
+occupied, the fill's cells free, everything else (outside the building, shut-off rooms, off the
+picture) unknown; a cell is a wall when any sample of it is. The result is stored as an ordinary
+pair (`floor_plan.pgm` and `map.yaml`), the picture beside it. A fill that reaches the picture's
+edge is `422 floor_plan_leaks` unless `accept_leak: true`. Other answers: `422 bad_map` for a
+picture Pillow does not read, a scale of two equal points, a length not above zero, a point outside
+the picture or `inside` on a wall, a map of over 1500 cells a side, a key it does not take (`yaml`,
+`pgm` and `sha256` are a grid file's); `409 no_image_reader` when Pillow is not installed.
 
 #### Save a run's live map
 
