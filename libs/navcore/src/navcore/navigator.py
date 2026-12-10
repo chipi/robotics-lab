@@ -25,7 +25,7 @@ import threading
 import time
 from pathlib import Path
 
-from navcore import anomaly as anom, body, guards, memory, pace as pacing, rest, universal
+from navcore import anomaly as anom, body, capture, guards, memory, pace as pacing, rest, universal
 from navcore.client import LeaseLost, Rpc, StateStream, odom_pose
 from navcore.decision import decision
 from navcore.follow import FollowState, Twist, step, wrap
@@ -129,6 +129,8 @@ FLOOR_CELL_M = 0.05
 FLOOR_NEAR_M = 0.10      # an explorer's target needs floor seen by the depth sensor this close   # and along it, past what one stop saw (longer would close the gaps beside the stairs)
 SURVEY_TIMEOUT_S = 8.0
 STATE_KEEP = 40          # robot states held to pair depth frames with: two seconds at 20 Hz (autod holds the last second)
+PENDING_KEEP = 4         # frames waiting for the state after their capture time: a frame pushed out by a fifth is not placed (navcore.capture)
+PLACED_KEEP = 8          # frames placed and not yet taken by a tick: about 0.4 s of frames at 20 Hz
 RANGE_KEEP = 32          # depth frames held for the local controller: about two seconds at 15 Hz (RFC-0025 section 3.7)
 WATCHDOG_S = 0.5         # how often the streams' watchdog looks (the limits are the profile's anomalies.state_stale_s, depth_stale_s)
 STREAMS = ("state", "depth")     # the streams a navigator watches by default; `streams` narrows them to the robot's sockets
@@ -219,7 +221,10 @@ class Navigator:
         self._sid = runlog.new_session() if runlog else None
         self._states = collections.deque(maxlen=STATE_KEEP)     # (t_ns, robot state), newest last: what a frame is paired with
         self._ranges = collections.deque(maxlen=RANGE_KEEP)     # (arrival time, depth frame), newest last: the local controller's history
-        self._fv = None          # the newest depth frame, paired and derived (FrameView)
+        self._fv = None          # the newest depth frame, paired and derived (FrameView): the reflex and the drop guard read it, placed or not
+        self._pending = collections.deque()                     # (FrameView, capture ns, arrival s) waiting for the state after the capture time; at most PENDING_KEEP
+        self._placed = collections.deque(maxlen=PLACED_KEEP)    # frames placed at their capture time, taken by the tick (_take_placed) for the memory
+        self._capture_lock = threading.Lock()                   # the depth stream's thread places a frame, the state stream's thread places the pending ones
         self.sense = {}          # what go_to decides on this tick (room_m, turning), for the signals; empty outside go_to
         self._logging_failed = False
 
@@ -855,9 +860,9 @@ class Navigator:
         self.move(Twist())
         if "stand-memory" not in self.nav_fixes:
             return
-        fv, pose = self._fv, self.localisation.pose()
-        if fv is not None and fv.ok and pose is not None and not (self.frames_on and self.loc.memory_pending()):
-            self._remember_frame(fv, pose)
+        pose = self.localisation.pose()
+        if pose is not None and not (self.frames_on and self.loc.memory_pending()):
+            self._take_placed(pose)
 
     def look_along(self, edge: list, heading: float, pose: tuple) -> list:
         """After a cliff stop: look along the edge it saw, looking.along_m past each end (side_drops.look_targets). Where the
@@ -918,7 +923,9 @@ class Navigator:
         """Remember a frame's obstacle points within the range sensor's layer_m, placed with the pose of the state the frame was paired with
         (fv.pose), the tick's only when the frame has none: frames come at 15 Hz and ticks at 10 Hz, and during a pivot at
         0.8 rad/s the tick's pose is up to 0.08 rad off, a point at 0.6 m some 5 cm (the review of 2026-11-16)."""
-        pose = fv.pose or tick_pose
+        if not self._is_placed(fv):
+            return []               # no pose at its capture time (navcore.capture): a wrong point is worse than a missing one the next frame replaces
+        pose = fv.pose or tick_pose     # the tick's only for a frame nobody placed (placed None) and derived with no pose
         pts = self.range.obstacle_points(fv.frame, fv.state, within_m=self.layer_m)
         explains = getattr(self.range, "map_explains", None)       # only a sensor whose echo can come from off its axis (range1d@1's cone) has it
         if pts and explains is not None and explains(fv.frame, pose, self._map_raw or self.mapd_grid(), self.ring_m):
@@ -938,6 +945,9 @@ class Navigator:
         the navigator's values to the run's signals."""
         self.localisation.on_odom(s["t_ns"], odom_pose(s))
         self._states.append((s["t_ns"], s))
+        if self._pending:
+            with self._capture_lock:
+                self._resolve()
         if self._beat:
             self._beat["state"].seen(time.monotonic())
             self._check_head(s)
@@ -977,42 +987,146 @@ class Navigator:
         t, st = min(states, key=lambda e: abs(e[0] - t_ns))
         return st, (t - t_ns) / 1e6
 
+    def __getattr__(self, name: str):
+        """The frame placing's three members are made on first use, so a navigator built without __init__ (the tests build them by hand, a list of members each)
+        has them; any other member that is not there is the AttributeError it always was."""
+        if name == "_pending":
+            self.__dict__[name] = collections.deque()
+        elif name == "_placed":
+            self.__dict__[name] = collections.deque(maxlen=PLACED_KEEP)
+        elif name == "_capture_lock":
+            self.__dict__[name] = threading.Lock()
+        else:
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+        return self.__dict__[name]
+
+    @staticmethod
+    def _is_placed(fv) -> bool:
+        """Has the frame a pose to place its points with? `placed` is True or False once navcore.capture has decided, "waiting" while it has not; None is a frame
+        nobody asked it of (a test's or a replay's, derived with a pose or none), which keeps the pairing it always had: its pose, or the tick's."""
+        placed = getattr(fv, "placed", None)
+        return placed is None or placed is True
+
     def _on_frame(self, frame: dict) -> None:
-        """Every depth frame, whatever the duck is doing (surveys and turns too: trial 11 surveyed
-        first and found no frontier with seen floor): paired with a state and derived once (FrameView), logged, and the
-        floor it shows joins floor_seen."""
+        """Every depth frame, whatever the duck is doing (surveys and turns too: trial 11 surveyed first and found no frontier with seen floor): derived once
+        (FrameView) with the state nearest its stamp, which is what the reflex and the drop guard read at once (the blocking distance and the drops need no pose),
+        and placed with the pose its robot had at the frame's capture time, the stamp less the sensor's latency (navcore.capture): between the two states round it.
+        The state after it is usually not there yet (the frame and the state come on two sockets), so the frame waits, by events only: it is placed when that
+        state arrives (`_on_state`), and not placed when it is pushed out of the PENDING_KEEP waiting, or the bracket is wider than the cap (a state was lost)."""
         arrived = time.monotonic() - self._t0
         if self._beat:
             self._beat["depth"].seen(time.monotonic())
-        state, dt_ms = self._pair(frame.get("t_ns") or 0)
-        pose = None
-        if state is not None:
-            try:
-                pose = self.localisation.to_map(odom_pose(state))
-            except (KeyError, TypeError, ValueError):
-                pass
-        fv = self._fv = self.range.derive(frame, state, dt_ms, pose)
+        stamp = frame.get("t_ns") or 0
+        state, dt_ms = self._pair(stamp)
+        fv = self.range.derive(frame, state, dt_ms, None)
+        fv.placed = "waiting"            # before the reflex and the tick can see it: the tick must not take it for a frame nobody places
+        self._fv = fv
         if self._ranges is not None:
             self._ranges.append((time.monotonic(), fv.frame))
-        # not while the memory still sits in the frame before the belief's last move: these points would be moved twice
-        if fv.ok and pose is not None and not (self.frames_on and self.loc.memory_pending()):
-            c, s_ = math.cos(pose[2]), math.sin(pose[2])
-            seen = []
-            for ax, ay, h, kind in fv.rel:
-                if kind == "floor" or (kind == "below" and self.range.below_counts(h, math.hypot(ax, ay))):
-                    x, y = pose[0] + c * ax - s_ * ay, pose[1] + s_ * ax + c * ay
-                    seen.append((x, y, kind))
-                    if kind == "floor":
-                        self.floor_seen.add((round(x / FLOOR_CELL_M), round(y / FLOOR_CELL_M)))
-            self.suspects.add_frame(seen)
-            if self._returns is not None and fv.points:
-                self._returns.add(arrived, fv.points)
+        if not stamp or state is None:      # a frame with no stamp, or before any state: paired as it always was
+            pose = None
+            if state is not None:
+                try:
+                    pose = self.localisation.to_map(odom_pose(state))
+                except (KeyError, TypeError, ValueError):
+                    pass
+            self._decide(fv, arrived, pose, capture.capture_ns(stamp, 0.0), "unstamped" if not stamp else "no state yet", [])
+            return
+        cap_t = capture.capture_ns(stamp, getattr(self.range, "latency_ms", 0.0))
+        with self._capture_lock:
+            while len(self._pending) >= PENDING_KEEP:
+                old = self._pending.popleft()
+                self._decide(old[0], old[2], None, old[1], f"pushed out: {PENDING_KEEP} frames were waiting for a state", [])
+            self._pending.append((fv, cap_t, arrived))
+            self._resolve()
+
+    def _resolve(self) -> None:
+        """Place the pending frames whose capture time the states now bracket (the lock held). A frame whose capture is later than the newest state waits;
+        one earlier than the oldest state held, or in a bracket wider than the cap, or across a restart of the odometry (`epoch`), is not placed."""
+        states = list(self._states)
+        keep = collections.deque()
+        for fv, cap_t, arrived in self._pending:
+            if not states or cap_t > states[-1][0]:
+                keep.append((fv, cap_t, arrived))
+                continue
+            before = [(t, st) for t, st in states if t <= cap_t]
+            after = next(((t, st) for t, st in states if t >= cap_t), None)
+            pose, why, seen = None, "", []
+            if not before:
+                why = "earlier than the oldest state held"
+            else:
+                tb, sb = before[-1]
+                ta, sa = after
+                seen = [{"t_ns": tb, "odom": list(odom_pose(sb))}] + ([{"t_ns": ta, "odom": list(odom_pose(sa))}] if ta != tb else [])
+                if sb.get("epoch") != sa.get("epoch"):
+                    why = "the odometry restarted between the two states"
+                else:
+                    cap = capture.bracket_cap_ns([(t, None) for t, _ in states])
+                    odom = capture.pose_at([(tb, odom_pose(sb)), (ta, odom_pose(sa))], cap_t, max_bracket_ns=cap)
+                    if odom is None:
+                        why = f"the bracket, {(ta - tb) / 1e6:.0f} ms, is wider than the cap, {cap / 1e6:.0f} ms"
+                    else:
+                        try:
+                            pose = self.localisation.to_map(odom)
+                        except (KeyError, TypeError, ValueError):
+                            pose = None
+                        why = ("at a state's stamp" if ta == tb else "interpolated") if pose is not None else "no belief to map the odometry with"
+            self._decide(fv, arrived, pose, cap_t, why, seen)
+        self._pending = keep
+
+    def _decide(self, fv, arrived: float, pose, cap_t: int, why: str, seen: list) -> None:
+        """A frame's pose is decided, once: placed (its points, the floor it shows, the side-drop suspects, the frame queue the tick takes) or not placed; logged."""
+        fv.capture = {"ns": cap_t, "latency_ms": getattr(self.range, "latency_ms", 0.0), "placed": pose is not None, "why": why, "states": seen}
+        if pose is None:
+            fv.placed = False
+        else:
+            fv.place(pose)
+            fv.placed = True
+            self._placed.append(fv)
+            # not while the memory still sits in the frame before the belief's last move: these points would be moved twice
+            if fv.ok and not (self.frames_on and self.loc.memory_pending()):
+                c, s_ = math.cos(pose[2]), math.sin(pose[2])
+                seen_floor = []
+                for ax, ay, h, kind in fv.rel:
+                    if kind == "floor" or (kind == "below" and self.range.below_counts(h, math.hypot(ax, ay))):
+                        x, y = pose[0] + c * ax - s_ * ay, pose[1] + s_ * ax + c * ay
+                        seen_floor.append((x, y, kind))
+                        if kind == "floor":
+                            self.floor_seen.add((round(x / FLOOR_CELL_M), round(y / FLOOR_CELL_M)))
+                self.suspects.add_frame(seen_floor)
+                if self._returns is not None and fv.points:
+                    self._returns.add(arrived, fv.points)
         if self.runlog and not self._logging_failed:
             try:
                 self.runlog.frame(self._sid, arrived, fv.payload())
             except Exception as e:  # noqa: BLE001 - an observer must not stop the depth stream
                 self._logging_failed = True
                 print(f"depth frames not logged: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def _take_placed(self, tick_pose: tuple) -> list:
+        """The tick's frames: every frame placed since the tick last took them, remembered as _remember_frame does (a frame still waiting for its state is
+        taken by the tick after it is placed, not lost). Returns the new points."""
+        new = []
+        while self._placed:
+            try:
+                fv = self._placed.popleft()
+            except IndexError:
+                break
+            new += self._remember_frame(fv, tick_pose)
+        fv = self._fv
+        if fv is not None and getattr(fv, "placed", None) is None and fv.ok:       # a frame nobody asked navcore.capture to place (a test's, a replay's): as it always was
+            new += self._remember_frame(fv, tick_pose)
+        return new
+
+    def _drop_pose(self, fv, tick_pose: tuple) -> tuple:
+        """Where a cliff stop's drops are placed: the frame's pose, or when the frame is not placed the pose of the state nearest its stamp: drop memory is never
+        lost (a drop seen is a drop to keep out of), and the record says which it was."""
+        if self._is_placed(fv):
+            return fv.pose or tick_pose
+        try:
+            return self.localisation.to_map(odom_pose(fv.state)) or tick_pose
+        except (KeyError, TypeError, ValueError):
+            return tick_pose
 
     def _tilt(self) -> list | None:
         """The trunk's pitch and roll (deg) by the IMU: trial 12's false drop needs a 5 deg pitch
@@ -1217,11 +1331,9 @@ class Navigator:
             now = time.monotonic()
             pose = self.localisation.pose()
             if path is None or now - planned_at > REPLAN_S:
-                fv = self._fv
-                if fv is not None and fv.ok:
-                    # what the sensor sees now is in the memory before the plan and the pivot gate use it: a
-                    # duck that has not moved yet had none (challenge 7: the room read from whole cells alone)
-                    self._remember_frame(fv, pose)
+                # what the sensor saw since the last tick is in the memory before the plan and the pivot gate use it: a
+                # duck that has not moved yet had none (challenge 7: the room read from whole cells alone)
+                self._take_placed(pose)
                 try:
                     grid = self.grid()
                 except EmptyMap:
@@ -1367,7 +1479,7 @@ class Navigator:
                     self._depth = fv.points
                     self._drop_streak = guards.next_streak(self._drop_streak, pts)
                 pts = guards.confirmed(pts, self._drop_streak, self.drop_frames)
-                new = self._remember_frame(fv, pose)
+                new = self._take_placed(pose)
                 ahead = path[st.target_index:] if path else []
                 if new and any(math.dist(q, w) < self.ring_m + 0.05 for q in new for w in ahead):
                     self.record(event="replan_new_obstacle", points=len(new), pose=pose,
@@ -1378,11 +1490,12 @@ class Navigator:
             cliff = guards.cliff_stop(tw.vx, pts, self.cliff_stop_m, self._drop_streak, self.drop_frames)
             if cliff:
                 self.move(Twist())
-                at = fv.pose or pose        # the drops were seen in that frame: placed with its state's pose
+                at = self._drop_pose(fv, pose)        # the drops were seen in that frame: placed with its pose, or its nearest state's when it has none
                 edge, placed = memory.place_drops(pts, at, self.beyond_m)
                 self.drops.extend(placed)
                 self.record(event="cliff_stop", drop_m=cliff.drop_m, zones=cliff.zones, pose=pose,
-                            drops=[[round(v, 2) for v in d] for d in self.drops], decision=cliff.decision)
+                            drops=[[round(v, 2) for v in d] for d in self.drops], decision=cliff.decision,
+                            **({} if self._is_placed(fv) else {"drops_pose": "nearest_state"}))
                 self.look_along(edge, at[2], pose)
                 self.survey()
                 path = None
@@ -1448,8 +1561,8 @@ class Navigator:
             if reflex:
                 reflex_stops += 1
                 self.move(Twist())
-                seen = self.range.obstacle_points(fv.frame, fv.state) if fv is not None and fv.ok else []
-                self._remember(seen, (fv.pose or pose) if fv is not None else pose)    # placed with the frame's pose
+                seen = self.range.obstacle_points(fv.frame, fv.state) if fv is not None and fv.ok and self._is_placed(fv) else []
+                self._remember(seen, (fv.pose or pose) if seen else pose)       # placed with the frame's pose; a frame with none leaves the pose-free branch below
                 if not seen:   # no geometry (no state yet): the nearest return straight ahead
                     ahead = near / 1000.0
                     self.blocked.append((pose[0] + ahead * math.cos(pose[2]), pose[1] + ahead * math.sin(pose[2])))

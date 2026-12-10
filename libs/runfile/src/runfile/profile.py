@@ -200,7 +200,7 @@ META = ("measured", "why")
 # connection, or a topic), its `frame`, `mount` (extrinsics), `rate_hz`, `range_m`, `fov_deg` and `noise`, so the NXT's ultrasonic and
 # a TurtleBot's lidar, IMU, odometry and cameras (RFC-0025 section 3.9) fit under ids of the robot's own. A variant gives a sensor
 # `null` for "not in this environment" (the NXT sim has no colour sensor). Adding a kind or a field is additive: no new profile version.
-SENSOR_ID = {"kind": "str", "source": "str", "frame": "str"}
+SENSOR_ID = {"kind": "str", "source": "str", "frame": "str", "latency_ms": "nonneg", "latency_measured": "str"}
 SENSOR_COMMON = {**SENSOR_ID, "port": "str", "rate_hz": "pos", "range_m": "pos", "fov_deg": "pos", "noise": "num_map",
                  "mount": {"x_m": "num", "y_m": "num", "z_m": "num", "roll_deg": "num", "pitch_deg": "num", "yaw_deg": "num"}}
 SENSOR_IMAGE = {"width_px": "int", "height_px": "int", "hfov_deg": "pos", "encoding": "str"}

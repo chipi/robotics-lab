@@ -363,6 +363,9 @@ starts from use the tick's belief, not a frame, and are not touched.
 
 ### The proposed interface (not built)
 
+Stage 5 changed two things below: there is no extrapolation (a frame is placed by interpolation or
+not placed) and the cap is 2.5 spacings of bracket width, not 2 of extrapolation; see stage 5.
+
 - **Declared latency.** `sensors.<id>.latency_ms` (a number, default 0) and
   `sensors.<id>.latency_measured` (one line: measured with where, datasheet with which, or
   unknown) in the profile, for every sensor that feeds the memory. The range plugin and the duck's
@@ -411,7 +414,7 @@ frame (above) and the measured lag is 1 mm at the median, 1.5 cm at p90 (0.5 m),
 at p99; (2) the NXT on the kinematic engine, whose lag is at most 3.7 cm at 0.7 m; (3) the camera,
 which has no stamp and does not go through `_on_frame`. A duck replay would need the run record to
 log the paired pose per frame (the navigator already has it: `RangeView.record`); that is a
-recording change, listed for stage 5.
+recording change, built in stage 5 (the duck case is `test_capture_duck.py`).
 
 ### The replay harness and its baseline
 
@@ -455,3 +458,240 @@ starts and goals, several per robot, as rates (reached, gap points per run, fina
   reflex distance can be set at once (it needs no pose).
 - The duck's latency number is unknown; the profile check accepts a stated 0 with the word
   "unknown" and nothing more.
+
+## Stage 5: the fix, built (placement at capture time)
+
+Built as the stage 4 proposal with the advisor's review applied. Where this section and the stage
+4 interface text differ, this section is what is in the code.
+
+### What changed
+
+- **`navcore/capture.py` (new).** `capture_ns(stamp_ns, latency_ms)`, `bracket_cap_ns(samples,
+  hz)` and `pose_at(samples, t_ns, ...)`, in integer nanoseconds. **No extrapolation**: the stage
+  4 text had a constant-velocity branch; it is gone, because the pivot is bang-bang and the
+  measurement said it barely helps. A frame is placed by interpolation between the two states
+  round its capture time, or not placed. The cap bounds the **bracket**: `s_after - s_before` at
+  most 2.5 median state spacings (125 ms at 20 Hz), or 2.5 periods of the declared 20 Hz until two
+  spacings are held. 2.0 was the first value; on the frozen corpus it refused every bracket across
+  one lost state (101 to 105 ms against a cap of 101), because the stamps jitter by a millisecond
+  or three. 2.5 admits one lost state and refuses two; the corpus (which lacks the states no frame
+  was paired with, about 20% of them) then places every frame.
+- **The navigator (`navigator.py`).** `_on_frame` derives the frame as before and sets `self._fv`
+  at once, with `block`, `drops` and `nearest_mm` (none needs a pose), then puts the frame in a
+  bounded `_pending` deque (4). `_on_state` appends the state, then resolves the pending frames
+  whose capture time the states now bracket. A frame is decided **once** (`_decide`): placed
+  (`fv.place(pose)` fills the same `fv` in place, so the drop streak counts one frame, and
+  `floor_seen`, the side-drop suspects and the returns are fed once), or not placed. No clock is
+  read: the decisions are the arrival of a state, or a fifth frame pushing the oldest out, so a
+  replay is deterministic.
+- **Not placed**, with the reason in the record: a capture earlier than the oldest state held; a
+  bracket wider than the cap (a state was lost); the two states are of different `epoch` (the gate
+  reconnected and the odometry restarted: nothing is interpolated across it); no belief to map the
+  odometry with; pushed out of the 4. Odometry is interpolated in odom space and `to_map` is
+  called once.
+- **The tick drains a queue, not `_fv`.** Placed frames go to `_placed` (8); the three places the
+  tick remembered `self._fv` now call `_take_placed`, which remembers every frame placed since the
+  last tick. A frame still waiting at a tick is remembered by the next tick after its state
+  arrives, not lost. A frame that was not placed leaves no obstacle points.
+- **The three `fv.pose or pose` fallbacks.** `_remember_frame`: an unplaced frame's points are
+  dropped. The cliff stop: its drops are placed with the pose of the state nearest the frame when
+  the frame is not placed (drop memory is never lost), and the `cliff_stop` record carries
+  `drops_pose: "nearest_state"` then. The reflex point: an unplaced frame takes the pose-free
+  straight-ahead branch that was already there.
+- **Not changed:** `_pair`, the reflex, the stop paths. A frame no `capture` decision was asked of
+  (a test's, a replay's, derived with or without a pose) keeps the pairing it always had.
+- **The plugins.** `RangeView` and the duck's `FrameView` get `place(pose)`, `placed` and
+  `capture`; `Range1d` and `Tof8x8` read `latency_ms` from their sensor's profile block.
+- **The reflex and the stop are not delayed.** `_on_frame` assigns `self._fv` before it takes the
+  capture lock, and the reflex and the drop guard read `_fv` (block, drops, nearest echo), none of
+  which needs a pose. The lock is held only for `_resolve` and `_decide`. The test: a frame with
+  no state after it returns from the call in 0.0 ms, `fv.block` and the sensor's nearest echo are
+  set, and the frame waits (`placed` is `"waiting"`, no pose); a threaded test places the same
+  frames on three threads.
+
+### The run record
+
+A depth or range frame record gets an optional `capture` object: `ns` (the time it describes),
+`latency_ms`, `placed`, `why`, and `states`: the bracketing states as `{t_ns, odom: [x, y, yaw]}`
+in the odometry's frame. `pair_dt_ms`, `state_t_ns` and `pose` are as they were (`pose` is now the
+capture-time pose; it was the paired state's). It passes through `runfile.wire` (both directions),
+`validate` (`capture` is checked when present; a malformed one is refused, one that is absent is
+not an error) and the MiniView schemas. ADR-0034 decisions 3 and 4: an optional field needs no new
+format version and recorded runs are never rewritten. **A reader that finds no `capture`** (every
+run recorded before this) reads the record as it was: the paired state's pose, and says "not
+recorded" if it shows the placement at all; a reader must not infer "placed" from the absence. The
+Observatory page was not changed to show it.
+
+### Profiles
+
+`sensors.<id>.latency_ms` (default 0) and `latency_measured` (one line) for ev3-base `range`,
+nxt-shooterbot `ultrasonic` and the duck's `tof8x8`. All three say 0, "unknown, not measured";
+nothing was measured here. The ultrasonic's flight time, 2 x range / 343 m/s (4 ms at 0.7 m, 15 ms
+at 2.55 m), is range-dependent: it is mentioned in the text and **not** baked in as a constant
+(that would need a latency per frame, modelled from `range_m`). The duck's number should **not**
+be mapd's `tof_latency_ms` 60 for now: that is Pollen's default for their sensor on a real duck
+(it is in our research notes, not a measurement of ours), the simulator's returns are
+instantaneous (a 60 ms correction would put each simulated frame 60 ms early, and the replay of a
+simulated run could not show it was right), and the real duck's value should be measured, then
+written with "measured" and where. The schema field is additive (no new profile version).
+
+### Validation: the replay on the frozen corpus (the primary evidence)
+
+The same harness as stage 4 (`replay2.py`: a copy that delivers the state after each frame after
+the frame, as the sockets did, and reads the placed frames), on the baseline (worktree at
+bd2ad029: the code of stage 3, the cone declared, no placement) and on the fix; same 13 EV3 and 6
+NXT runs. Gap points are the points in the door gap's box (0.35 to 0.60 x, 1.55 to 2.05 y) after
+every frame is remembered ("per frame": the comparable row; recorded: what the run itself had).
+
+The "per tick" row of the stage 4 baseline (the newest frame at each tick, a lower bound)
+**changes meaning** on the fix: the tick now drains every frame placed since its last tick, so per
+tick and per frame coincide and the stage 4 per-tick numbers (76 of 103 reproduced) are not
+comparable with the fix's. The comparable row is per frame.
+
+EV3, 13 runs; NXT, 6 runs (`compare.md` in the scratch folder has every column):
+
+| Run | Gap pts, recorded | Replayed before | Replayed after | Heading err p90 before | after | `plan()` ok before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ev3 5i3yrbuv | 2 | 3 | 2 | 0.172 | 0.036 | 13/13 | 13/13 |
+| ev3 6y6ucfzq | 1 | 4 | 1 | 0.226 | 0.091 | 13/13 | 13/13 |
+| ev3 e6y13o7x | 1 | 2 | 2 | 0.198 | 0.045 | 12/12 | 12/12 |
+| ev3 fresh-a | 1 | 2 | 1 | 0.211 | 0.052 | 11/11 | 11/11 |
+| ev3 fresh-b | 1 | 2 | 1 | 0.208 | 0.046 | 12/12 | 12/12 |
+| ev3 g7nb81fh | 2 | 3 | 2 | 0.209 | 0.052 | 13/13 | 13/13 |
+| ev3 lz9e9k0p | 3 | 4 | 4 | 0.205 | 0.047 | 13/13 | 13/13 |
+| ev3 m5nh_efk | 1 | 4 | 1 | 0.213 | 0.072 | 10/10 | 10/10 |
+| ev3 mtg6kn02 | 2 | 4 | 5 | 0.218 | 0.089 | 3/5 | 5/5 |
+| ev3 s15979n1 | 4 | 6 | 5 | 0.210 | 0.052 | 13/13 | 13/13 |
+| ev3 xjewxokk | 1 | 1 | 1 | 0.075 | 0.027 | 7/7 | 7/7 |
+| ev3 scene fresh-a | 1 | 2 | 1 | 0.206 | 0.045 | 9/9 | 9/9 |
+| ev3 scene fresh-b | 0 | 0 | 0 | 0.199 | 0.020 | 8/8 | 8/8 |
+| nxt kinematic-mc10 | 0 | 0 | 0 | 0.034 | 0.034 | 15/15 | 15/15 |
+| nxt kinematic-mc2 | 0 | 0 | 1 | 0.034 | 0.034 | 15/15 | 15/15 |
+| nxt kinematic-mc20 | 3 | 4 | 4 | 0.034 | 0.034 | 13/13 | 13/13 |
+| nxt mujoco-mc10 | 0 | 0 | 0 | 0.072 | 0.072 | 12/12 | 12/12 |
+| nxt mujoco-mc2 | 0 | 0 | 0 | 0.090 | 0.091 | 12/12 | 12/12 |
+| nxt mujoco-mc20 | 0 | 0 | 0 | 0.091 | 0.093 | 6/6 | 6/6 |
+
+What the numbers say, and what they do not:
+
+- **Gap points (EV3, 13 runs):** the runs themselves recorded 20; replayed on the baseline per
+  frame, 37; on the fix, 26: 11 fewer (30%) than the baseline replay, 6 more than the runs
+  recorded (the replay remembers every frame, the loop did not). Per run: fewer in 8 runs, equal
+  in 4, **more in 1** (`mtg6kn02`, the run that was refused: 4 on the baseline, 5 on the fix). The
+  fix does not close the gap: 9 of 13 runs are at or below the points they recorded, 4 are above
+  (`e6y13o7x` 2 against 1, `lz9e9k0p` 4 against 3, `mtg6kn02` 5 against 2, `s15979n1` 5 against
+  4). With the exact pose 5 of the 13 gap frames of stage 3 still left a point; the rest is the
+  belief's own position and heading error (see "What the doorway still shows").
+- **Heading error of the placement, against the truth at the capture time (EV3):** the p90 of each
+  run is 0.075 to 0.226 rad on the baseline (median of the 13 p90s 0.208) and 0.020 to 0.091 on
+  the fix (median 0.047). The **maximum is not reduced** (0.21 to 0.28 on the fix, 0.26 to 0.27 on
+  the baseline): the corpus lacks the states no frame was paired with (about 20%), so a frame
+  between two held states may interpolate across a gap in a turn; the maximum is an upper bound on
+  the live error, not the live error.
+- **NXT: no improvement is claimed.** MuJoCo p90 0.07 to 0.09 on both arms, unchanged. Of 13
+  lagged frames printed from one NXT-MuJoCo run (`mc20`), 11 had the same heading in the paired
+  state as in the frame's own state, so the placement cannot move them; why the belief's heading
+  is flat over those 50 ms while the truth turns was not investigated. Kinematic p90 0.034 on both
+  arms; its maximum goes from 0.035 to 0.12 (an interpolation across the missing states). NXT gap
+  points: 4 on the baseline replay, 5 on the fix (3 recorded): `kinematic-mc2` has 1 on the fix
+  where the baseline had 0.
+- **`plan()` found (EV3, every tenth tick):** 137 of 139 on the baseline (the two misses are the
+  refused run at 4.5 s and 5.7 s), 139 of 139 on the fix. NXT 73 of 73 on both.
+- **Points kept (all points, not the gap):** EV3 201 on the baseline per frame, 181 on the fix
+  (recorded 103); NXT 48 and 42 (recorded 17). I did not establish why there are fewer; a
+  placement at the sensor's true pose could explain more points falling on the map's own walls,
+  which the map then explains, but that was not checked.
+- **Unplaced frames on the corpus:** 0 in every run. The branches that place none (a lost state,
+  an epoch change, the waiting pushed out) are unit-tested, not exercised by the corpus.
+- **Not covered by the replay:** the planner's decisions (nothing is replayed through it), the
+  closed-loop effect of a changed memory, any run recorded after this change, a brick or a real
+  duck. The corpus is the stage 4 corpus, chosen before the fix; `mtg6kn02` is one refused run.
+
+### Validation: closed-loop runs (a smoke test, not a rate)
+
+Six runs per robot per arm, the same scenes, starts and goals; the before arm is a git worktree at
+bd2ad029 (`ev3-nopath-base` was not used: the worktree is under the scratch folder, synced with
+`make control-sync libs-sync nxt-sync duck-sync`, with the ignored mesh folders of ev3-base,
+ev3-spike3r and nxt-shooterbot copied in), the after arm this worktree. Arms alternated, each run
+under `scripts/sim-lock`, on a machine whose load average was 6 to 19 (not mine: other jobs). EV3
+and NXT: the prior-map goal (start (-0.4, 2.3), goal (1.0, 2.0)) through the door gap, run by
+`test_ev3_navigator_sim.py` and `test_nxt_navigator_sim.py --engine mujoco`; duck: the point goal
+(1.5, 0.5) of `sim_duck.py --only point` (an open floor: no door gap). "Gap points" are the points
+in the gap's box in the last `world` record of the prior-map run; "final error" is the simulator's
+truth against the goal.
+
+| Robot | Arm | Reached | Gap points per run | Final error per run (m) |
+| --- | --- | --- | --- | --- |
+| EV3 | before | 6 of 6 | 2, 1, 1, 1, 1, 1 (7) | 0.22, 0.012, 0.005, 0.063, 0.053, 0.015 |
+| EV3 | after | 6 of 6 | 0, 0, 1, 1, 2, 3 (7) | 0.085, 0.058, 0.036, 0.010, 0.103, 0.098 |
+| NXT (MuJoCo) | before | 6 of 6 | 0, 0, 0, 1, 1, 0 (2) | 0.106, 0.142, 0.137, 0.070, 0.131, 0.140 |
+| NXT (MuJoCo) | after | 6 of 6 | 1, 0, 0, 0, 1, 0 (2) | 0.123, 0.095, 0.103, 0.114, 0.122, 0.105 |
+| Duck | before | 6 of 6 | n/a | 0.111, 0.151, 0.149, 0.059, 0.098, 0.158 |
+| Duck | after | 6 of 6 | n/a | 0.133, 0.024, 0.081, 0.076, 0.152, 0.089 |
+
+What this shows: nothing refused, every run reached its goal by the truth, in both arms. **The
+closed-loop gap points did not fall**: 7 against 7 for the EV3 (6 runs of 6 had at least one
+before, 4 of 6 after), 2 against 2 for the NXT. Six runs is not a rate and the one failure this
+work started from (a refusal in about one run in nine) did not occur in either arm, so these runs
+cannot show the fix removed it; the replay, not this table, is the evidence for the reduction. The
+"before" EV3 run 1 ended 0.22 m from the goal. The first six NXT "before" runs failed to start
+(the mesh folder of nxt-shooterbot was missing in the baseline worktree) and were rerun after
+copying it. The late `_fv` ordering edit of `_on_frame` (the frame is marked waiting before it is
+published to the tick) landed during the EV3 after runs; EV3 after runs 1 and 2 ran on the code
+without it.
+
+### What the doorway still shows
+
+The fix removes the stale-pose points, not the belief-drift ones. On the replay, 12 of 13 EV3 runs
+still have at least one point in the gap's box on the fix (26 points in all), and `plan()` found a
+path at every checked tick (139 of 139): the points do not close the gap in those runs. In the
+closed-loop EV3 runs, 4 of 6 after-runs and 6 of 6 before-runs held at least one such point, and
+none was refused. How often a drift point closes the gap is not measured: the refusal needs the
+points of two sides to meet across a 0.5 m door, and it occurred once in the nine runs of stage 3
+and in none of the 12 closed-loop EV3 runs here. The doorway rule of stage 3 (option 3 or 6) is
+not built and not decided by these numbers.
+
+### The LEGO-only alternative
+
+For the LEGO robots alone, frame and state could travel in one message (the connector stamps a
+range frame and its state alike, so one message would carry the exact pairing). That is exact for
+LEGO and does nothing for the duck, whose frame and state come from two of Pollen's processes with
+their own clocks; the capture-time placement is the one change that serves all three.
+
+### What comparing two runs needed
+
+The facts of doing the comparison (baseline against fix, on a frozen corpus and on closed-loop
+runs), not a wish list. "Used" is what a number or a table in this document came from.
+
+| View or number | Used? | What it was for, or why not |
+| --- | --- | --- |
+| The runs' own tick rows (`ticks.jsonl`), the truth rows, the frames (from the MCAP) frozen into one folder per run | Essential | The replay is only possible on a frozen copy; the replay's input is those three files plus the profile |
+| Remembered points of both (the `blocked` of the last `world` record, or of the `refused` one), counted in the door gap's box | Essential | The question was whether the gap closed; the points are the evidence, the count the number |
+| Heading error of the frame's placement against the truth at its capture time | Essential | The only number that says the pose is right, not just different; needs the truth advanced to the capture time |
+| `plan()` found per tick, from the recorded tick poses on the replayed memory (every tenth tick) | Essential | The refusal is a `plan()` failure; the only way to say the fix removes it without a closed loop |
+| The replayed memory against the recorded one (points reproduced, extra) | Used, as a check | Says whether the replay is faithful before trusting a difference; it was not exact (see above) |
+| Rates over N runs (6 per robot, closed loop) | Used, as a smoke test | Reached, gap points and final error per run; 6 is not a rate, and the arms were run on a machine at load 10 to 19 |
+| Tracks overlaid, before and after | Not used | Two closed-loop runs never take the same path; a track overlay would show noise. The replay holds the track fixed instead |
+| Decisions aligned by time | Not used | The replay changes no decision (it replays the memory, not the planner); the closed-loop runs diverge within a second, so alignment by time compares different situations |
+| Heading error over time | Not used | The per-run percentiles (median, p90, max, and the turning frames) answered it; a series would have been needed to find one bad pivot, and none was looked for |
+
+What was awkward to get from a run record:
+
+- **The states.** A LEGO run's frame record names the state it was paired with and its pose, but
+  not the state after it, so about 20% of the states (those no frame was paired with) are not in
+  the record, and the replay interpolates across a missing one. The duck record now carries the
+  bracketing states with their stamps and odometry poses (`capture.states`); the LEGO frames of
+  the runs recorded after this change do too. Before it a replay of placement could only be an
+  upper bound on the error.
+- **The truth and the run on two clocks.** The truth rows carry `wall_ns`; the ticks carry the
+  run's own clock and, for some, `wall_ns`. Joining them is an interpolation over the ticks'
+  pairs, written for this; nothing in the run record does it.
+- **The memory at a moment.** The obstacle points are in the `world` records and the refusal only;
+  there is no per-frame or per-tick "what the memory is now", so which frame added which point is
+  rebuilt by the replay, and a closed-loop run can say only what the memory held at its end.
+- **The belief's own offset.** The map-from-odometry offset at a frame is not recorded; the duck
+  fixture fits it from the recorded pose and odometry.
+- **The frames of a run.** `mcapio.read(..., keep_raw=True)` gives them; there is no reader that
+  returns "the depth frames of this run with their pairing", so each script wrote its own.
+- **Two worktrees.** The baseline needed its own venvs (`make control-sync libs-sync nxt-sync
+  duck-sync`) and the ignored mesh folders copied from the other worktree.

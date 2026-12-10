@@ -89,6 +89,7 @@ class FrameView:
         self.sensor, self.frame, self.state, self.dt_ms, self.pose = sensor, frame, state, dt_ms, pose
         self.rel = self.drops = self.block = self.points = None
         self.ok = False
+        self.placed, self.capture = None, None          # None: not placed yet or not asked (navcore.capture); True / False once decided
         if state is None:
             return
         try:
@@ -99,9 +100,15 @@ class FrameView:
         self.ok = True
         self.block = sensor.blocking_ahead(self.rel, sensor.reflex_half_w_m)
         if pose is not None:
-            c, s_ = math.cos(pose[2]), math.sin(pose[2])
-            self.points = [[round(pose[0] + c * ax - s_ * ay, 3), round(pose[1] + s_ * ax + c * ay, 3), round(z, 3), kind[0]]
-                           for ax, ay, z, kind in self.rel]
+            self.place(pose)
+
+    def place(self, pose: tuple) -> None:
+        """The frame's points in the map frame, from the pose it was taken at (the blocking distance and the drops, relative to the robot, need none)."""
+        self.pose = pose
+        if not self.ok:
+            return
+        c, s_ = math.cos(pose[2]), math.sin(pose[2])
+        self.points = [[round(pose[0] + c * ax - s_ * ay, 3), round(pose[1] + s_ * ax + c * ay, 3), round(z, 3), kind[0]] for ax, ay, z, kind in self.rel]
 
     def payload(self) -> dict:
         """The depth_frame record (runfile.wire): the raw frame, its times, the paired state's replay fields, the pose and
@@ -122,6 +129,8 @@ class FrameView:
                 p["derived"] = {"points": self.points, "drop_points": [list(d) for d in self.drops]}
                 if self.block is not None:
                     p["derived"]["block_m"] = self.block
+        if self.capture is not None:
+            p["capture"] = self.capture
         return p
 
 
@@ -134,6 +143,7 @@ class Tof8x8:
         mounting)."""
         t = profile.sensors.tof8x8
         self.fov_deg, self.rows, self.cols = t.fov_deg, t.rows, t.cols
+        self.latency_ms = float(t.get("latency_ms", 0.0))     # what the stamp is later than the reading by (navcore.capture)
         self.valid = set(t.valid_status)
         self.no_target, self.range_m, self.look_m, self.extra_m, self.min_zones = t.no_target_status, t.range_m, t.look_m, t.extra_m, t.min_zones
         self.corridor_m = profile.error_budget.corridor_m

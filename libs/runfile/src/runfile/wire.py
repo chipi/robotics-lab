@@ -112,7 +112,7 @@ def _raw_image(ns: int, rows: int, cols: int, encoding: str, step: int, data: by
 def _depth_frame_meta(p: dict) -> dict:
     """The JSON message that completes a depth frame: its identity and times, the state it was paired with, and what the
     navigator derived (points as {x, y, z, k}, drops as {ahead, left, h}: Lichtblick reads no arrays of arrays)."""
-    m = {k: p[k] for k in ("rows", "cols", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "t_src", "state", "pose")
+    m = {k: p[k] for k in ("rows", "cols", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "t_src", "state", "pose", "capture")
          if p.get(k) is not None}
     d = p.get("derived")
     if d is not None:
@@ -128,7 +128,7 @@ def _range_frame_meta(p: dict) -> dict:
     """The one JSON message of a 1-D range sensor's frame (an ultrasonic's: `range_m` is null for nothing in range), with the same
     optional pairing, pose and derived points a depth frame has."""
     m = {"range_m": p["range_m"], "frame_t_ns": p["frame_t_ns"]}
-    m.update({k: p[k] for k in ("seq", "state_t_ns", "pair_dt_ms", "t_src", "pose") if p.get(k) is not None})
+    m.update({k: p[k] for k in ("seq", "state_t_ns", "pair_dt_ms", "t_src", "pose", "capture") if p.get(k) is not None})
     d = p.get("derived")
     if d is not None:
         m["derived"] = {"points": [{"x": x, "y": y, "z": z, "k": k} for x, y, z, k in d["points"]]}
@@ -393,7 +393,7 @@ class Assembler:
             pt, kind, d = self.pending
             self.pending = None
             # the paired state and the pose are small and the eye needs them (RFC-0013: where the sensor was); `derived` and `t_src` stay the replay's
-            for k in ("frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "state", "pose"):
+            for k in ("frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "state", "pose", "capture"):
                 if k in o:
                     d[k] = o[k]
             if self.keep_raw:
@@ -407,7 +407,7 @@ class Assembler:
                         d["derived"]["block_m"] = der["block_m"]
             return [(pt, kind, d)]
         if topic == "/miniview/range_frame":
-            d = {k: o[k] for k in ("range_m", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "pose") if k in o}
+            d = {k: o[k] for k in ("range_m", "frame_t_ns", "seq", "state_t_ns", "pair_dt_ms", "pose", "capture") if k in o}
             if self.keep_raw:
                 d.update({k: o[k] for k in ("t_src",) if k in o})
                 if "derived" in o:

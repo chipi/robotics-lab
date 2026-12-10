@@ -130,6 +130,13 @@ def _depth_frame(p):
     for k in ("state_t_ns", "pair_dt_ms"):
         if p.get(k) is not None and not _num(p[k]):
             return f"{k} is not a finite number"
+    cap = p.get("capture")
+    if cap is not None:
+        if not (isinstance(cap, dict) and isinstance(cap.get("ns"), int) and isinstance(cap.get("placed"), bool)):
+            return "capture is not {ns, placed, ...}"
+        for st in cap.get("states") or []:
+            if not (isinstance(st, dict) and isinstance(st.get("t_ns"), int) and _nums(st.get("odom"), 3)):
+                return "capture.states is not a list of {t_ns, odom: three numbers}"
     return None
 
 
@@ -145,6 +152,13 @@ def _range_frame(p):
             return f"{k} is not a finite number"
     if p.get("pose") is not None and not _nums(p["pose"], 3):
         return "pose is not three finite numbers"
+    cap = p.get("capture")
+    if cap is not None:
+        if not (isinstance(cap, dict) and isinstance(cap.get("ns"), int) and isinstance(cap.get("placed"), bool)):
+            return "capture is not {ns, placed, ...}"
+        for st in cap.get("states") or []:
+            if not (isinstance(st, dict) and isinstance(st.get("t_ns"), int) and _nums(st.get("odom"), 3)):
+                return "capture.states is not a list of {t_ns, odom: three numbers}"
     return None
 
 

@@ -26,6 +26,10 @@ _STATE = _obj(["quat", "odom_z", "tof"], quat=_ARR, odom_z=_NUM, tof=_obj(["pos"
 _XYZK = {"type": "array", "items": _obj(["x", "y", "z", "k"], x=_NUM, y=_NUM, z=_NUM, k=_STR)}
 _DROPS = {"type": "array", "items": _obj(["ahead", "left", "h"], ahead=_NUM, left=_NUM, h=_NUM)}
 _DERIVED = _obj(["points"], points=_XYZK, drop_points=_DROPS, block_m=_NUM)
+# Where a frame was placed (navcore.capture, docs/wip/EV3-NOPATH.md): the time it describes (the stamp less the sensor's latency), whether a pose could be had for it
+# and why, and the odometry's own poses of the states round it, in the odometry's frame. Optional: a run before it has none, and is read as it was, with the paired state's pose.
+_CAPTURE = _obj(["ns", "placed"], ns=_INT, latency_ms=_NUM, placed={"type": "boolean"}, why=_STR,
+                states={"type": "array", "items": _obj(["t_ns", "odom"], t_ns=_INT, odom=_ARR)})
 
 # The semantic map (RFC-0016): an object's parts are boxes in plan with a bottom and a top, in the map frame; a sighting's detections
 # are relative to the robot (x ahead, y left). Both record kinds stay our own schemas: Foxglove has none for them.
@@ -50,9 +54,9 @@ MINIVIEW = {
     "sighting": _obj(["pose", "hfov_deg", "range_m", "seen"], pose=_ARR, hfov_deg=_NUM, range_m=_NUM,
                  seen={"type": "array", "items": _SEEN}, t_src=_NUM, raw=_RAW),
     "depth_frame": _obj(["rows", "cols", "frame_t_ns"], rows=_INT, cols=_INT, seq=_INT, frame_t_ns=_INT, state_t_ns=_INT,
-                        pair_dt_ms=_NUM, t_src=_NUM, state=_STATE, pose=_ARR, derived=_DERIVED),
+                        pair_dt_ms=_NUM, t_src=_NUM, state=_STATE, pose=_ARR, derived=_DERIVED, capture=_CAPTURE),
     "range_frame": _obj(["range_m", "frame_t_ns"], range_m={"type": ["number", "null"]}, frame_t_ns=_INT, seq=_INT, state_t_ns=_INT,
-                        pair_dt_ms=_NUM, t_src=_NUM, pose=_ARR, derived=_DERIVED),
+                        pair_dt_ms=_NUM, t_src=_NUM, pose=_ARR, derived=_DERIVED, capture=_CAPTURE),
     "plan": _obj(["path"], path=_POINTS, t_src=_NUM, raw=_RAW),
     "command": _obj(["vx", "vyaw"], vx=_NUM, vyaw=_NUM),
     "tilt": _obj(["pitch_deg", "roll_deg"], pitch_deg=_NUM, roll_deg=_NUM),

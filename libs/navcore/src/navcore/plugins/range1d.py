@@ -47,6 +47,7 @@ class RangeView:
         self.sensor, self.frame, self.state, self.dt_ms, self.pose = sensor, frame, state, dt_ms, pose
         self.rel = self.drops = self.block = self.points = None
         self.ok = False
+        self.placed, self.capture = None, None          # None: not placed yet or not asked (navcore.capture); True / False once decided
         if state is None or not isinstance(frame, dict) or "range_m" not in frame:
             return
         self.ok = True
@@ -54,9 +55,15 @@ class RangeView:
         self.drops = []
         self.block = sensor.blocking_ahead(self.rel, sensor.reflex_half_w_m)
         if pose is not None:
-            c, s = math.cos(pose[2]), math.sin(pose[2])
-            self.points = [[round(pose[0] + c * ax - s * ay, 3), round(pose[1] + s * ax + c * ay, 3), round(z, 3), kind[0]]
-                           for ax, ay, z, kind in self.rel]
+            self.place(pose)
+
+    def place(self, pose: tuple) -> None:
+        """The frame's points in the map frame, from the pose it was taken at (the reflex distance and the drops need none and are set at derive)."""
+        self.pose = pose
+        if not self.ok:
+            return
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        self.points = [[round(pose[0] + c * ax - s * ay, 3), round(pose[1] + s * ax + c * ay, 3), round(z, 3), kind[0]] for ax, ay, z, kind in self.rel]
 
     def payload(self) -> dict:
         """The frame's record: the frame, its times, the paired state's time, the pose and what was derived. (Not runfile's depth_frame,
@@ -71,6 +78,8 @@ class RangeView:
             p["pose"] = list(self.pose[:3])
             p["derived"] = {"points": self.points, "drop_points": [], "block_m": self.block} if self.block is not None else \
                 {"points": self.points, "drop_points": []}
+        if self.capture is not None:
+            p["capture"] = self.capture
         return p
 
 
@@ -88,6 +97,7 @@ class Range1d:
         opt = lambda path: float(profile.get(f"sensors.{self.sensor_id}.{path}", 0.0))                   # noqa: E731
         self.mount_x_m, self.mount_y_m, self.mount_z_m = req("mount.x_m"), opt("mount.y_m"), opt("mount.z_m")
         self.range_m = req("range_m")
+        self.latency_ms = opt("latency_ms")                  # what the stamp is later than the reading by; 0 when none is known (navcore.capture)
         self.half_cone_rad = math.radians(opt("fov_deg")) / 2.0    # 0: the cone is not declared, the map cannot explain an echo
         self.reflex_ahead_m, self.emergency_mm = req("reflex_ahead_m"), req("emergency_mm")
         self.reflex_half_w_m = number(profile, "footprint.radius_m") + req("reflex_margin_m")

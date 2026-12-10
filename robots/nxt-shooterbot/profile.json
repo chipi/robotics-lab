@@ -74,6 +74,8 @@
   "sensors": {
     "ultrasonic": {
       "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55, "fov_deg": 30,
+      "latency_ms": 0,
+      "latency_measured": "unknown, not measured: latency_ms 0 is a default, not a finding. The stamp is the connector's receipt of the gate's sample (libs/legoconnect state.py), later than the reading by the gate's call, which is not measured; the simulated sensor casts its rays at the gate's sample, so the simulator has none. The ultrasonic's flight time, 2 x range / 343 m/s (4 ms at 0.7 m, 15 ms at 2.55 m), depends on the range and is not modelled per frame, so it is not in this number; the sensor's own measurement interval is unknown (datasheet not checked).",
       "mount": {"x_m": 0.10, "y_m": 0.0, "z_m": 0.08},
       "emergency_mm": 150,
       "reflex_ahead_m": 0.35,

@@ -767,7 +767,14 @@ start and is not used.
   directly); a Body tab card for `joint_powers`; the EV3 on the kinematic engine (there is none);
   a goal the robot cannot reach, a stuck robot or a taken lease on the EV3; the cone (declared 30
   degrees after the prior-map run's refusal, a partial fix, docs/wip/EV3-NOPATH.md, still the
-  simulator's number, not a brick's); before it `range1d@1` remembered off-axis echoes as the
+  simulator's number, not a brick's; the points that remained were placed with a pose 50 ms
+  stale, and every frame is now placed with the pose at its capture time, `navcore.capture`,
+  interpolated between the two states round it, not placed when the bracket is wider than 2.5
+  spacings: on the frozen corpus the EV3's door-gap points fell from 37 to 26 (the runs recorded
+  20), `plan()` found at 139 of 139 ticks against 137, the heading error p90 from 0.21 to 0.05 rad;
+  the NXT's heading error is unchanged and 6 closed-loop runs per arm gave 7 and 7 EV3 gap points;
+  the points the belief's own drift leaves are not addressed); before it `range1d@1` remembered
+  off-axis echoes as the
   NXT's did before N7 (the prior-map run met it, once in nine); the speed and the turn rate are
   assumed (the model's numbers); `reached_m` 0.30 was chosen for the NXT and kept, the six
   runs ended within 0.15; Track3r's and Spike3r's profiles are read from the LDraw file, no robot

@@ -109,6 +109,8 @@
   "sensors": {
     "tof8x8": {
       "fov_deg": 45.0,
+      "latency_ms": 0,
+      "latency_measured": "unknown, not measured: latency_ms 0 is a default, not a finding. The frame's stamp and the state's are on robotd's clock; who sets the frame's, and whether it is the capture or the publish, is not in this repository. Pollen's mapd takes tof_latency_ms 60 as its default (maploc mapper.rs:184, read, not measured here); ours is not set to it: it describes Pollen's sensor on a real duck, the simulator's returns are instantaneous (a 60 ms correction would put every simulated frame 60 ms early), and it is set once the real duck's is measured. The 8x8 mode runs at most 15 Hz (datasheet, not checked); measured 14.8 Hz.",
       "rows": 8,
       "cols": 8,
       "valid_status": [5, 9],
