@@ -6,6 +6,7 @@
 import { chainsOf, linkPoses } from '/lib/body/robot.js';
 import { createBody } from '/lib/body/body.js';
 import { parseColor, readStageTokens } from '/lib/stage/stage.js';
+import { createRedraw } from '/lib/stage/redraw.js';
 import { createDepthView } from './exploredepth.js';
 import { createMapView } from './exploremap.js';
 
@@ -116,13 +117,13 @@ export function createExplore(el, { api, robotDesc, recorded, hasRun, t, data })
         sun.color.copy(parseColor(THREE, t.sun).color); sun.intensity = t.sunK;
       };
       light();
-      new MutationObserver(() => { scene.background = bg(); light(); if (view) { view.glow = glow(); view.dirty = true; } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
-      view = { renderer, camera, controls, scene, links: {}, root: new THREE.Group(), ray: new THREE.Raycaster(), hover: null, dirty: true, glow: glow() };
+      new MutationObserver(() => { scene.background = bg(); light(); if (view) { view.glow = glow(); view.redraw.invalidate(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+      view = { renderer, camera, controls, scene, links: {}, root: new THREE.Group(), ray: new THREE.Raycaster(), hover: null, glow: glow() };
+      view.redraw = createRedraw(() => { if (!el.hidden) renderer.render(scene, camera); });      // on demand: nothing is asked of the page while nothing changes
+      view.redraw.invalidate();
       scene.add(view.root);
-      controls.addEventListener('change', () => (view.dirty = true));
+      controls.addEventListener('change', () => view.redraw.invalidate());
       new ResizeObserver(resize).observe($('xbody'));
-      const loop = () => { requestAnimationFrame(loop); if (!el.hidden && view.dirty) { view.dirty = false; renderer.render(scene, camera); } };
-      loop();
       bindPicking();
     }
     view.root.clear();
@@ -137,13 +138,13 @@ export function createExplore(el, { api, robotDesc, recorded, hasRun, t, data })
     const box = new THREE.Box3().setFromObject(link ? view.links[link] : view.root), c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.02);
     view.controls.target.copy(c);
     view.camera.position.copy(c.clone().add(new THREE.Vector3(1.3, -1.7, 0.9).normalize().multiplyScalar(r / Math.sin((view.camera.fov * Math.PI) / 360) * 0.85)));
-    view.controls.update(); view.dirty = true;
+    view.controls.update(); view.redraw.invalidate();
   }
   function resize() {
     if (!view) return;
     const b = $('xbody'), w = b.clientWidth, h = b.clientHeight;
     if (!w || !h) return;
-    view.renderer.setSize(w, h, false); view.camera.aspect = w / h; view.camera.updateProjectionMatrix(); view.dirty = true;
+    view.renderer.setSize(w, h, false); view.camera.aspect = w / h; view.camera.updateProjectionMatrix(); view.redraw.invalidate();
   }
   // every part where the forward kinematics put it, shown or hidden, the picked one lit
   function place() {
@@ -153,7 +154,7 @@ export function createExplore(el, { api, robotDesc, recorded, hasRun, t, data })
       g.visible = !S.hidden.has(n) && (!S.isolated || S.isolated === n);
       for (const m of g.children) m.material.emissive?.set(n === S.sel ? view.glow.sel : n === view.hover ? view.glow.hover : 0);
     }
-    view.dirty = true;
+    view.redraw.invalidate();
   }
   function bindPicking() {
     const cv = view.renderer.domElement;
@@ -267,7 +268,7 @@ export function createExplore(el, { api, robotDesc, recorded, hasRun, t, data })
     isolate(link) { if (link && !view?.links[link]) return false; S.isolated = link || null; place(); render(); return true; },
     state() {
       if (S.kind !== 'robot') return { robot: S.robot, ...views[S.kind].state(), kind: KIND_NAME[S.kind] };
-      return { robot: S.robot, kind: S.robot ? 'robot body' : null, pose: S.pose, selected: S.sel, hidden: [...S.hidden], isolated: S.isolated, why: S.why, loading: S.loading,
+      return { robot: S.robot, kind: S.robot ? 'robot body' : null, pose: S.pose, selected: S.sel, hidden: [...S.hidden], isolated: S.isolated, why: S.why, loading: S.loading, frames: view?.redraw.frames ?? 0,
         links: S.desc?.links.length ?? 0, drawn: view ? Object.values(view.links).filter((g) => g.children.length).length : 0,
         values: S.desc ? Object.fromEntries(Object.entries(values()).map(([k, x]) => [k, +x.toFixed(4)])) : {},
         poses: S.desc ? linkPoses(S.desc, values()) : {} };

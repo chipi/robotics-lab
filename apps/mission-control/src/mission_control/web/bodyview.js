@@ -8,6 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createBody, jointStates, tokenColors } from '/lib/body/body.js';
 import { createStage, STAGE_LAYER } from '/lib/stage/stage.js';
 import { presetPose, fitPose, moveTo } from '/lib/stage/camera.js';
+import { createRedraw, PIXELS } from '/lib/stage/redraw.js';
 import { buildParts, simOf } from './bodyparts.js';
 import { createPanels } from './bodypanels.js';
 import { createOverlay } from './bodylabels.js';
@@ -28,7 +29,7 @@ const gridStep = (half) => [0.02, 0.05, 0.1, 0.25, 0.5, 1].find((s) => half / s 
 
 // A frame is two jobs: the GL render, which is what costs (the duck is 800k triangles, 300 ms a frame in software GL), and the placement of the labels, which is
 // DOM only. A request says which it needs; the render is asked for only when a pixel can differ (docs/wip/RENDER-PERF.md).
-const GL = 1, PLACE = 2;
+const GL = PIXELS, PLACE = 2;
 // a joint that moved less than this since it was last posed (rad: 10 micrometres on a duck's link) is not drawn; the next move is measured from what was drawn
 const POSE_EPS = 1e-4;
 
@@ -42,7 +43,6 @@ function render(v) {
   }
   v.shadow.update();
   renderer.render(scene, camera);
-  v.frames++;
 }
 
 function place(v) {
@@ -90,12 +90,7 @@ function frame(v, what = GL | PLACE) {
   place(v);
 }
 
-function draw(v, what = GL | PLACE) {
-  v.need |= what;
-  if (v.queued) return;
-  v.queued = true;
-  requestAnimationFrame(() => { v.queued = false; const need = v.need; v.need = 0; if (view === v) frame(v, need); });
-}
+function draw(v, what = GL | PLACE) { v.redraw.invalidate(what); }
 
 const robotBox = (v) => new THREE.Box3().setFromObject(v.body.root);
 
@@ -237,7 +232,8 @@ export async function mount(box, id, desc, api, init) {
   camera.up.set(...Z_UP);                                         // a description is z up
   camera.layers.enable(STAGE_LAYER);
   const controls = new OrbitControls(camera, renderer.domElement);
-  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, queued: false, need: 0, frames: 0, posed: {}, healthSig: null, preset: 'front3q', xray: false, mode: 'solid', moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
+  const v = { id, desc, box, body, renderer, scene, camera, controls, stage, shadow, pose: {}, states: {}, posed: {}, preset: 'front3q', xray: false, mode: 'solid', moving: false, cancel: null, parts: null, ctx: null, sel: null, hover: null, shown: null, litLink: null, labels: false, labelsUser: null, local: new Map(), rank: [] };
+  v.redraw = createRedraw((what) => { if (view === v) frame(v, what); });
   tools(v);
   v.panels = createPanels({ sheet: document.getElementById('rp-partsheet'), strip: document.getElementById('rp-strip'), glance: document.getElementById('rp-glance') },
     { pick: (pid) => pick(v, pid), hover: (pid) => hover(v, pid) });
@@ -302,6 +298,7 @@ export function unmount() {
   const v = view;
   view = null;
   v.cancel?.();
+  v.redraw.dispose();
   v.media.removeEventListener('change', v.mediaFn);
   v.theme.disconnect();
   v.watch.disconnect();
@@ -324,10 +321,9 @@ export function update(joints, alarms, now, within, ctx) {
   // the body is posed and drawn again only when a joint moved or a joint's health changed: the robot's state arrives several times a second whether or not it did
   const names = new Set([...Object.keys(view.pose), ...Object.keys(view.posed)]);
   const moved = [...names].some((n) => (typeof view.pose[n] === 'number') !== (typeof view.posed[n] === 'number') || Math.abs(view.pose[n] - view.posed[n]) > POSE_EPS);
-  const sig = JSON.stringify(states);
-  const recoloured = sig !== view.healthSig;
+  const recoloured = view.redraw.changed('health', JSON.stringify(states));
   if (moved) { view.posed = { ...view.pose }; view.body.pose(view.pose); }
-  if (recoloured) { view.healthSig = sig; view.body.health(states, tokenColors()); }
+  if (recoloured) view.body.health(states, tokenColors());
   view.states = states;
   if (ctx) {
     view.ctx = { ...ctx, alarms, now, within };
@@ -347,7 +343,7 @@ export function update(joints, alarms, now, within, ctx) {
 export function state() {
   if (!view) return null;
   const size = new THREE.Box3().setFromObject(view.body.root).getSize(new THREE.Vector3());
-  return { drawn: view.body.drawn(), frames: view.frames, meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
+  return { drawn: view.body.drawn(), frames: view.redraw.frames, meshes: Object.values(view.body.links).reduce((n, g) => n + g.children.length, 0), size: [size.x, size.y, size.z], pose: view.pose, joints: view.body.healthOf(),
     stage: stageState(view), camera: cameraState(view), xray: view.xray, style: view.body.style().mode, parts: (view.parts || []).map((p) => p.id), selected: view.sel, hover: view.hover, lit: view.litLink ?? null, overlay: view.overlay.state(), labels: view.labels,
     links: Object.fromEntries(Object.entries(view.body.links).map(([n, g]) => [n, { quat: [g.quaternion.w, g.quaternion.x, g.quaternion.y, g.quaternion.z].map((x) => +x.toFixed(5)) }])) };
 }

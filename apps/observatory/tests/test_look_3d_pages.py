@@ -429,6 +429,27 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         check("trail on screen: the head end is drawn (red) and the tail end has faded into the background", t["screen"]["head"][0] > 150 and sum(t["screen"]["tail"]) < sum(t["screen"]["head"]) - 100
               and max(t["screen"]["tail"]) < 80, t["screen"])
 
+        # redraw.js: draw on demand, a flush per animation frame however often it was asked, counted
+        rd = page.evaluate("""async () => {
+          const { createRedraw, PIXELS } = await import('/lib/stage/redraw.js');
+          const queue = [], got = [], r = createRedraw((n) => got.push(n), { raf: (f) => (queue.push(f), queue.length), cancel: () => { queue.length = 0; } });
+          const run = () => { const q = queue.splice(0); q.forEach((f) => f()); };
+          r.invalidate(); r.invalidate(); r.invalidate(2);
+          const pending = r.pending; run();
+          const first = { got: [...got], frames: r.frames, pending: r.pending };
+          run();
+          const none = { got: got.length, frames: r.frames };
+          r.invalidate(2); run();
+          const placeOnly = { got: [...got], frames: r.frames };
+          const ch = [r.changed('k', 'a'), r.changed('k', 'a'), r.changed('k', 'b'), r.changed('j', 'b')];
+          r.invalidate(); r.dispose(); run(); r.invalidate(); run();
+          return { pending, first, none, placeOnly, ch, afterDispose: got.length, PIXELS };
+        }""")
+        check("redraw: three requests in one animation frame are one flush with the bits asked, counted as one frame; nothing asked, nothing flushed",
+              rd["pending"] and rd["first"] == {"got": [3], "frames": 1, "pending": False} and rd["none"] == {"got": 1, "frames": 1}, rd)
+        check("redraw: a request without the pixels bit flushes but is not a frame; changed() is true on a new value or key and false on the same one; disposed, it flushes nothing",
+              rd["placeOnly"] == {"got": [3, 2], "frames": 1} and rd["ch"] == [True, False, True, True] and rd["afterDispose"] == 2, rd)
+
         # the Observatory's three.js page
         pg = b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark").new_page()
         pg.set_default_timeout(30000)

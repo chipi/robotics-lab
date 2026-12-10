@@ -62,6 +62,7 @@ function buildRunObjects() {
 }
 
 // ---- the Robot layer (RFC-0011): the robot's body from its description, its joints at the playhead, where it was --------
+let frames = 0;          // renders done: the shell draws on demand (a playhead, a view, a layer), and a test counts them (paused, the count stays flat)
 let body = null, bodyFor = null, shadow = null, ghost = null, trail = null, trailFor = null, insp = null, inspPanel = null, inspHost = null, inspOpen = false;
 const TRAIL_MAX = 600, TRAIL_Z = 0.04;                              // points kept (the newest), and the trail's height above the floor (clear of the flat tracks)
 async function buildBody() {
@@ -498,6 +499,7 @@ const adapter = {
 
   draw(sync = false) {
     if (!fr || !RW) return;
+    frames++;
     RW.update(M.i, M.t, S.cfg, S.size); RM.update(M.i, M.t, S.cfg, S.size);
     applyVis(); placeMarker(); placeStyle(); placeBody(); placeGhost(); placeTrail(); syncInspector(); placeCams();
     if (views.applyFollow(robotAt(M.i, true))) S.viewChanged();
@@ -530,6 +532,7 @@ const adapter = {
     if (views.layout) { rebuilding = true; views.setup(views.layout, bounds(), views.frameName); rebuilding = false; }
   },
   describe,
+  frames: () => frames,
   // the stage as drawn (for this repository's tests): the floor and grid shown, the lights in the scene, which views draw the stage layer, the contact shadow
   stage: () => {
     const lights = [];

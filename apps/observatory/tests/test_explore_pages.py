@@ -467,6 +467,18 @@ with sync_playwright() as p:
             snap = page.evaluate("window.miniview.exploreSnapshot()")
             check("the body is drawn (the canvas has an image)", isinstance(snap, str) and snap.startswith("data:image/png") and len(snap) > 3000, len(snap or ""))
             shot(page, "explore-recorded")
+            # drawn on demand: nothing asked of the page while nothing changes, one frame for a playhead that moved the body
+            settle = lambda n: page.evaluate("(n) => new Promise((res) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : res()); f(n); })", n)
+            settle(5)
+            f0 = page.evaluate("window.miniview.exploreState().frames")
+            settle(20)
+            check("must fail: the explorer's body is not drawn again while nothing changes: its frame counter stands still over twenty animation frames",
+                  page.evaluate("window.miniview.exploreState().frames") == f0 and f0 > 0, (f0, page.evaluate("window.miniview.exploreState().frames")))
+            call(page, "window.miniview.setTime(2.5)")
+            settle(5)
+            check("must fail: a playhead that moves the body draws it once", page.evaluate("window.miniview.exploreState().frames") == f0 + 1, (f0, page.evaluate("window.miniview.exploreState().frames")))
+            call(page, "window.miniview.setTime(2.0)")
+            settle(5)
 
             page.click('#explore .xrow[data-link="upper"]')
             part = page.evaluate("document.getElementById('xpart').innerText")
