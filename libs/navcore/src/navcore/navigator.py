@@ -130,6 +130,7 @@ FLOOR_NEAR_M = 0.10      # an explorer's target needs floor seen by the depth se
 SURVEY_TIMEOUT_S = 8.0
 STATE_KEEP = 40          # robot states held to pair depth frames with: two seconds at 20 Hz (autod holds the last second)
 PENDING_KEEP = 4         # frames waiting for the state after their capture time: a frame pushed out by a fifth is not placed (navcore.capture)
+VIEW_MAX_AGE_NS = 200_000_000     # the newest placed frame serves as the view up to this much older than the newest frame: three frame periods at 15 Hz
 PLACED_KEEP = 8          # frames placed and not yet taken by a tick: about 0.4 s of frames at 20 Hz
 RANGE_KEEP = 32          # depth frames held for the local controller: about two seconds at 15 Hz (RFC-0025 section 3.7)
 WATCHDOG_S = 0.5         # how often the streams' watchdog looks (the limits are the profile's anomalies.state_stale_s, depth_stale_s)
@@ -985,7 +986,7 @@ class Navigator:
         t, st = min(states, key=lambda e: abs(e[0] - t_ns))
         return st, (t - t_ns) / 1e6
 
-    _low_counts = True       # False while the tick remembers the placed frames before the newest: the low band's persistence counts one frame a tick
+    _low_counts = True       # (the tick's thread only: it is set and reset inside one _take_placed call) False while the tick remembers the placed frames before the newest: the low band's persistence counts one frame a tick
 
     def _init_capture(self) -> None:
         """The members of the frame placing (navcore.capture). __init__ calls it; a test that builds a navigator with __new__ calls it too."""
@@ -1122,7 +1123,10 @@ class Navigator:
                         item = self._effects.popleft()
                     except IndexError:
                         break
-                    self._apply(*item)
+                    try:
+                        self._apply(*item)
+                    except Exception as e:  # noqa: BLE001 - one frame's effect must not stop the others, nor the recheck below
+                        print(f"frame effect failed: {type(e).__name__}: {e}", file=sys.stderr)
             finally:
                 self._effects_lock.release()
             if not self._effects:
@@ -1179,9 +1183,13 @@ class Navigator:
 
     def _newest_view(self):
         """The frame the geometry is read from (the reflex's obstacle points, the glance): the newest frame when it has its pose, else the newest placed one,
-        which is at most a frame or two older; the newest frame alone still serves what needs no pose (block, drops, the nearest echo)."""
+        which is at most a frame or two older, and none when it is older than VIEW_MAX_AGE_NS; the newest frame alone still serves what needs no pose (block, drops, the nearest echo)."""
         fv, lp = self._fv, self._last_placed
-        return fv if (fv is None or lp is None or self._is_placed(fv)) else lp
+        if fv is None or lp is None or self._is_placed(fv):
+            return fv
+        if (fv.frame.get("t_ns") or 0) - (lp.frame.get("t_ns") or 0) > VIEW_MAX_AGE_NS:
+            return None         # placement has failed for a stretch: an old frame's geometry is not the robot's now; the pose-free branch is
+        return lp
 
     def _drop_pose(self, fv, tick_pose: tuple) -> tuple:
         """(where a cliff stop's drops are placed, how): the frame's pose when it has one; else the pose of the state it was paired with, which is what the
