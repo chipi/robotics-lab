@@ -132,7 +132,7 @@ define run_tests
 endef
 
 DUCK_TESTS          := tests/test_lighten.py tests/test_nav.py tests/test_payload_replies.py tests/test_model_check.py tests/test_frames.py tests/test_recovery.py tests/test_rest.py tests/test_constants.py tests/test_record.py tests/test_explore.py tests/test_explore_hazards.py tests/test_cliff.py tests/test_nav2_bridge.py tests/test_probe_imports.py tests/test_step_check.py \
-                       tests/test_world.py tests/test_miniview.py tests/test_replay.py tests/test_challenge.py tests/test_side_drops.py \
+                       tests/test_world.py tests/test_miniview.py tests/test_replay.py tests/test_capture_duck.py tests/test_challenge.py tests/test_side_drops.py \
                        tests/test_world_model.py tests/test_stuck.py tests/test_progress.py tests/test_narrow.py tests/test_site.py tests/test_guardrails.py tests/test_profile.py tests/test_plugins.py tests/test_anomaly.py tests/test_goals.py tests/test_probe_rows.py tests/test_pace.py tests/test_payload.py tests/test_camera_server.py tests/test_nav_server.py tests/test_forget_replay.py tests/test_registration_file.py tests/test_contract.py tests/test_scene_layout.py tests/test_body.py tests/test_calibration.py tests/test_depth_impair.py tests/test_run_identity.py tests/test_local_controller.py tests/test_plugin_sets.py tests/test_plugin_direction.py tests/test_contacts_clock.py tests/test_stand_memory.py tests/test_sweep_guard.py tests/test_stop_guards.py tests/test_drop_memory.py tests/test_pivot_rest.py tests/test_small_modules.py tests/test_navigator_scenarios.py tests/test_navigator_construction.py tests/test_navigator_kit.py tests/test_navigator_rules.py tests/test_explorer_scenarios.py tests/test_server_goals.py tests/test_payload_goals.py tests/test_server_defaults.py tests/test_resolved_numbers.py tests/test_run_shape.py
 OBSERVATORY_TESTS       := tests/test_env.py tests/test_duck_adapter.py tests/test_query.py tests/test_mcapio.py tests/test_reading.py \
                        tests/test_index.py tests/test_review2.py tests/test_server.py tests/test_nxt.py tests/test_depth_frames.py tests/test_range_frames.py \
@@ -238,7 +238,7 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  || { echo "FAIL apps/nxt-web/tests/test_web_smoke.py"; grep -E "^(FAIL|SMOKE)" /tmp/robotics-lab-test_web_smoke.log; cat /tmp/robotics-lab-test_web_smoke.log; exit 1; }
 	@echo "test-unit PASS"
 
-LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_range_memory.py tests/test_range_memory_ev3.py tests/test_dead_reckoning.py tests/test_plugin_sets.py tests/test_plugin_load.py tests/test_core_nxt.py tests/test_prior_goal.py tests/test_hello_senses.py tests/test_generic.py
+LEGO_TESTS := tests/test_diffdrive.py tests/test_range1d.py tests/test_range_memory.py tests/test_range_memory_ev3.py tests/test_capture_pose.py tests/test_capture_replay.py tests/test_capture_profiles.py tests/test_dead_reckoning.py tests/test_plugin_sets.py tests/test_plugin_load.py tests/test_core_nxt.py tests/test_prior_goal.py tests/test_hello_senses.py tests/test_generic.py
 
 .PHONY: test-lego
 test-lego: libs-sync nxt-sync ## The capability plugins in navcore.plugins (RFC-0038 steps 9 and 7a), in navcore's own environment: each on numbers, the NXT and EV3 sets against navcore's Protocols, and the NXT's set in front of lego-connect and nxt-web --sim on free loopback ports (no duck, no brick)

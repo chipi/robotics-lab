@@ -124,6 +124,7 @@ OLD = {
     },
     "sensors": {
         "tof8x8": {
+            "latency_ms": 0.0,                                                                  # new (navcore.capture): a default, "unknown, not measured" in the profile
             "fov_deg": 45.0, "rows": 8, "cols": 8, "valid_status": [5, 9],                      # cliff.FOV_DEG, ROWS = COLS, VALID
             "no_target_status": 255, "range_m": 4.0,                                          # cliff.NO_TARGET, NO_TARGET_RANGE_M
             "look_m": 0.7, "extra_m": 0.06, "min_zones": 2,                                   # cliff.LOOK_M, EXTRA_M, MIN_ZONES

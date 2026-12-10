@@ -62,8 +62,8 @@ check("must fail: the robot's body for the page: the drive (tracks), the joints 
 check("in the sim variant only the ultrasonic is declared: the colour sensor is not simulated", real_ids(sim) == ["ultrasonic"] and sim.variant == "sim", real_ids(sim))
 check("the range entry: its port, its source connection, its range and its cone (30 degrees, assumed: the sim's own, which nxt-web's test_sim pins; "
       "range1d@1's map rule reads it, the N7 fix), then its mount and its reflex (RFC-0038 step 9, range1d@1)",
-      {k: v for k, v in sim.capabilities["sensors"][0].items() if k not in ("measured", "why")} == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
-                                         "fov_deg": 30, "mount":{"x_m": 0.1, "y_m": 0.0, "z_m": 0.08}, "emergency_mm": 150, "reflex_ahead_m": 0.35,
+      {k: v for k, v in sim.capabilities["sensors"][0].items() if k not in ("measured", "why", "latency_measured")} == {"id": "ultrasonic", "kind": "range", "port": "4", "source": "nxt-web", "range_m": 2.55,
+                                         "fov_deg": 30, "latency_ms": 0, "mount":{"x_m": 0.1, "y_m": 0.0, "z_m": 0.08}, "emergency_mm": 150, "reflex_ahead_m": 0.35,
                                          "reflex_margin_m": 0.0}, sim.capabilities["sensors"])
 check("it declares a navigator (RFC-0038 step 10): the point kind, checked by within_s, with the guardrails the core's navigator enforces for it",
       sim.capabilities.get("navigator") == {"goal_kinds": ["point"], "conditions": ["within_s"]}
