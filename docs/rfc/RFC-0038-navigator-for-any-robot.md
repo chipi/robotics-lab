@@ -5,8 +5,8 @@ accept them all"), after the advisor's review (section 8). The operator decided 
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
 step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b, 9c and 10 (the NXT in a simulator, not
-on a brick) and 11 for the EV3 except Mission Control's side (the EV3 in MuJoCo, not on a brick);
-not built: 8, and step 11's Mission Control adapter.
+on a brick) and 11 (the EV3 in MuJoCo, not on a brick, with Mission Control's adapter); not
+built: 8.
 **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just a type of robot
 amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
@@ -757,12 +757,15 @@ start and is not used.
   fewer (the six runs had 1 to 8). **Not covered:** a brick (nothing ran on one: the ev3dev sysfs
   paths, the `speed` unit and the gyro's sign are from its documentation and belief); the real
   EV3's gyro drift (the simulated one has none, so the heading is exact, and the belief ends 0.04
-  to 0.15 m from the truth by the tachos' slip alone); Mission Control's EV3 adapter
-  (`joint_ports`, `joint_velocities`, `joint_powers`, `make_navigator`: it still answers 501) and
-  the page's Body tab for it; the EV3 on the kinematic engine (there is none); a goal the robot
-  cannot reach, a stuck robot or a taken lease on the EV3; the cone: the EV3's profile declares
-  none, so `range1d@1` remembers off-axis echoes as the NXT's did before N7 (no run here met it);
-  the speed and the turn rate are assumed (the model's numbers); `reached_m` 0.30 was chosen for
+  to 0.15 m from the truth by the tachos' slip alone); a goal sent through Mission Control's
+  `POST /goal-runs` on the EV3 (its adapter was built after this note: `joint_ports`,
+  `joint_velocities`, `joint_powers` and `make_navigator`, which gives the EV3 the NXT's client
+  when its profile declares a navigator; the end-to-end test drives the navigator client
+  directly); a Body tab card for `joint_powers`; the EV3 on the kinematic engine (there is
+  none); a goal the robot cannot reach, a stuck robot or a taken lease on the EV3; the cone: the
+  EV3's profile declares none, so `range1d@1` remembers off-axis echoes as the NXT's did before
+  N7 (no run here met it); the speed and the turn rate are assumed (the model's numbers);
+  `reached_m` 0.30 was chosen for
   the NXT and kept, the six runs ended within 0.15; Track3r's and Spike3r's profiles are read from
   the LDraw file, no robot was built or measured, and no gate drives them (the EV3 gate has two
   wheel motors).
