@@ -709,9 +709,11 @@ start and is not used.
   the rule reached the goal (the refusal did not recur) and 3 of 3 after, so no end-to-end test
   is kept and the rule is proved on the recorded beams only; the kinematic engine cannot run the
   course (its odometry's heading drifts, the belief ends 0.8 m from the truth and the goal
-  stalls with or without the rule); the EV3's profile declares no cone, so its echoes are
-  remembered as before; nxt-web's `us_cone_deg` is "from memory of the data sheet", not
-  measured.
+  stalls with or without the rule); the EV3's profile declared no cone until 2026-12-10
+  (docs/wip/EV3-NOPATH.md: echoes were remembered, a ghost point in the door gap closed it); it
+  now declares 30 degrees, which does not remove every such point: live runs still remember 1 to 3
+  in the gap (mostly a pose 50 ms stale in a pivot, same file); nxt-web's `us_cone_deg` is "from
+  memory of the data sheet", not measured.
 - **Step 11 (the EV3, 2026-12-10), all but Mission Control's adapter:** the plan and its decisions
   are `docs/wip/STEP11-EV3.md`. **The gate** (`apps/ev3-gate`) now sends, beside its old keys,
   `motors` (the ports of its two wheel motors, `--left` and `--right` as ev3dev letters, B and C
@@ -762,13 +764,14 @@ start and is not used.
   `POST /goal-runs` on the EV3 (its adapter was built after this note: `joint_ports`,
   `joint_velocities`, `joint_powers` and `make_navigator`, which gives the EV3 the NXT's client
   when its profile declares a navigator; the end-to-end test drives the navigator client
-  directly); a Body tab card for `joint_powers`; the EV3 on the kinematic engine (there is
-  none); a goal the robot cannot reach, a stuck robot or a taken lease on the EV3; the cone: the
-  EV3's profile declares none, so `range1d@1` remembers off-axis echoes as the NXT's did before
-  N7 (no run here met it); the speed and the turn rate are assumed (the model's numbers);
-  `reached_m` 0.30 was chosen for
-  the NXT and kept, the six runs ended within 0.15; Track3r's and Spike3r's profiles are read from
-  the LDraw file, no robot was built or measured, and no gate drives them (the EV3 gate has two
+  directly); a Body tab card for `joint_powers`; the EV3 on the kinematic engine (there is none);
+  a goal the robot cannot reach, a stuck robot or a taken lease on the EV3; the cone (declared 30
+  degrees after the prior-map run's refusal, a partial fix, docs/wip/EV3-NOPATH.md, still the
+  simulator's number, not a brick's); before it `range1d@1` remembered off-axis echoes as the
+  NXT's did before N7 (the prior-map run met it, once in nine); the speed and the turn rate are
+  assumed (the model's numbers); `reached_m` 0.30 was chosen for the NXT and kept, the six
+  runs ended within 0.15; Track3r's and Spike3r's profiles are read from the LDraw file, no robot
+  was built or measured, and no gate drives them (the EV3 gate has two
   wheel motors).
 - **Step 8 (the shims, 2026-12-10; the operator's go: "you have my explicit go for step 8", after
   being shown the files it deletes):** the plan is `docs/wip/STEP8-SHIMS.md`. The fifteen alias
