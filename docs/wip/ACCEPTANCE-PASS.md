@@ -45,6 +45,14 @@ angle and target included.
      `world.py`) becomes an engine any differential-drive profile can run; and its use as the
      navigator bench's fast tier and as a reference model of motion (kinematics against MuJoCo
      against the floor). Written, not built.
+   - Superseded 2026-12-10/11: steps 11, 8, S4 and S6 are on main (RFC-0038 Built). The
+     operator dropped the kinematic engine; the LEGO robots are simulated in MuJoCo only
+     (ADR-0039, ba5c76ae). The EV3 door-gap failure got the capture-time pose fix (gap points 37
+     to 26 on the frozen corpus; the drift points remain; the door-gap evidence rule is not
+     decided; docs/wip/EV3-NOPATH.md). The order now: an inventory of every robot default, each
+     value from research (datasheet, physics) or a measuring protocol, none chosen; then
+     RFC-0044 on test tiers, MuJoCo only, with the rule that a closed-loop flake becomes a
+     replay test; then Workshop Phase 0, the navigator's bench, the MC Body inspector.
    - From now on an agent stops after its plan; the plan is read, and the operator sees it,
      before anything is built (S4 was built on a plan nobody had read).
    - Step 11 holds (the operator, 2026-12-10): ev3-base's joint names, motor ports, power and
