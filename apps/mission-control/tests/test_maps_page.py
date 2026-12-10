@@ -262,6 +262,14 @@ with sync_playwright() as p:
     wait(page, "document.getElementById('toast').textContent.includes('two files')")
     check("a .yaml with no .pgm is refused before anything is sent", "two files" in page.locator("#toast").inner_text())
 
+    # --- a saved live map in the robot's own frame (S6) has no place yet: the list says so --------------------------------------------------------
+    mc.sites.save_live_map("apartment-b", name="Robot's own frame", grid={"cells": CELLS, "width": W, "height": H, "res_m": 0.5, "origin": [0.0, 0.0]}, placed=False,
+                           provenance={"goal_run": 99})
+    page.evaluate("window.__mc.maps.changed()")
+    wait(page, "document.querySelectorAll('#map-list li').length === 2")
+    row = page.locator("[data-map-row=robot-s-own-frame]").inner_text()
+    check("an unplaced map says it is not placed, not 'as the file says'", "not placed" in row and "as the file says" not in row, row)
+
     # --- the phone ------------------------------------------------------------------------------------------------------------------------------
     page.set_viewport_size({"width": 400, "height": 900})
     page.evaluate("document.getElementById('maps').scrollIntoView()")

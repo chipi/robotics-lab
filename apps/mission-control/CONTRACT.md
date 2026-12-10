@@ -494,8 +494,9 @@ was read at, where the Observatory was, and the robot's profile `localisation.so
 | `422 invalid` | a key the call does not take, `name` or `parent` that is not text, `default` that is not a boolean |
 | `502 observatory_unreachable`, `502 observatory_bad_answer` | the Observatory did not answer (the message names where), or its answer is not the run, `state` and `frames` the Observatory's contract gives (or the run is another goal run's) |
 
-Not in this step: a scan import (S5), the page's "Save this run's map" button and the site's extent for a robot with no map. The MCP server calls
-none of these, and its run tools take no `map_mode` or `map`.
+Not in this step: a scan import (S5), the page's "Save this run's map" button and the site's extent
+for a robot with no map. The MCP server calls none of these, and its run tools take no `map_mode` or
+`map`.
 
 ## The event stream
 

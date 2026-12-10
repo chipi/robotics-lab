@@ -168,7 +168,7 @@ const Maps = {
     return h("li", { "data-map-row": m.id },
       h("div", { class: "row" }, name, show, def, place, retire),
       h("div", { class: "faint", style: "font-size:12px" },
-        `${m.source.replace("_", " ")} · ${m.width} x ${m.height} cells of ${m.resolution_m} m (${W} x ${H} m) · placed ${a.by === "hand" ? "by hand" : "as the file says"}: ` +
+        `${m.source.replace("_", " ")} · ${m.width} x ${m.height} cells of ${m.resolution_m} m (${W} x ${H} m) · ${a.by === "hand" ? "placed by hand" : a.by ? "placed as the file says" : "not placed (the robot's own frame): place it by hand before a run can plan on it"}: ` +
         `(${a.x}, ${a.y}), ${mpDeg(a.yaw)} deg · ${m.sha256.slice(0, 10)} `, orig));
   },
 
