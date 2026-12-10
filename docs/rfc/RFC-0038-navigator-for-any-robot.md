@@ -798,9 +798,15 @@ start and is not used.
   `b90731dd`, so the Nav2 spike's bridge cannot run and was only repointed (its `client` import),
   not repaired; the guard reads dotted names, not slash paths (`closure_replay.py` and
   `loco_replay.py` read `duck_lab/nav/frames.py` and `follow.py` from an old git revision or base
-  checkout, as they were); the payload's, the server's and `runlog`'s own re-exports
-  ("re-exported until step 8" in their docstrings: `KINDS`, `Handler`, `Server`, `HOLD_S`,
-  `NOWHERE` and others) are not in the plan and stay.
+  checkout, as they were).
+  **The other "until step 8" re-exports** went too, on the operator's go for all of step 8:
+  `duck_lab.payload` no longer re-exports `KINDS`, `Handler` or `Server`, `duck_lab.nav.server` no
+  longer re-exports `Handler`, `Server`, `SeededMap`, `UnixServer`, `bad_start_pose`,
+  `interior_point`, `seed_map`, `ENDS` or `GOAL_KINDS`, and `duck_lab.nav.runlog` no longer
+  re-exports `HOLD_S` or `NOWHERE`; the four tests that read them there import `navcore`. What
+  stays is real: `body.py`, `guardrails.py` and `recovery.py` re-export the core's names as the
+  duck's own surface (their docstrings say so, and none promises removal), and `server.Rpc` is
+  used by the server.
 
 ## 5. Not in this RFC
 
