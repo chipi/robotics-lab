@@ -1,12 +1,12 @@
-"""The NXT's MuJoCo world (RFC-0037): the 2D world's interface (nxt_lab.world.World: pose, step, range_cm, reset, scene_id, params) over
-the Shooterbot's physics model, robots/nxt-shooterbot/robot.xml, so SimRobot runs on either. Needs MuJoCo (nxt-web's `mujoco` extra) and the
-meshes `make robots-lego` builds.
+"""The NXT's MuJoCo world (RFC-0037, ADR-0039), the only world the simulated NXT has: pose, step, range_cm, reset, tacho_deg, scene_id and
+params, over the Shooterbot's physics model, robots/nxt-shooterbot/robot.xml, which SimRobot drives. Needs MuJoCo (nxt-web's `mujoco` extra) and
+the meshes `make robots-lego` builds.
 
 What is physics here and what is not. The pose is the chassis body's, whatever the wheels and the floor make of the commands. Each track is
 a row of velocity-driven wheels (the model's own, from from_ldraw.py): a power sets the row's wheel speed to power/100 * speed_m_s / the
-wheel's radius, and the floor, the friction and the mass decide the rest. So turn_rad_s, turn_slip and body_height_m of WorldParams do not
-apply (the geometry and the contact turn the robot; the 2D world's 1.5 rad/s at +100/-100 is a guess this model does not share), and
-body_radius_m only tests the start pose. The ultrasonic is us_rays rangefinder rays on sites at us_forward_m and us_height_m. Every number in
+wheel's radius, and the floor, the friction and the mass decide the rest. So the geometry and the contact turn the robot, and
+body_height_m of WorldParams only decides which boxes the start pose is tested against; body_radius_m tests the start pose too. The
+ultrasonic is us_rays rangefinder rays on sites at us_forward_m and us_height_m. Every number in
 the model is an assumption until D1 measures it on the brick (the MJCF's header says which)."""
 
 import math
@@ -16,7 +16,7 @@ import mujoco
 import numpy as np
 
 from nxt_lab import mj_scene
-from nxt_lab.world import World, WorldParams, load_scene
+from nxt_lab.world import WorldParams, check_start, load_scene
 
 DEFAULT_ROBOT = Path(__file__).resolve().parents[4] / "robots" / "nxt-shooterbot" / "robot.xml"
 SIDES = ("left", "right")
@@ -36,9 +36,9 @@ class MjWorld:
         robot = Path(robot or DEFAULT_ROBOT)
         if not (robot.is_file() and (robot.parent / "meshes" / "chassis_collision.stl").is_file()):
             raise FileNotFoundError(f"{robot} or its meshes are missing: the MuJoCo world needs `make ldraw-fetch robots-lego`")
-        # the 2D world, kept for one thing: it says whether a start pose is free (inside a box, outside the bounds), the same way and in the
-        # same words
-        self._footprint = World(boxes, bounds, self.params, start)
+        # a start pose inside a box or outside the bounds is refused here, in the same words as ever
+        self._boxes = boxes
+        check_start(boxes, bounds, self.params, start)
         spec = mujoco.MjSpec.from_file(str(robot))
         mj_scene.add_scene(spec, boxes, bounds)
         self._add_ultrasonic(spec)
@@ -63,8 +63,8 @@ class MjWorld:
             self._tacho_ratio = 1.0
         else:
             self._rad_s_at_100 = self.params.speed_m_s / radius
-            # The tachos count the sprocket's degrees. The motor-to-track ratio is not known: it is taken so that full power reads the 2D
-            # world's tacho_deg_s_per_power, so the two engines' tachos run at the same rate (their track widths differ: track_geometry).
+            # The tachos count the sprocket's degrees. The motor-to-track ratio is not known: it is taken so that full power reads
+            # WorldParams.tacho_deg_s_per_power, the rate FakeRobot's tachos run at too.
             self._tacho_ratio = self.params.tacho_deg_s_per_power * 100.0 / math.degrees(self._rad_s_at_100)
         self._radius, self._robot, self._geometry = radius, robot, None
         self._rest_z = None
@@ -113,10 +113,8 @@ class MjWorld:
     def reset(self, start: tuple | None = None) -> None:
         """Back to the start pose, at rest on the floor, wheels at zero, motors told zero. Settled the moment it returns."""
         if start is not None:
-            self._footprint.reset(start)         # raises ValueError for a pose inside a box or outside the bounds
+            check_start(self._boxes, self.bounds, self.params, start)         # raises ValueError for a pose inside a box or outside the bounds
             self.start = start
-        else:
-            self._footprint.reset()
         self._place(self.start, self._rest_z)
         self._carry = 0.0
         self.contact = False
@@ -132,7 +130,7 @@ class MjWorld:
 
     def track_geometry(self) -> tuple:
         """(sprocket diameter, effective track width) in metres that read this model's own tachos back as its commanded motion, as
-        WorldParams.track_geometry does for the 2D world. The diameter is the wheel's, over the tacho ratio. The width is measured, not the
+        the recorder takes for the belief of a sim run. The diameter is the wheel's, over the tacho ratio. The width is measured, not the
         wheel spacing: a skid-steer scrubs, so the width that turns the robot by what the tachos say is wider than its rows are apart
         (0.157 m against 0.14 m on the Shooterbot). It is measured once, on first use, by a turn on the spot on a bare floor in a copy of
         this world, so a change to the model's friction, mass or motor changes it with them. Like a real robot's calibration, which would

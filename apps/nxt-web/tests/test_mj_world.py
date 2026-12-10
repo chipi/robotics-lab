@@ -27,7 +27,7 @@ if not (REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl")
     sys.exit(0)
 
 from nxt_lab.mj_world import MjWorld
-from nxt_lab.world import Box, World, WorldParams
+from nxt_lab.world import Box, WorldParams, load_scene
 
 
 def wall_world(distance_m, cls=MjWorld, **params):
@@ -72,10 +72,7 @@ run(w, -100, 100, 0.5)
 turn = w.pose()[2]
 check("-100 / +100 for 0.5 s turns it counter-clockwise, in place (1 to 2.4 rad, under 3 cm of drift)",
       1.0 < turn < 2.4 and math.hypot(w.pose()[0], w.pose()[1]) < 0.03, w.pose())
-w2 = wall_world(50.0, cls=World)
-w2.step(-100, 100, 0.5)
-print(f"INFO turn on the spot at -100/+100: MuJoCo {turn / 0.5:.2f} rad/s over the first 0.5 s, the 2D world {w2.yaw / 0.5:.2f} rad/s "
-      f"(1.5 commanded times a slip of 0.9); the model's wheel rows are 0.14 m apart, so ideal is {2 * 0.3 / 0.14:.2f}")
+print(f"INFO turn on the spot at -100/+100: MuJoCo {turn / 0.5:.2f} rad/s over the first 0.5 s; the model's wheel rows are 0.14 m apart, so ideal is {2 * 0.3 / 0.14:.2f}")
 w = wall_world(50.0)
 run(w, 100, -100, 0.5)
 check("+100 / -100 turns it clockwise", w.pose()[2] < -0.5, w.pose())
@@ -116,11 +113,10 @@ check("3.35 m of wall reads 255 at the 255 cm maximum", beyond.range_cm() == 255
 beyond = MjWorld([Box("far", 3.5, 0.0, 0.0, 1.0, 0.05, 5.0)], None, WorldParams(us_max_cm=400), (0.0, 0.0, 0.0))
 check("and 335 cm at 400", abs(beyond.range_cm() - 335) <= 1, beyond.range_cm())
 apartment = MjWorld.from_scene(APARTMENT, start=(0.0, 2.0, math.pi / 2))
-flat = World.from_scene(APARTMENT, start=(0.0, 2.0, math.pi / 2))
-check("the apartment: the north wall from (0, 2) facing north reads what the 2D world reads, within 1 cm",
-      abs(apartment.range_cm() - flat.range_cm()) <= 1 and abs(apartment.range_cm() - 84) <= 1, (apartment.range_cm(), flat.range_cm()))
-check("the scene's identity is kept as the 2D world keeps it", apartment.scene_id == "apartment" and len(apartment.scene_sha256) == 64
-      and apartment.scene_checksum == flat.scene_checksum and apartment.scene_path == flat.scene_path)
+check("the apartment: the north wall from (0, 2) facing north reads 84 cm, within 1 cm", abs(apartment.range_cm() - 84) <= 1, apartment.range_cm())
+_, _, meta = load_scene(APARTMENT)
+check("the scene's identity is kept: its id, sha256, checksum and path", apartment.scene_id == "apartment" and len(apartment.scene_sha256) == 64
+      and apartment.scene_sha256 == meta["scene_sha256"] and apartment.scene_checksum == meta["scene_checksum"] and apartment.scene_path == meta["scene_path"])
 w = wall_world(1.0)
 run(w, 100, 100, 0.5)
 x = w.pose()[0]
@@ -140,7 +136,7 @@ run(w, 100, 100, 1.0)
 w.reset()
 check("reset() with no pose goes back to the start it was given", w.pose() == (1.0, 2.0, 0.5), w.pose())
 try:
-    World.from_scene(APARTMENT, start=(-2.5, 2.74, 0.0))
+    MjWorld.from_scene(APARTMENT, start=(-2.5, 2.74, 0.0))
     raised = False
 except ValueError:
     raised = True

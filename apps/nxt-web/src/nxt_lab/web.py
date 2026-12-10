@@ -2,8 +2,7 @@
 
     uv run nxt-web            # real brick over USB, http://127.0.0.1:8000
     uv run nxt-web --fake     # no hardware; a simulated brick with made-up readings
-    uv run nxt-web --sim --world scenes/apartment/scene.json   # no hardware; a simulated brick driving in a world
-    uv run nxt-web --sim --engine mujoco --world scenes/apartment/scene.json   # the same on MuJoCo's physics (RFC-0037)
+    uv run nxt-web --sim --world scenes/apartment/scene.json   # no hardware; a simulated brick driving in a world, on MuJoCo (RFC-0037, ADR-0039: needs `make nxt-sync` and the meshes of `make robots-lego`)
 
 The page's HTTP API and the gate socket (JSON-RPC 2.0 in the gate protocol, nxt_lab/gate.py; --gate-host,
 --gate-port, default the HTTP port + 1) front one Controller: one lock, one deadman, one STOP. Mission Control uses the socket.
@@ -30,7 +29,7 @@ from nxt_lab.gate import GateServer
 from nxt_lab.lock import Lock, LockError, load_names
 from nxt_lab.recorder import RUNS_DIR, Recorder
 from nxt_lab.robot import LINK_BACKENDS, FakeRobot, NxtRobot, SimRobot
-from nxt_lab.world import World, WorldParams
+from nxt_lab.world import WorldParams
 
 INDEX_HTML = (Path(__file__).parent / "static" / "index.html").read_bytes()
 
@@ -51,7 +50,7 @@ class Controller:
         self.config = config
         self.config_path = config_path
         self.fake = fake
-        self.world = world                # a World: the simulated brick drives in it (--sim); fake is True with it
+        self.world = world                # an MjWorld: the simulated brick drives in it (--sim); fake is True with it
         self.link_pref = link
         self.robot = None
         self.error = None
@@ -235,7 +234,7 @@ class Controller:
         out = {
             "connected": robot is not None,
             "fake": self.fake,
-            **({"simulator": {"engine": getattr(self.world, "engine", "kinematic")}} if self.world else {}),      # --sim: what simulates the brick, which `fake` does not say
+            **({"simulator": {"engine": self.world.engine}} if self.world else {}),      # --sim: what simulates the brick, which `fake` does not say
             "error": self.error,
             "program": self.recorder.program,
             "recording": None if rec is None else {"name": rec["name"], "rows": rec["rows"], "miniview": self.recorder.run_status()},
@@ -549,12 +548,9 @@ def main() -> None:
     parser.add_argument("--fake", action="store_true", help="simulated brick, nothing moves")
     parser.add_argument("--sim", action="store_true", help="simulated brick in a world (needs --world): it drives, hits walls, and its ultrasonic sees them")
     parser.add_argument("--world", type=Path, help="the scene for --sim, e.g. scenes/apartment/scene.json")
-    parser.add_argument("--engine", choices=("kinematic", "mujoco"),
-                        help="the physics of --sim: MuJoCo (default; needs `uv sync --extra mujoco` and the meshes of `make robots-lego`), or the 2D kinematic "
-                             "world (going: ADR-0039)")
     parser.add_argument("--start", type=float, nargs=3, metavar=("X", "Y", "YAW_DEG"), default=(0.0, 0.0, 0.0),
                         help="the simulated robot's start pose: metres, metres, degrees counter-clockwise (default 0 0 0)")
-    parser.add_argument("--sim-params", type=Path, help="JSON file overriding the world's parameters (nxt_lab.world.WorldParams): speeds, turn slip, the ultrasonic's cone")
+    parser.add_argument("--sim-params", type=Path, help="JSON file overriding the world's parameters (nxt_lab.world.WorldParams): speed, the ultrasonic's cone")
     parser.add_argument("--config", type=Path, default=config_mod.CONFIG_PATH, help="port setup file")
     parser.add_argument("--miniview-data", type=Path, help="the lab data folder the recordings are written to as miniview runs (default: $OBSERVATORY_DATA, else miniview/ in this program's data folder)")
     parser.add_argument("--takeover-names", type=Path, help="file of client names (one per line) that may take the control lock from its holder; empty: nobody")
@@ -565,8 +561,6 @@ def main() -> None:
         parser.error("--sim takes --world and is not combined with --fake")
     if (args.world or args.sim_params) and not args.sim:
         parser.error("--world and --sim-params only go with --sim")
-    if args.engine and not args.sim:
-        parser.error("--engine only goes with --sim")
     # bound first: a port in use stops the start before the brick is touched
     gate_port = args.port + 1 if args.gate_port is None else args.gate_port
     if gate_port == args.port and gate_port != 0:
@@ -577,20 +571,20 @@ def main() -> None:
         parser.error(f"the gate socket cannot listen on {args.gate_host}:{gate_port}: {exc} (--gate-host, --gate-port)")
     world = None
     if args.sim:
-        params = WorldParams.from_dict(json.loads(args.sim_params.read_text())) if args.sim_params else None
+        try:
+            params = WorldParams.from_dict(json.loads(args.sim_params.read_text())) if args.sim_params else None
+        except ValueError as exc:
+            parser.error(f"--sim-params {args.sim_params}: {exc}")
         x, y, yaw_deg = args.start
         start = (x, y, math.radians(yaw_deg))
-        if args.engine != "kinematic":
-            try:
-                from nxt_lab.mj_world import MjWorld
-            except ImportError as exc:
-                parser.error(f"--engine mujoco needs MuJoCo ({exc}): run `uv sync --extra mujoco` in apps/nxt-web (make nxt-sync does)")
-            try:
-                world = MjWorld.from_scene(args.world, params, start)
-            except FileNotFoundError as exc:
-                parser.error(str(exc))
-        else:
-            world = World.from_scene(args.world, params, start)
+        try:
+            from nxt_lab.mj_world import MjWorld
+        except ImportError as exc:
+            parser.error(f"--sim needs MuJoCo ({exc}): run `uv sync --extra mujoco` in apps/nxt-web (make nxt-sync does)")
+        try:
+            world = MjWorld.from_scene(args.world, params, start)
+        except FileNotFoundError as exc:
+            parser.error(str(exc))
 
     controller = Controller(config_mod.load(args.config), fake=args.fake or args.sim, world=world, config_path=args.config, link=args.link, miniview_data=args.miniview_data,
                             takeover_names=load_names(args.takeover_names))

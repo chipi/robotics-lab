@@ -9,7 +9,7 @@ dependencies = [
     "nxt-python>=3.5.1",
 ]
 
-# --engine mujoco (RFC-0037): the physics world beside the kinematic one. Optional: the Pi on a real robot never installs it.
+# MuJoCo (RFC-0037, ADR-0039): the physics of `--sim`, the NXT's one simulator. Optional: the Pi on a real robot never installs it.
 # Pinned at the Makefile's MUJOCO_VERSION (Pollen's); test_mj_scene checks the two agree.
 [project.optional-dependencies]
 mujoco = ["mujoco==3.10.0"]

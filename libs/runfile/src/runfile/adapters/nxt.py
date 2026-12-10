@@ -145,7 +145,7 @@ def run_record(key: str, started_at_ns: int, started_at_source: str, columns: di
                source: dict | None = None, run_uuid: str | None = None, writer: dict | None = None, scene: str = SCENE,
                evaluator_scene: dict | None = None, simulator: dict | None = None) -> dict:
     """`scene` and `evaluator_scene` (scenefile.describe plus the file's sha256) are for a recording made in a simulator's scene; `simulator`
-    says what ran it ({"engine": "kinematic" or "mujoco"}), so a reader can tell a run on one physics from a run on the other."""
+    says what ran it ({"engine": "mujoco"}; a run from before ADR-0039 may say "kinematic", and a reader shows that as it is), so a reader can tell the physics of a run."""
     run = new_run(key, dict(FOOTPRINT, name=ROBOT), scene, KIND, started_at_ns, started_at_source, source, run_uuid,
                   signals=declare(columns), odometry=geometry.record() if geometry else None,
                   no_pose=None if geometry else NO_POSE, writer=writer)

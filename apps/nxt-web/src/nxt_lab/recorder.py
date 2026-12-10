@@ -207,7 +207,7 @@ class Recorder:
                                    "sha256": world.scene_sha256}
             run = nxt_run.run_record(key, time.time_ns(), "writer", {c: nxt_run.kind_of(c) for c in columns}, geometry,
                                      {"name": f"{name}.csv"}, writer={"program": "nxt-web", "version": "0.1.0"}, scene=self._scene(),
-                                     evaluator_scene=evaluator_scene, simulator=None if world is None else {"engine": getattr(world, "engine", "kinematic")})
+                                     evaluator_scene=evaluator_scene, simulator=None if world is None else {"engine": world.engine})
             writer = RunWriter(keys.run_dir(self.miniview_data, key), run)
             if world is None:
                 nxt_run.header(writer, geometry)       # a sim's epoch is written with its first truth: that is what places the map in the world

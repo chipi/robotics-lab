@@ -1,4 +1,4 @@
-"""SimRobot on the MuJoCo world (RFC-0037 step 3): the key tests of test_sim.py again, with `--engine mujoco`.
+"""SimRobot on the MuJoCo world (RFC-0037 step 3, ADR-0039): the SimRobot tests the 2D world once had, on the physics world that is now the only one.
 Run: make test-unit, or apps/nxt-web/.venv/bin/python apps/nxt-web/tests/test_sim_mujoco.py from the repo.
 
 Same injected clock as test_sim.py, so a 10 s drive takes a fraction of a second of wall time; the one server test runs in real time.
@@ -38,6 +38,7 @@ if not (REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl")
 from nxt_lab.config import Config
 from nxt_lab.mj_world import MjWorld
 from nxt_lab.robot import SimRobot
+from nxt_lab import world as world_module
 from nxt_lab.world import Box, WorldParams
 
 
@@ -176,10 +177,25 @@ def http(base, path, body=None):
 NXT_WEB = os.environ.get("NXT_WEB", str(NXT_DIR / ".venv" / "bin" / "nxt-web"))
 tmp = Path(tempfile.mkdtemp())
 env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+for name in ("turn_rad_s", "turn_slip", "track_geometry"):
+    try:
+        WorldParams.from_dict({name: 1.0})
+        said = ""
+    except ValueError as exc:
+        said = str(exc)
+    check(f"WorldParams refuses {name}, naming it as removed with the kinematic engine (ADR-0039)", name in said and "removed" in said and "kinematic" in said, said)
+check("the kinematic world is gone: nxt_lab.world has WorldParams, Box, load_scene and no World", not hasattr(world_module, "World") and not hasattr(world_module, "ray_box_distance")
+      and not hasattr(WorldParams(), "turn_slip"))
 bad = subprocess.run([NXT_WEB, "--engine", "mujoco", "--fake"], capture_output=True, text=True, env=env)
-check("--engine without --sim is refused", bad.returncode == 2 and "--sim" in bad.stderr, bad.stderr[-120:])
-bad = subprocess.run([NXT_WEB, "--sim", "--engine", "bullet", "--world", str(APARTMENT)], capture_output=True, text=True, env=env)
-check("an unknown engine is refused", bad.returncode == 2 and "bullet" in bad.stderr, bad.stderr[-120:])
+check("--engine is not an option any more (MuJoCo is the only engine)", bad.returncode == 2 and "unrecognized arguments: --engine" in bad.stderr, bad.stderr[-160:])
+(tmp / "params.json").write_text(json.dumps({"turn_slip": 0.9}))
+try:
+    bad = subprocess.run([NXT_WEB, "--sim", "--world", str(APARTMENT), "--sim-params", str(tmp / "params.json"), "--port", "9184", "--gate-port", "0"],
+                         capture_output=True, text=True, env=env, timeout=30)
+    check("--sim-params naming turn_slip is refused with the reason, before the world is built",
+          bad.returncode == 2 and "turn_slip" in bad.stderr and "removed" in bad.stderr and "kinematic" in bad.stderr, bad.stderr[-200:])
+except subprocess.TimeoutExpired:
+    check("--sim-params naming turn_slip is refused with the reason, before the world is built", False, "nxt-web started instead of refusing")
 
 (tmp / "config.json").write_text(json.dumps(Config().to_dict()))
 port = 9181

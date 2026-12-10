@@ -1,7 +1,7 @@
 """The NXT's odometry on the MuJoCo world reads back what the robot did (RFC-0037, LEGO-V1 step 1): the wheel geometry a sim run's belief
 uses (world.track_geometry(), what the recorder asks for) is the model's own, so the dead-reckoning pose from the tachos follows the
-chassis' pose on a straight drive, a turn on the spot and a square. The 2D world's geometry (WorldParams.track_geometry: a 0.4 m track
-width) is not the model's, which turns on its own 0.157 m: the belief then turned by a third of what the robot did.
+chassis' pose on a straight drive, a turn on the spot and a square. The kinematic 2D world's 0.4 m track width (removed, ADR-0039) was not
+the model's, which turns on its own 0.157 m: the belief then turned by a third of what the robot did.
 Run: make test-unit, or apps/nxt-web/.venv/bin/python apps/nxt-web/tests/test_mj_odometry.py from the repo.
 
 Needs the meshes `make robots-lego` builds: without them it prints SKIP. No server, no clock: the world's own steps."""
@@ -27,7 +27,7 @@ if not (REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl")
     sys.exit(0)
 
 from nxt_lab.mj_world import MjWorld
-from nxt_lab.world import World, WorldParams
+from nxt_lab.world import WorldParams
 
 DT = 0.02
 
@@ -77,16 +77,12 @@ def fresh():
     return Drive(MjWorld([], None, WorldParams(), (0.0, 0.0, 0.0)))
 
 
-# ---- what the engines give ---------------------------------------------------------------------------------------------
-kin = World([], None, WorldParams(), (0.0, 0.0, 0.0))
-check("the kinematic world's geometry is the WorldParams' own, unchanged (0.0382 m sprocket, 0.4 m track)",
-      kin.track_geometry() == WorldParams().track_geometry() and abs(kin.track_geometry()[1] - 0.4) < 1e-9
-      and abs(kin.track_geometry()[0] - 0.3 / 900 * 360 / math.pi) < 1e-9, kin.track_geometry())
+# ---- what the world gives ----------------------------------------------------------------------------------------------
 mj = MjWorld([], None, WorldParams(), (0.0, 0.0, 0.0))
 d, w = mj.track_geometry()
-print(f"INFO MuJoCo geometry: sprocket {d:.5f} m, effective track width {w:.4f} m (the 2D world's: {kin.track_geometry()[1]} m)")
-check("the MuJoCo world gives its own geometry, not the 2D world's: the effective track width is near the rows' spacing, well under 0.4 m",
-      0.14 <= w <= 0.18 and abs(d - kin.track_geometry()[0]) < 1e-3, (d, w))
+print(f"INFO MuJoCo geometry: sprocket {d:.5f} m, effective track width {w:.4f} m")
+check("the world gives its own geometry: the sprocket the tachos imply (0.0382 m) and an effective track width near the rows' spacing",
+      0.14 <= w <= 0.18 and abs(d - 0.3 / 900 * 360 / math.pi) < 1e-3, (d, w))
 check("it is measured once and kept", mj.track_geometry() is mj.track_geometry())
 
 # ---- straight ----------------------------------------------------------------------------------------------------------
