@@ -2,7 +2,7 @@
 and the EV3's gate program (apps/ev3-gate/ev3_gate.py) in this process over a loopback socket, on a stand-in for its MuJoCo hardware (no physics, no
 brick, no simulator). Each of the page's tabs is opened and the page logs no console error and gets no 4xx or 5xx (the NXT's page test leaves
 "Failed to load resource" out; this one does not): the Calibration tab used to ask for a calibration a robot with no navigator does not have (404
-no_calibration, logged by the browser). The Facts say the robot is the MuJoCo simulation, and the readiness card knows the link the gate reports.
+no_calibration, logged by the browser); since RFC-0038 step 11 the EV3 has a navigator, and the tab shows its odometry scale. The Facts say the robot is the MuJoCo simulation, and the readiness card knows the link the gate reports.
 
 The built meshes are not in git (`make robots-lego` writes them). The folder is MC_ROBOT_FOLDER, else robots/ev3-base in this checkout, else in the main
 checkout this one is a worktree of; with none it prints SKIP and exits 0.
@@ -133,9 +133,10 @@ with sync_playwright() as p:
     wait("!document.getElementById('rp-calibration').hidden")
     page.wait_for_timeout(800)
     body = page.locator("#rp-calibration-body").inner_text()
-    check("the Calibration tab says the robot has no navigator that calibrates, and shows neither Loading nor the 404", "has no navigator that calibrates" in body and "Loading" not in body and "does not calibrate" not in body, body)
-    check("the robot view says it reads no calibration, so the page asked for none",
-          page.evaluate("window.__mc.S.robots.find((r) => r.id === 'ev3-mj-1').reads.calibration") is False)
+    check("the Calibration tab shows the navigator's odometry scale (the EV3 has the NXT's navigator since RFC-0038 step 11), neither Loading nor the 404",
+          "odometry" in body.lower() and "Loading" not in body and "does not calibrate" not in body and "has no navigator" not in body, body)
+    check("the robot view says it reads calibration, so the page asked and was answered",
+          page.evaluate("window.__mc.S.robots.find((r) => r.id === 'ev3-mj-1').reads.calibration") is True)
 
     browser.close()
 
