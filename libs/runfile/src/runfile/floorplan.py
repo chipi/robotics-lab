@@ -117,7 +117,7 @@ def convert(data: bytes, *, scale_from, scale_to, length_m, origin, inside, x_ax
         if math.hypot(d[0] - o[0], d[1] - o[1]) < 1.0:
             raise FloorPlanError("x_axis is less than a pixel from the origin: choose a point along +x, away from it")
         theta = math.atan2(-(d[1] - o[1]), d[0] - o[0])
-    s = length_m / span                         # metres per pixel
+    s = s0 = length_m / span                    # metres per pixel
     k = max(1, int(resolution_m / s / (MAX_SAMPLE / 2)))       # a plan far finer than the cell is reduced first, any-wall, so a thin line is not skipped
     if k > 1:
         Image, _ = _pillow()
@@ -176,7 +176,7 @@ def convert(data: bytes, *, scale_from, scale_to, length_m, origin, inside, x_ax
     occupied = state.count(WALL)
     rows = bytes(state).translate(bytes(ord(ch) for ch in "?#?.") + bytes(252))
     lines = [rows[j * nx:(j + 1) * nx].decode("ascii") for j in range(ny)]
-    return FloorPlan("".join(reversed(lines)), nx, ny, r, (ox, oy), s, theta, (iw, ih), fmt,
+    return FloorPlan("".join(reversed(lines)), nx, ny, r, (ox, oy), s0, theta, (iw, ih), fmt,
                      free, occupied, nx * ny - free - occupied, leaks)
 
 

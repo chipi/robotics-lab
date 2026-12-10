@@ -64,6 +64,33 @@ check("the image's centre (1.5 m right, 1.0 m up of the origin) is at x 1.0, y -
 check("the bottom wall (right of the origin) lies along x = 0, y from -3 to 0; the left wall along y = 0", cell(q, 0.02, -1.5) == "#" and cell(q, 1.0, -0.02) == "#")
 check("the turned map's corner is still a cell corner", all(abs(v / 0.05 - round(v / 0.05)) < 1e-6 for v in q.origin), q.origin)
 
+# --- the scale from any two points, the origin on no cell corner -------------------------------------------------------------------------------
+v = plan(meta, c.png(), scale_from=[50, 50], scale_to=[50, 250], length_m=2.0)
+check("the scale from two points one above the other: 2 m over 200 px is 1 cm a pixel as well", abs(v.metres_per_pixel - 0.01) < 1e-9 and (v.width, v.height) == (80, 60), (v.metres_per_pixel, v.width, v.height))
+d = plan(meta, c.png(), scale_from=[50, 50], scale_to=[350, 250], length_m=math.hypot(3.0, 2.0))
+check("... and along a diagonal: the length is the distance between the points", abs(d.metres_per_pixel - 0.01) < 1e-9, d.metres_per_pixel)
+off = plan({**meta, "origin": [52, 250]}, c.png())
+check("an origin that is not on a cell corner: the grid's corner is the cell corner at or below the picture's (-0.55), so no edge of the picture is cut",
+      abs(off.origin[0] + 0.55) < 1e-9 and off.width == 81, (off.origin, off.width))
+turned = plan(meta, c.png(), x_axis=[50 + 86.6, 250 - 50])
+check("a room turned 30 degrees (+x towards the picture's upper right): its walls whole, the fill inside, no leak", turned.leaks is False and 29.9 < math.degrees(turned.rotation_rad) < 30.1 and turned.free > 1500, (turned.leaks, turned.rotation_rad))
+cut = room()
+cut[0].rect(346, 100, 350, 140, 255)
+check("... a gap in a turned room leaks: the fill meets cells the picture does not cover, inside the grid", plan(cut[1], cut[0].png(), x_axis=[50 + 86.6, 250 - 50]).leaks is True)
+gray = room()
+gray[0].rect(200, 54, 204, 246, 128)
+check("a grey exactly at wall_below is not a wall (the fill goes through it); one level above is", cell(plan(gray[1], gray[0].png(), inside=[100, 150], wall_below=128), 1.52, 1.0) == "."
+      and cell(plan(gray[1], gray[0].png(), inside=[100, 150], wall_below=129), 1.52, 1.0) == "#")
+diag = Canvas(40, 30)
+for i in range(40):
+    diag.rect(i, 0, i + 1, 1); diag.rect(i, 29, i + 1, 30)
+for j in range(30):
+    diag.rect(0, j, 1, j + 1); diag.rect(39, j, 40, j + 1)
+for i in range(1, 29):
+    diag.rect(i + 5, i, i + 6, i + 1)
+pdg = convert(diag.png(), scale_from=[0, 15], scale_to=[40, 15], length_m=2.0, origin=[0, 30], inside=[8, 20])
+check("a one cell diagonal wall closes a room: the fill is four connected, so it does not slip through between its cells", cell(pdg, 0.3, 1.2) == "." and cell(pdg, 1.6, 0.2) == "?", (cell(pdg, 0.3, 1.2), cell(pdg, 1.6, 0.2)))
+
 # --- a wall one pixel wide survives a cell five times its size -------------------------------------------------------------------------------
 c1, m1 = room()
 c1.rect(200, 54, 201, 246)
@@ -91,7 +118,7 @@ check("a wall_below of 0 or 300 is refused", refuses(lambda: plan(md, cd.png(), 
 cr, mr = room()
 pr = plan(mr, cr.rgba_png())
 check("an RGBA plan with a transparent paper reads as walls on white", cell(pr, 1.5, 1.0) == "." and cell(pr, 1.5, 0.02) == "#" and not pr.leaks)
-check("... and as the opaque one does", pr.cells == p.cells)
+check("... and as the opaque one does (the transparent pixels are black: read without the alpha they would be walls)", pr.cells == p.cells)
 from PIL import Image  # noqa: E402
 
 buf = io.BytesIO()
@@ -178,9 +205,11 @@ data_png = floorplan.preview_png(p.cells, p.width, p.height)
 im = Image.open(io.BytesIO(data_png))
 check("the preview is a PNG of the grid's size", im.format == "PNG" and im.size == (p.width, p.height) and im.mode == "L", (im.format, im.size, im.mode))
 px = im.load()
-check("its first row is the top: the free room's middle, the wall's south row last", px[40, 30] == floorplan.SHADES["."] and px[40, p.height - 1] == floorplan.SHADES["?"])
-south = p.height - 1 - math.floor((0.02 - p.origin[1]) / 0.05 + 1e-9)
-check("the wall is dark, the outside mid grey", px[math.floor((1.5 - p.origin[0]) / 0.05 + 1e-9), south] == floorplan.SHADES["#"] and px[0, 0] == floorplan.SHADES["?"])
+check("its centre is free (light) and the margin round the room unknown (neither)", px[40, 30] > 200 and 100 <= px[0, 0] <= 200)
+small = Image.open(io.BytesIO(floorplan.preview_png("#.?#", 2, 2))).load()      # cells row 0 (the lowest y) is "#.", row 1 is "?#"
+dark, light, mid = (lambda v: v < 100), (lambda v: v > 200), (lambda v: 100 <= v <= 200)
+check("the first row of the image is the highest y: the cells' last row ('?#') on top, their first row ('#.') at the bottom; occupied dark, free light, unknown between",
+      mid(small[0, 0]) and dark(small[1, 0]) and dark(small[0, 1]) and light(small[1, 1]), (small[0, 0], small[1, 0], small[0, 1], small[1, 1]))
 check("zlib reads it whole", zlib.decompress(data_png[data_png.index(b"IDAT") + 4:data_png.index(b"IEND") - 8]) is not None)
 try:
     floorplan.preview_png("..", 3, 3)

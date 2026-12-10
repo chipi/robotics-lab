@@ -54,6 +54,8 @@
     <div class="mapbar">
       <label class="inline" for="site-sel">Site</label>
       <select id="site-sel" aria-label="The site this robot is at"></select>
+      <label class="inline" for="map-sel">Stored map</label>
+      <select id="map-sel" aria-label="The stored map drawn under the areas and objects" disabled></select>
       <label class="inline"><input type="checkbox" id="layer-grid" checked>Map</label>
       <label class="inline"><input type="checkbox" id="layer-objects" checked>Objects</label>
       <label class="inline"><input type="checkbox" id="layer-areas" checked>Areas</label>
@@ -67,8 +69,70 @@
       <summary class="dim">New site</summary>
       <div class="row">
         <input id="site-name" placeholder="Name (Home)" aria-label="New site name">
-        <input id="site-kind" placeholder="Kind (apartment)" aria-label="New site kind">
+        <input id="site-kind" placeholder="Kind (optional)" aria-label="New site kind">
         <button id="site-create" class="btn sm" type="button">Create site</button>
+      </div>
+    </details>
+  </section>
+
+  <section id="maps" class="panel" aria-label="Maps">
+    <h2>Maps</h2>
+    <div id="maps-site" class="dim" style="font-size:12px"></div>
+    <div id="map-list"></div>
+    <div id="map-place" class="stack" hidden>
+      <h3>Place <span id="mp-name"></span></h3>
+      <div class="dim" style="font-size:12px">Where the map's own origin sits in the site frame, and how it is turned. The map is drawn there over the shown one as you type.</div>
+      <div class="row">
+        <label class="fld">x m<input id="mp-x" type="number" step="0.05" style="width:90px"></label>
+        <label class="fld">y m<input id="mp-y" type="number" step="0.05" style="width:90px"></label>
+        <label class="fld">turn deg<input id="mp-yaw" type="number" step="1" style="width:90px"></label>
+        <button id="mp-save" class="btn primary" type="button">Save placement</button>
+        <button id="mp-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </div>
+    <details id="map-import">
+      <summary class="dim">Import a map</summary>
+      <div class="stack">
+        <div class="row">
+          <label class="inline"><input type="radio" name="mi-where" id="mi-here" checked>into this site</label>
+          <label class="inline"><input type="radio" name="mi-where" id="mi-new">into a new site</label>
+        </div>
+        <div id="mi-newname" class="row" hidden>
+          <input id="mi-newname-in" class="grow" placeholder="New site name (Apartment B)" aria-label="New site name">
+          <input id="mi-kind" placeholder="Kind (optional)" aria-label="New site kind">
+        </div>
+        <div class="row">
+          <label class="btn" for="mi-file" style="display:inline-flex;align-items:center;margin:0;color:var(--text-1);font-size:14px">Choose file</label>
+          <input id="mi-file" type="file" multiple accept="image/*,.yaml,.yml,.pgm" style="display:none" aria-label="A floor plan picture, or a map's .yaml and .pgm">
+          <span id="mi-file-name" class="dim"></span>
+        </div>
+        <div class="dim" style="font-size:12px">A picture of a floor plan (PNG, JPEG), or a map file pair: the .yaml and the .pgm together.</div>
+        <input id="mi-name" class="w" placeholder="Name of the map" aria-label="Name of the map">
+        <div class="row">
+          <label class="inline"><input type="checkbox" id="mi-default">make it the site's default map</label>
+          <label id="mi-robot-row" class="inline" hidden><input type="checkbox" id="mi-robot" checked>put <b id="mi-robot-name"></b> at the new site</label>
+        </div>
+        <div id="gi-box" class="stack" hidden>
+          <div id="gi-text" class="dim"></div>
+          <button id="gi-import" class="btn primary" type="button">Import the map file</button>
+        </div>
+        <div id="fp-wizard" class="stack" hidden>
+          <div id="fp-steps" class="row" role="group" aria-label="Floor plan steps"></div>
+          <div id="fp-prompt" class="hint" aria-live="polite"></div>
+          <div class="fpwrap"><canvas id="fp-canvas" tabindex="0" aria-label="The floor plan: click to mark the length, the origin, +x and a point inside"></canvas></div>
+          <div class="row">
+            <label class="fld">length marked, m<input id="fp-length" type="number" min="0" step="0.01" style="width:110px"></label>
+            <label class="fld">cell m<input id="fp-cell" type="number" min="0.005" max="1" step="0.005" value="0.05" style="width:90px"></label>
+            <label class="fld">wall darker than<input id="fp-wall" type="number" min="1" max="255" step="1" value="128" style="width:90px"></label>
+            <button id="fp-xaxis-clear" class="btn sm" type="button" hidden>Clear +x</button>
+          </div>
+          <div id="fp-result" class="hint" aria-live="polite"></div>
+          <label id="fp-leak-row" class="inline" hidden><input type="checkbox" id="fp-leak-ok">import anyway: the free space leaks</label>
+          <div class="row">
+            <button id="fp-preview" class="btn" type="button" disabled>Preview</button>
+            <button id="fp-import" class="btn primary" type="button" disabled>Import the floor plan</button>
+          </div>
+        </div>
       </div>
     </details>
   </section>
@@ -263,6 +327,7 @@
 
 <div id="toast" role="status" hidden></div>
 <script src="web/settings.js"></script>
+<script src="web/maps.js"></script>
 <script src="web/app.js"></script>
 </body>
 </html>

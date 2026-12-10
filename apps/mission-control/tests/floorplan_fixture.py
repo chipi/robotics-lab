@@ -35,8 +35,9 @@ class Canvas:
         return png(self.w, self.h, self.px)
 
     def rgba_png(self, transparent_above: int = 200) -> bytes:
-        """The same drawing with the paper transparent and the ink opaque: what a plan exported with no background looks like."""
-        rows = [bytes(b for g in r for b in ((g, g, g, 0) if g > transparent_above else (g, g, g, 255))) for r in self.px]
+        """The same drawing with the paper transparent and the ink opaque: what a plan exported with no background looks like (the transparent pixels are
+        black, as a drawing program leaves them: read without the alpha they are walls)."""
+        rows = [bytes(b for g in r for b in ((0, 0, 0, 0) if g > transparent_above else (g, g, g, 255))) for r in self.px]
         return png(self.w, self.h, rows, "RGBA")
 
 

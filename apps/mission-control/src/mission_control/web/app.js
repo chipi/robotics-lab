@@ -363,6 +363,7 @@ async function loadSite() {
     [S.objects, S.areas] = [objects, areas];
   } else { S.objects = []; S.areas = []; }
   renderSites(); renderAreas(); renderObjects(); renderGoalFields(); paintObjSuggest(); requestDraw();
+  await Maps.load();
 }
 
 async function loadGoals() { S.goals = (await api("GET", "/goals")).goals; renderLibrary(); }
@@ -906,7 +907,7 @@ $("site-sel").addEventListener("change", guard(async (ev) => {
 }));
 
 $("site-create").addEventListener("click", guard(async () => {
-  const j = await api("POST", "/sites", { name: $("site-name").value, kind: $("site-kind").value });
+  const j = await api("POST", "/sites", { name: $("site-name").value, kind: $("site-kind").value.trim() || null });
   $("site-name").value = ""; $("site-kind").value = "";
   await loadSites();
   toast(`Site ${j.site.name} created. Pick it above to put the robot there.`);
@@ -1104,7 +1105,7 @@ async function loadGivenMap() {
   setKids($("mapnote"), note);
   requestDraw();
 }
-$("g-map").addEventListener("change", guard(loadGivenMap));
+$("g-map").addEventListener("change", guard(async () => { Maps.followChoice($("g-map").value); await loadGivenMap(); }));
 
 async function loadMapChoices() {
   const id = S.robot, r = robot();
@@ -1340,6 +1341,7 @@ function computeView(w, h2) {
   const grow = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
   for (const a of S.areas) for (const p of a.outline) grow(p[0], p[1]);
   for (const o of S.objects) grow(o.x, o.y);
+  for (const p of Maps.extent()) grow(p[0], p[1]);
   for (const p of S.draft) grow(p[0], p[1]);
   for (const r of siteRobots().on) grow(poseOf(r).x, poseOf(r).y);
   x0 -= 0.3; y0 -= 0.3; x1 += 0.3; y1 += 0.3;
@@ -1391,6 +1393,7 @@ function draw() {
   for (let y = Math.ceil(wy0); y <= wy1; y++) { const [, sy] = toScreen(0, y); ctx.moveTo(0, sy); ctx.lineTo(w, sy); }
   ctx.stroke();
 
+  Maps.paint(ctx, col, V);
   if ($("layer-grid").checked && S.map) {
     const m = S.map, res = m.resolution_m;
     for (let j = 0; j < m.height; j++) for (let i = 0; i < m.width; i++) {
@@ -1714,7 +1717,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // --- start -----------------------------------------------------------------------------------------------
-function renderAll() { renderRobots(); renderSites(); renderAreas(); renderGoalFields(); renderLibrary(); renderRuns(); renderRunDetail(); renderHint(); requestDraw(); }
+function renderAll() { renderRobots(); renderSites(); Maps.render(); renderAreas(); renderGoalFields(); renderLibrary(); renderRuns(); renderRunDetail(); renderHint(); requestDraw(); }
 
 async function loadAll() {
   await Promise.all([loadRobots(), loadSites(), loadGoals()]);
@@ -1730,7 +1733,7 @@ function retryLoad() {
   }, backoffMs(S.loadTries++));
 }
 
-window.__mc = { S, KIT, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, refreshRobot, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, siteRobots, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
+window.__mc = { S, KIT, maps: Maps, freshOf, tickFreshness, renderAreas, renderRobotPage, loadRobots, refreshRobot, loadAll, loadRunDetail, loadSite, loadAbilities, get body() { return bodyMod; }, siteRobots, toScreen: (x, y) => toScreen(x, y), toWorld: (x, y) => toWorld(x, y), draw, get ready() { return S.ready; } };
 async function start() {
   renderGoalFields();
   try { await loadAll(); } catch (e) { toast(e.message, true); retryLoad(); }
@@ -1743,6 +1746,7 @@ $("token-set").addEventListener("click", guard(async () => {
   if (S.es) S.es.close();
   await start();
 }));
+Maps.init();
 renderRobotPage();
 guard(start)();
 loadKit();
