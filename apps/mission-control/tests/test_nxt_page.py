@@ -241,17 +241,19 @@ with sync_playwright() as p:
                 page.locator("#rp-strip .tile[data-part=left]").click()
                 check(f"[{variant}] must fail: the view has its legend", "SELECTED AND ITS LINK" in page.locator("#rp-body-view .bl-legend").inner_text())
                 # --- a track that has turned 50 times (the encoder's count, 316 rad) reads wrapped, with its turns; the trace is the raw series -------------------------
-                page.evaluate("""() => { const mc = window.__mc; window.__far = setInterval(() => { const r = mc.S.robots.find((x) => x.id === 'nxt-1');
-                  if (r && r.status && r.status.joints) { r.status.joints.left = 316.498; r.status.joints.right = -316.498; } mc.renderRobotPage(); }, 80); }""")
-                try:
-                    page.wait_for_function("document.querySelector('#rp-strip .tile[data-part=left] .tile-val')?.textContent.includes('2.34')", timeout=8000)
-                except Exception:
-                    pass
-                tile_val, tile_sub = (page.locator("#rp-strip .tile[data-part=left] .tile-val").inner_text(), page.locator("#rp-strip .tile[data-part=left] .tile-sub").inner_text())
+                # the poke and the reads happen in one task of the page, so no state event can repaint the robot's own 0 between them (an interval poke, then reads from outside, lost that race 1 in 8)
+                got = page.evaluate("""() => { const mc = window.__mc, r = mc.S.robots.find((x) => x.id === 'nxt-1'), q = (s) => document.querySelector(s);
+                  r.status.joints.left = 316.498; r.status.joints.right = -316.498; mc.renderRobotPage();
+                  return { val: q('#rp-strip .tile[data-part=left] .tile-val').innerText, sub: q('#rp-strip .tile[data-part=left] .tile-sub').innerText,
+                           sheet: q('#rp-partsheet').innerText, row: q('#rp-joints-body tr[data-joint=left]').innerText }; }""")
+                tile_val, tile_sub = got["val"], got["sub"]
                 check(f"[{variant}] a track at 316.498 rad reads +2.34 rad on its tile, with its degrees and 50 turns, not +316.50 rad / +18134°", tile_val == "+2.34 rad"
                       and "+134°" in tile_sub and "50 turns" in tile_sub and "18134" not in tile_sub, (tile_val, tile_sub))
-                check(f"[{variant}] the part sheet says it too, and so does the Motors table", "+2.339" in sheet() and "50 turns" in sheet() and "+316.498" not in sheet()
-                      and "2.34 rad · 50 turns" in page.locator("#rp-joints-body tr[data-joint=left]").inner_text(), (sheet()[:300], page.locator("#rp-joints-body tr[data-joint=left]").inner_text()))
+                check(f"[{variant}] the part sheet says it too, and so does the Motors table", "+2.339" in got["sheet"] and "50 turns" in got["sheet"] and "+316.498" not in got["sheet"]
+                      and "2.34 rad · 50 turns" in got["row"], (got["sheet"][:300], got["row"]))
+                page.evaluate("""() => { const mc = window.__mc; window.__far = setInterval(() => { const r = mc.S.robots.find((x) => x.id === 'nxt-1');
+                  if (r && r.status && r.status.joints) { r.status.joints.left = 316.498; r.status.joints.right = -316.498; } mc.renderRobotPage(); }, 80); }""")
+                page.wait_for_function("document.querySelector('#rp-strip .tile[data-part=left] .tile-val')?.textContent.includes('2.34')", timeout=8000)
                 page.screenshot(path=str(SHOTS / f"n6-track-turns-{variant}.png"), full_page=True)
                 page.evaluate("clearInterval(window.__far)")
 
