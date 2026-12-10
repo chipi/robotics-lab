@@ -299,9 +299,10 @@ try:
           robot_sock is not None and simhost.socket(nxt_host, "gate") is None and robots.gate_socket(nxt_host) == robot_sock, (robot_sock, robots.gate_socket(nxt_host)))
     os.environ[installation.ENV] = str(tmp / "installation-gate.json")
     check("and the installation's gate still wins over the NXT default", robots.gate_socket(nxt_host) == tmp / "inst-gate.sock")
-    check("the duck's kind is not an NXT kind: no `gate_is_robot`, so a duck host with a robot socket and no gate is never given robotd's",
+    check("the duck's kind is not a LEGO kind: no `gate_is_robot`, so a duck host with a robot socket and no gate is never given robotd's; the EV3's is (RFC-0038 step 11: its "
+          "host may carry the connector, which relays gate.* on its robot socket)",
           simhost.KINDS["pollen-duck-sim"].gate_is_robot is False and simhost.KINDS["nxt-kinematic-sim"].gate_is_robot is True
-          and simhost.KINDS["nxt-mujoco-sim"].gate_is_robot is True and simhost.KINDS["ev3-mujoco-sim"].gate_is_robot is False)
+          and simhost.KINDS["nxt-mujoco-sim"].gate_is_robot is True and simhost.KINDS["ev3-mujoco-sim"].gate_is_robot is True)
 finally:
     robots.get = real_get
     os.environ.pop(installation.ENV, None)

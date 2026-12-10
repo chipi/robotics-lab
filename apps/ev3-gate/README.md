@@ -77,8 +77,8 @@ power, never an angle. `positions` and `joints` (radians) are the tacho's, by jo
 the port each wheel's motor is on, the letter of ev3dev's `outB` (`--left`, `--right`), as nxt-web's
 status has it; `tacho` is `positions` keyed by those ports, the shape the NXT's gate reports, which
 `libs/legoconnect` dead-reckons from. `speeds` is the tacho's measured speed in degrees per second
-(ev3dev's `speed` is counts per second, read with `count_per_rot`), and `joint_velocities` the same in
-radians per second by joint name. All of it is added to the old keys; none is renamed.
+(ev3dev's `speed` is counts per second, read with `count_per_rot`), and `joint_velocities` the
+same in radians per second by joint name. All of it is added to the old keys; none is renamed.
 
 ## Not verified
 

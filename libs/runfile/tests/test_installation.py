@@ -61,6 +61,8 @@ gc = I.load(write({"installation": 1, "robots": {"nxt-shooterbot": {"connections
                   "gate-connection.json"))
 check("the NXT's gate socket is a connection beside its page: host:port, not a URL",
       gc.robot("nxt-shooterbot").connections == {"nxt-web": "http://127.0.0.1:8000", "nxt-gate": "127.0.0.1:8001"}, gc.robot("nxt-shooterbot"))
+eg = I.load(write({"installation": 1, "robots": {"ev3-base": {"connections": {"ev3-gate": "127.0.0.1:8101"}}}}, "ev3-connection.json"))
+check("the EV3's gate socket is the same kind of connection: host:port", eg.robot("ev3-base").connections == {"ev3-gate": "127.0.0.1:8101"}, eg.robot("ev3-base"))
 check("the source is the file read", inst.source == tmp / "installation.json")
 minimal = I.load(write({"installation": 1}, "minimal.json"))
 check("only the version is required: a machine running nothing", minimal.robots == {} and minimal.data is None and minimal.state is None)
@@ -125,6 +127,8 @@ CASES = [
     ("connections that are not an object", {**GOOD, "robots": {"duck": {"connections": "http://x"}}}, "robots.duck.connections must be an object"),
     ("a connection that is not an http(s) URL", {**GOOD, "robots": {"duck": {"connections": {"nxt-web": "127.0.0.1:8000"}}}},
      "robots.duck.connections.nxt-web must be an http(s) URL"),
+    ("the EV3's gate socket as a URL", {**GOOD, "robots": {"duck": {"connections": {"ev3-gate": "http://127.0.0.1:8001"}}}},
+     "robots.duck.connections.ev3-gate must be host:port"),
     ("the gate socket as a URL", {**GOOD, "robots": {"duck": {"connections": {"nxt-gate": "http://127.0.0.1:8001"}}}},
      "robots.duck.connections.nxt-gate must be host:port"),
     ("the gate socket with no port", {**GOOD, "robots": {"duck": {"connections": {"nxt-gate": "127.0.0.1"}}}},

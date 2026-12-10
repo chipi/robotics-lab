@@ -11,7 +11,7 @@ machine keeps its runs, its state and its services, and, per robot it runs, wher
 
 A robot whose software runs beside a connector over its own link (the NXT behind nxt-web) also names `placement` (where this machine
 runs it: one of its registration's `placements`) and `connections`, the address of each connector ("nxt-web": its HTTP URL, for its
-own page; "nxt-gate": host:port of its gate socket, where Mission Control reaches it, RFC-0033 gap 4), so Mission Control never
+own page; "nxt-gate": host:port of its gate socket, where Mission Control reaches it, RFC-0033 gap 4; the EV3's gate is "ev3-gate", the same), so Mission Control never
 assumes a localhost; a sensor in the robot's profile names the connection it comes from.
 
 `telemetry` (absent: off) names the `environment` and the OTLP/HTTP URL of each signal; `runs.archive_after_days` (default 30) is
@@ -41,7 +41,7 @@ RUNS_KEYS = {"archive_after_days"}
 ARCHIVE_AFTER_DAYS = 30
 METRICS_INTERVAL_S = 15
 ROBOT_KEYS = {"navigator", "gate", "profile", "registration", "variant", "placement", "connections"}
-SOCKET_CONNECTIONS = {"nxt-gate"}     # connections whose address is host:port (a JSON-RPC socket), not an http(s) URL
+SOCKET_CONNECTIONS = {"nxt-gate", "ev3-gate"}     # connections whose address is host:port (a JSON-RPC socket), not an http(s) URL
 
 
 class InstallationError(ValueError):
@@ -66,7 +66,7 @@ class Robot:
     registration: Path | None = None      # the robot's registration file (runfile.registry); None: its package's entry point
     variant: str | None = None            # the profile variant this machine runs it in (sim, real); None: sim with a truth, else real
     placement: str | None = None          # where this machine runs the robot's software (one of its registration's placements)
-    connections: dict = field(default_factory=dict)   # connection name -> address of the robot's connector here (nxt-web: a URL; nxt-gate: host:port)
+    connections: dict = field(default_factory=dict)   # connection name -> address of the robot's connector here (nxt-web: a URL; nxt-gate and ev3-gate: host:port)
 
 
 @dataclass(frozen=True)

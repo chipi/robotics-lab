@@ -1,54 +1,58 @@
 # RFC-0038 step 11: the EV3 the same way as the NXT
 
-**Date:** 2026-12-10. **Branch:** `step11-ev3`, from main e65a6c25. **Scope** (the operator, ACCEPTANCE-PASS.md,
-"Step 11 holds"): ev3-base's joint names, motor ports, power and speed, its guardrails, the connector
-reading its gate (tacho and gyro), `navcore.generic` running it in MuJoCo like step 10 ran the NXT, and
-a profile each for ev3-track3r and ev3-spike3r. Written before the code; the end of the file is filled in
-as the steps land.
+**Date:** 2026-12-10. **Branch:** `step11-ev3`, from main e65a6c25. **Scope** (the operator,
+ACCEPTANCE-PASS.md, "Step 11 holds"): ev3-base's joint names, motor ports, power and speed, its
+guardrails, the connector reading its gate (tacho and gyro), `navcore.generic` running it in
+MuJoCo like step 10 ran the NXT, and a profile each for ev3-track3r and ev3-spike3r. Written
+before the code; the end of the file is filled in as the steps land.
 
 ## What is there (read at e65a6c25)
 
-- The EV3 gate (`apps/ev3-gate/ev3_gate.py`) already sends `left`/`right` (the commanded duty, percent),
-  `positions` and `joints` (radians, `left`, `right`), `gyro` `{angle, rate}` (degrees, clockwise
-  positive), `range_m`, `stops`. It sends no `tacho`, no ports, no speed. Its motor ports are
-  `--left outB --right outC`.
-- `legoconnect.state.StateBuilder` refuses a gate state with no `tacho` (`NoTachos`); its odometry is the
-  NXT's (`runfile.adapters.nxt.Odometry`, tachos by port letter, default left `C`, right `B`). It has no
-  gyro path.
-- ev3-base's profile has no `joints`, no `capabilities.guardrails`, no `capabilities.navigator`; its
-  registration names no `navigator_api`. Mission Control's EV3 adapter answers 501 to `make_navigator`.
+- The EV3 gate (`apps/ev3-gate/ev3_gate.py`) already sends `left`/`right` (the commanded duty,
+  percent), `positions` and `joints` (radians, `left`, `right`), `gyro` `{angle, rate}` (degrees,
+  clockwise positive), `range_m`, `stops`. It sends no `tacho`, no ports, no speed. Its motor
+  ports are `--left outB --right outC`.
+- `legoconnect.state.StateBuilder` refuses a gate state with no `tacho` (`NoTachos`); its odometry
+  is the NXT's (`runfile.adapters.nxt.Odometry`, tachos by port letter, default left `C`, right
+  `B`). It has no gyro path.
+- ev3-base's profile has no `joints`, no `capabilities.guardrails`, no `capabilities.navigator`;
+  its registration names no `navigator_api`. Mission Control's EV3 adapter answers 501 to
+  `make_navigator`.
 - The NXT's profile holds `joints.names`; the ports come from nxt-web's status `motors` as
   `status.joint_ports` (f24e4b51: "the profile holds the names, not the ports").
-- `simhost`'s `ev3-mujoco-sim` host has no `connector` block, no `robot`/`depth` sockets (the NXT's
-  step 9b has them).
+- `simhost`'s `ev3-mujoco-sim` host has no `connector` block, no `robot`/`depth` sockets (the
+  NXT's step 9b has them).
 
 ## Decisions
 
 1. **Ports are the gate's.** The gate's state gains `motors` `{left: "B", right: "C"}` (the `outX`
    address without `out`), as nxt-web's status has. The profile names the joints only.
-2. **Tacho by port.** The gate gains `tacho` `{B: degrees, C: degrees}` (its positions, keyed by the
-   motor's port: the NXT's shape), so the connector's odometry needs no EV3 branch for distance. The
-   connector takes the ports from `motors` when the gate sends them, else from its settings.
-3. **Heading from the gyro** (RFC-0038 3.3 and 3.4: "tachos and gyro"). Distance from the tachos, yaw
-   from the gate's `gyro.angle` (clockwise positive: yaw is its negative, from the first sample), when
-   the profile declares a `gyro` sensor and the gate sends one; a sample with no gyro reading falls back to
-   the tachos' own yaw. Not verified on a brick: the sign, and a real gyro's drift.
-4. **Power and speed.** The gate gains `powers` `{left, right}` (the commanded duty, percent: a power, not
-   an angle) and `speeds`/`joint_velocities` (tacho `speed`, counts per second as ev3dev reports it;
-   read as degrees per second and sent as `joint_velocities` in rad/s by joint name). MuJoCo: the wheel
-   joints' velocity. Mission Control's adapter passes `joint_velocities` as the duck's convention and the
-   commanded power as `joint_powers`, not `joint_targets` (a target is an angle): after gaps-mc lands.
-5. **Guardrails.** `capabilities.guardrails` is the goal vocabulary (RFC-0014 3.4.8: what a robot can
-   enforce for a goal). With `navcore.generic` driving it the EV3 enforces `stuck`, `time_limit`,
-   `max_speed`, as the NXT. What the gate itself enforces (the lease, the 0.6 s deadman, the 15 cm forward
-   stop, an always-accepted STOP, a range sensor that cannot be read stops forward motion) is in
-   `control` (`deadman_s`, `lease_s`), `sensors.range.emergency_mm` and the description and subsystem
-   text; no new schema field.
-6. **Track3r and Spike3r profiles** (no navigator, no registration): factsheet, `kind`, `body.drive`
-   (Track3r `tracks`; Spike3r has legs, and `body.drive` is `tracks` or `wheels` only: omitted, kinematics
-   `LEGGED`), `joints.names` for the motors the URDF has an axis for, sensors, `control`, footprint and
-   locomotion as unmeasured assumptions. Ports are not in the MPD: stated as LEGO's EV3 convention, not
-   verified.
+2. **Tacho by port.** The gate gains `tacho` `{B: degrees, C: degrees}` (its positions, keyed by
+   the motor's port: the NXT's shape), so the connector's odometry needs no EV3 branch for
+   distance. The connector takes the ports from `motors` when the gate sends them, else from its
+   settings.
+3. **Heading from the gyro** (RFC-0038 3.3 and 3.4: "tachos and gyro"). Distance from the tachos,
+   yaw from the gate's `gyro.angle` (clockwise positive: yaw is its negative, from the first
+   sample), when the profile declares a `gyro` sensor and the gate sends one; a sample with no
+   gyro reading falls back to the tachos' own yaw. Not verified on a brick: the sign, and a real
+   gyro's drift.
+4. **Power and speed.** The gate gains `powers` `{left, right}` (the commanded duty, percent: a
+   power, not an angle) and `speeds`/`joint_velocities` (tacho `speed`, counts per second as
+   ev3dev reports it; read as degrees per second and sent as `joint_velocities` in rad/s by joint
+   name). MuJoCo: the wheel joints' velocity. Mission Control's adapter passes `joint_velocities`
+   as the duck's convention and the commanded power as `joint_powers`, not `joint_targets` (a
+   target is an angle): after gaps-mc lands.
+5. **Guardrails.** `capabilities.guardrails` is the goal vocabulary (RFC-0014 3.4.8: what a robot
+   can enforce for a goal). With `navcore.generic` driving it the EV3 enforces `stuck`,
+   `time_limit`, `max_speed`, as the NXT. What the gate itself enforces (the lease, the 0.6 s
+   deadman, the 15 cm forward stop, an always-accepted STOP, a range sensor that cannot be read
+   stops forward motion) is in `control` (`deadman_s`, `lease_s`), `sensors.range.emergency_mm`
+   and the description and subsystem text; no new schema field.
+6. **Track3r and Spike3r profiles** (no navigator, no registration): factsheet, `kind`,
+   `body.drive` (Track3r `tracks`; Spike3r has legs, and `body.drive` is `tracks` or `wheels`
+   only: omitted, kinematics `LEGGED`), `joints.names` for the motors the URDF has an axis for,
+   sensors, `control`, footprint and locomotion as unmeasured assumptions. Ports are not in the
+   MPD: stated as LEGO's EV3 convention, not verified.
 
 ## Steps, one commit each
 
@@ -65,7 +69,8 @@ as the steps land.
 ## Risks
 
 - A load of 30 to 90: gates run one at a time; a failure gets its output and an isolated rerun.
-- The EV3 MuJoCo model's yaw rate and dead reckoning may miss `evaluator.reached_m` as the NXT's did;
-  the gyro should help; if not, the number is reported, not tuned.
-- The ev3-base profile's `locomotion.why` says "No navigator has driven this robot yet": rewritten.
+- The EV3 MuJoCo model's yaw rate and dead reckoning may miss `evaluator.reached_m` as the NXT's
+  did; the gyro should help; if not, the number is reported, not tuned.
+- The ev3-base profile's `locomotion.why` says "No navigator has driven this robot yet":
+  rewritten.
 - Real hardware is untouched: nothing here ran on a brick.
