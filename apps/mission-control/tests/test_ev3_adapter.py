@@ -81,6 +81,21 @@ check("going offline after being online is link_lost", names(w.update(None, Fals
 out = Ev3Adapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)
 check("a low battery is the rule's, in the EV3's module and words", names(Ev3Adapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)) == [("low_battery", "major", "ev3-gate")], out)
 
+# --- the navigator: only a robot whose profile declares one is given the core's (RFC-0038 step 11) ---------------------------------------
+from mission_control.duck import DuckNavigatorClient  # noqa: E402
+from mission_control.errors import ApiError  # noqa: E402
+
+NAV = {"goal_kinds": ["point"], "conditions": ["within_s"]}
+declared = Ev3Adapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "navigator": "127.0.0.1:8691"}, "capabilities": {**FILE["capabilities"], "navigator": NAV}}))
+nav = declared.make_navigator(None)
+check("a robot whose capabilities declare a navigator is given the duck's client, at the robot file's `navigator` address", type(nav) is DuckNavigatorClient and nav.address == ("127.0.0.1", 8691),
+      (type(nav).__name__, getattr(nav, "address", None)))
+try:
+    Ev3Adapter(RobotConfig(FILE)).make_navigator(None)
+    check("one that declares none is refused with 501, as before", False)
+except ApiError as exc:
+    check("one that declares none is refused with 501, as before", exc.status == 501 and exc.code == "not_built", (exc.status, exc.code))
+
 # --- Mission Control on the brick -----------------------------------------------------------------------------------------------
 mc = MissionControl([RobotConfig(FILE)], state_dir=tmp / "state")
 srv = serve(mc, "127.0.0.1", 0)
@@ -131,6 +146,15 @@ try:
     gate_set(positions={"left": 360, "right": -180})
     check("and they follow the brick's wheel positions: 360 degrees is 2 pi, -180 is -pi; the idler-less base has nothing else to report",
           wait(lambda: robot()["status"].get("joints") == {"left": 6.28319, "right": -3.14159}), robot()["status"].get("joints"))
+    check("and the ports those motors are on, as the brick has them (`status.joint_ports`, CONTRACT): B left, C right, the gate's own configuration",
+          wait(lambda: robot()["status"].get("joint_ports") == {"left": "B", "right": "C"}), robot()["status"].get("joint_ports"))
+    check("the wheels' measured speeds are `status.joint_velocities` in rad/s by joint name, as the duck's are; zero is a speed, and a brick that sends none sends none",
+          wait(lambda: robot()["status"].get("joint_velocities") == {"left": 0.0, "right": 0.0}), robot()["status"].get("joint_velocities"))
+    gate_set(speeds={"left": 180, "right": -90})
+    check("... and they follow the tacho's speed: 180 degrees a second is pi rad/s, -90 is -pi/2",
+          wait(lambda: robot()["status"].get("joint_velocities") == {"left": 3.14159, "right": -1.5708}), robot()["status"].get("joint_velocities"))
+    gate_set(speeds={"left": 0, "right": 0})
+    check("no `joint_targets` for the EV3: a wheel has no commanded angle, and a duty cycle is a power, not an angle", "joint_targets" not in robot()["status"], robot()["status"])
     gate_set(positions={"left": 0, "right": 0})
     check("the lock says the gate protocol it speaks", robot()["lock"].get("protocol") == 1, robot()["lock"])
     check("no recording: the brick has none, and none is said to have failed", st["recording"] is None and st["recording_error"] is None, st)
@@ -169,6 +193,8 @@ try:
           duty() == [0, 0] and wait(lambda: robot()["status"]["flags"]["obstacle_stop"]) and wait(lambda: alarms("obstacle_stop")), (duty(), robot()["status"]["flags"]))
     call("POST", "/robots/ev3-1/drive", {"session": sess, "vx": -0.15, "vyaw": 0.0})
     check("a drive backward under 15 cm goes", duty() == [-50, -50], duty())
+    check("the commanded duty is `status.joint_powers`, percent by joint name, named for what it is (a power, never `joint_targets`)",
+          wait(lambda: robot()["status"].get("joint_powers") == {"left": -50, "right": -50}) and "joint_targets" not in robot()["status"], robot()["status"].get("joint_powers"))
     gate_set(range_cm=None)
 
     st_, b = call("POST", "/robots/ev3-1/lock/renew", {"session": sess})

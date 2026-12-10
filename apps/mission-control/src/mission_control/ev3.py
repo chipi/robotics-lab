@@ -6,14 +6,16 @@ adapter (nxt.py: the gate client, the lease bookkeeping, the poll) pointed at th
 recording (the gate serves none), a state of its own (`robot.state` of ev3_gate.py: duty cycles, gyro, range in metres, battery), and
 the gyro and range sensors named by kind in the robot file instead of by NXT port.
 
-Like the NXT it has no pose, no map and no navigator; a goal is refused for lack of a navigator (RFC-0036 section 3.1 is the
-navigator that would give it one)."""
+Like the NXT it has no pose and no map. A robot file that holds the EV3 itself has no navigator either, and a goal is refused for lack of one;
+a robot registered with a profile that declares a navigator (robots/ev3-base, RFC-0038 step 11) is given the core's, behind lab-nav-server, as the NXT
+is."""
 
 import threading
 import time
 
 from .errors import ApiError
-from .nxt import FULL, NxtAdapter, NxtGate, NxtWatcher
+from .duck import DuckNavigatorClient
+from .nxt import DEFAULT_NAVIGATOR, FULL, NxtAdapter, NxtGate, NxtWatcher
 
 DEFAULT_GATE_PORT = 8001      # ev3_gate.py's --port
 BATTERY_EMPTY_MV, BATTERY_FULL_MV = 6000, 8400      # 0 % and 100 % of the rechargeable pack: assumed, not measured; a robot file may set its own
@@ -73,6 +75,8 @@ class Ev3Adapter(NxtAdapter):
             raise ConfigError(f"{cfg.id}: the EV3 adapter needs \"gate\": \"host:port\" (ev3_gate.py's --host and --port, default port {DEFAULT_GATE_PORT}) "
                               "in the adapter block: it has no default address")
         self.gate_address = self._address(cfg.id, options["gate"], ConfigError)
+        self.nav_address = options.get("navigator") or self._navigator(cfg, ConfigError) or DEFAULT_NAVIGATOR
+        self.navigator_declared = bool(cfg.capabilities.get("navigator"))
         self.max_vx = options.get("full_speed_mps") or locomotion.get("cruise_mps") or limits.get("maximumSpeed")
         self.max_vyaw = options.get("full_turn_rps") or locomotion.get("yaw_max_rad_s") or limits.get("maximumAngularSpeed")
         if not self.max_vx or not self.max_vyaw:
@@ -102,8 +106,11 @@ class Ev3Adapter(NxtAdapter):
         watcher.battery_rule.module, watcher.battery_rule.hint = "ev3-gate", "; the brick will stop driving soon"
         return watcher
 
-    def make_navigator(self, gate, clock=time.monotonic):
-        raise ApiError(501, "not_built", "the EV3 has no navigator")
+    def make_navigator(self, gate, clock=time.monotonic) -> DuckNavigatorClient:
+        """The NXT's: the duck's client at lab-nav-server, for a robot whose profile declares a navigator; 501 for one that declares none."""
+        if not self.navigator_declared:
+            raise ApiError(501, "not_built", "this EV3's robot file declares no navigator capability")
+        return DuckNavigatorClient(self.nav_address, clock)
 
     def call(self, method: str, params: dict | None = None):
         raise NotImplementedError("the EV3's calls go through its gate (make_gate)")
@@ -132,7 +139,11 @@ class Ev3Adapter(NxtAdapter):
         left, right = st.get("left", 0), st.get("right", 0)
         vx = 0.0 if halted else (left + right) / 2 / FULL * self.max_vx
         vyaw = 0.0 if halted else (right - left) / FULL * self.max_vyaw
-        joints = {n: a for n, a in (st.get("joints") or {}).items() if isinstance(a, (int, float)) and not isinstance(a, bool)}     # the wheels' motor angles the gate reads off the tachos
+        number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)         # noqa: E731
+        joints = {n: a for n, a in (st.get("joints") or {}).items() if number(a)}     # the wheels' motor angles the gate reads off the tachos
+        velocities = {n: v for n, v in (st.get("joint_velocities") or {}).items() if number(v)}        # their measured speeds, rad/s
+        powers = {n: p for n, p in (st.get("powers") or {}).items() if number(p)}      # the duty cycles they were commanded: percent, a power and not an angle
+        ports = {n: p for n, p in (st.get("motors") or {}).items() if isinstance(p, str)}      # the ports the gate has the motors on
         gate = self._gate
         return {"recording": None, "recording_error": gate.record_error if gate is not None else None,
                 "velocity": {"vx": round(vx, 4), "vyaw": round(vyaw, 4)},
@@ -142,6 +153,9 @@ class Ev3Adapter(NxtAdapter):
                 "fake": bool(st.get("fake")), "program": None,
                 "sensors": self._sensors(st),
                 **({"joints": joints} if joints else {}),
+                **({"joint_velocities": velocities} if velocities else {}),
+                **({"joint_powers": powers} if powers else {}),
+                **({"joint_ports": ports} if ports else {}),
                 "flags": {"deadman_stop": bool(stops.get("deadman_stop")), "obstacle_stop": bool(stops.get("obstacle_stop"))}}
 
     @staticmethod

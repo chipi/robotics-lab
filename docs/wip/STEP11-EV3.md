@@ -94,3 +94,12 @@ by turns, and the profile's turn numbers (yaw_gain 3.0, pivot band 60 over 30 de
 for it (RFC-0038 step 11's Built note has the runs); the installation file had to learn an
 `ev3-gate` connection. `capabilities.guardrails` is the goal vocabulary: the gate's own rules are
 in the description, `control` and `sensors.range.emergency_mm`.
+
+## Step 6, built after gaps-mc (main 9df36cb9)
+
+`ev3.py` sends `joint_velocities`, `joint_ports` and `joint_powers`, and `make_navigator` gives a
+robot that declares a navigator the duck's client (the NXT's), else 501. `CONTRACT.md` has the
+three keys. Not done: the Body page shows velocity and port for the EV3 already (its readout and
+its Hardware line read those keys) but has no card for `joint_powers`; and the end to end test
+still drives the core through `DuckNavigatorClient` directly, not through Mission Control's
+`POST /goal-runs`.
