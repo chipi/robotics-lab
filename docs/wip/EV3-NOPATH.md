@@ -170,3 +170,107 @@ points without it, 0 with it, none in the gap). What it does not do: in six live
 navigator still remembered 1 to 3 points in the door gap each (all six passed). The refusal is not
 shown to be gone: 6 clean runs in a row happen about half the time at 1 failure in 9. Stage 3
 explains the remaining points below.
+
+## Stage 3: why 17 points remain in the gap
+
+Nine live prior-map runs (one refused and two passed before the cone was declared, six with it)
+have 17 remembered points in the door gap box (x 0.35 to 0.60, y 1.55 to 2.05). For each I took
+the range frame that made it from the run's own record (the mcap `range_frame`: its range, the
+pose it was paired with, the state's age), the simulator's truth interpolated to the frame's
+capture time, the 9-ray 30 degree fan from that truth pose on the floor plan, and `map_explains`
+from the belief pose and from the truth pose. The scripts and the per-point output are in the
+scratchpad (`ev3-nopath/why2.py`, `gap_points.json`); the 16 frames the current code still
+remembers are the fixture `libs/navcore/tests/ev3_gap_frames.json`, recorded, not computed.
+
+| Why the point is kept | Points | Where |
+| --- | --- | --- |
+| The heading paired with the frame is 0.28 to 0.43 rad off the truth's; the truth's pose explains the echo, the belief's does not | 11 | before the cone: refused run 2, g7nb81fh 2, s15979n1 1; with it: fix 1, 2, 3, 4 (2), 5 (1) |
+| The heading is right (0.006 and 0.011 rad) but the position is 0.08 m off; the wall end falls just outside the belief's cone | 2 | fix 5 (0.507, 1.971) and (0.553, 1.952) |
+| Not reproduced: the fan from the interpolated truth does not read the frame's range (frames in the first pivot, and one at 6.2 s) | 3 | s15979n1 2, fix 6 1 |
+| Explained by `map_explains` with the cone declared; kept only because the cone was not declared then | 1 | s15979n1 (0.499, 2.047) |
+
+What the points are. In the 13 of 16 where the truth reproduces the echo (within 8 cm), the fan
+hits the wall's end: the lower face of the bedroom wall's north half (`wC_n`, y 2.2, x 0.40 to
+0.56), at 0.46 to 0.79 m. So the echo is real geometry, a wall end at the cone's edge, not a
+sensor or simulator artefact. The map has that wall; the point is in the gap because it is placed
+on the beam's axis with the wrong heading: 0.7 m of range times 0.3 to 0.4 rad of heading error
+puts it 0.2 to 0.3 m from the wall end, i.e. in the doorway (fix 1: the echo of the wall end at
+(0.45, 2.2) became the point (0.451, 1.752)).
+
+Why the heading is wrong. `navigator._pair` pairs a frame with the received state nearest its
+capture. In eight of the nine runs the median `pair_dt_ms` is -50 (the state is 50 ms older than
+the frame; range -100 to 0; fix 4's median is 0, but its two gap frames are at -50 ms, as are fix
+1's, fix 3's and fix 5's first; the two position-drift frames of fix 5 are at 0.0): the next state
+has not arrived when the frame does. Over a run, the truth shifted by -50 ms matches the belief's
+heading best (median error 0.008 rad against 0.038 at no shift; 90th percentile 0.13 against
+0.33). The frame's range does not tell the two apart (the fan at the truth matches it for 58 of 60
+and 71 of 76 frames at no shift, 57 and 73 at -50 ms), so the evidence for a stale pose is the
+heading and the logged age, not the range. At 4.2 rad/s, the EV3's pivot rate, 50 ms is 0.21 rad;
+the navigator's own note (2026-11-16) put the same effect at 0.08 rad for the duck's 0.8 rad/s.
+`map_explains` then casts its cone from the stale heading and finds no wall within the echo plus
+the lethal ring (belief cone's nearest wall at 1.0 to 1.75 m against 0.64 to 0.95), so the echo is
+a "new obstacle". The refused run's two gap points are these (frames at 1.7 s and 3.9 s,
+pivoting).
+
+The three I could not reproduce are frames at the start of the run (0.74 to 0.82 s), in the first
+pivot from north, and one at 6.2 s; the truth timeline there does not give the range. I did not
+establish why; they may be the same cause with a larger skew than my interpolation resolves.
+
+## The test for it (committed, failing)
+
+`libs/navcore/tests/test_range_memory_ev3_live.py` with `ev3_gap_frames.json` (16 recorded frames:
+range, the paired belief pose, the truth at capture time). With the cone declared, remembering the
+frames at the paired pose leaves 14 points in the gap (red, for this reason). Controls that pass:
+the 13 frames whose echo the truth reproduces, remembered at the truth's pose, leave none; the
+same 13 at the paired pose leave 12. So the difference is the pose, not the frames or the cone. It
+is not in `LEGO_TESTS` (it would turn `make test-lego` red); the fix brings it in.
+
+## Proposal for the remaining points (not built)
+
+Options, against the evidence:
+
+1. **Pose at the frame's capture time.** Place the echo, and ask the map, with the belief at the
+   frame's time: interpolate between the bracketing states, or, since the frame is always newer
+   than the last state, extrapolate from the last two (constant rate over about 50 ms), or hold
+   the frame until the next state arrives and interpolate (exact, 50 ms later). This is the cause
+   for 11 of 17 points and is what the 2026-11-16 review already named for pivots. Risks: `_pair`
+   and `_on_frame` are shared with the duck's depth path (the duck pivots slower, 0.8 rad/s, and
+   its frame cadence differs), and the file is in the step 8 agent's area; extrapolation is wrong
+   where the robot starts or stops within the 50 ms. Does not help the two position-drift points
+   or the three unreproduced ones.
+2. **Do not remember echoes while turning faster than a bound** (the point's bearing error is yaw
+   rate times the lag times the range). Cheap and local; but it throws away real obstacle echoes
+   for the length of every pivot (the robot looks again when it stops, about a second later), and
+   it tunes a number to the lag instead of removing the lag.
+3. **More evidence for a point inside a free doorway on a prior map**, as `memory.persistent_low`
+   asks several frames before a low point joins the memory. A wall end seen in a pivot does not
+   repeat in the same cell frame after frame; a real obstacle in the gap is seen by many. Covers
+   all 17 including the unreproduced and the drift cases, with a rule that works whatever the
+   cause of the pose error. Risks: a real new obstacle in a gap is remembered a few frames (a few
+   tenths of a second) later (the reflex at 0.33 m ahead is not in the memory path, so the robot
+   still stops); a rule special to "free doorway on a prior map" is more code and one more thing
+   to explain; points that are wrong in the same cell repeatedly (a wall end seen the same way
+   each pass) would pass it.
+4. **A smaller lethal ring round a remembered point than round a mapped wall.** Not recommended:
+   the point is exact, the ring is the robot's footprint plus margin, so a smaller ring is a
+   smaller margin for real obstacles; and these points are 0.2 to 0.3 m from where the wall end
+   is: a smaller ring would let a plan squeeze past them, not remove them (not measured here).
+5. **Decay of remembered points with time.** Not recommended: the failing plans were made seconds
+   after the points were made, and a real static obstacle must stay.
+6. **A pose-error margin in `map_explains`** (explain an echo when the map's surface is within the
+   cone widened by the belief's error, say 0.1 m sideways). For the two drift points only; hides a
+   real obstacle that sits next to a wall end by that margin.
+
+Recommendation: **option 1**, because it is the cause of most of the points and also makes every
+point's placement right, not only the ones in this gap; then re-measure with the same scripts and
+the live frames, and add option 3 only if points remain in the gap (the two drift points are the
+likely ones; option 6 is the alternative for them). Localisation drift (belief position error of
+0.06 to 0.12 m) stays out of scope.
+
+The test that fails before and passes after option 1: a unit test on the pairing, in navcore, no
+simulator. The fixture gets the two odometry states bracketing each frame (their times and poses,
+in the record's ticks/`odom_raw`), so the test calls the navigator's own `_on_frame` with a stub
+state history and checks the frame's pose is the interpolated one and the remembered points leave
+the gap; plus a pure unit test of the interpolation at a constant yaw rate (0.21 rad of 50 ms at
+4.2 rad/s) and of its edges (no later state, a stopped robot). `test_range_memory_ev3_live.py` as
+written stays the statement of the symptom and is rewritten to feed frames through the pairing.
