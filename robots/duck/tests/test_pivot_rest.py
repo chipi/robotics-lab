@@ -294,7 +294,7 @@ check("0.14 m of room (under the tight 0.15): refused, nothing walked but the st
       and ref[0]["drops"] == [] and ref[0]["pose"] == [1.0, 2.5, 0.0] and len(ref[0]["blocked"]) == 42 and ref[0]["path"][-1] == [0.53, 2.53]
       and ref[0]["decision"] == {"rule": "refused", "reason": "no room to turn",
                                  "values": {"room_m": 0.14, "min_room_m": 0.15, "nearest_drop_m": math.inf, "drop_clear_m": 0.3,
-                                            "edge_clear_m": 0.26, "nearest_mm": 600, "arc_clear_mm": 300}}, (out, sent(nav), ref[:1]))
+                                            "edge_clear_m": 0.26, "nearest_mm": 600, "arc_clear_mm": 300, "time_s": 0.0}}, (out, sent(nav), ref[:1]))
 check("... and no tight pivot was logged", events(nav, "tight_pivot") == [])
 
 nav, out = leg(0.16)

@@ -564,7 +564,7 @@
  },
  "point_refused": {
   "commands": "1c43955dc1d3d7c3",
-  "digest": "5c0e572d87bca893",
+  "digest": "be791f38b3b4a72d",
   "end": [
    1.0,
    2.5,
@@ -651,7 +651,8 @@
      "values": {
       "goal_cost": 1.0,
       "lethal_cost": 1000000000.0,
-      "start_cost": 1.0
+      "start_cost": 1.0,
+      "time_s": 0.0
      }
     }
    ],
