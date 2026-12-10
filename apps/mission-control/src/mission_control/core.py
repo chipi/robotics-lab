@@ -42,6 +42,7 @@ class ActiveRun:
         self.assoc: dict = {}  # navigator object ids -> the site's (sites.merge_run_objects)
         self.decisions = 0
         self.last_progress = None
+        self.holder = None      # the lease holder once the navigator took the robot: the name the gate shows for this run
 
 
 def _map_ids(value, ids: dict):
@@ -175,6 +176,9 @@ class MissionControl:
     def robot_brief(self, rt: RobotRuntime) -> dict:
         online = rt.online()
         lock = rt.gate.who()
+        act = rt.active
+        if act is not None and act.holder is not None and lock.get("holder") == act.holder:
+            lock = {**lock, "goal_run": act.id}       # the lease is the run's own navigator's, not someone else's
         return {"id": rt.cfg.id, "label": rt.cfg.label, "kind": rt.cfg.kind, "real": rt.cfg.runs_real, "online": online,
                 "lock": lock, "last_seen_age_s": self._age(rt), "driven_by": rt.driven_by(lock.get("holder")),
                 **({} if online else {"offline_reason": rt.link.last_error})}      # a robot that never answered says why, not only that
@@ -693,6 +697,11 @@ class MissionControl:
         if status["state"] in ("refused", "failed"):      # failed: the start got no answer, the goal may be running and was told to cancel
             self._end_run(run_id, rt, goal, status["state"], status.get("reason"), None, None, None)
             return self.get_run(run_id)
+        try:
+            who = rt.gate.who()
+            rt.active.holder = None if who.get("unreachable") else who.get("holder")
+        except (OSError, GateError, ProtocolError):
+            pass
         self.store.execute("UPDATE goal_runs SET state = 'running', started_at = ?, run_key = ? WHERE id = ?",
                            (self.wall(), started.get("run_key"), run_id))
         self.bus.emit("goal-run", robot=rt.cfg.id, goal_run=run_id, state="running", run_key=started.get("run_key"))

@@ -6,7 +6,7 @@
 // other value is one this card does not know, so it reads unknown instead of passing.
 const LINKS = { fake: 'a simulated link', 'duck-gate': "the duck's gate", usb: 'USB', bluetooth: 'Bluetooth', sim: 'the simulator' };
 const has = (v) => v !== undefined;
-const row = (id, what, status, val) => ({ id, what, status, val });
+const row = (id, what, status, val, extra = {}) => ({ id, what, status, val, ...extra });
 
 // r: the robot view; fit: app.js's alarmChecks(r), for the alarm window it already counts. Returns one check per named requirement, in the card's order.
 export function checks(r, fit = []) {
@@ -20,6 +20,7 @@ export function checks(r, fit = []) {
   out.push(!l ? row('gate', 'Its gate answers', 'unknown', 'no lock in the robot view')
     : l.unreachable ? row('gate', 'Its gate answers', 'error', 'its gate does not answer') : row('gate', 'Its gate answers', 'ok', 'answers'));
   out.push(!l || l.unreachable ? row('free', 'Nobody holds it', 'unknown', 'not known')
+    : l.holder && l.goal_run != null && l.goal_run === r.goal_run ? row('free', 'Nobody holds it', 'neutral', `busy: its own goal run #${l.goal_run} holds it`, { busy: true, word: 'busy' })
     : l.holder ? row('free', 'Nobody holds it', 'warn', `held by ${l.holder}${r.goal_run != null ? `: goal run #${r.goal_run}` : ''}`) : row('free', 'Nobody holds it', 'ok', 'free'));
   out.push(!st || st.link == null ? row('link', 'Link to the robot', 'unknown', 'its status carries no link')
     : LINKS[st.link] ? row('link', 'Link to the robot', 'ok', LINKS[st.link])
@@ -51,9 +52,11 @@ export function checks(r, fit = []) {
 
 // The verdict: the worst check decides; any unknown with nothing worse says so instead of "ready".
 const ORDER = ['error', 'warn', 'unknown'];
-const WORD = { ok: 'ready', warn: 'check first', error: 'not ready', unknown: 'not known' };
+const WORD = { ok: 'ready', warn: 'check first', error: 'not ready', unknown: 'not known', neutral: 'busy' };
 export function overall(list) {
-  const status = ORDER.find((s) => list.some((c) => c.status === s)) || 'ok';
+  const worst = ORDER.find((s) => list.some((c) => c.status === s));
+  // nothing worse than a robot that is running its own goal: neither ready for another nor a warning
+  const status = worst || (list.some((c) => c.busy) ? 'neutral' : 'ok');
   return { status, word: WORD[status], passed: list.filter((c) => c.status === 'ok' || c.status === 'neutral').length, of: list.length };
 }
 
@@ -65,10 +68,10 @@ export function paint({ host, sum, chip, list, h, badge, label, sync = (el, ...k
   const v = overall(list);
   const count = `${v.passed} of ${v.of}`;
   if (sum.textContent !== count) sum.textContent = count;
-  sum.className = 'sum ' + (v.status === 'ok' ? 'ok' : v.status === 'error' ? 'bad' : '');
+  sum.className = 'sum ' + (v.status === 'ok' || v.status === 'neutral' ? 'ok' : v.status === 'error' ? 'bad' : '');
   if (chip) { chip.hidden = false; chip.dataset.status = v.status; sync(chip, badge(v.status, v.word)); }
   sync(host,
     h('div', { class: 'readyhead' }, badge(v.status, v.word, { id: 'readiness-overall' }), h('span', { class: 'faint' }, 'from what the robot reports; an unknown is not a pass')),
     h('ul', { id: 'readiness-checks', class: 'checks' }, list.map((c) => h('li', { 'data-check': c.id, 'data-status': c.status },
-      badge(c.status, label(c.status), { class: 'ui-badge ready-badge' }), h('span', { class: 'what' }, c.what), h('span', { class: 'val' }, c.val), extras[c.id]))));
+      badge(c.status, c.word || label(c.status), { class: 'ui-badge ready-badge' }), h('span', { class: 'what' }, c.what), h('span', { class: 'val' }, c.val), extras[c.id]))));
 }

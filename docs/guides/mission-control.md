@@ -32,8 +32,10 @@ behind ([the Observatory guide](observatory.md)).
 - **Profile:** the robot's settings (limits, locomotion, sensors, alarms' thresholds), kept as
   versions. A robot has a *variant* (`sim` or `real`) that overrides some values. Only robots whose
   file names a registered robot have one; the plain fake robot has none.
-- **Readiness:** one verdict (`ready`, `check first`, `not ready`, `not known`) from named checks.
-  An unknown check is not a pass, and the worst check decides.
+- **Readiness:** one verdict (`ready`, `busy`, `check first`, `not ready`, `not known`) from named
+  checks. `busy` is a robot held by its own goal run: not a fault, but not ready for another run
+  either. A lease held by anyone else is `check first`. An unknown check is not a pass, and the
+  worst check decides.
 - **Site and area:** a site is a place; a robot is at one site at a time. An area is a polygon you
   draw on the site's map and name ("Kitchen"). A robot never creates one.
 - **Goal:** what you ask for (a *point*, *go to object*, *go to area*, *explore*, *inventory*), with

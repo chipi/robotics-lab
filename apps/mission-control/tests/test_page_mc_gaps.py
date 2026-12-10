@@ -32,6 +32,8 @@ from runfile import installation
 
 ROOT = Path(__file__).resolve().parents[3]
 
+SHOTS = Path(os.environ.get("MC_SHOTS", tempfile.mkdtemp(prefix="mc-shots-")))
+SHOTS.mkdir(parents=True, exist_ok=True)
 tmp = Path(tempfile.mkdtemp(prefix="mc-page-mc-gaps-"))
 atexit.register(shutil.rmtree, tmp, True)
 
@@ -180,6 +182,34 @@ with sync_playwright() as p:
     wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'cancelled')", 15000)
     after = pg.evaluate(PROBE, [[goal[0], goal[1], "--data-plan"]])
     check("D1: the goal point is gone when the run has ended", after == [False], after)
+    close(pg)
+
+    # --- R1: the robot's own goal run holds it: busy, not a warning --------------------------------------------------------------------
+    pg = newpage()
+    go(pg, "#robot/fake-1")
+    wait(pg, "!!document.querySelector('#readiness-checks [data-check=free]')")
+    check("R1: a free robot reads ready", pg.locator("#verdict").get_attribute("data-status") == "ok" and pg.locator("#readiness-checks [data-check=free]").get_attribute("data-status") == "ok",
+          pg.locator("#verdict").inner_text())
+    rid = call("POST", "/goal-runs", {"goal": {**POINT, "params": {"x": 3.0, "y": 0.0}, "sim_first": True}, "robots": ["fake-1"]})["run"]["id"]
+    wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'running')", 15000)
+    pg.evaluate("window.__mc.refreshRobot('fake-1')")
+    holds(pg, "document.querySelector('#readiness-checks [data-check=free]')?.dataset.status === 'neutral'", 6000)
+    free = pg.locator("#readiness-checks [data-check=free]")
+    check("R1: its own goal run holding it is busy, not a warning", free.get_attribute("data-status") == "neutral" and f"goal run #{rid}" in free.inner_text()
+          and "busy" in free.inner_text(), free.inner_text())
+    check("R1: the header says busy, not check first", pg.locator("#verdict").inner_text().split()[-1] == "busy" and pg.locator("#readiness-overall").inner_text().split()[-1] == "busy"
+          and pg.locator("#verdict").get_attribute("data-status") == "neutral", (pg.locator("#verdict").inner_text(), pg.locator("#verdict").get_attribute("data-status")))
+    pg.screenshot(path=str(SHOTS / "r1-busy-desktop-dark.png"))
+    call("POST", f"/goal-runs/{rid}/cancel")
+    wait(pg, f"window.__mc.S.runs.some((r) => r.id === {rid} && r.state === 'cancelled')", 15000)
+    call("POST", "/robots/fake-2/lock", {"client": "someone-else"})
+    pg.evaluate("location.hash = '#robot/fake-2'")
+    wait(pg, "window.__mc.S.robot === 'fake-2'")
+    pg.evaluate("window.__mc.refreshRobot('fake-2')")
+    holds(pg, "document.querySelector('#readiness-checks [data-check=free]')?.dataset.status === 'warn'", 6000)
+    check("R1: a lease held by someone else still warns, and the header says check first", pg.locator("#readiness-checks [data-check=free]").get_attribute("data-status") == "warn"
+          and "someone-else" in pg.locator("#readiness-checks [data-check=free]").inner_text() and pg.locator("#verdict").inner_text().split("\n", 1)[-1] == "check first",
+          (pg.locator("#readiness-checks [data-check=free]").inner_text(), pg.locator("#verdict").inner_text()))
     close(pg)
 
     # --- N7(b): refused after it moved --------------------------------------------------------------------------------------------------

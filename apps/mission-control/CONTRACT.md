@@ -91,7 +91,9 @@ The exclusive control lock of RFC-0014 §3.3.3 and RFC-0017 is the gate of `robo
 of every robot. Mission Control's HTTP API has no connection to tie a lease to, so a lease is tied
 to a **session**: a random id that `acquire` returns and the holder sends with each drive. The
 robot's `lock` field is the gate's `who`: `{protocol, holder, since, lease_id,
-expires_in_s}`, or `{protocol, holder: null, lease_id}`. Mission Control keeps no second copy.
+expires_in_s}`, or `{protocol, holder: null, lease_id}`, and additive `goal_run` (the run's id)
+while the holder is the navigator of the robot's own running goal run, so a page can tell a robot
+busy with its own goal from one someone else holds. Mission Control keeps no second copy.
 
 | Call | Meaning |
 | --- | --- |
