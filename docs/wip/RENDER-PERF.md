@@ -387,3 +387,35 @@ stored image of the duck.
 - Measured on a loaded host with software GL; on a quiet one the Body tab gained 1.5x, not 10x.
 - The generator becomes the part of `from_mjcf.py` that takes the longest to review; the
   prototype is 90 lines and ran in under a minute for all 38 meshes.
+
+### As built
+
+Built as planned, with one number that moved: the generator refines any file that fails its
+checks, and the volume bound (5 %) made some thin parts keep more triangles than the proration
+gave them, so the 38 files are **53,393** triangles (from 431,802), not 26,000; a frame's 70
+visuals draw about 170,000 (the Observatory's body and its ghost) instead of the 1.8 million.
+Worst file: surface 3.51 mm (bound 5), bounding box 1.31 mm (bound 3), volume 5.0 % (bound 5).
+`robots/duck/lighten.py` is numpy only; `from_mjcf.py` writes `meshes_light/` (2.7 MB, not
+committed) and the committed `meshes_light.manifest.json`; the output is byte-identical on a
+second run, and `robot.urdf` and `fk_fixture.json` do not change. The CI step's
+`git diff --exit-code` names all three. `robot.json` gains `"display_meshes": "meshes_light"`; both
+apps serve it by default and the full file with `?detail=full`.
+
+Measured with the committed code, full set against light, alternating, the host at load 23 to 28
+(Observatory Look, duck run, 1440 px, playing, 1-pixel sync per draw):
+
+| | Full | Light |
+| --- | --- | --- |
+| Top: triangles per draw | 1.79M | 172k to 174k |
+| Top: ms per draw | 485 and 487 | 124 and 91 |
+| Top: draws per second | 2.7 and 2.7 | 7.3 and 10.3 |
+| Three: triangles per draw | 6.0M to 6.4M | 529k to 533k |
+| Three: ms per draw | 1903 and 1373 | 186 and 205 |
+| Body tab, ms per frame while a joint moves | 21.2 and 21.0 | 34.6 and 22.0 |
+
+The Look page is 4x to 10x cheaper a frame. The Body tab shows no gain here: after the redraw
+rule its frames are few, and at this size the fixed cost of a frame (70 draw calls, the stage)
+dominates; the 34.6 is one run at load 28 and the second is level with the full set. Faceting in
+the retaken pictures (the README's three and the guide's Body, 3D, belief and truth, Eye and Watch
+steps): none visible at their size; the feet's orange outline and the small green board on the
+head are a little more angular in the Body step, which is the cost of the budget.
