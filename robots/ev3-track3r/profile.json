@@ -1,0 +1,45 @@
+{
+  "profile_version": 3,
+  "id": "ev3-track3r",
+  "label": "EV3 Track3r",
+  "kind": "ev3-track3r",
+  "body": {"description": "ev3-track3r", "urdf": "robot.urdf", "drive": "tracks"},
+  "factsheet": {
+    "typeSpecification": {"seriesName": "LEGO EV3 31313 TRACK3R", "mobileRobotKinematics": "DIFFERENTIAL"}
+  },
+  "control": {"deadman_s": 0.6, "lease_s": 20.0, "takeover": []},
+  "footprint": {
+    "shape": "circle",
+    "radius_m": 0.172,
+    "height_m": 0.107,
+    "measured": "not measured: from robots/ev3-track3r/meshes (the built URDF), the farthest vertex of any link from the model's origin in the floor plane, 0.1714 m, the rotor arm included, and the model's height 0.1068 m, the rotor included; the model is LEGO's 31313 file posed by robots/ldraw/from_ldraw.py, not a built robot weighed or measured",
+    "why": "a nominal footprint: the circle that holds the whole model. No navigator runs this robot, so no lethal or inflated ring is declared"
+  },
+  "locomotion": {
+    "measured": "not measured and not estimated: no run, no sprocket diameter measured on a built robot, and the gearing between a Large Motor and its drive wheel is not in the LDraw model's numbers",
+    "why": "no cruise or turn speed is declared until one is measured (an assumed number here would be read as the robot's own by an adapter); no navigator runs this robot (RFC-0038 step 11 did the EV3 base; this one waits for a MuJoCo model and a brick)"
+  },
+  "sensors": {
+    "infrared": {
+      "kind": "range", "port": "4", "source": "ev3-gate", "range_m": 0.7,
+      "measured": "assumed, not measured. One EV3 Infrared Sensor (LDraw part 95654) is in the model; its port is the EV3 education convention (4), not read from the model, which has no cables to a port. range_m 0.7 is the EV3 gate's own reading of IR-PROX (apps/ev3-gate/ev3_gate.py: 0 to 100 percent of about 70 cm, the factor assumed there too). emergency_mm 150 is the gate's forward stop (MIN_RANGE_CM 15.0), which stops on this sensor if the gate has no ultrasonic",
+      "emergency_mm": 150,
+      "why": "the one sense the model has; the gate's 15 cm stop reads it"
+    }
+  },
+  "joints": {
+    "names": ["left_wheel", "right_wheel", "rotor"],
+    "why": "the joints of robot.urdf that this robot measures, in the order its state would carry them: the two track drive wheels (two EV3 Large Motors, LDraw part 95658, one on each track's drive axle, from robots/ev3-track3r/kinematics.json) and the rotor (one EV3 Medium Motor, part 99455). The two idlers have no motor or encoder and the URDF does not couple them to a track, so they are not named and no angle is made up for them. The motors' ports are the gate's configuration, not the profile's: the EV3 education convention is B left, C right, A for the medium motor, which is not read from the model and not verified; the gate (apps/ev3-gate) has only the two drive motors today, so the rotor's angle has no source yet. A tacho counts its motor's shaft: the gear to a wheel is not measured, so each angle is the motor's"
+  },
+  "capabilities": {
+    "recognisers": [],
+    "guardrails": [],
+    "skills": [],
+    "description": "LEGO EV3 31313 TRACK3R, tracked, two Large Motors for the tracks, a Medium Motor for its rotor and one Infrared Sensor; its model is in robots/ev3-track3r. Not wired: no gate drives it yet (the EV3 gate drives two motors and one range sensor), no MuJoCo model, no navigator, so no goal guardrail (stuck, time_limit, max_speed) can be enforced for it. What the EV3 gate would enforce if it ran this robot, whoever drives: one holder of the lease (control.lease_s), the motors braked 0.6 s after the last move (control.deadman_s), no forward motion under 15 cm on the range sensor or when it cannot be read (sensors.infrared.emergency_mm), and STOP, which is always accepted and never needs the lease"
+  },
+  "plugins": {"locomotion": "diffdrive@1", "range_sensing": "range1d@1"},
+  "subsystems": [
+    {"name": "ev3-gate", "what": "the program that would run on the brick: the motors, the sensors, the stop when commands stop and the stop at 15 cm (apps/ev3-gate/ev3_gate.py; not run on this robot)", "check": {"kind": "none"}}
+  ],
+  "variants": {"real": {}}
+}

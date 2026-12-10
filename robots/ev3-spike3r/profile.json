@@ -1,0 +1,45 @@
+{
+  "profile_version": 3,
+  "id": "ev3-spike3r",
+  "label": "EV3 Spike3r",
+  "kind": "ev3-spike3r",
+  "body": {"description": "ev3-spike3r", "urdf": "robot.urdf"},
+  "factsheet": {
+    "typeSpecification": {"seriesName": "LEGO EV3 31313 SPIK3R, legged (a walking scorpion)", "mobileRobotKinematics": "LEGGED"}
+  },
+  "control": {"deadman_s": 0.6, "lease_s": 20.0, "takeover": []},
+  "footprint": {
+    "shape": "circle",
+    "radius_m": 0.209,
+    "height_m": 0.268,
+    "measured": "not measured: from robots/ev3-spike3r/meshes (the built URDF), the farthest vertex of any link from the model's origin in the floor plane, 0.2085 m, legs and claws included, and the model's height 0.2675 m; the legs are rigid in the model (crank-driven linkages are not representable, robots/ev3-spike3r/kinematics.json), so a walking robot sweeps more than this; the model is LEGO's 31313 file, not a built robot measured",
+    "why": "a nominal footprint: the circle that holds the whole model at rest. No navigator runs this robot, so no lethal or inflated ring is declared"
+  },
+  "locomotion": {
+    "measured": "not measured and not estimated: the robot walks on crank-driven legs that the model holds rigid, so no speed follows from the model, and no run exists",
+    "why": "no cruise or turn speed is declared until one is measured; a legged robot's walk is not a wheel command (body.drive names only tracks and wheels, so none is given); no navigator runs this robot"
+  },
+  "sensors": {
+    "infrared": {
+      "kind": "range", "port": "4", "source": "ev3-gate", "range_m": 0.7,
+      "measured": "assumed, not measured. One EV3 Infrared Sensor (LDraw part 95654) is in the model; its port is the EV3 education convention (4), not read from the model, which has no cables to a port. range_m 0.7 is the EV3 gate's own reading of IR-PROX (apps/ev3-gate/ev3_gate.py: 0 to 100 percent of about 70 cm, the factor assumed there too). emergency_mm 150 is the gate's forward stop (MIN_RANGE_CM 15.0)",
+      "emergency_mm": 150,
+      "why": "the one sense the model has; the gate's 15 cm stop reads it"
+    }
+  },
+  "joints": {
+    "names": ["left_crank", "right_crank", "claws", "tail_hub"],
+    "why": "the joints of robot.urdf that this robot measures, in the order its state would carry them: the two leg cranks, both taken from the one EV3 Large Motor (LDraw part 95658) in the body, so its tacho is the angle of both (their sign and gear are not measured); the claws, from the EV3 Medium Motor in the front (part 99455); and the tail hub, from the second Large Motor's drive hub (parts 99550c01 and 99617c01). The motors' ports are the gate's configuration, not the profile's: the EV3 education convention is B and C for the Large Motors and A for the Medium Motor, which is not read from the model, not verified, and not which Large Motor is B; the gate (apps/ev3-gate) has only two drive motors today, so no angle has a source yet. A tacho counts its motor's shaft: the gears are not measured, so each angle is the motor's"
+  },
+  "capabilities": {
+    "recognisers": [],
+    "guardrails": [],
+    "skills": [],
+    "description": "LEGO EV3 31313 SPIK3R, a walking scorpion: two Large Motors (the legs' cranks, the tail), one Medium Motor (the claws) and one Infrared Sensor; its model is in robots/ev3-spike3r. Not wired: no gate drives it yet (the EV3 gate drives two wheel motors), no MuJoCo model (the legs are rigid in it), no navigator (the locomotion plugin `spike3r-walk@1` is a name the schema needs and nothing implements: diffdrive@1 does not walk legs), so no goal guardrail (stuck, time_limit, max_speed) can be enforced for it. What the EV3 gate would enforce if it ran this robot, whoever drives: one holder of the lease (control.lease_s), the motors braked 0.6 s after the last move (control.deadman_s), no forward motion under 15 cm on the range sensor or when it cannot be read (sensors.infrared.emergency_mm), and STOP, which is always accepted and never needs the lease"
+  },
+  "plugins": {"locomotion": "spike3r-walk@1", "range_sensing": "range1d@1"},
+  "subsystems": [
+    {"name": "ev3-gate", "what": "the program that would run on the brick: the motors, the sensors, the stop when commands stop and the stop at 15 cm (apps/ev3-gate/ev3_gate.py; not run on this robot)", "check": {"kind": "none"}}
+  ],
+  "variants": {"real": {}}
+}

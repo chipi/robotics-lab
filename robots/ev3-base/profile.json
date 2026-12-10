@@ -21,7 +21,7 @@
     "cruise_mps": 0.497,
     "yaw_max_rad_s": 4.2,
     "measured": "assumed, not measured; slowest_mps 0.17 is a third of cruise_mps, pivot_first_deg 30 the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified, which the EV3 MuJoCo gate's ray fan uses; the profile declares no cone until the sensor's is measured), pivot_done_deg 15 half of it, yaw_gain 8.02 yaw_max_rad_s over pivot_first_deg in radians (RFC-0038 step 9, diffdrive@1). The speeds: the MuJoCo model's own numbers (the motor's no-load 17.8 rad/s on a 28 mm wheel, both wheels at 100: 0.497 m/s; the wheels 50 apart each way: 4.2 rad/s, the contact's scrub in it), taken from the model, not from the brick. The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.28 is lethal_m 0.15 + 0.13, the duck's margin of 0.25 over its 0.12",
-    "why": "what Mission Control turns a speed into a wheel command by (the ev3 adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both wheels at 100, yaw_max_rad_s the wheels 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. No navigator has driven this robot yet (RFC-0038 step 11)",
+    "why": "what Mission Control turns a speed into a wheel command by (the ev3 adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both wheels at 100, yaw_max_rad_s the wheels 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. The core's navigator has driven it in MuJoCo (RFC-0038 step 11), not on a brick",
     "slowest_mps": 0.17,
     "yaw_gain": 8.02,
     "pivot_first_deg": 30.0,
@@ -88,9 +88,18 @@
   },
   "capabilities": {
     "recognisers": [],
-    "guardrails": [],
+    "guardrails": ["stuck", "time_limit", "max_speed"],
     "skills": [],
-    "description": "LEGO EV3 two-wheel base (MOC-155950) with an ultrasonic in front and a gyro behind, behind the EV3 gate (apps/ev3-gate/ev3_gate.py on ev3dev); no pose, no map, no navigator: status, drive and STOP only. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full wheel command"
+    "navigator": {"goal_kinds": ["point"], "conditions": ["within_s"]},
+    "description": "LEGO EV3 two-wheel base (MOC-155950) with an ultrasonic in front and a gyro behind, behind the EV3 gate (apps/ev3-gate/ev3_gate.py on ev3dev); no map and no site pose; the core's navigator (navcore.generic, behind lab-nav-server) takes a point goal on a map it is given (a prior map or, in a simulator, the scene) and enforces the stuck, time limit and max speed guardrails; it senses no drops. What the gate itself enforces, whoever drives: one holder of the lease (control.lease_s), the motors braked 0.6 s after the last move (control.deadman_s), no forward motion under 15 cm on the ultrasonic or when it cannot be read (sensors.range.emergency_mm), and STOP, which is always accepted and never needs the lease. Its speeds are not measured: locomotion.cruise_mps and yaw_max_rad_s are assumed values for a full wheel command"
+  },
+  "evaluator": {
+    "fall_z_m": 0.02,
+    "drop_margin_m": 0.15,
+    "reached_m": 0.30,
+    "bounds_margin_m": 0.05,
+    "measured": "assumed, not measured: the NXT's numbers (robots/nxt-shooterbot/profile.json evaluator), which are the duck's drop_margin_m and bounds_margin_m and a reached_m of 0.30 chosen for a robot with no localisation but its dead reckoning; this robot's heading is from its gyro, which should leave it nearer than the NXT's tracks, and the number is not tightened until runs say so. fall_z_m 0.02 is under the root link's stand height (robot.json stand_z 0.0618), where the body would be if it had tipped over",
+    "why": "the numbers a runner evaluates a goal run of this robot by, against the simulator's truth (labrunner.evaluator, the truth guard): the navigator never reads them (RFC-0038 step 10: the runner's TruthGuard is built from this block at every goal.start on a host with a truth)"
   },
   "rates": {"state_hz": 2.0, "map_hz": 1.0, "max_state_hz": 10.0},
   "joints": {
@@ -108,9 +117,10 @@
       ],
       "capabilities": {
         "recognisers": [],
-        "guardrails": [],
+        "guardrails": ["stuck", "time_limit", "max_speed"],
         "skills": [],
-        "description": "LEGO EV3 two-wheel base (MOC-155950) behind the EV3 gate run with --sim-mujoco (a world read from scene.json, on MuJoCo, RFC-0037; every number is an assumption); the range and the gyro are simulated (the gyro without drift or noise, the battery a fixed value). No pose, no map, no navigator: status, drive and STOP only"
+        "navigator": {"goal_kinds": ["point"], "conditions": ["within_s"]},
+        "description": "LEGO EV3 two-wheel base (MOC-155950) behind the EV3 gate run with --sim-mujoco (a world read from scene.json, on MuJoCo, RFC-0037; every number is an assumption); the range and the gyro are simulated (the gyro without drift or noise, the battery a fixed value). No map and no site pose; a point goal on a given map (or the scene's), through the core's navigator; it senses no drops. The gate's own lease, 0.6 s deadman, 15 cm stop and always-accepted STOP run in the simulation as on the brick"
       }
     },
     "real": {}
