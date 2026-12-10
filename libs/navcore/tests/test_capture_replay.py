@@ -305,10 +305,12 @@ check("... and a second state changes nothing", nav.runlog.order == [1, 2, 3, 4,
 nav2 = fresh()
 check("the tick takes the placed frames in that order and remembers their points; the pushed-out ones leave none", len(nav._take_placed((0.0, 0.0, 0.0))) >= 0 and not nav._placed)
 
-# ---- an exception in a decision does not decide a frame twice ----------------------------------------------------------------------------
+# ---- an exception in a decision does not decide a frame twice -----------------------------------------------------------------------------
 nav = fresh(log=True)
-for k in (1, 2, 3):
-    nav._on_frame(frame_at(k, 5 * k))
+nav._on_frame(frame_at(10, 80))        # A: later than the state about to arrive, it keeps waiting
+for k in (2, 3):
+    nav._on_frame(frame_at(k, 5 * k))  # B (raises) and C (after it, still to be decided)
+fa, fb, fc = [f for f in (nav._pending[0][0], nav._pending[1][0], nav._pending[2][0])]
 decided = collections.Counter()
 real_decide = nav._decide
 boom = [True]
@@ -328,11 +330,47 @@ try:
     raised = False
 except RuntimeError:
     raised = True
-nav._on_state(state(cc["next_state"][0] + 50 * MS, cc["next_state"][1]))
+check("one decision raises: the frame that raised is flagged not placed, the frame that was waiting and the one not yet decided are both still pending, in order",
+      raised and fb.placed is False and [x[0].frame["seq"] for x in nav._pending] == [10, 3] and fa.placed == "waiting" and fc.placed == "waiting", ([x[0].frame["seq"] for x in nav._pending], fb.placed))
+nav._on_state(state(cc["next_state"][0] + 100 * MS, cc["next_state"][1]))
 nav._run_effects()
-check("one decision raises once: the frame that raised is flagged not placed, no frame is decided twice, the frame after it is placed by the next state, the one before it was kept",
-      raised and all(v == 1 for v in decided.values()) and decided[3] == 1 and not nav._pending and [f for f in (nav._fv,) if f.frame["seq"] == 3][0].placed is True
-      and nav.runlog.order.count(1) == 1, (dict(decided), raised, nav.runlog.order))
+check("... the next state places both, nothing is decided twice, and the log has each frame once",
+      fa.placed is True and fc.placed is True and not nav._pending and all(v == 1 for v in decided.values()) and sorted(nav.runlog.order) == [3, 10], (dict(decided), nav.runlog.order, fa.placed, fc.placed))
+
+# ---- the view is not a stale frame -----------------------------------------------------------------------------------------------------
+nav = fresh()
+nav._on_frame(frame_at(1, 10))
+nav._on_state(state(*cc["next_state"]))
+old = nav._fv
+nav._on_frame(frame_at(2, 60))
+check("the newest placed frame is served while it is within three frame periods (0.2 s) of the newest frame", nav._newest_view() is old, nav._newest_view())
+nav._on_frame(frame_at(3, 400))
+nav._pending.clear()                               # placement fails for a stretch (states lost): the newest frame is 0.39 s after the last placed
+check("placement failing for a stretch must not serve an old frame: the view is none, so the reflex takes its pose-free branch", nav._newest_view() is None, nav._newest_view())
+
+# ---- an effect that raises does not stop the others -------------------------------------------------------------------------------------
+nav = fresh(log=True)
+for k in (1, 2, 3):
+    nav._on_frame(frame_at(k, 5 * k))
+real_apply = nav._apply
+bad = [True]
+
+
+def apply(fv, arrived, pose):
+    if bad[0] and fv.frame["seq"] == 1:
+        bad[0] = False
+        raise RuntimeError("one bad effect")
+    return real_apply(fv, arrived, pose)
+
+
+nav._apply = apply
+try:
+    nav._on_state(state(*cc["next_state"]))
+    escaped = False
+except RuntimeError:
+    escaped = True
+check("an effect that raises is logged and skipped, not raised into the state thread: the frames after it still have their effects, and the queue is empty",
+      not escaped and nav.runlog.order == [2, 3] and not nav._effects, (escaped, nav.runlog.order, len(nav._effects)))
 
 # ---- the tick: depth, the low band once per tick, frames that are not ok ------------------------------------------------------------------
 nav = fresh()
