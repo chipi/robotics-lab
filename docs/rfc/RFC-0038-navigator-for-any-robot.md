@@ -5,7 +5,8 @@ accept them all"), after the advisor's review (section 8). The operator decided 
 now, in MVP v1, with the LEGO robots as the next plugin sets: "let's now separate nav from duck as
 a way to establish better seams in v1". **Built (section 4, "Built"):** steps 0 to 5, milestone 5m,
 step 6 (parts a to c, 6d, 6e), milestone 6m, 7a, 7, 9, 9b, 9c and 10 (the NXT in a simulator, not
-on a brick); not built: 8 and 11.
+on a brick) and 11 for the EV3 except Mission Control's side (the EV3 in MuJoCo, not on a brick);
+not built: 8, and step 11's Mission Control adapter.
 **Revision 3, 2026-12-08:** the operator's principle that a LEGO robot is just a type of robot
 amends D2 and D5 (section 9: D8 to D11; steps 6d, 6e, 7a); D12 and D13 of the same
 day settle what D11 and step 9 left open. **Revision 4, 2026-12-08:** the advisor's second review
@@ -710,6 +711,61 @@ start and is not used.
   stalls with or without the rule); the EV3's profile declares no cone, so its echoes are
   remembered as before; nxt-web's `us_cone_deg` is "from memory of the data sheet", not
   measured.
+- **Step 11 (the EV3, 2026-12-10), all but Mission Control's adapter:** the plan and its decisions
+  are `docs/wip/STEP11-EV3.md`. **The gate** (`apps/ev3-gate`) now sends, beside its old keys,
+  `motors` (the ports of its two wheel motors, `--left` and `--right` as ev3dev letters, B and C
+  by default: the gate's own configuration, as nxt-web's status has the NXT's, so the profile
+  holds the names and not the ports), `tacho` (the positions keyed by those ports, the NXT's
+  shape), `powers` (the commanded duty by joint name: a power, not an angle), `speeds` (the
+  tacho's `speed` in degrees per second, read with `count_per_rot`) and `joint_velocities` (rad/s
+  by joint name); the MuJoCo hardware reads the wheel joints' velocity. **The connector** reads
+  the EV3 gate: the ports from `motors`, the distance from `tacho`, and the heading from the
+  gate's gyro when the profile declares a sensor of kind `gyro` (`Settings.gyro`; the gyro counts
+  clockwise, so the yaw turned is its change reversed; a sample with no reading, or the first
+  after a gap, takes the tachos' yaw). **simhost's `ev3-mujoco-sim` host** takes the NXT's
+  `connector` block, starts `lego-connect` after the gate and serves the `robot` and `depth`
+  sockets; the installation takes an `ev3-gate` host:port connection. **ev3-base's profile** names
+  `joints.names` (`left`, `right`; the caster is fixed), declares the `stuck`, `time_limit` and
+  `max_speed` goal guardrails and a point-goal navigator (the core's, `navcore.generic`: its
+  registration names it), says in its description what the gate enforces whoever drives (the
+  lease, the 0.6 s deadman, the 15 cm forward stop, an always-accepted STOP: they stay in
+  `control` and `sensors.range.emergency_mm`, no schema field was added), and has an `evaluator`
+  block (the NXT's numbers, assumed). **ev3-track3r and ev3-spike3r have a profile**, no
+  registration and no navigator: factsheet, kind, joints and sensors read from the LDraw model's
+  motor and sensor parts (Track3r: two Large Motors and a Medium Motor, one IR sensor, tracks;
+  Spike3r: two Large Motors, a Medium Motor, one IR sensor, `LEGGED`, no `body.drive`, which names
+  only tracks and wheels), a footprint from the built URDF, no speed (none measured, none
+  estimated), no goal guardrail (nothing runs them). Their ports are the EV3 convention, said not
+  verified. **Proof:** `make test-ev3` (the new keys, `Ev3devHardware` against a sysfs folder, 25
+  mutants killed by `make test-ev3-mutants`); `test_state.py` and `test_ev3_sim.py` (the connector
+  in front of the gate on MuJoCo: the belief's yaw is the truth's turn within 0.03 rad, its travel
+  the truth's within 3 cm); `test_ev3_connector.py` (simhost); `test_ev3_profiles.py` (the three
+  profiles against the schema and their URDFs); and
+  `apps/mission-control/tests/test_ev3_navigator_sim.py`, in `make test-control`: the EV3 gate on
+  MuJoCo, `lab-nav-server` for `ev3-base`, `navcore.generic` under it, the scene mode through the
+  door gap (to (1.0, 2.3)), the free box refused as for the NXT, and a prior map (to (1.0, 2.0)).
+  Six consecutive goal runs reached their goal by the gate's truth, 0.05 to 0.15 m from it in 4.9
+  to 17.8 s, the runner's truth guard clean; each read back through `runfile`'s catalog (no
+  reject, range frames, `joint_left` and `joint_right`, the map record) and one pair through the
+  Observatory's own HTTP service (`make_server`: `ended`, `rejects` 0, verdict `reached`,
+  `sensors.range` 239 and 96, `signals.joint_left` and `signals.joint_right` 239 and 96). **What
+  the first runs found:** with step 9's numbers (yaw_gain 8.02, pivot band 30 over 15 degrees, at
+  4.2 rad/s: 24 degrees in a 0.1 s tick) the robot turned left and right by turns, 24 to 58 sign
+  changes of the turn rate in four runs, two reached the goal and two ended `stalled` and
+  `refused`. The profile now has yaw_gain 3.0 (the NXT's 0.29 a tick) and a pivot band of 60 over
+  30 degrees; which of the two matters was not isolated; the test holds the sign changes at 15 or
+  fewer (the six runs had 1 to 8). **Not covered:** a brick (nothing ran on one: the ev3dev sysfs
+  paths, the `speed` unit and the gyro's sign are from its documentation and belief); the real
+  EV3's gyro drift (the simulated one has none, so the heading is exact, and the belief ends 0.04
+  to 0.15 m from the truth by the tachos' slip alone); Mission Control's EV3 adapter
+  (`joint_ports`, `joint_velocities`, `joint_powers`, `make_navigator`: it still answers 501) and
+  the page's Body tab for it; the EV3 on the kinematic engine (there is none); a goal the robot
+  cannot reach, a stuck robot or a taken lease on the EV3; the cone: the EV3's profile declares
+  none, so `range1d@1` remembers off-axis echoes as the NXT's did before N7 (no run here met it);
+  the speed and the turn rate are assumed (the model's numbers); `reached_m` 0.30 was chosen for
+  the NXT and kept, the six runs ended within 0.15; Track3r's and Spike3r's profiles are read from
+  the LDraw file, no robot was built or measured, and no gate drives them (the EV3 gate has two
+  wheel motors).
 
 ## 5. Not in this RFC
 
