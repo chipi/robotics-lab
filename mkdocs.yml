@@ -181,6 +181,7 @@ nav:
     - ADR-0021 — One design system and one 3D stage: adr/ADR-0021-one-design-system-and-3d-stage.md
     - ADR-0037 — Onboarding writes the error budget: adr/ADR-0037-onboarding-writes-the-error-budget.md
     - ADR-0038 — Apps on one platform: adr/ADR-0038-apps-on-one-platform.md
+    - ADR-0039 — The LEGO robots in MuJoCo only: adr/ADR-0039-lego-simulated-in-mujoco-only.md
   - In progress:
     - Overview: wip/README.md
     - "Handover: the MVP 1 wrap-up, for the next session": wip/HANDOVER.md

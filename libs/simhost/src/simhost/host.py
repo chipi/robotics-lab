@@ -219,8 +219,8 @@ def parse(d: dict, source: Path):
         raise HostError(f"{source}: not a JSON object")
     if d.get("host") != VERSION:
         raise HostError(f"{source}: 'host' is {d.get('host')!r}, this reader knows version {VERSION}")
-    if d.get("kind") == "nxt-kinematic-sim":
-        raise HostError(f"{source}: the kind 'nxt-kinematic-sim' was removed with the kinematic engine (ADR-0039): the NXT's kind is 'nxt-mujoco-sim'")
+    if d.get("kind") == "nxt-kinematic-sim":    # boundaries: allow-removed
+        raise HostError(f"{source}: the kind 'nxt-kinematic-sim' was removed with the kinematic engine (ADR-0039): the NXT's kind is 'nxt-mujoco-sim'")    # boundaries: allow-removed
     if d.get("kind") not in KINDS:
         raise HostError(f"{source}: 'kind' is {d.get('kind')!r}, known: {list(KINDS)}")
     return KINDS[d["kind"]].parse(d, source)

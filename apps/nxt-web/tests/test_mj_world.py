@@ -1,8 +1,8 @@
-"""The MuJoCo world (nxt_lab.mj_world, RFC-0037 step 2): the 2D world's interface over the Shooterbot's physics model.
+"""The MuJoCo world (nxt_lab.mj_world, RFC-0037 step 2): its interface (pose, step, range_cm, reset, tacho_deg) over the Shooterbot's physics model.
 Run: make test-unit, or apps/nxt-web/.venv/bin/python apps/nxt-web/tests/test_mj_world.py from the repo.
 
 Needs the meshes `make robots-lego` builds (not committed): without them it prints SKIP and says why. Every number below is the model's
-(assumed masses, friction, motor), not the brick's. The 2D world's numbers are given beside it where they compare."""
+(assumed masses, friction, motor), not the brick's."""
 
 import math
 import sys

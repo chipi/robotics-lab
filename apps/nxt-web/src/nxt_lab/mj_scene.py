@@ -1,4 +1,4 @@
-"""scene.json's floor and boxes as static MuJoCo geoms (RFC-0037): the scene the 2D world reads, for the MuJoCo world to stand in.
+"""scene.json's floor and boxes as static MuJoCo geoms (RFC-0037): the scene the MuJoCo world stands in.
 
     spec = mj_scene.scene_spec(boxes, bounds)        # or add_scene(spec, boxes, bounds) into the robot's spec
     text = mj_scene.scene_mjcf(boxes, bounds)        # the same as MJCF

@@ -144,6 +144,12 @@ REMOVED = {"anomaly": "navcore.anomaly", "camera": "navcore.camera", "client": "
            "stuck": "navcore.stuck", "sweep": "navcore.sweep"}
 GONE = {"cliff": "the duck's profile (sensors.tof8x8.mount)"}
 _REMOVED_RX = re.compile(r"duck_lab\.nav\.(" + "|".join(sorted(list(REMOVED) + list(GONE), key=len, reverse=True)) + r")\b|duck_lab\.plugins\.interfaces\b")
+
+# ADR-0039: the NXT's kinematic simulator is gone: its host kind, `--engine`, the World class (WorldParams, Box, load_scene and check_start stay in
+# nxt_lab.world) and the robots.nxt-mujoco robot folder (it is robots.nxt-registered). A live file naming one fails; a line saying
+# `boundaries: allow-removed` (a refusal that names the old kind) is let through. Runs recorded on the engine keep their value: that is data, not text.
+_GONE_RX = re.compile(r"nxt-kinematic-sim|--engine[ =]kinematic\b|nxt-web[^\n]*--engine[ =]mujoco\b|nxt_lab\.world\.World\b|from nxt_lab\.world import[^\n#]*\bWorld\b|robots\.nxt-mujoco|nxt-mj-1")
+ALLOW_GONE = "boundaries: allow-removed"
 # the paths as they were when written: history, decisions, RFCs, PRDs and work in progress (and what is not the repository's own)
 HISTORY_DIRS = {("docs", "history"), ("docs", "adr"), ("docs", "rfc"), ("docs", "prd"), ("docs", "wip")}
 NOT_SCANNED_DIRS = {".claude"}
@@ -238,7 +244,7 @@ def body_uses(tree: ast.AST):
 
 
 def removed_paths(root: Path) -> list:
-    """RFC-0038 step 8: "file:line: ..." for every line of a live text file that names a removed alias or duck_lab.nav.cliff."""
+    """RFC-0038 step 8 and ADR-0039: "file:line: ..." for every line of a live text file that names a removed alias, duck_lab.nav.cliff or the removed kinematic engine."""
     out = []
     for dirpath, dirs, files in os.walk(root):
         here = Path(dirpath).relative_to(root).parts
@@ -252,11 +258,14 @@ def removed_paths(root: Path) -> list:
             if f.stat().st_size > MAX_TEXT_BYTES:
                 continue
             text = f.read_text(errors="replace")
-            hits = {}
-            for n, line in enumerate(text.splitlines(), 1):
+            hits, lines, dead = {}, text.splitlines(), {}
+            for n, line in enumerate(lines, 1):
                 m = _REMOVED_RX.search(line)
                 if m:
                     hits[n] = m.group(0)
+                g = _GONE_RX.search(line)
+                if g and ALLOW_GONE not in line:
+                    dead[n] = g.group(0)
             if f.suffix == ".py":
                 try:
                     tree = ast.parse(text, str(f))
@@ -267,10 +276,16 @@ def removed_paths(root: Path) -> list:
                         for a in node.names:
                             if (node.module == "duck_lab.nav" and (a.name in REMOVED or a.name in GONE)) or (node.module == "duck_lab.plugins" and a.name == "interfaces"):
                                 hits.setdefault(a.lineno, f"{node.module}.{a.name}")
+                    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "nxt_lab.world":
+                        for a in node.names:
+                            if a.name == "World" and not (a.lineno <= len(lines) and ALLOW_GONE in lines[a.lineno - 1]):
+                                dead.setdefault(a.lineno, "from nxt_lab.world import World")
             for n, path in sorted(hits.items()):
                 gone = path.rsplit(".", 1)[-1]
                 now = GONE.get(gone) or REMOVED.get(gone) or "navcore.interfaces"
                 out.append(f"{'/'.join(rel)}:{n}: names {path}, removed (RFC-0038 step 8): it is {now}")
+            for n, what in sorted(dead.items()):
+                out.append(f"{'/'.join(rel)}:{n}: names {what}, removed (ADR-0039): the NXT is simulated on MuJoCo only (host kind nxt-mujoco-sim, robots.nxt-registered)")
     return out
 
 

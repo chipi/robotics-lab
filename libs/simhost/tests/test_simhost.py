@@ -342,12 +342,12 @@ check("the table has the three kinds, each with the sensor kinds it simulates",
       list(simhost.KINDS) == ["pollen-duck-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"] and simhost.KINDS["nxt-mujoco-sim"].simulates == ("range",)
       and "tof8x8" in simhost.KINDS["pollen-duck-sim"].simulates)
 try:
-    simhost.parse({**NXT, "kind": "nxt-kinematic-sim"}, tmp / "gone.json")
+    simhost.parse({**NXT, "kind": "nxt-kinematic-sim"}, tmp / "gone.json")    # boundaries: allow-removed
     said = ""
 except simhost.HostError as e:
     said = str(e)
-check("the kind nxt-kinematic-sim is gone: a host file naming it is a HostError that says it was removed (ADR-0039) and what to use",
-      "nxt-kinematic-sim" in said and "removed" in said and "ADR-0039" in said and "nxt-mujoco-sim" in said, said)
+check("the kind nxt-kinematic-sim is gone: a host file naming it is a HostError that says it was removed (ADR-0039) and what to use",  # boundaries: allow-removed
+      "nxt-kinematic-sim" in said and "removed" in said and "ADR-0039" in said and "nxt-mujoco-sim" in said, said)  # boundaries: allow-removed
 
 # what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
 check("the duck's host with a truth port has a truth, at loopback (where the body server listens) and that port",

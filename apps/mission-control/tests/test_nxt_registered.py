@@ -114,12 +114,12 @@ install(variant="sim", connections={"nxt-gate": GATE})
 named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
 check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.85), (named.address_text, named.max_vx))
 
-# one registered NXT robot file, on MuJoCo (ADR-0039): robots.nxt-mujoco, with its own id, is gone, and its turn rate is this file's
+# one registered NXT robot file, on MuJoCo (ADR-0039): robots.nxt-mujoco, with its own id, is gone, and its turn rate is this file's    # boundaries: allow-removed
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 mj = RobotConfig(POINTER)
-check("the one file is the registered shooterbot in the sim variant, with MuJoCo's turn rate, and no robots.nxt-mujoco folder or nxt-mj-1 file is left",
+check("the one file is the registered shooterbot in the sim variant, with MuJoCo's turn rate, and no robots.nxt-mujoco folder or nxt-mj-1 file is left",  # boundaries: allow-removed
       mj.id == "nxt-1" and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and NxtAdapter(mj).max_vyaw == 1.85
-      and not (CONTROL / "robots.nxt-mujoco").exists(), (mj.id, mj.variant))
+      and not (CONTROL / "robots.nxt-mujoco").exists(), (mj.id, mj.variant))  # boundaries: allow-removed
 check("the sim variant's description names MuJoCo and says the numbers are assumptions",
       "MuJoCo" in mj.capabilities["description"] and "assumptions" in mj.capabilities["description"] and "kinematic" not in mj.capabilities["description"], mj.capabilities["description"])
 

@@ -46,10 +46,15 @@ jobs:
         with:
           path: ~/opt/ldraw
           key: ldraw-${{ steps.ldraw.outputs.sha }}
-      - name: "The LEGO meshes (make ldraw-fetch robots-lego): the MuJoCo robot tests skip without them (RFC-0037)"
+      - name: "The LEGO meshes (make ldraw-fetch robots-lego): the MuJoCo robot tests skip without them (RFC-0037), and a skip fails the job below (ADR-0039)"
         run: make ldraw-fetch robots-lego
       - name: make ci-fast
-        run: make ci-fast
+        run: |
+          set -o pipefail
+          make ci-fast 2>&1 | tee "$RUNNER_TEMP/ci-fast.log"
+          # a MuJoCo test without its meshes (or without MuJoCo in nxt-web's venv) prints SKIP and exits 0; the NXT has no other simulator
+          # (ADR-0039), so after the meshes step above no test may skip
+          if grep -E '^SKIP' "$RUNNER_TEMP/ci-fast.log"; then echo "a test skipped: its meshes were not built, or nxt-web's venv has no MuJoCo"; exit 1; fi
 
   pages:
     name: Observatory pages (Chromium)

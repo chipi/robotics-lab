@@ -357,5 +357,23 @@ check("the real duck modules, the navcore names and the look-alikes (duck_lab.na
 got = run(lambda r: [put(r, rel, "OLD = 'duck_lab.nav.client'\n") for rel in ("scripts/check_boundaries.py", "scripts/test_check_boundaries.py")])
 check("scripts/check_boundaries.py and its self-test name the old paths and are not flagged", got == [], got)
 
+# ADR-0039: the NXT's kinematic simulator is gone, and so are its host kind, `--engine`, the World class and the robots.nxt-mujoco folder;
+# a live file naming them fails, a line that says "boundaries: allow-removed" (a refusal that names the old kind, an old run's value) passes
+GONE_LINES = ('kind = "nxt-kinematic-sim"', "uv run nxt-web --sim --engine kinematic --world s.json", "nxt-web --sim --engine mujoco",
+              "from nxt_lab.world import World, WorldParams", "from nxt_lab.world import (\n    Box,\n    World,\n)", "robots.nxt-mujoco/nxt-mj-1.json",
+              "w = nxt_lab.world.World(boxes)")
+got = run(lambda r: [put(r, f"apps/x/f{i}.py" if i < 2 or i in (3, 4, 6) else f"docs/guides/g{i}.md", t + "\n") for i, t in enumerate(GONE_LINES)])
+check("must fail: nxt-kinematic-sim, --engine kinematic or mujoco, a World import from nxt_lab.world (one line or a parenthesis), robots.nxt-mujoco and "
+      "nxt_lab.world.World fail in a live .py or .md (file:line), each naming ADR-0039",
+      len(got) == len(GONE_LINES) and all("ADR-0039" in g for g in got) and any("f0.py:1" in g and "nxt-kinematic-sim" in g for g in got)
+      and any("f4.py:3" in g for g in got) and any("g5.md:1" in g for g in got), got)
+got = run(lambda r: (put(r, "apps/x/ok.py", 'raise HostError("nxt-kinematic-sim was removed")  # boundaries: allow-removed\n'
+                                            'from nxt_lab.world import WorldParams, Box, load_scene, check_start\nx = "nxt-mujoco-sim"\nrobots = "robots.nxt-registered/nxt-1.json"\n'
+                                            "kinematic = 'an old run says kinematic'\n"),
+                     put(r, "docs/wip/w.md", "nxt-kinematic-sim, --engine kinematic\n"), put(r, "docs/adr/a.md", "nxt-kinematic-sim\n")))
+check("the marked line, the shared names, an old run's value and the history folders (wip, adr) pass", got == [], got)
+got = run(lambda r: put(r, "scripts/check_boundaries.py", "GONE = 'nxt-kinematic-sim'\n"))
+check("the checker's own words are not read", got == [], got)
+
 print("test_check_boundaries", "FAIL" if failures else "PASS")
 sys.exit(1 if failures else 0)

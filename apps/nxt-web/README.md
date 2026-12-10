@@ -42,29 +42,26 @@ make nxt-web                       # real brick, http://127.0.0.1:8000, gate soc
 make nxt-web NXT_LINK=bluetooth    # or usb / auto; NXT_HOST, NXT_PORT too
 make nxt-web-fake                  # simulated brick with made-up readings, nothing moves
 uv run nxt-web --help              # the same, from apps/nxt-web/
-uv run nxt-web --sim --world ../../scenes/apartment/scene.json --start 0 2 90   # a simulated brick driving in a world
-uv run nxt-web --sim --engine mujoco --world ../../scenes/apartment/scene.json --start 0 2 90   # the same on MuJoCo's physics
+uv run nxt-web --sim --world ../../scenes/apartment/scene.json --start 0 2 90   # a simulated brick driving in a world, on MuJoCo
 ```
 
-`--sim` (nxt_lab/world.py) integrates the two track powers into a pose, stops at the scene's boxes,
-and reads the ultrasonic from the world, so the 15 cm obstacle stop fires on a real distance. Its
-numbers (speeds, turn slip, the sensor's cone) are assumptions until measured; `--sim-params` takes
-a JSON file that overrides them. Colour is not simulated.
+`--sim` (RFC-0037, ADR-0039; `nxt_lab/mj_world.py`) runs the brick on MuJoCo, the lab's one
+simulator of the LEGO robots: the Shooterbot model `robots/nxt-shooterbot/robot.xml` (made from its
+LDraw model by `robots/ldraw/from_ldraw.py`; level 1, tracks as rows of driven wheels, an assumed
+0.7 kg) drives on the scene's floor and boxes, the pose is the chassis', the tachos are the wheels'
+angles, and the ultrasonic is nine rangefinder rays, so the 15 cm obstacle stop fires on a real
+distance. It needs MuJoCo, an optional extra (`make nxt-sync` installs it; elsewhere
+`uv sync --extra mujoco` in this folder), and the model's meshes (`make ldraw-fetch robots-lego`);
+without them `--sim` says so and stops. The Pi never needs either. The model turns by its own
+geometry and contact: its effective track width is 0.16 m, measured from the model.
+`--sim-params` takes a JSON file that overrides WorldParams (the speed, the sensor's cone and
+rays); `turn_rad_s`, `turn_slip` and `track_geometry` of the removed 2D kinematic world are refused
+by name. Every number of the model is an assumption until measured (RFC-0037, level 2). Colour is
+not simulated.
 
-`--engine mujoco` (RFC-0037, `nxt_lab/mj_world.py`) runs the same `--sim` on MuJoCo instead of the
-kinematic world: the Shooterbot model `robots/nxt-shooterbot/robot.xml` (made from its LDraw model
-by `robots/ldraw/from_ldraw.py`; level 1, tracks as rows of driven wheels, an assumed 0.7 kg)
-drives on the scene's floor and boxes, the pose is the chassis', the tachos are the wheels'
-angles, and the ultrasonic is nine rangefinder rays. It needs MuJoCo, an optional extra (`make
-nxt-sync` installs it; elsewhere `uv sync --extra mujoco` in this folder), and the model's meshes
-(`make ldraw-fetch robots-lego`). The Pi never needs either. The default stays `--engine
-kinematic`. The model turns by its own geometry, so `turn_rad_s` and `turn_slip` of `--sim-params`
-do not apply to it; the robot turns about 2.8 times faster than the kinematic world's. Every
-number of the model is an assumption until measured (RFC-0037, level 2).
-
-Under Mission Control, simhost's host kind `nxt-mujoco-sim` starts nxt-web with `--engine mujoco`
-(`nxt-kinematic-sim` with `--engine kinematic`), and a recording made in `--sim` says which in its
-run: `simulator.engine`, `kinematic` or `mujoco`, which the Observatory serves with the run.
+Under Mission Control, simhost's host kind `nxt-mujoco-sim` starts nxt-web with `--sim`, and a
+recording made in `--sim` says what ran it in its run: `simulator.engine`, `mujoco` (a run from
+before ADR-0039 may say `kinematic`), which the Observatory serves with the run.
 
 **Anywhere, in Docker** (`apps/nxt-web/Dockerfile`; config and recordings in the `nxt-web-data` volume):
 

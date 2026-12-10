@@ -216,7 +216,7 @@ test-unit: nxt-sync ## The NXT web UI against the simulated brick (never moves a
 	  && echo "PASS apps/nxt-web/tests/test_gate_socket.py" \
 	  || { echo "FAIL apps/nxt-web/tests/test_gate_socket.py"; cat /tmp/robotics-lab-test_gate_socket.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_sim.py >/tmp/robotics-lab-test_sim.log 2>&1 \
-	  && echo "PASS apps/nxt-web/tests/test_sim.py" \
+	  && { grep -E "^SKIP" /tmp/robotics-lab-test_sim.log || true; echo "PASS apps/nxt-web/tests/test_sim.py"; } \
 	  || { echo "FAIL apps/nxt-web/tests/test_sim.py"; cat /tmp/robotics-lab-test_sim.log; exit 1; }
 	@$(NXT_PY) $(NXT_DIR)/tests/test_mj_scene.py >/tmp/robotics-lab-test_mj_scene.log 2>&1 \
 	  && { grep -E "^SKIP" /tmp/robotics-lab-test_mj_scene.log || true; echo "PASS apps/nxt-web/tests/test_mj_scene.py"; } \
