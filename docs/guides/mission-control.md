@@ -38,6 +38,10 @@ behind ([the Observatory guide](observatory.md)).
   worst check decides.
 - **Site and area:** a site is a place; a robot is at one site at a time. An area is a polygon you
   draw on the site's map and name ("Kitchen"). A robot never creates one.
+- **Map:** a site holds any number of stored maps (a floor plan you imported, a map file from
+  ROS tools) and at most one *default*. A run can plan on one of them before the robot has been
+  there (a *prior map*): the Goal panel's Map choice picks it and the run needs a start pose you
+  place on it. A map never changes after it is stored; a revision is a new map.
 - **Goal:** what you ask for (a *point*, *go to object*, *go to area*, *explore*, *inventory*), with
   optional "must not" guardrails (contact, fall, stuck), a speed limit and a time limit. *Expect
   reach/refuse* says which outcome you predict, and the run reports whether it matched.
@@ -184,6 +188,31 @@ Mission Control and Observatory on free ports.
 
     ![Mission Control behind the Observatory](../assets/screenshots/guides/observatory/11-shared-address.png)
 
+12. **Bring a map to a site.** In the *Maps* panel, *Import a map*. A map file (the `.yaml` and
+    the `.pgm` it names, as ROS's `map_saver` writes them) is chosen together and imported as it
+    is. A picture of a floor plan (PNG or JPEG; a PDF must first be saved as a picture) opens the
+    floor plan steps: click the two ends of a length you know and type how long it is, click the
+    map's origin, optionally a point along +x (else +x is the picture's right), and a point inside
+    the flat. *Preview* draws the result over the picture: walls are the dark pixels, the free
+    space is filled from your point up to the walls (a gap in an outer wall lets it leak, and the
+    preview says so; the import refuses it unless you tick *import anyway*), and everything else is
+    unknown. *Import* stores it with the picture and your marks.
+
+    ![The floor plan steps with the preview over the picture](../assets/screenshots/guides/mission-control/19-floor-plan-import.png)
+
+    The map's frame is the picture's origin until you *Place* it: its x, y and turn in the site's
+    frame, drawn over the shown map as you type. *Show* and the *Stored map* choice beside the Site
+    choice draw a map under the areas and objects; *Make default* is the map a run takes when it
+    names none; *Retire* hides it (the files stay, since a run names its map by a hash). *Into a
+    new site* makes the site and its map in one step (an ad hoc site: a name and a file), and puts
+    the selected robot there if its box is ticked.
+
+    ![The stored map of the apartment, placed in the site's frame](../assets/screenshots/guides/mission-control/20-maps-panel.png)
+
+    The shots in this step use Mission Control as a process of its own with the fake robot. A
+    prior-map run on the simulated NXT, and the Observatory's read of it, is checked by
+    `tests/test_floor_plan_sim.py`, not shown here.
+
 ## 6. Where to go next
 
 - [The Observatory guide](observatory.md): replay the run a goal leaves.
@@ -199,6 +228,9 @@ Mission Control and Observatory on free ports.
 - Every step ran against the **fake robot** (a point that moves) in headless Chromium. Nothing
   touched the simulator or a real robot, so the real navigator, the *Simulator first* rehearsal,
   real-robot refusals (`real_runs_not_allowed`) and real STOP timing are read, not run.
+- The floor plan steps ran on the simulated apartment's plan (walls and the stairs drawn from its
+  scene file), not on a real flat's plan, a photographed one, a PDF or a plan with a scale bar; a
+  real plan's scale is only as good as the length you measure on it.
 - Not run: the Calibration tab, saving or importing a profile version (the scratch setup has no
   version store), Export site and Import site, the LLM planner, access tokens
   (`--require-tokens`), the MCP server, the Docker image (`make control-up`), the phone layout and

@@ -398,13 +398,14 @@ def shoot(browser, app, view, width, theme, base, mc_base, desc, out: Path, erro
 GUIDE_SHOTS = {
     "mission-control": ["01-robot-list", "02-robot-readiness", "03-robot-body", "04-robot-modules", "05-robot-settings", "06-site-and-area", "07-goal-form",
                         "08-run-under-way", "09-run-reached", "10-stop", "11-objects-named", "12-goal-to-object", "13-run-cancelling-staged", "14-stop-not-sent-staged",
-                        "15-real-robot", "16-real-second-press", "17-alarm", "18-nxt-robot-page"],
+                        "15-real-robot", "16-real-second-press", "17-alarm", "18-nxt-robot-page", "19-floor-plan-import", "20-maps-panel"],
     "observatory": ["01-runs", "02-run-3d", "03-belief-truth", "04-timeline-scrub", "05-map-frame", "06-alarms-decisions", "07-eye", "08-signals", "09-watch",
                     "10-explore", "11-shared-address"],
 }
 GUIDE_LIMITS = [
     "mission-control 08-10: the fake robot writes no Observatory run (its run_key is None), so the run's Watch link is shown disabled; the link itself is not shown live",
     "mission-control 18: the registered NXT in the sim variant (nxt-web --sim) in a second Mission Control of its own; no drive, STOP or obstacle stop is shown",
+    "mission-control 19-20: Mission Control as a process of its own in its own environment (`uv run mission-control serve`: Pillow, the floor plan reader, is its dependency, not the Observatory's) with the fake robot; the floor plan is the simulated apartment drawn from its scene file, the clicks are the page's real ones",
     "mission-control 13 and 14 are STAGED (the fake ends a run at once; the STOP is a 502 from the browser's route that never reaches the server); 15-16 are a robot file whose variant is real behind the fake adapter, no second press is made; 17 is the real low_battery rule on a run-down fake",
     "observatory: a live (still recording) run, a real robot's run, Export video (needs the render service) and comparing runs are not shown",
 ]
@@ -449,17 +450,24 @@ def guide_control(page, snap, mc_base, desc):
     page.select_option("#site-sel", index=1)
     page.wait_for_function("document.querySelector('#area-draw') && !document.querySelector('#area-list').textContent.includes('Pick a site')", timeout=10000)
     page.click("#area-draw")
-    box = page.locator("#map").bounding_box()
+
+    def tap(fx, fy):
+        """A click at a fraction of the map canvas, with the canvas where the page has it now: the page scrolls between steps (an area's form, a taller page), and a
+        box taken once would be the old place."""
+        page.locator("#map").scroll_into_view_if_needed()
+        box = page.locator("#map").bounding_box()
+        page.mouse.click(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
+
     # the map is 8 m wide on the fake's world; corners of a "Kitchen" at the right of the dock
     for fx, fy in ((0.60, 0.25), (0.85, 0.25), (0.85, 0.55), (0.60, 0.55)):
-        page.mouse.click(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
+        tap(fx, fy)
     page.fill("#area-name", "Kitchen")
     page.fill("#area-type", "kitchen")
     snap("06-site-and-area", before=lambda: page.locator("#area-draft").scroll_into_view_if_needed())
     page.click("#area-save")
     page.wait_for_selector("#area-list [data-area]", timeout=10000)
 
-    page.mouse.click(box["x"] + box["width"] * 0.74, box["y"] + box["height"] * 0.66)
+    tap(0.74, 0.66)
     page.wait_for_function("document.getElementById('g-x').value !== ''", timeout=5000)
     snap("07-goal-form")
     page.click("#g-run")
@@ -469,7 +477,7 @@ def guide_control(page, snap, mc_base, desc):
     page.wait_for_function("/reached|stalled|timeout|failed|cancelled/.test(document.querySelector('#run-state')?.textContent || '')", timeout=60000)
     snap("09-run-reached")
 
-    page.mouse.click(box["x"] + box["width"] * 0.12, box["y"] + box["height"] * 0.15)
+    tap(0.12, 0.15)
     page.click("#g-run")
     page.wait_for_function("/Run #2/.test(document.querySelector('#run-detail')?.textContent || '') && /running/.test(document.querySelector('#run-state')?.textContent || '')", timeout=15000)
     page.wait_for_function("(() => { const t = document.querySelector('#run-progress'); return !!t && /elapsed\\s*[1-9]/.test(t.textContent); })()", timeout=15000)
@@ -500,6 +508,80 @@ def guide_control(page, snap, mc_base, desc):
         page.wait_for_function("!document.getElementById('robot-page').hidden && document.querySelectorAll('#rp-parts [data-part]').length > 0 "
                                "&& document.querySelector('#readiness-checks [data-check=battery]')?.dataset.status === 'ok'", timeout=30000)
         snap("18-nxt-robot-page")
+    if STAGE.get("maps"):
+        guide_maps(page, snap, STAGE["maps"]["base"], ready)
+
+
+def guide_maps(page, snap, base, ready):
+    """The floor plan import (RFC-0040 step S4) on a Mission Control of its own: the picture chosen, the four marks clicked, the preview over the picture, then the
+    import placed by hand at the scene's corner and drawn in the site frame."""
+    from floorplan_fixture import apartment
+
+    data, meta = apartment()
+    plan = STAGE["maps"]["dir"] / "apartment.png"
+    plan.write_bytes(data)
+    page.goto(f"{base}/")
+    ready()
+    page.wait_for_function("window.__mc.S.site === 'test-flat' && window.__mc.maps.state().site === 'test-flat'", timeout=15000)
+    page.locator("#map-import summary").click()
+    page.set_input_files("#mi-file", str(plan))
+    page.wait_for_function("!document.getElementById('fp-wizard').hidden && document.getElementById('fp-canvas').clientWidth > 100", timeout=15000)
+
+    def mark(u, v):
+        page.locator("#fp-canvas").scroll_into_view_if_needed()
+        box = page.locator("#fp-canvas").bounding_box()
+        f = box["width"] / meta["width"]
+        page.mouse.click(box["x"] + u * f, box["y"] + v * f)
+
+    mark(*meta["scale"]["from"])
+    mark(*meta["scale"]["to"])
+    mark(*meta["origin"])
+    page.click("[data-step=inside]")
+    mark(*meta["inside"])
+    page.fill("#fp-length", "8")
+    page.fill("#mi-name", "Floor plan of the apartment")
+    page.click("#fp-preview")
+    page.wait_for_function("document.getElementById('fp-result').textContent.includes('cells')", timeout=30000)
+    snap("19-floor-plan-import", before=lambda: page.locator("#fp-wizard").scroll_into_view_if_needed())
+    page.click("#fp-import")
+    page.wait_for_function("document.querySelectorAll('#map-list li').length === 1", timeout=30000)
+    page.click("[data-map-row='floor-plan-of-the-apartment'] [data-action=place]")
+    page.fill("#mp-x", "-4")
+    page.fill("#mp-y", "-3")
+    page.click("#mp-save")
+    page.wait_for_function("document.getElementById('map-place').hidden && window.__mc.maps.state().maps[0].anchor.by === 'hand'", timeout=15000)
+    page.uncheck("#layer-grid")
+    snap("20-maps-panel", before=lambda: page.locator("#mapcard").scroll_into_view_if_needed())
+
+
+def start_maps_control(tmp: Path):
+    """Mission Control as a process of its own in its own environment, for the floor plan steps (Pillow is its dependency): the fake robot at a site."""
+    from common import FAKE_FILE
+
+    folder = tmp / "maps-control"
+    (folder / "robots").mkdir(parents=True)
+    (folder / "robots" / "fake-1.json").write_text(json.dumps(FAKE_FILE))
+    (folder / "installation.json").write_text(json.dumps({"installation": 1, "robots": {}}))
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        port = sk.getsockname()[1]
+    env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "UV_PROJECT_ENVIRONMENT")}
+    env["ROBOTICS_LAB_INSTALLATION"] = str(folder / "installation.json")      # a scratch installation: never this machine's, which would name its telemetry
+    proc = subprocess.Popen(["uv", "run", "--frozen", "mission-control", "serve", "--robots", str(folder / "robots"), "--state", str(folder / "state"), "--port", str(port)],
+                            cwd=REPO / "apps" / "mission-control", env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(300):
+        try:
+            urllib.request.urlopen(base + "/api/v1/health", timeout=1).read()
+            break
+        except Exception:
+            if proc.poll() is not None:
+                raise SystemExit("the floor plan Mission Control did not start (`make control-sync`?)")
+            threading.Event().wait(0.2)
+    mc_call(base, "POST", "/sites", {"name": "Test flat", "kind": "apartment"})
+    mc_call(base, "PUT", "/robots/fake-1/site", {"site": "test-flat"})
+    STAGE["maps"] = {"base": base, "dir": folder}
+    return proc
 
 
 def guide_observatory(page, snap, base, desc):
@@ -624,6 +706,7 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
     STAGE["mc"] = mc
     control = obs = control_nxt = mc_nxt = None
     nxt_procs = []
+    maps_proc = None
     try:
         control = serve(mc, "127.0.0.1", 0)
         threading.Thread(target=control.serve_forever, daemon=True).start()
@@ -672,6 +755,8 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
             threading.Thread(target=control_nxt.serve_forever, daemon=True).start()
             mc_nxt.start()
             STAGE["nxt"] = {"base": f"http://127.0.0.1:{control_nxt.server_address[1]}", "n_visuals": sum(len(l["visuals"]) for l in nxt_desc["links"])}
+        if guides is not None:
+            maps_proc = start_maps_control(tmp)
         if desc is None:
             skipped.append("control-body and observatory-explore: the duck's meshes are not built (robots/duck/meshes; `make robots`), so no body to draw")
 
@@ -705,7 +790,7 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
         mc.close()
         if mc_nxt is not None:
             mc_nxt.close()
-        for pr in nxt_procs:
+        for pr in nxt_procs + ([maps_proc] if maps_proc else []):
             pr.terminate()
             try:
                 pr.wait(timeout=10)
