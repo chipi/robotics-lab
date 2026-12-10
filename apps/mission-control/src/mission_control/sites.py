@@ -5,6 +5,7 @@ carry Mission Control's own stable ids, merged in from the runs that see them.""
 import base64
 import binascii
 import copy
+import hashlib
 import math
 import os
 import re
@@ -13,7 +14,7 @@ import time
 import uuid
 from pathlib import Path
 
-from runfile import gridfile
+from runfile import floorplan, gridfile
 
 from . import geometry, planning
 from .errors import ApiError, conflict, invalid, not_found
@@ -29,7 +30,9 @@ EXPORT_FORMAT = "mission-control-site"
 # A site's maps (RFC-0040 section 3.1): the sources a map may have, which of them this build imports (the rest need a converter: steps S4
 # to S6), the stored format, and the names of the stored pair (its folder is named for its sha256)
 MAP_SOURCES = ("floor_plan", "scan", "grid_file", "live")
-MAP_IMPORTS = ("grid_file",)
+MAP_IMPORTS = ("grid_file", "floor_plan")
+FLOOR_PLAN_KEYS = {"scale", "origin", "x_axis", "inside", "image", "image_name", "resolution_m", "wall_below"}
+FLOOR_PLAN_IMAGE = "floor_plan"
 MAP_FORMAT = "pgm+yaml"
 MAP_YAML = "map.yaml"
 MAP_IMAGE = "map"       # a saved live map's image is map.pgm: the pair is the grid alone, so one grid is one pair whoever saved it
@@ -70,8 +73,16 @@ class Sites:
 
     # --- sites ---------------------------------------------------------------------------------
 
-    def create(self, name, kind) -> dict:
-        name, kind = _name(name, "name"), _name(kind, "kind")
+    def create_with_map(self, name, kind, map_body) -> tuple:
+        """An ad hoc site (RFC-0040 section 3.1): the site and its first map in one transaction, so a map that is refused leaves no site."""
+        if not isinstance(map_body, dict):
+            raise invalid("map is an import body: {name, yaml, pgm} or a floor plan", "bad_map")
+        with self.store.transaction():
+            site = self.create(name, kind)
+            return site, self.import_map(site["id"], map_body)
+
+    def create(self, name, kind=None) -> dict:
+        name, kind = _name(name, "name"), _name(kind, "kind") if kind is not None else "place"
         with self.store.transaction():
             self._unique_site_name(name)
             ids = {r["id"] for r in self.store.all("SELECT id FROM sites")}
@@ -244,15 +255,17 @@ class Sites:
         identity: the file's frame is the site's) and `provenance` (an object, kept as given). Checked whole by the one reader
         (runfile.gridfile: the YAML subset, a P5 PGM) before anything is kept; the pair is kept exactly as received."""
         self._row(sid)
-        extra = set(body) - {"name", "source", "yaml", "pgm", "sha256", "anchor", "provenance"}
-        if extra:
-            raise invalid(f"a map import takes name, source, yaml, pgm, sha256, anchor and provenance, not {sorted(extra)}", "bad_map")
-        name = _name(body.get("name"), "name")
         source = body.get("source", "grid_file")
         if source not in MAP_SOURCES:
             raise invalid(f"source is one of {', '.join(MAP_SOURCES)}, not {source!r}", "bad_map")
         if source not in MAP_IMPORTS:
             raise invalid(f"a {source} map is not imported by this call: it needs its own converter (this one takes {', '.join(MAP_IMPORTS)})", "bad_map")
+        if source == "floor_plan":
+            return self._import_floor_plan(sid, body)
+        extra = set(body) - {"name", "source", "yaml", "pgm", "sha256", "anchor", "provenance"}
+        if extra:
+            raise invalid(f"a map import takes name, source, yaml, pgm, sha256, anchor and provenance, not {sorted(extra)}", "bad_map")
+        name = _name(body.get("name"), "name")
         text, encoded, claimed = body.get("yaml"), body.get("pgm"), body.get("sha256")
         if not isinstance(text, str) or not isinstance(encoded, str):
             raise invalid("yaml is the YAML file's text and pgm the PGM file in base64", "bad_map")
@@ -277,9 +290,11 @@ class Sites:
             self._check_map_name(sid, name)
             return self._store_map(sid, name, source, anchor, provenance, None, False, grid, yaml_bytes, pgm_bytes)
 
-    def _store_map(self, sid, name, source, anchor, provenance, parent, default, grid, yaml_bytes, pgm_bytes) -> dict:
+    def _store_map(self, sid, name, source, anchor, provenance, parent, default, grid, yaml_bytes, pgm_bytes, original=None, before=None) -> dict:
         """The pair kept and the record written, in the caller's transaction (the name already checked): what an import and a saved live
         map have in common, so the two are stored one way."""
+        if before is not None:
+            before()
         self._keep_pair(grid.sha256, yaml_bytes, pgm_bytes, grid.image)
         ids = {r["id"] for r in self.store.all("SELECT id FROM site_maps WHERE site_id = ?", (sid,))}     # retired ids are not reused
         mid, n = _slug(name), 1
@@ -293,7 +308,7 @@ class Sites:
             "INSERT INTO site_maps (site_id, id, name, source, format, anchor, resolution_m, width, height, origin, sha256, original,"
             " provenance, parent, is_default, retired, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (sid, mid, name, source, MAP_FORMAT, dumps(anchor), grid.resolution_m, grid.width, grid.height, dumps(list(grid.origin)),
-             grid.sha256, dumps({"format": MAP_FORMAT, "sha256": grid.sha256}), dumps(provenance), parent, int(default), 0, now, now))
+             grid.sha256, dumps(original or {"format": MAP_FORMAT, "sha256": grid.sha256}), dumps(provenance), parent, int(default), 0, now, now))
         return self.get_map(sid, mid)
 
     def save_live_map(self, sid: str, *, name, grid: dict, placed: bool, provenance: dict, parent=None, default: bool = False) -> dict:
@@ -327,6 +342,100 @@ class Sites:
                         raise conflict("already_saved", f"goal run {run} was saved at this site as the map {r['id']!r}", map=r["id"])
             return self._store_map(sid, name, "live", anchor, provenance, parent, default, parsed, yaml_bytes, pgm_bytes)
 
+    # --- a floor plan: an image, a scale, an origin and a point inside (RFC-0040 section 3.2.2) -------------------------------------
+
+    @staticmethod
+    def _floor_plan_args(body: dict, allowed: set) -> tuple:
+        """(the image's bytes, the kwargs of `floorplan.convert`) from a floor plan body, refusing a key it does not take."""
+        extra = set(body) - allowed
+        if extra:
+            raise invalid(f"a floor plan takes {', '.join(sorted(allowed))}, not {sorted(extra)}", "bad_map")
+        missing = [k for k in ("image", "scale", "origin", "inside") if k not in body]
+        if missing:
+            raise invalid(f"a floor plan needs image, scale {{from, to, length_m}}, origin and inside: missing {', '.join(missing)}", "bad_map")
+        scale = body["scale"]
+        if not isinstance(scale, dict) or set(scale) != {"from", "to", "length_m"}:
+            raise invalid("scale is {from: [u, v], to: [u, v], length_m}: two points on the image and the distance between them, metres", "bad_map")
+        if not isinstance(body["image"], str):
+            raise invalid("image is the picture file in base64", "bad_map")
+        try:
+            data = base64.b64decode(body["image"], validate=True)
+        except (binascii.Error, ValueError):
+            raise invalid("image is not base64", "bad_map") from None
+        kw = {"scale_from": scale["from"], "scale_to": scale["to"], "length_m": scale["length_m"], "origin": body["origin"], "inside": body["inside"],
+              "x_axis": body.get("x_axis")}
+        for key in ("resolution_m", "wall_below"):
+            if key in body:
+                kw[key] = body[key]
+        return data, kw
+
+    @staticmethod
+    def _convert(data: bytes, kw: dict):
+        try:
+            return floorplan.convert(data, **kw)
+        except floorplan.FloorPlanError as exc:
+            if exc.code == "no_image_reader":
+                raise conflict("no_image_reader", str(exc)) from None
+            raise invalid(str(exc), exc.code) from None
+
+    def floor_plan_preview(self, body: dict) -> dict:
+        """What a floor plan would become, stored nowhere (no site is needed: an ad hoc site previews before it exists): the grid as a PNG
+        (`preview_png`, the first row the top), its size, origin and counts, and `leaks`. Takes the import's body without `name`, `source`,
+        `anchor` and `accept_leak`."""
+        data, kw = self._floor_plan_args(body, FLOOR_PLAN_KEYS)
+        plan = self._convert(data, kw)
+        return {"png": base64.b64encode(floorplan.preview_png(plan.cells, plan.width, plan.height)).decode(), "width": plan.width, "height": plan.height,
+                "resolution_m": plan.resolution_m, "origin": list(plan.origin), "extent_m": [round(plan.width * plan.resolution_m, 6), round(plan.height * plan.resolution_m, 6)],
+                "metres_per_pixel": plan.metres_per_pixel, "rotation_rad": plan.rotation_rad, "image_size": list(plan.image_size),
+                "free_cells": plan.free, "occupied_cells": plan.occupied, "unknown_cells": plan.unknown,
+                "free_area_m2": round(plan.free * plan.resolution_m ** 2, 3), "leaks": plan.leaks}
+
+    def _import_floor_plan(self, sid: str, body: dict) -> dict:
+        """A floor plan image, converted here (`runfile.floorplan`) to the stored PGM + YAML pair and kept beside the picture as received. The
+        flood fill reaching the picture's edge is a gap in the outer wall: refused (`floor_plan_leaks`) unless `accept_leak` is true."""
+        data, kw = self._floor_plan_args(body, FLOOR_PLAN_KEYS | {"name", "source", "anchor", "accept_leak"})
+        name = _name(body.get("name"), "name")
+        accept = body.get("accept_leak", False)
+        if not isinstance(accept, bool):
+            raise invalid("accept_leak is true or false", "bad_map")
+        anchor = _anchor(body["anchor"]) if body.get("anchor") is not None else {"x": 0.0, "y": 0.0, "yaw": 0.0, "by": "identity"}
+        plan = self._convert(data, kw)
+        if plan.leaks and not accept:
+            raise invalid(f"the free space reaches the edge of the picture: there is a gap in the outer wall, or the point marked inside is outside the "
+                          f"building. Close the gap, mark the point inside, or import it with accept_leak", "floor_plan_leaks")
+        yaml_bytes, pgm_bytes = gridfile.encode(plan.cells, plan.width, plan.height, plan.resolution_m, plan.origin, FLOOR_PLAN_IMAGE)
+        grid = gridfile.parse(yaml_bytes, pgm_bytes, "floor_plan.yaml")
+        file_sha = hashlib.sha256(data).hexdigest()
+        ext = "jpg" if plan.image_format == "JPEG" else re.sub(r"[^a-z0-9]", "", plan.image_format.lower())[:5] or "img"
+        original = {"format": plan.image_format.lower() or "image", "name": body.get("image_name") if isinstance(body.get("image_name"), str) else None,
+                    "sha256": file_sha, "bytes": len(data), "file": f"{file_sha}.{ext}", "width": plan.image_size[0], "height": plan.image_size[1]}
+        provenance = {"scale": {**body["scale"], "metres_per_pixel": plan.metres_per_pixel}, "origin": body["origin"], "x_axis": body.get("x_axis"),
+                      "inside": body["inside"], "resolution_m": plan.resolution_m, "wall_below": kw.get("wall_below", floorplan.DEFAULT_WALL_BELOW),
+                      "leaks": plan.leaks, "free_cells": plan.free, "occupied_cells": plan.occupied}
+        with self.store.transaction():
+            self._check_map_name(sid, name)
+            return self._store_map(sid, name, "floor_plan", anchor, provenance, None, False, grid, yaml_bytes, pgm_bytes, original,
+                                   before=lambda: self._keep_original(original["file"], data))
+
+    def _originals_dir(self) -> Path:
+        if self.maps_dir is None:
+            raise conflict("no_store", "this Mission Control has no state folder, so a map's files have nowhere to be kept")
+        return self.maps_dir.with_name("site-originals")
+
+    def _keep_original(self, filename: str, data: bytes) -> None:
+        """The picture as received, once, named for its sha256 and read only: the same picture imported again is the same file."""
+        folder = self._originals_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / filename
+        if target.exists():
+            if hashlib.sha256(target.read_bytes()).hexdigest() != filename.split(".")[0]:
+                raise conflict("map_files_damaged", f"the stored picture {filename} is not that picture any more; it was not overwritten")
+            return
+        stage = folder / f".incoming-{uuid.uuid4().hex}"
+        stage.write_bytes(data)
+        stage.chmod(0o444)
+        os.replace(stage, target)
+
     def update_map(self, sid: str, mid: str, changes: dict) -> dict:
         """The record's name, its place (`anchor`, by hand) and whether it is the site's default; nothing of the files. Making a map the
         default takes the default from the one that had it; `default: false` leaves the site with none."""
@@ -359,9 +468,22 @@ class Sites:
             raise conflict("map_in_use", f"goal runs are using this map: {', '.join(str(i) for i in using)}", runs=using)
         self.store.execute("UPDATE site_maps SET retired = 1, is_default = 0, updated_at = ? WHERE site_id = ? AND id = ?", (self._wall(), sid, mid))
 
+    def map_image(self, sid: str, mid: str) -> bytes:
+        """The stored grid as a PNG (occupied dark, free near white, unknown grey; the first row the top), in the map's own frame: the page
+        places it by the anchor. Retired or not."""
+        path, _ = self.map_file(sid, mid, "yaml")
+        g = gridfile.read(path)
+        return floorplan.preview_png(g.cells, g.width, g.height)
+
     def map_file(self, sid: str, mid: str, which: str) -> tuple:
-        """(path, content type) of a stored file of a map, `pgm` or `yaml`, retired or not."""
+        """(path, content type) of a stored file of a map, `pgm`, `yaml` or the floor plan's `original` picture, retired or not."""
         row = self._map_row(sid, mid, retired_ok=True)
+        if which == "original":
+            original = loads(row["original"]) or {}
+            path = self._originals_dir() / original["file"] if original.get("file") else None
+            if path is None or not path.is_file():
+                raise not_found("original picture of the map", mid)
+            return path, f"image/{'jpeg' if original['format'] == 'jpeg' else original['format']}"
         folder = self.maps_dir / row["sha256"] if self.maps_dir is not None else None
         if folder is None or not (folder / MAP_YAML).is_file():
             raise not_found("file of the map", mid)

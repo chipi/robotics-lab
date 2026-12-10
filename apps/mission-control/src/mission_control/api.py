@@ -26,7 +26,7 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; c
 MAX_BODY = 1_000_000
 # A map's PGM is a picture: 1100 x 1100 cells (55 m a side at 5 cm) is a megabyte and a third in base64. The one call that takes a map has its own bound.
 MAX_MAP_BODY = 16_000_000
-BODY_LIMITS = {"maps_import": MAX_MAP_BODY}
+BODY_LIMITS = {"maps_import": MAX_MAP_BODY, "sites_create": MAX_MAP_BODY, "floor_plan_preview": MAX_MAP_BODY}
 KEEPALIVE_S = 15.0
 REQUEST_TIMEOUT_S = 30.0      # a client that stalls mid-request is dropped (the Observatory's bound)
 STREAM_TIMEOUT_S = 60.0       # the event stream's own: its keepalive comes every KEEPALIVE_S, so only a client that stops reading hits it
@@ -416,7 +416,15 @@ def sites_list(c: Ctx):
 
 @route("POST", "/sites")
 def sites_create(c: Ctx):
+    if c.body.get("map") is not None:
+        site, m = c.mc.sites.create_with_map(c.body.get("name"), c.body.get("kind"), c.body["map"])
+        return 201, {"ok": True, "site": c.mc.sites.get(site["id"]), "map": m}
     return 201, {"ok": True, "site": c.mc.sites.create(c.body.get("name"), c.body.get("kind"))}
+
+
+@route("POST", "/floor-plans/preview")
+def floor_plan_preview(c: Ctx):
+    return {"ok": True, "preview": c.mc.sites.floor_plan_preview(c.body)}
 
 
 @route("GET", "/sites/{s}")
@@ -477,9 +485,14 @@ def map_delete(c: Ctx):
     return {"ok": True}
 
 
+@route("GET", "/sites/{s}/maps/{m}/image")
+def map_image(c: Ctx):
+    return "bytes", c.mc.sites.map_image(c.args["s"], c.args["m"]), "image/png"
+
+
 @route("GET", "/sites/{s}/maps/{m}/files/{which}")
 def map_file(c: Ctx):
-    if c.args["which"] not in ("yaml", "pgm"):
+    if c.args["which"] not in ("yaml", "pgm", "original"):
         raise not_found("file", c.args["which"])
     path, ctype = c.mc.sites.map_file(c.args["s"], c.args["m"], c.args["which"])
     return "file", path, ctype
@@ -720,6 +733,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _bytes(self, data: bytes, ctype: str) -> None:
+        self.send_response(200)
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def _identity(self, query: dict) -> str | None:
         """The client a valid token names. The token is `Authorization: Bearer ...`, or `?token=` (an EventSource sets no header)."""
         auth = self.headers.get("Authorization", "")
@@ -786,6 +807,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if isinstance(result, tuple) and result and result[0] == "file":
                 self._file(result[1], result[2])
+                return
+            if isinstance(result, tuple) and result and result[0] == "bytes":
+                self._bytes(result[1], result[2])
                 return
             status, payload = result if isinstance(result, tuple) else (200, result)
             self._send(status, payload)

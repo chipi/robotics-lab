@@ -48,6 +48,7 @@ class FloorPlan:
     metres_per_pixel: float
     rotation_rad: float         # of +x against the image's right
     image_size: tuple           # (width, height) after the EXIF turn
+    image_format: str           # as Pillow names it before the turn: PNG, JPEG, ...
     free: int
     occupied: int
     unknown: int
@@ -70,19 +71,20 @@ def _point(value, name: str) -> tuple:
 
 
 def _decode(data: bytes, max_pixels: int):
-    """The image as an 8-bit grey picture with transparency on white, turned as its EXIF says."""
+    """(the image as an 8-bit grey picture with transparency on white, turned as its EXIF says; its format name)."""
     Image, ImageOps = _pillow()
     try:
         im = Image.open(io.BytesIO(data))
         if im.width * im.height > max_pixels:
             raise FloorPlanError(f"the image is {im.width} x {im.height} pixels: over {max_pixels // 1_000_000} million, the most this takes")
+        fmt = im.format or ""
         im = ImageOps.exif_transpose(im)
         if im.mode in ("RGBA", "LA") or "transparency" in im.info or im.mode == "PA":
             rgba = im.convert("RGBA")
             flat = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
             flat.alpha_composite(rgba)
             im = flat
-        return im.convert("L")
+        return im.convert("L"), fmt
     except FloorPlanError:
         raise
     except Image.DecompressionBombError:
@@ -103,7 +105,7 @@ def convert(data: bytes, *, scale_from, scale_to, length_m, origin, inside, x_ax
     span = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
     if span < 1.0:
         raise FloorPlanError("the two scale points are less than a pixel apart: choose the two ends of a length you know")
-    gray = _decode(data, max_pixels)
+    gray, fmt = _decode(data, max_pixels)
     W, H = iw, ih = gray.size
     for name, (u, v) in (("scale.from", p1), ("scale.to", p2), ("origin", o), ("inside", seed)):
         if not (0 <= u <= W and 0 <= v <= H):
@@ -174,7 +176,7 @@ def convert(data: bytes, *, scale_from, scale_to, length_m, origin, inside, x_ax
     occupied = state.count(WALL)
     rows = bytes(state).translate(bytes(ord(ch) for ch in "?#?.") + bytes(252))
     lines = [rows[j * nx:(j + 1) * nx].decode("ascii") for j in range(ny)]
-    return FloorPlan("".join(reversed(lines)), nx, ny, r, (ox, oy), s, theta, (iw, ih),
+    return FloorPlan("".join(reversed(lines)), nx, ny, r, (ox, oy), s, theta, (iw, ih), fmt,
                      free, occupied, nx * ny - free - occupied, leaks)
 
 

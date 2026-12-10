@@ -183,8 +183,8 @@ def bare(request: bytes) -> bytes:
 
 over = bare(f"POST /api/v1/sites/flat/maps HTTP/1.1\r\nHost: x\r\nContent-Length: {MAX_MAP_BODY + 1}\r\n\r\n".encode())
 check("a body over the map bound is refused before it is read: 413 too_large", over.startswith(b"HTTP/1.0 413") or over.startswith(b"HTTP/1.1 413"), over[:60])
-other = bare(f"POST /api/v1/sites HTTP/1.1\r\nHost: x\r\nContent-Length: {MAX_BODY + 1}\r\n\r\n".encode())
-check("every other call keeps the 1 MB bound: a site's body of 1 MB and a byte is 413", other.startswith(b"HTTP/1.0 413") or other.startswith(b"HTTP/1.1 413"), other[:60])
+other = bare(f"POST /api/v1/sites/flat/areas HTTP/1.1\r\nHost: x\r\nContent-Length: {MAX_BODY + 1}\r\n\r\n".encode())
+check("every other call keeps the 1 MB bound: an area's body of 1 MB and a byte is 413 (a site's, which may carry its first map, and a floor plan preview take the map bound)", other.startswith(b"HTTP/1.0 413") or other.startswith(b"HTTP/1.1 413"), other[:60])
 other = bare(f"PUT /api/v1/sites/flat/maps/placed HTTP/1.1\r\nHost: x\r\nContent-Length: {MAX_BODY + 1}\r\n\r\n".encode())
 check("... including a change to a map", other.startswith(b"HTTP/1.0 413") or other.startswith(b"HTTP/1.1 413"), other[:60])
 

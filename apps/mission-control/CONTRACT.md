@@ -339,12 +339,15 @@ when it does. **Only the operator's calls create, change or delete an area;** a 
 
 | Call | Meaning |
 | --- | --- |
-| `GET`, `POST /sites` | list, create `{name, kind}`. A site is `{id, name, kind, frame, dock_pose, counts: {areas, objects, labelled}, maps, default_map}`: `maps` the number of its maps (retired ones not counted), `default_map` the id of its default map or null (RFC-0040, "A site's maps" below) |
+| `GET`, `POST /sites` | list, create `{name, kind?, map?}`: `kind` is optional (default `place`), and `map` is a map import body (below): the site and its first map are made in one transaction, a refused map leaves no site, `201 {site, map}` (an ad hoc site, RFC-0040 section 3.1; this call takes the map bound, 16 MB). A site is `{id, name, kind, frame, dock_pose, counts: {areas, objects, labelled}, maps, default_map}`: `maps` the number of its maps (retired ones not counted), `default_map` the id of its default map or null (RFC-0040, "A site's maps" below) |
 | `GET`, `PUT`, `DELETE /sites/{s}` | read, change `{name?, kind?}`, retire (refused while a robot is at it) |
 | `GET`, `POST /sites/{s}/maps` | a site's maps (below): list `{site, frame, maps: [map]}` (`?retired=1` includes the retired ones); import a grid file `{name, yaml, pgm, sha256?, anchor?, provenance?}`, `201 {map}` |
 | `GET`, `PUT`, `DELETE /sites/{s}/maps/{m}` | read `{map}` (a retired map too); change `{name?, default?, anchor?}`; retire (never a delete) |
 | `POST /sites/{s}/maps/save` | keep a finished goal run's live map as a map of the site: `{run, name?, parent?, default?}`, `201 {map}` ("Save a run's live map" below) |
 | `GET /sites/{s}/maps/{m}/files/yaml`, `.../files/pgm` | the stored pair, as it was uploaded (`text/yaml`, `image/x-portable-graymap`) |
+| `GET /sites/{s}/maps/{m}/files/original` | a floor plan's picture, byte for byte as received (`image/png`, `image/jpeg`, ...); `404` for a map with none |
+| `GET /sites/{s}/maps/{m}/image` | the stored grid as a PNG, in the map's own frame (occupied dark, free near white, unknown grey, the first row the top: the page places it by the anchor) |
+| `POST /floor-plans/preview` | a floor plan body (below, without `name`, `source`, `anchor`, `accept_leak`): what it would become, stored nowhere, no site needed: `{preview: {png (base64), width, height, resolution_m, origin, extent_m, metres_per_pixel, rotation_rad, image_size, free_cells, occupied_cells, unknown_cells, free_area_m2, leaks}}` |
 | `GET`, `POST /sites/{s}/areas` | list (with the object ids in each), create `{name, type?, outline}` |
 | `GET`, `PUT`, `DELETE /sites/{s}/areas/{a}` | read, change `{name?, type?, outline?}`, delete |
 | `POST /sites/{s}/areas/{a}/merge` | `{other, name?, type?, outline?}`: `other` is folded in; the outline is the convex hull of both unless given |
@@ -383,13 +386,13 @@ names the map it used by its sha256.
 | Field of a `map` | Meaning |
 | --- | --- |
 | `id`, `site`, `name` | the id is a slug of the name, unique in the site for good (a retired map's id is not reused); names are unique among the site's maps that are not retired, case-insensitively |
-| `source` | `grid_file`, an exported occupancy grid, the only one the import takes; `live`, a goal run's map, from the save call (S6); `floor_plan` and `scan` are the later steps' (S4, S5) |
-| `original` | `{format, sha256}`: the file as received; for a grid file it is the stored pair |
+| `source` | `grid_file`, an exported occupancy grid; `floor_plan`, an image converted here (S4); `live`, a goal run's map, from the save call (S6); `scan` is a later step's (S5) |
+| `original` | the file as received: `{format, sha256}` for a grid file (the stored pair); `{format, name, sha256, bytes, file, width, height}` for a floor plan (the picture, kept in `<state>/site-originals/<sha256>.<ext>`, read only) |
 | `format`, `frame` | `"pgm+yaml"`; `"site"`, always |
 | `anchor` | `{x, y, yaw, by}`: the pose of the file's frame (where its YAML `origin` is given) in the site frame, metres and radians; `by` is `identity` (the import gave none: the file's frame is the site's; or the run was placed with a start pose: below), `hand` (placed by the operator), or null (a saved live map of a run that was not placed: no place in the site frame yet) |
 | `resolution_m`, `width`, `height`, `origin` | the grid as stored: metres a cell, cells, and `[x, y]` of the lower-left corner in the file's frame |
 | `created_at`, `sha256` | when it was imported (wall clock) and the pair's sha256 |
-| `provenance` | the object the import gave, as given (`{}` when none); for a saved live map, the save's (below) |
+| `provenance` | the object the import gave, as given (`{}` when none); for a floor plan what the server made of the operator's marks: `{scale: {from, to, length_m, metres_per_pixel}, origin, x_axis, inside, resolution_m, wall_below, leaks, free_cells, occupied_cells}`; for a saved live map, the save's (below) |
 | `parent` | the map this was revised from, or null (a save sets it: below) |
 | `default`, `retired` | booleans |
 
@@ -417,10 +420,29 @@ and its files downloaded, but a run cannot name it (`409 map_retired`).
 | `409 map_files_damaged` | an import of a pair whose folder exists and no longer reads as its sha256, or a download of such a map: nothing is overwritten or served |
 | `409 map_in_use` | a retire (above) |
 | `413 too_large` | a body over 16 MB (over 1 MB for the other calls) |
-| `422 bad_map` | a field of the import that is missing or not of its type, a key it does not take, `pgm` that is not base64, a YAML or PGM the reader refuses (the message names the file and the rule), a `sha256` that is not the pair's (the message gives both), a `source` that is not `grid_file` |
+| `422 floor_plan_leaks` | a floor plan whose fill reaches the picture's edge (above) |
+| `409 no_image_reader` | a floor plan or a preview when Pillow is not installed |
+| `422 bad_map` | a field of the import that is missing or not of its type, a key it does not take, `pgm` that is not base64, a YAML or PGM the reader refuses (the message names the file and the rule), a `sha256` that is not the pair's (the message gives both), a `source` that is not `grid_file` or `floor_plan` |
 | `422 bad_anchor` | an anchor that is not `{x, y, yaw?}` of finite numbers |
 | `422 invalid` | an empty `name`, `default` that is not a boolean, a key a change does not take |
 | `422 map_not_placed` | `default: true` on a map whose `anchor.by` is null, in a change or a save; and a run naming such a map as its prior map (`POST /goal-runs`, `/goals/{id}/runs`). The Goal panel's Map choice does not offer one |
+
+**A floor plan** (`source: "floor_plan"`, step S4, `runfile.floorplan`; Pillow, the `runfile[maps]` extra):
+`name`, `image` (the picture file in base64: PNG, JPEG and what Pillow reads; at most 40 million
+pixels), `scale {from: [u, v], to: [u, v], length_m}` (two points on the picture and the distance
+between them), `origin [u, v]` (the point that is the map's origin), `inside [u, v]` (a point in the
+middle of a room: the free space is a flood fill from it), and optional `x_axis [u, v]` (a point
+along +x from the origin; default the picture's right), `resolution_m` (the cell, default 0.05, 0.005
+to 1), `wall_below` (a grey level, 1 to 255, default 128: darker is wall), `image_name`, `anchor` as
+for a grid file and `accept_leak`. Points are the picture's own pixels, u right and v down from its
+top left corner, after the camera's EXIF turn (what a browser shows). Wall cells are occupied, the
+fill's cells free, everything else (outside the building, shut-off rooms, off the picture) unknown;
+a cell is a wall when any sample of it is. The result is stored as an ordinary pair (`floor_plan.pgm`
+and `map.yaml`), the picture beside it. A fill that reaches the picture's edge is `422
+floor_plan_leaks` unless `accept_leak: true`. Other answers: `422 bad_map` for a picture Pillow does
+not read, a scale of two equal points, a length not above zero, a point outside the picture or
+`inside` on a wall, a map of over 1500 cells a side, a key it does not take (`yaml`, `pgm` and
+`sha256` are a grid file's); `409 no_image_reader` when Pillow is not installed.
 
 #### Save a run's live map
 
@@ -472,8 +494,7 @@ was read at, where the Observatory was, and the robot's profile `localisation.so
 | `422 invalid` | a key the call does not take, `name` or `parent` that is not text, `default` that is not a boolean |
 | `502 observatory_unreachable`, `502 observatory_bad_answer` | the Observatory did not answer (the message names where), or its answer is not the run, `state` and `frames` the Observatory's contract gives (or the run is another goal run's) |
 
-Not in this step: the PNG preview (`.../image`), a floor plan or a scan import (S4, S5), the page's
-"Save this run's map" button (S4) and the site's extent for a robot with no map. The MCP server calls
+Not in this step: a scan import (S5), the page's "Save this run's map" button and the site's extent for a robot with no map. The MCP server calls
 none of these, and its run tools take no `map_mode` or `map`.
 
 ## The event stream
