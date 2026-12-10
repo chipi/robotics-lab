@@ -398,6 +398,10 @@ sim-gate-scenarios: duck-sync ## NOT in CI: RFC-0017 step 3 on the real simulato
 sim-duck: control-sync duck-sync ## NOT in CI: Mission Control on the real simulator: the gate, lab-nav-server and the real navigator behind the API, the duck found by its registration file and run by its own environment (resets the simulator, ~10 min; nobody else may use it); ARGS="--only point,cancel" picks scenarios
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_duck.py $(ARGS)
 
+.PHONY: sim-savemap
+sim-savemap: control-sync duck-sync observatory-sync ## NOT in CI: RFC-0040 step S6 on the real simulator: the duck explores, its run's map is saved through Mission Control (read from an Observatory of its own) and a later goal is planned on it as a prior map in the site frame (resets the simulator twice, ~10 min; nobody else may use it)
+	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_savemap.py $(ARGS)
+
 .PHONY: sim-nxt
 sim-nxt: control-sync nxt-sync observatory-sync ## NOT in CI: Mission Control on the NXT simulator (phase 5 item 4d unit D7): simhost starts nxt-web --sim in the apartment, a client drives it by hand through the API, hits a wall, STOP, takeover, deadman, and the run it left opens in the Observatory with the truth (no Pollen, no brick, ~1 min); ARGS="--only wall,stop" picks scenarios
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py $(ARGS)
