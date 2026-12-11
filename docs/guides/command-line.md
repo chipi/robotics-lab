@@ -109,8 +109,8 @@ and with no terminal that locks sudo out (the story is in `docs/wip/DUCK-SIM-FOR
 
 ## 2. Running a navigator once
 
-**Purpose.** The navigator is the robot's own program; the *runner* (`outpost_runner`) starts it as a
-payload, gives it the robot's sockets, watches the simulator's ground truth, and writes the official
+**Purpose.** The navigator is the robot's own program; the *runner* (`outpost_runner`) starts it
+as a payload, gives it the robot's sockets, watches the simulator's ground truth, and writes the official
 run with that truth in it. The navigator never sees the truth; the runner evaluates by it.
 
 **When you use it.** To see one thing happen: a goal reached, a room explored, one challenge on one

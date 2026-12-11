@@ -138,8 +138,8 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     its ring at `truth` in the world frame and no diamond. `truth_t` is the sampler's clock, the one
     `result.json`'s `proximity.t` and `contact.first_t` are on, which starts about 0.1 s after the
     run's. A run that ends inside the ring has its `enter` and no `exit`. Leaving is said once the
-    trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `outpost_runner.contact`); back inside sooner, the
-    episode goes on. So an `exit`'s `truth_t`, `truth` and `clearance_m` are the first sample
+    trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `outpost_runner.contact`); back inside
+    sooner, the episode goes on. So an `exit`'s `truth_t`, `truth` and `clearance_m` are the first sample
     outside, exact, but its time in the file can be later by up to 0.5 s and one sample period
     (about 0.55 s at the sampler's 20 Hz): the copy has passed that sample's time, and a record
     already held for a later time (an invariant) goes first. A run's end says a waiting `exit` at

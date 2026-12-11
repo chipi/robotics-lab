@@ -73,8 +73,8 @@ The plan to close these: [`docs/wip/CORE-PATH-PLAN.md`](docs/wip/CORE-PATH-PLAN.
    file, no installation file, no scene file reaches it. Kept by three checks: the import table
    (`scripts/check_boundaries.py`: `navcore` may not import `simhost`), `FORBIDDEN_MODULES` (the
    installation, the registry, the scene file), and `lab-nav-server`'s count of connections to the
-   truth (`truth_connections`, `libs/runner/src/outpost_runner/navapi.py`). A simulator-only method on a
-   robot's gate port is a hole in the third: the EV3's `sim.truth` is one today.
+   truth (`truth_connections`, `libs/runner/src/outpost_runner/navapi.py`). A simulator-only
+   method on a robot's gate port is a hole in the third: the EV3's `sim.truth` is one today.
 3. **Which package may import which is a rule, checked by `make check-boundaries`**
    (`scripts/check_boundaries.py`). Mission Control imports only `robotgate`, `runfile` and
    `missions`, and never opens the data folder or the index: it reads runs through the
