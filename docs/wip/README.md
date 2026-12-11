@@ -12,6 +12,8 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 
 ## Open notes
 
+- [The macro plan](MACRO-PLAN.md) — start here for the current work: every phase from the design
+  settlement to RFC-0044's reference runs, their gates and a tracker; 2026-12-11.
 - [Handover](HANDOVER.md) — start here: the living status of the MVP 1 wrap-up.
 - [The acceptance pass after RFC-0038 step 10](ACCEPTANCE-PASS.md) — the NXT and the duck driven
   through both apps, 2026-12-09; the gaps N1 to N13 and D1 to D7, each marked when fixed.
