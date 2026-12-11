@@ -36,9 +36,9 @@ Since then:
    the check that a start pose is free. `--sim-params` refuses `turn_rad_s`, `turn_slip` and
    `track_geometry`, by name, as removed with the kinematic engine: MuJoCo's geometry decides them.
 3. `nxt-mujoco-sim` is the NXT's one host kind. Mission Control has one NXT sim robot folder,
-   `robots.nxt-registered` (id `nxt-1`), which names no turn rate: a real brick gets the profile's 1.5,
-   the simulator gets MuJoCo's 1.85 from the profile's `sim` variant (Mission Control) and from simhost
-   (lego-connect).
+   `robots.nxt-registered` (id `nxt-1`), which names no turn rate. Amended 2026-12-11: the simulator
+   and a real brick read the same profile value, 1.85 rad/s (the MuJoCo model's full turn); the split
+   of 2026-12-10 (1.5 for a brick, 1.85 for the simulator) was a bug and is removed.
 4. RFC-0037's aim "compare our own 2D sim with MuJoCo by running the same courses" is dropped, not
    deferred. `COMPARISON.md` and `compare_engines.py` stay in `docs/wip/lego-v1` as the one comparison
    that was made; the script no longer runs.

@@ -51,11 +51,10 @@ mc_file = REPO / "apps" / "mission-control" / "robots.nxt-registered" / "nxt-1.j
 profile = REPO / "robots" / "nxt-shooterbot" / "profile.json"
 geometry = {"sprocket_diameter_m": 0.0382, "track_width_m": 0.16}
 real = settings.load(mc_file, profile, **geometry)
-check("a real-brick connector: the registered robot file names no turn rate, so it is the profile's base yaw_max_rad_s 1.5, the speed the profile's cruise_mps",
-      real.full_turn_rps == 1.5 and real.full_speed_mps == 0.3 and (real.sprocket_diameter_m, real.track_width_m) == (0.0382, 0.16), real)
-s = settings.load(mc_file, profile, full_turn_rps=1.85, **geometry)          # the simulator host gives MuJoCo's turn on the command line
-check("the command line's 1.85 (simhost's MuJoCo turn) wins over the profile's 1.5", s.full_turn_rps == 1.85 and s.full_speed_mps == 0.3, s)
-check("with the profile alone: cruise_mps and yaw_max_rad_s", settings.load(None, profile, **geometry).full_turn_rps == 1.5)
+check("the registered robot file names no turn rate, so it is the profile's yaw_max_rad_s 1.85, the speed the profile's cruise_mps",
+      real.full_turn_rps == 1.85 and real.full_speed_mps == 0.3 and (real.sprocket_diameter_m, real.track_width_m) == (0.0382, 0.16), real)
+s = real
+check("with the profile alone: cruise_mps and yaw_max_rad_s", settings.load(None, profile, **geometry).full_turn_rps == 1.85)
 check("the command line wins over both", settings.load(mc_file, profile, full_turn_rps=2.0, **geometry).full_turn_rps == 2.0)
 check("the ports default to nxt-web's (C left, B right) and a given one wins", (s.left, s.right, s.invert_left) == ("C", "B", False)
       and settings.load(mc_file, profile, left="A", invert_left=True, **geometry).left == "A")
@@ -66,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
     robot.write_text(json.dumps({"adapter": {"type": "nxt-web", "full_speed_mps": 0.4, "odom_sprocket_diameter_m": 0.04, "odom_track_width_m": 0.3}}))
     s = settings.load(robot, profile)
     check("the geometry may be the robot file's own (nxt-web's config names)", (s.full_speed_mps, s.sprocket_diameter_m, s.track_width_m, s.full_turn_rps)
-          == (0.4, 0.04, 0.3, 1.5), s)
+          == (0.4, 0.04, 0.3, 1.85), s)
 ev3_profile = REPO / "robots" / "ev3-base" / "profile.json"
 check("a profile that declares a gyro sensor turns the gyro path on; the NXT's, with none, leaves it off",
       settings.load(None, ev3_profile, **geometry).gyro is True and settings.load(None, profile, **geometry).gyro is False)

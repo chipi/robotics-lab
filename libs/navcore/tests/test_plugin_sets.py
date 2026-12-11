@@ -36,7 +36,7 @@ PINNED = {
     "ev3": {"pivot_vx": 0.0, "pivot_drop_m": 0.11, "pivot_edge_m": 0.11, "tight_pivot_m": 0.11, "arc_clear_mm": 245,
             "reflex_ahead_m": 0.33, "reflex_half_w_m": 0.11, "emergency_mm": 150, "scale": 1.0},
 }
-STAND_TURN = {("nxt", "real"): 1.5, ("nxt", "sim"): 1.85, ("ev3", "real"): 4.2, ("ev3", "sim"): 4.2}      # locomotion.yaw_max_rad_s of each profile variant (the NXT's sim is the MuJoCo model's)
+STAND_TURN = {("nxt", "real"): 1.85, ("nxt", "sim"): 1.85, ("ev3", "real"): 4.2, ("ev3", "sim"): 4.2}      # locomotion.yaw_max_rad_s of each profile variant (one value for sim and real)
 STATE = {"t_ns": 1, "odom": {"position": [0.0, 0.0, 0.0], "yaw": 0.0}}
 FRAME = {"t_ns": 1, "range_m": 0.5, "seq": 1}
 

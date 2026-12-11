@@ -22,8 +22,8 @@
   },
   "locomotion": {
     "cruise_mps": 0.3,
-    "yaw_max_rad_s": 1.5,
-    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.5 rad/s turning; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts). The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.27 is lethal_m 0.14 + 0.13, the duck's margin of 0.25 over its 0.12",
+    "yaw_max_rad_s": 1.85,
+    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.85 rad/s turning, the MuJoCo model's full turn (its tracks 50 apart each way; RFC-0037 step 4), one value for the simulator and a brick; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in apps/nxt-web/src/nxt_lab/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts). The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.27 is lethal_m 0.14 + 0.13, the duck's margin of 0.25 over its 0.12",
     "why": "what Mission Control turns a speed into a track command by (the nxt-web adapter's full_speed_mps and full_turn_rps, which a robot file may still set and which win): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. No navigator has driven this robot yet (RFC-0038 step 10)",
     "slowest_mps": 0.1,
     "yaw_gain": 2.87,
@@ -122,11 +122,6 @@
         {"name": "nxt-web", "what": "the connector, run with --sim: a simulated world on MuJoCo (Facts says which engine), its ultrasonic and its stop at 15 cm stand in for the brick", "check": {"kind": "none"}}
       ],
       "sensors": {"colour": null},
-      "locomotion": {
-        "yaw_max_rad_s": 1.85,
-        "measured": "the MuJoCo model's value, not the brick's: the Shooterbot model's tracks turn about 1.85 rad/s at 50 percent each way (the value the MuJoCo robot file carried, RFC-0037 step 4; every number of the model is an assumption until D1 measures the brick). The real brick keeps the base 1.5, assumed, not measured (K16).",
-        "why": "what Mission Control turns a turn rate into a track command by in the simulator: with the real brick's 1.5 a commanded 1 rad/s would turn the MuJoCo robot by about half of it. simhost gives lego-connect the same number (simhost.nxt.MUJOCO_FULL_TURN_RPS), so the adapter and the connector agree"
-      },
       "capabilities": {
         "recognisers": [],
         "guardrails": ["stuck", "time_limit", "max_speed"],

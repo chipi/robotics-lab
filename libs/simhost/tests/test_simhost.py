@@ -797,10 +797,10 @@ simhost.reset(ch)
 clog = (ch.state / "lego-connect.log").read_text()
 check("reset starts lego-connect with the gate nxt-web serves, the host's two sockets, the profile, the geometry and the robot file",
       f"--gate 127.0.0.1:{free + 1} --socket {ch.state / 'nxt-1.sock'} --depth-socket {ch.state / 'nxt-1-tof.sock'} --profile {ch.connector.profile} "
-      f"--odom-sprocket-diameter-m 0.0382 --odom-track-width-m 0.4 --full-turn-rps 1.85 --robot-file {robot_file}" in clog and (ch.state / "lego-connect.pid").exists(), clog)
+      f"--odom-sprocket-diameter-m 0.0382 --odom-track-width-m 0.4 --robot-file {robot_file}" in clog and (ch.state / "lego-connect.pid").exists(), clog)
 _profile = json.loads((Path(simhost.__file__).resolve().parents[4] / "robots" / "nxt-shooterbot" / "profile.json").read_text())
-check("the turn rate it gives the connector is the MuJoCo model's, the one the profile's sim variant gives Mission Control (the base 1.5 is the brick's)",
-      nxt.MUJOCO_FULL_TURN_RPS == _profile["variants"]["sim"]["locomotion"]["yaw_max_rad_s"] == 1.85 and _profile["locomotion"]["yaw_max_rad_s"] == 1.5)
+check("the connector gets no turn rate of the host's own: it reads the profile's, which the sim variant does not override",
+      "--full-turn-rps" not in clog and "locomotion" not in _profile["variants"]["sim"] and _profile["locomotion"]["yaw_max_rad_s"] == 1.85)
 check("reset returned with both sockets answering and a state behind them", nxt._connector_ready(ch))
 cpid, wpid = int((ch.state / "lego-connect.pid").read_text()), int((ch.state / "nxt-web.pid").read_text())
 simhost.reset(ch)

@@ -311,7 +311,7 @@ with sync_playwright() as p:
                 check(f"[{variant}] Modules lists diffdrive@1 for locomotion, range1d@1 for range sensing, dead_reckoning@1 for localisation (the planner's cell), looking@none and rules@1 (the capability names, RFC-0038 D8)",
                       [m[0] for m in mods] == ["locomotion", "range_sensing", "localisation", "looking", "local_controller"] and "diffdrive@1" in mods[0][1]
                       and "range1d@1" in mods[1][1] and "dead_reckoning@1" in mods[2][1] and "looking@none" in mods[3][1] and "rules@1" in mods[4][1], mods)
-                check(f"[{variant}] it shows the two speeds from the profile (the sim variant's turn rate is MuJoCo's)", all(s in mods[0][1] for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.85" if variant == "sim" else "1.5")), mods[0][1])
+                check(f"[{variant}] it shows the two speeds from the profile", all(s in mods[0][1] for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.85")), mods[0][1])
                 page.screenshot(path=str(SHOTS / f"d4-modules-phone-dark-{variant}.png"), full_page=True)
 
                 # --- Settings: the profile and its blocks -------------------------------------------------------------------------------
