@@ -163,7 +163,14 @@ document named the path as the rule.
         process, so the gate and the connector restart with it.
     - **`down` and `place` refuse while the robot's referee has a goal running,** unless `force` is
       given.
-    - **Reach and authentication:** see "Open for the operator", item 2.
+    - **Reach and authentication** (the operator, 2026-12-11):
+      - The host service binds loopback by default, as the referee and the EV3 gate do today
+        (`libs/runner/src/labrunner/navapi.py:480`, `apps/ev3-gate/ev3_gate.py:11-12`), because they
+        have no login.
+      - When it is bound beyond loopback, so that Mission Control on another machine can reach
+        it, `up`, `down` and `place` need a shared token (`OUTPOST_HOST_TOKEN`).
+      - `environments` and `status` stay open, as Mission Control's STOP is.
+      - The gate and the referee it starts follow the same rule.
     - **Mission Control's list of host services** is in the installation (`runfile.installation`,
       inside Mission Control's import boundary).
     - **The lock stays in the library:** `outpost_host` takes the per-machine lock in its reset and
@@ -236,27 +243,17 @@ Decided by the operator on 2026-12-11: two choices, robot then environment (4); 
 restarts the simulator, a clean run (3); the duck's goals start at its dock until Pollen's simulator
 can place it (3).
 
-Also decided on 2026-12-11: the LEGO robots on one approach (10); Mission Control asks a host
-service per machine for environments and bring-up (11).
+Also decided on 2026-12-11:
+
+- the LEGO robots on one approach (10);
+- Mission Control asks a host service per machine for environments and bring-up (11);
+- the host service is local-only by default, and needs a token for `up`, `down` and `place` when
+  reachable from the network (11). The tailnet as the only protection, and same-machine-only, were
+  not chosen.
 
 Still open:
 
 1. The restart's real cost: 15 to 60 s is read from the code's timeouts, not measured.
-2. **The host service's reach and authentication.** Today a container reaches the referee and the
-   gate only on the host's network (`scripts/deploy.py:16-18`). The referee and the EV3 gate bind
-   loopback because they have no login (`libs/runner/src/labrunner/navapi.py:480`,
-   `apps/ev3-gate/ev3_gate.py:11-12`). For Mission Control on the Mac mini to drive a simulator on
-   the workstation, the host service, the gate and the referee must listen beyond loopback. That
-   opens unauthenticated drive, goal, `down` and `place`. The options:
-   - a. loopback by default; beyond loopback, `up`, `down` and `place` need a shared token
-     (`OUTPOST_HOST_TOKEN`), while `environments` and `status` stay open (as Mission Control's
-     STOP is);
-   - b. the tailnet is the authentication, as Mission Control already treats it
-     (`apps/mission-control/src/mission_control/auth.py:1-2`);
-   - c. same machine only for now: the host service binds loopback and Mission Control must run
-     beside it.
-
-   Proposed: a.
 
 The names in decisions 1 to 10 are today's (`lab-nav-server`, `lab-up`, `simhost`); ADR-0041 maps
 them to the new ones. "A simulator is a host kind" (9, ADR-0027) is, in ADR-0041's words, "a

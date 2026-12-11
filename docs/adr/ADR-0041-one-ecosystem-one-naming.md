@@ -41,12 +41,12 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
 2. **No command, Make target, environment variable or package carries a robot's name or "lab".** A
    robot is always a value: `--robot`, `ROBOT=`, `robots/<robot>/`, files, runs. A robot's own
    package lives in its folder (`robots/duck/src/duck/`), the one place its name is its role. So
-   the NXT-only parts of nxt-web go to `robots/nxt-shooterbot/`: the brick link (`robot.py`), its
-   configuration, its recorder and its page. Only the gate server and the MuJoCo world become
-   generic (`outpost_gate`, the host's `mujoco` adapter). A simulator's name appears only as an
-   adapter module inside the host library, never in a command, a target or a variable. Mission
-   Control is named "Mission Control" everywhere, and "control" is not a third name for it
-   (`sync-mission-control`, not `sync-control`).
+   the NXT-only parts of nxt-web go to `robots/nxt-shooterbot/` (the operator, 2026-12-11): the
+   brick link (`robot.py`), its configuration, its recorder and its page. Only the gate server
+   and the MuJoCo world become generic (`outpost_gate`, the host's `mujoco` adapter). A
+   simulator's name appears only as an adapter module inside the host library, never in a
+   command, a target or a variable. Mission Control is named "Mission Control" everywhere, and
+   "control" is not a third name for it (`sync-mission-control`, not `sync-control`).
 3. **One word per concept,** as defined in the target architecture's section 2: robot, profile and
    variant, environment, simulator, engine, host, gate and gate program, connector, navigator,
    payload, referee (with the evaluator as its judging part), runner, placement, dock, run, mission,
