@@ -319,7 +319,7 @@ def put(r: Path, rel: str, text: str):
 
 OLD = "duck_lab.nav.client"
 got = run(lambda r: (put(r, "scripts/golden.py", "from duck_lab.nav.frames import Localizer\n"),
-                     put(r, "nav2/bridge.py", "import duck_lab.nav.explore_run as x\n"),
+                     put(r, "tools/bridge.py", "import duck_lab.nav.explore_run as x\n"),
                      put(r, "apps/observatory/web/shell/eye.js", "// duck_lab.nav.cliff's default\n"),
                      put(r, "robots/duck/profiles.json", '{"about": "see duck_lab.plugins.interfaces"}\n'),
                      put(r, "robots/duck/extra.toml", '# duck_lab.nav.side_drops\n'),
@@ -338,7 +338,7 @@ got = run(lambda r: (put(r, "robots/duck/a.py", "from duck_lab.nav import frames
                      put(r, "robots/duck/b.py", "from duck_lab.nav import (\n    body,\n    sweep as sw,\n)\n"),
                      put(r, "robots/duck/c.py", "from duck_lab.plugins import interfaces\n"),
                      put(r, "robots/duck/d.py", "import duck_lab.nav.grid as g\n"),
-                     put(r, "nav2/bridge.py", "from duck_lab.nav import cliff\n")))
+                     put(r, "tools/bridge.py", "from duck_lab.nav import cliff\n")))
 check("must fail: `from duck_lab.nav import <alias>` or `cliff` fails too, in one line or in a parenthesis (the line of the name), and from duck_lab.plugins import interfaces",
       len(got) == 5 and any("bridge.py:1" in g for g in got) and any("a.py:1" in g for g in got) and any("b.py:3" in g for g in got) and any("c.py:1" in g for g in got)
       and any("d.py:1" in g for g in got), got)

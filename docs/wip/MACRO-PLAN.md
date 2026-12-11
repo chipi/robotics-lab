@@ -51,9 +51,11 @@ The names that live on every machine, in production and in other repos, so they 
 (ADR-0041 decision 11):
 
 - the packages: `labrunner` → `outpost_runner`, `simhost` → `outpost_host`, `legoconnect` →
-  `outpost_connect`, `duck_lab` → `robots/duck/src/duck/`, `nxt_lab` → `outpost_gate` with its
-  NXT-only parts to `robots/nxt-shooterbot/`; one commit per package with its importers and the
-  boundary table (and its text rule's self-test);
+  `outpost_connect`, `duck_lab` → `robots/duck/src/duck/`; one commit per package with its
+  importers and the boundary table (and its text rule's self-test). `nxt_lab` moves in C2
+  instead. Its split (the gate server to `outpost_gate`, the MuJoCo world to the host's adapter,
+  the NXT-only parts to `robots/nxt-shooterbot/`) is the one-gate-app work, and renaming it in B1
+  would rename it twice (2026-12-11);
 - the variables `ROBOTICS_LAB_*` → `OUTPOST_*`, except `ROBOTICS_LAB_HOST` and
   `ROBOTICS_LAB_SIM_LOCK*`, which phase C removes; `MINIVIEW_*` dropped;
 - the folders `~/.config/outpost/` and `~/.local/state/outpost/`, with the operator's go per

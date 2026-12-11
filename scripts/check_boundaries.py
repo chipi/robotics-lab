@@ -31,7 +31,7 @@ host file's JSON directly, and it does not scan scripts/ (no project there).
 The paths RFC-0038 step 8 removed are a text rule, because an alias is named in strings, comments, JSON, a Makefile and the docs, not only in
 imports: the fifteen `duck_lab.nav.<name>` and `duck_lab.plugins.interfaces` aliases (REMOVED) and `duck_lab.nav.cliff` (gone since the numbers
 moved to the duck's profile) fail anywhere in a `*.py`, `*.js`, `*.json`, `*.toml`, `*.md`, the Makefile and `.github/workflows`, in a project or
-not (scripts/, nav2/); in a `*.py` also `from duck_lab.nav import <alias>` (one line or a parenthesis) and `from duck_lab.plugins import
+not (scripts/, a folder outside the projects); in a `*.py` also `from duck_lab.nav import <alias>` (one line or a parenthesis) and `from duck_lab.plugins import
 interfaces`. A path with slashes (`duck_lab/nav/frames.py`, an old file read from git or a base checkout) is not read. The history folders (HISTORY_DIRS)
 keep the paths as they were when written; this file and its self-test name them and are not read.
 

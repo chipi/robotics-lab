@@ -28,17 +28,10 @@ worldmodel = { path = "../../libs/worldmodel", editable = true }
 [project.scripts]
 duck-record = "duck_lab.record:main"
 duck-to-rerun = "duck_lab.to_rerun:main"
-duck-go = "labrunner.aliases:duck_go"
-duck-eval = "labrunner.aliases:duck_eval"
-duck-explore = "labrunner.aliases:duck_explore"
 duck-site = "duck_lab.site_cli:main"
 duck-replay = "duck_lab.replay:main"
 duck-model = "duck_lab.model_cli:main"
-duck-rooms = "labrunner.aliases:duck_rooms"
 duck-world = "duck_lab.world:main"
-duck-challenge = "labrunner.aliases:duck_challenge"
-duck-gate = "labrunner.aliases:duck_gate"
-duck-nav-server = "labrunner.aliases:duck_nav_server"
 duck-payload = "duck_lab.payload:main"
 duck-pic = "duck_lab.miniview:main"
 
