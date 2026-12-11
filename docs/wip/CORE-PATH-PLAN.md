@@ -133,11 +133,16 @@ ADR draft), committed failing, under `scripts/sim-lock`.
   repeating; `:249` and `:308-331` brought up to date.
 - **Validation:** `make docs-validate`.
 
-### C2. The fix, all three robot entries
+### C2. The fix, all three robots
 
-The bring-up command, placement in `lab-nav-server`, the host file per robot, the EV3's truth off
-the gate port. The stack-assembling tests (`test_nxt_navigator_sim.py`, `test_ev3_navigator_sim.py`,
-`sim_duck.py`'s own assembly) are replaced by C1's path or moved to the runner's tests;
+First the LEGO robots made one approach (ADR-0040 decision 10): one LEGO-on-MuJoCo host kind with
+the gate program and model as parameters, one truth port off the gate for both, one Mission Control
+adapter for a LEGO gate. Validated by the existing NXT and EV3 tests unchanged in outcome, before
+the tests themselves move.
+
+Then the bring-up command, placement in `lab-nav-server`, the host file per robot. The
+stack-assembling tests (`test_nxt_navigator_sim.py`, `test_ev3_navigator_sim.py`, `sim_duck.py`'s
+own assembly) are replaced by C1's path or moved to the runner's tests;
 `TESTS_EXTRA["mission_control"]` narrowed. The runner's courses switched to the same bring-up and
 placement.
 

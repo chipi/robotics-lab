@@ -123,6 +123,25 @@ document named the path as the rule.
 9. **What stays:** the truth rule (ADR-0022: the navigator gets only the goal and the robot's
    sockets); Mission Control never imports `simhost` or `labrunner` (`scripts/check_boundaries.py:91`);
    a simulator is a host kind (ADR-0027).
+10. **The LEGO robots share one approach; only the gate program differs** (the operator,
+    2026-12-11). Each simulator keeps its robot's real gate program, with MuJoCo in place of the
+    brick, so the simulation runs the same lease, deadman and stop rules the robot does: the NXT's
+    gate is nxt-web on the PC (the NXT brick cannot run it), the EV3's is `ev3_gate.py` on the
+    brick (ev3dev runs it). Already shared: the MuJoCo world (`nxt_lab.mj_world.MjWorld`, which
+    `apps/ev3-gate/ev3_sim_mujoco.py:26` imports), `lego-connect`, the gate protocol, the navigator.
+    Made one:
+    - **one host kind**, LEGO on MuJoCo, with the gate program and the robot's model as parameters,
+      in place of `nxt-mujoco-sim` and `ev3-mujoco-sim` (`libs/simhost/src/simhost/nxt.py`, `ev3.py`:
+      the same restart, wait for the start pose, then `lego-connect`);
+    - **one truth port** of the same shape for both, off the gate (with 8), in place of nxt-web's
+      HTTP truth and the EV3 gate's `sim.truth`;
+    - **one Mission Control adapter** for a LEGO gate, configured by what the gate reports, in place
+      of `nxt.py` and `ev3.py` (`ev3.py` is already the NXT adapter on another socket);
+      nxt-web's own page and recording stay the NXT's, because they are the real NXT's;
+    - **one test**, run per robot and environment (7).
+
+    A third LEGO robot (the Track3r, the Spike3r) is then a profile, a model and a choice of gate
+    program, not new code.
 
 ## Consequences
 
