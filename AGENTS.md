@@ -33,7 +33,7 @@ does not fit it is a bug, not a second design.
 3. **Mission Control drives missions** with a selected robot in a selected simulator, or on the
    real robot. The operator chooses a robot, then one of its environments (a simulator its
    registration supports, or `real`); underneath, the installation keeps one entry per robot and
-   environment (ADR-0040, Proposed; today a robot file binds both,
+   environment (ADR-0040, Accepted, not built; today a robot file binds both,
    `apps/mission-control/src/mission_control/robots.py:668-684`). Mission Control gives the goal
    to the robot's `lab-nav-server`; the navigator runs it.
 4. **Every run lands in the Observatory**, with what produced it.

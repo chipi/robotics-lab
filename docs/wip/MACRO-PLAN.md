@@ -171,9 +171,9 @@ Also after phase E:
 | Phase | Item | Status | Where |
 | --- | --- | --- | --- |
 | A | A1 the target architecture | the advisor's review applied; the operator's seven decisions recorded | TARGET-ARCHITECTURE.md |
-| A | A2 ADR-0041 | Proposed; for the advisor's review and acceptance | ADR-0041 |
-| A | A3 ADR-0040 | Proposed; decisions 10 (5601fb4b) and 11 added; for the advisor's review and acceptance | ADR-0040 |
-| A | A4 RFC-0045 | committed before the core path (4949d29b); uncommitted LEGO edits to discard; rewrite waits for A3 | |
+| A | A2 ADR-0041 | Accepted, 2026-12-11 | ADR-0041 |
+| A | A3 ADR-0040 | Accepted, 2026-12-11, with decisions 10 and 11 | ADR-0040 |
+| A | A4 RFC-0045 | revision 2 on the core path drafted; for the advisor's review, then the operator's (its open question 1 is the operator's) | |
 | A | A5 RFC-0044 | Draft; its review not yet applied | |
 | A | A6 the `mcp` dependency | approved for the runner, 2026-12-11 | |
 | B1 | the global names | waits for gate A | |

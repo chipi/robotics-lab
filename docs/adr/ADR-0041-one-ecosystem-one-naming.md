@@ -1,7 +1,7 @@
 # ADR-0041 — One ecosystem, one naming: outpost, components by role, no robot names in commands
 
-**Status:** Proposed, 2026-12-11, revised after the advisor's review. Items marked "(the
-operator)" were decided by the operator on 2026-12-11; the rest are proposed for acceptance. An
+**Status:** Accepted, 2026-12-11, by the operator, after the advisor's review. Items marked "(the
+operator)" were the operator's own choices; the rest were proposed and accepted with the ADR. An
 architecture ADR. Nothing is renamed.
 **Date:** 2026-12-11
 **Context documents:** [the target architecture](../wip/TARGET-ARCHITECTURE.md) (the proposal this

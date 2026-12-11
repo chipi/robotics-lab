@@ -1,7 +1,7 @@
 # ADR-0040 — The core path: a robot in an environment is brought up, placed and driven through Mission Control, and every run lands in the Observatory
 
-**Status:** Proposed, 2026-12-11; revised after the advisor's review (Fable 5.1), for the
-operator's decision. An architecture ADR. Nothing is built.
+**Status:** Accepted, 2026-12-11, by the operator, after two reviews by the advisor (Fable 5.1).
+An architecture ADR. Nothing is built.
 **Date:** 2026-12-11
 **Context documents:** the repo root's `AGENTS.md` (the core model),
 [the plan](../wip/CORE-PATH-PLAN.md) (the surveys and the review behind this),
