@@ -2,14 +2,14 @@
 
     cd apps/mission-control && uv run --frozen python tests/sim_ev3.py [--only start,drive,...]      # make sim-ev3
 
-NOT in `make test-control`: it starts the EV3 gate with --sim-mujoco (apps/ev3-gate) through simhost, the host kind `ev3-mujoco-sim`, in
+NOT in `make test-control`: it starts the EV3 gate on a simulated brick (apps/ev3-gate/ev3_sim.py) through simhost, the host kind `ev3-mujoco-sim`, in
 nxt-web's venv (MuJoCo), and drives for about a minute. It needs no brick, no Pollen and no Observatory (nothing records the EV3's runs yet:
 docs/wip/lego-v1/record_ev3_run.py is the stand-in), and moves nothing real. Needs the meshes (make ldraw-fetch robots-lego). Everything it
 writes goes to a folder of its own in the system temp dir: the test installation file, the host file, Mission Control's state.
 
 The processes: the gate (a subprocess simhost starts and stops, so it is the robot's gate), Mission Control (this process, its HTTP API on a
-free port). The driver is a client of Mission Control's API alone. Evaluated by the simulator's truth (the gate's `sim.truth`, through
-simhost's reader): the gate's own status says what the brick would have done, the truth says where the robot is."""
+free port). The driver is a client of Mission Control's API alone. Evaluated by the simulator's truth (the simulator's `/api/sim/truth`, on a
+port of its own, through simhost's reader): the gate's own status says what the brick would have done, the truth says where the robot is."""
 
 import argparse
 import atexit
@@ -90,7 +90,7 @@ os.environ["OUTPOST_INSTALLATION"] = str(tmp / "installation.json")
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"ev3-base": {
     "registration": str(REPO / "robots" / "ev3-base" / "registration.json"), "variant": "sim", "placement": "workstation"}}}))
 (tmp / "host.json").write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": RID, "state": str(tmp / "sim-state"),
-                                           "ev3_gate": {"gate": GATE, "project": str(REPO / "apps" / "nxt-web")}, "scene": str(SCENE), "start": list(START)}))
+                                           "ev3_gate": {"gate": GATE, "truth_port": free_port(), "project": str(REPO / "apps" / "nxt-web")}, "scene": str(SCENE), "start": list(START)}))
 HOST = outpost_host.load(tmp / "host.json")
 
 file = json.loads((CONTROL / "robots.ev3-mujoco" / f"{RID}.json").read_text())

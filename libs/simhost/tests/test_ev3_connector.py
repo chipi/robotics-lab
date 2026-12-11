@@ -1,6 +1,6 @@
 """The EV3 host kind starts the LEGO connector in front of the EV3 gate (RFC-0038 step 11, as step 9b did for the NXT): `reset` leaves a live `robot` socket
 that answers `hello` and a `robot.state` with the gate's tacho behind it, and a `depth` socket that streams `range.frame`; a second reset restarts both; `down`
-stops the connector with the gate and leaves no socket. The truth stays the gate's own `sim.truth`. Real ev3_gate.py --sim-mujoco and real lego-connect, on free
+stops the connector with the gate and leaves no socket. The truth stays on its own HTTP port. Real ev3_sim.py (ev3_gate.py on a simulated brick) and real lego-connect, on free
 loopback ports, nothing of the duck's, no brick. MuJoCo needs the built meshes (make ldraw-fetch robots-lego), else this prints SKIP and says why.
 Needs nxt-web's venv (make nxt-sync) and the connector's (make libs-sync). Run: make test-simhost-nxt, or `uv run python tests/test_ev3_connector.py` in libs/simhost."""
 
@@ -75,8 +75,8 @@ def rpc_lines(path, requests, want, seconds=10.0):
     return messages
 
 
-state, gate = tmp / "st", free_port()
-RAW = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(state), "ev3_gate": {"gate": f"127.0.0.1:{gate}", "project": str(PROJECT)},
+state, gate, truth_port = tmp / "st", free_port(), free_port()
+RAW = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(state), "ev3_gate": {"gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(PROJECT)},
        "scene": str(REPO / "scenes" / "apartment" / "scene.json"), "start": [0, 2.3, math.pi / 2]}
 plain = outpost_host.parse(RAW, tmp / "plain.json")
 check("a host with no connector block has no robot or depth socket, as before, and no gate socket either",
@@ -105,7 +105,7 @@ try:
     got = [x["params"] for x in frames if x.get("method") == "range.frame"]
     check("the depth socket answers range.stream and streams range.frame {t_ns, range_m, seq}",
           len(got) >= 5 and all(set(f) == {"t_ns", "range_m", "seq"} for f in got) and all(b["seq"] > a["seq"] for a, b in zip(got, got[1:])), frames[:3])
-    check("the truth is the gate's own port, not the connector's", outpost_host.truth_address(h) == ("127.0.0.1", gate) and ev3._at_start(h), outpost_host.truth_address(h))
+    check("the truth is on its own port, not the gate's or the connector's", outpost_host.truth_address(h) == ("127.0.0.1", truth_port) and ev3._at_start(h), outpost_host.truth_address(h))
     first = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))
     outpost_host.reset(h)
     second = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))

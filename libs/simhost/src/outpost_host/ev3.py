@@ -1,8 +1,9 @@
-"""The host kind `ev3-mujoco-sim` (LEGO-V1 step 2, RFC-0037): the EV3's gate (apps/ev3-gate/ev3_gate.py) run with --sim-mujoco, its hardware the
-EV3 two-wheel base in MuJoCo (robots/ev3-base), in nxt-web's venv (the one with MuJoCo and nxt_lab; the gate program itself is standard
-library). Modelled on `nxt-mujoco-sim` (nxt.py): its reset is a restart of that process at the start pose; its truth is the gate's own
-read-only `sim.truth` method on the gate's port, which commands nothing and so needs no lease. Mission Control reaches the robot at the
-same address (the robot file's adapter.gate). Standard library only.
+"""The host kind `ev3-mujoco-sim` (LEGO-V1 step 2, RFC-0037): the EV3's gate program (apps/ev3-gate/ev3_gate.py) on a simulated brick, started as
+apps/ev3-gate/ev3_sim.py: its hardware the EV3 two-wheel base in MuJoCo (robots/ev3-base), in nxt-web's venv (the one with MuJoCo and nxt_lab; the
+gate program itself is standard library). Modelled on `nxt-mujoco-sim` (nxt.py): its reset is a restart of that process at the start pose; its
+truth is `GET /api/sim/truth` on a port of its own (the host file's `ev3_gate.truth_port`), not the gate's: read-only, it commands nothing and so
+needs no lease (ADR-0040 decision 8). Mission Control reaches the robot at the gate's address (the robot file's adapter.gate). Standard library
+only.
 
 A restart answers its first truth with the start pose, so this reset meets "returns only when the simulator is settled" without
 exercising it (NXT-D0 §1, item 5): the world is created at rest and advances only on commands."""
@@ -39,6 +40,7 @@ def parse(d: dict, source: Path) -> Ev3Host:
 
 
 def _call(address: str, method: str, timeout: float = 2.0) -> dict:
+    """One JSON-RPC call on the gate (`robot.health`: the gate answers). The truth is not asked here: it is on its own port."""
     ghost, _, gport = address.rpartition(":")
     with socket.create_connection((ghost, int(gport)), timeout=timeout) as s:
         s.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "method": method}) + "\n").encode())
@@ -49,8 +51,8 @@ def _call(address: str, method: str, timeout: float = 2.0) -> dict:
 
 
 def read_truth(host: Ev3Host) -> tuple:
-    """(wall_ns, (x, y, yaw)) now, from the gate's simulated hardware (ev3_sim_mujoco.MujocoHardware.sim_truth)."""
-    r = _call(host.gate, "sim.truth")
+    """(wall_ns, (x, y, yaw)) now, from the simulated brick's world over HTTP (ev3_sim_mujoco.MujocoHardware.sim_truth)."""
+    r = nxt._get(f"http://{host.gate.rpartition(':')[0]}:{host.truth_port}/api/sim/truth")
     return r["wall_ns"], tuple(r["pose"])
 
 
@@ -97,8 +99,8 @@ def _command(host: Ev3Host, scene) -> list:
         raise RuntimeError(f"{python} does not exist: run `uv sync --extra mujoco` in {host.project} (the host file's ev3_gate.project)")
     x, y, yaw = host.start
     ghost, _, gport = host.gate.rpartition(":")
-    return [str(python), str(host.program), "--sim-mujoco", str(host.model), "--world", str(scene or host.scene), "--host", ghost, "--port", gport,
-            "--start", str(x), str(y), str(math.degrees(yaw))]
+    return [str(python), str(host.program), "--model", str(host.model), "--world", str(scene or host.scene), "--host", ghost, "--port", gport,
+            "--truth-port", str(host.truth_port), "--start", str(x), str(y), str(math.degrees(yaw))]
 
 
 def _at_start(host: Ev3Host) -> bool:
@@ -160,8 +162,8 @@ def down(host: Ev3Host, scene=None) -> None:
 
 
 def address(host: Ev3Host) -> tuple:
-    ghost, _, gport = host.gate.rpartition(":")
-    return ghost, int(gport)
+    """Where the truth is served: the truth port, which the referee counts connections to (the gate's is not it)."""
+    return host.gate.rpartition(":")[0], host.truth_port
 
 
 world = nxt.world

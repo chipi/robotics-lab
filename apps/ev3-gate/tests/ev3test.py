@@ -11,6 +11,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 import ev3_gate  # noqa: E402
 
 PROGRAM = ev3_gate.__file__
+SIM_PROGRAM = str(Path(PROGRAM).with_name("ev3_sim.py"))      # the workstation wrapper: found beside the program under test, a mutant copy or the real one
 failures: list = []
 
 

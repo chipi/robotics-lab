@@ -1,4 +1,4 @@
-"""The EV3's facts say what runs (acceptance gap N2, for the EV3): under ev3_gate.py --sim-mujoco the Interface says `simulated true` and the engine, as the
+"""The EV3's facts say what runs (acceptance gap N2, for the EV3): under ev3_sim.py (the gate on a simulated brick) the Interface says `simulated true` and the engine, as the
 NXT's does, and not "ev3dev, on the brick, fake false"; the brick's own facts and the plain --fake are as they were. No gate runs here: the adapter reads
 a stand-in for the gate's state and health.
 Run: make test-control"""

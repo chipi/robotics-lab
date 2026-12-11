@@ -1,6 +1,6 @@
-"""The LEGO connector in front of the EV3 gate on MuJoCo (RFC-0038 step 11): ev3_gate.py --sim-mujoco in the apartment on a free loopback port (nxt-web's
+"""The LEGO connector in front of the EV3 gate on MuJoCo (RFC-0038 step 11): ev3_sim.py (ev3_gate.py on a simulated brick) in the apartment on a free loopback port (nxt-web's
 venv: MuJoCo and nxt_lab), the connector in front of it, and this test speaks to the connector's Unix socket as the navigator's client does. The truth is
-the gate's own `sim.truth`, which the connector never sees. What it holds that test_nxt_sim.py cannot: the EV3 gate's `tacho` and `motors` (the ports are
+the simulator's own HTTP port, `/api/sim/truth`, which the connector never sees. What it holds that test_nxt_sim.py cannot: the EV3 gate's `tacho` and `motors` (the ports are
 B left and C right, the NXT's the other way round), the heading from the gyro, the joints, and that the connector's belief follows the truth.
 Needs nxt-web's venv (make nxt-sync) and the built meshes (make ldraw-fetch robots-lego); without the meshes it says SKIP.
 Run: make test-lego-connector, or `uv run python tests/test_ev3_sim.py` in libs/legoconnect."""
@@ -10,11 +10,11 @@ import json
 import math
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 from robotgate import LeaseLost, check_protocol, lease_lost
@@ -24,7 +24,7 @@ from outpost_connect import connector, settings
 
 REPO = Path(__file__).resolve().parents[3]
 NXT_PY = os.environ.get("NXT_PY", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "python"))
-GATE = REPO / "apps" / "ev3-gate" / "ev3_gate.py"
+GATE = REPO / "apps" / "ev3-gate" / "ev3_sim.py"
 MODEL = REPO / "robots" / "ev3-base" / "robot.xml"
 APARTMENT = REPO / "scenes" / "apartment" / "scene.json"
 PROFILE = REPO / "robots" / "ev3-base" / "profile.json"
@@ -63,29 +63,29 @@ if not Path(NXT_PY).is_file():
 
 tmp = Path(tempfile.mkdtemp(prefix="lc3-"))
 atexit.register(shutil.rmtree, tmp, True)
-gate = subprocess.Popen([NXT_PY, str(GATE), "--sim-mujoco", str(MODEL), "--world", str(APARTMENT), "--start", *map(str, START), "--port", "0"],
+gate = subprocess.Popen([NXT_PY, str(GATE), "--model", str(MODEL), "--world", str(APARTMENT), "--start", *map(str, START), "--port", "0", "--truth-port", "0"],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-line = gate.stdout.readline()
-if "listening on" not in line:
-    print("FAIL the EV3 gate did not start:", line + gate.stdout.read())
+lines = [gate.stdout.readline(), gate.stdout.readline()]            # the truth's line, then the gate's
+if not ("truth on " in lines[0] and "listening on " in lines[1]):
+    print("FAIL the EV3 gate did not start:", "".join(lines) + gate.stdout.read())
     sys.exit(1)
-PORT = int(line.split("listening on ")[1].split()[0].rsplit(":", 1)[1])
+TRUTH_PORT = int(lines[0].split("truth on ")[1].split()[0].rsplit(":", 1)[1])
+PORT = int(lines[1].split("listening on ")[1].split()[0].rsplit(":", 1)[1])
 
 
-def gate_call(method):
-    with socket.create_connection(("127.0.0.1", PORT), timeout=60) as s:
-        s.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "method": method}) + "\n").encode())
-        return json.loads(s.makefile("r").readline())["result"]
+def truth_get(path):
+    with urllib.request.urlopen(f"http://127.0.0.1:{TRUTH_PORT}{path}", timeout=60) as r:
+        return json.loads(r.read())
 
 
 def truth():
-    return tuple(gate_call("sim.truth")["pose"])
+    return tuple(truth_get("/api/sim/truth")["pose"])
 
 
 server = hub = stream = None
 clients = []
 try:
-    geo = gate_call("sim.geometry")
+    geo = truth_get("/api/sim/geometry")
     robot = settings.load(None, PROFILE, sprocket_diameter_m=geo["sprocket_diameter_m"], track_width_m=geo["track_width_m"])
     check("the EV3 profile turns the gyro path on and names the two wheels as its joints", robot.gyro is True and robot.joints == ("left", "right"), robot)
     SOCK = tmp / "robot.sock"

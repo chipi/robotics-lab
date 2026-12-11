@@ -1,4 +1,4 @@
-"""The EV3's gate on MuJoCo hardware (LEGO-V1 step 2, RFC-0037): ev3_gate.py --sim-mujoco drives robots/ev3-base in the apartment, and the
+"""The EV3's gate on MuJoCo hardware (LEGO-V1 step 2, RFC-0037): ev3_sim.py (ev3_gate.py on a simulated brick) drives robots/ev3-base in the apartment, and the
 gate's own rules (the 15 cm forward stop, the 0.6 s deadman) act on what the physics reads. The program runs as a subprocess on a free
 loopback port and is driven over the socket, as Mission Control drives it. Nothing here touches a brick.
 
@@ -13,7 +13,10 @@ import sys
 import time
 from pathlib import Path
 
-from ev3test import PROGRAM, Wire, check, finish
+import urllib.error
+import urllib.request
+
+from ev3test import SIM_PROGRAM, Wire, check, finish
 
 REPO = Path(__file__).resolve().parents[3]
 XML = REPO / "robots" / "ev3-base" / "robot.xml"
@@ -35,13 +38,18 @@ import ev3_sim_mujoco  # noqa: E402
 
 class SimBrick:
     def __init__(self):
-        self.proc = subprocess.Popen([sys.executable, PROGRAM, "--sim-mujoco", str(XML), "--world", str(SCENE), "--start",
-                                      str(START[0]), str(START[1]), str(math.degrees(START[2])), "--port", "0"],
+        self.proc = subprocess.Popen([sys.executable, SIM_PROGRAM, "--model", str(XML), "--world", str(SCENE), "--start",
+                                      str(START[0]), str(START[1]), str(math.degrees(START[2])), "--port", "0", "--truth-port", "0"],
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        line = self.proc.stdout.readline()
-        if "listening on" not in line:
-            raise RuntimeError("the program did not start: {!r}".format(line + self.proc.stdout.read()))
-        self.port = int(line.split("listening on ")[1].split()[0].rsplit(":", 1)[1])
+        lines = [self.proc.stdout.readline(), self.proc.stdout.readline()]       # the truth's line, then the gate's
+        ports = {}
+        for line in lines:
+            for what in ("truth on ", "listening on "):
+                if what in line:
+                    ports[what] = int(line.split(what)[1].split()[0].rsplit(":", 1)[1])
+        if len(ports) != 2:
+            raise RuntimeError("the program did not start: {!r}".format("".join(lines) + self.proc.stdout.read()))
+        self.truth_port, self.port = ports["truth on "], ports["listening on "]
 
     def stop(self):
         if self.proc.poll() is None:
@@ -53,8 +61,13 @@ class SimBrick:
         self.proc.stdout.close()
 
 
+def get(path):
+    with urllib.request.urlopen("http://127.0.0.1:{}{}".format(brick.truth_port, path), timeout=60) as r:
+        return json.loads(r.read())
+
+
 def truth(wire):
-    return wire.call("sim.truth")["pose"]
+    return get("/api/sim/truth")["pose"]
 
 
 def drive(wire, left, right, seconds, until=None):
@@ -87,9 +100,18 @@ try:
           and st["battery_mv"] == ev3_sim_mujoco.BATTERY_MV, {k: st.get(k) for k in ("simulated", "fake", "battery_mv")})
     check("the gate serves the NXT gate's methods on it: connected, a range sensor, a gyro, positions at 0", st["connected"] is True and st["has_range"] is True
           and st["gyro"] is not None and st["positions"] == {"left": 0, "right": 0}, st)
-    t0 = w.call("sim.truth")
-    check("the truth is read-only and open (no lease): the start pose, within 1 mm and 1 mrad",
+    t0 = get("/api/sim/truth")
+    check("the truth is read-only and open (no lease), on its own HTTP port: the start pose, within 1 mm and 1 mrad",
           abs(t0["pose"][0] - START[0]) < 1e-3 and abs(t0["pose"][1] - START[1]) < 1e-3 and abs(t0["pose"][2] - START[2]) < 1e-3 and "wall_ns" in t0, t0)
+    refused = w.send("sim.truth")
+    check("the gate's port has no simulator method: sim.truth and sim.geometry are method-not-found there (ADR-0040 decision 8)",
+          refused.get("error", {}).get("code") == -32601 and w.send("sim.geometry").get("error", {}).get("code") == -32601, refused)
+    try:
+        get("/api/nothing")
+        missing = None
+    except urllib.error.HTTPError as exc:
+        missing = exc.code
+    check("the truth port answers only its two paths: another is a 404", missing == 404, missing)
     face = north_wall_face(START[0], START[1])
     r0 = w.call("robot.state")["range_m"]
     check("the range sensor sees the north wall: its reading is the wall's face less the sensor's place (about 9 cm ahead of the centre), within 3 cm",

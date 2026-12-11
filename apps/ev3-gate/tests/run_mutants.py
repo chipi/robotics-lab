@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SOURCE = (HERE.parent / "ev3_gate.py").read_text()
 SIM = (HERE.parent / "ev3_sim_mujoco.py").read_text()      # the MuJoCo hardware, mutated by the tests that need MuJoCo (a 6th item "sim")
+WRAPPER = (HERE.parent / "ev3_sim.py").read_text()          # copied beside them unmutated: it loads the program beside itself
 
 # (name, the text in the program, what replaces it, the test that must fail, a fragment of the check that must be the one that fails)
 MUTANTS = [
@@ -65,6 +66,7 @@ survivors = []
 with tempfile.TemporaryDirectory(prefix="ev3-mutants-") as tmp:
     (Path(tmp) / "ev3_gate.py").write_text(SOURCE)
     (Path(tmp) / "ev3_sim_mujoco.py").write_text(SIM)
+    (Path(tmp) / "ev3_sim.py").write_text(WRAPPER)
     loaded = subprocess.run([sys.executable, "-c", "import ev3test; print(ev3test.PROGRAM)"], env=dict(os.environ, PYTHONPATH=tmp), cwd=str(HERE),
                             stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
     assert loaded == str(Path(tmp) / "ev3_gate.py"), "the tests would not load the copy: " + loaded

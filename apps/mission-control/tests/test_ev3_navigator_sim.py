@@ -1,15 +1,15 @@
 """The EV3 base's navigator, end to end in MuJoCo (RFC-0038 step 11, as test_nxt_navigator_sim.py is for the NXT): the runner in front of the core's navigator, the
-EV3 gate on MuJoCo and the LEGO connector under it (simhost, the host kind ev3-mujoco-sim with a connector block), and a goal judged by the simulator's truth.
+EV3 gate on a simulated brick (ev3_sim.py) and the LEGO connector under it (simhost, the host kind ev3-mujoco-sim with a connector block), and a goal judged by the simulator's truth.
 
     cd apps/mission-control && uv run python tests/test_ev3_navigator_sim.py [--keep]
 
-The processes, all started here on free loopback ports and stopped by pid at the end: ev3_gate.py --sim-mujoco in the apartment and `lego-connect` in front of
+The processes, all started here on free loopback ports and stopped by pid at the end: ev3_sim.py in the apartment and `lego-connect` in front of
 it (simhost's `reset`), `lab-nav-server` (outpost_runner.navapi) and, under it, the navigator the EV3's registration names (`python -m navcore.generic`). This process
 is the client of the navigator API (the duck's `DuckNavigatorClient`, which Mission Control's adapters make for it). Nothing of the duck is started or read.
 
 One run per goal, each on a freshly reset simulator: the scene mode (the robot at (0, 2.3), the goal at (1.0, 2.3) across the bedroom's wall: through the door gap),
 and a prior map (a floor plan as a file of its own). The free box is refused (the apartment has stairs the EV3 cannot sense). "Reached" is the simulator's truth, not
-the navigator's belief: the runner's truth log (the gate's `sim.truth`) ends within the profile's evaluator.reached_m of the goal, the runner's truth guard finds no
+the navigator's belief: the runner's truth log (the simulator's `/api/sim/truth`, on a port of its own) ends within the profile's evaluator.reached_m of the goal, the runner's truth guard finds no
 contact and no drop approached, and, at the end, the heading the connector took from the gyro is the truth's within 0.1 rad. Each run is read back as the
 Observatory reads it (runfile.catalog): range frames, the wheels' joints, no reject, the map record.
 Needs apps/nxt-web (make nxt-sync), libs/legoconnect and libs/navcore (make libs-sync) and the built meshes (make ldraw-fetch robots-lego); without them it says SKIP."""
@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 from common import check, finish
@@ -42,7 +43,7 @@ NXT_PROJECT = REPO / "apps" / "nxt-web"
 SCENE_FILE = REPO / "scenes" / "apartment" / "scene.json"
 REGISTRATION = REPO / "robots" / "ev3-base" / "registration.json"
 MESHES = REPO / "robots" / "ev3-base" / "meshes" / "chassis_collision.stl"
-# the wheels' geometry the model's own tachos imply (the gate's sim.geometry, measured on the model: a turn on the spot), given to the connector as a robot's
+# the wheels' geometry the model's own tachos imply (the truth port's /api/sim/geometry, measured on the model: a turn on the spot), given to the connector as a robot's
 # calibration would give it; it is the simulation's, not a measurement of a brick
 GEOMETRY = (0.056002, 0.11389471044356042)
 SCENE_RUN = {"start": (0.0, 2.3, math.pi / 2), "goal": (1.0, 2.3)}
@@ -117,7 +118,7 @@ if not ARGS.keep:
 else:
     print(f"working in {tmp}", flush=True)
 obs = tmp / "obs"
-gate, nav_port = free_port(), free_port()
+gate, truth_port, nav_port = free_port(), free_port(), free_port()
 nav_address = f"127.0.0.1:{nav_port}"
 installed = tmp / "installation.json"
 installed.write_text(json.dumps({"installation": 1, "robots": {"ev3-base": {
@@ -131,13 +132,14 @@ tally: list = []
 def host_for(start: tuple):
     file = tmp / f"host-{round(start[0] * 10)}-{round(start[1] * 10)}.json"
     file.write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(tmp / "sim-state"),
-                                "ev3_gate": {"gate": f"127.0.0.1:{gate}", "project": str(NXT_PROJECT)}, "scene": str(SCENE_FILE), "start": list(start),
+                                "ev3_gate": {"gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(NXT_PROJECT)}, "scene": str(SCENE_FILE), "start": list(start),
                                 "connector": {"sprocket_diameter_m": GEOMETRY[0], "track_width_m": GEOMETRY[1]}}))
     return file, outpost_host.load(file)
 
 
 def truth() -> tuple:
-    return tuple(rpc(f"127.0.0.1:{gate}", "sim.truth")["pose"])
+    with urllib.request.urlopen(f"http://127.0.0.1:{truth_port}/api/sim/truth", timeout=10) as r:
+        return tuple(json.loads(r.read())["pose"])
 
 
 def floor_plan(folder: Path) -> tuple:
@@ -289,6 +291,9 @@ try:
               plan and (plan["pose"], through[:3]))
         observatory(run, "prior", "floor_plan", "prior map", ev["samples"])
         tally.append(("prior", run["started"]["run_key"]))
+    held = rpc(nav_address, "runner.status")["truth_connections"]
+    check("the navigator never connected to the truth (ADR-0022, ADR-0040 decision 8): the referee counted its connections to the truth port after every goal step "
+          f"and the most it saw was 0 ({held})", held["checks"] > 0 and held["max"] == 0, held)
 finally:
     if runner is not None and runner.poll() is None:
         runner.terminate()

@@ -855,14 +855,14 @@ with contextlib.redirect_stdout(shown):
     code = cli.main(["--host", str(write(NXT, "nxt.json")), "show"])
 check("simhost show prints an nxt host", code == 0 and '"nxt_web"' in shown.getvalue(), shown.getvalue()[:200])
 
-# ---- the host kind ev3-mujoco-sim (LEGO-V1 step 2): the EV3's gate with --sim-mujoco, a restart, a truth over the gate's port ---------------
+# ---- the host kind ev3-mujoco-sim (LEGO-V1 step 2): the EV3's gate on a simulated brick (ev3_sim.py), a restart, a truth on a port of its own ------
 from outpost_host import ev3  # noqa: E402
 
 eproj = tmp / "ev3-apps" / "apps" / "nxt-web"          # <repo>/apps/nxt-web: the gate program and the model are found beside it
 (eproj / ".venv" / "bin").mkdir(parents=True)
 (tmp / "ev3-apps" / "apps" / "ev3-gate").mkdir()
-program = tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_gate.py"
-program.write_text("""import json, math, socketserver, sys, time
+program = tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_sim.py"
+program.write_text("""import http.server, json, math, socketserver, sys, threading, time
 a = sys.argv
 host, port = a[a.index("--host") + 1], int(a[a.index("--port") + 1])
 start = [float(v) for v in a[a.index("--start") + 1:a.index("--start") + 4]]
@@ -874,9 +874,21 @@ class H(socketserver.StreamRequestHandler):
     def handle(self):
         for line in self.rfile:
             req = json.loads(line)
-            res = {"wall_ns": time.time_ns(), "pose": pose} if req["method"] == "sim.truth" else {"ok": True}
-            self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": res}) + "\\n").encode())
+            if req["method"] == "sim.truth":      # the gate serves no simulator method (ADR-0040 decision 8)
+                self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "no method"}}) + "\\n").encode())
+            else:
+                self.wfile.write((json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": {"ok": True}}) + "\\n").encode())
+class T(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = json.dumps({"wall_ns": time.time_ns(), "pose": pose}).encode() if self.path == "/api/sim/truth" else b"{}"
+        self.send_response(200 if self.path == "/api/sim/truth" else 404)
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *args):
+        pass
 print(" ".join(a[1:]), flush=True)
+truth_port = int(a[a.index("--truth-port") + 1])
+threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", truth_port), T).serve_forever, daemon=True).start()
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer((host, port), H).serve_forever()
 """ % tmp)
@@ -887,31 +899,37 @@ probe = socket.socket()
 probe.bind(("127.0.0.1", 0))
 efree = probe.getsockname()[1]
 probe.close()
+probe2 = socket.socket()
+probe2.bind(("127.0.0.1", 0))
+etruth = probe2.getsockname()[1]
+probe2.close()
 EV3 = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-mj-1", "state": str(tmp / "ev3-state"),
-       "ev3_gate": {"gate": f"127.0.0.1:{efree}", "project": str(eproj)}, "scene": str(tmp / "scene.json"), "start": [0.5, -1.0, 1.5]}
+       "ev3_gate": {"gate": f"127.0.0.1:{efree}", "truth_port": etruth, "project": str(eproj)}, "scene": str(tmp / "scene.json"), "start": [0.5, -1.0, 1.5]}
 msg = refused(EV3)
 check("an ev3 host is refused when nxt-web's venv cannot import MuJoCo, naming the sync that installs it", "MuJoCo" in msg and "uv sync --extra mujoco" in msg and str(eproj) in msg, msg)
 epy.write_text(f"#!/bin/sh\n[ \"$1\" = -c ] && exit 0\nexec {sys.executable} \"$@\"\n")
 eh = outpost_host.parse(EV3, tmp / "ev3.json")
 check("with MuJoCo importable it loads as an Ev3Host, the gate program and the model found beside the checkout, and reads back from its json",
-      isinstance(eh, outpost_host.Ev3Host) and eh.kind == "ev3-mujoco-sim" and eh.program == tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_gate.py"
+      isinstance(eh, outpost_host.Ev3Host) and eh.kind == "ev3-mujoco-sim" and eh.program == tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_sim.py"
       and eh.model == tmp / "ev3-apps" / "robots" / "ev3-base" / "robot.xml" and outpost_host.parse(eh.as_json(), eh.source) == eh, eh)
 check("it has no Pollen fields and no HTTP url: a duck field is an AttributeError at once", not any(hasattr(eh, a) for a in ("microduck", "sockets", "url", "scenarios")))
 k = outpost_host.KINDS["ev3-mujoco-sim"]
-check("its kind has a truth at the gate's address, names the mujoco engine, and simulates the range and the gyro",
-      outpost_host.has_truth(eh) and outpost_host.truth_address(eh) == ("127.0.0.1", efree) and k.engine == "mujoco" and k.simulates == ("range", "gyro"), outpost_host.truth_address(eh))
+check("its kind has a truth at its own port, not the gate's, names the mujoco engine, and simulates the range and the gyro",
+      outpost_host.has_truth(eh) and outpost_host.truth_address(eh) == ("127.0.0.1", etruth) and eh.truth_port != efree and k.engine == "mujoco" and k.simulates == ("range", "gyro"), outpost_host.truth_address(eh))
 for what, d, fragment in (("a gate that is a URL", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "http://127.0.0.1:8101"}}, "ev3_gate.gate"),
                           ("a gate with no port", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "127.0.0.1"}}, "ev3_gate.gate"),
                           ("ev3_gate without its project", {**EV3, "ev3_gate": {"gate": "127.0.0.1:8101"}}, "ev3_gate"),
+                          ("a truth port that is the gate's", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "truth_port": efree}}, "ev3_gate.truth_port"),
+                          ("a truth port that is a string", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "truth_port": "8100"}}, "ev3_gate"),
                           ("a key of the NXT's", {**EV3, "nxt_web": {}}, "unknown keys"),
                           ("a start of two numbers", {**EV3, "start": [0, 0]}, "start"),
                           ("no scene", {k_: v for k_, v in EV3.items() if k_ != "scene"}, "scene")):
     msg = refused(d)
     check(f"the parse refuses {what}, naming it", fragment in msg and str(tmp / "mj.json") in msg, msg)
 cmd = ev3._command(eh, None)
-check("the command line is the gate program under nxt-web's interpreter with --sim-mujoco, the model, the scene, the gate's host and port, and the start (yaw in degrees)",
-      cmd[:3] == [str(epy), str(eh.program), "--sim-mujoco"] and cmd[3] == str(eh.model) and cmd[cmd.index("--world") + 1] == str(tmp / "scene.json")
-      and cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == str(efree)
+check("the command line is ev3_sim.py under nxt-web's interpreter with --model, the scene, the gate's host and port, the truth port, and the start (yaw in degrees)",
+      cmd[:3] == [str(epy), str(eh.program), "--model"] and cmd[3] == str(eh.model) and cmd[cmd.index("--world") + 1] == str(tmp / "scene.json")
+      and cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == str(efree) and cmd[cmd.index("--truth-port") + 1] == str(etruth)
       and cmd[cmd.index("--start") + 1:] == ["0.5", "-1.0", str(math.degrees(1.5))], cmd)
 ev3.SETTLE_S = 5.0
 (tmp / "mode").write_text("ok")
@@ -919,7 +937,7 @@ outpost_host.reset(eh)
 elog = (eh.state / "ev3-gate.log").read_text()
 first = int((eh.state / "ev3-gate.pid").read_text())
 check("reset starts the gate with the host's start and returns when its truth reads it; a truth reader of the kind reads the same",
-      "--sim-mujoco" in elog and ev3._at_start(eh) and (eh.state / "ev3-gate.pid").exists()
+      f"--truth-port {etruth}" in elog and ev3._at_start(eh) and (eh.state / "ev3-gate.pid").exists()
       and abs(outpost_host.truth_reader(eh).read()[0][0] - 0.5) < 1e-9, elog)
 outpost_host.reset(eh, str(tmp / "other.json"))
 check("a second reset stops the first process, starts another, and takes the scene given instead of the host's",

@@ -15,22 +15,24 @@ python3 apps/ev3-gate/ev3_gate.py --fake --port 8001    # a fake brick to point 
 
 ## On MuJoCo, on the workstation
 
-`--sim-mujoco` gives the gate a simulated brick: `ev3_sim_mujoco.py` (imported only then, so the
-brick's file stays standard library) drives the EV3 base model (`robots/ev3-base/robot.xml`, through
-nxt-web's `MjWorld`) in real time. The gate's own rules run on it: the 0.6 s deadman, the 15 cm
+`ev3_sim.py` is the workstation's wrapper: it loads the brick's `ev3_gate.py` from beside it and runs
+it on a simulated brick, `ev3_sim_mujoco.py`, which drives the EV3 base model
+(`robots/ev3-base/robot.xml`, through nxt-web's `MjWorld`) in real time. The brick's file has no
+simulator code in it. The gate's own rules run on the simulated brick: the 0.6 s deadman, the 15 cm
 forward stop, the lease. It needs nxt-web's venv (MuJoCo and `nxt_lab`: `make nxt-sync`) and the
 meshes (`make ldraw-fetch robots-lego`).
 
 ```sh
-apps/nxt-web/.venv/bin/python apps/ev3-gate/ev3_gate.py --sim-mujoco robots/ev3-base/robot.xml \
-    --world scenes/apartment/scene.json --start 0 2 90 --port 8101
+apps/nxt-web/.venv/bin/python apps/ev3-gate/ev3_sim.py --model robots/ev3-base/robot.xml \
+    --world scenes/apartment/scene.json --start 0 2 90 --port 8101 --truth-port 8100
 ```
 
 `--world` is a scene.json (default: a bare floor), `--start` is x, y in metres and yaw in degrees.
-Beside the gate's methods it serves two read-only ones, with no lease: `sim.truth` (`{wall_ns,
-pose: [x, y, yaw]}`, the chassis from the world) and `sim.geometry` (the wheel diameter and the
-effective track width the model's own odometry needs; measured by a turn on the spot, a few
-seconds). `robot.state` says `simulated: true` and `fake: false`.
+The world's truth is not on the gate's port (ADR-0040 decision 8): the wrapper serves it over HTTP
+on `--truth-port`, read-only and with no lease, as nxt-web serves the NXT's. `GET /api/sim/truth`
+answers `{wall_ns, pose: [x, y, yaw]}` (the chassis from the world) and `GET /api/sim/geometry` the
+wheel diameter and the effective track width the model's own odometry needs (measured by a turn on
+the spot, a few seconds). `robot.state` says `simulated: true` and `fake: false`.
 
 What the simulated sensors are, none of it measured on a brick:
 
@@ -46,7 +48,7 @@ What the simulated sensors are, none of it measured on a brick:
 
 Mission Control reaches it as `apps/mission-control/robots.ev3-mujoco/ev3-mj-1.json` (the EV3 base
 in the installation's `sim` variant); `make sim-ev3` is the end-to-end test through simhost's host
-kind `ev3-mujoco-sim`, and `docs/wip/lego-v1/record_ev3_run.py` records a drive.
+kind `ev3-mujoco-sim`.
 
 ## On the brick (not tried yet)
 
