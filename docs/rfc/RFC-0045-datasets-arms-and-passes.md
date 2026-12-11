@@ -40,7 +40,9 @@ built.
   the way an operator does. It never assembles a robot's stack, writes a host file or resets a
   simulator itself. Where the core path cannot do what a pass needs, the core path is fixed (the
   operator, 2026-12-11).
-  - A goal item is a goal given through Mission Control's API, as an operator's goal is.
+  - A goal item is given to the robot's referee over its navigator API, the API Mission Control
+    uses for an operator's goal, with no Mission Control in between (the operator, 2026-12-11).
+    Agents can then run passes without Mission Control.
   - A challenge item is the runner's challenge course, which brings its robot up and places it
     through the host service, as ADR-0040 decision 6 requires.
 
@@ -55,10 +57,11 @@ built.
   - `lab-scenarios` writes a scenario in canonical form (`scenarios.py:83-115`, `item`, `text_of`).
   - The data folder keeps one `scene.json` per challenge and seed and rewrites it on every run
     (`challenge.py:66-68`); a run's own `scene.xml` is a copy (`:72`).
-- **Goals through Mission Control.** `POST /goal-runs` starts an ad-hoc goal with an optional
-  `start_pose` (`apps/mission-control/src/mission_control/api.py:372`, `core.py:380`), and `GET
-  /goal-runs/{id}` reads it back (`api.py:388`). Mission Control writes the goal's name into the
-  run's `goal_run` (`core.py:652`). The duck's goal path works today (`tests/sim_duck.py`).
+- **The referee's navigator API.** The referee (`lab-nav-server`, to be `outpost-runner referee`)
+  takes `goal.start` with an optional `start_pose`, and answers `goal.status` and `runner.status`
+  (`libs/runner/src/labrunner/navapi.py:332-410`). Mission Control is one client of it; a run's
+  `goal_run {id, name}` rides the record end to end (`runfile/validate.py:47-50`). The duck's goal
+  path works through Mission Control today (`tests/sim_duck.py`).
 - **What the core path lacks today.** These are ADR-0040's gaps, fixed in phase C before this RFC
   is built:
   - nothing brings a simulated LEGO robot up for an operator;
@@ -151,16 +154,18 @@ EV3-NOPATH.md).
   the pass asks the host service for `up` (ADR-0040 decision 11) and waits until it is up.
   Robots are brought up one at a time, under the host service's lock, so one simulator is up at a
   time (decision 5). The pass asks for `down` when it moves to another robot.
-- **Goal items go through Mission Control's API.** For each repeat:
-  - `POST /goal-runs` with the goal, the item's `start` as `start_pose`, and a name carrying the
-    pass's tag (4.5);
-  - the referee places the robot at the start: a clean run on a fresh simulator (ADR-0040
-    decision 3);
-  - the pass polls `GET /goal-runs/{id}` until the run ends, and reads its outcome and the run's
-    key.
+- **Goal items go straight to the referee** (the operator, 2026-12-11), at the address the host
+  service's `environments` gives for the robot. For each repeat:
+  1. `runner.place {start_pose}` with the item's start. The referee asks the host service to
+     restart the simulator there: a clean run on a fresh simulator (ADR-0040 decision 3). The pass
+     polls `runner.status` until the placement is `placed`, or the pass records `failed` with its
+     reason.
+  2. `goal.start` with the goal and a `goal_run` carrying the pass's tag (4.5).
+  3. Poll `goal.status` until the run ends, then read its outcome and the run's key.
 
-  The pass is a Mission Control client with its own token, as any client is. It never names a
-  simulator or opens the data folder through Mission Control.
+  This is the same API, and the same placement, that Mission Control uses for an operator's goal.
+  The pass never names a simulator, writes a host file or resets anything itself. Beyond loopback,
+  it carries the host service's token, as the referee requires (ADR-0040 decision 11).
 - **Challenge items** go through the runner's challenge course, one run per seed. The course
   brings its robot up and places it through the host service, not with its own resets (ADR-0040
   decision 6).
@@ -183,8 +188,7 @@ played. A comparison checks the two passes played the same scenes and says which
 
 No change to the run format or the index for now.
 
-- Goal items carry the tag in the goal's name, which Mission Control writes into the run's
-  `goal_run.name`.
+- Goal items carry the tag in the `goal_run.name` the pass sends with `goal.start`.
 - Challenge items carry it in the challenge course's run fields.
 - The tag is `pass:<pass id>/<item id>/<seed or repeat>`.
 - The pass record lists every run key.
@@ -271,18 +275,18 @@ All of these are built after phase C (the core path) and phase B2 (the commands)
 | --- | --- | --- |
 | 1 | The dataset format, its loader and validator (`outpost_runner`, which knows the challenges); `datasets/profile-check.json` | Unit tests: a valid file loads. Refused: an unknown key, robot, environment, challenge or scene; `real`; an environment the robot does not support; a start or goal outside its scene; a duck goal off its dock |
 | 2 | The referee's and the challenge course's `--profile-version N`, passed through the host service's `up` | A test: a run given version N records N's checksum as both profiles; the store's `current` is unchanged after it; a missing version is refused |
-| 3 | `pass run`, `status`, `show`, `passes`, `compare`; the arm, the pass record, the frozen scenes, the tags | A two-item dataset (one duck seed, one NXT goal) end to end through the host service and Mission Control. Both runs are tagged and the record is complete, and a pass compared with itself shows no difference. Refused: a dirty tree, a held lock, `real`. `--resume` replays only the missing item |
+| 3 | `pass run`, `status`, `show`, `passes`, `compare`; the arm, the pass record, the frozen scenes, the tags | A two-item dataset (one duck seed, one NXT goal) end to end through the host service and the referee, with Mission Control not running. Both runs are tagged and the record is complete, and a pass compared with itself shows no difference. Refused: a dirty tree, a held lock, `real`. `--resume` replays only the missing item |
 | 4 | The reference pass: `profile-check` on main, labelled as RFC-0044's reference | Every item recorded or listed as a simulator-health row; the scenes check passes against itself |
 | 5 | `--json` on every subcommand, the guide section and `PASSES.md`; `pass mcp` | Each subcommand's JSON checked against `PASSES.md`'s shapes; the MCP tools tested in-process as the Observatory's are; `start_pass` refuses a held lock; `make docs-validate` |
 
 Steps 4 and 5 are independent: the reference pass can run before the interface is documented. Each
-step passes `make ci-fast` and `make check-boundaries`. The runner calls Mission Control and the host
-service over HTTP and imports neither.
+step passes `make ci-fast` and `make check-boundaries`. The pass calls the host service and the
+referee over their APIs; it does not import the host library to bring anything up.
 
 ## 6. Not in this RFC
 
-- Listing or showing passes in Mission Control. Its goal runs appear there as any client's do; a
-  pass is the runner's record.
+- Mission Control. Passes do not need it: they reach the referee directly. A pass is the runner's
+  record, and its runs are seen in the Observatory.
 - The Observatory's pass column, filter and pass page, and its serving of pass records (and so its
   MCP reading them). These come after the reference pass, designed from what the hand comparison
   needed.
@@ -294,15 +298,10 @@ service over HTTP and imports neither.
 
 ## 7. Open questions
 
-1. **Goal items through Mission Control, or straight to the referee.** Proposed: through Mission
-   Control's API (4.3). A pass then exercises the operator's whole path, and its goal runs show in
-   Mission Control as anyone's do. The other way is to call the referee's navigator API directly,
-   as Mission Control does. That is one hop shorter and needs no Mission Control running, but it is
-   a second client of the referee that the operator's path never tests. For the operator.
-2. **The pass's length.** Each placed goal restarts the simulator and the navigator: 15 to 60 s,
+1. **The pass's length.** Each placed goal restarts the simulator and the navigator: 15 to 60 s,
    read from timeouts, not measured (ADR-0040 open question 1). That is 24 LEGO goals at up to a
    minute each before they run. It will be measured in phase C.
-3. What the host service gives as the build identity's `sim@` part for the `mujoco` simulator: not
+2. What the host service gives as the build identity's `sim@` part for the `mujoco` simulator: not
    read.
 
 ## 8. History
@@ -313,8 +312,9 @@ service over HTTP and imports neither.
   cannot be driven through Mission Control is a bug in the core path, to be fixed there, not worked
   around. That led to ADR-0040 and ADR-0041.
 - **Revision 2** (this): on the core path and the new names.
-  - Goal items go through Mission Control's API, and bring-up and placement through the host
-    service.
+  - Bring-up and placement go through the host service, and goal items straight to the referee's
+    navigator API, without Mission Control. The operator decided this on 2026-12-11, so that agents
+    can run passes; drafted first through Mission Control.
   - The environment is part of every item.
   - Profile arms pass through the host service's `up`.
   - The `mcp` dependency is approved.
@@ -326,5 +326,5 @@ service over HTTP and imports neither.
   - F7 (a pass runs from the arm's checkout);
   - F8 (the order of steps);
   - RFC-0044 review A4 (a profile arm by `--profile-version`, not by changing `current`).
-- **Superseded:** F1 and F3. Mission Control now does carry goal items. It does not list or show
-  passes.
+- **Superseded:** F1. The runner no longer assembles anything: the host service brings robots up
+  and places them. F3 (Mission Control out) still holds.
