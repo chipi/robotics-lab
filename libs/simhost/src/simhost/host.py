@@ -111,7 +111,7 @@ class Host:
 @dataclass(frozen=True)
 class Connector:
     """The LEGO connector (libs/legoconnect, RFC-0038 section 3.4) a reset starts in front of nxt-web's gate. Its wheel geometry is the
-    effective one of the simulated world's own tachos, never guessed (legoconnect.settings): the host file names it."""
+    effective one of the simulated world's own tachos, never guessed (outpost_connect.settings): the host file names it."""
     sprocket_diameter_m: float
     track_width_m: float
     program: Path           # <repo>/libs/legoconnect/.venv/bin/lego-connect

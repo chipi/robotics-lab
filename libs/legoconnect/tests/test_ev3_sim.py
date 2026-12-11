@@ -20,7 +20,7 @@ from pathlib import Path
 from robotgate import LeaseLost, check_protocol, lease_lost
 from runfile import jsonrpc
 
-from legoconnect import connector, settings
+from outpost_connect import connector, settings
 
 REPO = Path(__file__).resolve().parents[3]
 NXT_PY = os.environ.get("NXT_PY", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "python"))

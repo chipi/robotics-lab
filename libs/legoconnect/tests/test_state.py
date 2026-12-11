@@ -5,8 +5,8 @@ Run: make test-libs, or `uv run python tests/test_state.py` in libs/legoconnect.
 import math
 import sys
 
-from legoconnect.settings import Settings
-from legoconnect.state import NoTachos, StateBuilder, range_frame
+from outpost_connect.settings import Settings
+from outpost_connect.state import NoTachos, StateBuilder, range_frame
 
 failures = []
 

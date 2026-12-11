@@ -19,21 +19,6 @@ wheels = [
 ]
 
 [[package]]
-name = "legoconnect"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "robotgate" },
-    { name = "runfile" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "robotgate", editable = "../gate" },
-    { name = "runfile", editable = "../runfile" },
-]
-
-[[package]]
 name = "lz4"
 version = "4.4.5"
 source = { registry = "https://pypi.org/simple" }
@@ -104,6 +89,21 @@ wheels = [
 ]
 
 [[package]]
+name = "outpost-connect"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "robotgate" },
+    { name = "runfile" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "robotgate", editable = "../gate" },
+    { name = "runfile", editable = "../runfile" },
+]
+
+[[package]]
 name = "protobuf"
 version = "7.36.2"
 source = { registry = "https://pypi.org/simple" }
@@ -137,8 +137,10 @@ dependencies = [
 requires-dist = [
     { name = "foxglove-schemas-protobuf", specifier = ">=0.4.0" },
     { name = "mcap", specifier = ">=1.2" },
+    { name = "pillow", marker = "extra == 'maps'", specifier = ">=11" },
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
+provides-extras = ["maps"]
 
 [[package]]
 name = "zstandard"

@@ -176,22 +176,22 @@ check("the world model does not import the core back", len(got) == 1, got)
 
 # the LEGO connector (RFC-0038 section 3.4): it imports the run format and the gate's protocol; no robot, no runner, no host library,
 # not the navigator's core; and the gate's own program (nxt-web) never imports the connector in front of it
-got = run(lambda r: (project(r, "libs/legoconnect", "legoconnect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport labrunner\nimport simhost\nimport navcore\n"}),
+got = run(lambda r: (project(r, "libs/legoconnect", "outpost_connect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport labrunner\nimport simhost\nimport navcore\n"}),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
                      project(r, "apps/nxt-web", "nxt_lab", {}), project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}),
                      project(r, "libs/navcore", "navcore", {})))
 check("the LEGO connector may import the run format and the gate and nothing else: not a robot, the runner, the host library nor the core",
-      len(got) == 5 and all("libs/legoconnect/src/legoconnect/a.py" in g for g in got), got)
-got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"gate.py": "import legoconnect\n"}), project(r, "libs/legoconnect", "legoconnect", {})))
+      len(got) == 5 and all("libs/legoconnect/src/outpost_connect/a.py" in g for g in got), got)
+got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"gate.py": "import outpost_connect\n"}), project(r, "libs/legoconnect", "outpost_connect", {})))
 check("the NXT's gate program never imports the connector in front of it", len(got) == 1, got)
 
 # the capability plugins (RFC-0038 step 9, in navcore.plugins since step 7a, D8): the core's unit, so the core's rules hold for them: the run
 # format, the world model and the gate's protocol; never a robot, the runner, the host library or the connector, nor nxt-web, nor the
 # machine's installation file; a robot's navigator may import them
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\nimport legoconnect\nimport nxt_lab\n"}),
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport labrunner\nimport simhost\nimport outpost_connect\nimport nxt_lab\n"}),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
                      project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "simhost", {}),
-                     project(r, "libs/legoconnect", "legoconnect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
+                     project(r, "libs/legoconnect", "outpost_connect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
 check("the capability plugins may import the core, the run format and the gate's protocol and nothing else: not a robot, the runner, the host library, the connector or nxt-web",
       len(got) == 5 and all("libs/navcore/src/navcore/plugins/a.py" in g for g in got), got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import installation\n"}), project(r, "libs/runfile", "runfile", {})))
@@ -216,9 +216,9 @@ got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfil
 check("... and the core still imports the grid file reader, which it reads a map with", got == [], got)
 got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenemap\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the runner, which converts the scene, imports the converter", got == [], got)
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\nlegoconnect = { path = "../legoconnect" }\n'),
-                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "legoconnect", {})))
-check("the core's path sources are held to the same table: the connector is refused, the run format is not", len(got) == 1 and "legoconnect" in got[0], got)
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\noutpost-connect = { path = "../legoconnect" }\n'),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "outpost_connect", {})))
+check("the core's path sources are held to the same table: the connector is refused, the run format is not", len(got) == 1 and "outpost_connect" in got[0], got)
 got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore.plugins import rules\n"},
                              '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\n'),
                      project(r, "libs/navcore", "navcore", {"plugins/rules.py": "x = 1\n"})))

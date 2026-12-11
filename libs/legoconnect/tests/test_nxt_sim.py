@@ -23,7 +23,7 @@ from pathlib import Path
 from robotgate import LeaseLost, check_protocol, lease_lost
 from runfile import jsonrpc
 
-from legoconnect import connector, settings
+from outpost_connect import connector, settings
 
 REPO = Path(__file__).resolve().parents[3]
 NXT_WEB = os.environ.get("NXT_WEB", str(REPO / "apps" / "nxt-web" / ".venv" / "bin" / "nxt-web"))
@@ -237,7 +237,7 @@ try:
 
     # a command-line connector: the same, started the way it is run
     cli_sock = tmp / "cli.sock"
-    cli = subprocess.Popen([sys.executable, "-m", "legoconnect.cli", "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(cli_sock),
+    cli = subprocess.Popen([sys.executable, "-m", "outpost_connect.cli", "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(cli_sock),
                             "--profile", str(PROFILE), "--odom-sprocket-diameter-m", str(D), "--odom-track-width-m", str(W)],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     procs.append(cli)
@@ -253,7 +253,7 @@ try:
     c.close()
     cli.terminate()
     cli.wait(timeout=5)
-    cli_bare = subprocess.run([sys.executable, "-m", "legoconnect.cli", "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(tmp / "x.sock")],
+    cli_bare = subprocess.run([sys.executable, "-m", "outpost_connect.cli", "--gate", f"127.0.0.1:{GATE_PORT}", "--socket", str(tmp / "x.sock")],
                               capture_output=True, text=True)
     check("lego-connect with no wheel geometry refuses to start, naming what is missing", cli_bare.returncode == 2
           and "sprocket_diameter_m" in cli_bare.stderr, cli_bare.stderr[-200:])

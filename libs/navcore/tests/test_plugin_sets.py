@@ -151,6 +151,6 @@ for robot, variants in SETS.items():
               (rs.drops, rs.layer_m))
 
 check("no duck_lab, and no runner, host library or gate, was loaded by importing the plugins and running the set",
-      not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "legoconnect", "nxt_lab")],
-      [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "legoconnect", "nxt_lab")])
+      not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "outpost_connect", "nxt_lab")],
+      [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "simhost", "robotgate", "outpost_connect", "nxt_lab")])
 finish("LEGO PLUGIN SETS")

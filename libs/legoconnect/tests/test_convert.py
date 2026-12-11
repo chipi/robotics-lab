@@ -7,8 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from legoconnect import settings
-from legoconnect.settings import Settings, SettingsError, to_tracks, to_twist
+from outpost_connect import settings
+from outpost_connect.settings import Settings, SettingsError, to_tracks, to_twist
 
 failures = []
 REPO = Path(__file__).resolve().parents[3]

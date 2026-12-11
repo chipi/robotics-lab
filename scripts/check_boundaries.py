@@ -54,7 +54,7 @@ MODULES = {
     "robotgate": "robotgate",
     "missions": "missions",
     "navcore": "navcore",
-    "legoconnect": "legoconnect",
+    "outpost_connect": "outpost_connect",
     "worldmodel": "worldmodel",
     "simhost": "simhost",
     "observatory": "observatory",
@@ -83,7 +83,7 @@ ALLOWED = {
     # 6b: the robot protocol's client, navcore.client, speaks the gate's lease codes) is a leaf of its own
     "navcore": {"runfile", "worldmodel", "robotgate"},
     # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
-    "legoconnect": {"runfile", "robotgate"},
+    "outpost_connect": {"runfile", "robotgate"},
     "worldmodel": set(),
     "simhost": set(),
     "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},

@@ -1,7 +1,7 @@
 """Recorded frames through the navigator's own frame path, placed with the pose at their capture time (docs/wip/EV3-NOPATH.md, stage 5): no robot, no simulator.
 
 The cases (capture_cases.json) are frames of live runs of 2026-12-10, with the states the navigator held when each arrived and the state of the same gate sample
-that came after it (legoconnect stamps a frame and its state alike, so the pose at the frame's capture is that state's belief). Each is pushed through `_on_state`
+that came after it (outpost_connect stamps a frame and its state alike, so the pose at the frame's capture is that state's belief). Each is pushed through `_on_state`
 and `_on_frame` of a navigator built without sockets, with the profile's own range plugin; the pose the frame ends up with (`navigator._fv.pose`) is judged:
 
   zero latency      a frame that arrived before its state is placed with that state's pose once it is there (1 mm, 1 mrad); the EV3's 13 gap frames put no more

@@ -1,5 +1,5 @@
 {
-"what": "Recorded frames of live runs (2026-12-10, test_ev3_navigator_sim.py and test_nxt_navigator_sim.py --engine mujoco, apartment, prior map and scene) with the states around each, as the runs logged them: history = the states the navigator had received when the frame arrived (the last is the one it paired the frame with, 50 ms older than the frame's stamp: pair_dt_ms), next_state = the state of the same gate sample as the frame (its stamp is the frame's), which arrived after the frame. Poses are the navigator's belief at each state. The LEGO connector stamps a frame and its state alike (legoconnect state.range_frame).",
+"what": "Recorded frames of live runs (2026-12-10, test_ev3_navigator_sim.py and test_nxt_navigator_sim.py --engine mujoco, apartment, prior map and scene) with the states around each, as the runs logged them: history = the states the navigator had received when the frame arrived (the last is the one it paired the frame with, 50 ms older than the frame's stamp: pair_dt_ms), next_state = the state of the same gate sample as the frame (its stamp is the frame's), which arrived after the frame. Poses are the navigator's belief at each state. The LEGO connector stamps a frame and its state alike (outpost_connect state.range_frame).",
 "cases": [
 {
 "robot": "ev3",

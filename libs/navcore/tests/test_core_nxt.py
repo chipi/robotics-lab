@@ -112,7 +112,7 @@ class Stub:
         with self.lock:
             self.advance()
             return {"t_ns": time.monotonic_ns(), "wall_ns": time.time_ns(), "epoch": 1, "odom": {"position": [self.x, self.y, 0.0], "yaw": self.yaw},
-                    "move": {"applied": [0.0, 0.0, 0.0], "limited_by": []},      # as legoconnect.state sends it, every state
+                    "move": {"applied": [0.0, 0.0, 0.0], "limited_by": []},      # as outpost_connect.state sends it, every state
                     "safety": {"obstacle_stop": False, "deadman_stop": False}}
 
     def call(self, method: str, params: dict):
