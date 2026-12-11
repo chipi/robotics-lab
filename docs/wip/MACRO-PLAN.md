@@ -23,8 +23,9 @@ RFC-0044's changes                    need a before and after on the same runs
                                        so the fix is written once
 ```
 
-So the plan runs the chain from the bottom up: settle the design, rename, fix the core path, build
-the test runs, then take the reference runs and make RFC-0044's changes.
+So the plan runs the chain from the bottom up: settle the design, rename the global names, fix the
+core path, rename the commands, build the test runs, then take the reference runs and make
+RFC-0044's changes.
 
 ## 2. The phases
 
@@ -36,36 +37,46 @@ until the gate passes, except where it says "in parallel".
 | Item | Document | Done when |
 | --- | --- | --- |
 | A1. The target architecture: concepts, components, naming, consolidations | [TARGET-ARCHITECTURE.md](TARGET-ARCHITECTURE.md) | the advisor's review is applied and the operator has answered its section 8 |
-| A2. The naming and ecosystem decision | a new ADR from A1, sections 2, 4 and 6 | Accepted |
-| A3. The core path | [ADR-0040](../adr/ADR-0040-the-core-path.md), amended: decision 10 (one LEGO approach), decision 11 (simhost becomes the host service), consolidations 1 to 3, the new names | Accepted |
-| A4. The test runs | [RFC-0045](../rfc/RFC-0045-datasets-arms-and-passes.md), rewritten on the core path (its uncommitted LEGO edits are discarded) and the new names | the advisor's review is applied; Accepted |
+| A2. The naming and ecosystem decision | [ADR-0041](../adr/ADR-0041-one-ecosystem-one-naming.md), from A1 | the advisor's review is applied; Accepted |
+| A3. The core path | [ADR-0040](../adr/ADR-0040-the-core-path.md), amended: decision 10 (one LEGO approach), decision 11 (the host service; Mission Control asks it) | the advisor's review is applied; Accepted |
+| A4. The test runs | [RFC-0045](../rfc/RFC-0045-datasets-arms-and-passes.md), rewritten on the core path (its uncommitted LEGO edits are discarded) and the new names; it settles whether passes are driven from Mission Control or the runner | the advisor's review is applied; Accepted |
 | A5. The values | RFC-0044 with [its review](RFC-0044-REVIEW-2026-12-11.md) applied, and [its plan](RFC-0044-PLAN.md) updated | Accepted |
-| A6. Dependencies | the `mcp` package for RFC-0045's MCP server | the operator approves or refuses |
+| A6. Dependencies | `mcp` for the runner, pinned as in Mission Control and the Observatory | approved by the operator, 2026-12-11 |
 
-**Gate A:** ADR-0040, the naming ADR and RFC-0045 accepted. A5 can finish later, before phase E.
+**Gate A:** ADR-0040, ADR-0041 and RFC-0045 accepted. A5 can finish later, before phase E.
 
-### Phase B. The rename (mechanical, one pass)
+### Phase B1. The global names (before the core-path fix)
 
-Remove "lab", and every robot or simulator name from commands, Make targets, environment
-variables and packages (A2). This happens before the core-path fix, so the new code is written once
-under the final names.
+The names that live on every machine, in production and in other repos, so they are changed once
+(ADR-0041 decision 11):
 
-- Packages and commands, one commit per package with its importers. Retire the aliases, `miniview`,
-  `MINIVIEW_*` and `robots/lego` (consolidations 4, 8, 9 and 11).
-- Make targets as `verb-component`; flags with one meaning each.
-- The other repos in the same pass: robotics-evals, microduck-nav, the homelab.
-- The per-machine folders and variables, with the operator's go per machine (this workstation, the
-  Mac mini, the DGX).
-- The docs, a reviewed sweep; AGENTS.md updated to the new names.
+- the packages: `labrunner` → `outpost_runner`, `simhost` → `outpost_host`, `nxt_lab` →
+  `outpost_gate`, `legoconnect` → `outpost_connect`, `duck_lab` → `robots/duck/src/duck/`; one
+  commit per package with its importers and the boundary table (and its text rule's self-test);
+- the variables `ROBOTICS_LAB_*` → `OUTPOST_*`, `MINIVIEW_*` dropped;
+- the folders `~/.config/outpost/` and `~/.local/state/outpost/`, with the operator's go per
+  machine (this workstation, the Mac mini, the DGX);
+- the production deploy (`scripts/deploy.py`, the compose files), with a rollback and the
+  operator's go;
+- the same pass in robotics-evals, microduck-nav and the homelab;
+- the retirements: `nav2/`, `robots/lego`, the `duck-*` aliases, `miniview`; the duplicate `Rpc`
+  (consolidations 9 and 11);
+- the run schema's version raised; old runs keep their strings (ADR-0041 decision 10).
 
-**Gate B:** `make ci` passes. A grep for `lab`, robot-named commands and the old variables finds
-only outside names. `docs/guides/command-line.md` lists the new commands. The duck's simulated goal
-still runs through Mission Control (`sim_duck.py` today), with the same outcome as before the
-rename.
+Commands, Make targets and flags keep their names until B2.
+
+**Gate B1:**
+
+- `make ci` passes and `make check-boundaries` passes.
+- A grep for `labrunner`, `duck_lab`, `nxt_lab`, `ROBOTICS_LAB` and `MINIVIEW` finds only recorded
+  runs and history.
+- The duck's simulated goal runs through Mission Control (`sim_duck.py` today) with the same outcome
+  as before.
+- The Mac mini's deploy is green (`deploy-verify`).
 
 ### Phase C. The core path (the LEGO fix and bring-up)
 
-From [CORE-PATH-PLAN.md](CORE-PATH-PLAN.md), on the new names:
+From [CORE-PATH-PLAN.md](CORE-PATH-PLAN.md), on B1's package and folder names:
 
 1. **C1, the failing test, written first.** In operator shape: pick a robot and an environment,
    bring it up, give a goal with a start pose, and see the run in the Observatory. It fails today:
@@ -74,12 +85,13 @@ From [CORE-PATH-PLAN.md](CORE-PATH-PLAN.md), on the new names:
    off the gate, one Mission Control adapter. It also makes the gate programs one component, makes
    the MuJoCo world a library, and gives Mission Control's wire its own module (consolidations 2, 6
    and 10). The existing NXT and EV3 tests keep the same outcomes.
-3. **C3, the host service** (consolidation 1): `serve`, `environments`, `up`, `down`, `status`, with
-   the simulator lock inside. The installation absorbs the host file.
-4. **C4, placement:** the referee's asynchronous `place`, a clean run per placed goal, and the duck
-   limited to its dock.
-5. **C5, Mission Control:** two choices, robot then environment, from the hosts. The robot files go
-   (consolidation 3).
+3. **C3, the host service** (ADR-0040 decision 11, consolidation 1): `serve`, `environments`,
+   `up`, `down`, `status`, `place`, with the simulator lock inside. The installation absorbs the
+   host file.
+4. **C4, placement:** the referee's asynchronous `place`, which asks the host service to restart
+   the simulator at the start; a clean run per placed goal; the duck limited to its dock.
+5. **C5, Mission Control:** two choices, robot then environment, from the host services, and it asks
+   for `up` when the environment is not up. The robot files go (consolidation 3).
 6. **C6, the tests on the core path:** the stack-assembling tests replaced by C1's path, and
    `TESTS_EXTRA` narrowed. The runner's courses bring robots up through the host.
 
@@ -92,6 +104,23 @@ passes with the narrowed table. Challenge outcomes on a few seeds are unchanged 
 - `docs/architecture.md` rewritten from A1 and dated.
 - Docs hygiene: the index and handover links, the decision inventory up to RFC-0045, ADR-0027's
   list of kinds, the missing RFC numbers.
+
+### Phase B2. The commands that survive (after the core-path fix)
+
+- The commands per component (`outpost-runner`, `outpost-host`, `outpost-gate`,
+  `outpost-connect`).
+- The Make targets as `verb-component`, with `ROBOT=`.
+- The flags, one meaning each.
+- The ports, one default per role.
+- The generic run tools moved to the Observatory, tool by tool (consolidation 8).
+- `docs/guides/command-line.md` and AGENTS.md updated to the new names.
+
+**Gate B2:**
+
+- `make ci` passes.
+- A grep for `lab-`, `duck-`, `nxt-` and `ev3-` in commands, targets and variables finds only
+  recorded runs and history.
+- C1's test still passes for the three robots.
 
 ### Phase D. The test runs (RFC-0045)
 
@@ -117,8 +146,9 @@ seeds' spread.
 
 These are the consolidations that need before and after runs, which phase D makes cheap:
 
-- one gate implementation (nxt-web's gate on `robotgate`, consolidation 5);
-- one scene model (consolidation 7).
+- one gate rules implementation (nxt-web's gate on `robotgate`, consolidation 5);
+- one scene model (consolidation 7);
+- one run writer per run (consolidation 12).
 
 Also after phase E:
 
@@ -137,26 +167,30 @@ Also after phase E:
 
 | Phase | Item | Status | Where |
 | --- | --- | --- | --- |
-| A | A1 the target architecture | drafted; the advisor is reviewing | dec57635 |
-| A | A2 the naming ADR | not started (waits for A1) | |
-| A | A3 ADR-0040 | Proposed; decision 10 added (5601fb4b); decision 11 to add | |
+| A | A1 the target architecture | the advisor's review applied; the operator's seven decisions recorded | TARGET-ARCHITECTURE.md |
+| A | A2 ADR-0041 | Proposed; for the advisor's review and acceptance | ADR-0041 |
+| A | A3 ADR-0040 | Proposed; decisions 10 (5601fb4b) and 11 added; for the advisor's review and acceptance | ADR-0040 |
 | A | A4 RFC-0045 | committed before the core path (4949d29b); uncommitted LEGO edits to discard; rewrite waits for A3 | |
 | A | A5 RFC-0044 | Draft; its review not yet applied | |
-| A | A6 the `mcp` dependency | awaiting the operator | |
-| B | the rename | waits for gate A | |
-| C | C1 to C6 | waits for gate B | CORE-PATH-PLAN.md |
-| D | the test runs | waits for gate C | |
+| A | A6 the `mcp` dependency | approved for the runner, 2026-12-11 | |
+| B1 | the global names | waits for gate A | |
+| C | C1 to C6 | waits for gate B1 | CORE-PATH-PLAN.md |
+| B2 | the commands that survive | waits for gate C | |
+| D | the test runs | waits for gate B2 | |
 | E | step 0 and steps 1 to 7 | waits for gate D (and A5) | RFC-0044-PLAN.md |
 | F | later consolidations | unscheduled | |
 
-## 5. Decisions waiting for the operator
+## 5. Decisions
 
-1. The project name `<p>` ([NAMING.md](NAMING.md)).
-2. One command per component, or a single umbrella command.
-3. The simulator names: `mujoco`, `pollen`, `gazebo`.
-4. `nav2/`: keep it as a marked spike, or remove it.
-5. Whether the rename goes before the LEGO fix. This plan assumes it does; the reason is in
-   [TARGET-ARCHITECTURE.md](TARGET-ARCHITECTURE.md) section 7.
-6. The `mcp` dependency for RFC-0045.
-7. When ADR-0040 is accepted: Mission Control asking the host service for a bring-up (decision 11)
-   in place of open item 1.
+Taken by the operator on 2026-12-11 (recorded in TARGET-ARCHITECTURE.md section 8):
+
+1. the name **outpost**;
+2. one command per component;
+3. simulators named by program (`mujoco`, `pollen`, `gazebo`), with the engine recorded and old
+   runs kept as history;
+4. `nav2/` removed;
+5. the rename split around the core-path fix;
+6. `mcp` approved for the runner;
+7. Mission Control asks the host service (ADR-0040 decision 11).
+
+Waiting: the acceptance of ADR-0040 and ADR-0041 after the advisor's review.

@@ -1,6 +1,10 @@
 # Naming: removing "lab"
 
-**Status:** Draft, 2026-12-11, for the operator's choice. Nothing is renamed yet. Scope set by the
+**Status:** Decided, 2026-12-11: the operator chose **outpost** (option C), one command per
+component, and the rename in two parts. Recorded in
+[ADR-0041](../adr/ADR-0041-one-ecosystem-one-naming.md); the per-component names here are
+superseded by [the target architecture](TARGET-ARCHITECTURE.md) section 4, which also removes robot
+names (`<p>-duck-gate` below was wrong). Kept as the record of the options. Scope set by the
 operator: code and docs only; the GitHub repository (`chipi/robotics-lab`) and the docs site's URL
 stay as they are for now.
 

@@ -142,6 +142,36 @@ document named the path as the rule.
 
     A third LEGO robot (the Track3r, the Spike3r) is then a profile, a model and a choice of gate
     program, not new code.
+11. **The host service: one per machine, and Mission Control asks it** (the operator,
+    2026-12-11). This amends 2, 4 and 5 and reverses the first alternative below.
+    - **What it is:** `simhost` becomes a service (`outpost-host serve`, ADR-0041), not a new
+      component. It already starts the simulators and the gate programs, keeps their pid files and
+      knows the robot's sockets.
+    - **Its API:**
+      - `environments`: robots and their environments on this machine, and which are up;
+      - `up {robot, environment}`: answered at once, then polled;
+      - `down {robot}`;
+      - `status`: up, starting, failed and why, and who holds the lock;
+      - `place {robot, start}`: restart the simulator at a start pose.
+    - **The lock moves inside it,** so two requests cannot collide; `scripts/sim-lock` is retired.
+    - **It starts the gate program and the referee as programs, not imports,** so it does not
+      depend on the runner. It reads the installation, which adds `runfile` to its import table.
+    - **What it replaces in 2:** `lab-up` and `lab-down` become the host service's `up` and `down`.
+      The command line calls the same service.
+    - **What it replaces in 4:** Mission Control lists the environments from its configured host
+      services and asks for an `up` when the chosen one is not up. It still never names a
+      simulator: it calls a URL, as it calls the referee and the Observatory.
+    - **What it replaces in 5:** the host file per robot becomes the installation's entry per robot
+      and environment (ADR-0041 decision 9).
+    - **Placement (3) is split:** the referee still owns `runner.place` and its placement state.
+      Placing, it asks the host service to restart the simulator at the start, instead of calling
+      `simhost.reset` itself.
+    - **Why the alternative is now chosen:** it was rejected as "a second process that duplicates
+      `lab-nav-server`". It does not: the referee sits in front of one navigator for one run; the
+      host service owns a machine's simulators and processes, which nothing owned (the gap this ADR
+      exists for). It also lets the simulator sit on another machine.
+    - **Real robots:** the host service on the machine beside a real robot brings up its gate
+      program (nxt-web against the brick) and the referee. Placement answers `by_hand` (3).
 
 ## Consequences
 
@@ -174,8 +204,9 @@ document named the path as the rule.
 
 ## Alternatives considered
 
-- **A simulator service with its own API that Mission Control calls:** a second process that
-  duplicates `lab-nav-server`, which already sits between Mission Control and the host.
+- **A simulator service with its own API that Mission Control calls:** first rejected as a second
+  process duplicating `lab-nav-server`; chosen on 2026-12-11 as the host service (11), which
+  owns a machine's processes, not a run.
 - **Mission Control starting `simhost` as a separate process:** Mission Control would name hosts and
   kinds, against ADR-0027 decision 1 ("Mission Control the same for every kind").
 - **A simulator-only placement method on the robot's gate:** against ADR-0027 decision 2, and it
@@ -189,11 +220,15 @@ Decided by the operator on 2026-12-11: two choices, robot then environment (4); 
 restarts the simulator, a clean run (3); the duck's goals start at its dock until Pollen's simulator
 can place it (3).
 
+Also decided on 2026-12-11: the LEGO robots on one approach (10); Mission Control asks a host
+service per machine for environments and bring-up (11).
+
 Still open:
 
-1. Whether Mission Control may later ask for an environment to be brought up (a runner service it
-   calls), instead of offering only what `lab-up` brought up. A separate decision.
-2. The restart's real cost: 15 to 60 s is read from the code's timeouts, not measured.
+1. The restart's real cost: 15 to 60 s is read from the code's timeouts, not measured.
+
+The names in decisions 1 to 10 are today's (`lab-nav-server`, `lab-up`, `simhost`); ADR-0041 maps
+them to the new ones.
 
 ## Not checked
 

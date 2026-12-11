@@ -134,5 +134,7 @@ hold ADR-0022's and ADR-0038's boundaries in code; they have no ADR of their own
 - [ADR-0040 — The core path: a robot in an environment is brought up, placed and driven through
   Mission Control, and every run lands in the Observatory](ADR-0040-the-core-path.md) (Proposed,
   2026-12-11)
+- [ADR-0041 — One ecosystem, one naming: outpost, components by role, no robot names in
+  commands](ADR-0041-one-ecosystem-one-naming.md) (Proposed, 2026-12-11)
 
 Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here, or rows of the inventory.
