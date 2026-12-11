@@ -35,7 +35,8 @@ does not fit it is a bug, not a second design.
    registration supports, or `real`); underneath, the installation keeps one entry per robot and
    environment (ADR-0040, Accepted, not built; today a robot file binds both,
    `apps/mission-control/src/mission_control/robots.py:668-684`). Mission Control gives the goal
-   to the robot's `lab-nav-server`; the navigator runs it.
+   to the robot's `lab-nav-server`; the navigator runs it. Test runs (RFC-0045's passes) give
+   their goals to the same `lab-nav-server` over the same API, without Mission Control.
 4. **Every run lands in the Observatory**, with what produced it.
 
 Test runs, challenges, before and after comparisons and the Workshop's benches use the same

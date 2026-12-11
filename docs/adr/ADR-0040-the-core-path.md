@@ -39,7 +39,8 @@ document named the path as the rule.
 ## Decision
 
 1. **The core path is the one way a robot runs.** A robot in an environment is brought up (2),
-   Mission Control gives it a mission, the robot's `lab-nav-server` places it (3) and runs the
+   Mission Control gives it a mission (or the runner's pass gives it a goal over the same navigator
+   API, RFC-0045; the operator, 2026-12-11), the robot's `lab-nav-server` places it (3) and runs the
    navigator, and the run lands in the Observatory. Operators, tests, test runs (RFC-0045), the
    Workshop's benches and agents use it. A gap in it is fixed in it.
 2. **One bring-up command per robot and environment** (amended by 11: the host service's `up`
@@ -194,6 +195,27 @@ document named the path as the rule.
       exists for). It also lets the simulator sit on another machine.
     - **Real robots:** the host service on the machine beside a real robot brings up its gate
       program (nxt-web against the brick) and the referee. Placement answers `by_hand` (3).
+
+### Amendment 1 (proposed, 2026-12-11, for the operator)
+
+The advisor's review of RFC-0045 found that decision 11's API cannot carry a test run or the
+runner's challenge course without a host file:
+
+- the scene is a flag fixed when the referee starts (`libs/runner/src/labrunner/navapi.py:490`);
+- the course builds each seed's world and resets on it (`libs/runner/src/labrunner/challenge.py:64-74`);
+- the course reads the truth from a host file (`challenge.py:81-82`, `:99`).
+
+The proposed API changes:
+
+- `up {robot, environment, scene?, profile_version?, referee?}`:
+  - `scene` is sent by content, as the canonical scene JSON, and the service writes the world file;
+  - `profile_version` selects a stored profile version, not a value (rule 1);
+  - `referee: false` brings up the simulator, the gate and the connector without a referee, for
+    the challenge course, which is its own referee (6). This avoids two navigators on one gate.
+- `place {robot, start?, scene?}`: a simulator that cannot place (the duck) takes a scene with no
+  start, as the course's re-framed scene (`libs/runner/src/labrunner/challenges.py:760-775`).
+- `environments` also gives each up entry's truth address. The course reads the truth there with
+  the library's readers.
 
 ## Consequences
 

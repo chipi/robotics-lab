@@ -39,7 +39,7 @@ until the gate passes, except where it says "in parallel".
 | A1. The target architecture: concepts, components, naming, consolidations | [TARGET-ARCHITECTURE.md](TARGET-ARCHITECTURE.md) | the advisor's review is applied and the operator has answered its section 8 |
 | A2. The naming and ecosystem decision | [ADR-0041](../adr/ADR-0041-one-ecosystem-one-naming.md), from A1 | the advisor's review is applied; Accepted |
 | A3. The core path | [ADR-0040](../adr/ADR-0040-the-core-path.md), amended: decision 10 (one LEGO approach), decision 11 (the host service; Mission Control asks it) | the advisor's review is applied; Accepted |
-| A4. The test runs | [RFC-0045](../rfc/RFC-0045-datasets-arms-and-passes.md), rewritten on the core path (its uncommitted LEGO edits are discarded) and the new names; it settles whether passes are driven from Mission Control or the runner | the advisor's review is applied; Accepted |
+| A4. The test runs | [RFC-0045](../rfc/RFC-0045-datasets-arms-and-passes.md), rewritten on the core path (its uncommitted LEGO edits are discarded) and the new names; passes go straight to the referee (the operator, 2026-12-11) | the advisor's review is applied; Accepted |
 | A5. The values | RFC-0044 with [its review](RFC-0044-REVIEW-2026-12-11.md) applied, and [its plan](RFC-0044-PLAN.md) updated | Accepted |
 | A6. Dependencies | `mcp` for the runner, pinned as in Mission Control and the Observatory | approved by the operator, 2026-12-11 |
 
@@ -88,7 +88,7 @@ From [CORE-PATH-PLAN.md](CORE-PATH-PLAN.md), on B1's package and folder names:
    off the gate, one Mission Control adapter. It also makes the gate programs one component, makes
    the MuJoCo world a library, and gives Mission Control's wire its own module (consolidations 2, 6
    and 10). The existing NXT and EV3 tests keep the same outcomes.
-3. **C3, the host service** (ADR-0040 decision 11, consolidation 1): `serve`, `environments`,
+3. **C3, the host service** (ADR-0040 decision 11 and amendment 1, consolidation 1): `serve`, `environments`,
    `up`, `down`, `status`, `place`, with the simulator lock inside. The installation absorbs the
    host file.
 4. **C4, placement:** the referee's asynchronous `place`, which asks the host service to restart
@@ -173,7 +173,7 @@ Also after phase E:
 | A | A1 the target architecture | the advisor's review applied; the operator's seven decisions recorded | TARGET-ARCHITECTURE.md |
 | A | A2 ADR-0041 | Accepted, 2026-12-11 | ADR-0041 |
 | A | A3 ADR-0040 | Accepted, 2026-12-11, with decisions 10 and 11 | ADR-0040 |
-| A | A4 RFC-0045 | revision 2 on the core path drafted; for the advisor's review, then the operator's (its open question 1 is the operator's) | |
+| A | A4 RFC-0045 | revision 2 with the advisor's review applied; waits for ADR-0040 amendment 1 (the operator's go), then acceptance | |
 | A | A5 RFC-0044 | Draft; its review not yet applied | |
 | A | A6 the `mcp` dependency | approved for the runner, 2026-12-11 | |
 | B1 | the global names | waits for gate A | |
