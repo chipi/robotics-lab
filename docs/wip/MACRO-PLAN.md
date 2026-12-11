@@ -181,8 +181,8 @@ Also after phase E:
 | A | A4 RFC-0045 | revision 2 with the advisor's review applied; ADR-0040 amendment 1 accepted 2026-12-11; RFC-0045 accepted 2026-12-11 | |
 | A | A5 RFC-0044 | Draft; its review not yet applied | |
 | A | A6 the `mcp` dependency | approved for the runner, 2026-12-11 | |
-| B1 | the global names | waits for gate A | |
-| C | C1 to C6 | waits for gate B1 | CORE-PATH-PLAN.md |
+| B1 | the global names | done, gate B1 passed 2026-12-11: retirements (ca50b94a); packages (bc15dfc4, 768ae6f9, 6fbc4391, 05fa8069); variables and folders (f423cc7e); this machine's folders moved, old paths linked for rollback; the X3 stack redeployed at f423cc7e, smoke PASS. `make ci`: ci PASS; `make sim-duck`: 77 PASS, 0 FAIL, rtf 1.0, truth_copy unpaired 0, truth_connections max 0, no sudo failure, lock free. The old folder paths stay linked for rollback until phase C ends | |
+| C | C1 to C6 | active from 2026-12-11 | CORE-PATH-PLAN.md |
 | B2 | the commands that survive | waits for gate C | |
 | D | the test runs | waits for gate B2 | |
 | E | step 0 and steps 1 to 7 | waits for gate D (and A5) | RFC-0044-PLAN.md |
