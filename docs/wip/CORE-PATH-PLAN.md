@@ -114,8 +114,11 @@ simulator), shaped like an operator's session, each stage its own check:
    HTTP API, the Observatory's API. No `simhost`, no host-file writes, no `labrunner` started by the
    test; a check that the test module imports none of them.
 2. **Placement:** the goal's `start_pose` differs from the host file's `start`; the simulator's
-   truth pose equals the goal's start before the robot moves. This fails today for the right reason
-   (the robot stays at the host file's start), not only because a command is missing.
+   truth pose equals the goal's start before the robot moves. For the NXT: host start
+   `(0, 2.3, π/2)`, goal `start_pose` `(-0.4, 2.3, π/2)`, the first truth within 0.05 m of
+   `(-0.4, 2.3)`. Today it is 0.40 m off: the navigator answers `placed` (its belief) while the
+   simulator stands at the host's start. For the duck: a `start_pose` away from the dock is refused
+   `cannot_place`; today the run is `running`.
 3. **The run:** listed by the Observatory's API, official, with a verdict.
 
 Written against ADR-0040's proposed interface (the bring-up command's name and arguments are in the

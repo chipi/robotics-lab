@@ -1,7 +1,7 @@
 # ADR-0040 — The core path: a robot entry is brought up, placed and driven through Mission Control, and every run lands in the Observatory
 
-**Status:** Proposed, 2026-12-11, for the advisor's review (Fable 5.1) and the operator's decision.
-An architecture ADR. Nothing is built.
+**Status:** Proposed, 2026-12-11; revised after the advisor's review (Fable 5.1), for the
+operator's decision. An architecture ADR. Nothing is built.
 **Date:** 2026-12-11
 **Context documents:** the repo root's `AGENTS.md` (the core model),
 [the plan](../wip/CORE-PATH-PLAN.md) (the surveys and the review behind this),
@@ -43,18 +43,53 @@ document named the path as the rule.
    lands in the Observatory. Operators, tests, test runs (RFC-0045), the Workshop's benches and
    agents use it. A gap in it is fixed in it.
 2. **One bring-up command per robot entry**, the runner's: `lab-up <robot>` and `lab-down <robot>`
-   (`libs/runner`). It reads the installation (`robots.<robot>`: host file, gate, navigator
-   address, data folder), resets the simulator through `simhost` (which starts the simulator and,
-   for the LEGO robots, the connector), starts the gate where the robot has one (the duck's
-   `lab-gate`), and starts `lab-nav-server` on the installation's navigator address. `lab-down`
-   stops what `lab-up` started, by its pid files. Mission Control itself is started as today.
-3. **Placement is the runner's, through the navigator API.** A `goal.start` with a `start_pose`, on
-   a `lab-nav-server` whose host has a truth, stops the navigator process, resets the simulator at
-   that pose, starts the navigator again and then starts the goal. `simhost.reset(host, scene=None,
-   start=None)`: a kind that can place takes `start` (both LEGO kinds restart at a given pose
-   today); a kind that cannot answers so, and the goal is refused with `cannot_place`, never run from
-   another start. A goal with no `start_pose` runs where the robot stands. On a real robot,
-   `start_pose` keeps RFC-0036's meaning: the operator placed it there.
+   (`libs/runner`, whose boundary allows `simhost`, and whose entry points both programs it starts
+   are). It runs under `scripts/sim-lock` and starts, in order:
+   - **NXT, EV3:** `simhost.reset` (nxt-web or the EV3 gate, then `lego-connect`), then
+     `lab-nav-server` on `robots.<robot>.navigator`. No `lab-gate`: the brick's gate is the robot's
+     (`libs/simhost/src/simhost/kinds.py:48-52`).
+   - **Duck:** `simhost.reset` (the simulator, mapd), `lab-gate` on `robots.<robot>.gate`, then
+     `lab-nav-server`.
+
+   The gate's address has one source, the installation (`robots.<robot>.connections`); `lab-up`
+   refuses a host file whose gate address differs (today it is written in both,
+   `libs/simhost/src/simhost/host.py:21-22`, `:42`; `libs/runfile/src/runfile/installation.py:12-14`).
+   `simhost` keeps the simulator's pid files; `lab-up` keeps its own two (`lab-gate`,
+   `lab-nav-server`) under the installation's state folder; `lab-down` stops those and calls
+   `simhost.down`. Mission Control itself is started as today.
+3. **Placement is the runner's, through the navigator API, and asynchronous.** No call on the core
+   path blocks longer than Mission Control's call timeout (`CALL_TIMEOUT_S`, 5 s,
+   `apps/mission-control/src/mission_control/duck.py:36`); a reset takes 15 to 60 s
+   (`libs/simhost/src/simhost/nxt.py:27`, `ev3.py:25`) and a navigator start up to 60 s
+   (`libs/runner/src/labrunner/navapi.py:70`). So:
+   - `lab-nav-server` gains `runner.place {start_pose}`, answered at once, and a
+     `placement {state: placing | placed | failed | by_hand, pose, reason}` in `runner.status`.
+   - Placing stops the navigator process, resets the simulator at the pose
+     (`simhost.reset(host, scene=None, start=None)`), starts the navigator again and checks its
+     `hello`. While it places, the navigator API's methods answer `{error: placing}`, not "the
+     navigator API died". (`NavRunner` gains `_start_navigator` and `_stop_navigator`; the goal's
+     watch, its truth sampler and the camera server are per goal or reconnect, `navapi.py:110`,
+     `:121`, `:371`.)
+   - Mission Control's client places, polls `runner.status`, then sends `goal.start` from its step
+     loop while the run is `queued` (the row is inserted `queued`, `core.py:659-662`); `goal.start`
+     keeps its shape.
+   - A kind that can place takes `start`: both LEGO kinds restart at a pose already, today only the
+     host file's (`nxt.py:138`, `:204-216`; `ev3.py:98`, `:104-110`), so the kind places a copy of the
+     host with the given start. **The duck's simulator cannot place:** its body server fixes the
+     trunk at the duck's spawn pose and has no placement operation
+     (`pollen/microduck_rl/src/mjlab_microduck/sim/body_server.py:300-303`, `:489-514`). A duck goal
+     with a `start_pose` other than the dock's is refused `cannot_place`; a duck reset would also
+     restart `lab-gate`, whose one upstream connection it ends (`labrunner/gate.py:12`).
+   - A host with no truth (a real robot) answers `placement: {state: "by_hand"}`: `start_pose` keeps
+     RFC-0036's meaning, the operator placed it there. Mission Control never knows the kind.
+   - With placement, `start_pose` equals the truth at the start: the navigator learns no more than
+     the operator's word tells it on a real robot.
+   - **The frame:** `start_pose` is in the site frame (`apps/mission-control/src/mission_control/goals.py:87-95`);
+     for a simulated entry the site frame is the scene's, by the identity anchor the runner already
+     assumes (`libs/runner/src/labrunner/scenemode.py:15`, `navapi.py:329`). The reset takes the pose
+     as scene coordinates. Invariant: a simulated entry's dock is set from a placed start, never from
+     the robot's own pose (`core.py:684-686` allows `robot_pose`), or its site frame parts from the
+     scene's.
 4. **A robot entry is the selection unit:** one robot in one environment ("the NXT in MuJoCo",
    "the NXT on its brick", "the duck in Pollen's simulator"), today a robot file whose adapter type
    binds the environment (`apps/mission-control/src/mission_control/robots.py:668-684`). A second
@@ -62,14 +97,22 @@ document named the path as the rule.
    time.
 5. **A host file per robot:** `robots.<robot>.host` in the installation, read by `lab-up`, the
    runner's courses and `lab-nav-server`; `ROBOTICS_LAB_HOST` stays the default for a machine with
-   one. Several simulated robots run on one machine, each on its own addresses.
+   one. Several robot entries are configured on one machine; **one simulator is up at a time** while
+   `scripts/sim-lock` is one lock per machine (`scripts/sim-lock:1-8`). Two ducks cannot share a
+   machine yet in any case: `simhost` passes the simulator no state folder or port of its own
+   (`libs/simhost/src/simhost/simulator.py:45-50`, against `scripts/duck-sim:41`, `:43`).
 6. **The runner's batch courses stay** (`lab-challenge` and the others: a batch needs no operator
    app), on the same bring-up and placement functions, not their own resets.
 7. **Tests use the core path.** Mission Control's tests reach a simulated robot through `lab-up`,
    Mission Control's HTTP API and the Observatory's API; `TESTS_EXTRA["mission_control"]` narrows to
    `{runfile, observatory}` once they do. The runner's own tests keep `simhost`.
-8. **No simulator-only method on a robot's gate port.** The EV3's `sim.truth` moves to its own port,
-   as the NXT's truth is on nxt-web's HTTP port, not its gate.
+8. **No simulator-only method in a robot's gate program** (ADR-0027 decision 2). The EV3 gate
+   carries `sim.truth` and `sim.geometry` (`apps/ev3-gate/ev3_gate.py:24`, `:60`); both move to a
+   port of their own, as the NXT's truth is on nxt-web's HTTP port, not its gate. The navigator
+   cannot read them today (`lego-connect` relays only the gate's own methods,
+   `libs/legoconnect/src/legoconnect/connector.py:30`, and a direct connection would be counted by
+   `truth_connections`, `libs/runner/src/labrunner/remote.py:155-160`); the EV3's navigator test
+   gains that count, which it does not check today.
 9. **What stays:** the truth rule (ADR-0022: the navigator gets only the goal and the robot's
    sockets); Mission Control never imports `simhost` or `labrunner` (`scripts/check_boundaries.py:91`);
    a simulator is a host kind (ADR-0027).
@@ -81,15 +124,16 @@ document named the path as the rule.
 - An operator, a test and a test run drive a simulated robot the same way, so a test that passes
   proves the operator's path.
 - RFC-0021's "the runner resets the host per goal" holds for Mission Control's goals too.
-- Several robots can be up on one machine.
+- Several robot entries on one machine, brought up one at a time.
 
 ### Negative
 
-- A placed goal restarts the simulator and the navigator: seconds per goal, and the gate's link
-  drops; Mission Control's adapters reconnect (`apps/mission-control/tests/sim_nxt.py:162-164`
-  already does).
-- The duck's simulator may not place away from its dock (not checked); until it can, its goals with
-  a `start_pose` are refused.
+- A placed goal restarts the simulator and the navigator: 15 to 60 s before the run leaves
+  `queued`. The gate's link and the navigator's lease drop with it; Mission Control's adapters
+  reconnect (`apps/mission-control/src/mission_control/nxt.py:345-352`, `duck.py:272-280`).
+- The duck cannot be placed: its goals start at the dock until Pollen's body server can place the
+  trunk (a patch to Pollen's simulator, its own decision). Re-framing the scene so the start is its
+  origin (RFC-0028 open question 3, `challenges.py`) was not chosen: it moves the site frame.
 - The NXT's and EV3's navigator tests and `sim_duck.py` are rewritten on `lab-up`.
 
 ### Neutral
@@ -111,7 +155,13 @@ document named the path as the rule.
 ## Open for the operator
 
 1. The selection unit (4): a robot entry, or robot and simulator chosen separately per mission.
-2. Whether a placed goal may restart the simulator (3), or the kinds must learn to place without a
-   restart first.
-3. The frame of `start_pose` in a simulator: the scene's frame, which the LEGO tests use today
-   (`test_nxt_navigator_sim.py:70-71`), against a site's frame for a robot with a site; not checked.
+2. Whether a placed goal may restart the simulator (3), at 15 to 60 s per placed goal, or the kinds
+   must learn to place without a restart first.
+3. The duck: goals from its dock only until Pollen's simulator can place it, or a patch to Pollen's
+   body server now.
+
+## Not checked
+
+Whether nxt-web and the EV3 gate can serve a second port as written in 8; the NXT's dead reckoning
+after a placement; Mission Control's step loop for a `queued` run that has not called the
+navigator yet. Nothing was run.
