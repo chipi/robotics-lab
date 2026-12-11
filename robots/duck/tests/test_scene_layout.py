@@ -9,10 +9,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from labrunner import geometry
+from outpost_runner import geometry
 
 LAYOUT = geometry.layout_path()
-from labrunner.guard import TruthGuard, drop_distance, load_layout
+from outpost_runner.guard import TruthGuard, drop_distance, load_layout
 from runfile import scenefile
 
 failures = []
@@ -78,7 +78,7 @@ try:
 except ValueError as e:
     check("must fail: a truth guard with neither a scene nor a layout", "scene" in str(e), e)
 
-from labrunner import challenges, scene as runscene
+from outpost_runner import challenges, scene as runscene
 
 for ch, seed in (("24", 4), ("28", 1), ("25", 2)):
     built = challenges.build(ch, seed)

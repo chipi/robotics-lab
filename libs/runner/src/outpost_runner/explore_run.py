@@ -13,10 +13,10 @@ import sys
 import threading
 from pathlib import Path
 
-from labrunner import robots
-from labrunner.cli import add_args
-from labrunner.guard import GUARD_M, drop_distance
-from labrunner.remote import add_controller_args, add_impairment_arg, controller_setting
+from outpost_runner import robots
+from outpost_runner.cli import add_args
+from outpost_runner.guard import GUARD_M, drop_distance
+from outpost_runner.remote import add_controller_args, add_impairment_arg, controller_setting
 from runfile import scenefile
 from runfile.catalog import default_data
 from worldmodel.objects import load_kinds
@@ -67,8 +67,8 @@ def main() -> None:
     # the runner's, not the explorer's: the explorer also runs inside a payload, which has no host and no truth
     import shlex
     import outpost_host
-    from labrunner.camera import CameraServer
-    from labrunner.remote import Remote
+    from outpost_runner.camera import CameraServer
+    from outpost_runner.remote import Remote
     from runfile import keys
     from runfile.truthcopy import TruthLog
     from outpost_host.truth import Sampler

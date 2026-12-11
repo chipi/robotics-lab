@@ -15,25 +15,6 @@ wheels = [
 ]
 
 [[package]]
-name = "labrunner"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "outpost-host" },
-    { name = "robotgate" },
-    { name = "runfile" },
-    { name = "worldmodel" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "outpost-host", editable = "../simhost" },
-    { name = "robotgate", editable = "../gate" },
-    { name = "runfile", editable = "../runfile" },
-    { name = "worldmodel", editable = "../worldmodel" },
-]
-
-[[package]]
 name = "lz4"
 version = "4.4.5"
 source = { registry = "https://pypi.org/simple" }
@@ -106,6 +87,25 @@ wheels = [
 name = "outpost-host"
 version = "0.1.0"
 source = { editable = "../simhost" }
+
+[[package]]
+name = "outpost-runner"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "outpost-host" },
+    { name = "robotgate" },
+    { name = "runfile" },
+    { name = "worldmodel" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "outpost-host", editable = "../simhost" },
+    { name = "robotgate", editable = "../gate" },
+    { name = "runfile", editable = "../runfile" },
+    { name = "worldmodel", editable = "../worldmodel" },
+]
 
 [[package]]
 name = "protobuf"

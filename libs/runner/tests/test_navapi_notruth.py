@@ -12,7 +12,7 @@ import types
 from pathlib import Path
 
 import outpost_host
-from labrunner import navapi, robots
+from outpost_runner import navapi, robots
 from runfile import installation, registry
 from runfile.navcontract import CONTRACT
 

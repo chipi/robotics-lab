@@ -2,7 +2,7 @@
 by a registration file the installation names (`robots.<name>.registration`, the operator's decision a: nothing is installed into
 Mission Control or the runner to add a robot), else by its package's module in the entry-point group `robotics_lab.robots` (the
 fallback for a packaged robot). Either way a robot reads as NAME, PROFILE (its own profile's path), PAYLOAD and NAVIGATOR_API
-(commands), SIM (its simulator's files, or None). The runner (labrunner.robots) and Mission Control both find a robot by name here
+(commands), SIM (its simulator's files, or None). The runner (outpost_runner.robots) and Mission Control both find a robot by name here
 and never import its navigator. Standard library and runfile only.
 
 A registration file:

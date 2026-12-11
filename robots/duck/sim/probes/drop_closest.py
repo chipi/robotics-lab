@@ -8,9 +8,9 @@ import json
 import math
 import sys
 
-from labrunner.challenges import build
-from labrunner.evaluator import Evaluator
-from labrunner.geometry import footprint_distance
+from outpost_runner.challenges import build
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.geometry import footprint_distance
 
 ch, seed, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 evaluator = Evaluator(build(ch, seed))

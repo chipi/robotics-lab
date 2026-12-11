@@ -302,7 +302,7 @@ state"). RFC-0025 §3.12 and [ADR-0023](../adr/ADR-0023-the-layer-model.md) chan
   RFC-0014 §3.5.2-3.5.3.
 - **FR5.4 [Built]** A no-go area keeps the robot out: the navigator plans around it and, in the
   simulator, the evaluator's truth guardrail catches the robot inside it
-  (`robots/duck/src/duck_lab/nav/guardrails.py`, `libs/runner/src/labrunner/guard.py`).
+  (`robots/duck/src/duck_lab/nav/guardrails.py`, `libs/runner/src/outpost_runner/guard.py`).
   [ADR-0022](../adr/ADR-0022-the-truth-rule.md),
   [ADR-0024](../adr/ADR-0024-who-can-stop-or-act.md) decision 5.
 - **FR5.5 [Approved]** A site is one frame for every robot: the Burger's SLAM map and the duck's map

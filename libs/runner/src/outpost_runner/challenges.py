@@ -10,9 +10,9 @@ import math
 import random
 from dataclasses import replace
 
-from labrunner import geometry
-from labrunner.frames import compose
-from labrunner.scene import TOF_RANGE_M, TRUNK_START, Box, Scene, moved, slab, wall
+from outpost_runner import geometry
+from outpost_runner.frames import compose
+from outpost_runner.scene import TOF_RANGE_M, TRUNK_START, Box, Scene, moved, slab, wall
 
 START_JITTER = (0.05, math.radians(10))     # ±m, ±rad
 

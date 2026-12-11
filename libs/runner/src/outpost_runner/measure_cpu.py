@@ -5,7 +5,7 @@ to any socket and never moves the robot.
 It must run ON the board, because a forwarded socket says nothing about the board's processor. One file, standard library only, so it can
 be piped to the duck's python without installing anything (not verified: that the duck has a python3):
 
-    ssh microduck@duck python3 - --seconds 120 --label map-on < libs/runner/src/labrunner/measure_cpu.py
+    ssh microduck@duck python3 - --seconds 120 --label map-on < libs/runner/src/outpost_runner/measure_cpu.py
     lab-measure-cpu --seconds 60 --label sim                  # on this machine, against the simulator's processes (proves the script only)
 
 Run it twice with the duck standing, the same posture each time: once with `[map] enabled = false` in robotd.toml and once with it true.

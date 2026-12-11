@@ -1,5 +1,5 @@
 """The real duck's adapter (phase 5 item 4b unit B6) against stand-ins for everything behind it: a robotd, a tofd and a mapd on Unix sockets in
-a folder of the test's own (the folder lab-link forwards into, on the real duck), the real gate proxy (labrunner.gate) in front of the
+a folder of the test's own (the folder lab-link forwards into, on the real duck), the real gate proxy (outpost_runner.gate) in front of the
 robotd, and a navigator API. No ssh, no simulator, no robot. What is tested: the robot offline with the link's reason (never an error) while
 sockets are missing, online when they answer, offline again when one drops and when the gate goes, with STOP still reaching the robot;
 the link check (runfile.linkcheck, one function for lab-link and Mission Control) on the same dead ends; a real run refused unless the robot file
@@ -21,8 +21,8 @@ from pathlib import Path
 
 from common import check, finish, installation_file
 
-from labrunner import link as lab_link
-from labrunner.gate import Proxy
+from outpost_runner import link as lab_link
+from outpost_runner.gate import Proxy
 from mission_control import duck_real
 from mission_control.api import serve
 from mission_control.core import MissionControl

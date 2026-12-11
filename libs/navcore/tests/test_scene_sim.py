@@ -3,7 +3,7 @@ test_prior_sim (S1): nxt-web runs the simulated NXT in the apartment (on MuJoCo,
 so), lego-connect serves the robot and depth sockets in front of its gate, and the navigator API (NavServer, the NXT's
 profile and the core's LEGO plugin set) is given `goal.start` with a start pose and a `map`; but the map is what the runner hands for
 `map_mode: scene`: runfile.scenemap's conversion of scenes/apartment/scene.json for this robot (its cell 0.05 and its height 0.12), written as a
-PGM + YAML pair, source `grid_file`, the identity anchor. (The runner's own call, labrunner.scenemode.hand_over, is proved in the runner's
+PGM + YAML pair, source `grid_file`, the identity anchor. (The runner's own call, outpost_runner.scenemode.hand_over, is proved in the runner's
 test_scenemode and test_navapi_scene_map: navcore's environment has no runner, and the navigator may not import the converter, which is why
 this test, which is not the navigator, builds the pair itself with the same function.)
 

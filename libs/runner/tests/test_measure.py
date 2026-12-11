@@ -21,7 +21,7 @@ from pathlib import Path
 import outpost_host
 from robotgate import PROTOCOL
 
-from labrunner import measure_cpu, measure_range, measure_score, measure_walk
+from outpost_runner import measure_cpu, measure_range, measure_score, measure_walk
 
 failures = []
 

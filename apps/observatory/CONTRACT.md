@@ -123,7 +123,7 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
   robot's eye (RFC-0013: where the sensor was), `derived` and `t_src` are for a replay (a reader with
   `keep_raw`), not for the pages.
 
-  **The runner's own events** (a challenge run, `labrunner.challenge`; no format change:
+  **The runner's own events** (a challenge run, `outpost_runner.challenge`; no format change:
   events, as the navigator's):
   - `anomaly` with `raw.source` `harness`, `module` `runner`, `detector` and `anomaly`
     `proximity_alert`, `version` 1: the ground-truth trunk centre entering and leaving the alert
@@ -138,7 +138,7 @@ data/runs/<robot>/<scene>/<run>/source/                         an import's orig
     its ring at `truth` in the world frame and no diamond. `truth_t` is the sampler's clock, the one
     `result.json`'s `proximity.t` and `contact.first_t` are on, which starts about 0.1 s after the
     run's. A run that ends inside the ring has its `enter` and no `exit`. Leaving is said once the
-    trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `labrunner.contact`); back inside sooner, the
+    trunk has stayed outside for `ONSET_GAP_S` (0.5 s, `outpost_runner.contact`); back inside sooner, the
     episode goes on. So an `exit`'s `truth_t`, `truth` and `clearance_m` are the first sample
     outside, exact, but its time in the file can be later by up to 0.5 s and one sample period
     (about 0.55 s at the sampler's 20 Hz): the copy has passed that sample's time, and a record

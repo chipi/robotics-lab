@@ -1,9 +1,9 @@
-"""The duck's world file for a lab scene (RFC-0028 step 2, moved from labrunner.scene.mjcf): MuJoCo XML made from Pollen's
+"""The duck's world file for a lab scene (RFC-0028 step 2, moved from outpost_runner.scene.mjcf): MuJoCo XML made from Pollen's
 `scene_backlash.xml`. It lives here, beside the duck's reset and not in simulator.py (which is processes), because it is the one
 place that knows Pollen's scene file and MuJoCo's geom syntax; the runner asks `outpost_host.world(host, scene)` and takes the path.
 
 The scene is read by shape, not by type: simhost imports no other package (the runner's `Scene` is not importable here), so a scene is
-anything with `id`, `boxes` and `floors`, each piece a `labrunner.scene.Box`'s name, cx, cy, hx, hy, z0, z1 and yaw."""
+anything with `id`, `boxes` and `floors`, each piece a `outpost_runner.scene.Box`'s name, cx, cy, hx, hy, z0, z1 and yaw."""
 
 from __future__ import annotations
 

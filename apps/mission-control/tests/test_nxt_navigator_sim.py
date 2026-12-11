@@ -4,7 +4,7 @@ nxt-web and the LEGO connector under it, and a goal judged by the simulator's tr
     cd apps/mission-control && uv run python tests/test_nxt_navigator_sim.py [--keep]
 
 The processes, all started here on free loopback ports and stopped by pid at the end: nxt-web --sim in the apartment and `lego-connect` in front of
-it (simhost, the host kind's `reset`), `lab-nav-server` (labrunner.navapi, the runner with the truth) and, under it, the navigator the NXT's
+it (simhost, the host kind's `reset`), `lab-nav-server` (outpost_runner.navapi, the runner with the truth) and, under it, the navigator the NXT's
 registration names (`python -m navcore.generic`, navcore's own environment). This process is Mission Control: a `MissionControl` built on the
 registered NXT's robot file (the profile's `capabilities.navigator` gives it a navigator) and its `navigator`, the client `make_navigator` made,
 starts every goal and polls it. Nothing of the duck is started or read: not its simulator, its lock, its gate or its fixtures.
@@ -23,7 +23,7 @@ Then the free box: a goal that names no map, on a host whose scene has stairs, f
      reason), then with `map_mode: scene` (a running goal run that Mission Control tracks to `reached`, judged by the truth as above).
 
 "Reached" is the simulator's truth, not the navigator's belief: the runner's truth log (nxt-web's /api/sim/truth, sampled while the goal ran) ends
-within the profile's evaluator.reached_m of the goal, and the runner's truth guard (labrunner.guard.TruthGuard, from the profile's evaluator block)
+within the profile's evaluator.reached_m of the goal, and the runner's truth guard (outpost_runner.guard.TruthGuard, from the profile's evaluator block)
 finds no contact and no drop approached along the whole track. The run is read back as the Observatory reads it (runfile.catalog): range frames,
 no reject, the map record.
 Needs apps/nxt-web (make nxt-sync), libs/legoconnect and libs/navcore (make libs-sync); it runs on MuJoCo: the built meshes (make ldraw-fetch robots-lego), else SKIP (CI fails on one)."""
@@ -47,8 +47,8 @@ from pathlib import Path
 from common import check, finish
 
 import outpost_host
-from labrunner import guard as truthguard
-from labrunner import robots as lab_robots
+from outpost_runner import guard as truthguard
+from outpost_runner import robots as lab_robots
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -159,7 +159,7 @@ def prove(engine: str) -> None:
         outpost_host.reset(host_a)
         env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
         log = open(tmp / "runner.log", "w")
-        runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs),
+        runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs),
                                    "--out", str(tmp / "nav"), "--scene", "apartment"], env=env, stdout=log, stderr=subprocess.STDOUT)
         up = None
         end = time.monotonic() + 90

@@ -11,8 +11,8 @@ import json
 import math
 from pathlib import Path
 
-from labrunner import geometry, robots
-from labrunner.geometry import footprint_distance, obstacles
+from outpost_runner import geometry, robots
+from outpost_runner.geometry import footprint_distance, obstacles
 from runfile import scenefile
 from runfile.navcontract import TRUTH_GUARDRAILS
 from runfile.scenefile import Scene
@@ -28,7 +28,7 @@ def drop_distance(scene: Scene, p) -> float:
 
 
 def load_layout(scene: Scene, path: Path | None = None, height_m: float | None = None) -> tuple:
-    """(obstacles of the simulator's layout (`path`, else the robot's: labrunner.geometry), the scene's drops); no obstacles when
+    """(obstacles of the simulator's layout (`path`, else the robot's: outpost_runner.geometry), the scene's drops); no obstacles when
     there is no layout: no truth to check against. A robot that has no simulator files of its own (the NXT's: its simulator, nxt-web, reads
     the scene's own scene.json) is checked against the scene's boxes, which are exactly what was simulated; what is higher than the robot's
     `height_m` passes over it."""
@@ -46,7 +46,7 @@ class TruthGuard:
 
     def __init__(self, guardrails: list, layout: tuple | None = None, profile=None, scene: Scene | None = None):
         """`layout`: (obstacles, drops), else the simulator's layout's and `scene`'s drops (load_layout); `profile`: the robot's
-        profile this goal is evaluated by (its footprint and fall height); None: labrunner.geometry's."""
+        profile this goal is evaluated by (its footprint and fall height); None: outpost_runner.geometry's."""
         p = profile if profile is not None else geometry.profile()
         self.fallen_z, self.footprint = p.evaluator.fall_z_m, p.footprint.radius_m
         self.by_name: dict = {}

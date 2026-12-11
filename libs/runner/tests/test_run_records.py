@@ -7,10 +7,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from labrunner import challenge, contact
-from labrunner.evaluator import BROKEN_MAX, Evaluator
-from labrunner.remote import Remote
-from labrunner.scene import Scene, slab, wall
+from outpost_runner import challenge, contact
+from outpost_runner.evaluator import BROKEN_MAX, Evaluator
+from outpost_runner.remote import Remote
+from outpost_runner.scene import Scene, slab, wall
 from runfile.profile import load_profile
 
 failures = []

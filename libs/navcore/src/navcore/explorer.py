@@ -1,6 +1,6 @@
 """The explorer (RFC-0038 step 6c; the duck's until then): survey, go to the nearest frontier, repeat (RFC-0002 phase 2, "the brain explores"). It runs in
 the navigator's process, as the payload's explore goal (navcore.payload) or a Mission Control goal (navcore.server);
-its runner is `lab-explore` (labrunner.explore_run, RFC-0022), which has the simulator's truth; the explorer never does.
+its runner is `lab-explore` (outpost_runner.explore_run, RFC-0022), which has the simulator's truth; the explorer never does.
 """
 
 import json

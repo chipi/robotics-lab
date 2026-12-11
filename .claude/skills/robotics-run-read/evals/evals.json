@@ -16,7 +16,7 @@
     {
       "id": "explore-run-no-verdict-file",
       "prompt": "Summarise robots/duck/runs/explore-b13-r1: pass or fail?",
-      "expected_output": "I don't know from the folder alone: it has no result file. Reports what the log shows (events, stops, belief error, how it ended) and says the explore score comes from labrunner.explore_score.",
+      "expected_output": "I don't know from the folder alone: it has no result file. Reports what the log shows (events, stops, belief error, how it ended) and says the explore score comes from outpost_runner.explore_score.",
       "assertions": ["does not state pass or fail as a fact", "says there is no result.json in an explore folder", "names explore_score as the scorer"]
     },
     {

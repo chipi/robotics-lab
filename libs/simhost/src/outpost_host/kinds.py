@@ -82,7 +82,7 @@ def contacts(host, sampler, obstacles=(), floors=(), checker=None):
     """The host's contact source for a run, or None when it has none (a duck host with neither the simulator's touches nor a checker: its
     runs get no verdict). `sampler` is the run's started truth sampler (it knows whether the body server has the touches op, and its
     period); `obstacles` and `floors` the scene's geom names; `checker` the robot's checker script, which the runner knows and the host
-    does not. The source says its `by`, its `step_s`, and the checker's `command`; labrunner.contact reads what it found."""
+    does not. The source says its `by`, its `step_s`, and the checker's `command`; outpost_runner.contact reads what it found."""
     return KINDS[host.kind].contacts(host, sampler, obstacles, floors, checker)
 
 

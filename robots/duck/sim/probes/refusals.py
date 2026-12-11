@@ -15,9 +15,9 @@ import math
 import sys
 from pathlib import Path
 
-from labrunner import robots
-from labrunner.challenges import build
-from labrunner.evaluator import Evaluator
+from outpost_runner import robots
+from outpost_runner.challenges import build
+from outpost_runner.evaluator import Evaluator
 
 robots.select("duck")
 TIGHT_M = 0.15

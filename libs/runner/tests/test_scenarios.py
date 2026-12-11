@@ -1,4 +1,4 @@
-"""The scenario-set exporter (labrunner.scenarios, `lab-scenarios export`): one canonical JSON file per item, a manifest with each
+"""The scenario-set exporter (outpost_runner.scenarios, `lab-scenarios export`): one canonical JSON file per item, a manifest with each
 file's sha256, the commit and the command line; the same commit and arguments give the same bytes; an unknown challenge is refused
 before anything is written. No simulator. Run: cd libs/runner && uv run python tests/test_scenarios.py"""
 
@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from labrunner import challenges, scenarios
+from outpost_runner import challenges, scenarios
 
 failures = []
 

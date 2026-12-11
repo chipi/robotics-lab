@@ -1,5 +1,5 @@
 """The runner's socket servers answer JSON-RPC by one table (runfile.jsonrpc, RFC-0033 §3): the navigator API in front of Mission
-Control (labrunner.navapi) replies to a failed call with the request's id, so the runner's own client (labrunner.rpc, which waits
+Control (outpost_runner.navapi) replies to a failed call with the request's id, so the runner's own client (outpost_runner.rpc, which waits
 for its id) gets the error at once instead of waiting for its timeout.
 Run: cd libs/runner && uv run python tests/test_rpc_replies.py"""
 
@@ -10,8 +10,8 @@ import threading
 import time
 from pathlib import Path
 
-from labrunner import navapi
-from labrunner.rpc import Rpc
+from outpost_runner import navapi
+from outpost_runner.rpc import Rpc
 
 failures = []
 

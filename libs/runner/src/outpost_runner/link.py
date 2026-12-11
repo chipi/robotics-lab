@@ -267,7 +267,7 @@ def main(argv=None) -> int:
         robot = next((f for f in forwards if f.name == "robot"), None)
         if args.gate is None or robot is None:
             ap.error("--restart-gate needs --gate (the gate's socket) and a forward named robot; or give --gate-cmd")
-        gate_argv = [sys.executable, "-m", "labrunner.gate", "--listen", str(args.gate.expanduser()), "--upstream", str(robot.local)]
+        gate_argv = [sys.executable, "-m", "outpost_runner.gate", "--listen", str(args.gate.expanduser()), "--upstream", str(robot.local)]
     link = Link(args.host, forwards, local_only=local_only, ssh=args.ssh, options=args.options, gate_argv=gate_argv)
     if args.dry_run:
         print(" ".join(link.argv))

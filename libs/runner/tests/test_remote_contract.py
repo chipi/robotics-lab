@@ -1,5 +1,5 @@
 """The runner reads a payload by the navigator contract (libs/runner/CONTRACT.md): a stand-in payload, its own process, answers as
-its environment says, and the runner (labrunner.remote.Remote) gives its goals in the contract's shape, takes its ends as the
+its environment says, and the runner (outpost_runner.remote.Remote) gives its goals in the contract's shape, takes its ends as the
 course's status, breaks a goal with goal.break, and refuses (the must-fail cases) another major version of the contract and a
 state the contract does not have. No robot's package: a stand-in registration. Run: cd libs/runner && uv run python tests/test_remote_contract.py"""
 
@@ -13,7 +13,7 @@ import threading
 import types
 from pathlib import Path
 
-from labrunner import remote, robots
+from outpost_runner import remote, robots
 from runfile import installation
 from runfile.navcontract import CONTRACT, ContractError
 

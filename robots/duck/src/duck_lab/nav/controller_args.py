@@ -1,7 +1,7 @@
 """The navigator's own command-line options for the local controller (RFC-0025 section 3.7): `--local-controller learned --model PATH`,
 which the runner hands on, and `--lateral` (the learned controller's own sideways command reaches the walker) and `--floor` (its forward
 command is never under the walker's slowest speed) and `--pivot` (a turn on the spot passes to the walker whole, its hold as well as its kick),
-all off by default. The runner has its own copy of these (labrunner.remote); the navigator never imports the runner."""
+all off by default. The runner has its own copy of these (outpost_runner.remote); the navigator never imports the runner."""
 
 from pathlib import Path
 

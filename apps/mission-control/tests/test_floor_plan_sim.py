@@ -36,8 +36,8 @@ from pathlib import Path
 from common import check, finish
 
 import outpost_host
-from labrunner import guard as truthguard
-from labrunner import robots as lab_robots
+from outpost_runner import guard as truthguard
+from outpost_runner import robots as lab_robots
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -148,7 +148,7 @@ def prove(engine: str) -> None:
     try:
         outpost_host.reset(host)
         env = dict(os.environ, ROBOTICS_LAB_HOST=str(host_file), ROBOTICS_LAB_INSTALLATION=str(installed))
-        runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs), "--out", str(tmp / "nav"),
+        runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs), "--out", str(tmp / "nav"),
                                    "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
         up = None
         end = time.monotonic() + 90

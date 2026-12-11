@@ -97,13 +97,13 @@ check("a baseline entry that no longer breaks the table is a failure (the list o
 
 # the runner and the navigator (RFC-0022): the navigator never imports the runner or the host library, the runner never a
 # robot's package, and a robot's tools may use the runner
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/run.py": "import labrunner.remote\n",
+got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/run.py": "import outpost_runner.remote\n",
                                                              "payload.py": "import outpost_host\n",
-                                                             "site_cli.py": "from labrunner.rooms import ROOMS\nimport outpost_host\n"}),
-                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "outpost_host", {})))
+                                                             "site_cli.py": "from outpost_runner.rooms import ROOMS\nimport outpost_host\n"}),
+                     project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {})))
 check("the navigator may not import the runner nor the host library; the duck's tools may",
       len(got) == 2 and any("nav/run.py" in g for g in got) and any("payload.py" in g for g in got), got)
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"remote.py": "from duck_lab.nav.server import Navigator\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"remote.py": "from duck_lab.nav.server import Navigator\n",
                                                              "go.py": "import duck_lab.robot\n"}),
                      project(r, "robots/duck", "duck_lab", {})))
 check("the runner may not import a robot's package (it finds robots by name)", len(got) == 2, got)
@@ -151,9 +151,9 @@ got = run(lambda r: (project(r, "apps/observatory", "observatory", {"a.py": "imp
 check("only Mission Control may import the planning library: the Observatory may not", len(got) == 1, got)
 
 # the navigator's core (RFC-0038): the duck's navigator imports it; it imports the run format only, never a robot or the runner
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"grid.py": "from runfile import navcontract\nimport duck_lab.nav.run\nimport labrunner\nimport outpost_host\n"}),
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"grid.py": "from runfile import navcontract\nimport duck_lab.nav.run\nimport outpost_runner\nimport outpost_host\n"}),
                      project(r, "libs/runfile", "runfile", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
-                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "outpost_host", {})))
+                     project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {})))
 check("the navigator's core may import the run format and nothing else of the lab: not a robot, the runner nor the host library",
       len(got) == 3 and all("libs/navcore/src/navcore/grid.py" in g for g in got), got)
 got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore import grid\n"},
@@ -176,9 +176,9 @@ check("the world model does not import the core back", len(got) == 1, got)
 
 # the LEGO connector (RFC-0038 section 3.4): it imports the run format and the gate's protocol; no robot, no runner, no host library,
 # not the navigator's core; and the gate's own program (nxt-web) never imports the connector in front of it
-got = run(lambda r: (project(r, "libs/legoconnect", "outpost_connect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport labrunner\nimport outpost_host\nimport navcore\n"}),
+got = run(lambda r: (project(r, "libs/legoconnect", "outpost_connect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport outpost_runner\nimport outpost_host\nimport navcore\n"}),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
-                     project(r, "apps/nxt-web", "nxt_lab", {}), project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "outpost_host", {}),
+                     project(r, "apps/nxt-web", "nxt_lab", {}), project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {}),
                      project(r, "libs/navcore", "navcore", {})))
 check("the LEGO connector may import the run format and the gate and nothing else: not a robot, the runner, the host library nor the core",
       len(got) == 5 and all("libs/legoconnect/src/outpost_connect/a.py" in g for g in got), got)
@@ -188,9 +188,9 @@ check("the NXT's gate program never imports the connector in front of it", len(g
 # the capability plugins (RFC-0038 step 9, in navcore.plugins since step 7a, D8): the core's unit, so the core's rules hold for them: the run
 # format, the world model and the gate's protocol; never a robot, the runner, the host library or the connector, nor nxt-web, nor the
 # machine's installation file; a robot's navigator may import them
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport labrunner\nimport outpost_host\nimport outpost_connect\nimport nxt_lab\n"}),
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport outpost_runner\nimport outpost_host\nimport outpost_connect\nimport nxt_lab\n"}),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
-                     project(r, "libs/runner", "labrunner", {}), project(r, "libs/simhost", "outpost_host", {}),
+                     project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {}),
                      project(r, "libs/legoconnect", "outpost_connect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
 check("the capability plugins may import the core, the run format and the gate's protocol and nothing else: not a robot, the runner, the host library, the connector or nxt-web",
       len(got) == 5 and all("libs/navcore/src/navcore/plugins/a.py" in g for g in got), got)
@@ -204,7 +204,7 @@ for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugi
               len(got) == 1 and "runfile.scenefile" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"libs/navcore/src/{nm}" in got[0], got)
     got = run(lambda r: (project(r, "libs/navcore", "navcore", {nm.split("/", 1)[1]: "from runfile import jsonrpc\n"}), project(r, "libs/runfile", "runfile", {})))
     check(f"... and {unit} may still import the rest of runfile", got == [], got)
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenefile\n"}), project(r, "libs/runfile", "runfile", {})))
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"a.py": "from runfile import scenefile\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the runner, which holds the scene, still imports it", got == [], got)
 # RFC-0040 step S2 (3.5 condition 3): the converter that makes the scene a map is the runner's, never the core's or its plugins'
 for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugins/a.py")):
@@ -214,7 +214,7 @@ for unit, nm in (("navcore", "navcore/a.py"), ("navcore.plugins", "navcore/plugi
               len(got) == 1 and "runfile.scenemap" in got[0] and "FORBIDDEN_MODULES" in got[0] and f"libs/navcore/src/{nm}" in got[0], got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"a.py": "from runfile import gridfile\n"}), project(r, "libs/runfile", "runfile", {})))
 check("... and the core still imports the grid file reader, which it reads a map with", got == [], got)
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"a.py": "from runfile import scenemap\n"}), project(r, "libs/runfile", "runfile", {})))
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"a.py": "from runfile import scenemap\n"}), project(r, "libs/runfile", "runfile", {})))
 check("the runner, which converts the scene, imports the converter", got == [], got)
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\noutpost-connect = { path = "../legoconnect" }\n'),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "outpost_connect", {})))
@@ -225,7 +225,7 @@ got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "
 check("the duck's navigator may import the capability plugins", got == [], got)
 
 # a host kind's field is read only inside outpost_host (RFC-0028 rule 1): a read fails in source and in tests, building a host passes
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f(host):\n    return host.truth_port\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"camera.py": "def f(host):\n    return host.truth_port\n",
                                                              "go.py": "def g(host):\n    return getattr(host, 'truth_port', None)\n",
                                                              "tests/t.py": "def h(host):\n    return host.truth_port is None\n"}),
                      project(r, "libs/simhost", "outpost_host", {"truth.py": "def s(host):\n    return host.truth_port\n",
@@ -233,19 +233,19 @@ got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "def f
 check("must fail: reading .truth_port (also getattr) outside outpost_host fails in source and in tests; inside outpost_host it passes",
       len(got) == 3 and any("camera.py:2" in g for g in got) and any("go.py:2" in g for g in got)
       and any("libs/runner/tests/t.py:2" in g for g in got) and not any("outpost_host" in g.split(":")[0] for g in got), got)
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"tests/t.py": "import types\nfake = types.SimpleNamespace(truth_port=1)\n"
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"tests/t.py": "import types\nfake = types.SimpleNamespace(truth_port=1)\n"
                                                                           "H = type('H', (), {'truth_port': 7801})\nfake.truth_port = 2\n"}),
                      project(r, "libs/simhost", "outpost_host", {})))
 check("a test fake that builds a host (a keyword, a dict key, an assignment) is not a read", got == [], got)
 
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"challenge.py": "def f(host):\n    return host.scene_dir\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"challenge.py": "def f(host):\n    return host.scene_dir\n",
                                                              "tests/t.py": "def h(host):\n    return getattr(host, 'scene_dir')\n"}),
                      project(r, "libs/simhost", "outpost_host", {"duckworld.py": "def w(host):\n    return host.scene_dir\n"})))
 check("must fail: reading .scene_dir (Pollen's scene folder: the duck's world writer is the one place) outside outpost_host fails; inside it passes",
       len(got) == 2 and any("challenge.py:2" in g and "scene_dir" in g for g in got) and any("tests/t.py:2" in g for g in got), got)
 
 got = run(lambda r: (project(r, "libs/runfile", "runfile", {"build.py": "def of(host):\n    return getattr(host, 'microduck_rl', None)\n"}),
-                     project(r, "libs/runner", "labrunner", {"contact.py": "def c(host):\n    return host.microduck_rl\n",
+                     project(r, "libs/runner", "outpost_runner", {"contact.py": "def c(host):\n    return host.microduck_rl\n",
                                                              "tests/t.py": "def t(host):\n    return host.scenarios / 'x'\n"}),
                      project(r, "libs/simhost", "outpost_host", {"contactsource.py": "def c(host):\n    return host.microduck_rl\n",
                                                             "duckworld.py": "def w(host):\n    return host.scenarios\n"})))
@@ -264,7 +264,7 @@ def probe(r, text):
     f.write_text(text)
 
 
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"navapi.py": "def f(host):\n    return host.sockets['camera']\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"navapi.py": "def f(host):\n    return host.sockets['camera']\n",
                                                              "gate.py": "def g(host):\n    return getattr(host, 'sockets')\n",
                                                              "ok.py": "import outpost_host\ndef k(host):\n    return outpost_host.socket(host, 'camera')\n",
                                                              "tests/t.py": "def h(host):\n    return host.sockets.values()\n"}),
@@ -272,7 +272,7 @@ got = run(lambda r: (project(r, "libs/runner", "labrunner", {"navapi.py": "def f
 check("must fail: reading .sockets (also getattr) outside outpost_host fails in source and in tests; outpost_host.socket and outpost_host itself pass",
       len(got) == 3 and any("navapi.py:2" in g and "sockets" in g for g in got) and any("gate.py:2" in g for g in got)
       and any("libs/runner/tests/t.py:2" in g for g in got), got)
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"tests/t.py": "import types\nh = types.SimpleNamespace(sockets={})\nh.sockets = {}\n"}),
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"tests/t.py": "import types\nh = types.SimpleNamespace(sockets={})\nh.sockets = {}\n"}),
                      project(r, "libs/simhost", "outpost_host", {})))
 check("a test fake that builds a host with sockets (a keyword, an assignment) is not a read", got == [], got)
 got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/server.py": "class S:\n    def f(self):\n        return self.sockets['map']\n",
@@ -286,7 +286,7 @@ check("the duck's probes read the duck's sockets (RFC-0028 rule 5), and only tho
       len(got) == 1 and "probes/p.py:2" in got[0] and "truth_port" in got[0], got)
 
 # a host's whole file as a dict hands every kind field over at once: outside outpost_host, calling .as_json() fails
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"contact.py": "def f(host):\n    return host.as_json()['truth_port']\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"contact.py": "def f(host):\n    return host.as_json()['truth_port']\n",
                                                              "tests/t.py": "def h(host):\n    return host.as_json()\n"}),
                      project(r, "libs/simhost", "outpost_host", {"cli.py": "def s(host):\n    return host.as_json()\n",
                                                             "tests/t.py": "def h(host):\n    return host.as_json()\n"})))
@@ -294,7 +294,7 @@ check("must fail: calling .as_json() on a host outside outpost_host fails in sou
       len(got) == 2 and any("contact.py:2" in g and "as_json" in g for g in got) and any("libs/runner/tests/t.py:2" in g for g in got), got)
 
 # the duck's body server connection is the duck kind's reader (RFC-0028 rule 3): outside outpost_host, importing or naming Body fails; the reader function passes
-got = run(lambda r: (project(r, "libs/runner", "labrunner", {"camera.py": "from outpost_host.truth import Body\n",
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"camera.py": "from outpost_host.truth import Body\n",
                                                              "walk.py": "import outpost_host\ndef f(h):\n    return outpost_host.truth.Body(1)\n",
                                                              "tests/t.py": "from outpost_host import truth\nb = truth.Body(2)\n",
                                                              "ok.py": "import outpost_host\ndef f(h):\n    return outpost_host.truth_reader(h)\n",

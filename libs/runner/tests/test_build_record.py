@@ -1,4 +1,4 @@
-"""A run's build identity and the depth impairment, from the runner (runfile/build.py, labrunner.remote.Remote): the official run's
+"""A run's build identity and the depth impairment, from the runner (runfile/build.py, outpost_runner.remote.Remote): the official run's
 record carries the identity and its parts beside the evaluator's fields, the runner's `--depth-impairment SEED` reaches the payload as
 its own option and is the `tof@` part of the identity, and a real robot refuses it before any process starts. No robot's package: a
 stand-in registration, no simulator. Run: cd libs/runner && uv run python tests/test_build_record.py"""
@@ -12,7 +12,7 @@ import re
 import types
 from pathlib import Path
 
-from labrunner import remote, robots
+from outpost_runner import remote, robots
 from runfile import build
 
 failures = []

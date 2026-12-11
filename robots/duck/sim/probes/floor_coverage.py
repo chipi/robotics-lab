@@ -14,8 +14,8 @@ from pathlib import Path
 
 import legacy_rows
 
-from labrunner.floor import coverage_by, known_test, reachable_floor
-from labrunner import geometry
+from outpost_runner.floor import coverage_by, known_test, reachable_floor
+from outpost_runner import geometry
 
 LAYOUT = geometry.layout_path()
 from runfile import scenefile

@@ -1,7 +1,7 @@
 """The simulator scene as a map (RFC-0040 section 3.2.4 and 3.5, step S2): `scenes/<id>/scene.json` to the core's grid for a robot, and
 to the PGM + YAML pair a goal's `map` names. A pure function of the scene and two numbers of the robot's profile; only the runner calls it
 (`navcore` may never import it: scripts/check_boundaries.py, FORBIDDEN_MODULES), because a navigator that read the scene would no longer be
-blind (ADR-0022). What the runner does with it, and when it may (a host with a truth, a goal that does not explore), is labrunner.scenemode.
+blind (ADR-0022). What the runner does with it, and when it may (a host with a truth, a goal that does not explore), is outpost_runner.scenemode.
 
     g = scenemap.to_grid(scene, res_m=0.05, height_m=0.12)      # {res_m, origin, width, height, cells}, the planner's layout
     yaml = scenemap.write(scene, folder, 0.05, 0.12)            # the pair: path of the YAML (runfile.gridfile reads it)

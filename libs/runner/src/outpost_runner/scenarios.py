@@ -47,9 +47,9 @@ import shlex
 import sys
 from pathlib import Path
 
-from labrunner.challenges import CHALLENGES, build as built, draw
-from labrunner.frames import compose
-from labrunner.scene import TRUNK_START
+from outpost_runner.challenges import CHALLENGES, build as built, draw
+from outpost_runner.frames import compose
+from outpost_runner.scene import TRUNK_START
 from runfile import build as runbuild
 
 FORMAT = "robotics-scenario/1"

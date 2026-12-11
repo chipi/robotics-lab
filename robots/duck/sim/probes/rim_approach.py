@@ -14,8 +14,8 @@ from pathlib import Path
 from navcore import explore
 from navcore.explore import rim_unseen
 from navcore.frames import compose, inverse
-from labrunner import challenges
-from labrunner.geometry import footprint_distance
+from outpost_runner import challenges
+from outpost_runner.geometry import footprint_distance
 
 
 def hole_geoms(scene):

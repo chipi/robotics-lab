@@ -1,5 +1,5 @@
 """The duck as the platform finds it (RFC-0022): registered in the entry-point group `robotics_lab.robots` (pyproject.toml),
-read by a runner (labrunner.robots) that never imports the navigator. Names only: importing this loads nothing else."""
+read by a runner (outpost_runner.robots) that never imports the navigator. Names only: importing this loads nothing else."""
 
 import os
 import sys

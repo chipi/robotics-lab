@@ -6,7 +6,7 @@ a source's reading does to a verdict is here:
    penetration of a duck geom into an obstacle, polled with each truth sample (outpost_host.contactsource.Source.poll);
 2. "mujoco": MuJoCo's collision on the recorded pose (the robot's checker, its simulator folder's contacts.py, run with the host's
    MuJoCo python on the run's truth.jsonl and scene.xml), which misses a touch between two 20 Hz samples;
-3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (labrunner.evaluator, contact_by "circle"): the
+3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (outpost_runner.evaluator, contact_by "circle"): the
    NXT's body is that circle.
 
 A host with no source (the duck's with neither 1 nor 2) gives no verdict, as does a check that failed: the same run is never evaluated
@@ -17,7 +17,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from labrunner import robots
+from outpost_runner import robots
 
 CHECKER = "contacts.py"
 TIMEOUT_S = 600          # about 1 s for a 1,600-sample challenge run (2026-12-02); an explore run has up to 6,000

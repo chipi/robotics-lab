@@ -11,7 +11,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import navapi, robots
+from outpost_runner import navapi, robots
 from runfile import installation, registry
 from runfile.navcontract import CONTRACT
 from runfile.truthcopy import TruthLog
@@ -219,7 +219,7 @@ try:
     check("a host with no simulated time (the NXT's) has no clock, and no check: nothing told, no verdict withheld",
           told() == [] and s["clock"] is None and s["no_verdict"] is None, s["clock"])
 
-    from labrunner.challenge import clocked
+    from outpost_runner.challenge import clocked
     ok = {"pass": True, "failed": [], "status": "reached"}
     check("lab-challenge: a verdict stands at a good factor and is withheld under it (pass null, no_verdict says why, the rest kept)",
           clocked(ok, None) is ok and clocked(ok, {"sim_s": 7.2, "wall_s": 10.0, "rtf": 0.72})

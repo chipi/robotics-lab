@@ -1,4 +1,4 @@
-"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo evaluates contact (labrunner.contact),
+"""Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo evaluates contact (outpost_runner.contact),
 and still the contact where nothing else can (contact_by "circle"). The host kind's contact source says which (outpost_host.contacts, its own
 tests); what each source's reading does to a verdict is evaluated here. The checker is faked here: a script that prints what
 robots/duck/sim/contacts.py --json prints (its own test, make test-contacts, runs MuJoCo)."""
@@ -9,10 +9,10 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import contact, robots
+from outpost_runner import contact, robots
 from outpost_host.contactsource import SIM_STEP_S, Source
-from labrunner.evaluator import Evaluator
-from labrunner.scene import Scene, slab, wall
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.scene import Scene, slab, wall
 from runfile.profile import load_profile
 
 failures = []
@@ -25,7 +25,7 @@ def check(name, cond, detail=""):
 
 
 tmp = Path(tempfile.mkdtemp(prefix="contact-"))
-rover = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",       # labrunner tests/test_import.py's
+rover = {"profile_version": 3, "id": "rover", "label": "Rover", "kind": "rover",       # outpost_runner tests/test_import.py's
          "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                        "physicalParameters": {"maximumSpeed": 0.5}},
          "control": {}, "footprint": {"radius_m": 0.5, "height_m": 0.2, "overhead_clear_m": 0.3, "goal_clearance_m": 0.3},
@@ -168,7 +168,7 @@ check("an unchecked block carries the source's step_s when the source is known, 
       contact.unchecked(BASE, "x", by="mujoco", step_s=0.05)["contact"] == {"by": "mujoco", "step_s": 0.05, "checked": False, "why": "x"}
       and "step_s" not in v["contact"], v["contact"])
 
-# a run's verdict by the host kind's source (labrunner.contact.by_source): every block says by and step_s
+# a run's verdict by the host kind's source (outpost_runner.contact.by_source): every block says by and step_s
 ok_checker = fake("clear2", f"print({json.dumps(json.dumps([clear]))})")
 bad_checker = fake("crash3", "import sys; sys.exit('boom')")
 sim = lambda cmd=None: Source("simulator", SIM_STEP_S, cmd, frozenset({"rug"}), touches=list(T), floor_samples=900)  # noqa: E731

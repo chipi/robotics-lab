@@ -17,8 +17,8 @@ import tempfile
 from pathlib import Path
 
 from duck_lab.nav import recovery as new
-from labrunner import geometry
-from labrunner.geometry import clearance, obstacles
+from outpost_runner import geometry
+from outpost_runner.geometry import clearance, obstacles
 
 FOOTPRINT_M = geometry.profile().footprint.radius_m
 LAYOUT = geometry.layout_path()

@@ -1,6 +1,6 @@
 """The simulated camera as a sensor the host serves (RFC-0021 step 6): the runner's side, not the navigator's. It reads the
 truth itself (the host kind's reader, outpost_host.truth_reader: the pose is all it takes) and answers on a socket with what the
-camera recognises, so the navigator gets what a real camera's detector would give it and never the truth (labrunner.sim_camera has the sensor model).
+camera recognises, so the navigator gets what a real camera's detector would give it and never the truth (outpost_runner.sim_camera has the sensor model).
 
     server = CameraServer(host, path).start()     # ...; server.stop()
 
@@ -20,8 +20,8 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from labrunner.sim_camera import SimCamera
-from labrunner import robots
+from outpost_runner.sim_camera import SimCamera
+from outpost_runner import robots
 from runfile import jsonrpc
 from runfile.navcontract import CAMERA_CONTRACT
 import outpost_host

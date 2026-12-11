@@ -84,6 +84,6 @@ check("... as it refuses a run's learned override: that is the robot's kit's", s
 bare = Profile({**prof.data, "plugins": {k: v for k, v in prof.plugins.data.items() if k != "local_controller"}}, "sim")
 check("a profile that names no local controller gets rules@1", plugins.local_controller(bare, None, 0.1).ident == RULES)
 
-check("the loader loaded no robot's package", not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "labrunner", "outpost_host", "nxt_lab", "outpost_connect")])
+check("the loader loaded no robot's package", not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "outpost_runner", "outpost_host", "nxt_lab", "outpost_connect")])
 check("the plugins answer the Protocols the navigator reads", isinstance(plugins.load(prof)["locomotion"], Locomotion))
 finish("PLUGIN LOADER")

@@ -6,7 +6,7 @@ also the command (`python -m duck_lab.nav.server --robot GATE.sock --depth T.soc
 --data DIR --out DIR`) a runner starts.
 
 It is given only the robot's sockets and never reads the simulator's truth: in the simulator it runs behind its runner
-(`lab-nav-server`, labrunner.navapi: RFC-0021 step 6, RFC-0022), which an operator starts, which Mission Control talks to, and
+(`lab-nav-server`, outpost_runner.navapi: RFC-0021 step 6, RFC-0022), which an operator starts, which Mission Control talks to, and
 which keeps the truth, the truth guardrails and the official recording.
 
 A small JSON-RPC server (newline framed, on a unix socket or TCP on loopback) that owns one `Navigator` per goal. Mission Control starts a goal

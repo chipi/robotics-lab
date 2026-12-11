@@ -18,7 +18,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from labrunner.frames import compose, inverse
+from outpost_runner.frames import compose, inverse
 from runfile import scenefile
 
 INSET_M = 0.15

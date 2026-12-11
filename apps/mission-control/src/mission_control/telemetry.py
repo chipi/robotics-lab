@@ -30,7 +30,7 @@ ROBOT_TABLE = {
 UNKNOWN = ("unknown", "unknown")
 ERROR_ENDS = frozenset(goals.TERMINAL) - set(goals.SUCCESS) - {"refused", "cancelled"}
 OPEN_GOALS = 1000
-# The gate's log entries (libs/gate robotgate.Gate._log, libs/runner labrunner.gate.Proxy.log) by what they say about the lease.
+# The gate's log entries (libs/gate robotgate.Gate._log, libs/runner outpost_runner.gate.Proxy.log) by what they say about the lease.
 # Anything not named here leaves the gauge alone: an event the gate adds later is not guessed to be a release.
 LEASE_BEGINS = frozenset({"acquired"})
 LEASE_ENDS = frozenset({"released", "expired", "taken_over", "lease_ended"})        # lease_ended: STOP by a client, someone else drives

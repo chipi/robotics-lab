@@ -210,7 +210,7 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
   question 16).
 - **FR3.7 [Built]** A robot whose sockets are on another computer is reached over an ssh forward
   that checks each socket is alive and reconnects with back-off, `lab-link`
-  (`libs/runner/src/labrunner/link.py`).
+  (`libs/runner/src/outpost_runner/link.py`).
 - **FR3.8 [Approved]** The robot's software can run on the robot, split, or on the workstation; the
   registration lists the placements the robot supports, the installation says which this machine
   uses, and the run records it; the split comes first (RFC-0025 section 3.8, question 18; steps 1

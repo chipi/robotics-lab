@@ -9,7 +9,7 @@ A slab is a floor: its top is the floor's level, 0 for the start's, below 0 for 
 import math
 from dataclasses import dataclass, field, replace
 
-from labrunner.frames import compose, inverse
+from outpost_runner.frames import compose, inverse
 from runfile.scenefile import SCENE_VERSION
 
 SLAB_M = 0.05                 # a floor slab's thickness

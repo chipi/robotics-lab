@@ -14,8 +14,8 @@ import types
 from pathlib import Path
 
 import outpost_host
-from labrunner import remote, robots
-from labrunner.navapi import NavRunner
+from outpost_runner import remote, robots
+from outpost_runner.navapi import NavRunner
 from runfile import installation, scenefile, truthcopy
 
 failures = []
@@ -71,8 +71,8 @@ said = refused(lambda: remote.Remote(duckish, tmp / "run", "apartment", "go-1", 
 check("the payload's remote refuses the same way, not on list(None)", said is not None and WHY in said, said)
 
 env = dict(os.environ, ROBOTICS_LAB_HOST=str(host_file))
-for cmd in ([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbot", "--data", str(tmp / "d1"), "--out", str(tmp / "o1")],
-            [sys.executable, "-m", "labrunner.go", "1", "1", "--robot", "nxt-shooterbot", "--miniview-data", str(tmp / "d2"), "--out", str(tmp / "o2")]):
+for cmd in ([sys.executable, "-m", "outpost_runner.navapi", "--robot", "nxt-shooterbot", "--data", str(tmp / "d1"), "--out", str(tmp / "o1")],
+            [sys.executable, "-m", "outpost_runner.go", "1", "1", "--robot", "nxt-shooterbot", "--miniview-data", str(tmp / "d2"), "--out", str(tmp / "o2")]):
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
     check(f"{cmd[2].rsplit('.', 1)[1]} on the command line: exit 1, one line naming the robot, no traceback",
           p.returncode == 1 and WHY in p.stderr and "Traceback" not in p.stderr, (p.returncode, p.stderr[-300:]))

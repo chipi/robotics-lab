@@ -1,4 +1,4 @@
-"""The layout a run is simulated in, recorded by the runner (labrunner.remote.evaluator_layout; acceptance N11, the duck's half): a robot with a simulator
+"""The layout a run is simulated in, recorded by the runner (outpost_runner.remote.evaluator_layout; acceptance N11, the duck's half): a robot with a simulator
 of its own (the duck) records its layout file (`evaluator_layout`) and the data folder gets its copy, whose free bodies the scene's boxes lack; a robot with
 none (the NXT) and a scene the runner built (`kind: challenge`) record none.
 Run: cd libs/runner && uv run python tests/test_evaluator_layout.py"""
@@ -8,7 +8,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import remote, robots
+from outpost_runner import remote, robots
 from runfile import scenefile
 
 failures = []

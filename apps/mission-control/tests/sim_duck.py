@@ -28,7 +28,7 @@ from pathlib import Path
 
 from common import check, finish, installation_file
 
-from labrunner.gate import Proxy
+from outpost_runner.gate import Proxy
 import outpost_host
 from mission_control.api import serve
 from mission_control.core import MissionControl
@@ -131,7 +131,7 @@ if ARGS.no_truth:
 clean = [True]
 fresh_sim()
 navlog = open(tmp / "nav-server.log", "w")
-nav_proc = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", *HOST_ARGS, "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(tmp / "gate.sock"),
+nav_proc = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", *HOST_ARGS, "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(tmp / "gate.sock"),
                              "--data", str(data), "--out", str(tmp / "nav"), "--scene", "apartment",
                              *(["--rtf-low", str(ARGS.rtf_low)] if ARGS.rtf_low is not None else [])], stdout=navlog, stderr=subprocess.STDOUT)
 wait_for(lambda: "lab-nav-server" in (tmp / "nav-server.log").read_text(), 30, 0.2)
@@ -518,7 +518,7 @@ try:
         r = call("POST", "/robots/duck-sim/calibration", {"procedure": "odometry_scale", "params": {"seconds": 5}})
         check("the start is accepted", r.get("run", {}).get("phase") == "running", r)
         check("the navigator holds the lease while the robot walks", wait_for(lambda: robot()["lock"]["holder"] == "lab-nav-server", 20) is not None, robot()["lock"])
-        from labrunner.remote import truth_connections
+        from outpost_runner.remote import truth_connections
         nav_pid = runner_call("runner.status")["navigator_pid"]
         seen = truth_connections(nav_pid, outpost_host.truth_address(HOST)) if not ARGS.no_truth else 0
         goal = start({"kind": "point", "params": {"x": 0.0, "y": 2.0}})

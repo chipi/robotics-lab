@@ -1,4 +1,4 @@
-"""The training pool (labrunner.scenarios, `lab-scenarios pool`, R7a): one canonical item per line, the same format as `export`, for a
+"""The training pool (outpost_runner.scenarios, `lab-scenarios pool`, R7a): one canonical item per line, the same format as `export`, for a
 list of challenges and seeds; a manifest beside it (the file's sha256, the commit, the command, the counts); an evaluation set's
 (challenge, seed) never enters (`--exclude-dataset`, as `mine` has it). No simulator. Run: cd libs/runner && uv run python tests/test_pool.py"""
 
@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from labrunner import challenges, scenarios
+from outpost_runner import challenges, scenarios
 
 failures = []
 

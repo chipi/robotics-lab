@@ -12,7 +12,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from labrunner.geometry import footprint_distance
+from outpost_runner.geometry import footprint_distance
 from navcore.grid import CostGrid, clearance
 from duck_lab.profile import load as load_profile
 

@@ -327,10 +327,10 @@ gate.handle(ca, "gate.acquire"); rec.series[:] = []
 gate.handle(cboss, "gate.takeover"); after("takeover: the old lease ends, the taker's begins", [0, 1])
 gate.handle(cboss, "gate.takeover"); after("takeover by the holder (renew)", [])
 gate.close(cb); after("a client that holds nothing disconnects (the proxy's own `disconnected`, no lease)", [])
-lbus.emit("lock", robot="duck-a", event="disconnected", client="other"); after("the labrunner proxy's `disconnected` for a client with no lease", [])
-lbus.emit("lock", robot="duck-a", event="connected", client="other"); after("the labrunner proxy's `connected`", [])
+lbus.emit("lock", robot="duck-a", event="disconnected", client="other"); after("the outpost_runner proxy's `disconnected` for a client with no lease", [])
+lbus.emit("lock", robot="duck-a", event="connected", client="other"); after("the outpost_runner proxy's `connected`", [])
 lbus.emit("lock", robot="duck-a", event="watch_failed", error="x"); lbus.emit("lock", robot="duck-a", event="tick_failed", error="x")
-after("the labrunner proxy's watch_failed and tick_failed", [])
+after("the outpost_runner proxy's watch_failed and tick_failed", [])
 gate.handle(ca, "robot.stop"); after("STOP by a client that is not the holder: the lease ends (lease_ended)", [0])
 gate.handle(ca, "gate.acquire"); rec.series[:] = []
 gate.observe_state({"autonomous": True, "move": {"source": "mc", "applied": {}}}); after("someone else drives: the lease ends", [0])

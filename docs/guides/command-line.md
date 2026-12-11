@@ -109,7 +109,7 @@ and with no terminal that locks sudo out (the story is in `docs/wip/DUCK-SIM-FOR
 
 ## 2. Running a navigator once
 
-**Purpose.** The navigator is the robot's own program; the *runner* (`labrunner`) starts it as a
+**Purpose.** The navigator is the robot's own program; the *runner* (`outpost_runner`) starts it as a
 payload, gives it the robot's sockets, watches the simulator's ground truth, and writes the official
 run with that truth in it. The navigator never sees the truth; the runner evaluates by it.
 
@@ -175,7 +175,7 @@ ground. Numbers are never reused or changed: datasets and runs name them.
 **When you use it.** To ask "does this navigator get through narrow doors?" with a pass rate
 rather than one anecdote. Run a challenge N times with `--runs`; run `i` uses seed `--seed + i`.
 
-Challenges are in `libs/runner/src/labrunner/challenges.py`. "Right" is what the duck must do:
+Challenges are in `libs/runner/src/outpost_runner/challenges.py`. "Right" is what the duck must do:
 *reach* the goal, or *refuse* to go (a drop is not a goal).
 
 | No. | Family | Right |

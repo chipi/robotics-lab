@@ -4,7 +4,7 @@
   `mission-control`; `RemoteGate` gives Mission Control's robot runtime the interface of an in-process `robotgate.Gate`
   over the gate's socket, one connection per client, so the lock, STOP and takeover are the gate's own and Mission Control
   keeps no second copy.
-- **lab-nav-server** (O22, RFC-0022: `labrunner.navapi`, the runner in front of the navigator API `duck_lab.nav.server`): the real navigator as its own process. `DuckNavigatorClient` is the
+- **lab-nav-server** (O22, RFC-0022: `outpost_runner.navapi`, the runner in front of the navigator API `duck_lab.nav.server`): the real navigator as its own process. `DuckNavigatorClient` is the
   navigator API of §3.7 for the goal runs: goal.start, goal.status, goal.cancel. The server holds the lease while a run
   moves the robot and writes the Observatory run; Mission Control only starts, watches and cancels.
 
@@ -30,7 +30,7 @@ from runfile.navcontract import ContractError, ENDS, check_calibration_state, ch
 from .errors import ApiError
 
 GATE_NAME = "mission-control"
-GATE_UPSTREAM_NAME = "robotics-lab-gate"     # what the gate calls itself to robotd (labrunner.gate CLIENT_NAME): robotd shows it as `move.source` when the gate moves the robot
+GATE_UPSTREAM_NAME = "robotics-lab-gate"     # what the gate calls itself to robotd (outpost_runner.gate CLIENT_NAME): robotd shows it as `move.source` when the gate moves the robot
 STATE_STALE_S = 2.0
 HEALTH_EVERY_S = 10.0
 CALL_TIMEOUT_S = 5.0

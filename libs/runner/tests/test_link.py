@@ -13,8 +13,8 @@ import threading
 import time
 from pathlib import Path
 
-from labrunner import link
-from labrunner.link import Backoff, Forward, Link, check_socket, duck_forwards, ssh_command
+from outpost_runner import link
+from outpost_runner.link import Backoff, Forward, Link, check_socket, duck_forwards, ssh_command
 
 failures = []
 
@@ -403,7 +403,7 @@ out = io.StringIO()
 with contextlib.redirect_stdout(out):
     rc = link.main(["up", "--host", "h", "--dir", str(tmp / "dry2"), "--gate", str(tmp / "g.sock"), "--restart-gate", "--dry-run"])
 check("--restart-gate --dry-run prints the gate's command: lab-gate on the gate socket and the forwarded robot socket",
-      rc == 0 and "labrunner.gate --listen" in out.getvalue() and str(tmp / "g.sock") in out.getvalue() and
+      rc == 0 and "outpost_runner.gate --listen" in out.getvalue() and str(tmp / "g.sock") in out.getvalue() and
       str(tmp / "dry2" / "duck.sock") in out.getvalue(), out.getvalue())
 out = io.StringIO()
 with contextlib.redirect_stdout(out):

@@ -1,4 +1,4 @@
-"""lab-nav-server's `goal.start` with `map_mode: scene` (RFC-0040 3.5, step S2; labrunner/navapi.py and scenemode.py), through the runner's
+"""lab-nav-server's `goal.start` with `map_mode: scene` (RFC-0040 3.5, step S2; outpost_runner/navapi.py and scenemode.py), through the runner's
 own call path with a stand-in robot, host and navigator process (nothing starts; the navigator's answers are recorded, as test_navapi_notruth
 does). On a host with a truth: the navigator is handed a plain `map` and never `map_mode`, the run's official record and runner.json name
 the mode (`map {mode: "scene", scene, scene_sha256, ...}`) and so does the answer; a goal with no map_mode is exactly as it was (no `map`
@@ -15,7 +15,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import navapi, robots
+from outpost_runner import navapi, robots
 from runfile import gridfile, installation, registry, scenefile
 from runfile.navcontract import CONTRACT
 

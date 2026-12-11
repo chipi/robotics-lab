@@ -30,7 +30,7 @@ from pathlib import Path
 
 from common import check, finish, installation_file
 
-from labrunner.gate import Proxy
+from outpost_runner.gate import Proxy
 import outpost_host
 from mission_control.api import serve
 from mission_control.core import MissionControl
@@ -89,7 +89,7 @@ def fresh_sim():
 
 fresh_sim()
 navlog = open(tmp / "nav-server.log", "w")
-nav_proc = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(tmp / "gate.sock"),
+nav_proc = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(tmp / "gate.sock"),
                              "--data", str(data), "--out", str(tmp / "nav"), "--scene", "apartment"], stdout=navlog, stderr=subprocess.STDOUT)
 wait_for(lambda: "lab-nav-server" in (tmp / "nav-server.log").read_text(), 30, 0.2)
 obslog = open(tmp / "observatory.log", "w")

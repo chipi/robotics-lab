@@ -18,8 +18,8 @@ from pathlib import Path
 import legacy_rows
 
 from navcore import explore
-from labrunner import geometry
-from labrunner.geometry import footprint_distance
+from outpost_runner import geometry
+from outpost_runner.geometry import footprint_distance
 
 LAYOUT = geometry.layout_path()
 from navcore.frames import compose, inverse

@@ -33,7 +33,7 @@ NAVIGATOR = "127.0.0.1:8062"        # the simulator's navigator is 8061 (lab-nav
 LINK_EVERY_S = 5.0                  # between the checks: lab-link asks robotd every 2 s already, and a second asker is a cost on the robot
 RECIPE = "docs/wip/REAL-DUCK-LINK.md"
 
-# (name, file under the link folder, the read-only question). The names, files and questions are labrunner.link.duck_forwards'
+# (name, file under the link folder, the read-only question). The names, files and questions are outpost_runner.link.duck_forwards'
 FORWARDS = (("robot", "{robot}.sock", "robot.health"), ("depth", "{robot}-tof.sock", "tof.stream"), ("map", "{robot}-map.sock", "map.status"))
 GATE = ("gate", "{robot}-gate.sock", "gate.who")
 

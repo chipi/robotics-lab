@@ -3,9 +3,9 @@
 import json
 import sys
 
-from labrunner.evaluate import draw_goals
-from labrunner import geometry
-from labrunner.geometry import clearance, obstacles
+from outpost_runner.evaluate import draw_goals
+from outpost_runner import geometry
+from outpost_runner.geometry import clearance, obstacles
 
 GOAL_CLEARANCE_M = geometry.profile().footprint.goal_clearance_m
 GOALS = geometry.goals_path()

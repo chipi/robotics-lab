@@ -5,7 +5,7 @@ reads it. Under the installation's state folder:
     profiles/<robot>/1.json, 2.json, …        each a whole profile, as saved (its schema version inside it)
     profiles/<robot>/current                  the current version's number, as text
 
-Keyed by the robot's registered name (labrunner.robots), not the profile's id: two robots of one kind on one machine keep two chains.
+Keyed by the robot's registered name (outpost_runner.robots), not the profile's id: two robots of one kind on one machine keep two chains.
 A version's number is this store's label; its checksum (runfile.profile.checksum) is its identity across machines, and import matches
 on it. Standard library and runfile.profile only."""
 

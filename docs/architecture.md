@@ -97,9 +97,9 @@ layer view, the Burger's `robot` providers and the Observatory's shares (RFC-002
 | Piece | Its job | Knows | Never knows | Where | Its contract |
 | --- | --- | --- | --- | --- | --- |
 | **Robot profile and its layers' plugins** | What a robot is: its size, speeds, sensors, error budget; which plugin fills each layer, and who provides it | The robot | Any machine, any run | `robots/duck/profile.json`, `duck_lab/plugins/`, `libs/navcore/src/navcore/plugins/` (the capability plugins any robot names, `diffdrive@1` and the rest, RFC-0038 D8; the interfaces are `navcore.interfaces`) (the profile block is `layers` after RFC-0025 step 2) | [RFC-0020](rfc/RFC-0020-robot-profiles-and-plugins.md), [RFC-0025 §3.12](rfc/RFC-0025-mvp1-to-mvp2.md) |
-| **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth (the pose, the joints and, with our patch to Pollen's body server, the touches of every physics step), the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`labrunner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
+| **Host** (a simulator kind) | A machine that runs a simulator: the robot's sockets, a reset, the truth (the pose, the joints and, with our patch to Pollen's body server, the touches of every physics step), the scenes, the simulated camera | The machine and its simulator | Any navigator | `libs/simhost` (the host file), `libs/runner` (`outpost_runner.camera`: the simulated camera it serves) | [RFC-0021 §3](rfc/RFC-0021-sim-host-and-payload.md) |
 | **Navigator** (the payload) | The brain: localise, plan, walk to a goal, explore, recognise objects | The robot's sockets and profile | The truth, the host file | `libs/navcore` (the robot-neutral core, RFC-0038), `libs/legoconnect` (the LEGO robots' robot side, RFC-0038 section 3.4), `navcore.plugins` (their plugins, step 9, D8), `duck_lab/nav/`, `duck_lab/payload.py`, `duck_lab/nav/server.py` | the payload contract (`duck_lab/payload.py`); the navigator API ([Mission Control's contract](https://github.com/chipi/robotics-lab/blob/main/apps/mission-control/CONTRACT.md)) |
-| **Runner** | The evaluator: starts the navigator, gives it goals, reads the truth, evaluates (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`labrunner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
+| **Runner** | The evaluator: starts the navigator, gives it goals, reads the truth, evaluates (contact and the proximity alert: [ADR-0029](adr/ADR-0029-contact-and-proximity.md)), stops it when a guardrail breaks, writes the official run | The host, the truth, the course's rules | How the navigator thinks | `libs/runner` (`outpost_runner`): `lab-challenge`, `lab-eval`, `lab-explore`, `lab-go`, `lab-nav-server` (in front of Mission Control), `lab-scenarios` (`export` scenario sets, `mine` failed runs into scenarios; no simulator) | [RFC-0021 step 2 and 6](rfc/RFC-0021-sim-host-and-payload.md), [RFC-0008](rfc/RFC-0008-challenge-course.md) |
 | **Gate** | The one lock in front of a robot: one driver at a time, a STOP that always works, takeover by name | Who holds the robot | What they do with it | `libs/gate` (`robotgate`, the rules), `libs/runner` (`lab-gate`, the proxy) | [RFC-0017](rfc/RFC-0017-robot-access.md) |
 | **Run format and the Observatory** | Every run recorded one way (format 2, MCAP); the viewer and its API, live and replay | Runs | Robots, hosts | `libs/runfile`, `apps/observatory` | [ADR-0007](adr/ADR-0007-run-file-format-2.md), [the Observatory's contract](https://github.com/chipi/robotics-lab/blob/main/apps/observatory/CONTRACT.md) |
 | **World model** | Objects, the semantic map, sites and their areas, for any robot | Places and things | Robots | `libs/worldmodel` | [RFC-0016](rfc/RFC-0016-objects-and-semantic-map.md) |
@@ -107,7 +107,7 @@ layer view, the Burger's `robot` providers and the Observatory's shares (RFC-002
 
 Which package may import which is checked on every `make lint` (`scripts/check_boundaries.py`, the
 table in [RFC-0018 §10](rfc/RFC-0018-lab-projects-and-seams.md)): the navigator (`duck_lab.nav`, the
-payload, the plugins, the profile) may import neither the runner (`labrunner`) nor the host library;
+payload, the plugins, the profile) may import neither the runner (`outpost_runner`) nor the host library;
 the runner has no import of a robot's package, it finds a robot by name: a registration file the
 installation names (`robots.<name>.registration`, a JSON file with the robot's name, profile and
 commands; phase 5 step 1), else the entry-point group `robotics_lab.robots`
@@ -242,7 +242,7 @@ in) separates two things the footprint circle used to be at once:
   whose body is the circle (the NXT's) keeps the circle as contact.
 
 **Not yet everywhere:** `lab-challenge` evaluates this way; `lab-eval`, `lab-explore`, a sequence and
-Mission Control's live `contact` guardrail (`labrunner.guard`) still use the circle.
+Mission Control's live `contact` guardrail (`outpost_runner.guard`) still use the circle.
 
 ### Mission Control
 

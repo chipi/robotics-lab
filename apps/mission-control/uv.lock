@@ -568,25 +568,6 @@ wheels = [
 ]
 
 [[package]]
-name = "labrunner"
-version = "0.1.0"
-source = { editable = "../../libs/runner" }
-dependencies = [
-    { name = "outpost-host" },
-    { name = "robotgate" },
-    { name = "runfile" },
-    { name = "worldmodel" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "outpost-host", editable = "../../libs/simhost" },
-    { name = "robotgate", editable = "../../libs/gate" },
-    { name = "runfile", editable = "../../libs/runfile" },
-    { name = "worldmodel", editable = "../../libs/worldmodel" },
-]
-
-[[package]]
 name = "lz4"
 version = "4.4.5"
 source = { registry = "https://pypi.org/simple" }
@@ -712,8 +693,8 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "labrunner" },
     { name = "outpost-host" },
+    { name = "outpost-runner" },
 ]
 
 [package.metadata]
@@ -728,8 +709,8 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "labrunner", editable = "../../libs/runner" },
     { name = "outpost-host", editable = "../../libs/simhost" },
+    { name = "outpost-runner", editable = "../../libs/runner" },
 ]
 
 [[package]]
@@ -853,6 +834,25 @@ wheels = [
 name = "outpost-host"
 version = "0.1.0"
 source = { editable = "../../libs/simhost" }
+
+[[package]]
+name = "outpost-runner"
+version = "0.1.0"
+source = { editable = "../../libs/runner" }
+dependencies = [
+    { name = "outpost-host" },
+    { name = "robotgate" },
+    { name = "runfile" },
+    { name = "worldmodel" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "outpost-host", editable = "../../libs/simhost" },
+    { name = "robotgate", editable = "../../libs/gate" },
+    { name = "runfile", editable = "../../libs/runfile" },
+    { name = "worldmodel", editable = "../../libs/worldmodel" },
+]
 
 [[package]]
 name = "pillow"

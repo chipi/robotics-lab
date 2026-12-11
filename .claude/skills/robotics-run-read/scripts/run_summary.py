@@ -207,7 +207,7 @@ def summarise(d: Path, data: Path | None) -> dict:
         v = {"source": "evaluated events in ticks.jsonl"}
     else:
         v = {"verdict": NOT_RECORDED, "source": "no result.json or results.json here: an explore run prints its result and scores it with "
-             "labrunner.explore_score; this folder holds only the log. The end is the last of trapped / no_frontier_left / "
+             "outpost_runner.explore_score; this folder holds only the log. The end is the last of trapped / no_frontier_left / "
              "stopped_by_guardrail in the events below, else the clock ran out"}
     if mcap and mcap.get("end"):
         v["end_verdict_in_run_mcap"] = mcap["end"].get("verdict")

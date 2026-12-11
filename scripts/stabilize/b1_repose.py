@@ -7,7 +7,7 @@ Run with a venv that already has mujoco (/work/microduck-nav/.venv has 3.10.0; t
 installed). For each sample of truth.jsonl: free joint = pose x, y, z and the sample's quaternion, each servo joint = the sample's
 joint angle (by the profile's joint names), backlash hinges 0; mj_forward; read the contacts. A sample is posed only when the trunk
 centre is within 0.45 m of a box outline (a duck's parts reach well under that). Writes DIR/<run path with / as __>.json.
-This script reads no labrunner code; it uses only json, xml and mujoco.
+This script reads no outpost_runner code; it uses only json, xml and mujoco.
 """
 import argparse
 import hashlib

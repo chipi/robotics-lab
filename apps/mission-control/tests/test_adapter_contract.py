@@ -24,7 +24,7 @@ from pathlib import Path
 
 from common import FAKE_FILE, Clock, check, finish, installation_file
 
-from labrunner.gate import Proxy
+from outpost_runner.gate import Proxy
 from mission_control.core import MissionControl
 from mission_control.errors import ApiError
 from mission_control.robots import GatedAdapter, RobotAdapter, RobotConfig

@@ -1,7 +1,7 @@
 """The evaluator's geometry and numbers (RFC-0022, from the evaluation): the robot's footprint and thresholds (its profile's,
 variant sim), the simulator layout's files, and the distances the evaluator, the scores and the truth guard measure with.
 
-The robot is the one the runner runs (labrunner.robots), read when asked (`profile()`, `layout_path()`, `goals_path()`), not
+The robot is the one the runner runs (outpost_runner.robots), read when asked (`profile()`, `layout_path()`, `goals_path()`), not
 when this module is imported: a command reads it after its --robot (phase 5 item 2).
 
 The numbers a course evaluates by are the profile's (robots/duck/profile.json, variant sim, for the duck): `footprint.radius_m`
@@ -14,11 +14,11 @@ view."""
 import math
 from pathlib import Path
 
-from labrunner import robots
+from outpost_runner import robots
 
 
 def profile():
-    """The robot's profile in the simulator, the version this machine runs (labrunner.robots.profile_file)."""
+    """The robot's profile in the simulator, the version this machine runs (outpost_runner.robots.profile_file)."""
     return robots.profile("sim")
 
 

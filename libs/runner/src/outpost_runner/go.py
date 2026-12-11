@@ -11,8 +11,8 @@ import sys
 import time
 from pathlib import Path
 
-from labrunner import robots
-from labrunner.cli import add_args
+from outpost_runner import robots
+from outpost_runner.cli import add_args
 from runfile.catalog import default_data
 
 
@@ -36,7 +36,7 @@ def main() -> None:
         ap.error("the run is the record: give --miniview-data (or OBSERVATORY_DATA)")
     # the runner's side, imported here: the navigator's module is also the payload's, which has no host and no truth
     import outpost_host
-    from labrunner.remote import PayloadError, Remote
+    from outpost_runner.remote import PayloadError, Remote
     from runfile import keys
     from runfile.truthcopy import TruthLog
     from outpost_host.truth import Sampler

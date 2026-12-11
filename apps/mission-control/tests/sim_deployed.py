@@ -27,7 +27,7 @@ from pathlib import Path
 
 from common import check, finish, installation_file
 
-from labrunner.gate import Proxy
+from outpost_runner.gate import Proxy
 import outpost_host
 from runfile.profilestore import Store
 from runfile.profile import open_methods
@@ -111,7 +111,7 @@ body = outpost_host.truth_reader(HOST)
 proxy = Proxy(GATE, outpost_host.socket(HOST, "robot"), open_methods=DUCK_READS, log=ROOT / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
 proxy.start()
 navlog = open(ROOT / "nav-server.log", "w")
-nav = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(GATE),
+nav = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(GATE),
                         "--data", str(ROOT / "data"), "--out", str(ROOT / "nav"), "--scene", "apartment"], stdout=navlog, stderr=subprocess.STDOUT)
 try:
     check("lab-nav-server is up", wait_for(lambda: "lab-nav-server" in (ROOT / "nav-server.log").read_text(), 60, 0.2) is not None)

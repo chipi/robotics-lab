@@ -440,7 +440,7 @@ def main() -> None:
                     "move.source is not evaluated and the watch says so once")
     ap.add_argument("--client-name", default=CLIENT_NAME, help="the name the gate gives robotd in its hello (protocol v60): robotd shows it as "
                     "move.source, and the gate trusts it as its own (default: %(default)s)")
-    from labrunner import robots
+    from outpost_runner import robots
     robots.add_robot_arg(ap)
     args = ap.parse_args()
     from runfile.profile import open_methods

@@ -3,7 +3,7 @@ robot it runs (RFC-0022). The same options as the navigator's own tools (duck_la
 
 from pathlib import Path
 
-from labrunner.robots import add_robot_arg
+from outpost_runner.robots import add_robot_arg
 
 
 def add_args(ap) -> None:

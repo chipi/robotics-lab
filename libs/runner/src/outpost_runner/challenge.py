@@ -28,13 +28,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from labrunner import contact, explore, robots, sequence
-from labrunner.challenges import CHALLENGES, build
-from labrunner.evaluator import Evaluator
-from labrunner.remote import (Remote, add_clearance_arg, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg,
+from outpost_runner import contact, explore, robots, sequence
+from outpost_runner.challenges import CHALLENGES, build
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.remote import (Remote, add_clearance_arg, add_controller_args, add_impairment_arg, add_nav_fix_arg, add_recover_arg,
                               controller_setting, impairment_seed)
-from labrunner.scene import miniview_scene
-from labrunner.frames import compose, inverse
+from outpost_runner.scene import miniview_scene
+from outpost_runner.frames import compose, inverse
 from runfile import keys
 from runfile.catalog import default_data
 from runfile.truthcopy import TruthLog

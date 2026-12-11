@@ -25,11 +25,11 @@ import random
 import time
 from pathlib import Path
 
-from labrunner import robots
-from labrunner.cli import add_args
-from labrunner.frames import compose, inverse
-from labrunner import geometry
-from labrunner.geometry import clearance, footprint_distance, obstacles
+from outpost_runner import robots
+from outpost_runner.cli import add_args
+from outpost_runner.frames import compose, inverse
+from outpost_runner import geometry
+from outpost_runner.geometry import clearance, footprint_distance, obstacles
 from runfile import keys, scenefile
 from runfile.catalog import default_data
 
@@ -85,7 +85,7 @@ def main() -> None:
         raise SystemExit("no Observatory data folder (--miniview-data or OBSERVATORY_DATA): the evaluation's record is its run")
     # The navigator is a payload (RFC-0021 step 2): a process per goal (a reset simulator, a new map), given only the
     # robot's sockets; the runner here reads the truth, scores each goal, and copies the goals' runs into one official run.
-    from labrunner.remote import Remote
+    from outpost_runner.remote import Remote
     from runfile.truthcopy import TruthLog
     from outpost_host.truth import Sampler
     name = args.run or args.out.name

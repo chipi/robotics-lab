@@ -7,7 +7,7 @@ import threading
 import time
 
 from duck_lab.nav.guardrails import Guard, RobotSide, keepout_points
-from labrunner.guard import TruthGuard
+from outpost_runner.guard import TruthGuard
 
 failures = []
 

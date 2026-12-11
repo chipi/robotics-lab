@@ -12,8 +12,8 @@ from pathlib import Path
 
 import legacy_rows
 
-from labrunner import geometry
-from labrunner.geometry import footprint_distance
+from outpost_runner import geometry
+from outpost_runner.geometry import footprint_distance
 
 FOOTPRINT_M = geometry.profile().footprint.radius_m
 LAYOUT = geometry.layout_path()

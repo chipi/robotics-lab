@@ -199,10 +199,10 @@ Surfaces: CLI (the command line), MC (Mission Control), OBS (the Observatory).
 
 - **FR4.1** [Built] CLI. Freeze a set of challenge scenarios as one JSON each plus a manifest; turn
   failed runs into training scenarios; write a training pool excluding evaluation sets by manifest:
-  `lab-scenarios export`, `mine`, `pool` in `libs/runner/src/labrunner/scenarios.py`.
+  `lab-scenarios export`, `mine`, `pool` in `libs/runner/src/outpost_runner/scenarios.py`.
 - **FR4.2** [Built] CLI. Run a challenge N times on its generated scenes, evaluated by truth, each run
   an Observatory run with its build identity; a real-robot host refuses a learned controller:
-  `lab-challenge` in `libs/runner/src/labrunner/challenge.py`.
+  `lab-challenge` in `libs/runner/src/outpost_runner/challenge.py`.
 - **FR4.3** [Built] CLI. Frozen sets and the rule's goals exist in the evaluation project:
   `/work/robotics-evals/data/datasets/avoidance_v1.json`, `avoidance_v2.json`, `avoidance_val.json`,
   and `/work/robotics-evals/data/goals/r5_avoidance_v2.yaml` and `r5_avoidance_v1_safety.yaml`. A

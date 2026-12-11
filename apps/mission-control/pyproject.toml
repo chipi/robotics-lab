@@ -16,13 +16,13 @@ dependencies = [
 # file. The tests drive the real gate proxy and the simulator's host, so the runner and the host library are theirs only.
 [dependency-groups]
 dev = [
-    "labrunner",
+    "outpost-runner",
     "outpost-host",
 ]
 
 # The gate (RFC-0017) and mission planning (RFC-0030) are libraries (libs/gate, libs/missions), path sources like the run format, so there is one copy of the rules.
 [tool.uv.sources]
-labrunner = { path = "../../libs/runner", editable = true }
+outpost-runner = { path = "../../libs/runner", editable = true }
 robotgate = { path = "../../libs/gate", editable = true }
 missions = { path = "../../libs/missions", editable = true }
 runfile = { path = "../../libs/runfile", editable = true }

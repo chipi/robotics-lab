@@ -19,8 +19,8 @@ import time
 from pathlib import Path
 
 import outpost_host
-from labrunner import geometry, robots
-from labrunner.rpc import Rpc
+from outpost_runner import geometry, robots
+from outpost_runner.rpc import Rpc
 from runfile import build as runbuild
 from runfile import keys, scenefile
 from runfile.navcontract import ContractError, ENDS, check_hello, check_state
@@ -247,7 +247,7 @@ class Remote:
                  recover_refusals: bool = False, nav_fixes: tuple = (), clearance_m: float | None = None):
         """`copy`: an official run already being written (an evaluation's earlier goals), which this payload's run is copied
         on into (TruthCopy.next_source), else a new one; `run`: its run record's fields that are the runner's (`kind`);
-        `camera`: the camera's socket the runner serves (labrunner.camera), handed to the payload as one of the robot's;
+        `camera`: the camera's socket the runner serves (outpost_runner.camera), handed to the payload as one of the robot's;
         `extra`: more of the payload's own options (a navigator's test switches); `robot`: another robot socket than the
         host's (a gate's), spoken to as `client`; `scene_file`: the scene description the run is evaluated in (a challenge's, written
         for it), else the repository's for `scene` when there is one (runfile.scenefile), recorded as evaluator_scene;
@@ -261,7 +261,7 @@ class Remote:
             raise ValueError(f"--depth-impairment is the simulator's: the {variant!r} robot's depth frames are not impaired")
         refuse_controller_unless_sim(local_controller, variant)
         # the profile version this machine runs the robot on, resolved once before anything starts (a named one that does not exist
-        # refuses the run here): the file the evaluator evaluates by (labrunner.geometry) is the file handed to the navigator, so both
+        # refuses the run here): the file the evaluator evaluates by (outpost_runner.geometry) is the file handed to the navigator, so both
         # read one version, and the official run records it as evaluator_profile; only the robot's own navigator takes --profile
         profile = robots.given_profile() if payload is None else None
         self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
@@ -387,7 +387,7 @@ class Remote:
             self.copy.truth_ended(last_ns)
 
     def contact(self, sampler_t: float, record: dict) -> None:
-        """A touching episode's onset or end (labrunner.contact.Episodes, ADR-0033) in the official run, timed as an anomaly is; the
+        """A touching episode's onset or end (outpost_runner.contact.Episodes, ADR-0033) in the official run, timed as an anomaly is; the
         record is the event's raw, with `t`, the run's time of `sampler_t`, beside its `truth_t`. A reading, not a verdict."""
         said = (f"{record['part']} touched {record['obstacle']}, {record['depth_m'] * 1000:.1f} mm deep" if record["phase"] == "enter"
                 else f"{record['part']} off {record['obstacle']} after {record['duration_s']:.2f} s, deepest {record['deepest_m'] * 1000:.1f} mm")

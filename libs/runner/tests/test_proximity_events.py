@@ -11,9 +11,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-from labrunner import challenge, contact, remote
-from labrunner.evaluator import Evaluator
-from labrunner.scene import Scene, slab, wall
+from outpost_runner import challenge, contact, remote
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.scene import Scene, slab, wall
 from runfile import keys, mcapio
 from runfile.profile import load_profile
 from runfile.truthcopy import TruthCopy, TruthLog

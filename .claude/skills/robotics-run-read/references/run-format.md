@@ -1,6 +1,6 @@
 # Run folders and the run file
 
-Sources: `apps/observatory/CONTRACT.md` ("Runs on disk - format 2"), `libs/runfile/src/runfile/build.py`, `libs/runner/src/labrunner/`.
+Sources: `apps/observatory/CONTRACT.md` ("Runs on disk - format 2"), `libs/runfile/src/runfile/build.py`, `libs/runner/src/outpost_runner/`.
 
 ## A runner's folder (what `lab-challenge`, `lab-explore`, `lab-go` write)
 
@@ -13,7 +13,7 @@ Sources: `apps/observatory/CONTRACT.md` ("Runs on disk - format 2"), `libs/runfi
 | `truth.jsonl` | newer runs: truth samples (`wall_ns`, `pose`, `z`, `quat`), paired to a tick by its `wall_ns` |
 | `map_grid.json`, `semantic_map.json`, `inventory.json` | an explore run's end state |
 
-An explore run (`lab-explore`) writes no verdict file: it prints its result, and `python -m labrunner.explore_score <run folders>` scores it.
+An explore run (`lab-explore`) writes no verdict file: it prints its result, and `python -m outpost_runner.explore_score <run folders>` scores it.
 
 Event names that are stops or guards: `reflex_stop`, `cliff_stop` (the robot's own), `stuck`, `stalled`, `trapped`, `held_off`, `refused`,
 `recovery`, `no_frontier_left`, `stopped_by_guardrail` (the runner's truth guard broke the run), `robot_guard` (the navigator's own

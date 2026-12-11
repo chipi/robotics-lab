@@ -8,7 +8,7 @@ import sys
 import navcore
 import navcore.plugins
 
-ROBOTS = ("duck_lab", "nxt_lab", "mission_control", "labrunner", "outpost_host")
+ROBOTS = ("duck_lab", "nxt_lab", "mission_control", "outpost_runner", "outpost_host")
 SCENE = ("runfile.scenefile", "runfile.scenemap")     # the scene and its converter are the runner's: a navigator that loaded them could read the world (ADR-0022, RFC-0040 3.5)
 
 names = sorted(m.name for m in pkgutil.iter_modules(navcore.__path__))

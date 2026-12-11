@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Pollen's Microduck: its profile and plugins, its navigator (a payload), its simulator scenes and probes, its tools"
 requires-python = ">=3.10"
 dependencies = [
-    "labrunner",
+    "outpost-runner",
     "mcap>=1.2",
     "navcore",
     "onnxruntime>=1.24.3",
@@ -15,10 +15,10 @@ dependencies = [
 ]
 
 # The navigator writes its runs as Observatory runs (ADR-0014): the libraries are path sources (libs/), not releases.
-# labrunner is the runner (RFC-0022): the duck's tools and the runner's commands live in one environment; the navigator
+# outpost_runner is the runner (RFC-0022): the duck's tools and the runner's commands live in one environment; the navigator
 # itself never imports it (scripts/check_boundaries.py).
 [tool.uv.sources]
-labrunner = { path = "../../libs/runner", editable = true }
+outpost-runner = { path = "../../libs/runner", editable = true }
 navcore = { path = "../../libs/navcore", editable = true }
 robotgate = { path = "../../libs/gate", editable = true }
 runfile = { path = "../../libs/runfile", editable = true }
@@ -35,7 +35,7 @@ duck-world = "duck_lab.world:main"
 duck-payload = "duck_lab.payload:main"
 duck-pic = "duck_lab.miniview:main"
 
-# The duck as a robot the runner can find by name (labrunner.robots, RFC-0022)
+# The duck as a robot the runner can find by name (outpost_runner.robots, RFC-0022)
 [project.entry-points."robotics_lab.robots"]
 duck = "duck_lab.robot"
 

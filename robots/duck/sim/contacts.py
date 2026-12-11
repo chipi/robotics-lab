@@ -40,7 +40,7 @@ def world(scene_xml: Path) -> mujoco.MjModel:
     text = scene_xml.read_text()
     inc = re.search(r'<include file="([^"]+)"', text)
     if not inc:
-        raise SystemExit(f"{scene_xml}: no robot include; not a labrunner scene file")
+        raise SystemExit(f"{scene_xml}: no robot include; not a outpost_runner scene file")
     with tempfile.TemporaryDirectory(prefix="contacts-") as tmp:
         d = Path(tmp)
         os.symlink(Path(inc.group(1)).parent / "assets", d / "assets")
@@ -184,7 +184,7 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--key", default=None, help="a keyframe's joints for samples with none recorded (INIT, STAND, SIT, FOLD)")
     ap.add_argument("--scene", type=Path, default=None)
-    ap.add_argument("--obstacles", default=None, help="the scene's obstacle names, comma separated (labrunner passes its Scene's boxes)")
+    ap.add_argument("--obstacles", default=None, help="the scene's obstacle names, comma separated (outpost_runner passes its Scene's boxes)")
     a = ap.parse_args()
     obstacles = set(a.obstacles.split(",")) if a.obstacles else None
     results = [check(r, a.key, a.scene, obstacles) for r in a.runs]

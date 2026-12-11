@@ -195,7 +195,7 @@ def boxes_from_layout(layout: dict) -> list:
 
 
 def layout_from_boxes(raw: dict) -> dict:
-    """A scene description's boxes as a simulator layout (`{"geoms": [...]}`, labrunner.scene.layout's rule, floors left out): the
+    """A scene description's boxes as a simulator layout (`{"geoms": [...]}`, outpost_runner.scene.layout's rule, floors left out): the
     truth a recording is checked against when the scene is one the runner built, whose boxes are exactly what was simulated."""
     def g(b: dict) -> dict:
         hz = (b["z1"] - b["z0"]) / 2

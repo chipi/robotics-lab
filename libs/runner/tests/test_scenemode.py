@@ -1,4 +1,4 @@
-"""`map_mode: scene` in the runner (RFC-0040 3.5, step S2; labrunner/scenemode.py), on its own: the refusals, one per condition that can be
+"""`map_mode: scene` in the runner (RFC-0040 3.5, step S2; outpost_runner/scenemode.py), on its own: the refusals, one per condition that can be
 refused (a host with no truth: a real robot; a goal that explores), the values and combinations it does not take, and the hand-over: the
 scene converted for the profile's robot (its cell and its height) into a pair the navigator reads, `map_mode` replaced by a plain `map`, the
 record naming the mode, the scene and its checksum. The repository's apartment and the NXT's and the duck's real profiles; no navigator, no
@@ -11,7 +11,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from labrunner import scenemode
+from outpost_runner import scenemode
 from runfile import gridfile, scenefile, scenemap
 from runfile.profile import load_profile
 

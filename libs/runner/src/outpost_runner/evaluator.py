@@ -1,11 +1,11 @@
 """Evaluated by the simulator's truth (ADR-0015): invariants on every truth sample, then whether the outcome was the right one.
 
-The footprint geometry and thresholds are the phase 1 evaluation's (labrunner.geometry), so a challenge and the
+The footprint geometry and thresholds are the phase 1 evaluation's (outpost_runner.geometry), so a challenge and the
 apartment are scored the same way.
 
 Contact and proximity (ADR-0029): the trunk's centre within the profile's footprint.alert_m (else footprint.radius_m) of an
 obstacle's outline is a proximity alert, recorded and failing nothing, when the run's contact is evaluated by MuJoCo's collision on the
-recorded pose (`contact_by` "mujoco", labrunner.contact); where nothing can evaluate it so (`contact_by` "circle": the NXT, a real robot,
+recorded pose (`contact_by` "mujoco", outpost_runner.contact); where nothing can evaluate it so (`contact_by` "circle": the NXT, a real robot,
 the phase 1 evaluation) the circle of footprint.radius_m is the contact, as before: the alert's distance is never the contact's.
 
 Each entry into and exit from the alert ring is also handed to `on_alert` as an anomaly record (source `harness`, detector
@@ -16,19 +16,19 @@ at its onset (ADR-0033): every rule is checked on its own, an episode ends after
 
 import math
 
-from labrunner.scene import Scene, layout
-from labrunner import geometry
-from labrunner.contact import ONSET_GAP_S
-from labrunner.geometry import footprint_distance, obstacles
+from outpost_runner.scene import Scene, layout
+from outpost_runner import geometry
+from outpost_runner.contact import ONSET_GAP_S
+from outpost_runner.geometry import footprint_distance, obstacles
 
 BROKEN_MAX = 50          # the rule onsets a run records as events (ADR-0033); the rest are counted
 
 
 class Evaluator:
     def __init__(self, scene: Scene, profile=None, contact_by: str = "circle"):
-        """`profile`: the robot's profile it evaluates by (its footprint, fall height, margins, reach), else labrunner.geometry's.
+        """`profile`: the robot's profile it evaluates by (its footprint, fall height, margins, reach), else outpost_runner.geometry's.
         `contact_by`: "circle", the footprint circle is a contact; "mujoco", it is a proximity alert and the contact is evaluated
-        after the run (labrunner.contact)."""
+        after the run (outpost_runner.contact)."""
         if contact_by not in ("circle", "mujoco"):
             raise ValueError(f"contact_by {contact_by!r}: circle or mujoco")
         self.contact_by = contact_by

@@ -10,7 +10,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import navapi
+from outpost_runner import navapi
 from runfile import keys, mcapio
 from runfile.catalog import Catalog
 

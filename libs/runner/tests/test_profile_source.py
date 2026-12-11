@@ -1,4 +1,4 @@
-"""Which profile a robot runs on this machine (phase 5 step 1, labrunner.robots.profile_source): none named, the robot's own (no
+"""Which profile a robot runs on this machine (phase 5 step 1, outpost_runner.robots.profile_source): none named, the robot's own (no
 --profile); a version's file; the version store's folder, its current version; and, the must-fail case, a named profile that does
 not exist refuses the robot before any navigator process starts (no silent fallback). No robot's package: a stand-in registration.
 Run: cd libs/runner && uv run python tests/test_profile_source.py"""
@@ -11,8 +11,8 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import remote, robots
-from labrunner.robots import ProfileSourceError, profile_source
+from outpost_runner import remote, robots
+from outpost_runner.robots import ProfileSourceError, profile_source
 from runfile import installation, scenefile
 from runfile.profilestore import Store, resolve
 
@@ -128,8 +128,8 @@ inst_file = tmp / "installation-store.json"
 inst_file.write_text(json.dumps({"installation": 1, "robots": {"rover": {"profile": str(folder)}}}))
 os.environ[installation.ENV] = str(inst_file)
 robots.get = lambda name=None: fake
-from labrunner import navapi  # noqa: E402 - its course modules read the robot (the stand-in) when imported
-from labrunner.guard import TruthGuard  # noqa: E402
+from outpost_runner import navapi  # noqa: E402 - its course modules read the robot (the stand-in) when imported
+from outpost_runner.guard import TruthGuard  # noqa: E402
 robots._resolved.clear()
 sum1, sum2 = checksum(json.loads((folder / "1.json").read_text())), checksum(json.loads((folder / "2.json").read_text()))
 try:

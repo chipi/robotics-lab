@@ -1,4 +1,4 @@
-"""The simulated camera as a sensor the host serves (RFC-0021 step 6, labrunner/camera.py and navcore/camera.py):
+"""The simulated camera as a sensor the host serves (RFC-0021 step 6, outpost_runner/camera.py and navcore/camera.py):
 a fake body server holds the duck at a pose; the camera server reads it, the navigator's client asks over the socket and
 gets what the camera recognises, relative to the duck, and nothing of the world. The body server restarted (a reset) is
 connected again. No simulator.
@@ -13,9 +13,9 @@ import threading
 from pathlib import Path
 
 import outpost_host
-from labrunner.camera import CameraServer
+from outpost_runner.camera import CameraServer
 from navcore.camera import CameraClient
-from labrunner.sim_camera import SimCamera
+from outpost_runner.sim_camera import SimCamera
 from runfile.navcontract import CAMERA_CONTRACT
 from worldmodel.semantic_map import Detection
 

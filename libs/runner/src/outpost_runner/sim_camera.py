@@ -15,7 +15,7 @@ import math
 import random
 from pathlib import Path
 
-from labrunner import robots
+from outpost_runner import robots
 from worldmodel.objects import part_from_geom
 from worldmodel.semantic_map import Detection, centre
 
@@ -44,7 +44,7 @@ def _segment_hits_box(a: tuple, b: tuple, g: dict) -> bool:
 
 class SimCamera:
     def __init__(self, layout: Path | None = None, objects: Path | None = None, config: dict = None, seed: int = None):
-        """`layout`, `objects`: the scene's (default: the robot's simulator files, labrunner.robots, read now)."""
+        """`layout`, `objects`: the scene's (default: the robot's simulator files, outpost_runner.robots, read now)."""
         if layout is None or objects is None:
             sim = robots.sim_dir()
             layout, objects = layout or sim / "apartment_layout.json", objects or sim / "apartment_objects.json"

@@ -11,9 +11,9 @@ What the navigator does not get stays here:
 - **The truth:** the host's body server, sampled while a goal runs (outpost_host.truth). A host file with `truth_port: null` has none:
   there is no sampler, no camera server, no truth guardrails and no `truth_connections` check, and the official copy is made with
   no tick paired (a real robot's way through the runner).
-- **The camera:** served on the host file's camera socket (labrunner.camera), from the truth.
+- **The camera:** served on the host file's camera socket (outpost_runner.camera), from the truth.
 - **The truth guardrails** (`contact`, `fall`, `drop_clearance`, the robot inside a `no_go_area`): checked against the
-  truth (labrunner.guard.TruthGuard); a broken one stops the run through the API's `goal.break`, and the run ends
+  truth (outpost_runner.guard.TruthGuard); a broken one stops the run through the API's `goal.break`, and the run ends
   `stopped_by_guardrail` as one the navigator broke itself. Evaluated by the profile version read at each `goal.start`,
   the one the navigator reads; a navigator answering another one has its goal cancelled.
 - **The free box:** a goal that would plan on the core's all-free box (no live map, no `map`, no `map_mode`) is refused `free_box_blind_hazard`
@@ -45,12 +45,12 @@ import time
 from pathlib import Path
 
 import outpost_host
-from labrunner import robots, scenemode
-from labrunner.camera import CameraServer
-from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, evaluator_layout, impairment_in_force,
+from outpost_runner import robots, scenemode
+from outpost_runner.camera import CameraServer
+from outpost_runner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, evaluator_layout, impairment_in_force,
                               evaluator_truth, navigator_env, refuse_controller_unless_sim, truth_connections)
-from labrunner.rpc import Rpc
-from labrunner.guard import TRUTH, TruthGuard
+from outpost_runner.rpc import Rpc
+from outpost_runner.guard import TRUTH, TruthGuard
 from runfile import build as runbuild
 from runfile import gridfile, jsonrpc, keys, registry, scenefile
 from runfile.catalog import default_data
@@ -78,7 +78,7 @@ class GoalWatch:
 
     def __init__(self, runner: "NavRunner", key: str, guardrails: list, evaluator, navigator_profile: dict | None = None,
                  map_record: dict | None = None):
-        """`evaluator`: the profile this goal is evaluated by (labrunner.robots.read_profile, read at its goal.start), recorded in the
+        """`evaluator`: the profile this goal is evaluated by (outpost_runner.robots.read_profile, read at its goal.start), recorded in the
         official run and runner.json beside what the navigator said it runs (`navigator_profile`). `map_record`: the map mode the runner
         handed the navigator (`scenemode.hand_over`), recorded as the official run's `map` and in runner.json; none for a goal that plans on
         what its robot senses (nothing is added then: such a run is as it was)."""

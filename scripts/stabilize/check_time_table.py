@@ -1,10 +1,10 @@
-"""Run with robots/duck/.venv/bin/python (it builds the scenes with labrunner). STABILIZE-AB leftover: common.TIME_ALLOWED (typed by hand) against the time each challenge's code gives, over seeds 1-10 and 301-308."""
+"""Run with robots/duck/.venv/bin/python (it builds the scenes with outpost_runner). STABILIZE-AB leftover: common.TIME_ALLOWED (typed by hand) against the time each challenge's code gives, over seeds 1-10 and 301-308."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from common import TIME_ALLOWED  # noqa: E402
-from labrunner.challenges import CHALLENGES, draw  # noqa: E402
+from outpost_runner.challenges import CHALLENGES, draw  # noqa: E402
 
 bad = 0
 for c, table in sorted(TIME_ALLOWED.items(), key=lambda x: int(x[0])):

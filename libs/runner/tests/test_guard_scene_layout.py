@@ -1,4 +1,4 @@
-"""The runner's truth guard for a robot with no simulator files of its own (RFC-0038 step 10; labrunner/guard.py): the NXT's simulator, nxt-web, reads the
+"""The runner's truth guard for a robot with no simulator files of its own (RFC-0038 step 10; outpost_runner/guard.py): the NXT's simulator, nxt-web, reads the
 scene's own scene.json, so its truth is checked against the scene's boxes (what was simulated) and not against the duck's apartment layout, which the
 NXT's registration has no folder for. Before this the runner exited (SystemExit from robots.sim_dir) when it built the guard for a goal on the NXT.
 On the repository's apartment and the NXT's profile: a wall and a piece of furniture are contacts by the footprint, the stairs' treads are no contact and
@@ -11,7 +11,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from labrunner import guard, robots
+from outpost_runner import guard, robots
 from runfile import installation, scenefile
 from runfile.profile import load_profile
 

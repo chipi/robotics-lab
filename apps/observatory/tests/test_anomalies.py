@@ -287,7 +287,7 @@ check("must fail: the harness's (the runner's truth guard, recorded by the navig
       [(a["source"], a["severity"], a["module"]) for a in h] == [("harness", "critical", "runner")], h)
 check("the robot's kinds are the RFC's vocabulary, each named once", len(set(A.ROBOT_KINDS)) == len(A.ROBOT_KINDS) == 23 and "robot_guard" in A.ROBOT_KINDS and "guardrail_unenforced" in A.ROBOT_KINDS and "rtf_low" in A.ROBOT_KINDS)
 
-# the runner's own proximity alert (labrunner.evaluator: the trunk entering and leaving the alert ring), as the evaluator writes it into the run
+# the runner's own proximity alert (outpost_runner.evaluator: the trunk entering and leaving the alert ring), as the evaluator writes it into the run
 ALERT = {"anomaly": "proximity_alert", "source": "harness", "module": "runner", "severity": "minor", "detector": "proximity_alert", "version": 1,
          "summary": "0.118 m from wall_n, inside the 0.13 m alert", "margin": 0.012, "truth": [1.25, 2.5],
          "values": {"phase": "enter", "obstacle": "wall_n", "clearance_m": 0.118, "alert_m": 0.13, "truth_t": 3.0}}

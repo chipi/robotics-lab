@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("must fail: a scene file that is not the run's is not used, whatever its kind", not layouts and "changed" in why, why)
 
     # a scene the repository describes (the apartment): the runner evaluates a robot with no simulator files of its own (the NXT) against its
-    # boxes, what its simulator ran (labrunner.guard.load_layout), so a run that recorded the file's checksum reads them, less what passes over it
+    # boxes, what its simulator ran (outpost_runner.guard.load_layout), so a run that recorded the file's checksum reads them, less what passes over it
     table = {"name": "table", "cx": 0.0, "cy": -0.5, "z0": 0.14, "z1": 0.22, "hx": 0.3, "hy": 0.3, "yaw": 0.0}
     home = {"id": "home", "kind": "home", "boxes": [*scenefile.boxes_from_layout(WALL), table]}
     (data / "scenes" / "home").mkdir()

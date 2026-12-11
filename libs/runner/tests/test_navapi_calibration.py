@@ -5,7 +5,7 @@ navigator: nothing starts. Run: cd libs/runner && uv run python tests/test_navap
 
 import types
 
-from labrunner import navapi
+from outpost_runner import navapi
 
 failures = []
 

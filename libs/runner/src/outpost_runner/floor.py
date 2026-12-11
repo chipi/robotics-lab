@@ -17,10 +17,10 @@ with a name, a type, a position, a size and a yaw; floors are `floor_*`, a floor
 import math
 from collections import deque
 
-from labrunner.scene import Scene, _inside, layout
-from labrunner import geometry
-from labrunner.geometry import footprint_distance, obstacles
-from labrunner.frames import compose, inverse
+from outpost_runner.scene import Scene, _inside, layout
+from outpost_runner import geometry
+from outpost_runner.geometry import footprint_distance, obstacles
+from outpost_runner.frames import compose, inverse
 
 STEP_M = 0.05         # the lattice's cell, mapd's finest (0.0455 m raw)
 
@@ -44,7 +44,7 @@ def _extent(lay: dict) -> tuple:
 def lattice(lay: dict, step: float = STEP_M, landmarks: bool = False) -> dict:
     """{(i, j): (x, y)}: lattice points on a level-0 floor, at least the footprint (`footprint.radius_m`) from every obstacle's
     outline and the lethal drop distance (`error_budget.drop_lethal_m`) from every drop's (the robot's profile,
-    labrunner.geometry): where the planner can put the robot, so what a complete map must know."""
+    outpost_runner.geometry): where the planner can put the robot, so what a complete map must know."""
     p = geometry.profile()
     footprint, lethal = p.footprint.radius_m, p.error_budget.drop_lethal_m
     obs = obstacles(lay, landmarks=landmarks, overhead_clear_m=p.footprint.overhead_clear_m)

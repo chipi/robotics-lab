@@ -13,8 +13,8 @@ from pathlib import Path
 import contextlib
 import io
 
-from labrunner.gate import Proxy
-from labrunner.rpc import Rpc
+from outpost_runner.gate import Proxy
+from outpost_runner.rpc import Rpc
 from robotgate import ProtocolError
 from runfile.profile import open_methods
 

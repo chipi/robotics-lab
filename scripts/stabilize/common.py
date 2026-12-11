@@ -1,6 +1,6 @@
 """Shared loading and geometry for the stabilisation checks (STABILIZE.md groups A and B).
 
-Independence rule: nothing here imports labrunner, the observatory or duck_lab. The only project code used is
+Independence rule: nothing here imports outpost_runner, the observatory or duck_lab. The only project code used is
 `runfile.mcapio.read`, to open the .mcap records. Every number below (distances, crossings, rtf, yaw) is computed here from
 the raw files: truth.jsonl, scene.xml, result.json, ticks.jsonl, scene.json and the profile's thresholds.
 """
@@ -14,7 +14,7 @@ DEFAULT_RAW = Path("/work/microduck-nav-runs/r6")
 DEFAULT_DATA = Path("/work/microduck-nav-runs/r6/scratch/data")
 
 # The time a challenge allows a goal, in seconds: the `time_s` argument of each challenge's Scene(...) in
-# libs/runner/src/labrunner/challenges.py (read there, not computed from it). result.json carries no such field; only a
+# libs/runner/src/outpost_runner/challenges.py (read there, not computed from it). result.json carries no such field; only a
 # timeout's `why` echoes the number ("the time limit of 120.0 s was spent before it was reached").
 TIME_ALLOWED = {"1": 60.0, "2": 60.0, "3": 75.0, "4": 75.0, "14": 90.0, "15": 90.0, "24": 90.0, "25": 120.0, "26": 120.0,
                 "27": 90.0, "28": 90.0, "29": 90.0, "30": 120.0, "31": 90.0}

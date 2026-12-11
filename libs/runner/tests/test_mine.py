@@ -1,4 +1,4 @@
-"""Failure mining (labrunner.scenarios, `lab-scenarios mine`): a failed run becomes the scenario it failed in, with a variant set of
+"""Failure mining (outpost_runner.scenarios, `lab-scenarios mine`): a failed run becomes the scenario it failed in, with a variant set of
 starts just before the failure; a passed run gives nothing; a run with no recorded scene is skipped with its reason; an item whose
 (challenge, seed) is in an evaluation set is refused. No simulator. Run: cd libs/runner && uv run python tests/test_mine.py
 
@@ -15,8 +15,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from labrunner import challenges, scenarios
-from labrunner.frames import compose
+from outpost_runner import challenges, scenarios
+from outpost_runner.frames import compose
 
 failures = []
 

@@ -776,7 +776,7 @@ between Mission Control and the simulator, both the runner's (`libs/runner`, RFC
   robot is then offline. A gate socket that is missing at start does not stop Mission Control: the
   robot is offline with the reason (`the gate does not answer at <path>: ...`), Mission Control's
   own connection is made again every 2 s, and the robot comes online when the gate is there.
-- **`lab-nav-server`** (O22; RFC-0021 step 6, RFC-0022: `labrunner.navapi`; `duck-nav-server` for
+- **`lab-nav-server`** (O22; RFC-0021 step 6, RFC-0022: `outpost_runner.navapi`; `duck-nav-server` for
   one release): the runner in front of the navigator, JSON-RPC over TCP on loopback (newline
   framed, RFC-0003's shape). It reads the host file and the simulator's truth, serves the simulated
   camera on the host file's camera socket, and starts the robot's navigator API

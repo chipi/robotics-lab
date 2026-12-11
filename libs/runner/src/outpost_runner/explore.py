@@ -9,10 +9,10 @@ end, `trapped` and a stop (`stopped_by_guardrail`, `cancelled`) fail, `time` is 
 import json
 from pathlib import Path
 
-from labrunner import floor
-from labrunner.evaluator import Evaluator
-from labrunner.scene import Scene
-from labrunner.explore_score import belief_score
+from outpost_runner import floor
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.scene import Scene
+from outpost_runner.explore_score import belief_score
 from runfile.navcontract import STOPS
 
 # The bar, set from the ten seeds of challenge 22 (RFC-0008 §3): the nine runs that did not end trapped knew 87.8-96.6 % of the

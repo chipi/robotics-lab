@@ -4,7 +4,7 @@ EV3 gate on MuJoCo and the LEGO connector under it (simhost, the host kind ev3-m
     cd apps/mission-control && uv run python tests/test_ev3_navigator_sim.py [--keep]
 
 The processes, all started here on free loopback ports and stopped by pid at the end: ev3_gate.py --sim-mujoco in the apartment and `lego-connect` in front of
-it (simhost's `reset`), `lab-nav-server` (labrunner.navapi) and, under it, the navigator the EV3's registration names (`python -m navcore.generic`). This process
+it (simhost's `reset`), `lab-nav-server` (outpost_runner.navapi) and, under it, the navigator the EV3's registration names (`python -m navcore.generic`). This process
 is the client of the navigator API (the duck's `DuckNavigatorClient`, which Mission Control's adapters make for it). Nothing of the duck is started or read.
 
 One run per goal, each on a freshly reset simulator: the scene mode (the robot at (0, 2.3), the goal at (1.0, 2.3) across the bedroom's wall: through the door gap),
@@ -30,8 +30,8 @@ from pathlib import Path
 from common import check, finish
 
 import outpost_host
-from labrunner import guard as truthguard
-from labrunner import robots as lab_robots
+from outpost_runner import guard as truthguard
+from outpost_runner import robots as lab_robots
 from mission_control.duck import DuckNavigatorClient
 from runfile import gridfile, installation, keys, mcapio, scenefile, scenemap, validate
 from runfile.catalog import Catalog
@@ -152,7 +152,7 @@ try:
     file_a, host_a = host_for(SCENE_RUN["start"])
     outpost_host.reset(host_a)
     env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
-    runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "ev3-base", "--listen", nav_address, "--data", str(obs),
+    runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "ev3-base", "--listen", nav_address, "--data", str(obs),
                                "--out", str(tmp / "nav"), "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
     up = None
     end = time.monotonic() + 90

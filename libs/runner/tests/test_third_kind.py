@@ -1,6 +1,6 @@
 """A host kind that is neither the duck nor the NXT (RFC-0028 rule 4), made of fakes in this file, drives the runner's deepest path that
-runs without a simulator: labrunner.challenge.one, with the real Remote, a stand-in navigator process, the real Sampler and Evaluator and
-labrunner.contact, and the simulated camera. Whatever of the duck's or the NXT's the runner still assumes fails here first: a kind
+runs without a simulator: outpost_runner.challenge.one, with the real Remote, a stand-in navigator process, the real Sampler and Evaluator and
+outpost_runner.contact, and the simulated camera. Whatever of the duck's or the NXT's the runner still assumes fails here first: a kind
 that does not name a truth port, a Pollen checkout or a scenes folder, and whose source is not one of the two kinds' sources.
 No simulator, no robot's package: a stand-in registration. Run: cd libs/runner && uv run python tests/test_third_kind.py"""
 
@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import outpost_host
-from labrunner import camera, challenge, contact, robots
-from labrunner.challenges import build
+from outpost_runner import camera, challenge, contact, robots
+from outpost_runner.challenges import build
 from runfile import installation
 from outpost_host.contactsource import Source
 from outpost_host.kinds import KINDS, Kind
@@ -105,7 +105,7 @@ class Copy:
         return None
 
 
-from labrunner import remote  # noqa: E402
+from outpost_runner import remote  # noqa: E402
 
 remote.TruthCopy = Copy
 _close = remote.Remote.close
@@ -309,7 +309,7 @@ try:
 
     # ---- lab-explore on the fake kind: its truth log and its guard get every sample from the sampler's t=0, as a challenge's do
     import outpost_host.truth
-    from labrunner import explore_run
+    from outpost_runner import explore_run
 
     class SlowRemote(remote.Remote):
         def __init__(self, *a, **kw):

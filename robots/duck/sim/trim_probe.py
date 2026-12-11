@@ -23,9 +23,9 @@ import math
 import time
 import types
 
-from labrunner.scene import Scene, slab, wall
+from outpost_runner.scene import Scene, slab, wall
 import outpost_host
-from labrunner import geometry
+from outpost_runner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
 from navcore.follow import Twist

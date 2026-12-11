@@ -1,6 +1,6 @@
 """The navigator's loop around the pure functions, for any robot (RFC-0002 §3.8; RFC-0038 step 6b moved it here from duck_lab.nav.run).
 
-It runs in its own process, behind a runner (`lab-go 1.5 0.5 ...`, labrunner.go, RFC-0022). Its run is written in format 2 while it runs
+It runs in its own process, behind a runner (`lab-go 1.5 0.5 ...`, outpost_runner.go, RFC-0022). Its run is written in format 2 while it runs
 (a `RunWriter`, the duck's is RunLog), with every range frame and the IMU (`duck-replay` checks it is complete); its runner copies it
 into the official run with the truth put in. ticks.jsonl is kept during the transition, for the importer and older tools.
 

@@ -4,13 +4,13 @@ import json
 import math
 import sys
 
-from labrunner import geometry
-from labrunner.geometry import obstacles
+from outpost_runner import geometry
+from outpost_runner.geometry import obstacles
 
 LAYOUT = geometry.layout_path()
 from worldmodel.objects import Part, load_kinds, part_from_geom
 from worldmodel.semantic_map import CONFIRM_N, Detection, SemanticMap
-from labrunner.sim_camera import SimCamera
+from outpost_runner.sim_camera import SimCamera
 
 failures = []
 

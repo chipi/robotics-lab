@@ -266,7 +266,7 @@ def scene_layout(data, run: dict) -> tuple:
     """(paths, layouts, why) of the truth a run reads from its own scene: for a scene whose file in the data folder is the one the run
     recorded (`evaluator_scene`), its boxes as a layout, what the simulator ran: a scene the runner built (kind `challenge`) is exactly that;
     a scene the repository describes (the apartment) is what the runner evaluates a robot with no simulator files of its own (the NXT)
-    against (labrunner.guard.load_layout), less what passes over the robot's head; a robot with its own simulator (the duck) is read
+    against (outpost_runner.guard.load_layout), less what passes over the robot's head; a robot with its own simulator (the duck) is read
     against that simulator's layout, which the run recorded, else `--layout` or OBSERVATORY_LAYOUT names. `why` says why a scene file was not used. `run` is the
     run's record. A run that recorded the layout its simulator ran (`evaluator_layout`, the duck's) reads the data folder's copy of that, whole:
     the free bodies at their start poses and the landmarks too."""
@@ -692,7 +692,7 @@ DETECTORS = {d.id: d for d in (
 # The kinds the navigator tags (the format's vocabulary, RFC-0019 section 3.1; no robot code is imported): `--detector` takes them too.
 # guardrail_broken is recorded by the navigator for the harness (the runner's truth guard, `goal.break`): source "harness"; so is
 # guardrail_unenforced (a guardrail the runner had no truth to check, `goal.start`'s `not_enforced`), and rtf_low (the simulator ran under real time, `goal.anomaly`).
-# proximity_alert is the runner's own, written by the evaluator into the run as the trunk enters and leaves the alert ring (labrunner.evaluator, ADR-0029): source "harness".
+# proximity_alert is the runner's own, written by the evaluator into the run as the trunk enters and leaves the alert ring (outpost_runner.evaluator, ADR-0029): source "harness".
 TAGGED_SOURCES = ("robot", "harness")
 ROBOT_KINDS = ("fix_jump_held", "mapd_lost", "reloc_refused", "stuck", "frames_parted", "refusal_burst", "room_disagrees", "head_off_walk",
                "refused_unexplained", "camera_failed", "thread_failed", "stop_latched", "lease_lost", "joint_overload", "joint_tracking",

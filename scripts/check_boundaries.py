@@ -60,7 +60,7 @@ MODULES = {
     "observatory": "observatory",
     "mission_control": "mission_control",
     "nxt_lab": "nxt_lab",
-    "labrunner": "labrunner",
+    "outpost_runner": "outpost_runner",
     "duck_lab": "duck_lab",
     # the duck's navigator, a unit of its own (RFC-0022): it never imports the runner or the host library
     "duck_lab.joints": "duck_nav",
@@ -72,7 +72,7 @@ MODULES = {
 }
 
 # who may import whom, in a project's source: libraries import only libraries, apps never import apps, robots never apps;
-# the runner (labrunner) never a robot: it finds them by name (RFC-0022)
+# the runner (outpost_runner) never a robot: it finds them by name (RFC-0022)
 ALLOWED = {
     "runfile": set(),
     "robotgate": set(),
@@ -86,18 +86,18 @@ ALLOWED = {
     "outpost_connect": {"runfile", "robotgate"},
     "worldmodel": set(),
     "outpost_host": set(),
-    "labrunner": {"runfile", "robotgate", "worldmodel", "outpost_host"},
+    "outpost_runner": {"runfile", "robotgate", "worldmodel", "outpost_host"},
     "observatory": {"runfile"},
     "mission_control": {"robotgate", "runfile", "missions"},
     "nxt_lab": {"runfile", "robotgate"},
     "duck_nav": {"runfile", "robotgate", "worldmodel", "navcore"},
-    "duck_lab": {"runfile", "robotgate", "worldmodel", "outpost_host", "labrunner", "duck_nav", "navcore"},
+    "duck_lab": {"runfile", "robotgate", "worldmodel", "outpost_host", "outpost_runner", "duck_nav", "navcore"},
 }
 
 # tests, probes and perf scripts of a project also drive neighbours: Chromium through the Observatory's shots, a run's writer
 TESTS_EXTRA = {
     "observatory": set(),
-    "mission_control": {"runfile", "observatory", "duck_lab", "duck_nav", "labrunner", "worldmodel", "outpost_host"},
+    "mission_control": {"runfile", "observatory", "duck_lab", "duck_nav", "outpost_runner", "worldmodel", "outpost_host"},
     "nxt_lab": {"observatory"},
     "duck_lab": set(),
 }

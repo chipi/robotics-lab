@@ -1,5 +1,5 @@
 """The simulated duck's adapter (RFC-0014 step 2) against stand-ins for the processes behind it: a robotd, the real gate
-proxy in front of it (labrunner.gate), and a navigator server that speaks the navigator API (its map included). No simulator:
+proxy in front of it (outpost_runner.gate), and a navigator server that speaks the navigator API (its map included). No simulator:
 what is tested is Mission Control's side: the remote gate (lock, STOP, takeover are the gate's own), the state it builds from
 robotd's stream, the map, the navigator client (start, poll, decisions, objects, refusals, a server that goes away), the run key
 and the Watch link; and (phase 5 step 1) the robot file as a pointer to the profile, the addresses from the installation file,
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from common import check, finish, installation_file
 
-from labrunner.gate import Proxy
+from outpost_runner.gate import Proxy
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import ConfigError, RobotConfig

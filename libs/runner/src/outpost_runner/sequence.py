@@ -6,9 +6,9 @@ heading (a heading belief off by tens of degrees puts every remembered obstacle 
 
 import math
 
-from labrunner.evaluator import Evaluator
-from labrunner.scene import Scene
-from labrunner.frames import compose, inverse
+from outpost_runner.evaluator import Evaluator
+from outpost_runner.scene import Scene
+from outpost_runner.frames import compose, inverse
 
 
 def run(nav, scene: Scene, truth, reached_m: float) -> list:

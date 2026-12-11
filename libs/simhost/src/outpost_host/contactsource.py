@@ -1,5 +1,5 @@
 """The contact source a host kind has (RFC-0028 step 3, ADR-0029): which one the host can give, what it is called, its time
-resolution, and how the robot's checker is run. What a source's reading means for a run's verdict is the runner's (labrunner.contact).
+resolution, and how the robot's checker is run. What a source's reading means for a run's verdict is the runner's (outpost_runner.contact).
 
 A source, best first, for the duck: the simulator's own touches (Pollen's body server with robotics-lab's touches patch, polled with
 every truth sample), else MuJoCo's collision on the recorded poses, run after the run with the MuJoCo python of the host's

@@ -6,7 +6,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from labrunner import challenge
+from outpost_runner import challenge
 
 failures = []
 

@@ -39,7 +39,7 @@ from pathlib import Path
 
 import outpost_host
 
-from labrunner.rpc import LeaseLost, Rpc
+from outpost_runner.rpc import LeaseLost, Rpc
 
 MAX_SPEED_MPS = 0.4
 TICK_S = 0.1                 # one robot.move per tick: the robot's deadman is 0.5 s, so a missed tick or two is not a stop
