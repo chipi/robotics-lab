@@ -129,6 +129,7 @@ nav:
     - "RFC-0041 — Language and vision models in the lab": rfc/RFC-0041-language-models-in-the-lab.md
     - "RFC-0042 — The Workshop": rfc/RFC-0042-the-workshop.md
     - "RFC-0043 — Sensor profiles and units": rfc/RFC-0043-sensor-profiles-and-units.md
+    - "RFC-0044 — The simulator and the real robot": rfc/RFC-0044-simulator-and-real-values.md
   - Product (PRD):
     - Overview: prd/README.md
     - PRD-001 — The Observatory (was miniview): prd/PRD-001-miniview.md

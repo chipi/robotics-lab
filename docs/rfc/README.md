@@ -135,5 +135,8 @@ the work was in use.
   phases](RFC-0042-the-workshop.md) (Proposed, 2026-12-09)
 - [RFC-0043 — Sensor profiles and units: one page per model, one record per unit, the robot
   profile refers to both](RFC-0043-sensor-profiles-and-units.md) (Proposed, 2026-12-09)
+- [RFC-0044 — The simulator and the real robot: one value until a measurement separates
+  them](RFC-0044-simulator-and-real-values.md)
+  (Draft, 2026-12-11)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
