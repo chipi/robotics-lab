@@ -139,6 +139,6 @@ the work was in use.
   them](RFC-0044-simulator-and-real-values.md)
   (Draft, 2026-12-11)
 - [RFC-0045 — Datasets, arms and passes: the same test runs before and after a
-  change](RFC-0045-datasets-arms-and-passes.md) (Draft, 2026-12-11)
+  change](RFC-0045-datasets-arms-and-passes.md) (Accepted, 2026-12-11)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).

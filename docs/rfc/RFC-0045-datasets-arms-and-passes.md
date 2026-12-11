@@ -1,10 +1,10 @@
 # RFC-0045: Datasets, arms and passes: the same test runs before and after a change
 
-**Status:** Draft, revision 2, 2026-12-11. Rewritten on the core path
+**Status:** Accepted, revision 2, 2026-12-11, by the operator. Rewritten on the core path
 ([ADR-0040](../adr/ADR-0040-the-core-path.md), Accepted) and the new names
 ([ADR-0041](../adr/ADR-0041-one-ecosystem-one-naming.md), Accepted). Revision 1 (4949d29b) had the
 runner assemble the LEGO robots' stacks itself; the operator rejected that as a workaround for a bug
-in the core path (section 8). For the advisor's review, then the operator's. Nothing is built.
+in the core path (section 8). Nothing is built.
 **Date:** 2026-12-11
 **Builds on:** [ADR-0040](../adr/ADR-0040-the-core-path.md) (bring-up, placement, the host service),
 [RFC-0008](RFC-0008-challenge-course.md) (the challenge course),
