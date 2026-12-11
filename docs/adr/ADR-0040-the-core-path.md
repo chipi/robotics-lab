@@ -1,4 +1,4 @@
-# ADR-0040 — The core path: a robot entry is brought up, placed and driven through Mission Control, and every run lands in the Observatory
+# ADR-0040 — The core path: a robot in an environment is brought up, placed and driven through Mission Control, and every run lands in the Observatory
 
 **Status:** Proposed, 2026-12-11; revised after the advisor's review (Fable 5.1), for the
 operator's decision. An architecture ADR. Nothing is built.
@@ -38,13 +38,13 @@ document named the path as the rule.
 
 ## Decision
 
-1. **The core path is the one way a robot runs.** A robot entry is brought up (2), Mission Control
-   gives it a mission, the robot's `lab-nav-server` places it (3) and runs the navigator, and the run
-   lands in the Observatory. Operators, tests, test runs (RFC-0045), the Workshop's benches and
-   agents use it. A gap in it is fixed in it.
-2. **One bring-up command per robot entry**, the runner's: `lab-up <robot>` and `lab-down <robot>`
-   (`libs/runner`, whose boundary allows `simhost`, and whose entry points both programs it starts
-   are). It runs under `scripts/sim-lock` and starts, in order:
+1. **The core path is the one way a robot runs.** A robot in an environment is brought up (2),
+   Mission Control gives it a mission, the robot's `lab-nav-server` places it (3) and runs the
+   navigator, and the run lands in the Observatory. Operators, tests, test runs (RFC-0045), the
+   Workshop's benches and agents use it. A gap in it is fixed in it.
+2. **One bring-up command per robot and environment**, the runner's: `lab-up <robot> --env
+   <environment>` and `lab-down <robot>` (`libs/runner`, whose boundary allows `simhost`, and whose
+   entry points both programs it starts are). It runs under `scripts/sim-lock` and starts, in order:
    - **NXT, EV3:** `simhost.reset` (nxt-web or the EV3 gate, then `lego-connect`), then
      `lab-nav-server` on `robots.<robot>.navigator`. No `lab-gate`: the brick's gate is the robot's
      (`libs/simhost/src/simhost/kinds.py:48-52`).
@@ -80,6 +80,10 @@ document named the path as the rule.
      (`pollen/microduck_rl/src/mjlab_microduck/sim/body_server.py:300-303`, `:489-514`). A duck goal
      with a `start_pose` other than the dock's is refused `cannot_place`; a duck reset would also
      restart `lab-gate`, whose one upstream connection it ends (`labrunner/gate.py:12`).
+   - **A placed goal is a clean run** (the operator, 2026-12-11): a fresh simulator process at the
+     start, no physics, contact or drift state left from the run before. A goal with no
+     `start_pose` continues where the robot stands (several goals in a row); the choice is per
+     mission, not a setting.
    - A host with no truth (a real robot) answers `placement: {state: "by_hand"}`: `start_pose` keeps
      RFC-0036's meaning, the operator placed it there. Mission Control never knows the kind.
    - With placement, `start_pose` equals the truth at the start: the navigator learns no more than
@@ -90,11 +94,14 @@ document named the path as the rule.
      as scene coordinates. Invariant: a simulated entry's dock is set from a placed start, never from
      the robot's own pose (`core.py:684-686` allows `robot_pose`), or its site frame parts from the
      scene's.
-4. **A robot entry is the selection unit:** one robot in one environment ("the NXT in MuJoCo",
-   "the NXT on its brick", "the duck in Pollen's simulator"), today a robot file whose adapter type
-   binds the environment (`apps/mission-control/src/mission_control/robots.py:668-684`). A second
-   simulator for a robot is another entry. Mission Control has no simulator selector at mission
-   time.
+4. **Two choices: a robot, then an environment** (the operator, 2026-12-11). Mission Control's page
+   and API choose a robot from the library, then one of its environments: a simulator its
+   registration supports (MuJoCo for the LEGO robots, Pollen's for the duck, later others) or
+   `real`. Underneath, the installation keeps one entry per robot and environment, with its host
+   file and addresses; today's robot files, whose adapter type binds the environment
+   (`apps/mission-control/src/mission_control/robots.py:668-684`), become those entries. Mission
+   Control shows which environments are up (brought up by `lab-up`) and offers only those; it never
+   starts one itself (9).
 5. **A host file per robot:** `robots.<robot>.host` in the installation, read by `lab-up`, the
    runner's courses and `lab-nav-server`; `ROBOTICS_LAB_HOST` stays the default for a machine with
    one. Several robot entries are configured on one machine; **one simulator is up at a time** while
@@ -140,6 +147,11 @@ document named the path as the rule.
 
 - The real robots: `lab-up` for a real entry starts only `lab-nav-server` (and the duck's gate on the
   robot); placement is the operator's hand. Built when a real robot runs.
+- Another simulator (Gazebo, for one) is one more host kind: bring-up, reset at a start, down, its
+  truth on its own port, the robot's sockets. Gazebo can set a pose without a restart, so its kind
+  may place faster. Its connector (Gazebo's topics to the gate and depth sockets, as `lego-connect`
+  does for the bricks) is the work; Mission Control, `lab-nav-server`, the navigator and the
+  Observatory do not change.
 
 ## Alternatives considered
 
@@ -149,16 +161,20 @@ document named the path as the rule.
   kinds, against ADR-0027 decision 1 ("Mission Control the same for every kind").
 - **A simulator-only placement method on the robot's gate:** against ADR-0027 decision 2, and it
   widens the truth-rule hole the EV3's `sim.truth` already is.
-- **Selecting the simulator at mission time:** a runtime selector Mission Control does not have and
-  no robot needs yet; an entry per environment gives the same choice.
+- **One combined choice, a robot entry ("the NXT in MuJoCo"):** simpler, as robot files are today;
+  the operator prefers a robot and an environment chosen apart, and the entries stay underneath.
 
 ## Open for the operator
 
-1. The selection unit (4): a robot entry, or robot and simulator chosen separately per mission.
-2. Whether a placed goal may restart the simulator (3), at 15 to 60 s per placed goal, or the kinds
-   must learn to place without a restart first.
-3. The duck: goals from its dock only until Pollen's simulator can place it, or a patch to Pollen's
-   body server now.
+Decided by the operator on 2026-12-11: two choices, robot then environment (4); a placed goal
+restarts the simulator, a clean run (3); the duck's goals start at its dock until Pollen's simulator
+can place it (3).
+
+Still open:
+
+1. Whether Mission Control may later ask for an environment to be brought up (a runner service it
+   calls), instead of offering only what `lab-up` brought up. A separate decision.
+2. The restart's real cost: 15 to 60 s is read from the code's timeouts, not measured.
 
 ## Not checked
 

@@ -79,11 +79,11 @@ review; the operator decides.
    starting `simhost` (Mission Control would name hosts and kinds, against ADR-0027 decision 1); a
    simulator-only method on the robot's gate (against ADR-0027 decision 2, and it widens the
    truth-rule hole above).
-2. **The selection unit is a robot entry:** one robot in one environment, as a robot file binds
-   today (`robots.py:668-684`). A second simulator for a robot is another entry. No selector at
-   mission time. RFC-0036's placed start stays the real robot's meaning; in a simulator, decision 1
-   puts the robot there.
-3. **One bring-up command per robot entry**, the runner's: it reads the installation and that
+2. **Two choices, a robot then an environment** (the operator, 2026-12-11), with one installation
+   entry per robot and environment underneath (a robot file binds both today, `robots.py:668-684`).
+   RFC-0036's placed start stays the real robot's meaning; in a simulator, decision 1 puts the robot
+   there, and a placed goal is a clean run on a fresh simulator (the operator, 2026-12-11).
+3. **One bring-up command per robot and environment**, the runner's: it reads the installation and that
    robot's host file and brings the simulator, the gate or connector and `lab-nav-server` up on the
    installation's addresses, and down again. It replaces "the operator starts `lab-gate` and
    `lab-nav-server`" (`architecture.md:249`).
@@ -107,7 +107,7 @@ repos. **Validation:** `make docs-lint`.
 
 ### C1. The failing test, now
 
-One test, parameterised by robot entry (NXT in MuJoCo, EV3 in MuJoCo, the duck in Pollen's
+One test, parameterised by robot and environment (NXT in MuJoCo, EV3 in MuJoCo, the duck in Pollen's
 simulator), shaped like an operator's session, each stage its own check:
 
 1. **Inputs:** an installation file and the robot file only. The bring-up command, Mission Control's
@@ -158,8 +158,9 @@ placement.
 ### F. Then RFC-0045 and RFC-0044
 
 RFC-0045 (test runs) rewritten on the core path: every item a mission given to Mission Control for
-a robot entry, with its start placed by decision 1; `lab-pass` a client of Mission Control's API and
-the bring-up command. Its uncommitted edits are superseded. Then RFC-0044's reference pass.
+a robot and environment, with its start placed by decision 1; `lab-pass` a client of Mission
+Control's API and the bring-up command. Its uncommitted edits are superseded. Then RFC-0044's
+reference pass.
 
 ## What the operator decides
 

@@ -31,12 +31,11 @@ does not fit it is a bug, not a second design.
 2. **One or more simulators.** MuJoCo for the LEGO robots (ADR-0039), Pollen's simulator for the
    duck, more later. A simulator is a host kind (ADR-0027, RFC-0021, RFC-0028).
 3. **Mission Control drives missions** with a selected robot in a selected simulator, or on the
-   real robot. What the operator selects is a **robot entry**: one robot in one environment ("the
-   NXT in MuJoCo", "the NXT on its brick", "the duck in Pollen's simulator"), today a robot file
-   whose adapter type binds the environment (`apps/mission-control/src/mission_control/robots.py:668-684`).
-   A second simulator for a robot is another entry, not a selector at mission time (proposed in
-   ADR-0040, for the operator's review). Mission Control gives the goal to the robot's
-   `lab-nav-server`; the navigator runs it.
+   real robot. The operator chooses a robot, then one of its environments (a simulator its
+   registration supports, or `real`); underneath, the installation keeps one entry per robot and
+   environment (ADR-0040, Proposed; today a robot file binds both,
+   `apps/mission-control/src/mission_control/robots.py:668-684`). Mission Control gives the goal
+   to the robot's `lab-nav-server`; the navigator runs it.
 4. **Every run lands in the Observatory**, with what produced it.
 
 Test runs, challenges, before and after comparisons and the Workshop's benches use the same

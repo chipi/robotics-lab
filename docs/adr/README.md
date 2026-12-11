@@ -131,7 +131,8 @@ hold ADR-0022's and ADR-0038's boundaries in code; they have no ADR of their own
   never command](ADR-0038-apps-on-one-platform.md) (Accepted, 2026-12-09; supersedes ADR-0025)
 - [ADR-0039 — The lab simulates the LEGO robots in MuJoCo only; the kinematic engine and RFC-0037's
   engine comparison are dropped](ADR-0039-lego-simulated-in-mujoco-only.md) (Accepted, 2026-12-10)
-- [ADR-0040 — The core path: a robot entry is brought up, placed and driven through Mission
-  Control, and every run lands in the Observatory](ADR-0040-the-core-path.md) (Proposed, 2026-12-11)
+- [ADR-0040 — The core path: a robot in an environment is brought up, placed and driven through
+  Mission Control, and every run lands in the Observatory](ADR-0040-the-core-path.md) (Proposed,
+  2026-12-11)
 
 Accepted RFCs ([Proposals](../rfc/README.md)) become ADRs here, or rows of the inventory.
