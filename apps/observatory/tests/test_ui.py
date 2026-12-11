@@ -1,7 +1,7 @@
 """The workbench in a real browser, self-contained: it writes the scene from the
 committed layout (robots/duck/sim/apartment_layout.json), generates a synthetic duck log that exercises every stream kind
 (and a gap without ticks), imports it, serves it and drives the pages through the UI and `window.miniview`.
-Needs Chromium and Playwright (CI: `uv run playwright install --with-deps chromium`; MINIVIEW_CHROMIUM overrides).
+Needs Chromium and Playwright (CI: `uv run playwright install --with-deps chromium`; OBSERVATORY_CHROMIUM overrides).
 Run: cd apps/observatory && uv run python tests/test_ui.py"""
 
 import base64

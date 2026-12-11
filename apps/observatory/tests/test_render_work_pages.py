@@ -24,7 +24,7 @@ KEY = "nxt/unmapped/run-20261114-145402"
 
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / "data"
-    env = {"MINIVIEW_INDEX": str(Path(tmp) / "cli.sqlite"), "PATH": "/usr/bin:/bin", "HOME": tmp}
+    env = {"OBSERVATORY_INDEX": str(Path(tmp) / "cli.sqlite"), "PATH": "/usr/bin:/bin", "HOME": tmp}
     r = subprocess.run([sys.executable, "-m", "observatory.cli", "--data", str(data), "import", "--robot", "nxt", "--tz", "Europe/Zurich",
                         "--sprocket-diameter", "0.043", "--track-width", "0.12", str(CSV)], capture_output=True, text=True, env=env)
     check("the NXT recording imports", r.returncode == 0, r.stdout + r.stderr)

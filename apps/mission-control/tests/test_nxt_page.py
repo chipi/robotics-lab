@@ -90,7 +90,7 @@ with socket.socket() as s:
 NXT_URL = f"http://127.0.0.1:{PORT}"
 proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--gate-port", str(GATE_PORT),
                          "--config", str(tmp / "config.json")],
-                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 def stop_nxt_web():
@@ -114,7 +114,7 @@ SIM_URL = f"http://127.0.0.1:{SIM_PORT}"
 (tmp / "sim").mkdir()
 sim_proc = subprocess.Popen([NXT_WEB, "--sim", "--world", str(REPO / "scenes" / "apartment" / "scene.json"), "--start", "0", "2", "90", "--host", "127.0.0.1",
                              "--port", str(SIM_PORT), "--gate-port", str(SIM_GATE_PORT), "--config", str(tmp / "sim" / "config.json")],
-                            env=dict(os.environ, NXT_LAB_DATA=str(tmp / "sim"), OBSERVATORY_DATA=str(tmp / "sim" / "obs"), MINIVIEW_DATA=str(tmp / "sim" / "obs")),
+                            env=dict(os.environ, NXT_LAB_DATA=str(tmp / "sim"), OBSERVATORY_DATA=str(tmp / "sim" / "obs")),
                             stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 

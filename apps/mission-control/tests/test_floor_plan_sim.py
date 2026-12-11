@@ -131,7 +131,7 @@ def prove(engine: str) -> None:
         "registration": str(REGISTRATION), "variant": "sim", "placement": "workstation", "navigator": nav_address,
         "connections": {"nxt-gate": f"127.0.0.1:{gate}", "nxt-web": f"http://127.0.0.1:{web}"}}}}))
     os.environ[installation.ENV] = str(installed)
-    os.environ.update(NXT_LAB_DATA=str(tmp / "nxt-data"), OBSERVATORY_DATA=str(obs), MINIVIEW_DATA=str(obs))
+    os.environ.update(NXT_LAB_DATA=str(tmp / "nxt-data"), OBSERVATORY_DATA=str(obs))
     diameter, width = GEOMETRY[engine]
     host_file = tmp / "host.json"
     host_file.write_text(json.dumps({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(tmp / "sim-state"),
@@ -147,7 +147,7 @@ def prove(engine: str) -> None:
     runner = srv = mc = None
     try:
         outpost_host.reset(host)
-        env = dict(os.environ, ROBOTICS_LAB_HOST=str(host_file), ROBOTICS_LAB_INSTALLATION=str(installed))
+        env = dict(os.environ, ROBOTICS_LAB_HOST=str(host_file), OUTPOST_INSTALLATION=str(installed))
         runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs), "--out", str(tmp / "nav"),
                                    "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
         up = None
@@ -264,7 +264,7 @@ def prove(engine: str) -> None:
         check(f"{engine}: its map record, once: mode prior, source floor_plan, the stored pair's sha256, in the site frame, the anchor the operator placed",
               len(maps) == 1 and maps[0]["mode"] == "prior" and maps[0]["source"] == "floor_plan" and maps[0]["sha256"] == m["sha256"] and maps[0].get("frame") == "site"
               and (maps[0].get("anchor") or {}).get("x") == -4.0 and (maps[0].get("anchor") or {}).get("y") == -3.0, maps)
-        dev.update(OBSERVATORY_DATA=str(obs), MINIVIEW_DATA=str(obs), OBSERVATORY_INDEX=str(tmp / "cli-index.sqlite"), MINIVIEW_INDEX=str(tmp / "cli-index.sqlite"))     # the scratch folder's own index, never the operator's
+        dev.update(OBSERVATORY_DATA=str(obs), OBSERVATORY_INDEX=str(tmp / "cli-index.sqlite"))     # the scratch folder's own index, never the operator's
         subprocess.run(["uv", "run", "--frozen", "observatory", "--data", str(obs), "index"], cwd=OBSERVATORY, env=dev, capture_output=True, text=True, timeout=120)
         cli = subprocess.run(["uv", "run", "--frozen", "observatory", "--data", str(obs), "runs", "apartment", "--json"], cwd=OBSERVATORY, env=dev, capture_output=True, text=True, timeout=120)
         listed = json.loads(cli.stdout) if cli.returncode == 0 and cli.stdout.strip().startswith(("[", "{")) else None

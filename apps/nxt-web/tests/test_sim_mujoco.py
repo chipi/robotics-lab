@@ -176,7 +176,7 @@ def http(base, path, body=None):
 
 NXT_WEB = os.environ.get("NXT_WEB", str(NXT_DIR / ".venv" / "bin" / "nxt-web"))
 tmp = Path(tempfile.mkdtemp())
-env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"))
 for name in ("turn_rad_s", "turn_slip", "track_geometry"):
     try:
         WorldParams.from_dict({name: 1.0})

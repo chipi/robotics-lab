@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory() as tmp:
     other = Index(cat.index.path)
     check("a second service on the index is refused", other.held_elsewhere() and (lambda: _raises(IndexBusy, other.hold))())
     msg = None
-    os.environ["MINIVIEW_INDEX"] = str(cat.index.path)          # the command finds the index as the service does
+    os.environ["OBSERVATORY_INDEX"] = str(cat.index.path)          # the command finds the index as the service does
     try:
         cli.cmd_index(argparse.Namespace(data=str(data)))
     except SystemExit as e:
@@ -190,7 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
         cat3.scan()
         check("a run whose file changed while the service was down is summarized from its new file, and not kept",
               "duck/empty-floor/done" in opened and cat3.index.row("duck/empty-floor/done")["ticks"] == 2 and "duck/empty-floor/done" not in cat3.loaded)
-        os.environ["MINIVIEW_INDEX"] = str(idx)
+        os.environ["OBSERVATORY_INDEX"] = str(idx)
         before = {r["key"]: (r["status"], r["events"]) for r in cat3.list_runs()}
         with contextlib.redirect_stdout(io.StringIO()):
             cli.cmd_index(argparse.Namespace(data=str(data)))

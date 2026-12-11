@@ -478,7 +478,7 @@ class Server(socketserver.ThreadingTCPServer):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--listen", default="127.0.0.1:8061", help="host:port (loopback by default: the API has no login)")
-    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
+    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)")
     ap.add_argument("--robot-socket", type=Path, help="the robot's socket: a gate's (default: the installation's robots.<robot>.gate, where Mission Control reads it, "
                     "else the host file's gate socket)")
     ap.add_argument("--rtf-low", type=float, default=RTF_LOW, help="the real-time factor under which a run has no verdict (the anomaly rtf_low); "

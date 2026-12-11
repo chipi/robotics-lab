@@ -144,7 +144,7 @@ def impairment_in_force(variant: str, seed: int | None, profile=None) -> dict | 
 PROC = Path("/proc")       # where a process's sockets are read, when the host has it (a test points it elsewhere)
 # what a navigator's process does not inherit: the host file (it gets the sockets) and the installation file (it gets its profile
 # as an argument and never reads this machine's installation: the operator's decision i)
-NOT_INHERITED = ("ROBOTICS_LAB_HOST", "ROBOTICS_LAB_INSTALLATION")
+NOT_INHERITED = ("ROBOTICS_LAB_HOST", "OUTPOST_INSTALLATION")
 
 
 def navigator_env() -> dict:

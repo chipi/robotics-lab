@@ -84,7 +84,7 @@ Tabs (also reachable as `#drive`, `#sensors`, `#programs`, `#setup` in the URL):
 - **Sensors & log** — live readings and chart of sensors, motor power and tacho counts.
   *Start recording* writes every sample to `runs/run-<date>-<time>.csv` and, at the same time, the
   samples plus the command log as an Observatory run, `nxt/unmapped/run-<date>-<time>`, in the lab
-  data folder (`OBSERVATORY_DATA` (or the old `MINIVIEW_DATA`) or `--miniview-data`, else
+  data folder (`OBSERVATORY_DATA` or `--miniview-data`, else
   `miniview/` beside `runs/`; not committed): it is live in the Observatory while recording,
   compacted when you stop, and opens in Rerun and Lichtblick
   too (ADR-0013). With the wheel geometry set in Setup (Odometry) the run also has a pose from

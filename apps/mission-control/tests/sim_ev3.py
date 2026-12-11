@@ -86,7 +86,7 @@ print("working in", tmp, flush=True)
 GATE = f"127.0.0.1:{free_port()}"
 
 # the test's own installation (the EV3 base registered by its file, in the sim variant) and host file: this machine's are never read
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
+os.environ["OUTPOST_INSTALLATION"] = str(tmp / "installation.json")
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"ev3-base": {
     "registration": str(REPO / "robots" / "ev3-base" / "registration.json"), "variant": "sim", "placement": "workstation"}}}))
 (tmp / "host.json").write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": RID, "state": str(tmp / "sim-state"),

@@ -72,7 +72,7 @@ def http(base, path, body=None):
 
 NXT_WEB = os.environ.get("NXT_WEB", str(NXT_DIR / ".venv" / "bin" / "nxt-web"))
 tmp = Path(tempfile.mkdtemp())
-env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"))
 bad = subprocess.run([NXT_WEB, "--sim"], capture_output=True, text=True, env=env)
 check("--sim without --world is refused", bad.returncode == 2 and "--world" in bad.stderr, bad.stderr[-120:])
 bad = subprocess.run([NXT_WEB, "--sim", "--fake", "--world", str(APARTMENT)], capture_output=True, text=True, env=env)

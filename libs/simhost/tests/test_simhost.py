@@ -84,7 +84,7 @@ os.environ[outpost_host.ENV] = str(write(GOOD, "from-env.json"))
 check("$ROBOTICS_LAB_HOST is read when no file is given", outpost_host.where() == tmp / "from-env.json")
 check("a file given wins over $ROBOTICS_LAB_HOST", outpost_host.where(tmp / "host.json") == tmp / "host.json")
 os.environ.pop(outpost_host.ENV)
-check("else the default under ~/.config", outpost_host.where() == Path(os.path.expanduser("~/.config/robotics-lab/host.json")))
+check("else the default under ~/.config", outpost_host.where() == Path(os.path.expanduser("~/.config/outpost/host.json")))
 
 out = tmp / "init" / "host.json"
 with contextlib.redirect_stdout(io.StringIO()):

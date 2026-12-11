@@ -82,7 +82,7 @@ def prove(engine: str) -> None:
     atexit.register(shutil.rmtree, tmp, True)
     (tmp / "config.json").write_text(json.dumps({"sample_hz": 20.0}))
     http, gate = free_port(), free_port()
-    env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+    env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"))
     procs, run = [], None
     robot_sock, depth_sock = tmp / "robot.sock", tmp / "depth.sock"
     prof = profile("nxt")

@@ -78,7 +78,7 @@ cat > $SCRATCH/installation.json <<EOF
  "robots": {"duck": {"registration": "$PWD/robots/duck/registration.json", "variant": "sim"}}}
 EOF
 cd apps/mission-control
-ROBOTICS_LAB_INSTALLATION=$SCRATCH/installation.json \
+OUTPOST_INSTALLATION=$SCRATCH/installation.json \
   uv run --frozen mission-control serve --robots $SCRATCH/robots --state $SCRATCH/state --port 18160
 ```
 

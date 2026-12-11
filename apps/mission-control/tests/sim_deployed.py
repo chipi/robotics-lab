@@ -101,7 +101,7 @@ Store(STORE).seed("duck", DUCK / "profile.json")
 GATE = ROOT / "gate" / "gate.sock"
 installation_file(ROOT / "installation.json", {"duck": {"registration": str(DUCK / "registration.json"), "navigator": f"127.0.0.1:{NAV_PORT}", "gate": str(GATE),
                                                          "profile": str(STORE / "duck")}}, state=str(ROOT / "state"), observatory=VIEWER)
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(ROOT / "installation.json")       # the runner finds the duck and its version store by it, as the container does
+os.environ["OUTPOST_INSTALLATION"] = str(ROOT / "installation.json")       # the runner finds the duck and its version store by it, as the container does
 
 # --- the simulator, the gate, the navigator (as sim_duck.py) ----------------------------------------------------------------------------
 HOST = outpost_host.load()

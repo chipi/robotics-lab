@@ -19,8 +19,8 @@ from observatory import cli
 check = Checks("ARCHIVE")
 DAY = 86400
 HEAD = [(0.0, "epoch", {"map_to_world": [1.0, 0.0, 0.0]}), tick(1.0, 0.0), tick(1.1, 0.1)]
-for k in [k for k in os.environ if k.startswith(("OBSERVATORY_", "MINIVIEW_DATA", "ROBOTICS_LAB"))]:
-    if k not in ("OBSERVATORY_INDEX", "MINIVIEW_INDEX"):
+for k in [k for k in os.environ if k.startswith(("OBSERVATORY_", "OBSERVATORY_DATA", "ROBOTICS_LAB"))]:
+    if k != "OBSERVATORY_INDEX":
         del os.environ[k]
 
 
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # the age from the installation file; the data folder from the global option or nothing
     inst = Path(tmp) / "installation.json"
     inst.write_text(json.dumps({"installation": 1, "runs": {"archive_after_days": 2}}))
-    os.environ["ROBOTICS_LAB_INSTALLATION"] = str(inst)
+    os.environ["OUTPOST_INSTALLATION"] = str(inst)
     code, out, err = run("--data", str(data), "archive")
     check("with no --days the installation file's runs.archive_after_days decides (2 days: the young run is 3 days old)",
           code == 1 and "after 2 days" in out and "archive: older than 2 days, not official" in out and "duck/empty-floor/young" in out
@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp:
     inst.write_text(json.dumps({"installation": 1}))
     code, out, err = run("--data", str(data), "archive")
     check("with neither, 30 days", "after 30 days" in out, out + err)
-    os.environ["ROBOTICS_LAB_INSTALLATION"] = str(Path(tmp) / "none.json")
+    os.environ["OUTPOST_INSTALLATION"] = str(Path(tmp) / "none.json")
     code, out, err = run("archive")
     check("no data folder named anywhere: said, exit non-zero", code != 0 and "no data folder" in err, err)
 

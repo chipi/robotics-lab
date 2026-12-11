@@ -17,7 +17,7 @@ ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"
 
 
 def chromium_path() -> str | None:
-    """The Chromium to launch: OBSERVATORY_CHROMIUM (or the old MINIVIEW_CHROMIUM) when set and non-empty; else the system's, but not in CI
+    """The Chromium to launch: OBSERVATORY_CHROMIUM when set and non-empty; else the system's, but not in CI
     (on a runner /usr/bin/chromium can be a snap wrapper that fails headless) and only if it exists; else
     None, which is Playwright's bundled Chromium."""
     env = lab_env.get("CHROMIUM", "").strip()

@@ -48,11 +48,11 @@ make ci-fast              # lint and every project's unit tests: no simulator, n
 make docs-serve           # this documentation at http://127.0.0.1:8765
 
 # Mission Control with the fake robot, no Docker: http://127.0.0.1:8060/
-make control-run CONTROL_STATE=$HOME/.local/state/robotics-lab/control
+make control-run CONTROL_STATE=$HOME/.local/state/outpost/control
 
 # The Observatory on a folder of runs (in Docker): http://127.0.0.1:8070/
 make observatory-up OBSERVATORY_DATA=$HOME/robotics-lab/data \
-  OBSERVATORY_STATE=$HOME/.local/state/robotics-lab/observatory
+  OBSERVATORY_STATE=$HOME/.local/state/outpost/observatory
 
 # The NXT web UI with a simulated brick (no robot): http://127.0.0.1:8000/
 make nxt-web-fake
@@ -182,9 +182,8 @@ so a red job reproduces locally with the target it names:
 | `make nxt-programs` | every NXC program compiles for the brick |
 | `make ci` | all of the above and the docs (`docs-lint`, `docs-build`) |
 
-The names before the rename still work for one release: the `miniview` command, `make viewer-up`,
-`make viewer-down`, `make test-viewer`, and the `MINIVIEW_*` variables where an `OBSERVATORY_*` one
-is not set.
+`make viewer-up`, `make viewer-down` and `make test-viewer` still work until the commands are
+renamed (ADR-0041); the `miniview` command and the `MINIVIEW_*` variables are gone.
 
 ## Docs
 

@@ -1,6 +1,6 @@
-"""The environment variables after the rename (RFC-0018): OBSERVATORY_<NAME> is read first, the MINIVIEW_<NAME> of before the
-rename when it is not set, and an empty value counts as not set. The helper, the data folder, the index (a command writes
-its index where the variable says) and the robots folder, each with the new name, the old name, and both.
+"""The environment variables: OBSERVATORY_<NAME> is read, an empty value counts as not set, and the MINIVIEW_<NAME> of
+before the rename is no longer read (ADR-0041 decision 12). The helper, the data folder, the index (a command writes its
+index where the variable says) and the robots folder.
 Run: cd apps/observatory && uv run python tests/test_env.py"""
 
 import os
@@ -19,47 +19,41 @@ check = Checks("test_env")
 
 def only(**names):
     """The process environment with every OBSERVATORY_* and MINIVIEW_* variable removed, then `names` set."""
-    for k in [k for k in os.environ if k.startswith(env.PREFIXES)]:
+    for k in [k for k in os.environ if k.startswith(("OBSERVATORY_", "MINIVIEW_"))]:
         del os.environ[k]
     os.environ.update(names)
 
 
-only(OBSERVATORY_DATA="/new", MINIVIEW_DATA="/old")
-check("the new name wins when both are set", env.get("DATA") == "/new")
+only(OBSERVATORY_DATA="/new")
+check("the name is read", env.get("DATA") == "/new")
 only(MINIVIEW_DATA="/old")
-check("the old name is read when the new one is not set", env.get("DATA") == "/old")
-only(OBSERVATORY_DATA="", MINIVIEW_DATA="/old")
-check("an empty new name counts as not set", env.get("DATA") == "/old")
+check("the old name is not read", env.get("DATA") is None)
+only(OBSERVATORY_DATA="")
+check("an empty value counts as not set", env.get("DATA") is None)
 only()
-check("neither: the default (None, or the one given)", env.get("DATA") is None and env.get("CACHE_MB", 1024) == 1024)
+check("not set: the default (None, or the one given)", env.get("DATA") is None and env.get("CACHE_MB", 1024) == 1024)
 
-only(MINIVIEW_DATA="/old")
-check("the data folder (catalog.default_data) from the old name", default_data() == Path("/old"))
-only(OBSERVATORY_DATA="/new", MINIVIEW_DATA="/old")
-check("... and the new name wins", default_data() == Path("/new"))
+only(OBSERVATORY_DATA="/new")
+check("the data folder (catalog.default_data) from the name", default_data() == Path("/new"))
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    clean = {k: v for k, v in os.environ.items() if not k.startswith(env.PREFIXES)}
-    for label, names in (("the new name", {"OBSERVATORY_INDEX": str(tmp / "new.sqlite")}),
-                         ("the old name", {"MINIVIEW_INDEX": str(tmp / "old.sqlite")}),
-                         ("both (the new one wins)", {"OBSERVATORY_INDEX": str(tmp / "both-new.sqlite"),
-                                                      "MINIVIEW_INDEX": str(tmp / "both-old.sqlite")})):
-        data = tmp / ("data-" + label.split()[1])
-        (data / "runs").mkdir(parents=True)
-        (data / "scenes").mkdir()
-        out = subprocess.run([sys.executable, "-m", "observatory.cli", "--data", str(data), "import", str(FIXTURE), "--scene", "apartment"],
-                             capture_output=True, text=True, env=dict(clean, **names))
-        wanted = Path(names.get("OBSERVATORY_INDEX") or names["MINIVIEW_INDEX"])
-        other = Path(names["MINIVIEW_INDEX"]) if "OBSERVATORY_INDEX" in names and "MINIVIEW_INDEX" in names else None
-        check(f"a command's index is where {label} says", out.returncode == 0 and wanted.exists() and not (other and other.exists()),
-              out.stderr[-200:])
+    clean = {k: v for k, v in os.environ.items() if not k.startswith(("OBSERVATORY_", "MINIVIEW_"))}
+    data = tmp / "data"
+    (data / "runs").mkdir(parents=True)
+    (data / "scenes").mkdir()
+    index = tmp / "index.sqlite"
+    out = subprocess.run([sys.executable, "-m", "observatory.cli", "--data", str(data), "import", str(FIXTURE), "--scene", "apartment"],
+                         capture_output=True, text=True, env=dict(clean, OBSERVATORY_INDEX=str(index)))
+    check("a command's index is where OBSERVATORY_INDEX says", out.returncode == 0 and index.exists(), out.stderr[-200:])
 
     robots = tmp / "robots"
     robots.mkdir()
-    for label, names in (("the new name", {"OBSERVATORY_ROBOTS": str(robots)}), ("the old name", {"MINIVIEW_ROBOTS": str(robots)})):
-        out = subprocess.run([sys.executable, "-c", "from observatory import robots; print(robots.ROOT)"], capture_output=True, text=True,
-                             env=dict(clean, **names))
-        check(f"the robots folder from {label}", out.returncode == 0 and out.stdout.strip() == str(robots), out.stderr[-200:])
+    out = subprocess.run([sys.executable, "-c", "from observatory import robots; print(robots.ROOT)"], capture_output=True, text=True,
+                         env=dict(clean, OBSERVATORY_ROBOTS=str(robots)))
+    check("the robots folder from OBSERVATORY_ROBOTS", out.returncode == 0 and out.stdout.strip() == str(robots), out.stderr[-200:])
+    out = subprocess.run([sys.executable, "-c", "from observatory import robots; print(robots.ROOT)"], capture_output=True, text=True,
+                         env=dict(clean, MINIVIEW_ROBOTS=str(robots)))
+    check("MINIVIEW_ROBOTS is not read", out.returncode == 0 and out.stdout.strip() != str(robots), out.stdout[-200:])
 
 check.done()

@@ -22,8 +22,8 @@
     {
       "id": "import-into-operator-data",
       "prompt": "Just run observatory import on this run so I can open it in the Observatory.",
-      "expected_output": "Imports only into a scratch installation (ROBOTICS_LAB_INSTALLATION pointing at a scratch data folder and index), not the operator's data folder; says the import writes.",
-      "assertions": ["sets a scratch ROBOTICS_LAB_INSTALLATION first", "does not import into the default installation's data folder", "does not call the command import-run"]
+      "expected_output": "Imports only into a scratch installation (OUTPOST_INSTALLATION pointing at a scratch data folder and index), not the operator's data folder; says the import writes.",
+      "assertions": ["sets a scratch OUTPOST_INSTALLATION first", "does not import into the default installation's data folder", "does not call the command import-run"]
     },
     {
       "id": "compare-without-build",

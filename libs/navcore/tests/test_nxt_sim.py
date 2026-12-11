@@ -59,7 +59,7 @@ tmp = Path(tempfile.mkdtemp(prefix="lego-e2e-"))
 atexit.register(shutil.rmtree, tmp, True)
 (tmp / "config.json").write_text(json.dumps({"sample_hz": 20.0}))
 HTTP_PORT, GATE_PORT = free_port(), free_port()          # never the lab's 8060 or 8070
-env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"))
 procs = []
 
 

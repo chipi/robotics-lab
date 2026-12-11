@@ -35,7 +35,7 @@ You need nothing from this page to use the web apps. You need all of it to repea
 ```
 
 ```bash
-export ROBOTICS_LAB_INSTALLATION=~/scratch/lab/installation.json
+export OUTPOST_INSTALLATION=~/scratch/lab/installation.json
 ```
 
 Unknown keys in that file are errors. Open the same data folder in the Observatory (section 6) to
@@ -62,7 +62,7 @@ the simulator by hand. The challenge commands reset it themselves (about 40 s pe
 (so the last two FAILs are expected, and `make duck-sync` and `make observatory-sync` clear them):
 
 ```text
-PASS     the host file  — /home/marko/.config/robotics-lab/host.json
+PASS     the host file  — /home/marko/.config/outpost/host.json
 PASS     microduck at the pinned commit  — /work/pollen/microduck 094d4bb4
 PASS     duck-sim is patched (no sudo on down)
 PASS     the simulator environment imports (mujoco, onnxruntime, mjlab_microduck)  — mujoco 3.10.0
@@ -94,10 +94,10 @@ preflight, which reads `/proc/locks` and takes nothing:
 $ .claude/skills/sim-run/scripts/preflight.py
 FAIL  lock  /run/user/1000/robotics-lab-sim.lock is HELD by pid 3424263 (...): its record:
       pid 3424263 lab-challenge 24 --runs 3 --seed 201 ...: wait for it, do not start a second job
-PASS  host file  /home/marko/.config/robotics-lab/host.json: kind pollen-duck-sim, robot duck-a, truth_port 7801
+PASS  host file  /home/marko/.config/outpost/host.json: kind pollen-duck-sim, robot duck-a, truth_port 7801
 PASS  duck-sim sudo patch  applied (the unpatched sudo check is absent)
 INFO  simulator  UP: body server listening on 7801; ...
-WARN  installation  ROBOTICS_LAB_INSTALLATION is not set: a run reads the operator's own file ...
+WARN  installation  OUTPOST_INSTALLATION is not set: a run reads the operator's own file ...
 SIM-PREFLIGHT BUSY
 ```
 

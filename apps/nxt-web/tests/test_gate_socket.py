@@ -93,7 +93,7 @@ base = f"http://127.0.0.1:{HTTP_PORT}"
 proc = subprocess.Popen([NXT_WEB, "--fake", "--port", str(HTTP_PORT), "--gate-port", str(GATE_PORT), "--config", str(tmp / "config.json"),
                          "--takeover-names", str(tmp / "takeover.txt")],
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")))
+                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview")))
 print("server:", proc.stdout.readline().strip())
 wires = []
 

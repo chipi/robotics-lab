@@ -280,7 +280,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- the command line ----------------------------------------------------------------------------------------
     d3 = Path(tmp) / "data3"
     py = [sys.executable, "-m", "observatory.cli", "--data", str(d3)]
-    env = {"MINIVIEW_INDEX": str(Path(tmp) / "cli.sqlite"), "PATH": "/usr/bin:/bin"}
+    env = {"OBSERVATORY_INDEX": str(Path(tmp) / "cli.sqlite"), "PATH": "/usr/bin:/bin"}
     r = subprocess.run(py + ["import", "--robot", "nxt", "--tz", IMPORT_TZ, "--sprocket-diameter", "0.043", "--track-width", "0.12",
                              str(runs / f"{CSV_B}.csv")], capture_output=True, text=True, env=env)
     check("miniview import --robot nxt <csv> imports into scene unmapped, and says what it did", r.returncode == 0 and "pose from the tracks (command line)" in r.stdout

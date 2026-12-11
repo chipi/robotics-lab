@@ -159,7 +159,7 @@ NXT_URL = f"http://127.0.0.1:{NXT_PORT}"
 (tmp / "takeover.txt").write_text("operator-laptop  # may take the lock back\n")
 proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(NXT_PORT), "--gate-port", str(NXT_GATE_PORT), "--config", str(tmp / "config.json"),
                          "--takeover-names", str(tmp / "takeover.txt")],
-                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 EV3_GATE = ROOT / "apps" / "ev3-gate" / "ev3_gate.py"

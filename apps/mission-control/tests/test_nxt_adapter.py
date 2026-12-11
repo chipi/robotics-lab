@@ -40,7 +40,7 @@ NXT = f"http://127.0.0.1:{PORT}"
 (tmp / "takeover.txt").write_text("operator-laptop  # may take the lock back\n")
 proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--gate-port", str(GATE_PORT), "--config", str(tmp / "config.json"),
                          "--takeover-names", str(tmp / "takeover.txt")],
-                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 def raw(method, url, body=None):

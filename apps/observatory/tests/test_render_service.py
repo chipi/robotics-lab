@@ -1,6 +1,6 @@
 """The render service of the video export (ADR-0017) and Observatory's passthrough to it, with a stand-in engine (no MuJoCo, no rendering):
 `GET /engines`, `POST /jobs` (one at a time, 409 while one runs), `GET /jobs/{id}` and its file, a failing engine's error; then
-Observatory's `/api/v1/render`, `/runs/{key}/video` and `/videos/{id}[/file]` with MINIVIEW_RENDER unset, dead and set.
+Observatory's `/api/v1/render`, `/runs/{key}/video` and `/videos/{id}[/file]` with OBSERVATORY_RENDER unset, dead and set.
 Run: cd apps/observatory && uv run python tests/test_render_service.py"""
 
 import json
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     import_fixture(data)                                                       # explore9: a duck run with truth
     import_fixture(data, "explore9", robot="rover")                            # a robot with no engine model
     before = tree(data)
-    os.environ.pop("MINIVIEW_RENDER", None)
+    os.environ.pop("OBSERVATORY_RENDER", None)
     gate = stub_engine(tmp, "ok")
     httpd = service.make_server(data, state, "127.0.0.1", 0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -124,18 +124,18 @@ with tempfile.TemporaryDirectory() as tmp:
     before = tree(data)                                                       # what the catalog itself wrote (the scene) is not the passthrough's
     mv, M = serve(cat, follow=False)
     code, body, _ = get(M, "/api/v1/render")
-    check("MINIVIEW_RENDER unset: /api/v1/render says unavailable, no render service configured", (code, body) == (200, {"available": False, "why": "no render service configured"}), (code, body))
+    check("OBSERVATORY_RENDER unset: /api/v1/render says unavailable, no render service configured", (code, body) == (200, {"available": False, "why": "no render service configured"}), (code, body))
     code, body, _ = get(M, f"/api/v1/runs/{K}/video", body={"engine": "mujoco"})
     check("... and a video request is a 503 with the same reason", code == 503 and "no render service configured" in body["error"], (code, body))
-    os.environ["MINIVIEW_RENDER"] = "http://127.0.0.1:1"
+    os.environ["OBSERVATORY_RENDER"] = "http://127.0.0.1:1"
     code, body, _ = get(M, "/api/v1/render")
-    check("MINIVIEW_RENDER at a port nothing listens on: unavailable, render service not answering: <why>", code == 200 and body["available"] is False and body["why"].startswith("render service not answering: "), body)
+    check("OBSERVATORY_RENDER at a port nothing listens on: unavailable, render service not answering: <why>", code == 200 and body["available"] is False and body["why"].startswith("render service not answering: "), body)
     check("... and a video request is a 503 saying so", get(M, f"/api/v1/runs/{K}/video", body={"engine": "mujoco"})[0] == 503)
 
-    os.environ["MINIVIEW_RENDER"] = R + "/"
+    os.environ["OBSERVATORY_RENDER"] = R + "/"
     stub_engine(tmp, "ok")
     code, body, _ = get(M, "/api/v1/render")
-    check("MINIVIEW_RENDER set: /api/v1/render is the service's engines", code == 200 and {e["name"] for e in body["engines"]} >= {"mujoco", "blender"}
+    check("OBSERVATORY_RENDER set: /api/v1/render is the service's engines", code == 200 and {e["name"] for e in body["engines"]} >= {"mujoco", "blender"}
           and next(e for e in body["engines"] if e["name"] == "mujoco")["robots"] == ["duck"], body)
     check("a key that is not one is a 400", get(M, "/api/v1/runs/duck/apartment/UP/video", body={"engine": "mujoco"})[0] == 400)
     check("a body that is not JSON is a 400", get(M, f"/api/v1/runs/{K}/video", body="x")[0] == 400)

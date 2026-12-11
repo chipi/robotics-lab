@@ -24,7 +24,7 @@ def main() -> None:
     ap.add_argument("y", type=float)
     ap.add_argument("--out", type=Path, help="the navigator's own files (default runs/<the run's name>)")
     ap.add_argument("--timeout", type=float, default=90.0)
-    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
+    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)")
     ap.add_argument("--robot-socket", type=Path, help="the robot's socket: robotd's own (the host's, the default) or a gate's (lab-gate)")
     ap.add_argument("--client", help="the name to speak to a gate as (hello, then gate.acquire): needed with a gate's socket")
     add_args(ap)

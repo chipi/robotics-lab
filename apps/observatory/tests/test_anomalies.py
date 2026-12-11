@@ -512,6 +512,6 @@ check("must fail: a detector that raises is `failed` with its error, and the res
       res.get("failed") == {"dithering": "IndexError: list index out of range"} and "near_miss" in res.get("ran", []) and "dithering" not in res.get("ran", []), res)
 
 scripts = tomllib.loads((ROOT / "apps" / "observatory" / "pyproject.toml").read_text())["project"]["scripts"]
-check("`miniview anomalies` is the same command: the old name is kept in the scripts", scripts["miniview"] == scripts["observatory"] == "observatory.cli:main", scripts)
+check("the command is `observatory`, and the old `miniview` name is gone (ADR-0041)", scripts.get("observatory") == "observatory.cli:main" and "miniview" not in scripts, scripts)
 
 check.done()

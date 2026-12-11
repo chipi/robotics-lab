@@ -41,7 +41,7 @@ def main() -> int:
     base = f"http://127.0.0.1:{args.port}"
     proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(args.port), "--gate-port", "0", "--config", str(tmp / "config.json"),
                              "--miniview-data", str(tmp / "data")],
-                            cwd=tmp, env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "data")),
+                            cwd=tmp, env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "data")),
                             stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     taken = []
 

@@ -3,8 +3,8 @@
 The Observatory (named miniview until RFC-0018's restructure): its command is `observatory`,
 and `miniview` still runs it for one release. What the files and the pages call `miniview`
 stays as it is: the MCAP topics (`/miniview/*`), schema names and profile, `window.miniview`.
-The variables are `OBSERVATORY_*`; the `MINIVIEW_*` names of before the rename are read when the
-new one is not set (the new one wins when both are).
+The variables are `OBSERVATORY_*`; the `MINIVIEW_*` names of before the rename are no longer read
+(ADR-0041).
 
 Generalising across robots (a 3D pose, a world that plugs in, detectors that declare what they
 need) follows ADR-0031: an abstraction is built when three different cases have recorded runs. The

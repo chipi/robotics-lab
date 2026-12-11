@@ -138,7 +138,7 @@ def prove(engine: str) -> None:
         "registration": str(REGISTRATION), "variant": "sim", "placement": "workstation", "navigator": nav_address,
         "connections": {"nxt-gate": f"127.0.0.1:{gate}", "nxt-web": f"http://127.0.0.1:{web}"}}}}))
     os.environ[installation.ENV] = str(installed)
-    os.environ.update(NXT_LAB_DATA=str(tmp / "nxt-data"), OBSERVATORY_DATA=str(obs), MINIVIEW_DATA=str(obs))
+    os.environ.update(NXT_LAB_DATA=str(tmp / "nxt-data"), OBSERVATORY_DATA=str(obs))
     diameter, width = GEOMETRY[engine]
 
     def host_for(start: tuple):
@@ -157,7 +157,7 @@ def prove(engine: str) -> None:
     try:
         file_a, host_a = host_for(SCENE_RUN["start"])
         outpost_host.reset(host_a)
-        env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
+        env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), OUTPOST_INSTALLATION=str(installed))
         log = open(tmp / "runner.log", "w")
         runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs),
                                    "--out", str(tmp / "nav"), "--scene", "apartment"], env=env, stdout=log, stderr=subprocess.STDOUT)

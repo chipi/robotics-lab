@@ -3,7 +3,7 @@ name: sim-run
 description: Run a job on the simulated duck (Pollen's duck-sim) without locking the operator out of sudo and without two jobs corrupting each other. Preflight (lock, host, patch, installation), start under scripts/sim-lock, use only duck-sim up/down/drive/status/ctl/stand, check the real-time factor and the truth. Use when asked to "run the simulator", "run sim-duck / sim-nxt / a challenge / an explore", "start the sim", "is the sim free", "why is my sudo locked", or before any command that resets the simulator. Do not use to read a finished run (use robotics-run-read) or to run a scored batch (use challenge-batch, which builds on this).
 metadata:
   permissions:
-    read: [scripts/sim-lock, docs/wip/DUCK-SIM-FOR-AGENTS.md, "~/.config/robotics-lab/host.json", "/proc"]
+    read: [scripts/sim-lock, docs/wip/DUCK-SIM-FOR-AGENTS.md, "~/.config/outpost/host.json", "/proc"]
     write: ["a scratch installation file and scratch data folder outside the repo"]
     execute: [scripts/preflight.py, scripts/sim-lock]
 ---
@@ -29,7 +29,7 @@ sudo for as long as the challenge runs lasted, and a correct password read as "S
 | `duck-sim sudo patch` FAIL | unpatched `duck-sim` still asks sudo | stop; the operator applies `robots/duck/sim/patches/duck-sim-sudo-free-down.patch` (`scripts/host-setup` does it) |
 | `duck venv` FAIL | `robots/duck/.venv` is missing (a fresh git worktree has none); the navigator runs from it | `make duck-sync` in the worktree, then run the preflight again |
 | `host file` FAIL | no host file, or it names no Pollen checkout | `simhost show`, `scripts/host-check`; ask |
-| `installation` WARN | `ROBOTICS_LAB_INSTALLATION` unset, or it is the operator's file or shares its data/index | write a scratch installation (below) and set the variable |
+| `installation` WARN | `OUTPOST_INSTALLATION` unset, or it is the operator's file or shares its data/index | write a scratch installation (below) and set the variable |
 | `simulator` INFO up | a simulator is running | with a free lock it is a leftover or a hand session: ask before a job resets it |
 
 The preflight is evidence, not a verdict: READY says the lock is free and the files are in order, not that the simulator will start.
@@ -39,8 +39,8 @@ The preflight is evidence, not a verdict: READY says the lock is free and the fi
 0. A fresh git worktree needs `make duck-sync` before `lab-challenge` (or any job that starts the navigator): the navigator runs from
    `robots/duck/.venv`, which a new worktree does not have. The preflight fails on it.
 1. Scratch installation, outside the repo (`docs/wip/NXT-SIM.md`, "A test installation file"): a JSON file with `installation: 1`, a scratch
-   `data`, `index` and `state`, and the `robots` the job needs. **Never edit `~/.config/robotics-lab/installation.json`.**
-   `export ROBOTICS_LAB_INSTALLATION=<scratch file>`.
+   `data`, `index` and `state`, and the `robots` the job needs. **Never edit `~/.config/outpost/installation.json`.**
+   `export OUTPOST_INSTALLATION=<scratch file>`.
 2. One job, under the lock, in the foreground with an exit line (`long-job` for anything over a few minutes):
    `scripts/sim-lock -- <command>` (or `make sim-duck` and the other `sim-*` targets, which take the lock themselves; do not wrap those in `flock`).
    `sim-lock` exits 75 when the lock was not free in its timeout (default 7200 s) and the command did not run.

@@ -11,7 +11,7 @@
 # The versions are apps/mission-control/uv.lock's, installed with `uv sync --frozen --no-dev`. The gate (RFC-0017, libs/gate), mission planning (RFC-0030, libs/missions) and the run
 # format (libs/runfile) are path sources in apps/mission-control/pyproject.toml, so the folders sit side by side as they do in the
 # repository, and are installed editable from there. libs/web (the design tokens, three.js, the robot body) sits beside them, where api.py finds it. No robot's package is in the image (phase 5 step 1): a robot file that points at a
-# robot's profile (`"robot": "duck"`) needs an installation file mounted (ROBOTICS_LAB_INSTALLATION) whose robots.<name>.registration
+# robot's profile (`"robot": "duck"`) needs an installation file mounted (OUTPOST_INSTALLATION) whose robots.<name>.registration
 # names the robot's registration file, mounted with the profile beside it; the fake robot (robots.example) needs none.
 
 FROM python:3.12-slim

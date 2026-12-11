@@ -64,7 +64,7 @@ tmp = Path(tempfile.mkdtemp(prefix="lc-"))
 atexit.register(shutil.rmtree, tmp, True)
 (tmp / "config.json").write_text(json.dumps({"sample_hz": 20.0}))      # the gate's sampler: the tachos are as fresh as it reads them
 HTTP_PORT, GATE_PORT = free_port(), free_port()
-env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+env = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "obs"))
 procs = []
 
 

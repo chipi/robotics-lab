@@ -15,7 +15,7 @@ from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp())
 atexit.register(shutil.rmtree, TMP, True)
-os.environ["MINIVIEW_ROBOTS"] = str(TMP / "robots")
+os.environ["OBSERVATORY_ROBOTS"] = str(TMP / "robots")
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 

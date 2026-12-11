@@ -1,9 +1,9 @@
-"""The lab's environment variables: OBSERVATORY_<NAME>, with the MINIVIEW_<NAME> of before the rename (RFC-0018) as a
-fallback. The first one that is set and not empty wins, so the new name beats the old when both are present."""
+"""The Observatory's environment variables, OBSERVATORY_<NAME>. The MINIVIEW_<NAME> names of before the rename are no
+longer read (ADR-0041 decision 12)."""
 
 import os
 
-PREFIXES = ("OBSERVATORY_", "MINIVIEW_")
+PREFIXES = ("OBSERVATORY_",)
 
 
 def get(name: str, default=None):

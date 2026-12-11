@@ -68,20 +68,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     b = launch(p)
 
     for lib in ("three",):
-        os.environ.pop("MINIVIEW_RENDER", None)
+        os.environ.pop("OBSERVATORY_RENDER", None)
         ctx, page, logs, posts = run_page(b, base, KEY)
         disabled, title = settle_button(page)
         check("no render service: Export video is disabled, its tooltip says no render service configured", disabled and "no render service configured" in title, (disabled, title))
         check("... and the button is in the top bar, labelled Export", page.evaluate("document.querySelector('header.top #exportBtn')?.innerText") == "Export")
         ctx.close()
 
-        os.environ["MINIVIEW_RENDER"] = "http://127.0.0.1:1"
+        os.environ["OBSERVATORY_RENDER"] = "http://127.0.0.1:1"
         ctx, page, logs, posts = run_page(b, base, KEY)
         disabled, title = settle_button(page)
         check("a render service that does not answer: disabled, the tooltip says so", disabled and "render service not answering" in title, (disabled, title))
         ctx.close()
 
-        os.environ["MINIVIEW_RENDER"] = R
+        os.environ["OBSERVATORY_RENDER"] = R
         ctx, page, logs, posts = run_page(b, base, ROVER)
         disabled, title = settle_button(page)
         check("a render service with no engine for the run's robot: disabled, the tooltip names the robot and why", disabled and "rover" in title and "mujoco" in title, (disabled, title))

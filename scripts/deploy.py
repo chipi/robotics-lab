@@ -48,7 +48,7 @@ from runfile import installation as inst_mod  # noqa: E402
 DEFAULTS = {
     "project": "robotics-lab", "solo_project": "observatory", "viewer_port": 8070, "control_port": 8060,
     "data": "/work/robotics-lab/data", "viewer_state": "/work/robotics-lab/state/miniview", "control_state": "/work/robotics-lab/state/control",
-    "deploy_state": "/work/robotics-lab/state/deploy", "installation": "~/.config/robotics-lab/installation.json",
+    "deploy_state": "/work/robotics-lab/state/deploy", "installation": "~/.config/outpost/installation.json",
 }
 ARCHIVE = ["compose.yml", "apps/observatory", "apps/mission-control", "libs"]       # what the two Dockerfiles and compose files read
 WAIT_S = 900        # the Observatory indexes every run on its first start (its image allows 600 s before it must answer)
@@ -199,7 +199,7 @@ def overlay(s: dict, inst, tree: Path, mounts: list, scope: str | None) -> str:
     home = os.environ.get("HOME", "/")
     env = [f"      MC_HOST: 127.0.0.1", f"      MC_PORT: \"{cport}\"", f"      HOME: {json.dumps(home)}"]
     if inst is not None:
-        env.append(f"      ROBOTICS_LAB_INSTALLATION: {json.dumps(str(inst.source))}")
+        env.append(f"      OUTPOST_INSTALLATION: {json.dumps(str(inst.source))}")
     if scope:
         env.append(f"      MC_REQUIRE_TOKENS: {scope}")
     return "\n".join([

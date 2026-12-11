@@ -48,7 +48,7 @@ PORT = free_port()
 BASE = f"http://127.0.0.1:{PORT}"
 env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "UV_PROJECT_ENVIRONMENT")}
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {}}))
-env["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")      # a scratch installation: never this machine's, which would name its telemetry
+env["OUTPOST_INSTALLATION"] = str(tmp / "installation.json")      # a scratch installation: never this machine's, which would name its telemetry
 server = subprocess.Popen(["uv", "run", "--frozen", "mission-control", "serve", "--robots", str(tmp / "robots"), "--state", str(tmp / "state"), "--port", str(PORT)],
                           cwd=CONTROL, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 atexit.register(lambda: (server.terminate(), server.wait(timeout=10)))

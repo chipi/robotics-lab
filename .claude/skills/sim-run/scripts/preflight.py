@@ -20,8 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SUDO_ASK = 'if sudo systemctl is-active --quiet "$name"'     # outpost_host.simulator.SUDO_ASK: the unpatched duck-sim's line
-DEFAULT_INSTALLATION = Path("~/.config/robotics-lab/installation.json").expanduser()
-DEFAULT_HOST = Path("~/.config/robotics-lab/host.json").expanduser()
+DEFAULT_INSTALLATION = Path("~/.config/outpost/installation.json").expanduser()
+DEFAULT_HOST = Path("~/.config/outpost/host.json").expanduser()
 
 lines: list = []
 
@@ -170,10 +170,10 @@ def check_sim(h: dict | None) -> None:
 
 
 def check_installation() -> None:
-    env = os.environ.get("ROBOTICS_LAB_INSTALLATION")
+    env = os.environ.get("OUTPOST_INSTALLATION")
     default = DEFAULT_INSTALLATION
     if not env:
-        line("WARN", "installation", f"ROBOTICS_LAB_INSTALLATION is not set: a run reads {default}, the operator's own file, and writes its "
+        line("WARN", "installation", f"OUTPOST_INSTALLATION is not set: a run reads {default}, the operator's own file, and writes its "
              "data and index. Set it to a scratch file outside the repo (docs/wip/NXT-SIM.md 'A test installation file'); never edit the operator's")
         return
     f = Path(os.path.expanduser(env))

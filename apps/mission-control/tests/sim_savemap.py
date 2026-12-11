@@ -73,7 +73,7 @@ proxy = body = None
 DUCK_READS = open_methods(REPO / "robots" / "duck" / "profile.json")
 STORE = tmp / "inst-state" / "profiles"
 Store(STORE).seed("duck", REPO / "robots" / "duck" / "profile.json")
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(installation_file(tmp / "installation.json", {"duck": {"profile": str(STORE / "duck")}}, state=str(tmp / "inst-state")))
+os.environ["OUTPOST_INSTALLATION"] = str(installation_file(tmp / "installation.json", {"duck": {"profile": str(STORE / "duck")}}, state=str(tmp / "inst-state")))
 
 
 def fresh_sim():

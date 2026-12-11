@@ -40,7 +40,7 @@ def _store(robot: str):
     inst = _where()
     if inst is None or inst.state is None:
         where = inst.source if inst is not None else installation.where()
-        return None, (f'no state folder: add "state" to {where}, for example "state": "~/.local/state/robotics-lab" '
+        return None, (f'no state folder: add "state" to {where}, for example "state": "~/.local/state/outpost" '
                       f"(the versions are kept in its profiles/ folder)")
     store = Store(inst.state / "profiles")
     folder = store.folder(robot)

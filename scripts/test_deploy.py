@@ -134,7 +134,7 @@ with tempfile.TemporaryDirectory() as tmp:
           '"--host", "127.0.0.1", "--port", "18070"' in ov and "MC_HOST: 127.0.0.1" in ov and 'MC_PORT: "18060"' in ov and "0.0.0.0" not in ov)
     check("the Observatory is told where Mission Control is; the health checks name the ports", 'OBSERVATORY_CONTROL: "http://127.0.0.1:18060"' in ov
           and "127.0.0.1:18070/api/v1/health" in ov and "127.0.0.1:18060/api/v1/health" in ov)
-    check("Mission Control reads the installation by its own path, with HOME set so `~` means the same", f'ROBOTICS_LAB_INSTALLATION: "{inst_file}"' in ov and "HOME:" in ov)
+    check("Mission Control reads the installation by its own path, with HOME set so `~` means the same", f'OUTPOST_INSTALLATION: "{inst_file}"' in ov and "HOME:" in ov)
     check("tokens for actions: MC_REQUIRE_TOKENS says so; with none asked it is not set", "MC_REQUIRE_TOKENS: actions" in ov
           and "MC_REQUIRE_TOKENS" not in d.overlay(S, inst, t2, mounts, None))
 
@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no resolv.conf at all: nothing is mounted", d.resolver_mount(t2 / "missing") is None)
     ov_r = d.overlay(S, inst, t2, [*mounts, rm], None)
     check("the overlay carries it under Mission Control's volumes", "target: /etc/resolv.conf" in ov_r.split("mission-control:")[1])
-    check("without an installation file Mission Control gets none", "ROBOTICS_LAB_INSTALLATION" not in d.overlay(S, None, t2, [], None))
+    check("without an installation file Mission Control gets none", "OUTPOST_INSTALLATION" not in d.overlay(S, None, t2, [], None))
 
     # --- tokens: auto -------------------------------------------------------------------------------------------------------------------
     cs = tmp / "cs"

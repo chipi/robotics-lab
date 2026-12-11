@@ -36,7 +36,7 @@ could read. A run written before ebe0b8a has none.
 ```bash
 SC=<a scratch folder>; mkdir -p $SC/data $SC/state
 printf '{"installation": 1, "data": "%s/data", "index": "%s/state/index.sqlite", "state": "%s/state", "robots": {}}\n' $SC $SC $SC > $SC/installation.json
-export ROBOTICS_LAB_INSTALLATION=$SC/installation.json
+export OUTPOST_INSTALLATION=$SC/installation.json
 apps/observatory/.venv/bin/observatory import --scene apartment robots/duck/runs/<run>   # writes under $SC only
 apps/observatory/.venv/bin/observatory runs apartment
 ```

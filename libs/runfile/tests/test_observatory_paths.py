@@ -17,7 +17,7 @@ from runfile.index import default_index
 check = Checks("OBSERVATORY PATHS")
 tmp = Path(tempfile.mkdtemp(prefix="observatory-paths-"))
 atexit.register(shutil.rmtree, tmp, True)
-for k in ("OBSERVATORY_DATA", "OBSERVATORY_INDEX", "MINIVIEW_DATA", "MINIVIEW_INDEX"):
+for k in ("OBSERVATORY_DATA", "OBSERVATORY_INDEX"):
     os.environ.pop(k, None)
 
 os.environ[installation.ENV] = str(tmp / "none.json")

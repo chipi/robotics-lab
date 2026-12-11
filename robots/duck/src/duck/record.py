@@ -175,7 +175,7 @@ def main() -> None:
     ap.add_argument("out", type=Path, nargs="?")
     ap.add_argument("--add-frames", nargs=2, type=Path, metavar=("OLD", "NEW"))
     ap.add_argument("--seconds", type=float, default=30.0)
-    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
+    ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)")
     ap.add_argument("--robot-socket", type=Path, help="robotd's socket (default: the host file's)")
     ap.add_argument("--hz", type=int, default=20, help="robotd state rate")
     ap.add_argument("--body-port", type=int, help="the body server's port (default: the host's truth, from its host file)")

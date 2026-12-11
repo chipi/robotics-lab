@@ -69,7 +69,7 @@ check("N13: the profile key unset says what to add to the installation file: the
 installation_file(inst, {"duck": {"variant": "sim"}})
 v0 = call("GET", "/robots/duck-1/profile")["profile"]
 check("N13: no state folder says what to add: the key and an example, nothing more",
-      v0["writable"] is False and v0["why_not"] == f'no state folder: add "state" to {inst}, for example "state": "~/.local/state/robotics-lab" (the versions are kept in its profiles/ folder)', v0["why_not"])
+      v0["writable"] is False and v0["why_not"] == f'no state folder: add "state" to {inst}, for example "state": "~/.local/state/outpost" (the versions are kept in its profiles/ folder)', v0["why_not"])
 write_installation(None)
 v2 = copy.deepcopy(REPO)
 v2["locomotion"]["cruise_mps"] = 0.25

@@ -585,10 +585,10 @@ rerun-export: duck-sync ## A run in Rerun with the robot drawn as itself (RFC-00
 	$(DUCK_DIR)/.venv/bin/python $(OBSERVATORY_DIR)/src/observatory/export/rerun_robot.py $(OBSERVATORY_DATA) $(RUN) \
 	  robots/$(firstword $(subst /, ,$(RUN)))/robot.urdf $(abspath $(or $(OUT),$(OBSERVATORY_STATE)/rerun/$(subst /,-,$(RUN)).rrd))
 
-# The OBSERVATORY_* names; the MINIVIEW_* names of before the rename (RFC-0018) are read when the new ones are not set.
-OBSERVATORY_PORT ?= $(or $(MINIVIEW_PORT),8070)
-OBSERVATORY_DATA ?= $(or $(MINIVIEW_DATA),/work/robotics-lab/data)
-OBSERVATORY_STATE ?= $(or $(MINIVIEW_STATE),/work/robotics-lab/state/miniview)
+# The OBSERVATORY_* names (the MINIVIEW_* names of before the rename are no longer read, ADR-0041).
+OBSERVATORY_PORT ?= 8070
+OBSERVATORY_DATA ?= /work/robotics-lab/data
+OBSERVATORY_STATE ?= /work/robotics-lab/state/miniview
 RENDER_PORT ?= 8071
 .PHONY: render-up
 render-up: observatory-sync ## The render service on 127.0.0.1:$(RENDER_PORT), in the foreground (ADR-0017): reads $(OBSERVATORY_DATA), writes videos to $(OBSERVATORY_STATE)/videos; the Observatory offers Export video when started with OBSERVATORY_RENDER=http://127.0.0.1:$(RENDER_PORT)

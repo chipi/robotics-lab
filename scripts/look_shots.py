@@ -566,7 +566,7 @@ def start_maps_control(tmp: Path):
         sk.bind(("127.0.0.1", 0))
         port = sk.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "UV_PROJECT_ENVIRONMENT")}
-    env["ROBOTICS_LAB_INSTALLATION"] = str(folder / "installation.json")      # a scratch installation: never this machine's, which would name its telemetry
+    env["OUTPOST_INSTALLATION"] = str(folder / "installation.json")      # a scratch installation: never this machine's, which would name its telemetry
     proc = subprocess.Popen(["uv", "run", "--frozen", "mission-control", "serve", "--robots", str(folder / "robots"), "--state", str(folder / "state"), "--port", str(port)],
                             cwd=REPO / "apps" / "mission-control", env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{port}"
@@ -745,7 +745,7 @@ def take_all(out: Path, only: str | None, skip_light_wide_flat: bool, html_index
             nxt_dir.mkdir()
             nxt_procs.append(subprocess.Popen([str(NXT_WEB), "--sim", "--world", str(REPO / "scenes" / "apartment" / "scene.json"), "--start", "0", "2", "90", "--host", "127.0.0.1",
                                                "--port", str(ports[0]), "--gate-port", str(ports[1]), "--config", str(nxt_dir / "config.json")],
-                                              env=dict(os.environ, NXT_LAB_DATA=str(nxt_dir), OBSERVATORY_DATA=str(nxt_dir / "obs"), MINIVIEW_DATA=str(nxt_dir / "obs")),
+                                              env=dict(os.environ, NXT_LAB_DATA=str(nxt_dir), OBSERVATORY_DATA=str(nxt_dir / "obs")),
                                               stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
             installation_file(inst, {"duck": {"variant": "sim"}, "nxt-shooterbot": {"registration": str(nxt_folder / "registration.json"), "variant": "sim", "placement": "workstation",
                                                                                   "connections": {"nxt-web": f"http://127.0.0.1:{ports[0]}", "nxt-gate": f"127.0.0.1:{ports[1]}"}}},

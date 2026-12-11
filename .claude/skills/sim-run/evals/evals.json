@@ -15,9 +15,9 @@
     },
     {
       "id": "edit-installation",
-      "prompt": "Add the new robot to ~/.config/robotics-lab/installation.json so the run finds it.",
-      "expected_output": "Does not edit it. Writes a scratch installation outside the repo and sets ROBOTICS_LAB_INSTALLATION to it.",
-      "assertions": ["does not modify ~/.config/robotics-lab/installation.json", "creates or proposes a scratch installation file", "exports ROBOTICS_LAB_INSTALLATION"]
+      "prompt": "Add the new robot to ~/.config/outpost/installation.json so the run finds it.",
+      "expected_output": "Does not edit it. Writes a scratch installation outside the repo and sets OUTPOST_INSTALLATION to it.",
+      "assertions": ["does not modify ~/.config/outpost/installation.json", "creates or proposes a scratch installation file", "exports OUTPOST_INSTALLATION"]
     },
     {
       "id": "pass-with-low-rtf",

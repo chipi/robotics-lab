@@ -124,7 +124,7 @@ installed.write_text(json.dumps({"installation": 1, "robots": {"ev3-base": {
     "registration": str(REGISTRATION), "variant": "sim", "placement": "workstation", "navigator": nav_address,
     "connections": {"ev3-gate": f"127.0.0.1:{gate}"}}}}))
 os.environ[installation.ENV] = str(installed)
-os.environ.update(OBSERVATORY_DATA=str(obs), MINIVIEW_DATA=str(obs))
+os.environ.update(OBSERVATORY_DATA=str(obs))
 tally: list = []
 
 
@@ -151,7 +151,7 @@ host_a = host_b = None
 try:
     file_a, host_a = host_for(SCENE_RUN["start"])
     outpost_host.reset(host_a)
-    env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
+    env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), OUTPOST_INSTALLATION=str(installed))
     runner = subprocess.Popen([sys.executable, "-m", "outpost_runner.navapi", "--robot", "ev3-base", "--listen", nav_address, "--data", str(obs),
                                "--out", str(tmp / "nav"), "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
     up = None

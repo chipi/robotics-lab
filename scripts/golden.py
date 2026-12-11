@@ -57,7 +57,7 @@ def api_answers(tmp: Path) -> list:
     data, idx = tmp / "data", tmp / "index.sqlite"
     (data / "runs").mkdir(parents=True)
     (data / "scenes").mkdir()
-    env = dict(os.environ, MINIVIEW_INDEX=str(idx), OBSERVATORY_INDEX=str(idx))
+    env = dict(os.environ, OBSERVATORY_INDEX=str(idx))
     fixture = tmp / "explore9"
     shutil.copytree(viewer / "tests" / "fixtures" / "explore9", fixture)
     for f in [*fixture.iterdir(), fixture]:

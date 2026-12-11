@@ -3,7 +3,7 @@
 (runfile.installation; the compose file and the Makefile default to /work/robotics-lab/data). The index is
 OBSERVATORY_INDEX, else the installation file's `index`; no machine's path is built in (K44). While a service holds the
 index, the commands read it and write nothing.
-Every OBSERVATORY_* variable also reads as MINIVIEW_* (the names before the rename) when the new one is not set.
+Every setting is an OBSERVATORY_* variable.
 
     uv run observatory scene apartment                    # the repository's scenes/apartment/scene.json into the data folder
     uv run observatory import ../robots/duck/runs/explore12 ../robots/duck/runs/phase1-run18 --scene apartment

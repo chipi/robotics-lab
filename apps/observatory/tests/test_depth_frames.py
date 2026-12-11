@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- the commands --------------------------------------------------------------------------------------------
     env = {"PATH": "/usr/bin:/bin"}
     cli = [sys.executable, "-m", "observatory.cli", "--data", str(data2)]
-    env["MINIVIEW_INDEX"] = str(Path(tmp) / "cli.sqlite")
+    env["OBSERVATORY_INDEX"] = str(Path(tmp) / "cli.sqlite")
     out = subprocess.run(cli + ["sensor", "duck/empty-floor/r1", "--at", "1.2"], capture_output=True, text=True, env=env)
     check("miniview sensor prints the frame as a grid, the invalid zones marked, and the pairing",
           out.returncode == 0 and "depth frame 1 of 2" in out.stdout and "-6.5 ms" in out.stdout

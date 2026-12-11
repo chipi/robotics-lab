@@ -21,7 +21,7 @@ NXT_WEB = os.environ.get("NXT_WEB", str(NXT_DIR / ".venv" / "bin" / "nxt-web"))
 # The server's recordings, command log and Observatory runs go to a folder of this test's own, never to apps/nxt-web/runs.
 tmp = Path(tempfile.mkdtemp())
 atexit.register(shutil.rmtree, tmp, True)
-ENV = dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview"))
+ENV = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview"))
 RUNS = tmp / "runs"
 
 

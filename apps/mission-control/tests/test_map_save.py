@@ -56,7 +56,7 @@ class Obs(BaseHTTPRequestHandler):
 obs = ThreadingHTTPServer(("127.0.0.1", 0), Obs)
 threading.Thread(target=obs.serve_forever, daemon=True).start()
 OBS_URL = f"http://127.0.0.1:{obs.server_address[1]}"
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(installation_file(tmp / "installation.json", observatory=OBS_URL))
+os.environ["OUTPOST_INSTALLATION"] = str(installation_file(tmp / "installation.json", observatory=OBS_URL))
 
 clock = Clock()
 no_map = robot_file("fake-nomap")
@@ -213,7 +213,7 @@ obs.shutdown()
 obs.server_close()
 st, b = call("POST", "/sites/flat/maps/save", {"run": fresh, "name": "Unreachable"})
 check("an Observatory that does not answer: 502 observatory_unreachable, naming where it was asked", code((st, b)) == (502, "observatory_unreachable") and OBS_URL in b["error"]["message"], b)
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(installation_file(tmp / "none.json"))
+os.environ["OUTPOST_INSTALLATION"] = str(installation_file(tmp / "none.json"))
 st, b = call("POST", "/sites/flat/maps/save", {"run": fresh, "name": "Nowhere"})
 check("no Observatory named by the robot or the installation: 409 no_observatory, naming where to say it", code((st, b)) == (409, "no_observatory") and "observatory" in b["error"]["message"], b)
 

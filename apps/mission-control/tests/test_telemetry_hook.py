@@ -264,12 +264,12 @@ with tempfile.TemporaryDirectory() as tmp:
         bad_ = H.sink_from_installation(tmp / "bad.json")
     check("a bad telemetry block: the Sink that does nothing, one line said, Mission Control still starts", type(bad_) is T.Sink
           and err.getvalue().count("\n") == 1 and "telemetry" in err.getvalue(), err.getvalue())
-    os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "missing.json")
+    os.environ["OUTPOST_INSTALLATION"] = str(tmp / "missing.json")
     try:
         env_ = H.sink_from_installation()
     finally:
-        del os.environ["ROBOTICS_LAB_INSTALLATION"]
-    check("the default path is $ROBOTICS_LAB_INSTALLATION (a missing file there: off)", type(env_) is T.Sink)
+        del os.environ["OUTPOST_INSTALLATION"]
+    check("the default path is $OUTPOST_INSTALLATION (a missing file there: off)", type(env_) is T.Sink)
 
 # 5. the lock_held gauge against the gate's own event vocabulary: real robotgate.Gate sequences, a recording sink
 class Rec:

@@ -41,7 +41,7 @@ with socket.socket() as s:
     PORT = s.getsockname()[1]
 BASE = f"http://127.0.0.1:{PORT}"
 proc = subprocess.Popen([NXT_WEB, "--fake", "--host", "127.0.0.1", "--port", str(PORT), "--gate-port", "0", "--config", str(tmp / "config.json")],
-                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                        env=dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview")), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 def api(path, body=None):

@@ -1,7 +1,6 @@
 # The Observatory and Mission Control together (RFC-0014 §3.13): `make stack-up` / `make stack-down` (or `docker compose up -d`
 # from the repository root) starts both, each from its own compose file, on loopback (the Observatory :8070, Mission Control :8060).
 # Each file also works on its own (`make observatory-up`, `make control-up`). Needs Docker Compose 2.20 or newer for `include`.
-# (The MINIVIEW_* names of before the rename still work where an OBSERVATORY_* one is not set.)
 # What is deployed is not this file alone: `scripts/deploy.py up --commit <sha>` (make deploy) builds a named commit, lays the host network, the installation
 # file's mounts and the one origin over these two files, replaces the solo Observatory project and ends with a smoke (docs/wip/DEPLOY.md). `make stack-up`
 # below is for trying the pair on a machine with no robot: bridge network, the fake robot, and the Observatory proxies Mission Control at /control/.

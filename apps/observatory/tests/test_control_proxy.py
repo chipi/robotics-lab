@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
     httpd, base = serve(cat, follow=False)
 
     os.environ.pop("OBSERVATORY_CONTROL", None)
-    os.environ.pop("MINIVIEW_CONTROL", None)
+    os.environ.pop("OBSERVATORY_CONTROL", None)
     st, body, _ = call(base, "GET", "/control/")
     check("with no Mission Control named, /control/ is a 404 that says so", st == 404 and b"OBSERVATORY_CONTROL" in body, (st, body[:120]))
     st, body, _ = call(base, "POST", "/control/api/v1/stop", b"{}", {"Content-Type": "application/json"})

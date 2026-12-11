@@ -18,8 +18,8 @@ from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp())
 atexit.register(shutil.rmtree, TMP, True)
-os.environ["MINIVIEW_ROBOTS"] = str(TMP / "robots")
-os.environ.setdefault("MINIVIEW_INDEX", str(TMP / "index.sqlite"))
+os.environ["OBSERVATORY_ROBOTS"] = str(TMP / "robots")
+os.environ.setdefault("OBSERVATORY_INDEX", str(TMP / "index.sqlite"))
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 

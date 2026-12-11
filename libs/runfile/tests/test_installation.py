@@ -1,5 +1,5 @@
 """The installation file (phase 5 step 1, runfile/installation.py): a good file read with its paths expanded and its robots keyed by
-name; where it is looked for (given, $ROBOTICS_LAB_INSTALLATION, the default); every wrong shape an error naming the file and what is
+name; where it is looked for (given, $OUTPOST_INSTALLATION, the default); every wrong shape an error naming the file and what is
 wrong; a missing file an error, or None when not required. No robot's package.
 Run: cd libs/runfile && uv run python tests/test_installation.py"""
 
@@ -25,18 +25,18 @@ def write(d, name="installation.json"):
 
 
 GOOD = {"installation": 1, "data": "~/lab/data", "index": "/srv/index.sqlite", "observatory": "http://127.0.0.1:8070",
-        "state": "~/.local/state/robotics-lab",
+        "state": "~/.local/state/outpost",
         "robots": {"duck": {"navigator": "127.0.0.1:8061", "gate": "~/.cache/duck-sim/duck-a-gate.sock",
-                            "profile": "~/.local/state/robotics-lab/profiles/duck/current.json"},
+                            "profile": "~/.local/state/outpost/profiles/duck/current.json"},
                    "ev3": {}}}
 inst = I.load(write(GOOD))
 home = Path(os.path.expanduser("~"))
 check("a good file: its folders, with ~ expanded", inst.data == home / "lab/data" and inst.index == Path("/srv/index.sqlite")
-      and inst.state == home / ".local/state/robotics-lab", (inst.data, inst.index, inst.state))
+      and inst.state == home / ".local/state/outpost", (inst.data, inst.index, inst.state))
 check("the Observatory's URL as written", inst.observatory == "http://127.0.0.1:8070")
 duck = inst.robot("duck")
 check("a robot by its registered name: its navigator's address and its profile's path",
-      duck.navigator == "127.0.0.1:8061" and duck.profile == home / ".local/state/robotics-lab/profiles/duck/current.json", duck)
+      duck.navigator == "127.0.0.1:8061" and duck.profile == home / ".local/state/outpost/profiles/duck/current.json", duck)
 check("its gate's socket, with ~ expanded (Mission Control's way to the robot)",
       duck.gate == home / ".cache/duck-sim/duck-a-gate.sock", duck)
 check("a robot with nothing set: no navigator, no gate, its own profile",
@@ -69,9 +69,9 @@ check("only the version is required: a machine running nothing", minimal.robots 
 
 # where it is looked for
 os.environ.pop(I.ENV, None)
-check("default: ~/.config/robotics-lab/installation.json", I.where() == home / ".config/robotics-lab/installation.json")
+check("default: ~/.config/outpost/installation.json", I.where() == home / ".config/outpost/installation.json")
 os.environ[I.ENV] = str(tmp / "from-env.json")
-check("$ROBOTICS_LAB_INSTALLATION when set", I.where() == tmp / "from-env.json")
+check("$OUTPOST_INSTALLATION when set", I.where() == tmp / "from-env.json")
 check("a path given beats the variable", I.where(tmp / "given.json") == tmp / "given.json")
 os.environ.pop(I.ENV)
 

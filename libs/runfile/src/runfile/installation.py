@@ -4,9 +4,9 @@ machine keeps its runs, its state and its services, and, per robot it runs, wher
 
     {"installation": 1,
      "data": "/work/robotics-lab/data", "index": "/work/robotics-lab/state/observatory/index.sqlite",
-     "observatory": "http://127.0.0.1:8070", "state": "~/.local/state/robotics-lab",
+     "observatory": "http://127.0.0.1:8070", "state": "~/.local/state/outpost",
      "robots": {"duck": {"navigator": "127.0.0.1:8061", "gate": "~/.cache/duck-sim/duck-a-gate.sock",
-                         "profile": "~/.local/state/robotics-lab/profiles/duck",
+                         "profile": "~/.local/state/outpost/profiles/duck",
                          "registration": "/work/robotics-lab/main/robots/duck/registration.json", "variant": "sim"}}}
 
 A robot whose software runs beside a connector over its own link (the NXT behind nxt-web) also names `placement` (where this machine
@@ -20,7 +20,7 @@ assumes a localhost; a sensor in the robot's profile names the connection it com
 Robots are keyed by their registered name: a `registration` file named here (runfile.registry; the operator's decision a), else
 the entry point `robotics_lab.robots` of a package installed beside the reader. Every key but `installation` is
 optional; a machine running no robot has `robots: {}`. Read from `--installation` where a command takes one, else
-$ROBOTICS_LAB_INSTALLATION, else ~/.config/robotics-lab/installation.json. A missing or wrong file is an error naming the file and
+$OUTPOST_INSTALLATION, else ~/.config/outpost/installation.json. A missing or wrong file is an error naming the file and
 what is wrong; unknown keys are errors. Standard library only: every part of the lab may read it."""
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 VERSION = 1
-ENV = "ROBOTICS_LAB_INSTALLATION"
-DEFAULT = Path("~/.config/robotics-lab/installation.json")
+ENV = "OUTPOST_INSTALLATION"
+DEFAULT = Path("~/.config/outpost/installation.json")
 KEYS = {"installation", "data", "index", "observatory", "state", "robots", "telemetry", "runs"}
 TELEMETRY_KEYS = {"environment", "traces", "metrics", "logs", "metrics_interval_s"}
 SIGNALS = ("traces", "metrics", "logs")
@@ -94,7 +94,7 @@ class Installation:
 
 
 def where(path: str | Path | None = None) -> Path:
-    """The installation file this process reads: the one given, else $ROBOTICS_LAB_INSTALLATION, else the default."""
+    """The installation file this process reads: the one given, else $OUTPOST_INSTALLATION, else the default."""
     if path:
         return _path(path)
     return _path(os.environ.get(ENV) or DEFAULT)

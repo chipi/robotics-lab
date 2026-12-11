@@ -69,7 +69,7 @@ OBSERVATORY_DATA=$SCRATCH/data OBSERVATORY_INDEX=$SCRATCH/index.sqlite \
 ```
 
 Open `http://127.0.0.1:18170/` (it redirects to `/web/three/`). Both variables can instead live
-in an installation file (`ROBOTICS_LAB_INSTALLATION`, keys `data` and `index`). The service binds
+in an installation file (`OUTPOST_INSTALLATION`, keys `data` and `index`). The service binds
 to loopback and has no login; reach it from elsewhere through a tunnel.
 
 Add `OBSERVATORY_CONTROL=http://127.0.0.1:18160` to serve [Mission Control](mission-control.md)

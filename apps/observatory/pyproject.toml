@@ -14,8 +14,6 @@ runfile = { path = "../../libs/runfile", editable = true }
 
 [project.scripts]
 observatory = "observatory.cli:main"
-# the old name, kept for one release (RFC-0018): scripts and habits that run `miniview` still work
-miniview = "observatory.cli:main"
 
 [build-system]
 requires = ["hatchling"]

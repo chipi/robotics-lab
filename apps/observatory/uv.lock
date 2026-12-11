@@ -1202,8 +1202,10 @@ dependencies = [
 requires-dist = [
     { name = "foxglove-schemas-protobuf", specifier = ">=0.4.0" },
     { name = "mcap", specifier = ">=1.2" },
+    { name = "pillow", marker = "extra == 'maps'", specifier = ">=11" },
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
+provides-extras = ["maps"]
 
 [[package]]
 name = "sse-starlette"

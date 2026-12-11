@@ -184,7 +184,7 @@ with tempfile.TemporaryDirectory() as tmp:
         httpd.shutdown()
 
     # ---- the commands: `state` carries the semantic map, `objects` is it alone ----------------------------------------------
-    env = {"PATH": "/usr/bin:/bin", "MINIVIEW_INDEX": str(Path(tmp) / "cli.sqlite")}
+    env = {"PATH": "/usr/bin:/bin", "OBSERVATORY_INDEX": str(Path(tmp) / "cli.sqlite")}
     cli = [sys.executable, "-m", "observatory.cli", "--data", str(data)]
     out = subprocess.run(cli + ["objects", "duck/empty-floor/s1", "--at", "2.7"], capture_output=True, text=True, env=env)
     check("miniview objects at 2.7 s prints the object (confirmed, map x/y), no room yet, the current sighting with what it saw",

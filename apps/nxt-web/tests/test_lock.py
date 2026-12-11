@@ -137,7 +137,7 @@ check("takeover list: one name per line, comments skipped", load_names(names) ==
 check("no list, or a missing file: nobody", load_names(None) == frozenset() and load_names(tmp / "none") == frozenset())
 
 # --- /api/lock against the simulated brick ----------------------------------------------------
-ENV = dict(os.environ, NXT_LAB_DATA=str(tmp), MINIVIEW_DATA=str(tmp / "miniview"))
+ENV = dict(os.environ, NXT_LAB_DATA=str(tmp), OBSERVATORY_DATA=str(tmp / "miniview"))
 
 
 def call(base, path, body=None):

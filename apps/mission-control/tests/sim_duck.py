@@ -120,7 +120,7 @@ STORE = tmp / "inst-state" / "profiles"
 Store(STORE).seed("duck", ARGS.profile or REPO / "robots" / "duck" / "profile.json")
 # --no-truth: the duck is still the simulated one, so the installation names its variant (sim): the runner's default without a truth
 # is real, Mission Control's for the duck-sim adapter is sim, and only the installation makes them one
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(installation_file(tmp / "installation.json", {"duck": {"profile": str(STORE / "duck"),
+os.environ["OUTPOST_INSTALLATION"] = str(installation_file(tmp / "installation.json", {"duck": {"profile": str(STORE / "duck"),
                                                                 **({"variant": "sim"} if ARGS.no_truth else {})}},
                                                                 state=str(tmp / "inst-state")))
 HOST_ARGS = []

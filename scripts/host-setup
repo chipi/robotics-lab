@@ -16,7 +16,7 @@ The steps:
      speed, robots/duck/sim/patches/robotd-odometry-scale.patch, RFC-0035), our patch to the body server (the simulator's
      touches, robots/duck/sim/patches/body-server-touches.patch: the evaluator's contact, ADR-0029) and our apartment scene in Pollen's tree.
   5. our environments (make duck-sync observatory-sync control-sync).
-  6. the host file, ~/.config/robotics-lab/host.json (simhost init; an existing one is kept).
+  6. the host file, ~/.config/outpost/host.json (simhost init; an existing one is kept).
   7. scripts/host-check.
 The network is used by steps 2, 3 and 5 (clones, crates, wheels) and by the first `duck-sim up` (the walking policy).
 Standard library only."""

@@ -46,7 +46,7 @@ robot and depth sockets, and the profile defaults to robots/ev3-base/profile.jso
 (the gate's `sim.geometry` measures it), which the connector never guesses.
 
 Where it is read from: `--host` where a command takes one, else $ROBOTICS_LAB_HOST, else
-~/.config/robotics-lab/host.json. A missing or wrong file is an error that says which file and why; there is no
+~/.config/outpost/host.json. A missing or wrong file is an error that says which file and why; there is no
 fallback to this workstation's paths."""
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ from pathlib import Path
 
 VERSION = 1
 ENV = "ROBOTICS_LAB_HOST"
-DEFAULT = Path("~/.config/robotics-lab/host.json")
+DEFAULT = Path("~/.config/outpost/host.json")
 SOCKETS = {"robot": "{robot}.sock", "depth": "{robot}-tof.sock", "map": "{robot}-map.sock", "gate": "{robot}-gate.sock",
            "camera": "{robot}-camera.sock"}
 SOCKET_NAMES = tuple(SOCKETS)

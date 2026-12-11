@@ -103,7 +103,7 @@ NXT = f"http://127.0.0.1:{NXT_PORT}"
 
 # the test's own installation (the NXT registered by its file, in the sim variant, nxt-web's address its connection) and host file: this
 # machine's are never read
-os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
+os.environ["OUTPOST_INSTALLATION"] = str(tmp / "installation.json")
 (tmp / "installation.json").write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {
     "registration": str(REPO / "robots" / "nxt-shooterbot" / "registration.json"), "variant": "sim", "placement": "workstation",
     "connections": {"nxt-web": NXT, "nxt-gate": f"127.0.0.1:{NXT_GATE_PORT}"}}}}))

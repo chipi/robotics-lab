@@ -2,7 +2,7 @@
 """Is this machine a host that runs our navigator on Pollen's simulator (RFC-0021 section 4)? One line per requirement,
 PASS, FAIL (with what to do) or NOT RUN, then HOST-CHECK PASS or FAIL. Installs nothing, changes nothing.
 
-    scripts/host-check                 # the host file from $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json
+    scripts/host-check                 # the host file from $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json
     scripts/host-check --host FILE
 
 Standard library only, so it runs with the system python3 before any of our environments exist (Linux and macOS).
@@ -80,7 +80,7 @@ def which(tool: str, host) -> str | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--host", help="the host file (default: $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
+    ap.add_argument("--host", help="the host file (default: $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)")
     args = ap.parse_args()
     fl = flavour()
     print(f"host-check on {platform.system()} {platform.machine()} ({fl}), python {platform.python_version()}", flush=True)

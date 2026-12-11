@@ -451,7 +451,7 @@ if want("B3"):
         service.scan()
         service.index.hold()
         make_run(data, "duck/empty-floor/b3b", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})])        # not scanned by the service yet
-        os.environ["MINIVIEW_INDEX"] = str(service.index.path)
+        os.environ["OBSERVATORY_INDEX"] = str(service.index.path)
         before = service.index.db.execute("select count(*), max(rowid) from events").fetchone(), service.index.row("duck/empty-floor/b3a")
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -476,7 +476,7 @@ if want("G3"):
 
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
-        os.environ["MINIVIEW_INDEX"] = str(Path(tmp) / "i.sqlite")
+        os.environ["OBSERVATORY_INDEX"] = str(Path(tmp) / "i.sqlite")
         rec = make_run(data, "duck/empty-floor/g3", HEAD + [tick(1.0, 0.0), (2.0, "end", {"verdict": "ended"})], close=False)
         d = data / "runs/duck/empty-floor/g3"
         rec._fh.close()

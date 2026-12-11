@@ -35,7 +35,7 @@ NOT_RECORDED = "not recorded"
 
 
 def installation_data() -> Path | None:
-    f = Path(os.path.expanduser(os.environ.get("ROBOTICS_LAB_INSTALLATION") or "~/.config/robotics-lab/installation.json"))
+    f = Path(os.path.expanduser(os.environ.get("OUTPOST_INSTALLATION") or "~/.config/outpost/installation.json"))
     try:
         d = json.loads(f.read_text()).get("data")
     except (OSError, ValueError):

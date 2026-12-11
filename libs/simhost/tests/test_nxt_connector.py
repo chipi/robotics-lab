@@ -43,7 +43,7 @@ for exe in (PROJECT / ".venv" / "bin" / "nxt-web", CONNECT):
 tmp = Path(tempfile.mkdtemp(prefix="nc-"))         # short: a unix socket path is limited to ~100 bytes
 atexit.register(shutil.rmtree, tmp, True)
 (tmp / "data").mkdir()
-os.environ.update(NXT_LAB_DATA=str(tmp / "data"), OBSERVATORY_DATA=str(tmp / "obs"), MINIVIEW_DATA=str(tmp / "obs"))
+os.environ.update(NXT_LAB_DATA=str(tmp / "data"), OBSERVATORY_DATA=str(tmp / "obs"))
 
 
 def free_port() -> int:

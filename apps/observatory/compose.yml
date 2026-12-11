@@ -3,17 +3,17 @@
 # record. The index is ONE: the host's state folder (OBSERVATORY_STATE, the folder of the commands' OBSERVATORY_INDEX) is
 # mounted writable at /index, so the service and the commands share it; while the service holds it, the commands
 # only read it. Imports and writers run on the host, never in this container.
-# OBSERVATORY_DATA and OBSERVATORY_STATE (the MINIVIEW_* names of before the rename also work) are the host's folders; the workstation's paths are the defaults here and in the Makefile only.
+# OBSERVATORY_DATA and OBSERVATORY_STATE are the host's folders; the workstation's paths are the defaults here and in the Makefile only.
 name: observatory
 services:
   observatory:
     build:
       context: ../..
       dockerfile: apps/observatory/Dockerfile
-    image: "observatory:${OBSERVATORY_IMAGE_TAG:-${MINIVIEW_IMAGE_TAG:-local}}"
-    user: "${OBSERVATORY_UID:-${MINIVIEW_UID:-1000}}:${OBSERVATORY_GID:-${MINIVIEW_GID:-1000}}"
+    image: "observatory:${OBSERVATORY_IMAGE_TAG:-local}"
+    user: "${OBSERVATORY_UID:-1000}:${OBSERVATORY_GID:-1000}"
     ports:
-      - "127.0.0.1:${OBSERVATORY_PORT:-${MINIVIEW_PORT:-8070}}:8070"
+      - "127.0.0.1:${OBSERVATORY_PORT:-8070}:8070"
     environment:
       OBSERVATORY_DATA: /data
       OBSERVATORY_INDEX: /index/index.sqlite
@@ -28,15 +28,15 @@ services:
         target: /robots
         read_only: true
       - type: bind
-        source: "${OBSERVATORY_DATA:-${MINIVIEW_DATA:-/work/robotics-lab/data}}/runs"
+        source: "${OBSERVATORY_DATA:-/work/robotics-lab/data}/runs"
         target: /data/runs
         read_only: true
       - type: bind
-        source: "${OBSERVATORY_DATA:-${MINIVIEW_DATA:-/work/robotics-lab/data}}/scenes"
+        source: "${OBSERVATORY_DATA:-/work/robotics-lab/data}/scenes"
         target: /data/scenes
         read_only: true
       - type: bind
-        source: "${OBSERVATORY_STATE:-${MINIVIEW_STATE:-/work/robotics-lab/state/miniview}}"
+        source: "${OBSERVATORY_STATE:-/work/robotics-lab/state/miniview}"
         target: /index
-    mem_limit: "${OBSERVATORY_MEM:-${MINIVIEW_MEM:-768m}}"
+    mem_limit: "${OBSERVATORY_MEM:-768m}"
     restart: unless-stopped

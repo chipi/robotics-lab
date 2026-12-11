@@ -5,7 +5,7 @@
     simhost reset [SCENE]                          # the duck at its dock, mapd fresh (~40 s)
     simhost down
 
-Every command takes --host FILE (else $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)."""
+Every command takes --host FILE (else $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)."""
 
 import argparse
 import json
@@ -18,7 +18,7 @@ from outpost_host import simulator as R
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="simhost", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--host", help="the host file (default: $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
+    ap.add_argument("--host", help="the host file (default: $ROBOTICS_LAB_HOST, else ~/.config/outpost/host.json)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("show", help="print the host file as read, with the sockets it names")
     i = sub.add_parser("init", help="write this machine's host file")

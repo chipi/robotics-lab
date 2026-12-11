@@ -3,7 +3,7 @@ name: robotics-run-read
 description: Read a duck run and say what happened. Summarises a run directory (the runner's folder under robots/duck/runs/, or a data-folder run with run.mcap) into the verdict and its evaluator, the build identity, the ticks with requested/applied, the stops and guards that fired, and belief against truth. Use when asked "what happened in run X", "did it pass", "why did it stop", "which build was that", "does this run open in the Observatory", or before comparing two runs. Do not use to run or score a batch (use challenge-batch) or to start the simulator (use sim-run).
 metadata:
   permissions:
-    read: [robots/duck/runs, "<data folder>/runs", "~/.config/robotics-lab/installation.json"]
+    read: [robots/duck/runs, "<data folder>/runs", "~/.config/outpost/installation.json"]
     write: []
     execute: [scripts/run_summary.py]
 ---
@@ -55,7 +55,7 @@ It writes. Never run it on the operator's data folder: point a scratch installat
 ## Never
 
 - Write, rename or delete anything under `robots/duck/runs/` or the data folder.
-- Import into `~/.config/robotics-lab/installation.json`'s data folder or index; set `ROBOTICS_LAB_INSTALLATION` to a scratch file.
+- Import into `~/.config/outpost/installation.json`'s data folder or index; set `OUTPOST_INSTALLATION` to a scratch file.
 - Call a run built from a dirty tree, or with no `build`, comparable to another without saying so.
 - Edit `robots/duck`, `libs/runner`, `libs/runfile` while another agent works there; read them.
 
