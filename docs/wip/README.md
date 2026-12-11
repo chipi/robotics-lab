@@ -17,6 +17,8 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
   through both apps, 2026-12-09; the gaps N1 to N13 and D1 to D7, each marked when fixed.
 - [The Workshop: plan](WORKSHOP-PLAN.md) — the third app for sensors (benches in each simulator and
   live), its seams and its phases, accepted 2026-12-09; the PRD and RFCs to write.
+- [RFC-0044: the build plan and its test plan](RFC-0044-PLAN.md) — the seven steps, the tests
+  written first for each, the before and after runs; awaiting the advisor's review, 2026-12-11.
 - [Onboarding a sensor](SENSOR-ONBOARDING.md) — the eight stages a sensor goes through (simulator,
   live, fit, confirm, settings, in use), walked through with four sensors; fourteen gaps resolved.
 - [The learning arc: the plan and its gates](LEARNING-ARC-PLAN.md) — the plan of record: where we
