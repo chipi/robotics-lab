@@ -42,9 +42,10 @@ document named the path as the rule.
    Mission Control gives it a mission, the robot's `lab-nav-server` places it (3) and runs the
    navigator, and the run lands in the Observatory. Operators, tests, test runs (RFC-0045), the
    Workshop's benches and agents use it. A gap in it is fixed in it.
-2. **One bring-up command per robot and environment**, the runner's: `lab-up <robot> --env
-   <environment>` and `lab-down <robot>` (`libs/runner`, whose boundary allows `simhost`, and whose
-   entry points both programs it starts are). It runs under `scripts/sim-lock` and starts, in order:
+2. **One bring-up command per robot and environment** (amended by 11: the host service's `up`
+   and `down`, under the library's lock), the runner's: `lab-up <robot> --env <environment>` and
+   `lab-down <robot>` (`libs/runner`, whose boundary allows `simhost`, and whose entry points both
+   programs it starts are). It runs under `scripts/sim-lock` and starts, in order:
    - **NXT, EV3:** `simhost.reset` (nxt-web or the EV3 gate, then `lego-connect`), then
      `lab-nav-server` on `robots.<robot>.navigator`. No `lab-gate`: the brick's gate is the robot's
      (`libs/simhost/src/simhost/kinds.py:48-52`).
@@ -94,23 +95,27 @@ document named the path as the rule.
      as scene coordinates. Invariant: a simulated entry's dock is set from a placed start, never from
      the robot's own pose (`core.py:684-686` allows `robot_pose`), or its site frame parts from the
      scene's.
-4. **Two choices: a robot, then an environment** (the operator, 2026-12-11). Mission Control's page
-   and API choose a robot from the library, then one of its environments: a simulator its
-   registration supports (MuJoCo for the LEGO robots, Pollen's for the duck, later others) or
-   `real`. Underneath, the installation keeps one entry per robot and environment, with its host
-   file and addresses; today's robot files, whose adapter type binds the environment
+4. **Two choices: a robot, then an environment** (the operator, 2026-12-11; amended by 11:
+   Mission Control asks the host service for an `up`, it does not only offer what is up). Mission
+   Control's page and API choose a robot from the library, then one of its environments: a
+   simulator its registration supports (MuJoCo for the LEGO robots, Pollen's for the duck, later
+   others) or `real`. Underneath, the installation keeps one entry per robot and environment, with
+   its host file and addresses; today's robot files, whose adapter type binds the environment
    (`apps/mission-control/src/mission_control/robots.py:668-684`), become those entries. Mission
    Control shows which environments are up (brought up by `lab-up`) and offers only those; it never
    starts one itself (9).
-5. **A host file per robot:** `robots.<robot>.host` in the installation, read by `lab-up`, the
+5. **A host file per robot** (amended by 11: an installation entry per robot and environment,
+   and the lock in the library): `robots.<robot>.host` in the installation, read by `lab-up`, the
    runner's courses and `lab-nav-server`; `ROBOTICS_LAB_HOST` stays the default for a machine with
    one. Several robot entries are configured on one machine; **one simulator is up at a time** while
    `scripts/sim-lock` is one lock per machine (`scripts/sim-lock:1-8`). Two ducks cannot share a
    machine yet in any case: `simhost` passes the simulator no state folder or port of its own
    (`libs/simhost/src/simhost/simulator.py:45-50`, against `scripts/duck-sim:41`, `:43`).
 6. **The runner's batch courses stay** (`lab-challenge` and the others: a batch needs no operator
-   app), on the same bring-up and placement functions, not their own resets.
-7. **Tests use the core path.** Mission Control's tests reach a simulated robot through `lab-up`,
+   app), on the same bring-up and placement, not their own resets (amended by 11: through the
+   host service's `up` and `place`).
+7. **Tests use the core path** (amended by 11: through the host service, not `lab-up`). Mission
+   Control's tests reach a simulated robot through `lab-up`,
    Mission Control's HTTP API and the Observatory's API; `TESTS_EXTRA["mission_control"]` narrows to
    `{runfile, observatory}` once they do. The runner's own tests keep `simhost`.
 8. **No simulator-only method in a robot's gate program** (ADR-0027 decision 2). The EV3 gate
@@ -148,12 +153,22 @@ document named the path as the rule.
       component. It already starts the simulators and the gate programs, keeps their pid files and
       knows the robot's sockets.
     - **Its API:**
-      - `environments`: robots and their environments on this machine, and which are up;
+      - `environments`: robots and their environments on this machine, which are up, and for each
+        up entry the gate's and the referee's addresses as the caller can reach them;
       - `up {robot, environment}`: answered at once, then polled;
       - `down {robot}`;
       - `status`: up, starting, failed and why, and who holds the lock;
-      - `place {robot, start}`: restart the simulator at a start pose.
-    - **The lock moves inside it,** so two requests cannot collide; `scripts/sim-lock` is retired.
+      - `place {robot, start}`: restart the simulator at a start pose. It does not restart the
+        referee that asked for it. For the LEGO robots the simulator runs inside the gate's
+        process, so the gate and the connector restart with it.
+    - **`down` and `place` refuse while the robot's referee has a goal running,** unless `force` is
+      given.
+    - **Reach and authentication:** see "Open for the operator", item 2.
+    - **Mission Control's list of host services** is in the installation (`runfile.installation`,
+      inside Mission Control's import boundary).
+    - **The lock stays in the library:** `outpost_host` takes the per-machine lock in its reset and
+      down, and the service is one holder of it. So the runner's tests, which call the library
+      (7), stay serialised against the service. Only the wrapper `scripts/sim-lock` is retired.
     - **It starts the gate program and the referee as programs, not imports,** so it does not
       depend on the runner. It reads the installation, which adds `runfile` to its import table.
     - **What it replaces in 2:** `lab-up` and `lab-down` become the host service's `up` and `down`.
@@ -190,12 +205,13 @@ document named the path as the rule.
 - The duck cannot be placed: its goals start at the dock until Pollen's body server can place the
   trunk (a patch to Pollen's simulator, its own decision). Re-framing the scene so the start is its
   origin (RFC-0028 open question 3, `challenges.py`) was not chosen: it moves the site frame.
-- The NXT's and EV3's navigator tests and `sim_duck.py` are rewritten on `lab-up`.
+- The NXT's and EV3's navigator tests and `sim_duck.py` are rewritten on the host service (11).
 
 ### Neutral
 
-- The real robots: `lab-up` for a real entry starts only `lab-nav-server` (and the duck's gate on the
-  robot); placement is the operator's hand. Built when a real robot runs.
+- The real robots: the host service beside a real robot brings up its gate program (where the gate
+  is not on the robot itself) and the referee (11); placement is the operator's hand. Built when a
+  real robot runs.
 - Another simulator (Gazebo, for one) is one more host kind: bring-up, reset at a start, down, its
   truth on its own port, the robot's sockets. Gazebo can set a pose without a restart, so its kind
   may place faster. Its connector (Gazebo's topics to the gate and depth sockets, as `lego-connect`
@@ -226,9 +242,25 @@ service per machine for environments and bring-up (11).
 Still open:
 
 1. The restart's real cost: 15 to 60 s is read from the code's timeouts, not measured.
+2. **The host service's reach and authentication.** Today a container reaches the referee and the
+   gate only on the host's network (`scripts/deploy.py:16-18`). The referee and the EV3 gate bind
+   loopback because they have no login (`libs/runner/src/labrunner/navapi.py:480`,
+   `apps/ev3-gate/ev3_gate.py:11-12`). For Mission Control on the Mac mini to drive a simulator on
+   the workstation, the host service, the gate and the referee must listen beyond loopback. That
+   opens unauthenticated drive, goal, `down` and `place`. The options:
+   - a. loopback by default; beyond loopback, `up`, `down` and `place` need a shared token
+     (`OUTPOST_HOST_TOKEN`), while `environments` and `status` stay open (as Mission Control's
+     STOP is);
+   - b. the tailnet is the authentication, as Mission Control already treats it
+     (`apps/mission-control/src/mission_control/auth.py:1-2`);
+   - c. same machine only for now: the host service binds loopback and Mission Control must run
+     beside it.
+
+   Proposed: a.
 
 The names in decisions 1 to 10 are today's (`lab-nav-server`, `lab-up`, `simhost`); ADR-0041 maps
-them to the new ones.
+them to the new ones. "A simulator is a host kind" (9, ADR-0027) is, in ADR-0041's words, "a
+simulator is an adapter of the host".
 
 ## Not checked
 

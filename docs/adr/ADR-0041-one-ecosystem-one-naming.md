@@ -1,7 +1,8 @@
 # ADR-0041 — One ecosystem, one naming: outpost, components by role, no robot names in commands
 
-**Status:** Proposed, 2026-12-11. The operator's decisions are recorded; the text is for the
-advisor's review and the operator's acceptance. An architecture ADR. Nothing is renamed.
+**Status:** Proposed, 2026-12-11, revised after the advisor's review. Items marked "(the
+operator)" were decided by the operator on 2026-12-11; the rest are proposed for acceptance. An
+architecture ADR. Nothing is renamed.
 **Date:** 2026-12-11
 **Context documents:** [the target architecture](../wip/TARGET-ARCHITECTURE.md) (the proposal this
 records, with the advisor's review applied), [the inventory](../wip/CONSOLIDATION-INVENTORY.md) (the
@@ -39,9 +40,13 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
    address are not changed by this ADR.
 2. **No command, Make target, environment variable or package carries a robot's name or "lab".** A
    robot is always a value: `--robot`, `ROBOT=`, `robots/<robot>/`, files, runs. A robot's own
-   package lives in its folder (`robots/duck/src/duck/`), the one place its name is its role. A
-   simulator's name appears only as an adapter module inside the host library, never in a command,
-   a target or a variable.
+   package lives in its folder (`robots/duck/src/duck/`), the one place its name is its role. So
+   the NXT-only parts of nxt-web go to `robots/nxt-shooterbot/`: the brick link (`robot.py`), its
+   configuration, its recorder and its page. Only the gate server and the MuJoCo world become
+   generic (`outpost_gate`, the host's `mujoco` adapter). A simulator's name appears only as an
+   adapter module inside the host library, never in a command, a target or a variable. Mission
+   Control is named "Mission Control" everywhere, and "control" is not a third name for it
+   (`sync-mission-control`, not `sync-control`).
 3. **One word per concept,** as defined in the target architecture's section 2: robot, profile and
    variant, environment, simulator, engine, host, gate and gate program, connector, navigator,
    payload, referee (with the evaluator as its judging part), runner, placement, dock, run, mission,
@@ -81,18 +86,28 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
 
    Generated models stay. One file per machine, the installation, with an entry per robot and
    environment; the host file goes.
-10. **Recorded runs keep their history.** A run written before the rename keeps its strings
-    (`kind: pollen-duck-sim`). The run schema's version goes up, and readers show old values
-    unmapped: no conversion code (ADR-0034).
+10. **Recorded runs keep their history, with no version bump** (the operator's decision 3,
+    reconciled with ADR-0034). The run format's version stays.
+    - New runs add the optional fields `environment`, `simulator` and `engine`. ADR-0034 decision 3
+      needs no version for optional fields.
+    - `kind` keeps the string each run was written with (`pollen-duck-sim` in an old run).
+    - The Observatory shows those values as data and maps nothing: no conversion code, no
+      re-import.
 11. **The rename runs in two parts** (the operator):
-    - **First the global names:** the prefix, the variables, the folders, the packages; with them,
-      the retirements in 12 and the duplicate `Rpc`.
+    - **First the global names:**
+      - the prefix, the variables, the folders and the packages;
+      - with them, the retirements in 12 and the duplicate `Rpc`.
+
+      Two exemptions: the host-file and simulator-lock variables (`ROBOTICS_LAB_HOST`,
+      `ROBOTICS_LAB_SIM_LOCK*`) are not renamed here, because the core-path fix removes them.
     - **Then the core-path fix** (ADR-0040), written under those names.
     - **Then the commands, targets and flags that survive it.**
 
-    This way, nothing the fix deletes is renamed first. The production deploy on the Mac mini is
-    renamed with a rollback and the operator's go. The other repos (robotics-evals, microduck-nav,
-    the homelab) change in the same pass.
+    This way no command, robot file or host file the fix deletes is renamed first. The package
+    rename is a prefix change, and it does carry modules the fix later merges or moves: simhost's
+    `nxt.py` and `ev3.py`, the runner's `gate.py`, nxt-web's MuJoCo world. The production deploy on
+    the Mac mini is renamed with a rollback and the operator's go. The other repos (robotics-evals,
+    microduck-nav, the homelab) change in the same pass.
 12. **Retired:**
     - `nav2/` (the operator; git keeps it, and a ROS navigator would return as one in a ROS
       environment);
@@ -107,7 +122,7 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
 
 - Adding a robot or a simulator adds values and an adapter, not commands.
 - A flag means the same thing everywhere; an agent or operator reading one command can read all.
-- One rename pass, with nothing renamed twice.
+- No command is renamed twice, and nothing the core-path fix deletes is renamed first.
 
 ### Negative
 
@@ -132,9 +147,13 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
 - **Renaming everything before the core-path fix:** renames code the fix deletes (the two LEGO
   simulator adapters, the robot files, the host file).
 - **Converting old runs to the new names:** forbidden by ADR-0034; it would rewrite history.
+- **Raising the run format's version:** under ADR-0034 a reader refuses other versions, so every
+  old run would be locked out or re-imported.
 
 ## Not checked
 
 - Package indexes for an existing `outpost` package (it matters only if one is installed beside it).
-- Whether every robot-named Make target is in the mapping. The list came from the advisor's grep,
-  not from a full parse of the Makefile.
+- The Make mapping (target architecture, section 4) covers the robot-named targets found by grep,
+  including `test-duck`, `test-nxt-page`, `test-lego`, `test-lego-connector`, `test-simhost-nxt`,
+  `nxt-image-run` and the variables `NXT_DIR`, `EV3_DIR`, `NXT_PY`, `DUCK_VENV`, `DUCK_RL_*`. It was
+  not checked against a full parse of the Makefile.

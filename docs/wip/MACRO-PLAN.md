@@ -50,10 +50,12 @@ until the gate passes, except where it says "in parallel".
 The names that live on every machine, in production and in other repos, so they are changed once
 (ADR-0041 decision 11):
 
-- the packages: `labrunner` → `outpost_runner`, `simhost` → `outpost_host`, `nxt_lab` →
-  `outpost_gate`, `legoconnect` → `outpost_connect`, `duck_lab` → `robots/duck/src/duck/`; one
-  commit per package with its importers and the boundary table (and its text rule's self-test);
-- the variables `ROBOTICS_LAB_*` → `OUTPOST_*`, `MINIVIEW_*` dropped;
+- the packages: `labrunner` → `outpost_runner`, `simhost` → `outpost_host`, `legoconnect` →
+  `outpost_connect`, `duck_lab` → `robots/duck/src/duck/`, `nxt_lab` → `outpost_gate` with its
+  NXT-only parts to `robots/nxt-shooterbot/`; one commit per package with its importers and the
+  boundary table (and its text rule's self-test);
+- the variables `ROBOTICS_LAB_*` → `OUTPOST_*`, except `ROBOTICS_LAB_HOST` and
+  `ROBOTICS_LAB_SIM_LOCK*`, which phase C removes; `MINIVIEW_*` dropped;
 - the folders `~/.config/outpost/` and `~/.local/state/outpost/`, with the operator's go per
   machine (this workstation, the Mac mini, the DGX);
 - the production deploy (`scripts/deploy.py`, the compose files), with a rollback and the
@@ -61,7 +63,8 @@ The names that live on every machine, in production and in other repos, so they 
 - the same pass in robotics-evals, microduck-nav and the homelab;
 - the retirements: `nav2/`, `robots/lego`, the `duck-*` aliases, `miniview`; the duplicate `Rpc`
   (consolidations 9 and 11);
-- the run schema's version raised; old runs keep their strings (ADR-0041 decision 10).
+- new optional run fields `environment`, `simulator` and `engine`, with no version change; old
+  runs keep their strings (ADR-0041 decision 10).
 
 Commands, Make targets and flags keep their names until B2.
 
@@ -69,7 +72,7 @@ Commands, Make targets and flags keep their names until B2.
 
 - `make ci` passes and `make check-boundaries` passes.
 - A grep for `labrunner`, `duck_lab`, `nxt_lab`, `ROBOTICS_LAB` and `MINIVIEW` finds only recorded
-  runs and history.
+  runs, history and the two exempt variables.
 - The duck's simulated goal runs through Mission Control (`sim_duck.py` today) with the same outcome
   as before.
 - The Mac mini's deploy is green (`deploy-verify`).

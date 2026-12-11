@@ -81,7 +81,7 @@ adapter for tests, not an environment.
 | **runner** (library + CLI) | courses: challenges, scenario sets, explorations, scoring, measuring | `libs/runner` (`labrunner`, 13 commands) | one command with subcommands; brings robots up through the host |
 | **navigator core** (library) | the robot-neutral navigator and its server | `libs/navcore` | unchanged; takes the duplicated `Rpc` and the learned controller's flags |
 | **gate rules** (library) | lease, deadman, takeover, stop: one implementation | `libs/gate` (`robotgate`) + nxt-web's lock + the EV3 brick's copy | nxt-web's gate on `robotgate` (later, item 5); the brick's copy stays, Python 3.5, checked against it |
-| **gate** (app) | runs a robot's gate program on a workstation, chosen by the robot's `robot.json`: the NXT's gate, the duck's gate proxy, the EV3's brick program in simulation | `apps/nxt-web`, `lab-gate` in the runner, `apps/ev3-gate` | `outpost-gate --robot R --env E`; it runs the EV3's brick file unchanged (that file moves to `robots/ev3-base/`, kept Python 3.5 by `test-ev3`'s syntax test) |
+| **gate** (app) | runs a robot's gate program on a workstation, chosen by the robot's `robot.json`: the NXT's gate, the duck's gate proxy, the EV3's brick program in simulation | `apps/nxt-web`, `lab-gate` in the runner, `apps/ev3-gate` | `outpost-gate --robot R --env E`; it loads the EV3's brick file by path and supplies the MuJoCo hardware object itself, so the brick file is unchanged on the brick, with one import changed on the workstation (`ev3_gate.py:558`'s sibling import of the simulator leaves it); the brick file moves to `robots/ev3-base/`, kept Python 3.5 by the syntax test |
 | **MuJoCo world** (library) | our simulated world for any robot with a MuJoCo model | inside nxt-web (`nxt_lab.mj_world`) | a module of the host's `mujoco` adapter library, used by the gate and the Observatory's video |
 | **connector** (library) | gate to a navigator's sockets | `libs/legoconnect` | renamed by role, robot-neutral |
 | **run format** (library) | the run, profiles, the profile store, the installation, scenes | `libs/runfile` | the one scene model (item 7) |
@@ -158,11 +158,19 @@ ROBOT=nxt-shooterbot`). The robot-named targets go:
 | `nxt-programs`, `nxt-image` | `build-brick-programs ROBOT=…`, `build-gate-image` |
 | `duck-model-fetch`, `duck-mujoco-version`, `duck-model-sha` | `fetch-simulator ENV=pollen`, `show-simulator ENV=pollen` |
 | `robots-duck`, `robots-lego`, `screenshots-nxt` | `build-robot ROBOT=…`, `screenshots-gate` |
-| `control-sync`, `viewers`, `render-up` | `sync-control`, `up-viewers`, `run-render` |
+| `test-duck`, `test-lego` | `test-robot ROBOT=…` (a robot's own package's tests) |
+| `test-nxt-page`, `nxt-image-run` | `test-gate-pages`, `run-gate-image` |
+| `test-lego-connector`, `test-simhost-nxt` | `test-connect`, `test-host` |
+| `control-sync`, `control-up`, `test-control`, `viewers`, `render-up` | `sync-mission-control`, `up-mission-control`, `test-mission-control`, `up-viewers`, `run-render` |
 
-**Packages:** `labrunner` → `outpost_runner`; `simhost` → `outpost_host`; `nxt_lab` →
-`outpost_gate`; `legoconnect` → `outpost_connect`. A robot's own package stays in its folder:
-`duck_lab` → `robots/duck/src/duck/`. `runfile`, `navcore`, `robotgate`, `missions`, `worldmodel`,
+Makefile variables follow the same rule: `NXT_DIR`, `EV3_DIR`, `NXT_PY`, `DUCK_VENV` and `DUCK_RL_*`
+become per-component (`GATE_DIR`, `GATE_PY`) or per-robot values read from `robots/<robot>/`.
+
+**Packages:** `labrunner` → `outpost_runner`; `simhost` → `outpost_host`; `legoconnect` →
+`outpost_connect`. `nxt_lab` is split: the gate server becomes `outpost_gate`, the MuJoCo world
+goes to the host's `mujoco` adapter, and the NXT-only parts go to `robots/nxt-shooterbot/` (the
+brick link, its configuration, its recorder and its page). A robot's own package stays in its
+folder: `duck_lab` → `robots/duck/src/duck/`. `runfile`, `navcore`, `robotgate`, `missions`, `worldmodel`,
 `mission_control` and `observatory` carry neither "lab" nor a robot and stay. Folders:
 `~/.config/outpost/`, `~/.local/state/outpost/`.
 
@@ -238,9 +246,9 @@ The host file goes. Neither file ever holds a robot's speed or geometry.
 
 **Per run:** names the robot, environment, simulator, engine, profile checksum, scene checksum and
 build. Recorded runs keep the strings they were written with: `kind: pollen-duck-sim` stays in a run
-from before the rename. ADR-0034 forbids conversion code in readers, so the run schema's version
-goes up and the Observatory shows old values unmapped. The same applies to recorded outputs in
-robotics-evals.
+from before the rename. The run format's version does not change: `environment`, `simulator` and
+`engine` are new optional fields (ADR-0034 decision 3), and the Observatory shows old values as
+data, unmapped (ADR-0041 decision 10). The same applies to recorded outputs in robotics-evals.
 
 ## 7. Order (decision 5, option c)
 
@@ -248,7 +256,8 @@ robotics-evals.
 2. **B1, the global names:** the prefix, the environment variables, the config and state folders,
    the packages, and items 9 and 11, across this repo and robotics-evals, microduck-nav and the
    homelab. The production deploy on the Mac mini (`scripts/deploy.py`, the compose files) goes
-   with a rollback and the operator's go. Commands keep their old names for now.
+   with a rollback and the operator's go. Commands keep their old names for now, and so do the
+   host-file and simulator-lock variables, which the fix removes.
 3. **C, the core-path fix** under those names: consolidations 1, 2, 3, 6 and 10.
 4. **B2, the commands that survive,** the Make targets, the flags, and item 8.
 5. **D, the test runs** (RFC-0045), then **E, RFC-0044** (step 0, then its steps).
