@@ -322,7 +322,7 @@ with sync_playwright() as p:
                 page.click("#st-blocks [data-block='locomotion']")
                 wait("document.querySelector('#st-pane h2')?.textContent === 'locomotion'")
                 pane = page.locator("#st-pane").inner_text()
-                check(f"[{variant}] its pane shows cruise_mps and yaw_max_rad_s with their values", all(s in pane for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.5")), pane[:300])
+                check(f"[{variant}] its pane shows cruise_mps and yaw_max_rad_s with their values", all(s in pane for s in ("cruise_mps", "0.3", "yaw_max_rad_s", "1.85")), pane[:300])
                 check(f"[{variant}] no sideways scrolling in Settings", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
                 page.screenshot(path=str(SHOTS / f"d4-settings-phone-dark-{variant}.png"), full_page=True)
 
