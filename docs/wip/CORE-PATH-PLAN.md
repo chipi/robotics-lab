@@ -1,7 +1,8 @@
 # The core path: the plan to make it true and keep it written down
 
-**Status:** Draft, 2026-12-11, for the advisor's review (Fable 5.1), then the operator's. Nothing
-is built except the repo's `AGENTS.md` and `CLAUDE.md` (workstream A).
+**Status:** Draft, 2026-12-11, revised after the advisor's review (Fable 5.1, overseen by the
+operator). Built: the repo's `AGENTS.md` and `CLAUDE.md` (workstream A). The rest is for building in
+the order below; ADR-0040 goes to the advisor and then the operator before the fix.
 
 ## Why
 
@@ -9,143 +10,162 @@ The operator's model of the lab (AGENTS.md, "The core model"): a library of robo
 profile; one or more simulators; Mission Control drives missions with a selected robot in a
 selected simulator, or on the real robot; every run lands in the Observatory. Sessions keep
 designing around it (the runner driving the LEGO robots itself, values reaching code around the
-profile). Two surveys on 2026-12-11 found why: the model was never written down as the rule, the
-path it needs was never decided end to end, and nothing tells a new session either.
+profile). Two surveys and a review on 2026-12-11 found why: the path was never finished end to
+end, never written down as the rule, and nothing told a new session either.
 
-## What the surveys found
+## What was found
 
-**The core path does not exist for a simulated robot.**
+**The seam exists; it stops short.** Mission Control gives a goal, with an optional `start_pose`,
+to the robot's `lab-nav-server` over the navigator API (`apps/mission-control/src/mission_control/core.py:380`,
+`apps/mission-control/CONTRACT.md:134`). `lab-nav-server` is the runner's and may import `simhost`
+(`scripts/check_boundaries.py:89`; `libs/runner/src/labrunner/navapi.py:47`), but it never calls
+`simhost.reset`: it takes the start pose as the navigator's belief and leaves the simulated robot
+where it is. RFC-0021 (`:67-70`) has the runner reset the host per goal; `lab-challenge` does,
+`lab-nav-server` does not. `simhost.reset` takes the start only from the host file
+(`libs/simhost/src/simhost/nxt.py:138`, `:213`).
 
-- Nothing brings a simulated robot up for an operator. The NXT's and EV3's navigator runs through
-  Mission Control exist only in tests that write their own installation and host files, reset the
-  simulator, start `lab-nav-server` and build Mission Control in process
-  (`apps/mission-control/tests/test_nxt_navigator_sim.py:111-175`; `test_ev3_navigator_sim.py`
-  does not build Mission Control at all). `make sim-nxt` and `make sim-ev3` start Mission Control
-  with no navigator and no goal (`Makefile:419-425`). The duck has a four-command manual sequence
-  and no single way either (`make sim-duck` is a test harness, `tests/sim_duck.py:99-140`).
-- Nothing places a simulated robot at a start. A goal's `start_pose` declares where the robot
-  stands (`libs/runner/CONTRACT.md:283-299`); the gate and the navigator contract have no reset or
-  place; the only placement is `simhost reset` after editing the host file's `start`
-  (`libs/simhost/src/simhost/nxt.py:134-142`). `simhost` has `show`, `init`, `reset`, `down`; no
-  `up` or `status`, and `init` is the duck's only.
-- Nothing selects a simulator from Mission Control. The selector is the host file, one per machine
-  (`libs/simhost/src/simhost/host.py:62-63`), read by the runner and `lab-nav-server`; the default
-  navigator port is one (8061). One robot per machine at a time.
-- Mission Control may not import `simhost` (`scripts/check_boundaries.py:91`), and no interface
-  replaces the import, so the gap was invisible.
+**Nothing brings a simulated robot up for an operator.**
 
-**The decisions behind it, to be questioned (the operator, 2026-12-11: earlier decisions may be
-wrong):**
+- NXT: only `apps/mission-control/tests/test_nxt_navigator_sim.py` gives it a goal, after writing its
+  own installation and host files, resetting the simulator, starting `lab-nav-server` and building
+  Mission Control in process (`:137-175`; one leg goes through the HTTP API, `:322-354`).
+- EV3: `test_ev3_navigator_sim.py` drives the navigator client directly, no Mission Control (`:167`).
+- `make sim-nxt` and `make sim-ev3` drive by hand, no navigator, no goal (`Makefile:419-425`).
+- The duck: its goal path through Mission Control works (`apps/mission-control/tests/sim_duck.py`,
+  `make sim-duck`, with the real navigator behind `lab-nav-server`); its bring-up is a manual
+  sequence.
+- `simhost`'s CLI is `show`, `init`, `reset`, `down` (`libs/simhost/src/simhost/cli.py:23-34`); `init`
+  writes the duck's host file only.
 
-1. RFC-0021 (`:67-70`): the runner resets the host per goal and starts the payload; Mission Control
-   neither selects a simulator nor places a robot.
-2. RFC-0036 (`:139-142`): a placed start is the operator putting the robot on a marked spot; in a
-   simulator nothing puts it there.
-3. `scripts/check_boundaries.py:91`: Mission Control never imports `simhost`. Probably right; but
-   no service stands in for it.
-4. `docs/architecture.md:249`: the operator starts `lab-gate` and `lab-nav-server` by hand; nothing
-   says who starts the simulator.
-5. One host file and one navigator port per machine: a single-robot assumption.
+**One simulated robot per machine.** The installation is per robot (`robots.<name>.navigator`,
+`libs/runfile/src/runfile/installation.py:8`, `:133`) and `lab-nav-server` takes one `--robot`, but
+the host file is one per machine (`ROBOTICS_LAB_HOST`, `libs/simhost/src/simhost/host.py:62-63`).
+
+**The tests' bypass is allowed by the boundary check.** `TESTS_EXTRA["mission_control"]`
+(`scripts/check_boundaries.py:103`) lets Mission Control's tests import `simhost`, `labrunner` and
+`duck_lab`; that is how the stack-assembling tests came to exist.
+
+**A truth-rule hole.** The EV3's `sim.truth` is served on the gate's port
+(`libs/simhost/src/simhost/ev3.py:4`, `:53`), the port the navigator's connector uses, so
+`lab-nav-server`'s count of truth connections cannot see a navigator reading it.
 
 **The documentation has no linchpin.**
 
-- No repo `AGENTS.md` or `CLAUDE.md` until this change; the invariants were scattered (the profile
-  rule in a handover and a draft RFC, the import rule in a lint script).
-- `docs/architecture.md` comes closest but describes two paths into a run side by side (the
-  runner's courses, and Mission Control through `lab-nav-server`) without ruling on them; it is
-  undated and stale in "Not yet generic" (`:308-331`: says the NXT's and EV3's layers are not built;
-  RFC-0038 is built) and omits RFC-0040 to 0045.
-- Statuses do not say what is built: 29 RFCs are "Accepted" whether built or not; RFC-0036 is
-  "Proposed" and mostly built; the decision inventory (`docs/adr/INVENTORY.md`) stops at
-  2026-12-08 and RFC-0040; superseded parts are not marked (RFC-0002 to 0004 in part, RFC-0036's
-  navigator part, ADR-0027's `nxt-kinematic-sim`); RFC numbers 0026, 0027, 0029 are missing,
-  unexplained.
-- The governing decisions sit inside RFCs of 1,000 to 2,600 lines (RFC-0014, RFC-0025).
-- New sessions are sent to `docs/wip/HANDOVER.md` (last changed 2026-12-08) by `docs/index.md:25`
-  and `docs/wip/README.md:15`; the 2026-12-11 handover is linked from nowhere.
-- Decisions kept only in wip notes: the platform loop in `PLATFORM-ROADMAP.md`, the navigator's
-  bench (`architecture.md:150-152`), the Workshop plan accepted while RFC-0042 and RFC-0043 stay
-  Proposed.
+- No repo `AGENTS.md` or `CLAUDE.md` before this change; the invariants were scattered.
+- `docs/architecture.md` describes two paths into a run (the runner's courses; Mission Control
+  through `lab-nav-server`) without ruling on them; says "the operator starts `lab-gate` and
+  `lab-nav-server`" (`:249`) and nothing on who starts the simulator; is undated; its "Not yet
+  generic" says no navigator has driven the NXT or EV3 (`:314`), stale since RFC-0038 step 10
+  (Built 2026-12-10); it omits RFC-0040 to 0045.
+- `docs/adr/INVENTORY.md` stops at RFC-0040. ADR-0027 still lists the removed `nxt-kinematic-sim`
+  (`:37-39`). RFC numbers 0026, 0027 and 0029 are missing, unexplained in `docs/rfc/README.md`.
+- `docs/index.md:25` and `docs/wip/README.md:15` send a new session to `HANDOVER.md` (last changed
+  2026-12-08); the 2026-12-11 handover is linked from nowhere.
+
+## What ADR-0040 decides
+
+Each earlier decision, what it protected, and what replaces it. Recommendations from the advisor's
+review; the operator decides.
+
+1. **Placement is the runner's, through the navigator API.** A goal with a `start_pose` given to a
+   `lab-nav-server` whose host has a truth makes it reset the simulator at that pose (RFC-0028's
+   `reset` grows a `start`). A kind that cannot place says so and the goal is refused
+   (`cannot_place`), never run from the default start. Mission Control imports nothing new; the
+   navigator still gets only the goal (ADR-0022); RFC-0021's "the runner resets per goal" becomes
+   true for Mission Control's goals. Cost: a LEGO reset restarts the gate, so links drop and
+   reconnect (as `apps/mission-control/tests/sim_nxt.py:162-164` already handles); the ADR accepts
+   that or asks the kinds for a placement without a restart.
+   Rejected: a separate simulator service (it duplicates `lab-nav-server`); Mission Control
+   starting `simhost` (Mission Control would name hosts and kinds, against ADR-0027 decision 1); a
+   simulator-only method on the robot's gate (against ADR-0027 decision 2, and it widens the
+   truth-rule hole above).
+2. **The selection unit is a robot entry:** one robot in one environment, as a robot file binds
+   today (`robots.py:668-684`). A second simulator for a robot is another entry. No selector at
+   mission time. RFC-0036's placed start stays the real robot's meaning; in a simulator, decision 1
+   puts the robot there.
+3. **One bring-up command per robot entry**, the runner's: it reads the installation and that
+   robot's host file and brings the simulator, the gate or connector and `lab-nav-server` up on the
+   installation's addresses, and down again. It replaces "the operator starts `lab-gate` and
+   `lab-nav-server`" (`architecture.md:249`).
+4. **A host file per robot:** `robots.<name>.host` in the installation, so several simulated robots
+   run on one machine. `ROBOTICS_LAB_HOST` stays as the default for one.
+5. **The runner's batch courses stay** as the evaluator's path to the same navigator (a batch needs
+   no operator app), but use the same bring-up and placement functions, not their own.
+6. **The tests use the standard path.** `TESTS_EXTRA["mission_control"]` narrows to `runfile` and
+   `observatory` once the LEGO and duck tests run through bring-up, Mission Control's API and the
+   Observatory's API.
+7. **No simulator-only method on a robot's gate port.** The EV3's `sim.truth` moves off it.
+8. **What stays:** the truth rule; Mission Control never imports `simhost` or the runner.
 
 ## The workstreams, in order
 
-### A. The agent entry point (done in this change)
+### A. The agent entry point (done)
 
-`AGENTS.md` (the core model as ground truth, the invariants, where to look) and `CLAUDE.md` (imports
-it), modelled on the operator's other repos: the homelab's and flotilla's layering on the global
-rules, the podcast project's ground-truth and where-to-look sections, orrery's reading order.
-**Validation:** `make docs-lint`; a new session's first answer about how to run a simulated robot
-names the core path.
+`AGENTS.md` (the core model as ground truth, the invariants with their checks, the known gaps,
+where to look) and `CLAUDE.md` (imports it). Modelled on the homelab, flotilla, podcast and orrery
+repos. **Validation:** `make docs-lint`.
 
-### B. Decide the core path (one ADR) and make `architecture.md` the technical authority
+### C1. The failing test, now
 
-- **ADR-0040, the core path.** Decides each of the five questioned decisions above: what it was
-  protecting, whether that still holds, what replaces it. Its subject:
-  - who brings up a robot in a simulator, and with what (one command or one Mission Control action
-    per robot and simulator);
-  - how Mission Control selects a simulator and a scene and places a robot without importing
-    `simhost` (the options to weigh: a simulator service with its own API that Mission Control
-    calls; a simulator-only placement method behind the robot's gate; Mission Control starting
-    `simhost` as a separate process);
-  - how several robots run on one machine (a host file and a navigator address per robot, in the
-    installation);
-  - that the runner's courses, tests, test runs (RFC-0045) and the Workshop's benches use the same
-    path, or which are kept as legacy and why;
-  - what stays: the truth rule (the navigator never sees the simulator's truth; the evaluator does).
-- **`docs/architecture.md` as the technical authority**, as orrery's `TA.md` is: a header with its
-  date and "current as of" commit; one section, "The core path", with an owner table (who starts,
-  selects and places a simulator and a robot; how a run reaches the Observatory; the ADR or RFC
-  behind each row); RFCs anchor to its sections. "Not yet generic" brought up to date.
-- **Validation:** the advisor reviews the ADR against the code; the operator accepts it; `make
-  docs-validate`.
+One test, parameterised by robot entry (NXT in MuJoCo, EV3 in MuJoCo, the duck in Pollen's
+simulator), shaped like an operator's session, each stage its own check:
 
-### C. Fix the LEGO robots on the core path (a bug, repro first)
+1. **Inputs:** an installation file and the robot file only. The bring-up command, Mission Control's
+   HTTP API, the Observatory's API. No `simhost`, no host-file writes, no `labrunner` started by the
+   test; a check that the test module imports none of them.
+2. **Placement:** the goal's `start_pose` differs from the host file's `start`; the simulator's
+   truth pose equals the goal's start before the robot moves. This fails today for the right reason
+   (the robot stays at the host file's start), not only because a command is missing.
+3. **The run:** listed by the Observatory's API, official, with a verdict.
 
-1. **The failing test first**, shaped like an operator's session, not a test harness: bring up the
-   NXT in MuJoCo the standard way, Mission Control places it at a start and gives it a goal over
-   HTTP, the run appears in the Observatory with its verdict. It fails today at bring-up. This can
-   be written while B is reviewed: it states the operator's model, not the ADR's design.
-2. **The fix** as ADR-0040 decides; the existing tests move to the standard path (they stop
-   assembling the stack).
-3. **The EV3** on the same path, with its own failing test first.
+Written against ADR-0040's proposed interface (the bring-up command's name and arguments are in the
+ADR draft), committed failing, under `scripts/sim-lock`.
 
-- **Validation:** the new tests pass; `make test-control test-simhost-nxt test-lego-connector
-  check-boundaries`; one goal driven by hand from Mission Control's page for each robot, its run
-  opened in the Observatory; before and after: the existing NXT and EV3 navigator tests' outcomes
-  unchanged.
+### B. ADR-0040 and `architecture.md` as the technical authority
 
-### D. The duck on the same path
+- ADR-0040 as above; the advisor reviews it against the code, the operator accepts it.
+- `docs/architecture.md` becomes the one map: a header with its date and "current as of" commit;
+  a section "The core path" with an owner table (bring-up, selection, placement, the run to the
+  Observatory; the ADR or RFC behind each row); a "Known gaps" list that AGENTS.md links instead of
+  repeating; `:249` and `:308-331` brought up to date.
+- **Validation:** `make docs-validate`.
 
-The duck brought up, placed and driven the same way; then the runner's courses (`lab-challenge` and
-the others) become clients of Mission Control's path or are marked as kept and why (ADR-0040).
-**Validation:** the same operator-shaped test for the duck; a challenge run through the core path
-matches `lab-challenge`'s outcome on the same seeds.
+### C2. The fix, all three robot entries
 
-### E. Documentation hygiene (independent; can run any time)
+The bring-up command, placement in `lab-nav-server`, the host file per robot, the EV3's truth off
+the gate port. The stack-assembling tests (`test_nxt_navigator_sim.py`, `test_ev3_navigator_sim.py`,
+`sim_duck.py`'s own assembly) are replaced by C1's path or moved to the runner's tests;
+`TESTS_EXTRA["mission_control"]` narrowed. The runner's courses switched to the same bring-up and
+placement.
 
-- Every RFC's status line says Built, Partial or Not built; RFC-0036 and the superseded parts of
-  RFC-0002 to 0004 marked; ADR-0027's kinematic kind marked removed by ADR-0039; the missing RFC
-  numbers explained in `docs/rfc/README.md`.
+- **Validation:** C1 passes for the three entries; `make check-boundaries` with the narrowed table;
+  `make test-control test-simhost-nxt test-lego-connector test-duck`; for each entry one goal
+  given by hand from Mission Control's page and its run opened in the Observatory;
+  `lab-challenge` on a few seeds before and after, same outcomes.
+
+### E. Documentation, alongside
+
+- `docs/index.md:25` and `docs/wip/README.md:15` point to the newest handover; `HANDOVER.md` marked
+  as history.
 - `docs/adr/INVENTORY.md` brought up to RFC-0045.
-- `docs/index.md` and `docs/wip/README.md` point to the newest handover; `HANDOVER.md` marked as
-  history.
-- The decisions held only in wip notes promoted or marked as proposals.
-- **Validation:** `make docs-validate`; a grep that every RFC status line has a built word.
+- ADR-0027's kind list marked against ADR-0039.
+- The missing RFC numbers explained in `docs/rfc/README.md`.
+- **Validation:** `make docs-validate`.
 
 ### F. Then RFC-0045 and RFC-0044
 
-RFC-0045 (test runs) rewritten on the core path: every item a mission sent to Mission Control with a
-selected robot, simulator, scene and start; `lab-pass` a client of Mission Control's API (its
-uncommitted LEGO edits are superseded by this). Then RFC-0044's reference pass (its step 0).
+RFC-0045 (test runs) rewritten on the core path: every item a mission given to Mission Control for
+a robot entry, with its start placed by decision 1; `lab-pass` a client of Mission Control's API and
+the bring-up command. Its uncommitted edits are superseded. Then RFC-0044's reference pass.
 
 ## What the operator decides
 
-- This plan's order.
-- ADR-0040, after the advisor's review.
+- ADR-0040, after the advisor's review; decision 2 (the selection unit) in particular.
 
 ## Not covered
 
-- The real robots: the core path for a real NXT, EV3 or duck (bring-up on the brick, placement by
-  hand) is named in the ADR but not built here.
-- A second simulator for the same robot; the Workshop's benches beyond saying they use the core
-  path.
+- The real robots on the core path (bring-up on the brick, placement by hand): named in ADR-0040,
+  not built here.
+- Whether Pollen's simulator can place the duck away from its dock: not checked; decision 1 refuses
+  a goal it cannot place.
+- A status-word sweep over every RFC: dropped; it prevents no drift.

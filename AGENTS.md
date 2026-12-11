@@ -3,11 +3,8 @@
 This file layers on top of the operator's global AGENTS.md (`~/.config/AGENTS.md`). **Never
 duplicate, never contradict** the global rules. It holds only what is specific to this repo: the
 lab's core model, its invariants, and where things are written down. Claude Code reads it through
-[`CLAUDE.md`](CLAUDE.md); other harnesses read it directly.
-
-If a rule here and the repo disagree, one of them is wrong: find which and fix it, in the same
-change. If a global rule conflicts with this repo's reality, state the deviation here with its
-reason.
+[`CLAUDE.md`](CLAUDE.md); other harnesses read it directly. If a global rule conflicts with this
+repo's reality, state the deviation here with its reason.
 
 ---
 
@@ -27,38 +24,57 @@ LEGO EV3 and Pollen's Microduck ("the duck"). Docs site: <https://chipi.github.i
 The operator's model of the lab (2026-12-11). Every design is checked against it; code that
 does not fit it is a bug, not a second design.
 
-1. **A library of robots.** Each robot is `robots/<robot>/`: its profile (`profile.json`), its
-   registration, its models and meshes. A robot is its profile and its plugins.
+1. **A library of robots.** A registered robot is `robots/<robot>/` with a `registration.json`:
+   its profile (`profile.json`), its plugins, its models and meshes. (`robots/ev3-track3r` and
+   `ev3-spike3r` have no registration yet; `robots/lego` and `robots/ldraw` are shared parts, not
+   robots.)
 2. **One or more simulators.** MuJoCo for the LEGO robots (ADR-0039), Pollen's simulator for the
    duck, more later. A simulator is a host kind (ADR-0027, RFC-0021, RFC-0028).
 3. **Mission Control drives missions** with a selected robot in a selected simulator, or on the
-   real robot. The navigator runs the mission.
+   real robot. What the operator selects is a **robot entry**: one robot in one environment ("the
+   NXT in MuJoCo", "the NXT on its brick", "the duck in Pollen's simulator"), today a robot file
+   whose adapter type binds the environment (`apps/mission-control/src/mission_control/robots.py:668-684`).
+   A second simulator for a robot is another entry, not a selector at mission time (proposed in
+   ADR-0040, for the operator's review). Mission Control gives the goal to the robot's
+   `lab-nav-server`; the navigator runs it.
 4. **Every run lands in the Observatory**, with what produced it.
 
-Test runs, challenges, before and after comparisons and the Workshop's benches use that same path.
-A path that works only in a test, a script or a runner that assembles its own stack is a gap in the
-core path, fixed there, not a second way to run.
+Test runs, challenges, before and after comparisons and the Workshop's benches use the same
+bring-up, placement and navigator path. A path that works only in a test, a script or a runner that
+assembles its own stack is a gap in the core path, fixed there, not a second way to run. The
+runner's batch courses (`lab-challenge` and the others) are the evaluator's path to the same
+navigator; they must use the same bring-up and placement, not their own.
 
-**Known gaps (2026-12-11):** a simulated NXT or EV3 can be given a goal through Mission Control
-only inside the tests that assemble the stack (`apps/mission-control/tests/test_nxt_navigator_sim.py`);
-nothing brings a simulated robot up for an operator, and nothing places a simulated robot at a
-start except a host-file edit and `simhost reset`. The runner's courses (`lab-challenge` and the
-others) drive the duck without Mission Control. The plan to close these:
-[`docs/wip/CORE-PATH-PLAN.md`](docs/wip/CORE-PATH-PLAN.md).
+**Known gaps (2026-12-11):**
+
+- Nothing brings a simulated robot up for an operator: the NXT's and EV3's navigator runs exist
+  only in tests that assemble the stack (`apps/mission-control/tests/test_nxt_navigator_sim.py`);
+  the duck's goal path through Mission Control works (`apps/mission-control/tests/sim_duck.py`), its
+  bring-up is a manual sequence.
+- Nothing places a simulated robot at a goal's start: `lab-nav-server` takes the goal's
+  `start_pose` but never resets the simulator there; only a host-file edit and `simhost reset` move
+  the robot.
+- The host file is one per machine (`ROBOTICS_LAB_HOST`), so one simulated robot at a time.
+
+The plan to close these: [`docs/wip/CORE-PATH-PLAN.md`](docs/wip/CORE-PATH-PLAN.md).
 
 ---
 
 ## Project-specific rules
 
 1. **The profile is the only source of a robot value.** A speed, a turn rate, a sensor's mount or
-   cone, a margin, which learned model runs: they reach the code only through
-   `load_profile(robot, variant)`, merged for `sim` or `real`. A constant in code, a command-line
-   flag, a robot file, a host file or a calibration file that sets one is a bug. The simulator and
-   the real robot share one value until a real measurement separates them
+   cone, a margin, which learned model runs: they reach the code only through the profile, merged
+   for `sim` or `real` (`runfile.profile.load_profile(path, variant)`, the path and variant from
+   `runfile.registry.profile_file(name)` and `registry.variant(name, default)`). A constant in code,
+   a command-line flag, a robot file, a host file or a calibration file that sets one is a bug.
+   The simulator and the real robot share one value until a real measurement separates them
    ([RFC-0044](docs/rfc/RFC-0044-simulator-and-real-values.md), Draft).
-2. **The navigator sees only what a real robot gives it.** No simulator truth, no host file, no
-   installation file, no scene file reaches the navigator (ADR-0022; enforced by
-   `scripts/check_boundaries.py`, `FORBIDDEN_MODULES`).
+2. **The navigator sees only what a real robot gives it** (ADR-0022). No simulator truth, no host
+   file, no installation file, no scene file reaches it. Kept by three checks: the import table
+   (`scripts/check_boundaries.py`: `navcore` may not import `simhost`), `FORBIDDEN_MODULES` (the
+   installation, the registry, the scene file), and `lab-nav-server`'s count of connections to the
+   truth (`truth_connections`, `libs/runner/src/labrunner/navapi.py`). A simulator-only method on a
+   robot's gate port is a hole in the third: the EV3's `sim.truth` is one today.
 3. **Which package may import which is a rule, checked by `make check-boundaries`**
    (`scripts/check_boundaries.py`). Mission Control imports only `robotgate`, `runfile` and
    `missions`, and never opens the data folder or the index: it reads runs through the
@@ -70,7 +86,7 @@ others) drive the duck without Mission Control. The plan to close these:
    Observatory could not show is recorded there.
 6. **Robot hardware is the operator's.** Never move a real robot, run a calibration session or
    change a real profile variant without the operator's go in this conversation. Simulators run
-   under `scripts/sim-lock` (the `sim-run` skill).
+   under `scripts/sim-lock`; the `sim-run` skill covers the duck's simulator only.
 7. **Learned controllers are the simulator's** until the real-robot safety review (ADR-0028
    decision 6); a model is named by its checksum, never by a path or "the newest".
 
@@ -137,8 +153,8 @@ others) drive the duck without Mission Control. The plan to close these:
 
 ## Commands
 
-- `make ci-fast` before every push; `make ci` is the full gate. Run the target that covers the
-  change, not the heaviest (`make help` lists them).
+- `make ci-fast` is what every push must pass; `make ci` is the merge gate (`make help` lists the
+  targets each runs).
 - `make check-boundaries` after moving an import.
 - `make docs-validate` for any change under `docs/`, `mkdocs.yml` or a Markdown file.
 - Simulators only under `scripts/sim-lock -- <command>`.

@@ -12,5 +12,3 @@ it here so every harness reads the same rules.
   path, to be raised with the operator, not worked around.
 - Skills for this repo are in `.claude/skills/`; load the matching one before running a simulator,
   a challenge batch or a training request.
-- Advisor reviews use the `advisor` agent with its own model (Fable 5.1, set in its definition); do
-  not pass a `model` override.
