@@ -20,7 +20,7 @@ from outpost_runner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 BAR_X, WALK_MPS, WALK_S, TICK_S = 0.6, 0.3, 30.0, 0.1
 YAW_RPS, YAW_HOLD_RAD = 0.0, 0.1   # --yaw: turn while walking (the navigator does, 0.1-0.2 rad/s), the sign flipped to hold the heading within YAW_HOLD_RAD   # it walks ~0.13 m/s: 30 s reaches a 0.5 m-tread flight's top
@@ -84,7 +84,7 @@ def trial(kind: str, h: float, k: int) -> dict:
         x0 = truth.pose()[0]
         if NAV:
             if NO_STUCK:
-                import duck_lab.nav.run as nav_run
+                import duck.nav.run as nav_run
 
                 class Never:
                     def update(self, *a):

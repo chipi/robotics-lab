@@ -8,9 +8,9 @@ import math
 import statistics
 import sys
 
-from duck_lab.plugins.depth_impair import DepthImpairment
-from duck_lab.plugins.tof8x8 import Tof8x8, rotate
-from duck_lab.profile import load
+from duck.plugins.depth_impair import DepthImpairment
+from duck.plugins.tof8x8 import Tof8x8, rotate
+from duck.profile import load
 
 failures = []
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from runfile.mcapio import Follower
 
 from cliff_shim import cliff
-from duck_lab.replay import state_of
+from duck.replay import state_of
 
 DOWN_DEG, BAND, MIN_BIN = 12.0, 0.15, 200
 BINS = [round(0.3 + 0.1 * i, 1) for i in range(7)]

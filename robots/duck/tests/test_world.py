@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_lab.world import convert
+from duck.world import convert
 
 failures = []
 

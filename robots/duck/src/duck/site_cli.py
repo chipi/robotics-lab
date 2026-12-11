@@ -14,7 +14,7 @@ from worldmodel.objects import load_kinds
 from worldmodel.site import Site
 
 # the operator's data, not the repository's (git-ignored); DUCK_SITES for another folder (a container's volume)
-from duck_lab.robot import SITES  # noqa: E402 - the sites' folder (the navigator's default too)
+from duck.robot import SITES  # noqa: E402 - the sites' folder (the navigator's default too)
 
 
 def main() -> None:

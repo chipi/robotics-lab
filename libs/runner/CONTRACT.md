@@ -1,7 +1,7 @@
 # The navigator contract
 
 **Version 1.12.** What a navigator answers to its runner and to Mission Control: the duck's payload
-(`duck_lab.payload`, the courses' navigator) and its navigator API (`duck_lab.nav.server`, Mission
+(`duck.payload`, the courses' navigator) and its navigator API (`duck.nav.server`, Mission
 Control's, behind `lab-nav-server`) both keep it, and another robot's navigator can. The names are in
 code once, in `runfile.navcontract`; the contract test (`robots/duck/tests/test_contract.py`) runs
 the same checks against both.
@@ -304,7 +304,7 @@ so the word is taken and the frame is set by it (phase 5 item 4b unit B7):
 
 A runner with no truth (a real robot's) lists `contact`, `fall` and `drop_clearance` in
 `not_enforced`; from 1.4 the **navigator API** checks them by the robot's own sensors (phase 5
-item 4b unit B3, `duck_lab.nav.guardrails.RobotSide`), and a break ends the goal
+item 4b unit B3, `duck.nav.guardrails.RobotSide`), and a break ends the goal
 `stopped_by_guardrail` with `broken` naming the guardrail, as a truth break does:
 
 - `fall`: the IMU's tilt (the larger of pitch and roll) at or over the profile's

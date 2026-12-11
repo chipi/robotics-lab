@@ -199,7 +199,7 @@ In this order, if you are picking this up again:
 - The challenge course: [RFC-0008](../rfc/RFC-0008-challenge-course.md).
 - The code: [chipi/microduck-nav](https://github.com/chipi/microduck-nav) (`README.md`,
   `docs/CHECKS.md`, `docs/M1.md`, `src/microduck_nav/`), and
-  [robots/duck/src/duck_lab/plugins](https://github.com/chipi/robotics-lab/tree/main/robots/duck/src/duck_lab/plugins)
+  [robots/duck/src/duck/plugins](https://github.com/chipi/robotics-lab/tree/main/robots/duck/src/duck/plugins)
   (`learned.py`, `rules.py`).
 - The DGX recipe: `agentic-ai-homelab/docs/recipes/robotics-training.md`, in the homelab repository.
 - Evaluation: `robotics-evals` (private): `README.md`, `docs/EVAL-HARNESS-0.8.1.md`,

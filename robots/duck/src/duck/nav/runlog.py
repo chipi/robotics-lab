@@ -11,11 +11,11 @@ from runfile.adapters.duck import ROBOT
 from runfile.catalog import data_from_env
 from runfile.mcapio import WriterBusy
 
-from duck_lab.joints import JOINTS
+from duck.joints import JOINTS
 from navcore import runlog as core
 
 # The robot's named values (ADR-0013's generic signals; ADR-0014): the IMU per state sample, and what the navigator decides on as it last
-# had it, in the same sample; the measured joint angles (ADR-0016), in robotd's order (duck_lab.joints; the plugins read it there), so a
+# had it, in the same sample; the measured joint angles (ADR-0016), in robotd's order (duck.joints; the plugins read it there), so a
 # run can be drawn with the robot's own model, moving as it moved; and the body beside them (phase 5 item 3): per joint the commanded
 # angle, velocity and current, robot-wide the loop, safety and health.
 SIGNALS = core.declared_signals(JOINTS)

@@ -3,7 +3,7 @@
 import sys
 
 from navcore.stuck import MIN_SAMPLES, StuckWatch
-from duck_lab.profile import load
+from duck.profile import load
 
 STUCK = load("sim").locomotion.stuck
 WATCH = (STUCK.window_s, STUCK.moved_max_m)

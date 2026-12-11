@@ -12,7 +12,7 @@ from pathlib import Path
 
 import legacy_rows
 
-from duck_lab.nav import recovery
+from duck.nav import recovery
 
 for run in map(Path, sys.argv[1:]):
     print(f"== {run.name}")

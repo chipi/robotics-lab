@@ -5,9 +5,9 @@ import sys
 
 from navcore.side_drops import (SuspectMemory, continuation, continues, edge_axis, edge_from_glance,
                                      in_the_way, look_targets)
-from duck_lab.plugins.duck_head import head_settled
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load
+from duck.plugins.duck_head import head_settled
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load
 
 P = load("sim")
 SD = P.sensors.tof8x8.side_drops

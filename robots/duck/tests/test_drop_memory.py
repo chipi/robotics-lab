@@ -13,11 +13,11 @@ import threading
 import time
 import types
 
-from duck_lab.nav import run as nav_run
+from duck.nav import run as nav_run
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.side_drops import (CONTINUES_M, RIM_GAP_M, UNSEEN_RIM_MIN, SuspectMemory, cell_of, continues, edge_from_glance)
-from duck_lab.profile import load
+from duck.profile import load
 from navcore.memory import LOW_CELL_M, LOW_FRAMES
 
 failures = []

@@ -12,9 +12,9 @@ import sys
 import threading
 import types
 
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load
+from duck.nav.run import Navigator
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load
 from navcore.explorer import Explorer
 from navcore.server import GoalRun
 from navcore.universal import MissingUniversalKey

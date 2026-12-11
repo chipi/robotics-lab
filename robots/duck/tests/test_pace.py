@@ -4,7 +4,7 @@ import sys
 
 from navcore import pace
 from navcore.grid import CostGrid
-from duck_lab.profile import load
+from duck.profile import load
 
 P = load("sim")
 PACE = P.locomotion.pace

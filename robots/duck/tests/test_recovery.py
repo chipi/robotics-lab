@@ -3,10 +3,10 @@
 import math
 import sys
 
-from duck_lab.nav import recovery
+from duck.nav import recovery
 from navcore.explorer import Explorer
-from duck_lab.nav.kit import DUCK_KIT
-from duck_lab.profile import load
+from duck.nav.kit import DUCK_KIT
+from duck.profile import load
 
 P = load("sim")
 
@@ -108,8 +108,8 @@ check("a reached leg gives the recoveries back", ex.recovered(no_room) and ex.na
 
 # --- the motions (Navigator._walk, on a stand-in whose pose follows the commands at 10 Hz) --------------------------------
 from navcore.follow import Twist  # noqa: E402
-from duck_lab.nav.run import Navigator  # noqa: E402
-from duck_lab.plugins.duck_walk import DuckWalk  # noqa: E402
+from duck.nav.run import Navigator  # noqa: E402
+from duck.plugins.duck_walk import DuckWalk  # noqa: E402
 
 
 class _Tof:
@@ -278,7 +278,7 @@ check("... and not one about the goal or another end: no path, a stall, a reach"
       not any(recovery.pose_refusal(o) for o in ({"status": "refused", "why": "no path on the map"},
                                                  {"status": "stalled", "why": "15 s without getting closer"}, {"status": "reached"})))
 
-from duck_lab.nav.run import Navigator  # noqa: E402
+from duck.nav.run import Navigator  # noqa: E402
 
 
 def leg_nav(results, flag=True):

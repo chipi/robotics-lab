@@ -14,7 +14,7 @@ from runfile.mcapio import Follower
 
 from outpost_runner.geometry import footprint_distance
 from navcore.grid import CostGrid, clearance
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from room_vs_truth import box_distance  # noqa: E402

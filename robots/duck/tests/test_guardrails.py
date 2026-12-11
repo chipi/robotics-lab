@@ -1,4 +1,4 @@
-"""A goal's guardrails (RFC-0014 §3.4.8, duck_lab/nav/guardrails.py): the keep-out points of a no-go area, the speed cap and
+"""A goal's guardrails (RFC-0014 §3.4.8, duck/nav/guardrails.py): the keep-out points of a no-go area, the speed cap and
 the clock (the navigator's `Guard`, which reads no truth), and each truth check (the runner's `TruthGuard`, RFC-0021 step 6)
 against a stand-in truth and a small layout. No simulator.
 Run: cd robots/duck && uv run python tests/test_guardrails.py"""
@@ -6,7 +6,7 @@ Run: cd robots/duck && uv run python tests/test_guardrails.py"""
 import threading
 import time
 
-from duck_lab.nav.guardrails import Guard, RobotSide, keepout_points
+from duck.nav.guardrails import Guard, RobotSide, keepout_points
 from outpost_runner.guard import TruthGuard
 
 failures = []

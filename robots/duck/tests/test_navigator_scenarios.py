@@ -3,7 +3,7 @@ stand-in (`robot.move` integrates the odometry over a fake clock; mapd's `map.st
 (a reach, a turn first, a detour through a doorway, a goal inside a drop's ring, no path, a start boxed in with recovery on, stuck, a stall,
 a timeout, a cancel, a health stop, the speed cap, a new obstacle on the path, the --nav-fix set). Each pins the result, the ordered event
 kinds with their decision rules (run-length coded), the commands the robot was sent (run-length coded) and a digest of every row the run
-wrote (floats to 4 places; the clock's own `t`; no wall clock). Written against the class where it was (duck_lab.nav.run) and kept unchanged
+wrote (floats to 4 places; the clock's own `t`; no wall clock). Written against the class where it was (duck.nav.run) and kept unchanged
 when it moved to navcore: the module whose globals it patches is the one that defines `go_to`. No simulator.
 
 Run: cd robots/duck && uv run python tests/test_navigator_scenarios.py          (add --regen to write tests/fixtures/navigator_scenarios.json)"""

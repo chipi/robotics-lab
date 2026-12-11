@@ -10,8 +10,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.tof8x8 import Tof8x8
+from duck.nav.run import Navigator
+from duck.plugins.tof8x8 import Tof8x8
 
 HOME = sys.modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 
@@ -163,10 +163,10 @@ check("given a run log: a session is opened first, and the calibration and body_
       rows[:3] == [("runlog.new_session",), ("runlog.row", 7, "calibration"), ("runlog.row", 7, "body_watch")], rows)
 nav.close()
 
-from duck_lab import joints as duck_joints, plugins  # noqa: E402
-from duck_lab.nav import recovery as duck_recovery  # noqa: E402
-from duck_lab.nav.kit import DUCK_KIT  # noqa: E402
-from duck_lab.profile import load  # noqa: E402
+from duck import joints as duck_joints, plugins  # noqa: E402
+from duck.nav import recovery as duck_recovery  # noqa: E402
+from duck.nav.kit import DUCK_KIT  # noqa: E402
+from duck.profile import load  # noqa: E402
 
 check("the duck's kit: its joints, its recovery module (the numbers read at each call), its plugin loader and controller (through the loader's "
       "module at each call) and the sensor's mount as the calibration event records it",

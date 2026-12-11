@@ -5,9 +5,9 @@ import math
 import sys
 
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.profile import load
+from duck.nav.run import Navigator
+from duck.plugins.duck_walk import DuckWalk
+from duck.profile import load
 from navcore import rest
 from navcore.client import LeaseLost
 

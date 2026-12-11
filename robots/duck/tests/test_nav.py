@@ -6,8 +6,8 @@ import sys
 
 from navcore.follow import FollowState, step
 from navcore.grid import LETHAL_COST, MARGIN_COST, CostGrid, plan, thin
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.profile import load
+from duck.plugins.duck_walk import DuckWalk
+from duck.profile import load
 
 P = load("sim")
 LETHAL_M, INFLATE_M = P.footprint.lethal_m, P.footprint.inflate_m
@@ -419,7 +419,7 @@ check("held off with room_m: a point with room to turn", roomy is not None and _
 check("... and none within reach with room: no hold-off", nearest_free(shelf, inside_goal, 0.1, room_m=0.17) is None)
 
 # mapd's own account (RFC-0019): its lost reason and counters recorded when they change, so a jump can be read against it.
-from duck_lab.plugins.mapd import Mapd  # noqa: E402
+from duck.plugins.mapd import Mapd  # noqa: E402
 
 
 class _Nav:

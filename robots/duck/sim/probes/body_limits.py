@@ -12,7 +12,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab.nav.runlog import JOINTS
+from duck.nav.runlog import JOINTS
 
 CURRENT_LIMITS_MA = (300, 500, 700, 900)
 TRACKING_LIMITS_RAD = (0.1, 0.2, 0.3, 0.5)

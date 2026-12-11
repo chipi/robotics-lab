@@ -1,6 +1,6 @@
 """The plugin-set contract for the LEGO robots (RFC-0038 step 9; no robot, no simulator): the NXT's set and the EV3's each held to the same
 list the duck's set is (robots/duck/tests/test_plugin_sets.py, step 1 and 4), against navcore's Protocols (`navcore.interfaces`), with no
-duck_lab loaded. The set is the one the profile's `plugins` block names, loaded by the core's loader (step 7), the local controller `rules@1` in it. Run: make test-lego, or
+duck loaded. The set is the one the profile's `plugins` block names, loaded by the core's loader (step 7), the local controller `rules@1` in it. Run: make test-lego, or
 `uv run python tests/test_plugin_sets.py` in libs/navcore.
 
 Parametrised over robots and their profiles' variants: a robot's set joins SETS and is held to the same list."""
@@ -150,7 +150,7 @@ for robot, variants in SETS.items():
         check(f"{tag} pinned: the ultrasonic reports no drop (NO_DROPS) and its obstacle memory reaches its own 0.8 m", rs.drops is NO_DROPS and rs.layer_m == 0.8,
               (rs.drops, rs.layer_m))
 
-check("no duck_lab, and no runner, host library or gate, was loaded by importing the plugins and running the set",
-      not [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "outpost_runner", "outpost_host", "robotgate", "outpost_connect", "nxt_lab")],
-      [m for m in sys.modules if m.split(".")[0] in ("duck_lab", "outpost_runner", "outpost_host", "robotgate", "outpost_connect", "nxt_lab")])
+check("no duck, and no runner, host library or gate, was loaded by importing the plugins and running the set",
+      not [m for m in sys.modules if m.split(".")[0] in ("duck", "outpost_runner", "outpost_host", "robotgate", "outpost_connect", "nxt_lab")],
+      [m for m in sys.modules if m.split(".")[0] in ("duck", "outpost_runner", "outpost_host", "robotgate", "outpost_connect", "nxt_lab")])
 finish("LEGO PLUGIN SETS")

@@ -19,7 +19,7 @@ from pathlib import Path
 import legacy_rows
 
 from cliff_shim import cliff
-from duck_lab.plugins.tof8x8 import STEP_M
+from duck.plugins.tof8x8 import STEP_M
 
 unseen_ahead = cliff.unseen_ahead
 from runfile.mcapio import Follower

@@ -1,5 +1,5 @@
 """What every runner command takes: where its run goes (the Observatory's data folder, the scene, the run's name) and which
-robot it runs (RFC-0022). The same options as the navigator's own tools (duck_lab.nav.runlog.add_args)."""
+robot it runs (RFC-0022). The same options as the navigator's own tools (duck.nav.runlog.add_args)."""
 
 from pathlib import Path
 

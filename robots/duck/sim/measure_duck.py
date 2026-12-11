@@ -3,7 +3,7 @@ keyframe), in the trunk's frame (x forward, y left, z up from the floor).
 
     /work/pollen/microduck_rl/.venv/bin/python robots/duck/sim/measure_duck.py
 
-Used for the evaluation's contact distance and height cut-off (robots/duck/src/duck_lab/nav/evaluate.py).
+Used for the evaluation's contact distance and height cut-off (robots/duck/src/duck/nav/evaluate.py).
 """
 
 import json

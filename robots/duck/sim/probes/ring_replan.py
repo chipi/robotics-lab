@@ -8,7 +8,7 @@ import math
 import sys
 
 from navcore.grid import CostGrid, plan
-from duck_lab.profile import load
+from duck.profile import load
 
 P = load("sim")
 sizes = [float(x) for x in sys.argv[2].split(",")]

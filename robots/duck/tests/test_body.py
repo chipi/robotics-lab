@@ -6,8 +6,8 @@ events. Every name the navigator writes is declared in the run's signals. Run: c
 import math
 import sys
 
-from duck_lab.nav import body
-from duck_lab.nav.runlog import JOINTS, SIGNALS
+from duck.nav import body
+from duck.nav.runlog import JOINTS, SIGNALS
 
 failures = []
 
@@ -68,7 +68,7 @@ check("units: rad, rad/s, mA per joint", declared["joint_left_knee_target"]["uni
 import threading  # noqa: E402
 import types  # noqa: E402
 
-from duck_lab.nav import run as navrun  # noqa: E402
+from duck.nav import run as navrun  # noqa: E402
 HOME = __import__("sys").modules[navrun.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 
 answers = [health, health, {**health, "healthy": False, "degraded": True, "reason": "bus: servo 3 missing"}, OSError("gone"),

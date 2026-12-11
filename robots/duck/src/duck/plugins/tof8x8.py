@@ -37,7 +37,7 @@ import math
 import socket
 import threading
 
-from duck_lab.plugins.depth_impair import DepthImpairment
+from duck.plugins.depth_impair import DepthImpairment
 from navcore.interfaces import DropRules
 
 STEP_M = 0.05       # the floor-view probe spacing, along and across: the floor cells are 5 cm (run.FLOOR_CELL_M)

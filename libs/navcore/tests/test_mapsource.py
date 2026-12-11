@@ -116,7 +116,7 @@ for label, loc in (("has none", {"grid_res_m": 0.1}), ("has it as a string", {"g
         check(f"a profile that {label} is refused, naming the key and the robot", FREE_BOX_KEY in str(exc) and "a-robot" in str(exc), exc)
 check("a Localisation Protocol declares live_map and grid, and a MapSource's members are there",
       {"live_map", "grid"} <= Localisation.__protocol_attrs__ and {"ident", "live", "describe", "grid"} <= MapSource.__protocol_attrs__)
-check("this test loaded no scene reader and no robot's package", "runfile.scenefile" not in sys.modules and not [m for m in sys.modules if m.startswith(("duck_lab", "lego_lab", "nxt_lab"))])
+check("this test loaded no scene reader and no robot's package", "runfile.scenefile" not in sys.modules and not [m for m in sys.modules if m.startswith(("duck", "lego_lab", "nxt_lab"))])
 
 print("test_mapsource", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

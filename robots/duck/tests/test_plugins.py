@@ -9,15 +9,15 @@ import copy
 import math
 import sys
 
-from duck_lab import plugins
+from duck import plugins
 from navcore.follow import FollowState, Twist
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.duck_head import DuckHead
-from duck_lab.plugins.duck_walk import DuckWalk
+from duck.nav.run import Navigator
+from duck.plugins.duck_head import DuckHead
+from duck.plugins.duck_walk import DuckWalk
 from navcore.interfaces import Localisation, Locomotion, Looking, RangeSensing
-from duck_lab.plugins.mapd import Mapd
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load
+from duck.plugins.mapd import Mapd
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load
 from runfile.profile import Profile
 
 failures = []

@@ -17,10 +17,10 @@ import types
 from navcore.client import LeaseLost
 from navcore.follow import FollowState, Twist
 from navcore.grid import CostGrid
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.side_drops import SuspectMemory
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.profile import load
+from duck.plugins.duck_walk import DuckWalk
+from duck.profile import load
 from navcore.navigator import TICK_S
 from navcore.rest import Limits
 

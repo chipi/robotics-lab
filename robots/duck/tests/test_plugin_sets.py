@@ -4,7 +4,7 @@ cd robots/duck && uv run python tests/test_plugin_sets.py
 
 This is the executable list of the seam step 4 turns into Protocols. The first part is what `interfaces.py` declares; the leaks, what
 `nav/run.py` and its neighbours read AROUND the Protocols today (RFC-0038 sections 2 and 8), each with where it is read (file:line at
-493a086, in robots/duck/src/duck_lab):
+493a086, in robots/duck/src/duck):
 
   range_sensing   reflex_ahead_m, reflex_half_w_m, emergency_mm  nav/run.py:407 (used 1528-1542: the reflex stop)
                   set_impairment(profile, override)              nav/run.py:312
@@ -40,12 +40,12 @@ import threading
 import time
 import types
 
-from duck_lab import plugins
-from duck_lab.nav import run as nav_run
+from duck import plugins
+from duck.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.interfaces import Localisation, LocalController, Locomotion, Looking, RangeSensing
-from duck_lab.profile import load
+from duck.profile import load
 from navcore.interfaces import DropRules
 from navcore.navigator import streams
 

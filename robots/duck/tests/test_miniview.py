@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_lab.miniview import composite, events, load, svg_at
+from duck.miniview import composite, events, load, svg_at
 
 failures = []
 

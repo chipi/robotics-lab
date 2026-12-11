@@ -13,11 +13,11 @@ from pathlib import Path
 
 import outpost_host
 from outpost_host.duckworld import world_file
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 _LOCO = load_profile("sim").locomotion
 KICK_RAD_S, KICK_S, TURN_RAD_S = _LOCO.kick_rad_s, _LOCO.kick_s, _LOCO.hold_rad_s
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 HOLD_VX = -0.06
 scene_id, tries = sys.argv[1], int(sys.argv[2])

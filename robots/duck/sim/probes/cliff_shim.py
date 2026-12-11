@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from duck_lab.plugins.tof8x8 import Tof8x8, rotate  # noqa: E402
-from duck_lab.profile import load as load_profile  # noqa: E402
+from duck.plugins.tof8x8 import Tof8x8, rotate  # noqa: E402
+from duck.profile import load as load_profile  # noqa: E402
 
 CONSTANTS = {"BEAMS": "beams", "VALID": "valid", "LOOK_M": "look_m", "EXTRA_M": "extra_m", "COLS": "cols", "ROWS": "rows",
              "MIN_ZONES": "min_zones", "NO_TARGET": "no_target", "NO_TARGET_RANGE_M": "range_m", "CORRIDOR_DROP_M": "corridor_m",

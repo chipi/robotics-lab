@@ -2,7 +2,7 @@
 runner where only the simulator's truth can tell (RFC-0021 step 6).
 
 Mission Control merges the robot's, the site's and the goal's guardrails into one list and hands it to `goal.start`
-(duck_lab.nav.server); `Guard` arms the navigator with it and watches the clock, and `TruthGuard` is the runner's
+(duck.nav.server); `Guard` arms the navigator with it and watches the clock, and `TruthGuard` is the runner's
 (outpost_runner.guard), which reads the truth:
 
 - `max_speed {mps}`: the navigator's forward command is clamped (`Navigator.speed_cap`), at the source of every move.

@@ -11,7 +11,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from duck_lab import payload
+from duck import payload
 from navcore import payload as core_payload
 
 failures = []

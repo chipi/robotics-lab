@@ -122,7 +122,7 @@ Three kinds of folder (RFC-0018). Every project is its own uv project with its o
 | [libs/runfile/](libs/runfile/) | The run format: schemas, writer and reader, keys, the truth copy, the importers of a robot's log, the catalog |
 | [libs/gate/](libs/gate/) | The robot gate (RFC-0017), `robotgate`: one driver per robot |
 | [libs/missions/](libs/missions/) | Mission planning (RFC-0030), `missions`: the goal schemas, the guardrail vocabulary and its merge, the planner; data in, data out, no robot; standard library only |
-| [libs/navcore/](libs/navcore/) | The navigator's robot-neutral core (RFC-0038), `navcore`: path following, the cost grid and planner, frames, pace, the stuck and sweep checks, exploration, the goal record, and the capability plugins any robot may name (`navcore.plugins`, RFC-0038 D8: `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`, `rules@1`; `make test-lego`); imports the run format only, never a robot. Being carved out of `duck_lab.nav` step by step |
+| [libs/navcore/](libs/navcore/) | The navigator's robot-neutral core (RFC-0038), `navcore`: path following, the cost grid and planner, frames, pace, the stuck and sweep checks, exploration, the goal record, and the capability plugins any robot may name (`navcore.plugins`, RFC-0038 D8: `diffdrive@1`, `range1d@1`, `dead_reckoning@1`, `looking@none`, `rules@1`; `make test-lego`); imports the run format only, never a robot. Being carved out of `duck.nav` step by step |
 | [libs/legoconnect/](libs/legoconnect/) | The LEGO connector (RFC-0038 section 3.4), `outpost_connect`, `lego-connect`: in front of one LEGO gate (the NXT's nxt-web first), it serves the navigator's robot protocol on a Unix socket (`robot.subscribe`, `robot.move {vx, vyaw}`, the gate's lease, a state with `t_ns` and `odom` from the tachos and the gate's own stops) and, with `--depth-socket`, the navigator's depth socket (`range.stream`: the ultrasonic as `{t_ns, range_m, seq}` frames); imports the run format and the gate only |
 | [libs/worldmodel/](libs/worldmodel/) | Objects, the semantic map and sites, which know no robot |
 | [libs/web/](libs/web/) | The web library both apps share (RFC-0024): the design tokens and fonts, the three.js stage, the palette, layouts, time, evidence links; plain ES modules, served at `/lib/` (`make test-web`) |
@@ -138,7 +138,7 @@ Beside this repository:
 
 | Repository | What |
 | --- | --- |
-| [chipi/microduck-nav](https://github.com/chipi/microduck-nav) (public) | NVIDIA's obstacle-avoidance task ported to mjlab against Pollen's walker: the training code, its tasks and its tests. This repository's navigator loads what it trains as a plugin of the local-control layer (`robots/duck/src/duck_lab/plugins/learned.py`) |
+| [chipi/microduck-nav](https://github.com/chipi/microduck-nav) (public) | NVIDIA's obstacle-avoidance task ported to mjlab against Pollen's walker: the training code, its tasks and its tests. This repository's navigator loads what it trains as a plugin of the local-control layer (`robots/duck/src/duck/plugins/learned.py`) |
 | A private eval repository | The datasets of frozen scenarios (exported by `lab-scenarios`), the evaluation runs and their pre-registered comparison, built on eval-harness |
 
 ## Status

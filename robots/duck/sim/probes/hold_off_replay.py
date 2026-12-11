@@ -11,7 +11,7 @@ from pathlib import Path
 from runfile.mcapio import Follower
 
 from navcore.grid import CostGrid, nearest_free, path_length, plan
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 PROFILE = load_profile("sim")
 DROP_LETHAL_M, DROP_INFLATE_M = PROFILE.error_budget.drop_lethal_m, PROFILE.error_budget.drop_inflate_m

@@ -60,7 +60,7 @@ def truth_log(rows: list, path: Path | None = None) -> TruthLog:
 
 
 class Writer:
-    """What duck_lab's RunLog does with a row (DuckLog's records into a Recorder), without the navigator's threads."""
+    """What duck's RunLog does with a row (DuckLog's records into a Recorder), without the navigator's threads."""
 
     def __init__(self, data: Path, name: str, evaluation: bool):
         key = keys.make_key("duck", "room", name)

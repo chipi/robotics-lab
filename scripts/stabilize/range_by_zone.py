@@ -12,8 +12,8 @@ import sys
 
 sys.path.insert(0, "/work/robotics-lab/main/scripts/stabilize")
 from common import DEFAULT_DATA, DEFAULT_RAW, discover, nearest_obstacle, obstacles  # noqa: E402
-from duck_lab.plugins.tof8x8 import Tof8x8, rotate  # noqa: E402
-from duck_lab.profile import load  # noqa: E402
+from duck.plugins.tof8x8 import Tof8x8, rotate  # noqa: E402
+from duck.profile import load  # noqa: E402
 from runfile import mcapio  # noqa: E402
 
 EVERY = 3

@@ -16,16 +16,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_lab.nav import recovery as new
+from duck.nav import recovery as new
 from outpost_runner import geometry
 from outpost_runner.geometry import clearance, obstacles
 
 FOOTPRINT_M = geometry.profile().footprint.radius_m
 LAYOUT = geometry.layout_path()
-from duck_lab.profile import load
+from duck.profile import load
 
 REPO = Path(__file__).resolve().parents[3]
-SRC = "robots/duck/src/duck_lab/nav/recovery.py"
+SRC = "robots/duck/src/duck/nav/recovery.py"
 
 
 def old_module(rev: str):

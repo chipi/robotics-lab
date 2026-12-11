@@ -12,10 +12,10 @@ import threading
 import types
 from pathlib import Path
 
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.side_drops import SuspectMemory, cell_of
-from duck_lab.plugins import mapd as mapd_plugin
-from duck_lab.profile import load
+from duck.plugins import mapd as mapd_plugin
+from duck.profile import load
 
 HOME = sys.modules[Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
 REAL = load(None)

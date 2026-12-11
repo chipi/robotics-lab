@@ -14,7 +14,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from navcore.frames import compose, inverse  # noqa: E402
 import outpost_host
-from duck_lab.nav.run import Navigator, host_links  # noqa: E402
+from duck.nav.run import Navigator, host_links  # noqa: E402
 
 STAIRS = (-0.40, 0.00, -1.40, -0.70)   # x min, x max, y min, y max (apartment_layout.json)
 GUARD_M = 0.05

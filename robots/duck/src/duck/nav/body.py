@@ -11,5 +11,5 @@ from navcore.body import (FLAGS, JOINT_LISTS, LIMITS, SIGNALS, BodyWatch, Held, 
 def state_values(s: dict, joints: tuple | None = None) -> dict:
     """One robot.state's body signals; the duck's joints (robotd's JOINT_NAMES order) unless the caller names others."""
     if joints is None:
-        from duck_lab.joints import JOINTS as joints
+        from duck.joints import JOINTS as joints
     return core.state_values(s, joints)

@@ -1,11 +1,11 @@
 """A second payload (RFC-0021 step 5): the smallest navigator that keeps the payload's contract, to show the contract is not
 ours alone. Straight to the goal on the robot's own odometry; it stops, and says so, when the depth sensor sees something
-nearer than STOP_MM ahead. No map, no planner, nothing of duck_lab: the standard library, the robot's three sockets, and
+nearer than STOP_MM ahead. No map, no planner, nothing of duck: the standard library, the robot's three sockets, and
 the run format (runfile) for its own run, which the runner copies with the truth put in.
 
     python straight.py --robot R.sock --depth T.sock --map M.sock --listen P.sock --out DIR --data DATA --scene S --name N
 
-It keeps the navigator contract as a payload (libs/runner/CONTRACT.md, as duck_lab.payload does): hello, goal.start {kind:
+It keeps the navigator contract as a payload (libs/runner/CONTRACT.md, as duck.payload does): hello, goal.start {kind:
 point, params {x, y}, conditions.done_when.within_s}, goal.status, goal.cancel, goal.break, localise, stop."""
 
 import argparse

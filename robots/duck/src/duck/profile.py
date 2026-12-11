@@ -1,6 +1,6 @@
 """The duck's profile (RFC-0020): robots/duck/profile.json, validated by runfile.profile and read for the environment a run is in.
 
-    from duck_lab.profile import load
+    from duck.profile import load
     p = load("sim")                       # the simulator; "real" is the duck itself
     p = load("sim", path)                 # another version: a file, or a store folder (its current version), as the runner hands it
     p.locomotion.cruise_mps

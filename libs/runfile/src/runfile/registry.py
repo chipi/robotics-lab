@@ -8,8 +8,8 @@ and never import its navigator. Standard library and runfile only.
 A registration file:
 
     {"registration": 1, "name": "duck", "profile": "profile.json",
-     "payload": [".venv/bin/python", "-m", "duck_lab.payload"],
-     "navigator_api": [".venv/bin/python", "-m", "duck_lab.nav.server"],
+     "payload": [".venv/bin/python", "-m", "duck.payload"],
+     "navigator_api": [".venv/bin/python", "-m", "duck.nav.server"],
      "sim": "sim"}
 
 Paths (the profile, sim, and a command's program when it is a relative path with a `/`) are relative to the file's folder.

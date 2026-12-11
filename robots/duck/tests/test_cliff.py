@@ -6,8 +6,8 @@ import math
 import sys
 from pathlib import Path
 
-from duck_lab.plugins.tof8x8 import Tof8x8, extend_edge, rotate
-from duck_lab.profile import load
+from duck.plugins.tof8x8 import Tof8x8, extend_edge, rotate
+from duck.profile import load
 
 P = load("real")
 S = Tof8x8(P)                   # the sensor under test: use() mounts a new one (the real duck's 3 deg axial, then others)

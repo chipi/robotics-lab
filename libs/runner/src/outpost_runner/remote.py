@@ -1,5 +1,5 @@
 """The runner's side of the payload (RFC-0021 §3, step 2): the navigator started as its own process with only the robot's
-connections (the robot's registered PAYLOAD: duck_lab.payload for the duck), driven over its contract, and its run copied
+connections (the robot's registered PAYLOAD: duck.payload for the duck), driven over its contract, and its run copied
 into the official one with the truth put in (runfile.truthcopy) while it runs. The runner keeps what the payload never
 gets: the host file, the truth, the evaluator.
 
@@ -446,7 +446,7 @@ class Remote:
         return out
 
     def explore(self, minutes: float, **opts) -> dict:
-        """`opts`: the explore goal's options (objects, find, site, object_costs, relocalise: duck_lab.payload)."""
+        """`opts`: the explore goal's options (objects, find, site, object_costs, relocalise: duck.payload)."""
         st = self._goal({"kind": "explore", "params": opts, "budget": {"minutes": float(minutes)}})
         if st["state"] == "failed" or st.get("result") is None:
             raise PayloadError(f"explore {st['state']} in the payload: {st.get('reason')}")

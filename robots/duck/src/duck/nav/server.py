@@ -1,24 +1,24 @@
 """The duck's navigator API, for Mission Control (RFC-0014 §3.7, O22): navcore.server with the duck's own (RFC-0038 step 6c).
 
-    python -m duck_lab.nav.server --robot GATE.sock --depth T.sock --map M.sock [--camera C.sock] --listen API.sock \
+    python -m duck.nav.server --robot GATE.sock --depth T.sock --map M.sock [--camera C.sock] --listen API.sock \
         --data DIR --out DIR
 
 The server, its methods and its goal runs are navcore.server's (its docstring is the API); this module gives them what is the duck's:
 its name, its run log (`duck/<scene>/mc<id>-...`, `robot: duck`), its navigator built on its profile (the variant, the version a runner
 chose, the simulator's depth impairment and learned local controller), the robot-side guardrails with mapd's `lost` reasons, the
-odometry scale of that profile, mapd's map and its calibration procedures (duck_lab.nav.calibration), and the command line.
+odometry scale of that profile, mapd's map and its calibration procedures (duck.nav.calibration), and the command line.
 `Navigator`, `RunLog` and `GoalRun` are looked up in this module at each use, so a test that patches them here reaches the server."""
 
 import argparse
 from pathlib import Path
 
-from duck_lab.nav import calibration, controller_args
-from duck_lab.nav.calibration import Calibration
-from duck_lab.nav.guardrails import RobotSide
-from duck_lab.nav.kit import DUCK_KIT
-from duck_lab.nav.run import Navigator
-from duck_lab.nav.runlog import RunLog
-from duck_lab.profile import load as load_profile
+from duck.nav import calibration, controller_args
+from duck.nav.calibration import Calibration
+from duck.nav.guardrails import RobotSide
+from duck.nav.kit import DUCK_KIT
+from duck.nav.run import Navigator
+from duck.nav.runlog import RunLog
+from duck.profile import load as load_profile
 from navcore import server as core
 from navcore.client import Rpc
 

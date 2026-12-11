@@ -1,8 +1,8 @@
 """The navigator API: a robot's navigator as its own process (RFC-0014 §3.7, O22), for Mission Control. The server and its goal runs
 are robot-neutral (RFC-0038 step 6c); what is a robot's own comes through the two classes' hooks, which a robot's subclass gives: the run's
 log and navigator (`GoalRun.new_runlog`, `new_navigator`), the robot-side guardrails' vocabulary (`new_robot_side`), the server's name, the
-odometry scale of the profile it hands its goals (`base_scale`) and its calibration procedures. The duck's is duck_lab.nav.server, which is
-also the command (`python -m duck_lab.nav.server --robot GATE.sock --depth T.sock --map M.sock [--camera C.sock] --listen API.sock
+odometry scale of the profile it hands its goals (`base_scale`) and its calibration procedures. The duck's is duck.nav.server, which is
+also the command (`python -m duck.nav.server --robot GATE.sock --depth T.sock --map M.sock [--camera C.sock] --listen API.sock
 --data DIR --out DIR`) a runner starts.
 
 It is given only the robot's sockets and never reads the simulator's truth: in the simulator it runs behind its runner
@@ -38,7 +38,7 @@ It keeps the navigator contract (libs/runner/CONTRACT.md) as a navigator API. Me
       placed by the latest goal's start pose and scaled by the odometry scale that goal ran (since 1.8; not the navigator's belief)
   calibration.list -> {procedures: [{id, params}]}            calibration.start {procedure, params?} -> {ok, procedure, params} | {error}
   calibration.status -> {state, procedure, step, reason, params, measured, marks}      calibration.cancel -> {ok}   (contract 1.3; a robot's own
-      procedures: the duck's are duck_lab.nav.calibration; a robot with none lists none)
+      procedures: the duck's are duck.nav.calibration; a robot with none lists none)
 `seed.objects` are Mission Control's confirmed objects of the site (their ids are Mission Control's; they come back as `seed`
 beside the navigator's own ids), `seed.areas` the operator's outlines [{id, name, type, outline}].
 

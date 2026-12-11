@@ -32,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 from navcore.frames import compose, inverse
-from duck_lab.world import ENDS, LAYOUT, STAIRS, apply
+from duck.world import ENDS, LAYOUT, STAIRS, apply
 
 LAYERS = ("apartment", "map", "memory", "depth", "plan", "belief", "truth")
 # Walls and furniture are drawn to this height only (a dollhouse cutaway), so they do not hide the

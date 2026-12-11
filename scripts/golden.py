@@ -106,11 +106,11 @@ def make_run(data: Path) -> None:
     import math
 
     from navcore.frames import Localizer
-    from duck_lab.nav.run import Navigator
-    from duck_lab.nav.runlog import RunLog
+    from duck.nav.run import Navigator
+    from duck.nav.runlog import RunLog
     from navcore.side_drops import SuspectMemory
-    from duck_lab.plugins.tof8x8 import Tof8x8, rotate
-    from duck_lab.profile import load as load_profile
+    from duck.plugins.tof8x8 import Tof8x8, rotate
+    from duck.profile import load as load_profile
 
     ms = 1_000_000
     profile = load_profile("sim")

@@ -15,7 +15,7 @@ from runfile import keys
 from runfile.mcapio import Follower
 
 from cliff_shim import cliff
-from duck_lab.replay import state_of
+from duck.replay import state_of
 
 data, key, t0, t1, out = Path(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), Path(sys.argv[5])
 frames, ticks, sigs = [], [], []

@@ -15,10 +15,10 @@ import time
 from pathlib import Path
 
 from navcore.frames import Localizer, compose
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.tof8x8 import Tof8x8
+from duck.nav.run import Navigator
+from duck.plugins.tof8x8 import Tof8x8
 from navcore.side_drops import SuspectMemory
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 P = load_profile("sim")
 FRAMES = json.loads((Path(__file__).parent / "fixtures" / "capture_duck.json").read_text())["frames"]

@@ -1,4 +1,4 @@
-"""A goal leg's own rules, the parts of the navigator that need no robot (RFC-0038 step 6b; they were in duck_lab.nav.run): the stall rule's
+"""A goal leg's own rules, the parts of the navigator that need no robot (RFC-0038 step 6b; they were in duck.nav.run): the stall rule's
 bookkeeping (`Progress`), the lethal ring a goal plans with (`goal_ring`, `goal_rings`, `plan_narrowing`) and the fixes under test
 (`NAV_FIXES`, `nav_fixes`)."""
 

@@ -3,7 +3,7 @@
 `TruthGuard` checks a goal run's contact, fall, drop clearance and the robot inside a no-go area against the truth (the
 trunk's pose and height), the simulator's layout (what the robot can walk into) and the scene's drops (runfile.scenefile: the
 scene's own, a scene with none has none); the runner breaks the run through the navigator API's `goal.break`. The navigator's own
-guardrails (the speed cap, the no-go area in its planner, the clock, stuck) are its own (duck_lab.nav.guardrails.Guard). The drop
+guardrails (the speed cap, the no-go area in its planner, the clock, stuck) are its own (duck.nav.guardrails.Guard). The drop
 guard is the explorations' kill switch: the truth stops a run when the trunk comes within GUARD_M of a drop or drops, so a failing
 cliff check ends in a stop, not a fall."""
 

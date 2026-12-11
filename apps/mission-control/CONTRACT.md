@@ -780,7 +780,7 @@ between Mission Control and the simulator, both the runner's (`libs/runner`, RFC
   one release): the runner in front of the navigator, JSON-RPC over TCP on loopback (newline
   framed, RFC-0003's shape). It reads the host file and the simulator's truth, serves the simulated
   camera on the host file's camera socket, and starts the robot's navigator API
-  (`duck_lab/nav/server.py` for the duck) as its own process with only the robot's sockets; every
+  (`duck/nav/server.py` for the duck) as its own process with only the robot's sockets; every
   call below passes through to it. The navigator takes the lease from the gate (as
   `lab-nav-server`) at `goal.start` and gives it back at the end. Each goal run's Observatory run,
   `duck/<scene>/mc<id>-<time>`, is the runner's copy of the navigator's run with the truth put in,

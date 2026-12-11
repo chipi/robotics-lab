@@ -1,6 +1,6 @@
 """navcore knows no robot: every module imports in a fresh interpreter with no robot package loaded (RFC-0038 step 3).
 Run in navcore's own environment (make test-libs), where no robot is installed, and checked again by name: a navcore module that
-imported duck_lab would fail here even where duck_lab is importable."""
+imported duck would fail here even where duck is importable."""
 import pkgutil
 import subprocess
 import sys
@@ -8,7 +8,7 @@ import sys
 import navcore
 import navcore.plugins
 
-ROBOTS = ("duck_lab", "nxt_lab", "mission_control", "outpost_runner", "outpost_host")
+ROBOTS = ("duck", "nxt_lab", "mission_control", "outpost_runner", "outpost_host")
 SCENE = ("runfile.scenefile", "runfile.scenemap")     # the scene and its converter are the runner's: a navigator that loaded them could read the world (ADR-0022, RFC-0040 3.5)
 
 names = sorted(m.name for m in pkgutil.iter_modules(navcore.__path__))

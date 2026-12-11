@@ -4,7 +4,7 @@
                                                                        [--repose-dir DIR] [--json out]
 
 `--repose-dir` holds the files b1_repose.py wrote (it needs a venv with mujoco; this script does not). Exit 1 on any BROKEN.
-Nothing from outpost_runner, the observatory or duck_lab is used (see common.py).
+Nothing from outpost_runner, the observatory or duck is used (see common.py).
 """
 import argparse
 import math

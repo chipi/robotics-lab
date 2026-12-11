@@ -8,7 +8,7 @@ derived) and the robot's named values as signals. ticks.jsonl is still written b
 
 What is the robot's is an argument, not a constant of this module: the robot record (its name is the run key's first part), the signals it
 declares, the program that writes the run and the record kind of its sensor's frame ("depth_frame" for an 8 x 8, "range_frame" for a 1-D
-range sensor). The duck's are in duck_lab.nav.runlog; a LEGO robot's are `robot_record(name, profile)` and
+range sensor). The duck's are in duck.nav.runlog; a LEGO robot's are `robot_record(name, profile)` and
 `declared_signals(imu=False, body_state=False)`.
 
 Three threads write (the navigator's loop, the state stream, the sensor stream), so every write is under one lock, held HOLD_S on the

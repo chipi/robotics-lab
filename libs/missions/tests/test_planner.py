@@ -160,7 +160,7 @@ for f in sorted(Path(planner.__file__).parent.glob("*.py")):
     names = {n.module or "" for n in ast.walk(ast.parse(f.read_text())) if isinstance(n, ast.ImportFrom) and not n.level} \
         | {a.name for n in ast.walk(ast.parse(f.read_text())) if isinstance(n, ast.Import) for a in n.names}
     check(f"{f.name} imports nothing of the lab: no Mission Control, gate, run format, runner, simulator or robot",
-          not any(m.split(".")[0] in ("mission_control", "robotgate", "runfile", "outpost_runner", "outpost_host", "duck_lab", "worldmodel", "observatory") for m in names),
+          not any(m.split(".")[0] in ("mission_control", "robotgate", "runfile", "outpost_runner", "outpost_host", "duck", "worldmodel", "observatory") for m in names),
           sorted(names))
 
 if failures:

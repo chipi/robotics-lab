@@ -10,7 +10,7 @@
 - **Authors**: Marko Dragoljevic
 - **Related PRDs**: [PRD-001](../prd/PRD-001-miniview.md)
 - **Related RFCs**: [RFC-0009](../rfc/RFC-0009-miniview.md) (architecture)
-- **Implementation paths**: today `duck/src/duck_lab/miniview.py`; RFC-0009 moves it
+- **Implementation paths**: today `duck/src/duck/miniview.py`; RFC-0009 moves it
 
 ## Summary
 

@@ -11,7 +11,7 @@ procedure runs at a time, and never with a goal: either answers `busy` to the ot
 import threading
 import time
 
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 from navcore import contract
 from navcore.client import LeaseLost, Rpc, StateStream
 

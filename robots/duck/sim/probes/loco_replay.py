@@ -25,7 +25,7 @@ TOL = 0.15      # rad/s: the logged pose is the one after the command; 3 cm of w
 
 
 def load_old(base: Path):
-    spec = importlib.util.spec_from_file_location("old_follow", base / "robots/duck/src/duck_lab/nav/follow.py")
+    spec = importlib.util.spec_from_file_location("old_follow", base / "robots/duck/src/duck/nav/follow.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["old_follow"] = mod
     spec.loader.exec_module(mod)
@@ -59,8 +59,8 @@ def main() -> int:
     ap.add_argument("--pivot-vx", type=float, default=-0.06)
     args = ap.parse_args()
     from navcore.follow import FollowState, step as new_step
-    from duck_lab.plugins.duck_walk import DuckWalk
-    from duck_lab.profile import load
+    from duck.plugins.duck_walk import DuckWalk
+    from duck.profile import load
     old = load_old(args.base)
     prof = load("sim")
     walker = DuckWalk(prof, pivot_vx=args.pivot_vx)

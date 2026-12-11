@@ -13,8 +13,8 @@ import math
 import types
 
 import navsim
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load as load_profile
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load as load_profile
 from navcore.navigator import Navigator
 from runfile import validate
 
@@ -109,7 +109,7 @@ st = robot_state(1_000_000_000)
 height, q = SENSOR.sensor_pose(st)
 dist = []
 for beam in SENSOR.beams:
-    from duck_lab.plugins.tof8x8 import rotate
+    from duck.plugins.tof8x8 import rotate
     d = rotate(q, beam)
     if d[2] >= -0.01:
         dist.append(2000)

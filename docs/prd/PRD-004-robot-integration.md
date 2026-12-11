@@ -236,7 +236,7 @@ decides it; **[Proposed]** a Proposed RFC; **[New]** this PRD proposes it.
   needs one it cannot is refused at start. The field exists today and is recorded, not enforced
   (`kinds.py` `simulates`; RFC-0025 section 3.9, step 2 and step 4).
 - **FR4.6 [Built]** A run whose real-time factor falls below the threshold is the anomaly
-  `rtf_low` and gets no verdict (`robots/duck/src/duck_lab/nav/anomaly.py`; ADR-0027 decision 4).
+  `rtf_low` and gets no verdict (`robots/duck/src/duck/nav/anomaly.py`; ADR-0027 decision 4).
   A goal on a real robot runs only after a passing simulator run of the same goal: see PRD-002
   FR4.3, which owns it (ADR-0027 decision 5).
 - **FR4.7 [Approved]** The platform keeps wall time; the simulator's time and the real-time factor

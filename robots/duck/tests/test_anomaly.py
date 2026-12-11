@@ -14,14 +14,14 @@ import threading
 import time
 import types
 
-from duck_lab.nav import run, server
+from duck.nav import run, server
 from navcore.client import LeaseLost
 from navcore.follow import Twist
 from navcore.frames import Localizer
-from duck_lab.nav.run import Navigator
-from duck_lab.nav.runlog import JOINTS
+from duck.nav.run import Navigator
+from duck.nav.runlog import JOINTS
 from navcore.side_drops import SuspectMemory
-from duck_lab.profile import load
+from duck.profile import load
 from navcore import anomaly as anom, explorer
 from navcore.goals import goal_ring
 
@@ -518,7 +518,7 @@ run.WATCHDOG_S = 0.5
 check("both streams talking is not a stop", quiet.abort is None and ended(quiet) is None, (ended(quiet), quiet.abort))
 
 # ---- stopping on its own health (phase 5 B2): the navigator ends the goal as stopped_by_guardrail, naming the cause ------------------------
-from duck_lab.nav import body  # noqa: E402
+from duck.nav import body  # noqa: E402
 
 HEALTHY = {"healthy": True, "degraded": False, "reason": None, "battery": {"volts": 7.4, "percent": 50.0},
            "motors": {"hottest": "left_knee", "max_c": 32.0, "mean_c": 31.5}}

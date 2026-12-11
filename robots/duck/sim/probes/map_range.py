@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 from navcore.frames import compose, inverse
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 LAYOUT = Path(__file__).resolve().parents[1] / "apartment_layout.json"
 CEILING_M = 0.40

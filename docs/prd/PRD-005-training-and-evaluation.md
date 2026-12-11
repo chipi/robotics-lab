@@ -240,9 +240,9 @@ Surfaces: CLI (the command line), MC (Mission Control), OBS (the Observatory).
 
 - **FR5.1** [Built] CLI. A model is named by the SHA-256 of its files; the first eight characters
   are the `ctrl@learned@<sha8>` of every run's build identity:
-  `libs/runfile/src/runfile/build.py`, `robots/duck/src/duck_lab/plugins/learned.py`.
+  `libs/runfile/src/runfile/build.py`, `robots/duck/src/duck/plugins/learned.py`.
 - **FR5.2** CLI. [Built] A failing model brakes: a non-finite input or output, or an exception in
-  the model, gives the brake (`robots/duck/src/duck_lab/plugins/learned.py`, its docstring and
+  the model, gives the brake (`robots/duck/src/duck/plugins/learned.py`, its docstring and
   `brake_action`). [Approved] The failure is an anomaly, and the rules and the navigator's guards
   stay around the model (ADR-0028 decision 4; RFC-0025 section 3.7). Unverified: ADR-0028's "Built"
   section lists the anomaly as built, but I found no anomaly raised in `learned.py`.

@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from duck_lab import robot
+from duck import robot
 from runfile import installation, registry
 
 failures = []

@@ -155,7 +155,7 @@ def main() -> int:
         line("PASS" if scene.exists() else "FAIL", "the apartment scene", str(scene) if scene.exists()
              else f"no {scene}: {host.microduck_rl}/.venv/bin/python robots/duck/sim/apartment_backlash.py {host.microduck_rl}")
 
-    for project, imports in (("robots/duck", "duck_lab, outpost_host, runfile"), ("apps/observatory", "observatory, runfile")):
+    for project, imports in (("robots/duck", "duck, outpost_host, runfile"), ("apps/observatory", "observatory, runfile")):
         py = ROOT / project / ".venv" / "bin" / "python"
         if not py.exists():
             line("FAIL", f"our environment {project}", f"no {py}: make {'duck-sync' if 'duck' in project else 'observatory-sync'}")

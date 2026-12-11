@@ -9,7 +9,7 @@ import types
 
 from navsim import REAL, run
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.side_drops import cell_of
 
 failures = []

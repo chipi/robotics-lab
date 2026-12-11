@@ -1,4 +1,4 @@
-"""The navigator API's calibration methods (contract 1.3, duck_lab.nav.calibration) against a stand-in gate and robotd: no robot, no
+"""The navigator API's calibration methods (contract 1.3, duck.nav.calibration) against a stand-in gate and robotd: no robot, no
 simulator. odometry_scale walks straight and stands, reports the odometry's distance between its two marks, holds the lease
 only while it runs, answers busy to a goal (and a goal to it), refuses a held robot and a bad parameter, and ends cancelled,
 interrupted or failed as the contract says. Run: cd robots/duck && uv run python tests/test_calibration.py"""
@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from duck_lab.nav import calibration, server
+from duck.nav import calibration, server
 from navschema_check import Watch
 from runfile.navcontract import CALIBRATION_ENDS, check_calibration_state
 

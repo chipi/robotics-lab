@@ -14,7 +14,7 @@ from pathlib import Path
 import legacy_rows
 
 from navcore.frames import compose, inverse
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 from worldmodel.objects import load_kinds
 from worldmodel.relocalise import Relocaliser
 from worldmodel.semantic_map import Detection, SemanticMap

@@ -16,7 +16,7 @@ from runfile import keys
 from runfile.mcapio import Follower
 
 from cliff_shim import cliff
-from duck_lab.replay import state_of
+from duck.replay import state_of
 
 
 def pitch_deg(q) -> float:

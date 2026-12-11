@@ -47,7 +47,7 @@ def run(build, baseline=None, exceptions=None) -> list:
 # an allowed import: the Observatory reads the run format; the duck reads the format, the gate and the world model
 got = run(lambda r: (project(r, "libs/runfile", "runfile", {"keys.py": "X = 1\n"}),
                      project(r, "apps/observatory", "observatory", {"a.py": "from runfile import keys\nimport runfile.keys\n"}),
-                     project(r, "robots/duck", "duck_lab", {"n.py": "from runfile import keys\nfrom robotgate import gate\nimport worldmodel.site\n"})))
+                     project(r, "robots/duck", "duck", {"n.py": "from runfile import keys\nfrom robotgate import gate\nimport worldmodel.site\n"})))
 check("allowed imports pass", got == [], got)
 
 # a library importing the app above it
@@ -59,17 +59,17 @@ check("a library importing an app fails, with file and line", len(got) == 1 and 
 # an app importing an app, a robot importing an app, a nested (function-level) import
 got = run(lambda r: (project(r, "apps/observatory", "observatory", {"x.py": "def f():\n    from mission_control import core\n"}),
                      project(r, "apps/mission-control", "mission_control", {}),
-                     project(r, "robots/duck", "duck_lab", {"y.py": "import observatory\n"})))
+                     project(r, "robots/duck", "duck", {"y.py": "import observatory\n"})))
 check("an app importing an app, a robot importing an app, and a nested import all fail", len(got) == 2 and any("x.py:2" in g for g in got), got)
 
 # a module whose unit differs from its package (the carve-out in progress: MODULES maps a prefix, not a folder)
 cb.MODULES.update({"miniview": "observatory", "miniview.keys": "runfile"})
 got = run(lambda r: (project(r, "viewer", "miniview", {"keys.py": "", "server.py": ""}),
-                     project(r, "duck", "duck_lab", {"a.py": "from miniview import keys\nfrom miniview.keys import X\n"})))
+                     project(r, "duck", "duck", {"a.py": "from miniview import keys\nfrom miniview.keys import X\n"})))
 check("`from miniview import keys` is the format when the table says so, not the Observatory", got == [], got)
 del cb.MODULES["miniview.keys"]
 got = run(lambda r: (project(r, "viewer", "miniview", {"keys.py": "", "server.py": ""}),
-                     project(r, "duck", "duck_lab", {"a.py": "from miniview import server\n"})))
+                     project(r, "duck", "duck", {"a.py": "from miniview import server\n"})))
 check("`from miniview import server` is the Observatory, which the duck may not import", len(got) == 1, got)
 del cb.MODULES["miniview"]
 
@@ -82,32 +82,32 @@ got = run(lambda r: (project(r, "apps/nxt-web", "nxt_lab", {"nxt.py": "from obse
 check("... its source may not", len(got) == 1, got)
 
 # an exception is by module and unit, and only that
-exc = {"mission_control.duck": {"duck_nav"}}     # (duck_lab.nav is the navigator's own unit, RFC-0022)
-got = run(lambda r: (project(r, "apps/mission-control", "mission_control", {"duck.py": "from duck_lab.nav.server import Navigator\n",
-                                                                           "other.py": "from duck_lab.nav.server import Navigator\n"}),
-                     project(r, "robots/duck", "duck_lab", {})), exceptions=exc)
+exc = {"mission_control.duck": {"duck_nav"}}     # (duck.nav is the navigator's own unit, RFC-0022)
+got = run(lambda r: (project(r, "apps/mission-control", "mission_control", {"duck.py": "from duck.nav.server import Navigator\n",
+                                                                           "other.py": "from duck.nav.server import Navigator\n"}),
+                     project(r, "robots/duck", "duck", {})), exceptions=exc)
 check("a listed exception passes, the same import elsewhere fails", len(got) == 1 and "other.py" in got[0], got)
 
 # a baseline entry lets a breach through, and fails when it is no longer needed
 base = {"worldmodel.objects": {"duck_nav"}}
-got = run(lambda r: project(r, "libs/worldmodel", "worldmodel", {"objects.py": "from duck_lab.nav.kit import DUCK_KIT\n"}), baseline=base)
+got = run(lambda r: project(r, "libs/worldmodel", "worldmodel", {"objects.py": "from duck.nav.kit import DUCK_KIT\n"}), baseline=base)
 check("a baseline entry lets its breach through", got == [], got)
 got = run(lambda r: project(r, "libs/worldmodel", "worldmodel", {"objects.py": "OVERHEAD_M = 0.3\n"}), baseline=base)
 check("a baseline entry that no longer breaks the table is a failure (the list only shrinks)", len(got) == 1 and "BASELINE" in got[0], got)
 
 # the runner and the navigator (RFC-0022): the navigator never imports the runner or the host library, the runner never a
 # robot's package, and a robot's tools may use the runner
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/run.py": "import outpost_runner.remote\n",
+got = run(lambda r: (project(r, "robots/duck", "duck", {"nav/run.py": "import outpost_runner.remote\n",
                                                              "payload.py": "import outpost_host\n",
                                                              "site_cli.py": "from outpost_runner.rooms import ROOMS\nimport outpost_host\n"}),
                      project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {})))
 check("the navigator may not import the runner nor the host library; the duck's tools may",
       len(got) == 2 and any("nav/run.py" in g for g in got) and any("payload.py" in g for g in got), got)
-got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"remote.py": "from duck_lab.nav.server import Navigator\n",
-                                                             "go.py": "import duck_lab.robot\n"}),
-                     project(r, "robots/duck", "duck_lab", {})))
+got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"remote.py": "from duck.nav.server import Navigator\n",
+                                                             "go.py": "import duck.robot\n"}),
+                     project(r, "robots/duck", "duck", {})))
 check("the runner may not import a robot's package (it finds robots by name)", len(got) == 2, got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/server.py": "from runfile import installation\n",
+got = run(lambda r: (project(r, "robots/duck", "duck", {"nav/server.py": "from runfile import installation\n",
                                                              "profile.py": "import runfile.registry\nfrom runfile.profile import checksum\n",
                                                              "nav/runlog.py": "from runfile.catalog import default_data, data_from_env\n",
                                                              "site_cli.py": "from runfile import installation\n"}),
@@ -125,13 +125,13 @@ check("Mission Control reads runs only through the Observatory's API: no catalog
       len(got) == 3 and all("runs.py" in g for g in got) and not any("core.py" in g for g in got), got)
 
 # a path source is held to the table
-got = run(lambda r: (project(r, "libs/runfile", "runfile", {}, '[tool.uv.sources]\nduck-lab = { path = "../../robots/duck" }\n'),
-                     project(r, "robots/duck", "duck_lab", {})))
+got = run(lambda r: (project(r, "libs/runfile", "runfile", {}, '[tool.uv.sources]\nduck = { path = "../../robots/duck" }\n'),
+                     project(r, "robots/duck", "duck", {})))
 check("a library with a path source to a robot fails", len(got) == 1 and "pyproject.toml" in got[0], got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {}, '[tool.uv.sources]\nrunfile = { path = "../../libs/runfile" }\n'),
+got = run(lambda r: (project(r, "robots/duck", "duck", {}, '[tool.uv.sources]\nrunfile = { path = "../../libs/runfile" }\n'),
                      project(r, "libs/runfile", "runfile", {})))
 check("a robot with a path source to the format passes", got == [], got)
-got = run(lambda r: project(r, "robots/duck", "duck_lab", {}, '[tool.uv.sources]\nrunfile = { path = "../../libs/nowhere" }\n'))
+got = run(lambda r: project(r, "robots/duck", "duck", {}, '[tool.uv.sources]\nrunfile = { path = "../../libs/nowhere" }\n'))
 check("a path source that is not a project is a failure", len(got) == 1, got)
 
 # mission planning (RFC-0030): Mission Control imports it, and it imports nothing of the lab, so it has no path to a robot
@@ -151,12 +151,12 @@ got = run(lambda r: (project(r, "apps/observatory", "observatory", {"a.py": "imp
 check("only Mission Control may import the planning library: the Observatory may not", len(got) == 1, got)
 
 # the navigator's core (RFC-0038): the duck's navigator imports it; it imports the run format only, never a robot or the runner
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"grid.py": "from runfile import navcontract\nimport duck_lab.nav.run\nimport outpost_runner\nimport outpost_host\n"}),
-                     project(r, "libs/runfile", "runfile", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"grid.py": "from runfile import navcontract\nimport duck.nav.run\nimport outpost_runner\nimport outpost_host\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "robots/duck", "duck", {"nav/__init__.py": ""}),
                      project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {})))
 check("the navigator's core may import the run format and nothing else of the lab: not a robot, the runner nor the host library",
       len(got) == 3 and all("libs/navcore/src/navcore/grid.py" in g for g in got), got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore import grid\n"},
+got = run(lambda r: (project(r, "robots/duck", "duck", {"nav/__init__.py": "", "nav/run.py": "from navcore import grid\n"},
                              '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\n'),
                      project(r, "libs/navcore", "navcore", {"grid.py": "import math\n"})))
 check("the duck's navigator may import the core and name it as a path source", got == [], got)
@@ -176,8 +176,8 @@ check("the world model does not import the core back", len(got) == 1, got)
 
 # the LEGO connector (RFC-0038 section 3.4): it imports the run format and the gate's protocol; no robot, no runner, no host library,
 # not the navigator's core; and the gate's own program (nxt-web) never imports the connector in front of it
-got = run(lambda r: (project(r, "libs/legoconnect", "outpost_connect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck_lab.nav.run\nimport nxt_lab\nimport outpost_runner\nimport outpost_host\nimport navcore\n"}),
-                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+got = run(lambda r: (project(r, "libs/legoconnect", "outpost_connect", {"a.py": "from runfile import jsonrpc\nimport robotgate\nimport duck.nav.run\nimport nxt_lab\nimport outpost_runner\nimport outpost_host\nimport navcore\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck", {"nav/__init__.py": ""}),
                      project(r, "apps/nxt-web", "nxt_lab", {}), project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {}),
                      project(r, "libs/navcore", "navcore", {})))
 check("the LEGO connector may import the run format and the gate and nothing else: not a robot, the runner, the host library nor the core",
@@ -188,8 +188,8 @@ check("the NXT's gate program never imports the connector in front of it", len(g
 # the capability plugins (RFC-0038 step 9, in navcore.plugins since step 7a, D8): the core's unit, so the core's rules hold for them: the run
 # format, the world model and the gate's protocol; never a robot, the runner, the host library or the connector, nor nxt-web, nor the
 # machine's installation file; a robot's navigator may import them
-got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck_lab.nav.run\nimport outpost_runner\nimport outpost_host\nimport outpost_connect\nimport nxt_lab\n"}),
-                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck_lab", {"nav/__init__.py": ""}),
+got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "from runfile import jsonrpc\nimport navcore\nimport robotgate\nimport duck.nav.run\nimport outpost_runner\nimport outpost_host\nimport outpost_connect\nimport nxt_lab\n"}),
+                     project(r, "libs/runfile", "runfile", {}), project(r, "libs/gate", "robotgate", {}), project(r, "robots/duck", "duck", {"nav/__init__.py": ""}),
                      project(r, "libs/runner", "outpost_runner", {}), project(r, "libs/simhost", "outpost_host", {}),
                      project(r, "libs/legoconnect", "outpost_connect", {}), project(r, "apps/nxt-web", "nxt_lab", {})))
 check("the capability plugins may import the core, the run format and the gate's protocol and nothing else: not a robot, the runner, the host library, the connector or nxt-web",
@@ -219,7 +219,7 @@ check("the runner, which converts the scene, imports the converter", got == [], 
 got = run(lambda r: (project(r, "libs/navcore", "navcore", {"plugins/a.py": "import runfile\n"}, '[tool.uv.sources]\nrunfile = { path = "../runfile" }\noutpost-connect = { path = "../legoconnect" }\n'),
                      project(r, "libs/runfile", "runfile", {}), project(r, "libs/legoconnect", "outpost_connect", {})))
 check("the core's path sources are held to the same table: the connector is refused, the run format is not", len(got) == 1 and "outpost_connect" in got[0], got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/__init__.py": "", "nav/run.py": "from navcore.plugins import rules\n"},
+got = run(lambda r: (project(r, "robots/duck", "duck", {"nav/__init__.py": "", "nav/run.py": "from navcore.plugins import rules\n"},
                              '[tool.uv.sources]\nnavcore = { path = "../../libs/navcore" }\n'),
                      project(r, "libs/navcore", "navcore", {"plugins/rules.py": "x = 1\n"})))
 check("the duck's navigator may import the capability plugins", got == [], got)
@@ -275,12 +275,12 @@ check("must fail: reading .sockets (also getattr) outside outpost_host fails in 
 got = run(lambda r: (project(r, "libs/runner", "outpost_runner", {"tests/t.py": "import types\nh = types.SimpleNamespace(sockets={})\nh.sockets = {}\n"}),
                      project(r, "libs/simhost", "outpost_host", {})))
 check("a test fake that builds a host with sockets (a keyword, an assignment) is not a read", got == [], got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {"nav/server.py": "class S:\n    def f(self):\n        return self.sockets['map']\n",
+got = run(lambda r: (project(r, "robots/duck", "duck", {"nav/server.py": "class S:\n    def f(self):\n        return self.sockets['map']\n",
                                                              "record.py": "def f(sim):\n    return sim.sockets['robot']\n"}),
                      project(r, "libs/simhost", "outpost_host", {})))
-check("the navigator's own `sockets` (duck_lab.nav) is not a host's; the duck's other code reading a host's is",
+check("the navigator's own `sockets` (duck.nav) is not a host's; the duck's other code reading a host's is",
       len(got) == 1 and "record.py:2" in got[0], got)
-got = run(lambda r: (project(r, "robots/duck", "duck_lab", {}), probe(r, "def f(host):\n    return host.sockets['robot'] and host.truth_port\n"),
+got = run(lambda r: (project(r, "robots/duck", "duck", {}), probe(r, "def f(host):\n    return host.sockets['robot'] and host.truth_port\n"),
                      project(r, "libs/simhost", "outpost_host", {})))
 check("the duck's probes read the duck's sockets (RFC-0028 rule 5), and only those: any other field of a host is still outpost_host's",
       len(got) == 1 and "probes/p.py:2" in got[0] and "truth_port" in got[0], got)
@@ -309,7 +309,7 @@ check("must fail: importing or naming outpost_host.truth.Body outside outpost_ho
 got = run(lambda r: project(r, "libs/runfile", "runfile", {"bad.py": "def (:\n"}))
 check("a file that does not parse fails", len(got) == 1 and "does not parse" in got[0], got)
 
-# RFC-0038 step 8: the removed duck_lab.nav aliases and duck_lab.nav.cliff are named nowhere that is live (text, not imports: a string, a
+# RFC-0038 step 8: the removed duck.nav aliases and duck.nav.cliff are named nowhere that is live (text, not imports: a string, a
 # comment, a JSON value, a Makefile line, a live doc); the history folders keep the paths as they were when written
 def put(r: Path, rel: str, text: str):
     f = r / rel
@@ -317,44 +317,44 @@ def put(r: Path, rel: str, text: str):
     f.write_text(text)
 
 
-OLD = "duck_lab.nav.client"
-got = run(lambda r: (put(r, "scripts/golden.py", "from duck_lab.nav.frames import Localizer\n"),
-                     put(r, "tools/bridge.py", "import duck_lab.nav.explore_run as x\n"),
-                     put(r, "apps/observatory/web/shell/eye.js", "// duck_lab.nav.cliff's default\n"),
-                     put(r, "robots/duck/profiles.json", '{"about": "see duck_lab.plugins.interfaces"}\n'),
-                     put(r, "robots/duck/extra.toml", '# duck_lab.nav.side_drops\n'),
-                     put(r, "Makefile", "t:\n\tpython -m duck_lab.nav.sweep\n"),
-                     put(r, ".github/workflows/ci.yml", "run: python -m duck_lab.nav.stuck\n"),
-                     put(r, "apps/observatory/CONTRACT.md", "the navigator's `duck_lab.nav.anomaly`\n"),
-                     put(r, "docs/guides/g.md", "`duck_lab.nav.camera`, `duck_lab.nav.contract`, `duck_lab.nav.decision`\n"),
-                     put(r, "docs/architecture.md", "duck_lab.nav.follow, duck_lab.nav.grid, duck_lab.nav.pace, duck_lab.nav.explore\n"),
-                     put(r, "robots/duck/README.md", "duck_lab.nav.client\n")))
-check("must fail: an old alias path or duck_lab.nav.cliff in a .py, .js, .json, .toml, the Makefile, a workflow or a live doc fails (file:line)",
-      len(got) == 11 and all("duck_lab.nav" in g or "duck_lab.plugins" in g for g in got)
+OLD = "duck.nav.client"
+got = run(lambda r: (put(r, "scripts/golden.py", "from duck.nav.frames import Localizer\n"),
+                     put(r, "tools/bridge.py", "import duck.nav.explore_run as x\n"),
+                     put(r, "apps/observatory/web/shell/eye.js", "// duck.nav.cliff's default\n"),
+                     put(r, "robots/duck/profiles.json", '{"about": "see duck.plugins.interfaces"}\n'),
+                     put(r, "robots/duck/extra.toml", '# duck.nav.side_drops\n'),
+                     put(r, "Makefile", "t:\n\tpython -m duck.nav.sweep\n"),
+                     put(r, ".github/workflows/ci.yml", "run: python -m duck.nav.stuck\n"),
+                     put(r, "apps/observatory/CONTRACT.md", "the navigator's `duck.nav.anomaly`\n"),
+                     put(r, "docs/guides/g.md", "`duck.nav.camera`, `duck.nav.contract`, `duck.nav.decision`\n"),
+                     put(r, "docs/architecture.md", "duck.nav.follow, duck.nav.grid, duck.nav.pace, duck.nav.explore\n"),
+                     put(r, "robots/duck/README.md", "duck.nav.client\n")))
+check("must fail: an old alias path or duck.nav.cliff in a .py, .js, .json, .toml, the Makefile, a workflow or a live doc fails (file:line)",
+      len(got) == 11 and all("duck.nav" in g or "duck.plugins" in g for g in got)
       and any("scripts/golden.py:1" in g for g in got) and any("eye.js:1" in g and "cliff" in g for g in got) and any("Makefile:2" in g for g in got)
       and any("ci.yml:1" in g for g in got) and any("CONTRACT.md:1" in g for g in got) and any("profiles.json:1" in g for g in got), got)
 
-got = run(lambda r: (put(r, "robots/duck/a.py", "from duck_lab.nav import frames\n"),
-                     put(r, "robots/duck/b.py", "from duck_lab.nav import (\n    body,\n    sweep as sw,\n)\n"),
-                     put(r, "robots/duck/c.py", "from duck_lab.plugins import interfaces\n"),
-                     put(r, "robots/duck/d.py", "import duck_lab.nav.grid as g\n"),
-                     put(r, "tools/bridge.py", "from duck_lab.nav import cliff\n")))
-check("must fail: `from duck_lab.nav import <alias>` or `cliff` fails too, in one line or in a parenthesis (the line of the name), and from duck_lab.plugins import interfaces",
+got = run(lambda r: (put(r, "robots/duck/a.py", "from duck.nav import frames\n"),
+                     put(r, "robots/duck/b.py", "from duck.nav import (\n    body,\n    sweep as sw,\n)\n"),
+                     put(r, "robots/duck/c.py", "from duck.plugins import interfaces\n"),
+                     put(r, "robots/duck/d.py", "import duck.nav.grid as g\n"),
+                     put(r, "tools/bridge.py", "from duck.nav import cliff\n")))
+check("must fail: `from duck.nav import <alias>` or `cliff` fails too, in one line or in a parenthesis (the line of the name), and from duck.plugins import interfaces",
       len(got) == 5 and any("bridge.py:1" in g for g in got) and any("a.py:1" in g for g in got) and any("b.py:3" in g for g in got) and any("c.py:1" in g for g in got)
       and any("d.py:1" in g for g in got), got)
 
 kept = ("docs/history/h.md", "docs/adr/a.md", "docs/rfc/r.md", "docs/prd/p.md", "docs/wip/w.md", "docs/wip/sub/w.py",
         "apps/x/.venv/lib/m.py", "site/g/index.html", ".claude/s.md")
-got = run(lambda r: [put(r, rel, "duck_lab.nav.client, duck_lab.nav.cliff, duck_lab.plugins.interfaces\n") for rel in kept])
+got = run(lambda r: [put(r, rel, "duck.nav.client, duck.nav.cliff, duck.plugins.interfaces\n") for rel in kept])
 check("an old path stays in docs/history, adr, rfc, prd and wip and in .venv, site and .claude (what was written then)", got == [], got)
 
-got = run(lambda r: (put(r, "robots/duck/ok.py", "from duck_lab.nav import server, body, kit, run, runlog\nimport duck_lab.nav.server\n"
-                                                  "import duck_lab.nav.explorer_x, duck_lab.nav.client_x\nfrom navcore import client, explorer\n"),
-                     put(r, "docs/guides/ok.md", "`navcore.client`, `duck_lab.nav.server`, `duck_lab.nav.kit`, `duck_lab.plugins.mapd`\n")))
-check("the real duck modules, the navcore names and the look-alikes (duck_lab.nav.client_x) pass", got == [], got)
+got = run(lambda r: (put(r, "robots/duck/ok.py", "from duck.nav import server, body, kit, run, runlog\nimport duck.nav.server\n"
+                                                  "import duck.nav.explorer_x, duck.nav.client_x\nfrom navcore import client, explorer\n"),
+                     put(r, "docs/guides/ok.md", "`navcore.client`, `duck.nav.server`, `duck.nav.kit`, `duck.plugins.mapd`\n")))
+check("the real duck modules, the navcore names and the look-alikes (duck.nav.client_x) pass", got == [], got)
 
 # the checker names the paths itself, and its self-test holds them as samples: neither is scanned
-got = run(lambda r: [put(r, rel, "OLD = 'duck_lab.nav.client'\n") for rel in ("scripts/check_boundaries.py", "scripts/test_check_boundaries.py")])
+got = run(lambda r: [put(r, rel, "OLD = 'duck.nav.client'\n") for rel in ("scripts/check_boundaries.py", "scripts/test_check_boundaries.py")])
 check("scripts/check_boundaries.py and its self-test name the old paths and are not flagged", got == [], got)
 
 # ADR-0039: the NXT's kinematic simulator is gone, and so are its host kind, `--engine`, the World class and the robots.nxt-mujoco folder;

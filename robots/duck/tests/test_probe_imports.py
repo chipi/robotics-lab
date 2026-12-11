@@ -16,7 +16,7 @@ SIM = Path(__file__).resolve().parents[1] / "sim"
 # Not in the duck's venv: the simulator's own python has them (the Makefile's MUJOCO_PYTHON / the probes' docstrings say which one runs a probe)
 SIMULATOR_PYTHON_ONLY = {"mujoco": "the simulator's MuJoCo", "scipy": "the simulator's python (contacts.py reads a mesh with it)"}
 
-GONE = "duck_lab." + "nav."      # in two pieces: scripts/check_boundaries.py reads this file for the removed paths too
+GONE = "duck." + "nav."      # in two pieces: scripts/check_boundaries.py reads this file for the removed paths too
 
 failures = []
 
@@ -79,10 +79,10 @@ check("the files and their imports were found", len(list(SIM.rglob("*.py"))) > 5
 
 with tempfile.TemporaryDirectory() as tmp:
     t = Path(tmp)
-    (t / "good.py").write_text("import json\nfrom duck_lab.plugins import mapd\nfrom navcore import frames\nimport mujoco\nfrom scipy.spatial import KDTree\n")
+    (t / "good.py").write_text("import json\nfrom duck.plugins import mapd\nfrom navcore import frames\nimport mujoco\nfrom scipy.spatial import KDTree\n")
     check("self-test: real modules, a submodule by `from`, and the simulator's mujoco and scipy pass", unresolved(t) == [], unresolved(t))
     (t / "bad_module.py").write_text(f"from {GONE}frames import Localizer\n")
-    (t / "bad_name.py").write_text("from duck_lab.nav import no_such_module\n")
+    (t / "bad_name.py").write_text("from duck.nav import no_such_module\n")
     (t / "bad_plain.py").write_text(f"import {GONE}explore_run\n")
     got = unresolved(t)
     check("self-test: a module that is gone, a name the package lacks and a plain import of a gone module each fail",

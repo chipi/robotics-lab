@@ -27,7 +27,7 @@ Phase 2 of the robot brain went one difficulty per trial for a weekend; twice th
 from numbers and was wrong, and pictures settled it ([PHASE2-RESULTS](../wip/PHASE2-RESULTS.md),
 [the review](../wip/REVIEW-2026-11-15-navigator.md)). The challenge course (RFC-0008) multiplies runs:
 twenty challenges, ten runs each. A first `miniview` exists (top and 3D frames, layers, a filmstrip,
-`duck_lab/miniview.py`); this document is what it should become.
+`duck/miniview.py`); this document is what it should become.
 
 ## Goals
 

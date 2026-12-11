@@ -14,9 +14,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from handonnx import write_onnx  # noqa: E402
 
-from duck_lab import plugins  # noqa: E402
-from duck_lab.plugins.learned import Learned  # noqa: E402
-from duck_lab.profile import load  # noqa: E402
+from duck import plugins  # noqa: E402
+from duck.plugins.learned import Learned  # noqa: E402
+from duck.profile import load  # noqa: E402
 from runfile.profile import FormatError, Profile, merge_variant, validate_profile  # noqa: E402
 
 failures = []
@@ -125,7 +125,7 @@ check("... and with its file the run loads it through the plugin seam", via.sha2
 import contextlib  # noqa: E402
 import io  # noqa: E402
 
-from duck_lab import model_cli  # noqa: E402
+from duck import model_cli  # noqa: E402
 
 fresh = write_onnx(tmp / "fresh.onnx", ZEROS, [0.0, 0.0, 0.0], declare=False)
 Path(str(fresh) + ".json").write_text(json.dumps({"policy_step_s": 0.1, "lateral_limit": 0.0}))

@@ -1,16 +1,16 @@
 """The duck's navigator: the loop of navcore.navigator with the duck's kit and its profile (RFC-0038 step 6b).
 
 The loop, its constants and the goal rules moved to navcore (`navcore.navigator.Navigator`, `navcore.goals`); this module is what is the
-duck's: `Navigator`, which gives the core the duck's plugin loader, joints, recovery numbers and the calibration event's `tof` (duck_lab.nav.kit) and
+duck's: `Navigator`, which gives the core the duck's plugin loader, joints, recovery numbers and the calibration event's `tof` (duck.nav.kit) and
 reads the duck's profile (robots/duck/profile.json, RFC-0020) in an environment, and the loaders of single numbers of that profile.
 A test that patches `Rpc`, `StateStream`, `time` or `WATCHDOG_S` patches the module the loop runs in, navcore.navigator.
 """
 
 from pathlib import Path
 
-from duck_lab.nav.kit import DUCK_KIT
-from duck_lab.nav.runlog import RunLog
-from duck_lab.profile import load as load_profile
+from duck.nav.kit import DUCK_KIT
+from duck.nav.runlog import RunLog
+from duck.profile import load as load_profile
 from navcore.navigator import Navigator as CoreNavigator
 
 

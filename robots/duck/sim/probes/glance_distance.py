@@ -16,7 +16,7 @@ from pathlib import Path
 
 import outpost_host
 from outpost_host.duckworld import world_file
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 DISTANCES = (0.12, 0.16, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50)
 BEARINGS = (0, 45, 90, 120, -90)          # degrees from the heading, left positive

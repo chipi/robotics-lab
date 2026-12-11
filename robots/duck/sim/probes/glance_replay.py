@@ -13,9 +13,9 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab import replay
+from duck import replay
 from cliff_shim import cliff
-from duck_lab.nav.run import load_tof
+from duck.nav.run import load_tof
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from room_vs_truth import box_distance  # noqa: E402

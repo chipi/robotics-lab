@@ -1,4 +1,4 @@
-"""The navigator's loop around the pure functions, for any robot (RFC-0002 §3.8; RFC-0038 step 6b moved it here from duck_lab.nav.run).
+"""The navigator's loop around the pure functions, for any robot (RFC-0002 §3.8; RFC-0038 step 6b moved it here from duck.nav.run).
 
 It runs in its own process, behind a runner (`lab-go 1.5 0.5 ...`, outpost_runner.go, RFC-0022). Its run is written in format 2 while it runs
 (a `RunWriter`, the duck's is RunLog), with every range frame and the IMU (`duck-replay` checks it is complete); its runner copies it
@@ -12,7 +12,7 @@ keeps the last request after its deadman trips, and mapd then never sees a stop 
 
 What is a robot's own comes from three places and is read at each use: its profile (the numbers: `configure`), its plugins (what the
 profile names, loaded through `kit.load_plugins`) and its `kit` (navcore.interfaces.RobotKit: the joints, the recovery numbers, what
-it adds to the calibration event). The class a robot builds sets `kit` and a `profile_source`; the duck's is duck_lab.nav.run.Navigator.
+it adds to the calibration event). The class a robot builds sets `kit` and a `profile_source`; the duck's is duck.nav.run.Navigator.
 What is left in this module is the navigator's own policy: the tick, the replan and stall periods, the obstacle memory's
 spacing, the survey's wait. The comments on the numbers below say why each has the value the duck's profile gives it.
 """

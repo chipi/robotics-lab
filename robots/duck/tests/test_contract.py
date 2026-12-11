@@ -14,13 +14,13 @@ import time
 import types
 from pathlib import Path
 
-from duck_lab import payload as payload_mod
-from duck_lab.nav import body as body_mod
-from duck_lab.nav import server as server_mod
+from duck import payload as payload_mod
+from duck.nav import body as body_mod
+from duck.nav import server as server_mod
 from navcore.client import LeaseLost
-from duck_lab.nav.kit import DUCK_KIT
-from duck_lab.nav.run import Navigator as RealNavigator
-from duck_lab.profile import load as load_profile
+from duck.nav.kit import DUCK_KIT
+from duck.nav.run import Navigator as RealNavigator
+from duck.profile import load as load_profile
 from navschema_check import Watch, problem
 from runfile.navcontract import (API_METHODS, CALIBRATION_METHODS, CONTRACT, ENDS, PAYLOAD_METHODS, ContractError, check_hello,
                                  check_state)
@@ -518,7 +518,7 @@ for state in ("aborted", "", None, "reaching"):
 check("every end of the contract is a state", all(check_state(s) == s for s in ENDS))
 
 # --- one vocabulary (RFC-0033 §4): what the duck's navigators take and check is named by the contract ---
-from duck_lab.nav import guardrails as guardrails_mod  # noqa: E402
+from duck.nav import guardrails as guardrails_mod  # noqa: E402
 from navcore import payload as core_payload, server as core_server  # noqa: E402
 from runfile.navcontract import GOAL_KINDS, GUARDRAILS  # noqa: E402
 

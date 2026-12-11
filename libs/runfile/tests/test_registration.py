@@ -114,8 +114,8 @@ i = inst({"duck": {"registration": str(duck)}})
 d = registry.module("duck", i)
 check("the duck's own registration file registers the duck where its package is not installed",
       "duck" in registry.names(i) and d.PROFILE == REPO / "robots/duck/profile.json" and d.SIM == REPO / "robots/duck/sim"
-      and d.PAYLOAD == [str(REPO / "robots/duck/.venv/bin/python"), "-m", "duck_lab.payload"]
-      and d.NAVIGATOR_API[1:] == ["-m", "duck_lab.nav.server"], d)
+      and d.PAYLOAD == [str(REPO / "robots/duck/.venv/bin/python"), "-m", "duck.payload"]
+      and d.NAVIGATOR_API[1:] == ["-m", "duck.nav.server"], d)
 check("... and its profile is the one this machine runs when the installation names none", registry.profile_file("duck", i) == d.PROFILE)
 
 check.done()

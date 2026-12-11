@@ -24,20 +24,20 @@ from pathlib import Path
 
 import numpy as np
 
-from duck_lab import payload, plugins
-from duck_lab.nav import run as nav_run
+from duck import payload, plugins
+from duck.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
-from duck_lab.nav import server
+from duck.nav import server
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
-from duck_lab.nav.runlog import JOINTS
+from duck.nav.run import Navigator
+from duck.nav.runlog import JOINTS
 from navcore.side_drops import SuspectMemory
 from navcore import interfaces
-from duck_lab.plugins.learned import (DEFAULT, FLOOR_VALIDITY_M, MODEL_STEP_S, NAV_JOINTS, Learned, ResidualCommand, axial_factors, brake_action,
+from duck.plugins.learned import (DEFAULT, FLOOR_VALIDITY_M, MODEL_STEP_S, NAV_JOINTS, Learned, ResidualCommand, axial_factors, brake_action,
                                       far_floor, observation)
 from navcore.plugins.rules import Rules
-from duck_lab.plugins.tof8x8 import Tof8x8, rotate
-from duck_lab.profile import load
+from duck.plugins.tof8x8 import Tof8x8, rotate
+from duck.profile import load
 from runfile import build
 from runfile.profile import validate_profile
 
@@ -420,8 +420,8 @@ check("the joint velocities are kept on a tick the model does not run on, so the
 check("no robot state: zero", ln.command(Twist(0.3, 0.0), [(frame(), 0.0)], None, Twist(0.2, 0.0)) == Twist(0.0, 0.0))
 
 # ---- the model's rate and lateral limit travel with the model: metadata, then a sidecar, then --model-rate; none is refused -----------
-import duck_lab.plugins.learned as learned_mod
-from duck_lab.nav import controller_args
+import duck.plugins.learned as learned_mod
+from duck.nav import controller_args
 
 META_10 = {"task": "Mjlab-Nav-Deploy-MicroDuck", "policy_step_s": "0.1", "lateral_limit": "0.0", "obs_layout": "nav-1343-v1"}
 META_50 = {"task": "Mjlab-Nav-MicroDuck", "policy_step_s": "0.02", "lateral_limit": "0.12", "obs_layout": "nav-1343-v1"}
@@ -596,12 +596,12 @@ try:
     except ValueError as e:
         refused = "simulator" in str(e)
     check("must fail: the payload for the real duck refuses it", refused and not (tmp / "real").exists())
-    cli = subprocess.run([sys.executable, "-m", "duck_lab.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
+    cli = subprocess.run([sys.executable, "-m", "duck.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
                           "--out", str(tmp / "cli"), "--data", str(tmp / "cli-data"), "--scene", "apartment", "--name", "n", "--variant", "real",
                           "--local-controller", "learned", "--model", str(RANDOM)], capture_output=True, text=True, timeout=120)
     check("must fail: duck-payload --variant real --local-controller learned is refused at the command line, naming the simulator",
           cli.returncode == 2 and "simulator" in cli.stderr and not (tmp / "cli").exists(), (cli.returncode, cli.stderr[-200:]))
-    cli = subprocess.run([sys.executable, "-m", "duck_lab.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
+    cli = subprocess.run([sys.executable, "-m", "duck.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
                           "--out", str(tmp / "cli2"), "--data", str(tmp / "cli-data"), "--scene", "apartment", "--name", "n", "--variant", "sim",
                           "--local-controller", "learned"], capture_output=True, text=True, timeout=120)
     check("must fail: --local-controller learned with no --model is refused", cli.returncode == 2 and "--model" in cli.stderr, cli.stderr[-200:])

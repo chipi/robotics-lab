@@ -13,7 +13,7 @@ from pathlib import Path
 from runfile import mcapio
 
 from navcore import anomaly as anom
-from duck_lab.profile import load
+from duck.profile import load
 from map_range import distance
 
 DATA = Path("/work/robotics-lab/data/runs/duck/apartment")

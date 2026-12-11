@@ -16,7 +16,7 @@ attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `outpost
 the truth, `outpost_host.world(host, scene)` for a scene's world file (`outpost_host.duckworld.world_file` for one an earlier run wrote),
 `outpost_host.contacts(...)` for the contact source, `outpost_host.checkout(host)` for the simulator's source, `outpost_host.socket(host, name)` for a
 robot's socket (None when the kind has none; `require_socket` refuses instead). `sockets` is also the navigator's own dictionary
-(duck_lab.nav) and the duck's probes read the duck's host (RFC-0028 rule 5): neither is flagged for it. Building a host is not reading it, so a test fake's `truth_port=1`
+(duck.nav) and the duck's probes read the duck's host (RFC-0028 rule 5): neither is flagged for it. Building a host is not reading it, so a test fake's `truth_port=1`
 keyword or `{"truth_port": 1}` dict, or an assignment to the attribute, passes: no file is exempt.
 The duck's body server connection, `outpost_host.truth.Body`, is the duck kind's reader and is outpost_host's too (RFC-0028 rule 3): outside outpost_host
 importing it (`from outpost_host.truth import Body`) or naming it (`outpost_host.truth.Body`, `truth.Body`) is a failure; `outpost_host.truth_reader(host)`
@@ -29,13 +29,13 @@ name, `vars(host)`, `operator.attrgetter`, `dataclasses.asdict`, `.as_json` reac
 host file's JSON directly, and it does not scan scripts/ (no project there).
 
 The paths RFC-0038 step 8 removed are a text rule, because an alias is named in strings, comments, JSON, a Makefile and the docs, not only in
-imports: the fifteen `duck_lab.nav.<name>` and `duck_lab.plugins.interfaces` aliases (REMOVED) and `duck_lab.nav.cliff` (gone since the numbers
+imports: the fifteen `duck.nav.<name>` and `duck.plugins.interfaces` aliases (REMOVED) and `duck.nav.cliff` (gone since the numbers
 moved to the duck's profile) fail anywhere in a `*.py`, `*.js`, `*.json`, `*.toml`, `*.md`, the Makefile and `.github/workflows`, in a project or
-not (scripts/, a folder outside the projects); in a `*.py` also `from duck_lab.nav import <alias>` (one line or a parenthesis) and `from duck_lab.plugins import
-interfaces`. A path with slashes (`duck_lab/nav/frames.py`, an old file read from git or a base checkout) is not read. The history folders (HISTORY_DIRS)
+not (scripts/, a folder outside the projects); in a `*.py` also `from duck.nav import <alias>` (one line or a parenthesis) and `from duck.plugins import
+interfaces`. A path with slashes (`duck/nav/frames.py`, an old file read from git or a base checkout) is not read. The history folders (HISTORY_DIRS)
 keep the paths as they were when written; this file and its self-test name them and are not read.
 
-What it cannot see: a module named in a string (`python -m duck_lab.x`, `importlib`), a `PYTHONPATH` or `sys.path`
+What it cannot see: a module named in a string (`python -m duck.x`, `importlib`), a `PYTHONPATH` or `sys.path`
 trick, an import in a file outside a project's folders. It reads imports, not behaviour.
 
 Two lists record what the table does not allow yet: EXCEPTIONS (permanent, each with its retiring RFC) and BASELINE
@@ -61,14 +61,14 @@ MODULES = {
     "mission_control": "mission_control",
     "nxt_lab": "nxt_lab",
     "outpost_runner": "outpost_runner",
-    "duck_lab": "duck_lab",
+    "duck": "duck",
     # the duck's navigator, a unit of its own (RFC-0022): it never imports the runner or the host library
-    "duck_lab.joints": "duck_nav",
-    "duck_lab.nav": "duck_nav",
-    "duck_lab.payload": "duck_nav",
-    "duck_lab.plugins": "duck_nav",
-    "duck_lab.profile": "duck_nav",
-    "duck_lab.robot": "duck_nav",
+    "duck.joints": "duck_nav",
+    "duck.nav": "duck_nav",
+    "duck.payload": "duck_nav",
+    "duck.plugins": "duck_nav",
+    "duck.profile": "duck_nav",
+    "duck.robot": "duck_nav",
 }
 
 # who may import whom, in a project's source: libraries import only libraries, apps never import apps, robots never apps;
@@ -91,15 +91,15 @@ ALLOWED = {
     "mission_control": {"robotgate", "runfile", "missions"},
     "nxt_lab": {"runfile", "robotgate"},
     "duck_nav": {"runfile", "robotgate", "worldmodel", "navcore"},
-    "duck_lab": {"runfile", "robotgate", "worldmodel", "outpost_host", "outpost_runner", "duck_nav", "navcore"},
+    "duck": {"runfile", "robotgate", "worldmodel", "outpost_host", "outpost_runner", "duck_nav", "navcore"},
 }
 
 # tests, probes and perf scripts of a project also drive neighbours: Chromium through the Observatory's shots, a run's writer
 TESTS_EXTRA = {
     "observatory": set(),
-    "mission_control": {"runfile", "observatory", "duck_lab", "duck_nav", "outpost_runner", "worldmodel", "outpost_host"},
+    "mission_control": {"runfile", "observatory", "duck", "duck_nav", "outpost_runner", "worldmodel", "outpost_host"},
     "nxt_lab": {"observatory"},
-    "duck_lab": set(),
+    "duck": set(),
 }
 
 # modules of an allowed unit that a unit's source still may not import: the navigator gets everything as arguments from whoever
@@ -129,21 +129,21 @@ BASELINE = {}
 KIND_FIELDS = {"truth_port", "scene_dir", "microduck_rl", "scenarios", "sockets"}
 
 # where a KIND_FIELDS name is not a read of a host, or the rules let the duck's own code read the duck's host: `sockets` is also the
-# dictionary the navigator is handed (duck_lab.nav, unit duck_nav: it never imports the host library), and the duck's probes are not
+# dictionary the navigator is handed (duck.nav, unit duck_nav: it never imports the host library), and the duck's probes are not
 # the runner (RFC-0028 rule 5)
 OWN_FIELDS = {"duck_nav": {"sockets"}}
 PROBES = ("robots", "duck", "sim", "probes")
 
 SKIP_DIRS = {".venv", "__pycache__", "node_modules", ".git", "site"}
 
-# RFC-0038 step 8: what was a module alias of a navcore module, with the module that stands in its place (duck_lab.nav.explore_run is
-# navcore.explorer); duck_lab.nav.cliff is no module at all (its numbers are the duck's profile: sensors.tof8x8.mount)
+# RFC-0038 step 8: what was a module alias of a navcore module, with the module that stands in its place (duck.nav.explore_run is
+# navcore.explorer); duck.nav.cliff is no module at all (its numbers are the duck's profile: sensors.tof8x8.mount)
 REMOVED = {"anomaly": "navcore.anomaly", "camera": "navcore.camera", "client": "navcore.client", "contract": "navcore.contract",
            "decision": "navcore.decision", "explore": "navcore.explore", "explore_run": "navcore.explorer", "follow": "navcore.follow",
            "frames": "navcore.frames", "grid": "navcore.grid", "pace": "navcore.pace", "side_drops": "navcore.side_drops",
            "stuck": "navcore.stuck", "sweep": "navcore.sweep"}
 GONE = {"cliff": "the duck's profile (sensors.tof8x8.mount)"}
-_REMOVED_RX = re.compile(r"duck_lab\.nav\.(" + "|".join(sorted(list(REMOVED) + list(GONE), key=len, reverse=True)) + r")\b|duck_lab\.plugins\.interfaces\b")
+_REMOVED_RX = re.compile(r"\bduck\.nav\.(" + "|".join(sorted(list(REMOVED) + list(GONE), key=len, reverse=True)) + r")\b|\bduck\.plugins\.interfaces\b")
 
 # ADR-0039: the NXT's kinematic simulator is gone: its host kind, `--engine`, the World class (WorldParams, Box, load_scene and check_start stay in
 # nxt_lab.world) and the robots.nxt-mujoco robot folder (it is robots.nxt-registered). A live file naming one fails; a line saying
@@ -244,7 +244,7 @@ def body_uses(tree: ast.AST):
 
 
 def removed_paths(root: Path) -> list:
-    """RFC-0038 step 8 and ADR-0039: "file:line: ..." for every line of a live text file that names a removed alias, duck_lab.nav.cliff or the removed kinematic engine."""
+    """RFC-0038 step 8 and ADR-0039: "file:line: ..." for every line of a live text file that names a removed alias, duck.nav.cliff or the removed kinematic engine."""
     out = []
     for dirpath, dirs, files in os.walk(root):
         here = Path(dirpath).relative_to(root).parts
@@ -272,9 +272,9 @@ def removed_paths(root: Path) -> list:
                 except SyntaxError:
                     tree = None
                 for node in ast.walk(tree) if tree else ():
-                    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in ("duck_lab.nav", "duck_lab.plugins"):
+                    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in ("duck.nav", "duck.plugins"):
                         for a in node.names:
-                            if (node.module == "duck_lab.nav" and (a.name in REMOVED or a.name in GONE)) or (node.module == "duck_lab.plugins" and a.name == "interfaces"):
+                            if (node.module == "duck.nav" and (a.name in REMOVED or a.name in GONE)) or (node.module == "duck.plugins" and a.name == "interfaces"):
                                 hits.setdefault(a.lineno, f"{node.module}.{a.name}")
                     if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "nxt_lab.world":
                         for a in node.names:

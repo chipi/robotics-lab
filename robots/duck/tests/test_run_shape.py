@@ -1,6 +1,6 @@
 """The duck's run file is unchanged by the robot-neutral run writer (RFC-0038 step 9c, the row's proof): four goal runs of the scenario harness
 (navsim: a reach, a doorway, a goal held off by a remembered drop, a stuck robot), each with a depth frame and signals before and after, are
-written through duck_lab.nav.runlog.RunLog to a temporary folder and read back; the digest of each run's records (the run record, with its
+written through duck.nav.runlog.RunLog to a temporary folder and read back; the digest of each run's records (the run record, with its
 robot, writer and declared signals, every tick, event, segment, depth frame and signals record) is the one the duck's own RunLog wrote
 before the move to navcore.runlog, pinned here. The uuid and the start time are fixed; nothing else is normalised. No range frame is in a
 duck run. No simulator. Run: cd robots/duck && uv run python tests/test_run_shape.py"""
@@ -16,7 +16,7 @@ from pathlib import Path
 from runfile import mcapio
 
 from navsim import build, summary
-from duck_lab.nav.runlog import RunLog
+from duck.nav.runlog import RunLog
 
 failures = []
 

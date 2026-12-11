@@ -3,8 +3,8 @@
 import math
 import sys
 
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load
 
 SENSOR = Tof8x8(load("sim"))
 FROM_M, TO_M, HALF_WIDTH_M = SENSOR.view.from_m, SENSOR.view.to_m, SENSOR.view.half_width_m

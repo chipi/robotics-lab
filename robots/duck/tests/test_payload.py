@@ -22,7 +22,7 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
-for module, what in (("duck_lab.payload", "the payload"), ("duck_lab.nav.server", "Mission Control's navigator API (RFC-0021 step 6)")):
+for module, what in (("duck.payload", "the payload"), ("duck.nav.server", "Mission Control's navigator API (RFC-0021 step 6)")):
     code = f"import sys, {module}; print(sorted(m for m in sys.modules if m.split('.')[0] in ('outpost_host', 'outpost_runner')))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     check(f"importing {what} loads no host library (simhost: the host file, the reset, the truth sampler) and no runner (outpost_runner, RFC-0022)",
@@ -30,7 +30,7 @@ for module, what in (("duck_lab.payload", "the payload"), ("duck_lab.nav.server"
 
 import inspect  # noqa: E402
 
-from duck_lab.nav import run as nav_run  # noqa: E402
+from duck.nav import run as nav_run  # noqa: E402
 
 check("the navigator cannot be handed the truth: no `body` among its arguments, no truth reader in its module, and "
       "host_links gives sockets only (RFC-0021 step 6)",

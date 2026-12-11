@@ -2,7 +2,7 @@
 
     nice apps/observatory/.venv/bin/python scripts/stabilize/check_a.py [--raw-root R] [--data-root D] [--only PREFIX] [--json out]
 
-Exit 1 when any statement is BROKEN. Nothing from outpost_runner, the observatory or duck_lab is used (see common.py).
+Exit 1 when any statement is BROKEN. Nothing from outpost_runner, the observatory or duck is used (see common.py).
 """
 import argparse
 import json

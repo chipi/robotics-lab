@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from navsim import build, norm
-from duck_lab import payload
+from duck import payload
 from navcore.explorer import Explorer
 from runfile.jsonrpc import UnknownMethod
 

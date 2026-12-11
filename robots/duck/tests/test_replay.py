@@ -16,17 +16,17 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab import replay
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.plugins.tof8x8 import rotate
+from duck import replay
+from duck.plugins.tof8x8 import Tof8x8
+from duck.plugins.tof8x8 import rotate
 from navcore.frames import Localizer
-from duck_lab.nav.run import Navigator, load_tof
+from duck.nav.run import Navigator, load_tof
 from navcore.decision import decision
 from navcore.goals import NO_PROGRESS_S, Progress
-from duck_lab.plugins.tof8x8 import FrameView
-from duck_lab.nav.runlog import RunLog, SIGNALS
+from duck.plugins.tof8x8 import FrameView
+from duck.nav.runlog import RunLog, SIGNALS
 from navcore.side_drops import SuspectMemory
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 
 P = load_profile("sim")
 FIX = P.localisation.fix
@@ -302,7 +302,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("load_tof: no robot is the real duck's mounting (cliff.py's defaults)",
           load_tof(None) == {"pitch_offset_deg": 3.0, "range_kind": "axial"}, load_tof(None))
     # A navigator applies its robot's mounting when it starts (its sockets stubbed: no simulator here).
-    from duck_lab.nav import run as nav_run
+    from duck.nav import run as nav_run
     HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
     real = {k: getattr(HOME, k) for k in ("Rpc", "StateStream")}
     real_open = Tof8x8.open
@@ -316,7 +316,7 @@ with tempfile.TemporaryDirectory() as tmp:
         real_nav = Navigator(stub, calibration=None)
         default_applied = (real_nav.range.pitch_offset_rad, real_nav.range.range_kind) == (math.radians(3.0), "axial")
         # a stored version (phase 5 step 1): a copy of the profile with one number changed, as profiles/duck/7.json
-        from duck_lab.profile import PROFILE
+        from duck.profile import PROFILE
         store = Path(tempfile.mkdtemp(prefix="profiles-")) / "duck"
         store.mkdir()
         v7 = json.loads(PROFILE.read_text())
@@ -492,7 +492,7 @@ check("... the rest of the time still does", pr.update(1.0, 1.0 + NO_PROGRESS_S 
 # ~20° under the default command of zeros; sending those measured angles back as the command ratcheted the head down
 # glance by glance (neck 44°, pitch 83° for the rest of the walk) and the odometry then read 10-14 % short
 # (sim/probes/head_after_glance.py)
-import duck_lab.nav.run as _run  # noqa: E402
+import duck.nav.run as _run  # noqa: E402
 
 
 nv = navigator()

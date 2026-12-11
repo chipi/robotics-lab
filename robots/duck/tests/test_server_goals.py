@@ -16,7 +16,7 @@ import types
 from pathlib import Path
 
 from navsim import build, norm
-from duck_lab.nav import server
+from duck.nav import server
 from navcore.explorer import Explorer
 
 HOME_E = sys.modules[Explorer.run.__module__]

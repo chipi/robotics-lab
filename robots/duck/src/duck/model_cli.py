@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from duck_lab.plugins.learned import LAYER
+from duck.plugins.learned import LAYER
 
 
 def declare(model: Path, robot: str, layer: str) -> dict:

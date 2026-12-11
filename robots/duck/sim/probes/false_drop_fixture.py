@@ -13,7 +13,7 @@ from runfile import keys
 from runfile.mcapio import Follower
 
 from cliff_shim import cliff
-from duck_lab.replay import state_of
+from duck.replay import state_of
 
 STOP_M, FRAMES_NEEDED, LEAD_S, TAIL_S = 0.6, 3, 3.0, 1.0
 OUT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "flat_false_stops.json"

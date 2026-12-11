@@ -142,7 +142,7 @@ for cell in (0, -0.05, math.nan, "0.05", True):
     check(f"a planner's cell of {cell!r} is refused", ok)
 
 check("this test loaded no image or YAML library, no scene reader and no robot's package",
-      not [n for n in sys.modules if n.split(".")[0] in ("PIL", "pxr", "yaml", "duck_lab", "lego_lab", "nxt_lab")] and "runfile.scenefile" not in sys.modules)
+      not [n for n in sys.modules if n.split(".")[0] in ("PIL", "pxr", "yaml", "duck", "lego_lab", "nxt_lab")] and "runfile.scenefile" not in sys.modules)
 
 print("test_prior_map", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

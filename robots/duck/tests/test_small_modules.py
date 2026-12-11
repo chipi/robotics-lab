@@ -2,7 +2,7 @@
 anomaly (the record, the gates and watches, the returns, the room verdict), recovery (the pure choices) and body (robotd's state
 and health as signals, BodyWatch, StopWatch). Written against the code before it moved to navcore and before the duck's remainder
 was split from it, and kept unchanged after: every threshold at, under and over, the events' fields, the numbers as they stand.
-Everything is reached through `duck_lab.nav.<module>`, the path the navigator and the other tests use. No simulator.
+Everything is reached through `duck.nav.<module>`, the path the navigator and the other tests use. No simulator.
 Run: cd robots/duck && uv run python tests/test_small_modules.py"""
 
 import math
@@ -10,10 +10,10 @@ import sys
 import threading
 import time
 
-from duck_lab.joints import JOINTS
-from duck_lab.nav import body, guardrails, recovery
+from duck.joints import JOINTS
+from duck.nav import body, guardrails, recovery
 from navcore import anomaly as anom
-from duck_lab.nav.guardrails import Guard, RobotSide, keepout_points
+from duck.nav.guardrails import Guard, RobotSide, keepout_points
 from runfile.navcontract import GUARDRAILS
 
 failures = []

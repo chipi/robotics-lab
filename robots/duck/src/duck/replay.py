@@ -21,8 +21,8 @@ from runfile.catalog import default_data
 from runfile.mcapio import FINAL, LIVE, Follower
 from runfile.profile import Profile
 
-from duck_lab.plugins.tof8x8 import Tof8x8
-from duck_lab.profile import load as load_profile
+from duck.plugins.tof8x8 import Tof8x8
+from duck.profile import load as load_profile
 
 TOL = 1e-9
 SAMPLE = 5            # how many differences are shown, not only counted

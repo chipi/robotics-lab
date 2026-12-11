@@ -1,5 +1,5 @@
 """Before "trapped": the pure choices of a recovery at a pose (RFC-0038 step 6a; the duck's story and numbers are in
-duck_lab/nav/recovery.py).
+duck/nav/recovery.py).
 
 A refusal at a pose says the pose is tight, not that the target is out of reach. So a refusal first costs a recovery at that pose: a
 creep forward when the range sensor shows room ahead, else an arc away from the nearest hazard, then a stand for the map's survey.

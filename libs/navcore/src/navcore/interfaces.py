@@ -297,7 +297,7 @@ RULES = "rules@1"      # the local controller a profile that names none gets; a 
 
 
 class RunWriter(Protocol):
-    """What the navigator asks of a run log (`navcore.runlog.RunLog` is the one for any robot; the duck's, `duck_lab.nav.runlog.RunLog`, is a use of it); a run with none passes None."""
+    """What the navigator asks of a run log (`navcore.runlog.RunLog` is the one for any robot; the duck's, `duck.nav.runlog.RunLog`, is a use of it); a run with none passes None."""
 
     def new_session(self) -> int: ...
 
@@ -310,7 +310,7 @@ class RunWriter(Protocol):
 
 class Recovery(Protocol):
     """A robot's recovery at a pose (navcore.recovery has the choices; the numbers are the robot's). The navigator reads the numbers and
-    calls the functions at each use, so a module of constants and wrappers satisfies it (duck_lab.nav.recovery)."""
+    calls the functions at each use, so a module of constants and wrappers satisfies it (duck.nav.recovery)."""
 
     CREEP_M: float             # how far a creep goes
     CREEP_FLOOR_MM: float      # the range sensor's reading at the end of a creep

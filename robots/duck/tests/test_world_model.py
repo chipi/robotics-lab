@@ -146,7 +146,7 @@ check("with the default detection probability, seen in some looks but not all", 
 # ---- no-camera and costs-off invariance: every grid the brain builds is the one it built before objects ------------
 import threading  # noqa: E402
 
-from duck_lab.nav.run import Navigator  # noqa: E402
+from duck.nav.run import Navigator  # noqa: E402
 
 nav = Navigator.__new__(Navigator)
 nav._init_capture()

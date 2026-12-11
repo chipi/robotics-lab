@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 
 from navcore.frames import Localizer
-from duck_lab.nav.run import Navigator, load_tof
+from duck.nav.run import Navigator, load_tof
 from navcore.side_drops import SuspectMemory
-from duck_lab.plugins.tof8x8 import Tof8x8
+from duck.plugins.tof8x8 import Tof8x8
 from navcore.goals import NAV_FIXES, nav_fixes
-from duck_lab.profile import load as load_profile
-from duck_lab.replay import state_of
+from duck.profile import load as load_profile
+from duck.replay import state_of
 
 P = load_profile("sim")
 FX = json.load(open(Path(__file__).parent / "fixtures" / "stand_ch3_s2.json"))

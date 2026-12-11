@@ -10,11 +10,11 @@ import types
 from navcore.anomaly import Returns
 from navcore.frames import Localizer, compose, move_grid, move_xy
 from navcore.grid import LETHAL_COST, CostGrid
-from duck_lab.nav.run import Navigator
+from duck.nav.run import Navigator
 from navcore.side_drops import SuspectMemory
-from duck_lab.plugins.mapd import Mapd
+from duck.plugins.mapd import Mapd
 from navcore.memory import LOW_CELL_M
-from duck_lab.profile import load
+from duck.profile import load
 from worldmodel.objects import Part, load_kinds
 from worldmodel.semantic_map import SemanticMap, Tracked
 

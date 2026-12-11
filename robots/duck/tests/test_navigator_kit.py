@@ -8,10 +8,10 @@ import math
 import sys
 import types
 
-from duck_lab.nav import recovery as duck_recovery
-from duck_lab.nav.kit import DUCK_KIT
-from duck_lab.nav.run import Navigator
-from duck_lab.profile import load
+from duck.nav import recovery as duck_recovery
+from duck.nav.kit import DUCK_KIT
+from duck.nav.run import Navigator
+from duck.profile import load
 from navcore.interfaces import no_calibration
 from navcore.mapsource import LiveMap
 

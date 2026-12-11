@@ -28,13 +28,13 @@ import legacy_rows
 
 from navcore import frames as new_frames
 from navcore.frames import compose, inverse
-from duck_lab.profile import load as load_profile
+from duck.profile import load as load_profile
 from worldmodel.objects import load_kinds
 from worldmodel.relocalise import Relocaliser
 from worldmodel.semantic_map import Detection, SemanticMap
 
 REPO = Path(__file__).resolve().parents[4]
-FRAMES = "robots/duck/src/duck_lab/nav/frames.py"
+FRAMES = "robots/duck/src/duck/nav/frames.py"
 LOC = load_profile("sim").localisation
 
 

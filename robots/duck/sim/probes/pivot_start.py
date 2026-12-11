@@ -13,12 +13,12 @@ from pathlib import Path
 import outpost_host
 from outpost_host.duckworld import world_file
 from navcore.follow import FollowState, step
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.profile import load as load_profile
+from duck.plugins.duck_walk import DuckWalk
+from duck.profile import load as load_profile
 
 PROFILE = load_profile("sim")
 LOCO = PROFILE.locomotion
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 scene_id, side, tries = sys.argv[1], sys.argv[2], int(sys.argv[3])
 scene_xml = world_file(outpost_host.load(), scene_id)

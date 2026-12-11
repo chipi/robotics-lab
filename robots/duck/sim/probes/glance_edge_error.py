@@ -19,7 +19,7 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab import replay
+from duck import replay
 from navcore.frames import compose, inverse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

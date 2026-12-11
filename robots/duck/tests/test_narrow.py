@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 from navcore.grid import CostGrid
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.profile import load
+from duck.nav.run import Navigator
+from duck.plugins.duck_walk import DuckWalk
+from duck.profile import load
 from navcore.goals import goal_ring, goal_rings, plan_narrowing
 
 failures = []

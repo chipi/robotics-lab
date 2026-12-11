@@ -9,10 +9,10 @@ import sys
 import time
 
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
-from duck_lab.plugins.duck_walk import DuckWalk
+from duck.nav.run import Navigator
+from duck.plugins.duck_walk import DuckWalk
 from navcore.plugins.rules import Rules
-from duck_lab.profile import load
+from duck.profile import load
 
 failures = []
 
@@ -129,7 +129,7 @@ check("a state with only an IMU adds no odometry", "odom_raw" not in rows(partia
 
 # The measured joint angles (ADR-0016): robotd's 15, in its order, become the run's joint_* signals; a state with another
 # count says nothing about them (a joint guessed into the wrong name is worse than none).
-from duck_lab.nav.runlog import JOINTS, SIGNALS  # noqa: E402
+from duck.nav.runlog import JOINTS, SIGNALS  # noqa: E402
 
 nav = Navigator.__new__(Navigator)
 nav._init_capture()

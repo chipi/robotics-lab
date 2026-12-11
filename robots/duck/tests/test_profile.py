@@ -14,7 +14,7 @@ import math
 import sys
 from pathlib import Path
 
-from duck_lab.nav import run
+from duck.nav import run
 from outpost_runner.sim_camera import DEFAULTS as CAMERA_DEFAULTS
 from runfile.profile import FormatError, Profile, load_profile, merge_variant, numbers, validate_profile
 from worldmodel.objects import DUCK_LIMITS
@@ -386,7 +386,7 @@ check("Profile: a table of numbers stays a plain dict",
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
 
-from duck_lab.profile import load as load_duck  # noqa: E402
+from duck.profile import load as load_duck  # noqa: E402
 from runfile.profilestore import Store  # noqa: E402
 
 tmp = Path(tempfile.mkdtemp(prefix="duck-profile-"))

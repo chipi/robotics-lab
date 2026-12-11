@@ -3,7 +3,7 @@
     lab-nav-server --data /work/robotics-lab/data --out state/nav      # the host file's sockets, its gate's for the robot
 
 Mission Control talks to this as it talked to the navigator API (the same methods, on the same TCP address), and every
-call passes through unchanged to the navigator API (the robot's registered NAVIGATOR_API: duck_lab.nav.server for the
+call passes through unchanged to the navigator API (the robot's registered NAVIGATOR_API: duck.nav.server for the
 duck), which this starts as its own process with only the robot's sockets and the camera's: `robot` and `depth` always, `map` only
 when the robot's profile names a map source (`localisation.source`; the duck's mapd. The NXT's connector has no map, RFC-0038 step 9b).
 What the navigator does not get stays here:

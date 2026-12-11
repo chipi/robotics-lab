@@ -29,7 +29,7 @@ from outpost_runner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 BAR_X, BAR_DEEP_M, TICK_S, STUCK_M, STUCK_S, START_S = 0.6, 0.04, 0.1, 0.02, 3.0, 6.0
 LENGTH_M = 4.0

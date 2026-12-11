@@ -16,7 +16,7 @@ from pathlib import Path
 from cliff_shim import cliff
 import outpost_host
 from outpost_host.duckworld import world_file
-from duck_lab.nav.run import Navigator, host_links
+from duck.nav.run import Navigator, host_links
 
 GLANCE_X_M, GLANCE_Y_M = 0.25, 0.45          # the floor point aimed at, in the trunk frame (ahead, aside)
 FLOOR_Z_M = -0.116                            # the floor below the trunk's origin (stand height)

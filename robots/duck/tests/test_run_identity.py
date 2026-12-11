@@ -12,14 +12,14 @@ from pathlib import Path
 
 from runfile.mcapio import Follower
 
-from duck_lab import payload
-from duck_lab.nav import run as nav_run
+from duck import payload
+from duck.nav import run as nav_run
 HOME = __import__("sys").modules[nav_run.Navigator.go_to.__module__]      # the module the navigator's code runs in: where its globals are patched
-from duck_lab.nav import server
+from duck.nav import server
 from navcore.follow import Twist
-from duck_lab.nav.run import Navigator
-from duck_lab.nav.runlog import RunLog
-from duck_lab.plugins.tof8x8 import Tof8x8
+from duck.nav.run import Navigator
+from duck.nav.runlog import RunLog
+from duck.plugins.tof8x8 import Tof8x8
 
 failures = []
 
@@ -56,7 +56,7 @@ try:
     except ValueError as e:
         refused = "simulator" in str(e)
     check("must fail: the payload for the real duck refuses it", refused)
-    cli = subprocess.run([sys.executable, "-m", "duck_lab.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
+    cli = subprocess.run([sys.executable, "-m", "duck.payload", "--robot", "r", "--depth", "d", "--map", "m", "--listen", str(tmp / "p.sock"),
                           "--out", str(tmp / "cli"), "--data", str(tmp / "cli-data"), "--scene", "apartment", "--name", "n",
                           "--variant", "real", "--depth-impairment", "5"], capture_output=True, text=True, timeout=120)
     check("must fail: duck-payload --variant real --depth-impairment is refused at the command line, before anything starts",

@@ -92,7 +92,7 @@ class Recorder:
                                                data=json.dumps(schema).encode())
             self._channels[topic] = self._writer.register_channel(topic=topic, message_encoding="json", schema_id=sid)
             self._seq[topic] = self.counts[topic] = 0
-        self._writer.add_metadata("duck_lab.run", {k: str(v) for k, v in metadata.items()})
+        self._writer.add_metadata("duck.run", {k: str(v) for k, v in metadata.items()})
 
     def write(self, topic: str, message: dict, log_time_ns: int | None = None) -> None:
         now = log_time_ns or time.time_ns()
@@ -161,7 +161,7 @@ def add_frames(src: Path, dst: Path) -> dict:
 
     with open(src, "rb") as f:
         reader = make_reader(f)
-        meta = {m.name: m.metadata for m in reader.iter_metadata()}.get("duck_lab.run", {})
+        meta = {m.name: m.metadata for m in reader.iter_metadata()}.get("duck.run", {})
         rec = Recorder(dst, meta)
         for _schema, channel, message in reader.iter_messages(log_time_order=True):
             if channel.topic in rec.counts and channel.topic != "/tf":

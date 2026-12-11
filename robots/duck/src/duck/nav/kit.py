@@ -3,9 +3,9 @@ and what it adds to the calibration event (the range sensor's mount, under `tof`
 
 The callables go through the modules at each call, so a test that replaces `plugins.load` or sets a number in `nav.recovery` is heard."""
 
-from duck_lab import plugins
-from duck_lab.joints import JOINTS
-from duck_lab.nav import recovery
+from duck import plugins
+from duck.joints import JOINTS
+from duck.nav import recovery
 from navcore.interfaces import RobotKit
 
 

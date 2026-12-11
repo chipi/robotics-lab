@@ -8,10 +8,10 @@ naming it (a profile that asks for `duck-walk@2` is not the duck of this checkou
 Plugins are Python classes only (RFC-0020 §7, question 3); a process boundary is for a robot driven by another runtime.
 """
 
-from duck_lab.plugins.duck_walk import DuckWalk
-from duck_lab.plugins.duck_head import DuckHead
-from duck_lab.plugins.mapd import Mapd
-from duck_lab.plugins.tof8x8 import Tof8x8
+from duck.plugins.duck_walk import DuckWalk
+from duck.plugins.duck_head import DuckHead
+from duck.plugins.mapd import Mapd
+from duck.plugins.tof8x8 import Tof8x8
 from navcore.interfaces import LocalController
 from navcore import plugins as core
 from navcore.plugins import INTERFACES
@@ -34,7 +34,7 @@ def local_controller(profile, setting: dict | None = None, tick_s: float = 0.1):
     if setting and setting.get("name", "rules") != "rules":
         if setting["name"] != "learned":
             raise LookupError(f"no local controller {setting['name']!r} (the overrides are rules and learned)")
-        from duck_lab.plugins.learned import Learned
+        from duck.plugins.learned import Learned
         return Learned(profile, setting["model"], tick_s, setting.get("model_rate"), bool(setting.get("lateral")), bool(setting.get("floor")),
                        bool(setting.get("pivot")))
     spec = profile.plugins.data.get("local_controller", "rules@1")

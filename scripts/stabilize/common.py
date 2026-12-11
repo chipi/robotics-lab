@@ -1,6 +1,6 @@
 """Shared loading and geometry for the stabilisation checks (STABILIZE.md groups A and B).
 
-Independence rule: nothing here imports outpost_runner, the observatory or duck_lab. The only project code used is
+Independence rule: nothing here imports outpost_runner, the observatory or duck. The only project code used is
 `runfile.mcapio.read`, to open the .mcap records. Every number below (distances, crossings, rtf, yaw) is computed here from
 the raw files: truth.jsonl, scene.xml, result.json, ticks.jsonl, scene.json and the profile's thresholds.
 """
