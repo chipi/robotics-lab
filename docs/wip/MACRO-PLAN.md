@@ -47,7 +47,7 @@ until the gate passes, except where it says "in parallel".
 
 ### Phase B1. The global names (before the core-path fix)
 
-The names that live on every machine, in production and in other repos, so they are changed once
+The names that live on every machine and in production, so they are changed once
 (ADR-0041 decision 11):
 
 - the packages: `labrunner` → `outpost_runner`, `simhost` → `outpost_host`, `legoconnect` →
@@ -59,10 +59,12 @@ The names that live on every machine, in production and in other repos, so they 
 - the variables `ROBOTICS_LAB_*` → `OUTPOST_*`, except `ROBOTICS_LAB_HOST` and
   `ROBOTICS_LAB_SIM_LOCK*`, which phase C removes; `MINIVIEW_*` dropped;
 - the folders `~/.config/outpost/` and `~/.local/state/outpost/`, with the operator's go per
-  machine (this workstation, the Mac mini, the DGX);
+  machine (this workstation, the X3, is the only one with them; checked 2026-12-11);
 - the production deploy (`scripts/deploy.py`, the compose files), with a rollback and the
   operator's go;
-- the same pass in robotics-evals, microduck-nav and the homelab;
+- other repos: none to change. robotics-evals, microduck-nav and the homelab only cite this
+  repo's old module paths in comments and dated documents, and import nothing from it (checked
+  2026-12-11);
 - the retirements: `nav2/`, `robots/lego`, the `duck-*` aliases, `miniview`; the duplicate `Rpc`
   (consolidations 9 and 11);
 - new optional run fields `environment`, `simulator` and `engine`, with no version change; old
@@ -77,7 +79,8 @@ Commands, Make targets and flags keep their names until B2.
   runs, history and the two exempt variables.
 - The duck's simulated goal runs through Mission Control (`sim_duck.py` today) with the same outcome
   as before.
-- The Mac mini's deploy is green (`deploy-verify`).
+- The deployed stack on the X3 is redeployed under the new names and its smoke passes
+  (`scripts/deploy.py smoke`).
 
 ### Phase C. The core path (the LEGO fix and bring-up)
 

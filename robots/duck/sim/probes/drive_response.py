@@ -15,8 +15,8 @@ import math
 import socket
 import time
 
-import simhost
-from simhost.duckworld import world_file
+import outpost_host
+from outpost_host.duckworld import world_file
 
 ap = argparse.ArgumentParser()
 ap.add_argument("mode", choices=["turn", "walk"])
@@ -27,12 +27,12 @@ ap.add_argument("--stand", type=float, default=3.0, help="seconds of zero comman
 ap.add_argument("--vx", type=float, default=0.0, help="forward speed beside the turn (turn mode)")
 ap.add_argument("--scene", default=None, help="a scenario id (ch1-s1) under the host's scenarios; default: the simulator's own scene")
 args = ap.parse_args()
-host = simhost.load()
+host = outpost_host.load()
 
 
 def run(value: float) -> None:
-    simhost.reset(host, *([str(world_file(host, args.scene))] if args.scene else []))
-    body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
+    outpost_host.reset(host, *([str(world_file(host, args.scene))] if args.scene else []))
+    body = socket.create_connection(outpost_host.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 
     def pose():
@@ -83,4 +83,4 @@ try:
     for v in args.values:
         run(v)
 finally:
-    simhost.down(host)
+    outpost_host.down(host)

@@ -24,7 +24,7 @@ import time
 import types
 
 from labrunner.scene import Scene, slab, wall
-import simhost
+import outpost_host
 from labrunner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
@@ -65,9 +65,9 @@ def unwrap(yaws: list) -> list:
 
 def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) -> dict:
     sc = scene(h, k)
-    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
-    nav = Navigator(**host_links(simhost.load()))
-    truth = simhost.truth_reader(simhost.load())
+    outpost_host.reset(outpost_host.load(), str(outpost_host.world(outpost_host.load(), sc)))
+    nav = Navigator(**host_links(outpost_host.load()))
+    truth = outpost_host.truth_reader(outpost_host.load())
     try:
         past = BAR_X + BAR_DEEP_M + 0.25
         ts, yaws, ys, xs, lowest = [], [], [], [], 1.0
@@ -102,9 +102,9 @@ def trial(h: float | None, trim: float, k: int, speed: float, seconds: float) ->
 
 def nav_trial(h: float, deadband: float, k: int, seconds: float, pace: bool = True) -> dict:
     sc = scene(h, k)
-    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
-    nav = Navigator(**host_links(simhost.load()))
-    truth = simhost.truth_reader(simhost.load())
+    outpost_host.reset(outpost_host.load(), str(outpost_host.world(outpost_host.load(), sc)))
+    nav = Navigator(**host_links(outpost_host.load()))
+    truth = outpost_host.truth_reader(outpost_host.load())
     try:
         nav.locomotion.deadband = deadband
         if not pace:

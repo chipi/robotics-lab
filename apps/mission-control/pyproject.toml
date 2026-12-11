@@ -17,7 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "labrunner",
-    "simhost",
+    "outpost-host",
 ]
 
 # The gate (RFC-0017) and mission planning (RFC-0030) are libraries (libs/gate, libs/missions), path sources like the run format, so there is one copy of the rules.
@@ -26,7 +26,7 @@ labrunner = { path = "../../libs/runner", editable = true }
 robotgate = { path = "../../libs/gate", editable = true }
 missions = { path = "../../libs/missions", editable = true }
 runfile = { path = "../../libs/runfile", editable = true }
-simhost = { path = "../../libs/simhost", editable = true }
+outpost-host = { path = "../../libs/simhost", editable = true }
 worldmodel = { path = "../../libs/worldmodel", editable = true }
 
 [project.scripts]

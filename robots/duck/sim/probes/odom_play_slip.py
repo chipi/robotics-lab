@@ -17,19 +17,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from navcore.client import StateStream  # noqa: E402
-import simhost  # noqa: E402
-from simhost import simulator  # noqa: E402
+import outpost_host  # noqa: E402
+from outpost_host import simulator  # noqa: E402
 
 out = Path(sys.argv[1])
 speeds = [float(v) for v in (sys.argv[2] if len(sys.argv) > 2 else "0.2,0.3").split(",")]
 seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 8.0
 walks = int(sys.argv[4]) if len(sys.argv) > 4 else 2
 out.mkdir(parents=True, exist_ok=True)
-host = simhost.load()
+host = outpost_host.load()
 print("up: duck-sim on the backlash scene, mapd fresh", flush=True)
 simulator.reset(host, "backlash")
 try:
-    body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
+    body = socket.create_connection(outpost_host.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
     rpc = socket.socket(socket.AF_UNIX); rpc.connect(str(host.sockets["robot"])); rf = rpc.makefile("rw")
     mapd = socket.socket(socket.AF_UNIX); mapd.connect(str(host.sockets["map"])); mf = mapd.makefile("rw")

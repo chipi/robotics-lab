@@ -1,5 +1,5 @@
-"""Reset the simulator to the dock with a fresh mapd (the host's reset, simhost.reset), as duck-eval does before each goal."""
-import simhost
+"""Reset the simulator to the dock with a fresh mapd (the host's reset, outpost_host.reset), as duck-eval does before each goal."""
+import outpost_host
 
-simhost.reset(simhost.load(), "apartment_backlash")
+outpost_host.reset(outpost_host.load(), "apartment_backlash")
 print("RESET OK")

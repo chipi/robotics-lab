@@ -267,7 +267,7 @@ The **navigator API** answers `goal.anomaly {kind, summary, values?}`: an anomal
 measured and the navigator cannot see, recorded once per kind in the run (source `harness`) and
 served in `goal.status`'s `anomalies` as any other (phase 5 item 4b unit B8). The only kind is
 `rtf_low`: the simulator's real-time factor (its simulated seconds per wall second since the
-goal's first truth sample) read under the runner's threshold (`simhost.truth.RTF_LOW`, 0.95, a
+goal's first truth sample) read under the runner's threshold (`outpost_host.truth.RTF_LOW`, 0.95, a
 guess; `lab-nav-server --rtf-low`) after 5 s of wall time, with `values {sim_s, wall_s, rtf,
 below}`. Severity `minor`: the robot is not unfit, the simulator is slow. The goal goes on; **the
 run has no verdict**: the runner records `no_verdict` and the clock in the run's `runner.json`, and

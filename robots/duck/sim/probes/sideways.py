@@ -11,7 +11,7 @@ reading), and the speed across against the speed asked.
 Default: sideways alone (vx 0), vy +-0.05, 0.1, 0.2, 0.3, and one forward leg at 0.2 m/s as the reference.
 `walking`: sideways on top of a 0.2 m/s forward walk, as a residual would add it (vy +-0.05, 0.1, 0.12, M2a's lateral limit),
 with three forward-only legs as the reference for the drift across and the turn.
-The simulator is stopped at the end (simhost.down).
+The simulator is stopped at the end (outpost_host.down).
 """
 import json
 import math
@@ -19,7 +19,7 @@ import socket
 import sys
 import time
 
-import simhost  # noqa: E402
+import outpost_host  # noqa: E402
 
 FELL_M = 0.10
 seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 3.0
@@ -28,12 +28,12 @@ if walking:
     LEGS = [(0.2, 0.0)] + [(0.2, s * v) for v in (0.05, 0.1, 0.12) for s in (1, -1)] + [(0.2, 0.0), (0.2, 0.0)]
 else:
     LEGS = [(0.2, 0.0)] + [(0.0, s * v) for v in (0.05, 0.1, 0.2, 0.3) for s in (1, -1)]
-host = simhost.load()
+host = outpost_host.load()
 
 
 def leg(vx, vy):
-    simhost.reset(host)
-    body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
+    outpost_host.reset(host)
+    body = socket.create_connection(outpost_host.truth_address(host)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
     rpc = socket.socket(socket.AF_UNIX); rpc.connect(str(host.sockets["robot"])); rf = rpc.makefile("rw")
     n = [0]
@@ -75,5 +75,5 @@ try:
     for vx, vy in LEGS:
         leg(vx, vy)
 finally:
-    simhost.down(host)
+    outpost_host.down(host)
     print("SIDEWAYS PROBE DONE (simulator down)")

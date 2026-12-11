@@ -11,7 +11,7 @@ import tempfile
 import types
 from pathlib import Path
 
-import simhost
+import outpost_host
 from labrunner import navapi, robots
 from runfile import installation, registry
 from runfile.navcontract import CONTRACT
@@ -284,12 +284,12 @@ try:
         check("must fail: the depth socket stays required without a map: a host with none is refused naming it",
               r is None and "no 'depth' socket" in (err or "") and made["popen"] == [], err)
         # the NXT's host kind, with the connector's two sockets and no map socket (step 9b): a real NxtHost, the robot socket given as its gate's
-        from simhost import nxt as simhost_nxt
+        from outpost_host import nxt as simhost_nxt
         simhost_nxt.has_mujoco = lambda project: True          # the parse asks nxt-web's venv; this test patches subprocess.Popen and has no venv
-        nxt_host = simhost.parse({"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
+        nxt_host = outpost_host.parse({"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
                                   "nxt_web": {"url": "http://127.0.0.1:1", "project": str(tmp / "a" / "b")}, "scene": str(tmp / "scene.json"),
                                   "start": [0, 0, 0], "connector": {"sprocket_diameter_m": 0.04, "track_width_m": 0.4}}, tmp / "nxt.json")
-        r, err = runner(True, "map-nxt", on=nxt_host, robot_socket=simhost.socket(nxt_host, "robot"))
+        r, err = runner(True, "map-nxt", on=nxt_host, robot_socket=outpost_host.socket(nxt_host, "robot"))
         cmd = made["popen"][0].cmd if made["popen"] else []
         check("an NXT host with its connector's sockets: the navigator server starts with --robot and --depth from them and no --map, no camera",
               r is not None and cmd[cmd.index("--robot") + 1] == str(nxt_host.state / "nxt-1.sock") and cmd[cmd.index("--depth") + 1] == str(nxt_host.state / "nxt-1-tof.sock")

@@ -15,14 +15,14 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from navcore.client import StateStream  # noqa: E402
-import simhost  # noqa: E402
+import outpost_host  # noqa: E402
 
 vx = float(sys.argv[1]) if len(sys.argv) > 1 else 0.3
 seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 8.0
 runs = int(sys.argv[3]) if len(sys.argv) > 3 else 3
-host = simhost.load()
+host = outpost_host.load()
 
-body = socket.create_connection(simhost.truth_address(host)).makefile("rw")
+body = socket.create_connection(outpost_host.truth_address(host)).makefile("rw")
 body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 rpc = socket.socket(socket.AF_UNIX); rpc.connect(str(host.sockets["robot"])); rf = rpc.makefile("rw")
 state = StateStream(host.sockets["robot"], hz=50)   # a reader thread: always the latest state

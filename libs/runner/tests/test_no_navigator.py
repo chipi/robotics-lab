@@ -13,7 +13,7 @@ import tempfile
 import types
 from pathlib import Path
 
-import simhost
+import outpost_host
 from labrunner import remote, robots
 from labrunner.navapi import NavRunner
 from runfile import installation, scenefile, truthcopy
@@ -46,7 +46,7 @@ host_file.write_text(json.dumps({"host": 1, "kind": "nxt-mujoco-sim", "robot": "
                                  "start": [0, 2, 1.5707963], "params": None}))
 os.environ[installation.ENV] = str(inst)
 robots.select("nxt-shooterbot")
-host = simhost.load(host_file)
+host = outpost_host.load(host_file)
 # a duck-style host (sockets, no truth), as the runner's own tests stand one in: on it the runner got as far as `list(None)`
 duckish = types.SimpleNamespace(kind="pollen-duck-sim", truth_port=None, microduck_rl=None, source=host_file, sockets={k: tmp / f"{k}.sock" for k in ("robot", "depth", "map", "gate", "camera")})
 
@@ -88,8 +88,8 @@ check("a host of a kind with no robot socket: the zero move does nothing, and ra
 # the nxt kind's world for a real lab scene (RFC-0028 step 2): the scene's own file, nothing written, nothing started
 apartment = scenefile.load("apartment")
 check("the nxt host's world for the apartment (a runfile Scene) is its own scene.json, and nothing is written for it",
-      simhost.world(host, apartment, tmp / "world-out") == REPO / "scenes" / "apartment" / "scene.json" and not (tmp / "world-out").exists()
-      and not (tmp / "state").exists(), simhost.world(host, apartment))
+      outpost_host.world(host, apartment, tmp / "world-out") == REPO / "scenes" / "apartment" / "scene.json" and not (tmp / "world-out").exists()
+      and not (tmp / "state").exists(), outpost_host.world(host, apartment))
 
 # --- the NXT's real registration (RFC-0038 step 10): a navigator API, the core's, and still no payload (it takes no course) -------------------------
 real_inst = tmp / "real-installation.json"

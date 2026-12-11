@@ -4,11 +4,11 @@ import math
 import socket
 import time
 
-import simhost  # noqa: E402
+import outpost_host  # noqa: E402
 
-HOST = simhost.load()      # the host's truth port and sockets (RFC-0021)
+HOST = outpost_host.load()      # the host's truth port and sockets (RFC-0021)
 
-body = socket.create_connection(simhost.truth_address(HOST)).makefile("rw")
+body = socket.create_connection(outpost_host.truth_address(HOST)).makefile("rw")
 body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n"); body.flush(); body.readline()
 
 

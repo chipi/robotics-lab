@@ -11,9 +11,9 @@ import argparse
 import json
 import sys
 
-from simhost import host as H
-from simhost import kinds as K
-from simhost import simulator as R
+from outpost_host import host as H
+from outpost_host import kinds as K
+from outpost_host import simulator as R
 
 
 def main(argv=None) -> int:

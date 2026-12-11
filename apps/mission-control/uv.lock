@@ -572,17 +572,17 @@ name = "labrunner"
 version = "0.1.0"
 source = { editable = "../../libs/runner" }
 dependencies = [
+    { name = "outpost-host" },
     { name = "robotgate" },
     { name = "runfile" },
-    { name = "simhost" },
     { name = "worldmodel" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "outpost-host", editable = "../../libs/simhost" },
     { name = "robotgate", editable = "../../libs/gate" },
     { name = "runfile", editable = "../../libs/runfile" },
-    { name = "simhost", editable = "../../libs/simhost" },
     { name = "worldmodel", editable = "../../libs/worldmodel" },
 ]
 
@@ -713,7 +713,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "labrunner" },
-    { name = "simhost" },
+    { name = "outpost-host" },
 ]
 
 [package.metadata]
@@ -729,7 +729,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "labrunner", editable = "../../libs/runner" },
-    { name = "simhost", editable = "../../libs/simhost" },
+    { name = "outpost-host", editable = "../../libs/simhost" },
 ]
 
 [[package]]
@@ -848,6 +848,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/37/3f/50f95972b50e8e353
 wheels = [
     { url = "https://files.pythonhosted.org/packages/67/bd/6bf33ed31521c565931c037e9e81bac47c1acb000e850c6e24220e2a0c00/opentelemetry_semantic_conventions-0.66b2-py3-none-any.whl", hash = "sha256:4cbe61e5f9275d57ab31708446e7938ef4291ebbe6a7fca6f7a629c5acae87d8", size = 206280, upload-time = "2026-10-29T17:29:35.062Z" },
 ]
+
+[[package]]
+name = "outpost-host"
+version = "0.1.0"
+source = { editable = "../../libs/simhost" }
 
 [[package]]
 name = "pillow"
@@ -1639,11 +1644,6 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
 provides-extras = ["maps"]
-
-[[package]]
-name = "simhost"
-version = "0.1.0"
-source = { editable = "../../libs/simhost" }
 
 [[package]]
 name = "sse-starlette"

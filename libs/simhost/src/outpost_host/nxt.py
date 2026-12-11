@@ -19,9 +19,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from simhost.contactsource import Source
-from simhost.host import HostError, NxtHost, parse_nxt
-from simhost.simulator import command_of
+from outpost_host.contactsource import Source
+from outpost_host.host import HostError, NxtHost, parse_nxt
+from outpost_host.simulator import command_of
 
 ENGINE = "mujoco"
 SETTLE_S = 15.0
@@ -177,8 +177,8 @@ def _connector_ready(host: NxtHost) -> bool:
     """Both sockets answer `hello`, and `robot.state` has the gate's first state: the connector sees the robot, not only its sockets."""
     socks = host.connector_sockets
     try:
-        _ask(socks["robot"], "hello", {"client": "simhost"})
-        _ask(socks["depth"], "hello", {"client": "simhost"})
+        _ask(socks["robot"], "hello", {"client": "outpost_host"})
+        _ask(socks["depth"], "hello", {"client": "outpost_host"})
         return "odom" in _ask(socks["robot"], "robot.state")
     except (OSError, ValueError, RuntimeError):
         return False

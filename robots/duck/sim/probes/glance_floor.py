@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 
 from cliff_shim import cliff
-import simhost
-from simhost.duckworld import world_file
+import outpost_host
+from outpost_host.duckworld import world_file
 from duck_lab.nav.run import Navigator, host_links
 
 GLANCE_X_M, GLANCE_Y_M = 0.25, 0.45          # the floor point aimed at, in the trunk frame (ahead, aside)
@@ -29,10 +29,10 @@ def sensor_yaw(state) -> float:
 
 
 for scene_id in sys.argv[1:]:
-    simhost.reset(simhost.load(), str(world_file(simhost.load(), scene_id)))
+    outpost_host.reset(outpost_host.load(), str(world_file(outpost_host.load(), scene_id)))
     try:
-        nav = Navigator(**host_links(simhost.load()), calibration="sim")
-        truth = simhost.truth_reader(simhost.load())
+        nav = Navigator(**host_links(outpost_host.load()), calibration="sim")
+        truth = outpost_host.truth_reader(outpost_host.load())
         time.sleep(3.0)
         for side, name in ((1.0, "left"), (-1.0, "right")):
             ans = nav.robot.call("robot.look", {"x": GLANCE_X_M, "y": side * GLANCE_Y_M, "z": FLOOR_Z_M, "neck_pitch": 0.0}) or {}
@@ -101,4 +101,4 @@ for scene_id in sys.argv[1:]:
                   f"floor height error median {1000 * zerr[len(zerr) // 2] if zerr else float('nan'):+.0f} mm, "
                   f"p95 |err| {1000 * sorted(abs(v) for v in zerr)[int(len(zerr) * 0.95)] if zerr else float('nan'):.0f} mm", flush=True)
     finally:
-        simhost.down(simhost.load())
+        outpost_host.down(outpost_host.load())

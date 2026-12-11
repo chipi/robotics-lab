@@ -35,14 +35,14 @@ def main() -> None:
     if data is None:
         ap.error("the run is the record: give --miniview-data (or OBSERVATORY_DATA)")
     # the runner's side, imported here: the navigator's module is also the payload's, which has no host and no truth
-    import simhost
+    import outpost_host
     from labrunner.remote import PayloadError, Remote
     from runfile import keys
     from runfile.truthcopy import TruthLog
-    from simhost.truth import Sampler
+    from outpost_host.truth import Sampler
 
-    host = simhost.load(args.host)
-    if not simhost.has_truth(host):
+    host = outpost_host.load(args.host)
+    if not outpost_host.has_truth(host):
         sys.exit(f"lab-go: {host.source} has no truth: the runner needs it for the run")
     name = args.run or time.strftime("go-%Y%m%d-%H%M%S")
     out = args.out or Path("runs") / name

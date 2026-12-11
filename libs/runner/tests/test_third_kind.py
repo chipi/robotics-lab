@@ -16,13 +16,13 @@ import types
 from dataclasses import dataclass
 from pathlib import Path
 
-import simhost
+import outpost_host
 from labrunner import camera, challenge, contact, robots
 from labrunner.challenges import build
 from runfile import installation
-from simhost.contactsource import Source
-from simhost.kinds import KINDS, Kind
-from simhost.truth import Sampler
+from outpost_host.contactsource import Source
+from outpost_host.kinds import KINDS, Kind
+from outpost_host.truth import Sampler
 
 failures = []
 
@@ -214,10 +214,10 @@ KINDS[KIND] = fake_kind
 try:
     host_file = tmp / "host.json"
     host_file.write_text(json.dumps({"host": 1, "kind": KIND}))
-    host = simhost.load(host_file)
+    host = outpost_host.load(host_file)
     check("the kind's own parse reads its host file (no duck key, no nxt key)", isinstance(host, FakeHost) and host.kind == KIND, host)
-    check("the kind answers has_truth and truth_address from the table", simhost.has_truth(host) is True and simhost.truth_address(host) == ("127.0.0.1", 9))
-    check("a kind with no checkout names none: the run's build says unknown", simhost.checkout(host) is None)
+    check("the kind answers has_truth and truth_address from the table", outpost_host.has_truth(host) is True and outpost_host.truth_address(host) == ("127.0.0.1", 9))
+    check("a kind with no checkout names none: the run's build says unknown", outpost_host.checkout(host) is None)
 
     # ---- challenge.one: a challenge run on the fake kind ---------------------------------------------------------------------------
     seed = 1
@@ -308,7 +308,7 @@ try:
     where["touches"] = None
 
     # ---- lab-explore on the fake kind: its truth log and its guard get every sample from the sampler's t=0, as a challenge's do
-    import simhost.truth
+    import outpost_host.truth
     from labrunner import explore_run
 
     class SlowRemote(remote.Remote):
@@ -316,8 +316,8 @@ try:
             time.sleep(0.3)             # the runner's setup after the sampler's first sample (the real Remote's takes a few tenths)
             super().__init__(*a, **kw)
 
-    saved = remote.Remote, simhost.truth.Sampler, sys.argv
-    remote.Remote, simhost.truth.Sampler = SlowRemote, RecordingSampler
+    saved = remote.Remote, outpost_host.truth.Sampler, sys.argv
+    remote.Remote, outpost_host.truth.Sampler = SlowRemote, RecordingSampler
     RecordingSampler.seen.clear()
     calls["payload_closed"] = 0
     explore_out = tmp / "explore-out"
@@ -326,7 +326,7 @@ try:
     try:
         explore_run.main()
     finally:
-        remote.Remote, simhost.truth.Sampler, sys.argv = saved
+        remote.Remote, outpost_host.truth.Sampler, sys.argv = saved
     elog = [json.loads(x) for x in (explore_out / "truth.jsonl").read_text().splitlines()]
     check("lab-explore: the truth log starts with the sampler's first sample, whatever the runner's setup takes after it",
           elog and elog[0]["wall_ns"] == RecordingSampler.seen[0].wall_ns, (elog[0]["wall_ns"] - RecordingSampler.seen[0].wall_ns) / 1e9 if elog else None)
@@ -338,8 +338,8 @@ try:
     # ---- a host of the kind with no truth (a real robot's host file, said by the kind): nothing reads one
     where["truth"] = False
     refusals = {}
-    for what, fn in (("sampler", lambda: Sampler(host)), ("camera", lambda: camera.CameraServer(host, simhost.socket(host, "camera"))),
-                     ("reader", lambda: simhost.truth_reader(host))):
+    for what, fn in (("sampler", lambda: Sampler(host)), ("camera", lambda: camera.CameraServer(host, outpost_host.socket(host, "camera"))),
+                     ("reader", lambda: outpost_host.truth_reader(host))):
         try:
             fn()
             refusals[what] = None
@@ -364,10 +364,10 @@ try:
             return []
 
     eye, where["pose"], before = Eye(), (1.5, -0.5, 0.25), calls["truth_reads"]
-    server = camera.CameraServer(host, simhost.socket(host, "camera"), camera=eye).start()
+    server = camera.CameraServer(host, outpost_host.socket(host, "camera"), camera=eye).start()
     try:
         with socket.socket(socket.AF_UNIX) as s:
-            s.connect(str(simhost.socket(host, "camera")))
+            s.connect(str(outpost_host.socket(host, "camera")))
             s.sendall(b'{"jsonrpc": "2.0", "id": 1, "method": "camera.detect"}\n')
             reply = json.loads(s.makefile().readline())
     finally:

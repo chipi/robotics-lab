@@ -1,9 +1,9 @@
-"""A run's contact (ADR-0029), evaluated from the source its host kind has (simhost.contacts, RFC-0028 step 3). The kind says which source
+"""A run's contact (ADR-0029), evaluated from the source its host kind has (outpost_host.contacts, RFC-0028 step 3). The kind says which source
 the host has, its name and time resolution (`by`, `step_s`, both recorded in the result's `contact`), and how the checker is run; what
 a source's reading does to a verdict is here:
 
 1. "simulator": the simulator's own touches (Pollen's body server with robotics-lab's touches patch): every 5 ms physics step's
-   penetration of a duck geom into an obstacle, polled with each truth sample (simhost.contactsource.Source.poll);
+   penetration of a duck geom into an obstacle, polled with each truth sample (outpost_host.contactsource.Source.poll);
 2. "mujoco": MuJoCo's collision on the recorded pose (the robot's checker, its simulator folder's contacts.py, run with the host's
    MuJoCo python on the run's truth.jsonl and scene.xml), which misses a touch between two 20 Hz samples;
 3. "circle": on a host with no physics of the duck (the NXT's), the footprint circle (labrunner.evaluator, contact_by "circle"): the
@@ -111,7 +111,7 @@ def evaluated(verdict: dict, cmd: list, run_out: Path, decide: bool = True, step
 
 
 def by_source(verdict: dict, source, run_out: Path, obstacles: set, listed: list | None = None) -> dict:
-    """The run's verdict with its contact evaluated from the host kind's source (simhost.contacts; None: the host has none). The source
+    """The run's verdict with its contact evaluated from the host kind's source (outpost_host.contacts; None: the host has none). The source
     says what it is (`by`) and its resolution (`step_s`), and the result's `contact` records both. `listed`: the touches that decided it, for `replay`."""
     if source is None:
         return unchecked(verdict, "this host's kind gave no contact source (the duck's needs the simulator's touches or the checker: scripts/host-setup)", by="none")

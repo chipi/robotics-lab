@@ -19,17 +19,17 @@ name = "labrunner"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "outpost-host" },
     { name = "robotgate" },
     { name = "runfile" },
-    { name = "simhost" },
     { name = "worldmodel" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "outpost-host", editable = "../simhost" },
     { name = "robotgate", editable = "../gate" },
     { name = "runfile", editable = "../runfile" },
-    { name = "simhost", editable = "../simhost" },
     { name = "worldmodel", editable = "../worldmodel" },
 ]
 
@@ -103,6 +103,11 @@ wheels = [
 ]
 
 [[package]]
+name = "outpost-host"
+version = "0.1.0"
+source = { editable = "../simhost" }
+
+[[package]]
 name = "protobuf"
 version = "7.36.2"
 source = { registry = "https://pypi.org/simple" }
@@ -136,13 +141,10 @@ dependencies = [
 requires-dist = [
     { name = "foxglove-schemas-protobuf", specifier = ">=0.4.0" },
     { name = "mcap", specifier = ">=1.2" },
+    { name = "pillow", marker = "extra == 'maps'", specifier = ">=11" },
     { name = "protobuf", specifier = ">=7.36.2" },
 ]
-
-[[package]]
-name = "simhost"
-version = "0.1.0"
-source = { editable = "../simhost" }
+provides-extras = ["maps"]
 
 [[package]]
 name = "worldmodel"

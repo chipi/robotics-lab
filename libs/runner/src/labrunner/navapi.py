@@ -8,7 +8,7 @@ duck), which this starts as its own process with only the robot's sockets and th
 when the robot's profile names a map source (`localisation.source`; the duck's mapd. The NXT's connector has no map, RFC-0038 step 9b).
 What the navigator does not get stays here:
 
-- **The truth:** the host's body server, sampled while a goal runs (simhost.truth). A host file with `truth_port: null` has none:
+- **The truth:** the host's body server, sampled while a goal runs (outpost_host.truth). A host file with `truth_port: null` has none:
   there is no sampler, no camera server, no truth guardrails and no `truth_connections` check, and the official copy is made with
   no tick paired (a real robot's way through the runner).
 - **The camera:** served on the host file's camera socket (labrunner.camera), from the truth.
@@ -20,7 +20,7 @@ What the navigator does not get stays here:
   on a host that simulates a scene with a drop or a box below the floor, when the navigator says in `hello` that its robot senses no drops
   (contract 1.11; scenemode.free_box_refusal).
 - **The clock:** the simulator's time beside the wall clock's, in each truth sample (`truth.jsonl`) and as `clock {sim_s, wall_s,
-  rtf}` in the run's `runner.json`. A real-time factor under `--rtf-low` (default simhost.truth.RTF_LOW) after a few seconds is the
+  rtf}` in the run's `runner.json`. A real-time factor under `--rtf-low` (default outpost_host.truth.RTF_LOW) after a few seconds is the
   anomaly `rtf_low`, told to the navigator with `goal.anomaly` (contract 1.6), and the run has no verdict (Mission Control reads the
   anomaly). A host with no simulated time (the NXT's) has no clock and no check.
 - **The official recording:** each goal run's run is the navigator's (written to `--out`/payload-data) copied into the
@@ -44,7 +44,7 @@ import threading
 import time
 from pathlib import Path
 
-import simhost
+import outpost_host
 from labrunner import robots, scenemode
 from labrunner.camera import CameraServer
 from labrunner.remote import (REPO, add_controller_args, add_impairment_arg, controller_options, controller_setting, evaluator_layout, impairment_in_force,
@@ -56,7 +56,7 @@ from runfile import gridfile, jsonrpc, keys, registry, scenefile
 from runfile.catalog import default_data
 from runfile.navcontract import CALIBRATION_ENDS, ContractError, ENDS, check_hello, check_state, speaks
 from runfile.truthcopy import TruthCopy, TruthLog
-from simhost.truth import RTF_LOW, Sampler
+from outpost_host.truth import RTF_LOW, Sampler
 
 def no_truth(wall_ns, max_gap_ns):
     return None
@@ -92,7 +92,7 @@ class GoalWatch:
         self.evaluator_truth = evaluator_truth(runner.host, self.not_enforced)
         self.build = runbuild.of(REPO, runner.host, runner.variant, impairment_in_force(runner.variant, getattr(runner, "depth_impairment", None), evaluator),
                                 ctrl=runbuild.controller(getattr(runner, "local_controller", None)),
-                                sim_checkout=simhost.checkout(runner.host) if runner.variant == "sim" else None)
+                                sim_checkout=outpost_host.checkout(runner.host) if runner.variant == "sim" else None)
         self.truth_log = TruthLog(self.dir / "truth.jsonl") if runner.has_truth else None
         self.copy = TruthCopy(keys.run_dir(runner.payload_data, key), keys.run_dir(runner.data, key), key,
                               self.truth_log.nearest if self.truth_log else no_truth,
@@ -118,7 +118,7 @@ class GoalWatch:
     def _sample(self, s) -> None:
         self.truth_log.add(s.wall_ns, s.pose, s.z, s.quat, s.sim_time)
         if self.sampler.samples % ROUTE_EVERY == 1:
-            n = truth_connections(self.runner.proc.pid, simhost.truth_address(self.runner.host))
+            n = truth_connections(self.runner.proc.pid, outpost_host.truth_address(self.runner.host))
             if n is not None:
                 self.route["checks"] += 1
                 self.route["max"] = max(self.route["max"] or 0, n)
@@ -242,7 +242,7 @@ class NavRunner:
         profile = robots.profile_source(self.robot_name)        # resolved first: a named version that does not exist refuses here
         self.scene = scenefile.load(scene)                      # the scene's drops, for the truth guard: none, the server does not start
         self.evaluator_scene = scenefile.describe(self.scene.path)
-        self.has_truth = simhost.has_truth(host)                  # the host kind's one signal: none, no sampler, no camera, no truth guardrails
+        self.has_truth = outpost_host.has_truth(host)                  # the host kind's one signal: none, no sampler, no camera, no truth guardrails
         self.variant = robots.variant(host, self.robot_name)    # the navigator's and the evaluator's: one
         if depth_impairment is not None and self.variant != "sim":
             raise ValueError(f"--depth-impairment is the simulator's: the {self.variant!r} robot's depth frames are not impaired")
@@ -259,13 +259,13 @@ class NavRunner:
         self.calibration: CalibrationWatch | None = None
         self.goals = 0
         self.route = {"checks": 0, "max": None}
-        camera = simhost.socket(host, "camera")                 # a kind with no camera socket: no camera, as with no truth
+        camera = outpost_host.socket(host, "camera")                 # a kind with no camera socket: no camera, as with no truth
         self.camera = CameraServer(host, camera).start() if self.has_truth and camera is not None else None
         robot = self.robot_socket = robot_socket or robots.gate_socket(host)     # the installation's gate, where Mission Control's is
         # the map socket is the robot's localisation's: asked of the host (and refused, naming it, when the host has none) only when the
         # profile names a map source; a robot that knows its pose and no map is given none, and the depth socket stays required
-        mapped = ["--map", str(simhost.require_socket(host, "map"))] if robots.declares_map(self.variant) else []
-        cmd = api_cmd + ["--robot", str(robot), "--depth", str(simhost.require_socket(host, "depth"))] + mapped + \
+        mapped = ["--map", str(outpost_host.require_socket(host, "map"))] if robots.declares_map(self.variant) else []
+        cmd = api_cmd + ["--robot", str(robot), "--depth", str(outpost_host.require_socket(host, "depth"))] + mapped + \
               ["--listen", str(self.sock), "--client", client, "--data", str(self.payload_data), "--out", str(self.out), "--scene", scene,
                "--variant", self.variant] + \
             (["--camera", str(self.camera.path)] if self.camera else []) + \
@@ -495,7 +495,7 @@ def main() -> None:
     robots.select(args.robot)
     if args.data is None:
         sys.exit("lab-nav-server: --data (or OBSERVATORY_DATA): where the runs are written")
-    host = simhost.load(args.host)
+    host = outpost_host.load(args.host)
     runner = NavRunner(host, args.data, args.out, args.scene, args.client, args.robot_socket, args.rtf_low, args.depth_impairment,
                        controller_setting(args, ap))
     listen, _, port = args.listen.rpartition(":")

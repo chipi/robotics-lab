@@ -1,5 +1,5 @@
 """Contact and proximity (ADR-0029): the footprint circle is a proximity alert when the simulator or MuJoCo evaluates contact (labrunner.contact),
-and still the contact where nothing else can (contact_by "circle"). The host kind's contact source says which (simhost.contacts, its own
+and still the contact where nothing else can (contact_by "circle"). The host kind's contact source says which (outpost_host.contacts, its own
 tests); what each source's reading does to a verdict is evaluated here. The checker is faked here: a script that prints what
 robots/duck/sim/contacts.py --json prints (its own test, make test-contacts, runs MuJoCo)."""
 
@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 from labrunner import contact, robots
-from simhost.contactsource import SIM_STEP_S, Source
+from outpost_host.contactsource import SIM_STEP_S, Source
 from labrunner.evaluator import Evaluator
 from labrunner.scene import Scene, slab, wall
 from runfile.profile import load_profile

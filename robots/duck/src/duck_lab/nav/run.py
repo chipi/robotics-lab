@@ -15,8 +15,8 @@ from navcore.navigator import Navigator as CoreNavigator
 
 
 def host_links(host, robot: str = "robot") -> dict:
-    """Navigator(**host_links(host), ...): a host's sockets (RFC-0021: `simhost.load()`), the robot's own or, with
-    robot="gate", its gate's. Never the truth: that is the runner's (simhost.truth, RFC-0021 step 6)."""
+    """Navigator(**host_links(host), ...): a host's sockets (RFC-0021: `outpost_host.load()`), the robot's own or, with
+    robot="gate", its gate's. Never the truth: that is the runner's (outpost_host.truth, RFC-0021 step 6)."""
     return {"sockets": {"robot": host.sockets[robot], "depth": host.sockets["depth"], "map": host.sockets["map"]}}
 
 

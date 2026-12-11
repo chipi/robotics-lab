@@ -29,7 +29,7 @@ from pathlib import Path
 from common import check, finish, installation_file
 
 from labrunner.gate import Proxy
-import simhost
+import outpost_host
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -91,7 +91,7 @@ data = tmp / "data"
 shutil.copy(REAL_DATA / "scenes" / "apartment" / "scene.json", data / "scenes" / "apartment" / "scene.json")     # a read of the real folder, a copy
 (data / "runs").mkdir()
 
-HOST = simhost.load()      # the host this test drives (RFC-0021); the nav server reads the same file
+HOST = outpost_host.load()      # the host this test drives (RFC-0021); the nav server reads the same file
 proxy = body = None
 
 
@@ -103,8 +103,8 @@ def fresh_sim():
         proxy.stop()
     print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
     subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
-    body = simhost.truth_reader(HOST)
-    proxy = Proxy(tmp / "gate.sock", simhost.socket(HOST, "robot"), open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
+    body = outpost_host.truth_reader(HOST)
+    proxy = Proxy(tmp / "gate.sock", outpost_host.socket(HOST, "robot"), open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
     proxy.start()
 
 
@@ -520,7 +520,7 @@ try:
         check("the navigator holds the lease while the robot walks", wait_for(lambda: robot()["lock"]["holder"] == "lab-nav-server", 20) is not None, robot()["lock"])
         from labrunner.remote import truth_connections
         nav_pid = runner_call("runner.status")["navigator_pid"]
-        seen = truth_connections(nav_pid, simhost.truth_address(HOST)) if not ARGS.no_truth else 0
+        seen = truth_connections(nav_pid, outpost_host.truth_address(HOST)) if not ARGS.no_truth else 0
         goal = start({"kind": "point", "params": {"x": 0.0, "y": 2.0}})
         check("a goal asked meanwhile is refused (busy), the walk goes on", goal["state"] == "refused" and "calibration" in (goal.get("reason") or ""), (goal["state"], goal.get("reason")))
         run = wait_for(lambda: (lambda v: v if v["phase"] != "running" else None)(call("GET", "/robots/duck-sim/calibration")["calibration"]["run"]), 90, 1.0)

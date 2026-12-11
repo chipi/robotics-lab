@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-import simhost
+import outpost_host
 from labrunner import geometry, robots
 from labrunner.rpc import Rpc
 from runfile import build as runbuild
@@ -222,9 +222,9 @@ def evaluator_layout(scene_file: Path | None, data: Path) -> dict | None:
 
 def evaluator_truth(host, unenforced=()) -> dict:
     """What a run records about the truth it was evaluated by, beside evaluator_profile and evaluator_scene: whether the host had any
-    (simhost.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
+    (outpost_host.has_truth; a host file with `truth_port: null` has none), why not, and the truth guardrails the goal asked for that
     no one checked."""
-    has = simhost.has_truth(host)
+    has = outpost_host.has_truth(host)
     return {"available": has, "reason": None if has else f"the host reads no truth ({host.source})", "unenforced": list(unenforced)}
 
 
@@ -266,7 +266,7 @@ class Remote:
         profile = robots.given_profile() if payload is None else None
         self.build = runbuild.of(REPO, host, variant, impairment_in_force(variant, depth_impairment), ctrl=runbuild.controller(local_controller) + ("-recover" if recover_refusals else "") +
                                 "".join(f"-fix-{f}" for f in sorted(nav_fixes)) + ("" if clearance_m is None else f"-clearance-{clearance_m:g}"),
-                                sim_checkout=simhost.checkout(host) if variant == "sim" else None)
+                                sim_checkout=outpost_host.checkout(host) if variant == "sim" else None)
         self.clearance_m = clearance_m
         run = {**(run or {}), "evaluator_profile": describe(robots.profile_file()), "evaluator_scene": evaluator_scene(scene, scene_file),
                "evaluator_truth": evaluator_truth(host), "build": self.build}
@@ -293,8 +293,8 @@ class Remote:
         self._early = []
         self._stop = threading.Event()
         cmd = (list(payload) if payload else robots.navigator_command("PAYLOAD")) + [     # the robot's navigator, or any that keeps the contract
-               "--robot", str(robot or simhost.require_socket(host, "robot")), "--depth", str(simhost.require_socket(host, "depth")),
-               *(["--map", str(simhost.require_socket(host, "map"))] if robots.declares_map(variant) else []),     # the map socket is the localisation's (RFC-0038 9b)
+               "--robot", str(robot or outpost_host.require_socket(host, "robot")), "--depth", str(outpost_host.require_socket(host, "depth")),
+               *(["--map", str(outpost_host.require_socket(host, "map"))] if robots.declares_map(variant) else []),     # the map socket is the localisation's (RFC-0038 9b)
                "--listen", str(self.sock), "--out", str(self.run_out), "--data", str(self.payload_data),
                "--scene", scene, "--name", name, "--variant", variant] + (["--camera", str(camera)] if camera else []) + \
             (["--client", client] if client else []) + (["--profile", str(profile)] if profile else []) + \
@@ -506,7 +506,7 @@ class Remote:
 
     def _zero_move(self) -> None:
         """robotd keeps the last command it was given: a payload that died mid-goal leaves the duck walking."""
-        path = simhost.socket(self.host, "robot")
+        path = outpost_host.socket(self.host, "robot")
         if path is None:        # a kind whose robot is not on a Unix socket: nothing here to send to
             return
         try:

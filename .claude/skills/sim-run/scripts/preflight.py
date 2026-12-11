@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-SUDO_ASK = 'if sudo systemctl is-active --quiet "$name"'     # simhost.simulator.SUDO_ASK: the unpatched duck-sim's line
+SUDO_ASK = 'if sudo systemctl is-active --quiet "$name"'     # outpost_host.simulator.SUDO_ASK: the unpatched duck-sim's line
 DEFAULT_INSTALLATION = Path("~/.config/robotics-lab/installation.json").expanduser()
 DEFAULT_HOST = Path("~/.config/robotics-lab/host.json").expanduser()
 

@@ -28,8 +28,8 @@ from pathlib import Path
 
 from common import check, finish
 
-import simhost
-from simhost import ev3 as simev3
+import outpost_host
+from outpost_host import ev3 as simev3
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -91,7 +91,7 @@ os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
     "registration": str(REPO / "robots" / "ev3-base" / "registration.json"), "variant": "sim", "placement": "workstation"}}}))
 (tmp / "host.json").write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": RID, "state": str(tmp / "sim-state"),
                                            "ev3_gate": {"gate": GATE, "project": str(REPO / "apps" / "nxt-web")}, "scene": str(SCENE), "start": list(START)}))
-HOST = simhost.load(tmp / "host.json")
+HOST = outpost_host.load(tmp / "host.json")
 
 file = json.loads((CONTROL / "robots.ev3-mujoco" / f"{RID}.json").read_text())
 file["adapter"]["gate"] = GATE
@@ -129,7 +129,7 @@ def alarms(name):
 
 def fresh_sim():
     """The simulator back at the start pose through simhost (the gate restarted), and Mission Control reconnected to it: nobody holds the robot."""
-    simhost.reset(HOST)
+    outpost_host.reset(HOST)
     if not wait_for(lambda: robot()["online"] and robot()["lock"]["holder"] is None and "sensors" in status(), 30):
         raise SystemExit(f"Mission Control does not see the restarted simulator: {robot()}")
 
@@ -279,7 +279,7 @@ finally:
     srv.shutdown()
     srv.server_close()
     mc.close()
-    simhost.down(HOST)
+    outpost_host.down(HOST)
     log = tmp / "sim-state" / "ev3-gate.log"
     print("gate log tail:\n" + (log.read_text()[-600:] if log.exists() else "(none)"), flush=True)
 

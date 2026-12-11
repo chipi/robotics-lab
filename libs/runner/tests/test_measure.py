@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-import simhost
+import outpost_host
 from robotgate import PROTOCOL
 
 from labrunner import measure_cpu, measure_range, measure_score, measure_walk
@@ -347,8 +347,8 @@ class FakeGate:
 
 
 def run_main(argv, host=None):
-    real_load = simhost.load
-    simhost.load = (lambda *a, **k: host) if host is not None else (lambda *a, **k: (_ for _ in ()).throw(simhost.HostError("no host file")))
+    real_load = outpost_host.load
+    outpost_host.load = (lambda *a, **k: host) if host is not None else (lambda *a, **k: (_ for _ in ()).throw(outpost_host.HostError("no host file")))
     out, err = io.StringIO(), io.StringIO()
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -357,7 +357,7 @@ def run_main(argv, host=None):
             except SystemExit as exc:
                 return exc.code, out.getvalue(), err.getvalue()
     finally:
-        simhost.load = real_load
+        outpost_host.load = real_load
 
 
 gate = FakeGate(tmp / "duck-gate.sock")

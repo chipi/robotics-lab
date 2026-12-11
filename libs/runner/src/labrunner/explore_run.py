@@ -66,15 +66,15 @@ def main() -> None:
         ap.error(f"the drop guard needs the scene's description: {e}")
     # the runner's, not the explorer's: the explorer also runs inside a payload, which has no host and no truth
     import shlex
-    import simhost
+    import outpost_host
     from labrunner.camera import CameraServer
     from labrunner.remote import Remote
     from runfile import keys
     from runfile.truthcopy import TruthLog
-    from simhost.truth import Sampler
+    from outpost_host.truth import Sampler
 
-    host = simhost.load(args.host)
-    if not simhost.has_truth(host):
+    host = outpost_host.load(args.host)
+    if not outpost_host.has_truth(host):
         sys.exit(f"lab-explore: {host.source} has no truth: the runner needs it for the guard and the run")
     if args.depth_impairment is not None and robots.variant(host) != "sim":
         sys.exit(f"lab-explore: --depth-impairment is the simulator's: this host runs the {robots.variant(host)!r} robot, whose frames are not impaired")
@@ -94,7 +94,7 @@ def main() -> None:
     route = {"checks": 0, "max": None}
     try:
         if not args.no_objects:
-            path = simhost.socket(host, "camera")
+            path = outpost_host.socket(host, "camera")
             camera = CameraServer(host, path).start() if path is not None else None
         sampler = Sampler(host)      # started below, once the watcher is attached: the first sample is the guard's and the log's
         nav = Remote(host, args.out, args.scene, name, Path(data), key, truth_log, run={"kind": "exploration"}, scene_file=scene.path,
@@ -106,7 +106,7 @@ def main() -> None:
         def watch(s) -> None:
             truth_log.add(s.wall_ns, s.pose, s.z, s.quat)
             if sampler.samples % 40 == 1:
-                n = nav.truth_connections(simhost.truth_address(host))
+                n = nav.truth_connections(outpost_host.truth_address(host))
                 if n is not None:
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)

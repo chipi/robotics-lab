@@ -23,7 +23,7 @@ def check(name, cond, detail=""):
 
 
 for module, what in (("duck_lab.payload", "the payload"), ("duck_lab.nav.server", "Mission Control's navigator API (RFC-0021 step 6)")):
-    code = f"import sys, {module}; print(sorted(m for m in sys.modules if m.split('.')[0] in ('simhost', 'labrunner')))"
+    code = f"import sys, {module}; print(sorted(m for m in sys.modules if m.split('.')[0] in ('outpost_host', 'labrunner')))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     check(f"importing {what} loads no host library (simhost: the host file, the reset, the truth sampler) and no runner (labrunner, RFC-0022)",
           out.returncode == 0 and out.stdout.strip() == "[]", (out.returncode, out.stdout, out.stderr[-300:]))

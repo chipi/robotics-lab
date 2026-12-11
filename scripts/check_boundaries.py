@@ -11,18 +11,18 @@ with file, line and both units. Each project's `[tool.uv.sources]` path sources 
 Units are named by module prefix, not by folder (MODULES), so the same table holds while the code is carved out of one
 package into several, and after.
 
-A host kind's fields are simhost's (RFC-0028 rule 1): outside libs/simhost, in source and in tests, reading one of KIND_FIELDS (an
-attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `simhost.has_truth(host)` or `simhost.truth_address(host)` for
-the truth, `simhost.world(host, scene)` for a scene's world file (`simhost.duckworld.world_file` for one an earlier run wrote),
-`simhost.contacts(...)` for the contact source, `simhost.checkout(host)` for the simulator's source, `simhost.socket(host, name)` for a
+A host kind's fields are outpost_host's (RFC-0028 rule 1): outside libs/simhost, in source and in tests, reading one of KIND_FIELDS (an
+attribute, or `getattr(x, "truth_port")`) is a failure; the caller asks `outpost_host.has_truth(host)` or `outpost_host.truth_address(host)` for
+the truth, `outpost_host.world(host, scene)` for a scene's world file (`outpost_host.duckworld.world_file` for one an earlier run wrote),
+`outpost_host.contacts(...)` for the contact source, `outpost_host.checkout(host)` for the simulator's source, `outpost_host.socket(host, name)` for a
 robot's socket (None when the kind has none; `require_socket` refuses instead). `sockets` is also the navigator's own dictionary
 (duck_lab.nav) and the duck's probes read the duck's host (RFC-0028 rule 5): neither is flagged for it. Building a host is not reading it, so a test fake's `truth_port=1`
 keyword or `{"truth_port": 1}` dict, or an assignment to the attribute, passes: no file is exempt.
-The duck's body server connection, `simhost.truth.Body`, is the duck kind's reader and is simhost's too (RFC-0028 rule 3): outside simhost
-importing it (`from simhost.truth import Body`) or naming it (`simhost.truth.Body`, `truth.Body`) is a failure; `simhost.truth_reader(host)`
+The duck's body server connection, `outpost_host.truth.Body`, is the duck kind's reader and is outpost_host's too (RFC-0028 rule 3): outside outpost_host
+importing it (`from outpost_host.truth import Body`) or naming it (`outpost_host.truth.Body`, `truth.Body`) is a failure; `outpost_host.truth_reader(host)`
 gives the host kind's reader. No file is exempt: the duck's probes ask for the reader too.
 
-Calling `.as_json()` outside simhost is a failure too: it hands over the host's whole file, every kind field at once.
+Calling `.as_json()` outside outpost_host is a failure too: it hands over the host's whole file, every kind field at once.
 
 It is a lint for honest code, not a wall. It does not catch `getattr` with a variable attribute
 name, `vars(host)`, `operator.attrgetter`, `dataclasses.asdict`, `.as_json` reached by `getattr` or kept as a bound method, nor reading the
@@ -56,7 +56,7 @@ MODULES = {
     "navcore": "navcore",
     "outpost_connect": "outpost_connect",
     "worldmodel": "worldmodel",
-    "simhost": "simhost",
+    "outpost_host": "outpost_host",
     "observatory": "observatory",
     "mission_control": "mission_control",
     "nxt_lab": "nxt_lab",
@@ -85,19 +85,19 @@ ALLOWED = {
     # the LEGO connector (RFC-0038 section 3.4): the run format's dead-reckoning and JSON-RPC, the gate's protocol; no robot, no navigator
     "outpost_connect": {"runfile", "robotgate"},
     "worldmodel": set(),
-    "simhost": set(),
-    "labrunner": {"runfile", "robotgate", "worldmodel", "simhost"},
+    "outpost_host": set(),
+    "labrunner": {"runfile", "robotgate", "worldmodel", "outpost_host"},
     "observatory": {"runfile"},
     "mission_control": {"robotgate", "runfile", "missions"},
     "nxt_lab": {"runfile", "robotgate"},
     "duck_nav": {"runfile", "robotgate", "worldmodel", "navcore"},
-    "duck_lab": {"runfile", "robotgate", "worldmodel", "simhost", "labrunner", "duck_nav", "navcore"},
+    "duck_lab": {"runfile", "robotgate", "worldmodel", "outpost_host", "labrunner", "duck_nav", "navcore"},
 }
 
 # tests, probes and perf scripts of a project also drive neighbours: Chromium through the Observatory's shots, a run's writer
 TESTS_EXTRA = {
     "observatory": set(),
-    "mission_control": {"runfile", "observatory", "duck_lab", "duck_nav", "labrunner", "worldmodel", "simhost"},
+    "mission_control": {"runfile", "observatory", "duck_lab", "duck_nav", "labrunner", "worldmodel", "outpost_host"},
     "nxt_lab": {"observatory"},
     "duck_lab": set(),
 }
@@ -124,7 +124,7 @@ EXCEPTIONS: dict = {}
 # to be removed (each a knot cut by a later commit of the restructure)
 BASELINE = {}
 
-# attribute names that belong to a host kind, read only inside simhost (RFC-0028 rule 1 also lists `pollen`: it is the duck's host file's
+# attribute names that belong to a host kind, read only inside outpost_host (RFC-0028 rule 1 also lists `pollen`: it is the duck's host file's
 # key, not an attribute of the host, so there is nothing for this check to read)
 KIND_FIELDS = {"truth_port", "scene_dir", "microduck_rl", "scenarios", "sockets"}
 
@@ -234,9 +234,9 @@ def host_json_calls(tree: ast.AST):
 
 
 def body_uses(tree: ast.AST):
-    """(line) of every `from simhost.truth import Body`, and every `simhost.truth.Body` or `truth.Body` named."""
+    """(line) of every `from outpost_host.truth import Body`, and every `outpost_host.truth.Body` or `truth.Body` named."""
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "simhost.truth" and any(a.name in ("Body", "*") for a in node.names):
+        if isinstance(node, ast.ImportFrom) and node.module == "outpost_host.truth" and any(a.name in ("Body", "*") for a in node.names):
             yield node.lineno
         elif isinstance(node, ast.Attribute) and node.attr == "Body" and (
                 (isinstance(node.value, ast.Name) and node.value.id == "truth") or (isinstance(node.value, ast.Attribute) and node.value.attr == "truth")):
@@ -315,16 +315,16 @@ def check(root: Path) -> list:
             except SyntaxError as e:
                 problems.append(f"{rel}:{e.lineno}: does not parse: {e.msg}")
                 continue
-            if own != "simhost":
+            if own != "outpost_host":
                 fields = KIND_FIELDS - OWN_FIELDS.get(unit, set()) - ({"sockets"} if rel.parts[:4] == PROBES else set())
                 for line, field in kind_field_reads(tree, fields):
-                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask simhost (has_truth, truth_address, world, contacts, checkout, "
+                    problems.append(f"{rel}:{line}: reads .{field}, a host kind's field: ask outpost_host (has_truth, truth_address, world, contacts, checkout, "
                                     f"socket; RFC-0028 rule 1)")
                 for line in host_json_calls(tree):
-                    problems.append(f"{rel}:{line}: calls .as_json(), a host's whole file with every kind's field in it: ask simhost for what you need "
+                    problems.append(f"{rel}:{line}: calls .as_json(), a host's whole file with every kind's field in it: ask outpost_host for what you need "
                                     f"(RFC-0028 rule 1)")
                 for line in body_uses(tree):
-                    problems.append(f"{rel}:{line}: uses simhost.truth.Body, the duck kind's truth reader: ask simhost.truth_reader(host) (RFC-0028 rule 3)")
+                    problems.append(f"{rel}:{line}: uses outpost_host.truth.Body, the duck kind's truth reader: ask outpost_host.truth_reader(host) (RFC-0028 rule 3)")
             seen = set()
             for line, name in imports(tree, module, f.name == "__init__.py"):
                 bad = [m for m in FORBIDDEN_MODULES.get(unit, ()) if module and (name == m or name.startswith(m + "."))]

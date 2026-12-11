@@ -230,7 +230,7 @@ in) separates two things the footprint circle used to be at once:
   penetrations; the truth sampler polls them with each sample; `scripts/host-setup` applies the
   patch, `scripts/host-check` checks it), else **MuJoCo's collision on the recorded pose** after the
   run (`robots/duck/sim/contacts.py`, which also gives the body's gap to each obstacle). It fails
-  the run. The host kind says which source the host has (`simhost.contacts`), and the result's
+  the run. The host kind says which source the host has (`outpost_host.contacts`), and the result's
   `contact` records its name (`by`) and its time resolution (`step_s`: 0.005 s for the touches, the
   truth sample period for the others).
 - **The proximity alert** is a ring round the trunk: the trunk's centre within `footprint.alert_m`
@@ -285,7 +285,7 @@ A real robot has no truth. The intended path: the robot's forwarded sockets name
 the runner working without the truth (no sampler, no truth guardrails, the official run copied
 without it), and the guardrails that need the truth the robot's own to report; the navigator is the
 same code with the profile's `real` variant. **Not buildable today:** the host file cannot be
-written for a machine without Pollen's simulator (`simhost/host.py` requires its checkouts), and
+written for a machine without Pollen's simulator (`outpost_host/host.py` requires its checkouts), and
 the runner refuses a host with no truth port; Mission Control would have to talk to the navigator
 API directly, a path with no test (the
 [architecture review of 2026-11-22](wip/ARCHITECTURE-REVIEW-2026-11-22.md); phase 5 builds the

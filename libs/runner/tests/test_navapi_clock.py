@@ -15,8 +15,8 @@ from labrunner import navapi, robots
 from runfile import installation, registry
 from runfile.navcontract import CONTRACT
 from runfile.truthcopy import TruthLog
-from simhost import truth
-from simhost.truth import RTF_LOW, Sampler as RealSampler
+from outpost_host import truth
+from outpost_host.truth import RTF_LOW, Sampler as RealSampler
 
 failures = []
 

@@ -36,8 +36,8 @@ from common import check, finish
 
 from runfile import keys, mcapio
 
-import simhost
-from simhost import nxt as simnxt
+import outpost_host
+from outpost_host import nxt as simnxt
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -113,7 +113,7 @@ os.environ["ROBOTICS_LAB_INSTALLATION"] = str(tmp / "installation.json")
 # nxt-web, started by simhost, inherits these: its config and data in the scratch folder, its recordings where the Observatory reads them
 os.environ["NXT_LAB_DATA"] = str(tmp / "nxt-data")
 os.environ["OBSERVATORY_DATA"] = str(data)
-HOST = simhost.load(tmp / "host.json")
+HOST = outpost_host.load(tmp / "host.json")
 own: list = []                            # the processes this test started itself (the Observatory)
 
 mc = MissionControl([RobotConfig(json.loads((CONTROL / ROBOTS / f"{RID}.json").read_text()))], state_dir=tmp / "state")
@@ -161,7 +161,7 @@ def alarms(name):
 def fresh_sim():
     """The simulator back at the start pose through simhost (nxt-web restarted), and Mission Control reconnected to it: nobody holds the
     robot and nothing of the last session's recording is left."""
-    simhost.reset(HOST)
+    outpost_host.reset(HOST)
     if not wait_for(lambda: robot()["online"] and robot()["lock"]["holder"] is None and not status().get("recording") and "sensors" in status(), 30):
         raise SystemExit(f"Mission Control does not see the restarted simulator: {robot()}")
 
@@ -404,7 +404,7 @@ finally:
                 p.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 p.kill()
-    simhost.down(HOST)
+    outpost_host.down(HOST)
     log = tmp / "sim-state" / "nxt-web.log"
     print("nxt-web log tail:\n" + (log.read_text()[-600:] if log.exists() else "(none)"), flush=True)
 

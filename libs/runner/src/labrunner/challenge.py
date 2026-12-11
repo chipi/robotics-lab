@@ -38,8 +38,8 @@ from labrunner.frames import compose, inverse
 from runfile import keys
 from runfile.catalog import default_data
 from runfile.truthcopy import TruthLog
-import simhost
-from simhost.truth import RTF_LOW, Sample, Sampler
+import outpost_host
+from outpost_host.truth import RTF_LOW, Sample, Sampler
 
 STOPS = ("fall", "bounds")     # invariants after which the run cannot mean anything more: the navigator is stopped
 
@@ -54,7 +54,7 @@ def floats(n: int):
     return parse
 
 
-def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, payload: list | None = None,
+def one(host: outpost_host.Host, challenge: str, seed: int, data: Path, out: Path, payload: list | None = None,
         start: tuple | None = None, goal: tuple | None = None, depth_impairment: int | None = None,
         local_controller: dict | None = None, recover_refusals: bool = False, nav_fixes: tuple = (),
         clearance_m: float | None = None, gap_m: float | None = None) -> dict:
@@ -62,7 +62,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     the runner reads the truth (its own sampler), evaluates, and writes the official run with the truth put in (runner.Remote,
     runfile.truthcopy). `start` and `goal`: a probe of one moment of a seed's run (challenges.build)."""
     scene = build(challenge, seed, start=start, goal=goal, gap_m=gap_m)
-    path = simhost.world(host, scene)
+    path = outpost_host.world(host, scene)
     sc = data / "scenes" / scene.id / "scene.json"
     sc.parent.mkdir(parents=True, exist_ok=True)
     sc.write_text(json.dumps(miniview_scene(scene), separators=(",", ":")))
@@ -71,7 +71,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     run_out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, run_out / "scene.xml")       # the world as simulated: the scenario's file is rewritten by the seed's next run
     key = keys.make_key(robots.get().NAME, scene.id, name)
-    simhost.reset(host, str(path))
+    outpost_host.reset(host, str(path))
     obstacles, floors = {b.name for b in scene.boxes}, {f.name for f in scene.floors}
     trail = explore.Trail(scene)
     truth_log = TruthLog(run_out / "truth.jsonl")
@@ -79,7 +79,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
     t0 = time.monotonic()
     try:
         sampler = Sampler(host).probe()      # the sampler knows if the touches op is live, and has taken no sample: the first one is the watcher's
-        source = simhost.contacts(host, sampler, obstacles, floors, contact.checker_script())
+        source = outpost_host.contacts(host, sampler, obstacles, floors, contact.checker_script())
         evaluator = Evaluator(scene, contact_by="circle" if source and source.by == "circle" else "mujoco")
         nav = Remote(host, run_out, scene.id, name, data, key, truth_log, payload=payload, scene_file=sc, depth_impairment=depth_impairment,
                      local_controller=local_controller, recover_refusals=recover_refusals, nav_fixes=nav_fixes, clearance_m=clearance_m)
@@ -96,7 +96,7 @@ def one(host: simhost.Host, challenge: str, seed: int, data: Path, out: Path, pa
             if episodes is not None:
                 episodes.see(s.t, source.touches[before:], s.pose)
             if sampler.samples % 40 == 1:
-                n = nav.truth_connections(simhost.truth_address(host))
+                n = nav.truth_connections(outpost_host.truth_address(host))
                 if n is not None:
                     route["checks"] += 1
                     route["max"] = max(route["max"] or 0, n)
@@ -179,7 +179,7 @@ def evaluated(verdict: dict, touches: list, to_run=None, episodes=None) -> dict:
 
 
 def clocked(verdict: dict, low: dict | None) -> dict:
-    """The verdict, or none (`pass` None) when the simulator ran under the real-time factor RTF_LOW (`low` is its clock, simhost.truth.Sampler.rtf_low):
+    """The verdict, or none (`pass` None) when the simulator ran under the real-time factor RTF_LOW (`low` is its clock, outpost_host.truth.Sampler.rtf_low):
     timing, timeouts and the truth pairing are not what they say (RFC-0025 question 7)."""
     return {**verdict, "pass": None, "no_verdict": f"rtf_low: {low['rtf']} under {RTF_LOW}"} if low else verdict
 
@@ -218,7 +218,7 @@ def main() -> None:
     robots.select(args.robot)
     if args.miniview_data is None:
         raise SystemExit("no miniview data folder (--miniview-data or OBSERVATORY_DATA): every challenge run is a miniview run")
-    host = simhost.load(args.host)
+    host = outpost_host.load(args.host)
     if args.depth_impairment is not None and robots.variant(host) != "sim":
         raise SystemExit(f"--depth-impairment is the simulator's: this host runs the {robots.variant(host)!r} robot, whose frames are not impaired")
     local_controller = controller_setting(args, ap)
@@ -239,7 +239,7 @@ def main() -> None:
             print(json.dumps({k: row[k] for k in keys + tuple(m for m in more if m in row)}), flush=True)
     finally:
         if not args.keep_up:
-            simhost.down(host)
+            outpost_host.down(host)
     n, ok = len(rows), sum(r["pass"] is True for r in rows)       # a run with no verdict (rtf_low) is neither
     minutes = round((time.monotonic() - started) / 60, 1)
     args.out.mkdir(parents=True, exist_ok=True)

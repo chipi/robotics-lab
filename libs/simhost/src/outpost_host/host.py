@@ -213,7 +213,7 @@ def where(path: str | Path | None = None) -> Path:
 
 def parse(d: dict, source: Path):
     """The host a file describes: its `kind` picks the reader (kinds.KINDS), which knows that kind's keys."""
-    from simhost.kinds import KINDS     # kinds imports this module: the table is read when a file is, not at import
+    from outpost_host.kinds import KINDS     # kinds imports this module: the table is read when a file is, not at import
 
     if not isinstance(d, dict):
         raise HostError(f"{source}: not a JSON object")

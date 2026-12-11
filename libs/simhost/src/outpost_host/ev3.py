@@ -17,9 +17,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from simhost import nxt
-from simhost.host import Ev3Host, HostError
-from simhost.simulator import command_of
+from outpost_host import nxt
+from outpost_host.host import Ev3Host, HostError
+from outpost_host.simulator import command_of
 
 ENGINE = "mujoco"
 SETTLE_S = 60.0                     # the world is built (the model's meshes read) before the gate listens
@@ -29,7 +29,7 @@ POSE_TOL = (3e-3, 3e-3, 1e-3)      # m, m, rad: the model rocks 1 degree back on
 def parse(d: dict, source: Path) -> Ev3Host:
     """The host file's reader. Refused, with the fix, when nxt-web's venv cannot import MuJoCo: the alternative is a reset that fails a minute
     later with the gate's log."""
-    from simhost.host import parse_ev3
+    from outpost_host.host import parse_ev3
 
     host = parse_ev3(d, source)
     if not nxt.has_mujoco(host.project):

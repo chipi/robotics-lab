@@ -2,7 +2,7 @@
 
 - Host file: `$ROBOTICS_LAB_HOST` else `~/.config/robotics-lab/host.json` (`simhost show` prints it resolved). Names Pollen's `microduck` and `microduck_rl` checkouts, the duck-sim state folder (`~/.cache/duck-sim`), the body server's `truth_port` (7801).
 - Pollen is pinned at `094d4bb4` (`robots/duck/sim/pollen-pins.json`). `scripts/host-check` lists what the host may carry on top (our patch to `scripts/duck-sim`, our scene file).
-- `simhost.duck_sim()` refuses a `duck-sim` that still has the sudo check, so a runner fails at its first reset; the preflight reports it earlier.
+- `outpost_host.duck_sim()` refuses a `duck-sim` that still has the sudo check, so a runner fails at its first reset; the preflight reports it earlier.
 - Probe: `robots/duck/sim/probes/sudo_free_down.py` stops the simulator and reads the faillock tally: run it only with the simulator unused.
 
 ## The lock

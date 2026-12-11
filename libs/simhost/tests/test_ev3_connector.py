@@ -14,8 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
-import simhost
-from simhost import ev3, nxt
+import outpost_host
+from outpost_host import ev3, nxt
 
 REPO = Path(__file__).resolve().parents[3]
 PROJECT = REPO / "apps" / "nxt-web"
@@ -78,24 +78,24 @@ def rpc_lines(path, requests, want, seconds=10.0):
 state, gate = tmp / "st", free_port()
 RAW = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(state), "ev3_gate": {"gate": f"127.0.0.1:{gate}", "project": str(PROJECT)},
        "scene": str(REPO / "scenes" / "apartment" / "scene.json"), "start": [0, 2.3, math.pi / 2]}
-plain = simhost.parse(RAW, tmp / "plain.json")
+plain = outpost_host.parse(RAW, tmp / "plain.json")
 check("a host with no connector block has no robot or depth socket, as before, and no gate socket either",
-      simhost.socket(plain, "robot") is None and simhost.socket(plain, "depth") is None and simhost.gate(plain) is None, simhost.socket(plain, "robot"))
+      outpost_host.socket(plain, "robot") is None and outpost_host.socket(plain, "depth") is None and outpost_host.gate(plain) is None, outpost_host.socket(plain, "robot"))
 try:
-    simhost.parse({**RAW, "connector": {"sprocket_diameter_m": 0.056}}, tmp / "bad.json")
+    outpost_host.parse({**RAW, "connector": {"sprocket_diameter_m": 0.056}}, tmp / "bad.json")
     check("a connector block with no track width is refused", False)
-except simhost.HostError as exc:
+except outpost_host.HostError as exc:
     check("a connector block with no track width is refused", "track_width_m" in str(exc), exc)
 
-h = simhost.parse({**RAW, "connector": {"sprocket_diameter_m": 0.056, "track_width_m": 0.114}}, tmp / "host.json")
+h = outpost_host.parse({**RAW, "connector": {"sprocket_diameter_m": 0.056, "track_width_m": 0.114}}, tmp / "host.json")
 check("the connector's profile defaults to the EV3 base's, not the NXT's", h.connector.profile == REPO / "robots" / "ev3-base" / "profile.json", h.connector.profile)
-check("the host round-trips through as_json", simhost.parse(h.as_json(), h.source) == h)
-robot, depth = simhost.socket(h, "robot"), simhost.socket(h, "depth")
-check("the host names a robot and a depth socket, no map; simhost.gate, the socket a navigator takes the lease at, is the robot socket",
-      robot is not None and depth is not None and simhost.socket(h, "map") is None and simhost.gate(h) == robot, (robot, depth))
+check("the host round-trips through as_json", outpost_host.parse(h.as_json(), h.source) == h)
+robot, depth = outpost_host.socket(h, "robot"), outpost_host.socket(h, "depth")
+check("the host names a robot and a depth socket, no map; outpost_host.gate, the socket a navigator takes the lease at, is the robot socket",
+      robot is not None and depth is not None and outpost_host.socket(h, "map") is None and outpost_host.gate(h) == robot, (robot, depth))
 second = (0, 0)
 try:
-    simhost.reset(h)
+    outpost_host.reset(h)
     hello = rpc_lines(robot, [("hello", {"client": "navigator"})], lambda m: len(m) >= 1)
     check("reset gives a live robot socket that answers hello as the connector", hello and hello[0]["result"]["name"] == "lego-connector", hello)
     st = rpc_lines(robot, [("robot.state", {})], lambda m: len(m) >= 1)
@@ -105,15 +105,15 @@ try:
     got = [x["params"] for x in frames if x.get("method") == "range.frame"]
     check("the depth socket answers range.stream and streams range.frame {t_ns, range_m, seq}",
           len(got) >= 5 and all(set(f) == {"t_ns", "range_m", "seq"} for f in got) and all(b["seq"] > a["seq"] for a, b in zip(got, got[1:])), frames[:3])
-    check("the truth is the gate's own port, not the connector's", simhost.truth_address(h) == ("127.0.0.1", gate) and ev3._at_start(h), simhost.truth_address(h))
+    check("the truth is the gate's own port, not the connector's", outpost_host.truth_address(h) == ("127.0.0.1", gate) and ev3._at_start(h), outpost_host.truth_address(h))
     first = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))
-    simhost.reset(h)
+    outpost_host.reset(h)
     second = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))
     again = rpc_lines(robot, [("hello", {"client": "navigator"})], lambda m: len(m) >= 1)
     check("a second reset starts both again (new pids, the old ones gone) and the socket answers",
           first[0] != second[0] and first[1] != second[1] and not nxt.command_of(first[0]) and not nxt.command_of(first[1]) and again, (first, second))
 finally:
-    simhost.down(h)
+    outpost_host.down(h)
 pids = [state / "ev3-gate.pid", state / "lego-connect.pid"]
 check("down stops the connector with the gate: no process, no pid file, no socket",
       not any(p.exists() for p in pids) and not robot.exists() and not depth.exists() and not nxt.command_of(second[0]) and not nxt.command_of(second[1]),

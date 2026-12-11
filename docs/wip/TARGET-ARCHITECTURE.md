@@ -192,7 +192,7 @@ Ranked by what they remove against their risk. Each goes in under the before and
 | 1 | **Host service** owns bring-up, restart at a start pose, the lock, host checks (ADR-0040 decision 11) | manual sequences, stack-assembling tests, `sim-lock` and `host-check` as separate tools | medium | phase C |
 | 2 | **One LEGO approach**: one simulator adapter, one truth port, one Mission Control adapter, one test (ADR-0040 decision 10) | `simhost/nxt.py` + `ev3.py` duplication, the EV3's `sim.truth`, the `nxt.py` + `ev3.py` adapters | medium | phase C |
 | 3 | **No robot files in Mission Control**: the robot from the library, the environment from the hosts | `robots.*/*.json` (two forms), the third copy of gate addresses and speeds | medium | phase C |
-| 4 | **The rename** (section 4), in two parts (decision 5): the global names first, the commands that survive after phase C | four naming schemes, five prefixes, the flag collisions | low (mechanical) but wide, and it touches production (the Mac mini) | B1 before C, B2 after |
+| 4 | **The rename** (section 4), in two parts (decision 5): the global names first, the commands that survive after phase C | four naming schemes, five prefixes, the flag collisions | low (mechanical) but wide, and it touches production (the stack deployed on the X3) | B1 before C, B2 after |
 | 5 | **One gate rules implementation**: nxt-web's gate on `robotgate` | nxt-web's own lock (`nxt_lab/lock.py`) | high (safety rules); pinned by the gate's tests and a before and after | phase F |
 | 6 | **Mission Control's wire** in its own module | `nxt.py:24` importing the duck adapter's private `_Wire` | low | with 2 |
 | 7 | **One scene model** in `runfile` | `labrunner/scene.py`'s and `nxt_lab/world.py`'s models, raw JSON reads in the Observatory | medium (the navigator may not import it: ADR-0022) | phase F |
@@ -248,15 +248,15 @@ The host file goes. Neither file ever holds a robot's speed or geometry.
 build. Recorded runs keep the strings they were written with: `kind: pollen-duck-sim` stays in a run
 from before the rename. The run format's version does not change: `environment`, `simulator` and
 `engine` are new optional fields (ADR-0034 decision 3), and the Observatory shows old values as
-data, unmapped (ADR-0041 decision 10). The same applies to recorded outputs in robotics-evals.
+data, unmapped (ADR-0041 decision 10).
 
 ## 7. Order (decision 5, option c)
 
 1. **Designs:** this proposal, ADR-0041 and the amended ADR-0040, reviewed and accepted.
 2. **B1, the global names:** the prefix, the environment variables, the config and state folders,
-   the packages, and items 9 and 11, across this repo and robotics-evals, microduck-nav and the
-   homelab. The production deploy on the Mac mini (`scripts/deploy.py`, the compose files) goes
-   with a rollback and the operator's go. Commands keep their old names for now, and so do the
+   the packages, and items 9 and 11, in this repo (no other repo imports it). The production
+   deploy on the X3 (`scripts/deploy.py`, the compose files) goes with a rollback and the
+   operator's go. Commands keep their old names for now, and so do the
    host-file and simulator-lock variables, which the fix removes.
 3. **C, the core-path fix** under those names: consolidations 1, 2, 3, 6 and 10.
 4. **B2, the commands that survive,** the Make targets, the flags, and item 8.

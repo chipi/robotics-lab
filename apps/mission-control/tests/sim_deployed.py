@@ -28,7 +28,7 @@ from pathlib import Path
 from common import check, finish, installation_file
 
 from labrunner.gate import Proxy
-import simhost
+import outpost_host
 from runfile.profilestore import Store
 from runfile.profile import open_methods
 
@@ -104,11 +104,11 @@ installation_file(ROOT / "installation.json", {"duck": {"registration": str(DUCK
 os.environ["ROBOTICS_LAB_INSTALLATION"] = str(ROOT / "installation.json")       # the runner finds the duck and its version store by it, as the container does
 
 # --- the simulator, the gate, the navigator (as sim_duck.py) ----------------------------------------------------------------------------
-HOST = simhost.load()
+HOST = outpost_host.load()
 print("resetting the simulator (robots/duck/sim/reset_sim.py) ...", flush=True)
 subprocess.run([str(REPO / "robots" / "duck" / ".venv" / "bin" / "python"), "sim/reset_sim.py"], cwd=REPO / "robots" / "duck", check=True, timeout=400)
-body = simhost.truth_reader(HOST)
-proxy = Proxy(GATE, simhost.socket(HOST, "robot"), open_methods=DUCK_READS, log=ROOT / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
+body = outpost_host.truth_reader(HOST)
+proxy = Proxy(GATE, outpost_host.socket(HOST, "robot"), open_methods=DUCK_READS, log=ROOT / "gate.jsonl", lease_s=20.0, takeover_names={"operator-laptop"})
 proxy.start()
 navlog = open(ROOT / "nav-server.log", "w")
 nav = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--listen", f"127.0.0.1:{NAV_PORT}", "--robot-socket", str(GATE),

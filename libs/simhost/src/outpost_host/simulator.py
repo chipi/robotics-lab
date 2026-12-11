@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from simhost.host import Host
+from outpost_host.host import Host
 
 DEFAULT_SCENE = "apartment_backlash"
 # duck-sim is written for a person at a terminal. Unpatched, every `down` asks sudo sixteen times whether a container

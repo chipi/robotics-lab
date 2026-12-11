@@ -190,13 +190,13 @@ def main() -> None:
 
     truth = ("127.0.0.1", args.body_port)       # the --body-port flag's: the body server listens on loopback
     if args.robot_socket is None or (args.body_port is None and not args.no_truth):
-        import simhost
-        sim = simhost.load(args.host)
-        args.robot_socket = args.robot_socket or simhost.require_socket(sim, "robot")
+        import outpost_host
+        sim = outpost_host.load(args.host)
+        args.robot_socket = args.robot_socket or outpost_host.require_socket(sim, "robot")
         if args.body_port is None and not args.no_truth:
-            if not simhost.has_truth(sim):
+            if not outpost_host.has_truth(sim):
                 ap.error(f"{sim.source}: this host has no truth: --no-truth")
-            truth = simhost.truth_address(sim)
+            truth = outpost_host.truth_address(sim)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rec = Recorder(args.out, {"robot": "microduck", "simulator": not args.no_truth,
                               "scene": os.environ.get("DUCK_SIM_SCENE", ""), "state_hz": args.hz})

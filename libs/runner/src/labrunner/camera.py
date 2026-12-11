@@ -1,5 +1,5 @@
 """The simulated camera as a sensor the host serves (RFC-0021 step 6): the runner's side, not the navigator's. It reads the
-truth itself (the host kind's reader, simhost.truth_reader: the pose is all it takes) and answers on a socket with what the
+truth itself (the host kind's reader, outpost_host.truth_reader: the pose is all it takes) and answers on a socket with what the
 camera recognises, so the navigator gets what a real camera's detector would give it and never the truth (labrunner.sim_camera has the sensor model).
 
     server = CameraServer(host, path).start()     # ...; server.stop()
@@ -24,12 +24,12 @@ from labrunner.sim_camera import SimCamera
 from labrunner import robots
 from runfile import jsonrpc
 from runfile.navcontract import CAMERA_CONTRACT
-import simhost
+import outpost_host
 
 
 class CameraServer:
     def __init__(self, host, path: Path, variant: str = "sim", seed: int | None = None, camera: SimCamera | None = None):
-        if not simhost.has_truth(host):
+        if not outpost_host.has_truth(host):
             raise ValueError(f"{host.source}: this host has no truth: no simulated camera")
         self.path = Path(path)
         self.camera = camera or SimCamera(config=robots.profile(variant).get("sensors.camera", {}), seed=seed)
@@ -57,7 +57,7 @@ class CameraServer:
         for attempt in (1, 2):
             try:
                 if self._body is None:
-                    self._body = simhost.truth_reader(self.host)
+                    self._body = outpost_host.truth_reader(self.host)
                 return self._body.read()[0]
             except (OSError, ValueError):
                 if self._body is not None:
@@ -83,7 +83,7 @@ class CameraServer:
             if in_use:
                 raise RuntimeError(f"{self.path}: a camera is already served there (another runner on this host): "
                                    f"one runner per simulator")
-        self._body = simhost.truth_reader(self.host)
+        self._body = outpost_host.truth_reader(self.host)
         self.path.unlink(missing_ok=True)
         server = self
 

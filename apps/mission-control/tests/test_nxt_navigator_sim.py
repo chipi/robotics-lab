@@ -46,7 +46,7 @@ from pathlib import Path
 
 from common import check, finish
 
-import simhost
+import outpost_host
 from labrunner import guard as truthguard
 from labrunner import robots as lab_robots
 from mission_control.api import serve
@@ -147,7 +147,7 @@ def prove(engine: str) -> None:
                                     "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(NXT_PROJECT), "gate": f"127.0.0.1:{gate}"},
                                     "scene": str(SCENE_FILE), "start": list(start), "params": None,
                                     "connector": {"sprocket_diameter_m": diameter, "track_width_m": width}}))
-        return file, simhost.load(file)
+        return file, outpost_host.load(file)
 
     def truth() -> tuple:
         with urllib.request.urlopen(f"http://127.0.0.1:{web}/api/sim/truth", timeout=5) as r:
@@ -156,7 +156,7 @@ def prove(engine: str) -> None:
     runner = None
     try:
         file_a, host_a = host_for(SCENE_RUN["start"])
-        simhost.reset(host_a)
+        outpost_host.reset(host_a)
         env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
         log = open(tmp / "runner.log", "w")
         runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs),
@@ -294,7 +294,7 @@ def prove(engine: str) -> None:
 
         # ---- 2. a prior map ---------------------------------------------------------------------------------------------------------------------
         file_b, host_b = host_for(PRIOR_RUN["start"])
-        simhost.reset(host_b)
+        outpost_host.reset(host_b)
         t0 = wait_for(lambda: truth(), 30)
         check(f"{engine}: the simulator stands at the prior-map run's start (-0.4, 2.3) facing north (a new nxt-web at that pose)",
               t0 and math.dist(t0[:2], PRIOR_RUN["start"][:2]) < 0.05, t0)
@@ -316,7 +316,7 @@ def prove(engine: str) -> None:
             tally.setdefault(engine, []).append("prior")
 
         # ---- 3. through Mission Control's HTTP API (acceptance gap N1): the goal as the page sends it, naming the scene ---------------------------
-        simhost.reset(host_a)
+        outpost_host.reset(host_a)
         t0 = wait_for(lambda: truth(), 30)
         check(f"{engine}: the simulator stands at the scene run's start again (a new nxt-web at (0, 2.3))", t0 and math.dist(t0[:2], SCENE_RUN["start"][:2]) < 0.05, t0)
         mc.start()
@@ -368,9 +368,9 @@ def prove(engine: str) -> None:
         for h in (locals().get("host_b"), locals().get("host_a")):
             if h is not None:
                 try:
-                    simhost.down(h)
+                    outpost_host.down(h)
                 except Exception as exc:        # noqa: BLE001 - said; the next engine starts its own
-                    print(f"simhost.down: {exc}")
+                    print(f"outpost_host.down: {exc}")
 
 
 if not MESHES.is_file():

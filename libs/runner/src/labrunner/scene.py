@@ -1,7 +1,7 @@
 """A challenge's scene (ADR-0015): boxes and floor slabs in the challenge's own frame, the duck's start at the origin
 facing +x, the goal, and what counts as right. `moved` applies the start's jitter by moving the world (the body server
 always starts the duck at the origin); `miniview_scene` and `layout` write the same scene for Observatory and for the truth
-checks, and the host's kind writes it for its simulator (`simhost.world`).
+checks, and the host's kind writes it for its simulator (`outpost_host.world`).
 
 A slab is a floor: its top is the floor's level, 0 for the start's, below 0 for the floor beyond a drop.
 """

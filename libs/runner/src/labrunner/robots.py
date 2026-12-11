@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import simhost
+import outpost_host
 from runfile import registry
 from runfile.profile import load_profile
 from runfile.profilestore import describe
@@ -77,7 +77,7 @@ def gate_socket(host, name: str | None = None) -> Path:
     r = inst.robot(get(name).NAME) if inst is not None else None
     if r is not None and r.gate is not None:
         return r.gate
-    return simhost.gate(host) or simhost.require_socket(host, "gate")
+    return outpost_host.gate(host) or outpost_host.require_socket(host, "gate")
 
 
 def declares_map(variant: str, name: str | None = None) -> bool:
@@ -90,7 +90,7 @@ def declares_map(variant: str, name: str | None = None) -> bool:
 def variant(host, name: str | None = None) -> str:
     """The profile variant this machine runs the robot in, for its navigator and its evaluator alike: the installation's
     `robots.<name>.variant`, else `sim` on a host with a truth and `real`, the base profile, on one with none."""
-    return registry.variant(get(name).NAME, "sim" if simhost.has_truth(host) else "real")
+    return registry.variant(get(name).NAME, "sim" if outpost_host.has_truth(host) else "real")
 
 
 def _resolve(name: str | None) -> tuple:

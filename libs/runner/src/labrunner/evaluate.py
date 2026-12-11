@@ -6,7 +6,7 @@ The format 2 run (Observatory, ADR-0014) is the record; ticks.jsonl is kept duri
 
 Goals are drawn once, with a fixed seed, from free floor in the apartment layout (sim/apartment_layout.json,
 from MuJoCo): at least the profile's `footprint.goal_clearance_m` from every colliding geom and the staircase. Every goal starts
-from the dock with an empty map (the host's reset, simhost.reset: the simulator restarted, mapd fresh), as the bar
+from the dock with an empty map (the host's reset, outpost_host.reset: the simulator restarted, mapd fresh), as the bar
 says; --chain runs them one after another instead (run 4 did, by mistake: drift and failures carried
 from goal to goal). Each goal is given in world coordinates
 and converted to the map with the map ← world transform measured at the first fix.
@@ -65,9 +65,9 @@ def main() -> None:
     ap.add_argument("--host", help="the host file (RFC-0021; default $ROBOTICS_LAB_HOST, else ~/.config/robotics-lab/host.json)")
     add_args(ap)
     args = ap.parse_args()
-    import simhost
+    import outpost_host
     robots.select(args.robot)
-    host = simhost.load(args.host)
+    host = outpost_host.load(args.host)
     x0, x1, y0, y1 = scenefile.load(args.scene).bounds    # outside the scene's bounds is a fall
     prof = geometry.profile()
     footprint, fallen_z, reached = prof.footprint.radius_m, prof.evaluator.fall_z_m, prof.evaluator.reached_m
@@ -87,7 +87,7 @@ def main() -> None:
     # robot's sockets; the runner here reads the truth, scores each goal, and copies the goals' runs into one official run.
     from labrunner.remote import Remote
     from runfile.truthcopy import TruthLog
-    from simhost.truth import Sampler
+    from outpost_host.truth import Sampler
     name = args.run or args.out.name
     key = keys.make_key(robots.get().NAME, args.scene, name)
     if keys.run_dir(Path(data), key).exists():
@@ -104,7 +104,7 @@ def main() -> None:
     def start(i: int):
         """A reset simulator, the truth sampled, a payload for this goal (all goals in one, with --chain)."""
         nonlocal sampler, copy
-        simhost.reset(host)
+        outpost_host.reset(host)
         sampler = Sampler(host, on_sample=watch).start()
         n_ = Remote(host, args.out, args.scene, f"{name}-g{i}", Path(data), key, truth_log, copy=copy,
                     run={"kind": "go-to evaluation"})

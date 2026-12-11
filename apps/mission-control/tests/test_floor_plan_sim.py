@@ -35,7 +35,7 @@ from pathlib import Path
 
 from common import check, finish
 
-import simhost
+import outpost_host
 from labrunner import guard as truthguard
 from labrunner import robots as lab_robots
 from mission_control.api import serve
@@ -138,7 +138,7 @@ def prove(engine: str) -> None:
                                      "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(NXT_PROJECT), "gate": f"127.0.0.1:{gate}"},
                                      "scene": str(SCENE_FILE), "start": list(START), "params": None,
                                      "connector": {"sprocket_diameter_m": diameter, "track_width_m": width}}))
-    host = simhost.load(host_file)
+    host = outpost_host.load(host_file)
 
     def truth() -> tuple:
         with urllib.request.urlopen(f"http://127.0.0.1:{web}/api/sim/truth", timeout=5) as r:
@@ -146,7 +146,7 @@ def prove(engine: str) -> None:
 
     runner = srv = mc = None
     try:
-        simhost.reset(host)
+        outpost_host.reset(host)
         env = dict(os.environ, ROBOTICS_LAB_HOST=str(host_file), ROBOTICS_LAB_INSTALLATION=str(installed))
         runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "nxt-shooterbot", "--listen", nav_address, "--data", str(obs), "--out", str(tmp / "nav"),
                                    "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
@@ -284,9 +284,9 @@ def prove(engine: str) -> None:
             except subprocess.TimeoutExpired:
                 runner.kill()
         try:
-            simhost.down(host)
+            outpost_host.down(host)
         except Exception as exc:        # noqa: BLE001 - said
-            print(f"simhost.down: {exc}")
+            print(f"outpost_host.down: {exc}")
 
 
 if not MESHES.is_file():

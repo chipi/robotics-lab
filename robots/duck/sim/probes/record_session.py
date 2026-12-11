@@ -19,9 +19,9 @@ import threading
 import time
 from pathlib import Path
 
-import simhost  # noqa: E402
+import outpost_host  # noqa: E402
 
-HOST = simhost.load()      # the host's truth port and sockets (RFC-0021)
+HOST = outpost_host.load()      # the host's truth port and sockets (RFC-0021)
 
 
 
@@ -54,7 +54,7 @@ def main() -> None:
     n_stops, vx, vyaw, walk_s, stop_s = (int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]),
                                          float(sys.argv[6])) if len(sys.argv) > 6 else (6, 0.2, 0.25, 6.0, 4.0)
     out_dir.mkdir(parents=True, exist_ok=True)
-    body = socket.create_connection(simhost.truth_address(HOST)).makefile("rw")
+    body = socket.create_connection(outpost_host.truth_address(HOST)).makefile("rw")
     body.write(json.dumps({"op": "hello", "protocol": 1, "joints": 15}) + "\n")
     body.flush()
     body.readline()

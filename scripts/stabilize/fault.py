@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, "/work/robotics-lab/main/libs/simhost/src")
-from simhost.truth import Body  # noqa: E402
+from outpost_host.truth import Body  # noqa: E402
 
 MODE = sys.argv[1]
 ADDR = ("127.0.0.1", 7801)

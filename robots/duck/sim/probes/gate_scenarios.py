@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from labrunner.gate import Proxy
-import simhost
+import outpost_host
 from navcore.client import LeaseLost, Rpc
 from runfile.profile import open_methods
 
@@ -74,13 +74,13 @@ def displacement(body, seconds: float) -> float:
 
 def scenario(name: str):
     print(f"\n--- {name}", flush=True)
-    host = simhost.load()
-    simhost.reset(host, "apartment_backlash")
+    host = outpost_host.load()
+    outpost_host.reset(host, "apartment_backlash")
     tmp = Path(tempfile.mkdtemp(prefix="gate-scenario-"))
     atexit.register(shutil.rmtree, tmp, True)
     proxy = Proxy(tmp / "gate.sock", host.sockets["robot"], open_methods=DUCK_READS, log=tmp / "gate.jsonl", lease_s=LEASE_S)
     proxy.start()
-    return tmp, proxy, simhost.truth_reader(host)
+    return tmp, proxy, outpost_host.truth_reader(host)
 
 
 def who(gate: Path) -> dict:

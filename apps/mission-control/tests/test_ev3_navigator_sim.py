@@ -29,7 +29,7 @@ from pathlib import Path
 
 from common import check, finish
 
-import simhost
+import outpost_host
 from labrunner import guard as truthguard
 from labrunner import robots as lab_robots
 from mission_control.duck import DuckNavigatorClient
@@ -133,7 +133,7 @@ def host_for(start: tuple):
     file.write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(tmp / "sim-state"),
                                 "ev3_gate": {"gate": f"127.0.0.1:{gate}", "project": str(NXT_PROJECT)}, "scene": str(SCENE_FILE), "start": list(start),
                                 "connector": {"sprocket_diameter_m": GEOMETRY[0], "track_width_m": GEOMETRY[1]}}))
-    return file, simhost.load(file)
+    return file, outpost_host.load(file)
 
 
 def truth() -> tuple:
@@ -150,7 +150,7 @@ runner = None
 host_a = host_b = None
 try:
     file_a, host_a = host_for(SCENE_RUN["start"])
-    simhost.reset(host_a)
+    outpost_host.reset(host_a)
     env = dict(os.environ, ROBOTICS_LAB_HOST=str(file_a), ROBOTICS_LAB_INSTALLATION=str(installed))
     runner = subprocess.Popen([sys.executable, "-m", "labrunner.navapi", "--robot", "ev3-base", "--listen", nav_address, "--data", str(obs),
                                "--out", str(tmp / "nav"), "--scene", "apartment"], env=env, stdout=open(tmp / "runner.log", "w"), stderr=subprocess.STDOUT)
@@ -270,7 +270,7 @@ try:
           rpc(nav_address, "runner.status")["goals"] == before_goals and math.dist(t1[:2], truth()[:2]) < 0.02, (rpc(nav_address, "runner.status")["goals"], t1, truth()))
 
     file_b, host_b = host_for(PRIOR_RUN["start"])
-    simhost.reset(host_b)
+    outpost_host.reset(host_b)
     t0 = wait_for(lambda: truth(), 30)
     check("the simulator stands at the prior-map run's start (-0.4, 2.3) facing north (a new gate at that pose)", t0 and math.dist(t0[:2], PRIOR_RUN["start"][:2]) < 0.05, t0)
     yaml, pair = floor_plan(tmp / "floor-plan")
@@ -299,9 +299,9 @@ finally:
     for h in (host_b, host_a):
         if h is not None:
             try:
-                simhost.down(h)
+                outpost_host.down(h)
             except Exception as exc:        # noqa: BLE001 - said, the run is over
-                print(f"simhost.down: {exc}")
+                print(f"outpost_host.down: {exc}")
 
 print(f"runs that reached their goal by the truth: {tally}")
 finish("EV3 NAVIGATOR IN MUJOCO")

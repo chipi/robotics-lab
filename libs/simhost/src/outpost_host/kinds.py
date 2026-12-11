@@ -10,9 +10,9 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Callable
 
-from simhost import host as H
-from simhost import contactsource, duckworld, ev3, nxt, simulator
-from simhost.truth import Body
+from outpost_host import host as H
+from outpost_host import contactsource, duckworld, ev3, nxt, simulator
+from outpost_host.truth import Body
 
 
 @dataclass(frozen=True)

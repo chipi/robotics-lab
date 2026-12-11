@@ -446,10 +446,10 @@ def main() -> None:
     from runfile.profile import open_methods
     reads = open_methods(robots.get(args.robot).PROFILE)
     if args.listen is None or args.upstream is None:
-        import simhost
-        sim = simhost.load(args.host)
+        import outpost_host
+        sim = outpost_host.load(args.host)
         args.listen = args.listen or robots.gate_socket(sim)
-        args.upstream = args.upstream or simhost.require_socket(sim, "robot")
+        args.upstream = args.upstream or outpost_host.require_socket(sim, "robot")
     proxy = Proxy(args.listen, args.upstream, takeover_names=load_names(args.takeover_names) if args.takeover_names else (),
                   log=args.log, lease_s=args.lease_s, own_sources=args.own_source, client_name=args.client_name, open_methods=reads)
     proxy.start()

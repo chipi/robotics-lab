@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from labrunner.scene import Scene, slab, wall
-import simhost
+import outpost_host
 from labrunner import geometry
 
 FALLEN_Z_M = geometry.profile().evaluator.fall_z_m
@@ -61,15 +61,15 @@ def scene(kind: str, h: float, trial: int) -> Scene:
 
 def trial(kind: str, h: float, k: int) -> dict:
     sc = scene(kind, h, k)
-    simhost.reset(simhost.load(), str(simhost.world(simhost.load(), sc)))
+    outpost_host.reset(outpost_host.load(), str(outpost_host.world(outpost_host.load(), sc)))
     floors = [f for f in sc.floors if f.name != "threshold"]
 
     def floor_under(x: float) -> float:
         """The top of the floor under x (the walking floors, the bar left out: it is walked over, not stood on)."""
         return next((f.z1 for f in floors if f.cx - f.hx <= x < f.cx + f.hx), 0.0)
 
-    nav = Navigator(**host_links(simhost.load()))
-    truth = simhost.truth_reader(simhost.load())
+    nav = Navigator(**host_links(outpost_host.load()))
+    truth = outpost_host.truth_reader(outpost_host.load())
     if CMD_LOG:
         log, call = open(CMD_LOG, "a"), nav.robot.call
 

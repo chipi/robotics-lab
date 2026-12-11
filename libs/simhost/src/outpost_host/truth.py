@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from simhost.host import Host
+from outpost_host.host import Host
 
 HZ = 20.0
 # Below this real-time factor a run's timing, timeouts and the 0.1 s truth pairing are not what they say: the run is the anomaly
@@ -90,7 +90,7 @@ class Body:
 
 class Sampler:
     def __init__(self, host: Host, on_sample=None, hz: float = HZ):
-        from simhost.kinds import has_truth     # kinds imports Body from here: read when a sampler is made, not at import
+        from outpost_host.kinds import has_truth     # kinds imports Body from here: read when a sampler is made, not at import
 
         if not has_truth(host):
             raise ValueError(f"{host.source}: this host has no truth")
@@ -108,7 +108,7 @@ class Sampler:
     def probe(self) -> "Sampler":
         """Connect and ask whether the body server has the touches op (`touching`), which the run's contact source and evaluator depend on, without
         sampling: a run builds them between probe and start, so `on_sample` is set before the first sample and none is missed."""
-        from simhost.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
+        from outpost_host.kinds import KINDS     # kinds imports Body from here: read when a sampler starts, not at import
         if self._body is None:
             self._body = KINDS[self.host.kind].truth(self.host)     # the kind's reader: the duck's Body, the NXT's HTTP read
             ask = getattr(self._body, "touches", None)

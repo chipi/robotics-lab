@@ -1,6 +1,6 @@
 """The duck's world file for a lab scene (RFC-0028 step 2, moved from labrunner.scene.mjcf): MuJoCo XML made from Pollen's
 `scene_backlash.xml`. It lives here, beside the duck's reset and not in simulator.py (which is processes), because it is the one
-place that knows Pollen's scene file and MuJoCo's geom syntax; the runner asks `simhost.world(host, scene)` and takes the path.
+place that knows Pollen's scene file and MuJoCo's geom syntax; the runner asks `outpost_host.world(host, scene)` and takes the path.
 
 The scene is read by shape, not by type: simhost imports no other package (the runner's `Scene` is not importable here), so a scene is
 anything with `id`, `boxes` and `floors`, each piece a `labrunner.scene.Box`'s name, cx, cy, hx, hy, z0, z1 and yaw."""
@@ -11,7 +11,7 @@ import math
 import os
 from pathlib import Path
 
-from simhost.host import Host
+from outpost_host.host import Host
 
 WALL_RGBA = "0.75 0.75 0.78 1"
 FLOOR_RGBA = "0.45 0.5 0.55 1"
@@ -46,7 +46,7 @@ def world(host: Host, scene, out: Path | None = None) -> Path:
     include = '<include file="robot_groundcontact_backlash.xml" />'
     floor = '<geom name="floor" size="0 0 0.05" pos="0 0 0" type="plane" material="groundplane" />'
     if source.count(include) != 1 or source.count(floor) != 1:
-        raise RuntimeError("upstream scene_backlash.xml changed shape; update simhost.duckworld")
+        raise RuntimeError("upstream scene_backlash.xml changed shape; update outpost_host.duckworld")
     geoms = [_geom(f, LOW_RGBA if f.z1 < -1e-6 else FLOOR_RGBA) for f in scene.floors] + [_geom(b, WALL_RGBA) for b in scene.boxes]
     text = source.replace(include, f'<include file="{upstream / "robot_allcollisions_backlash.xml"}" />')
     text = text.replace(floor, "\n        ".join(geoms))

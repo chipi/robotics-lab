@@ -1,5 +1,5 @@
 """The NXT host kinds start the LEGO connector in front of nxt-web (RFC-0038 step 9b): `reset` leaves a live `robot` socket that answers
-`hello` and `robot.state`, and a `depth` socket that streams `range.frame`, both through `simhost.socket`; a second reset restarts both;
+`hello` and `robot.state`, and a `depth` socket that streams `range.frame`, both through `outpost_host.socket`; a second reset restarts both;
 `down` stops the connector with nxt-web and leaves no socket. The truth stays nxt-web's own port (ADR-0022): nothing here reads it
 through the connector. Real nxt-web (--sim) and real lego-connect, on free loopback ports, nothing of the duck's, no brick.
 The NXT's one kind runs nxt-web on MuJoCo, where the meshes are built
@@ -17,8 +17,8 @@ import tempfile
 import time
 from pathlib import Path
 
-import simhost
-from simhost import nxt
+import outpost_host
+from outpost_host import nxt
 
 REPO = Path(__file__).resolve().parents[3]
 PROJECT = REPO / "apps" / "nxt-web"
@@ -79,18 +79,18 @@ def rpc_lines(path, requests, want, seconds=10.0):
 def run(kind: str) -> None:
     state = tmp / kind[:6]
     web, gate = free_port(), free_port()
-    h = simhost.parse({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(state),
+    h = outpost_host.parse({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(state),
                        "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(PROJECT), "gate": f"127.0.0.1:{gate}"},
                        "scene": str(REPO / "scenes" / "apartment" / "scene.json"), "start": [0, 2.3, math.pi / 2],
                        "connector": {"sprocket_diameter_m": D, "track_width_m": 0.1599}}, tmp / f"{kind}.json")
-    robot, depth = simhost.socket(h, "robot"), simhost.socket(h, "depth")
+    robot, depth = outpost_host.socket(h, "robot"), outpost_host.socket(h, "depth")
     check(f"{kind}: the host names a robot and a depth socket, no map and no gate socket (the NXT has no map; nxt-web's gate is TCP)",
-          robot is not None and depth is not None and simhost.socket(h, "map") is None and simhost.socket(h, "gate") is None, (robot, depth))
-    check(f"{kind}: simhost.gate, the socket a navigator takes the lease at, is the robot socket (the connector relays gate.* on it), and the plain `socket` still has no gate",
-          simhost.gate(h) == robot and simhost.socket(h, "gate") is None, (simhost.gate(h), robot))
+          robot is not None and depth is not None and outpost_host.socket(h, "map") is None and outpost_host.socket(h, "gate") is None, (robot, depth))
+    check(f"{kind}: outpost_host.gate, the socket a navigator takes the lease at, is the robot socket (the connector relays gate.* on it), and the plain `socket` still has no gate",
+          outpost_host.gate(h) == robot and outpost_host.socket(h, "gate") is None, (outpost_host.gate(h), robot))
     second = (0, 0)
     try:
-        simhost.reset(h)
+        outpost_host.reset(h)
         hello = rpc_lines(robot, [("hello", {"client": "navigator"})], lambda m: len(m) >= 1)
         check(f"{kind}: reset gives a live robot socket that answers hello as the connector",
               hello and hello[0]["result"]["name"] == "lego-connector" and hello[0]["result"]["protocol"] >= 1, hello)
@@ -103,15 +103,15 @@ def run(kind: str) -> None:
         check(f"{kind}: the depth socket answers range.stream and streams range.frame {{t_ns, range_m, seq}}",
               len(got) >= 5 and all(set(f) == {"t_ns", "range_m", "seq"} for f in got) and all(b["seq"] > a["seq"] for a, b in zip(got, got[1:])), frames[:3])
         check(f"{kind}: the truth is nxt-web's own port, not the connector's",
-              simhost.truth_address(h) == ("127.0.0.1", web) and nxt._at_start(h), simhost.truth_address(h))
+              outpost_host.truth_address(h) == ("127.0.0.1", web) and nxt._at_start(h), outpost_host.truth_address(h))
         first = (int((state / "nxt-web.pid").read_text()), int((state / "lego-connect.pid").read_text()))
-        simhost.reset(h)
+        outpost_host.reset(h)
         second = (int((state / "nxt-web.pid").read_text()), int((state / "lego-connect.pid").read_text()))
         again = rpc_lines(robot, [("hello", {"client": "navigator"})], lambda m: len(m) >= 1)
         check(f"{kind}: a second reset starts both again (new pids, the old ones gone) and the socket answers",
               first[0] != second[0] and first[1] != second[1] and not nxt.command_of(first[0]) and not nxt.command_of(first[1]) and again, (first, second))
     finally:
-        simhost.down(h)
+        outpost_host.down(h)
     pids = [state / "nxt-web.pid", state / "lego-connect.pid"]
     check(f"{kind}: down stops the connector with nxt-web: no process, no pid file, no socket",
           not any(p.exists() for p in pids) and not robot.exists() and not depth.exists()

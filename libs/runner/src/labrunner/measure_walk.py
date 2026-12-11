@@ -13,7 +13,7 @@ put the duck on its start mark before each leg and asks for the tape distance af
 (the calibration card keeps that number). In the simulator the truth gives the same, no tape. A leg whose last second of the measured window
 went under half its fastest is marked `blocked` (a wall, an obstacle): the simulator's default scene has a wall 0.55 m ahead of the duck's
 start, which made the first measured speed 0.098 m/s where an open floor gives 0.14 (phase 5 item 4e unit E10); stand it on clear floor
-(reset the simulator to a challenge scene such as ch15-s1, `simhost.reset(host, <scenarios>/ch15-s1/scene.xml)`) and walk again.
+(reset the simulator to a challenge scene such as ch15-s1, `outpost_host.reset(host, <scenarios>/ch15-s1/scene.xml)`) and walk again.
 
 Safety, all of it the gate's and this script's, nothing of the robot's own:
 
@@ -37,7 +37,7 @@ import threading
 import time
 from pathlib import Path
 
-import simhost
+import outpost_host
 
 from labrunner.rpc import LeaseLost, Rpc
 
@@ -55,8 +55,8 @@ class Refused(SystemExit):
 
 def is_simulator(gate: Path, host) -> bool:
     """True only for a host that has a truth (a simulator) and whose own sockets include this gate: the one case run without --real."""
-    return host is not None and simhost.has_truth(host) and \
-        Path(gate) in {simhost.socket(host, n) for n in simhost.SOCKET_NAMES}
+    return host is not None and outpost_host.has_truth(host) and \
+        Path(gate) in {outpost_host.socket(host, n) for n in outpost_host.SOCKET_NAMES}
 
 
 def parse_speeds(text: str) -> list:
@@ -230,10 +230,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     speeds = parse_speeds(a.speeds)
     try:
-        host = simhost.load()
-    except simhost.HostError:
+        host = outpost_host.load()
+    except outpost_host.HostError:
         host = None
-    gate = a.gate or (simhost.socket(host, "gate") if host is not None else None)
+    gate = a.gate or (outpost_host.socket(host, "gate") if host is not None else None)
     if gate is None:
         raise Refused("no --gate, and no host file naming a gate socket: say which gate's socket to walk through")
     if not Path(gate).exists():
@@ -248,7 +248,7 @@ def main(argv=None) -> int:
     variant = "simulator" if is_simulator(gate, host) else "real"
     body = None
     if variant == "simulator":
-        body = simhost.truth_reader(host)
+        body = outpost_host.truth_reader(host)
     state = State(gate)
     try:
         state.wait()

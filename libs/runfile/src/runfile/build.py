@@ -90,7 +90,7 @@ def identity(brain: str, ctrl: str, walker_: str, sim: str, preset: str, seed: i
 def of(repo, host, variant: str, impairment: dict | None, ctrl: str = CONTROLLER, sim_checkout=None) -> dict:
     """The build a run on `host` records, read now: the brain from `repo`'s git, the simulator and the walking policy from the
     host (`variant` "sim"; any other is a real robot: no simulator, a policy this machine cannot reach). `sim_checkout`: the
-    simulator's source checkout, which the host's kind names (simhost.checkout) and this library does not look up; None names none."""
+    simulator's source checkout, which the host's kind names (outpost_host.checkout) and this library does not look up; None names none."""
     sha = commit(repo, 12)
     brain = (sha or UNKNOWN) + (DIRTY if sha and dirty(repo) else "")
     sim = walk = None

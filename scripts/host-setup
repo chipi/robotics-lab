@@ -33,8 +33,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "libs" / "simhost" / "src"))
-import simhost  # noqa: E402
-from simhost.simulator import SUDO_ASK, SUDO_ETHER  # noqa: E402
+import outpost_host  # noqa: E402
+from outpost_host.simulator import SUDO_ASK, SUDO_ETHER  # noqa: E402
 
 PINS = json.loads((ROOT / "robots" / "duck" / "sim" / "pollen-pins.json").read_text())
 PATCH = ROOT / "robots" / "duck" / "sim" / "patches" / "duck-sim-sudo-free-down.patch"
@@ -191,13 +191,13 @@ def main() -> int:
     run("5 ours", ["make", "duck-sync", "observatory-sync", "control-sync"], cwd=ROOT)
 
     # 6. the host file
-    where = simhost.where()
+    where = outpost_host.where()
     if where.exists():
         say("6 host file", f"{where} exists, kept (simhost init --force replaces it)")
     else:
         run("6 host file", [sys.executable, "-c",
                             f"import sys; sys.path.insert(0, {str(ROOT / 'libs' / 'simhost' / 'src')!r}); "
-                            "from simhost.cli import main; sys.exit(main(sys.argv[1:]))",
+                            "from outpost_host.cli import main; sys.exit(main(sys.argv[1:]))",
                             "init", "--microduck", paths["microduck"], "--microduck-rl", paths["microduck_rl"]])
 
     # 7. the check

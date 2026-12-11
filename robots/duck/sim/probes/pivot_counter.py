@@ -10,8 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-import simhost
-from simhost.duckworld import world_file
+import outpost_host
+from outpost_host.duckworld import world_file
 from duck_lab.profile import load as load_profile
 
 _LOCO = load_profile("sim").locomotion
@@ -19,12 +19,12 @@ KICK_RAD_S, KICK_S, TURN_RAD_S = _LOCO.kick_rad_s, _LOCO.kick_s, _LOCO.hold_rad_
 from duck_lab.nav.run import Navigator, host_links
 
 scene_id = sys.argv[1]
-scene_xml = world_file(simhost.load(), scene_id)
+scene_xml = world_file(outpost_host.load(), scene_id)
 for vx in [float(v) for v in sys.argv[2:]]:
-    simhost.reset(simhost.load(), str(scene_xml))
+    outpost_host.reset(outpost_host.load(), str(scene_xml))
     try:
-        nav = Navigator(**host_links(simhost.load()), calibration="sim")
-        truth = simhost.truth_reader(simhost.load())
+        nav = Navigator(**host_links(outpost_host.load()), calibration="sim")
+        truth = outpost_host.truth_reader(outpost_host.load())
         time.sleep(3.0)
         x0, y0, a0 = truth.pose()
         turned, last, start = 0.0, a0, time.monotonic()
@@ -44,4 +44,4 @@ for vx in [float(v) for v in sys.argv[2:]]:
         print(f"vx {vx:+.3f}: turned {math.degrees(turned):4.0f} deg in {time.monotonic() - start:4.1f} s; moved {math.hypot(dx, dy):.3f} m "
               f"(along the start heading {along:+.3f}, to the left {side:+.3f})", flush=True)
     finally:
-        simhost.down(simhost.load())
+        outpost_host.down(outpost_host.load())

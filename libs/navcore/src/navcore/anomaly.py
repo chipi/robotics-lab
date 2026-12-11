@@ -51,7 +51,7 @@ KINDS = {
     # evaluator), minor when a truth exists and the robot only records what it would have done (the runner's evaluator evaluates, and its own
     # guardrail_broken is the critical one); contract 1.7. `values.enforced` says which
     "robot_guard": ("navigator", "robot_side_guard", "critical"),
-    # the simulator ran slower than the wall clock (the runner's sampler: simhost.truth RTF_LOW): timing, timeouts and the truth pairing
+    # the simulator ran slower than the wall clock (the runner's sampler: outpost_host.truth RTF_LOW): timing, timeouts and the truth pairing
     # of the run are not what they say, so the run has no verdict; minor, not major: the robot is not unfit (Mission Control makes a robot
     # unfit for a major one), the simulator is slow; told to the navigator by `goal.anomaly` (contract 1.6)
     "rtf_low": ("runner", "real_time_factor", "minor"),

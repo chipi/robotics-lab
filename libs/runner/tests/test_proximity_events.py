@@ -17,7 +17,7 @@ from labrunner.scene import Scene, slab, wall
 from runfile import keys, mcapio
 from runfile.profile import load_profile
 from runfile.truthcopy import TruthCopy, TruthLog
-from simhost.contactsource import SIM_STEP_S, Source
+from outpost_host.contactsource import SIM_STEP_S, Source
 
 failures = []
 

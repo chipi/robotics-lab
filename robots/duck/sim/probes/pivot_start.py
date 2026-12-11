@@ -10,8 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-import simhost
-from simhost.duckworld import world_file
+import outpost_host
+from outpost_host.duckworld import world_file
 from navcore.follow import FollowState, step
 from duck_lab.plugins.duck_walk import DuckWalk
 from duck_lab.profile import load as load_profile
@@ -21,14 +21,14 @@ LOCO = PROFILE.locomotion
 from duck_lab.nav.run import Navigator, host_links
 
 scene_id, side, tries = sys.argv[1], sys.argv[2], int(sys.argv[3])
-scene_xml = world_file(simhost.load(), scene_id)
+scene_xml = world_file(outpost_host.load(), scene_id)
 sign = 1.0 if side == "left" else -1.0
 for vx in [float(v) for v in sys.argv[4:]]:
     for k in range(tries):
-        simhost.reset(simhost.load(), str(scene_xml))
+        outpost_host.reset(outpost_host.load(), str(scene_xml))
         try:
-            nav = Navigator(**host_links(simhost.load()), calibration="sim")
-            truth = simhost.truth_reader(simhost.load())
+            nav = Navigator(**host_links(outpost_host.load()), calibration="sim")
+            truth = outpost_host.truth_reader(outpost_host.load())
             time.sleep(3.0)
             x0, y0, a0 = truth.pose()
             target = [(math.cos(a0 + sign * 2.5), math.sin(a0 + sign * 2.5))]     # a point behind, to the given side: a pivot
@@ -45,4 +45,4 @@ for vx in [float(v) for v in sys.argv[4:]]:
             print(f"vx {vx:+.3f} try {k + 1}: turned {math.degrees(turned):+5.0f} deg in 6 s, moved {math.hypot(x - x0, y - y0):.3f} m",
                   flush=True)
         finally:
-            simhost.down(simhost.load())
+            outpost_host.down(outpost_host.load())

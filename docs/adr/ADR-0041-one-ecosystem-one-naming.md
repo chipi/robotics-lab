@@ -106,8 +106,9 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
     This way no command, robot file or host file the fix deletes is renamed first. The package
     rename is a prefix change, and it does carry modules the fix later merges or moves: simhost's
     `nxt.py` and `ev3.py`, the runner's `gate.py`, nxt-web's MuJoCo world. The production deploy on
-    the Mac mini is renamed with a rollback and the operator's go. The other repos (robotics-evals,
-    microduck-nav, the homelab) change in the same pass.
+    the X3 (this machine) is renamed with a rollback and the operator's go. No other repo changes:
+    robotics-evals, microduck-nav and the homelab only cite this repo's module paths in comments and
+    dated documents, and import nothing from it (checked 2026-12-11).
 12. **Retired:**
     - `nav2/` (the operator; git keeps it, and a ROS navigator would return as one in a ROS
       environment);
@@ -126,8 +127,8 @@ and simulators are planned (the Track3r, the Spike3r, Gazebo), so the names must
 
 ### Negative
 
-- Every command, package and variable changes. The rename touches three other repos, every
-  machine's folders and the production deploy, and each machine needs the operator's go.
+- Every command, package and variable changes. The rename touches every machine's folders and the
+  production deploy, and each machine needs the operator's go.
 - Old runs carry the old simulator names; reading the history needs the table in the target
   architecture's section 2.
 - For about one phase (the core-path fix), the commands keep "lab" names while the packages and

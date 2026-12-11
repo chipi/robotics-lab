@@ -10,7 +10,7 @@ dependencies = [
     "onnxruntime>=1.24.3",
     "robotgate",
     "runfile",
-    "simhost",
+    "outpost-host",
     "worldmodel",
 ]
 
@@ -22,7 +22,7 @@ labrunner = { path = "../../libs/runner", editable = true }
 navcore = { path = "../../libs/navcore", editable = true }
 robotgate = { path = "../../libs/gate", editable = true }
 runfile = { path = "../../libs/runfile", editable = true }
-simhost = { path = "../../libs/simhost", editable = true }
+outpost-host = { path = "../../libs/simhost", editable = true }
 worldmodel = { path = "../../libs/worldmodel", editable = true }
 
 [project.scripts]
