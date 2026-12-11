@@ -1,0 +1,152 @@
+# AGENTS.md — robotics-lab
+
+This file layers on top of the operator's global AGENTS.md (`~/.config/AGENTS.md`). **Never
+duplicate, never contradict** the global rules. It holds only what is specific to this repo: the
+lab's core model, its invariants, and where things are written down. Claude Code reads it through
+[`CLAUDE.md`](CLAUDE.md); other harnesses read it directly.
+
+If a rule here and the repo disagree, one of them is wrong: find which and fix it, in the same
+change. If a global rule conflicts with this repo's reality, state the deviation here with its
+reason.
+
+---
+
+## Project overview
+
+A simulator-first lab for robot autonomy. Robots come from a library, each described by its
+profile; they are driven in a simulator first and on the real robot last. **Mission Control**
+operates them, the **Observatory** records and replays every run, a challenge course and scenario
+sets evaluate a navigator against the simulator's truth, and learned controllers are trained
+elsewhere and evaluated here against the rules they would replace. The real robots: a LEGO NXT, a
+LEGO EV3 and Pollen's Microduck ("the duck"). Docs site: <https://chipi.github.io/robotics-lab/>.
+
+---
+
+## The core model — GROUND TRUTH, never re-derived from the code
+
+The operator's model of the lab (2026-12-11). Every design is checked against it; code that
+does not fit it is a bug, not a second design.
+
+1. **A library of robots.** Each robot is `robots/<robot>/`: its profile (`profile.json`), its
+   registration, its models and meshes. A robot is its profile and its plugins.
+2. **One or more simulators.** MuJoCo for the LEGO robots (ADR-0039), Pollen's simulator for the
+   duck, more later. A simulator is a host kind (ADR-0027, RFC-0021, RFC-0028).
+3. **Mission Control drives missions** with a selected robot in a selected simulator, or on the
+   real robot. The navigator runs the mission.
+4. **Every run lands in the Observatory**, with what produced it.
+
+Test runs, challenges, before and after comparisons and the Workshop's benches use that same path.
+A path that works only in a test, a script or a runner that assembles its own stack is a gap in the
+core path, fixed there, not a second way to run.
+
+**Known gaps (2026-12-11):** a simulated NXT or EV3 can be given a goal through Mission Control
+only inside the tests that assemble the stack (`apps/mission-control/tests/test_nxt_navigator_sim.py`);
+nothing brings a simulated robot up for an operator, and nothing places a simulated robot at a
+start except a host-file edit and `simhost reset`. The runner's courses (`lab-challenge` and the
+others) drive the duck without Mission Control. The plan to close these:
+[`docs/wip/CORE-PATH-PLAN.md`](docs/wip/CORE-PATH-PLAN.md).
+
+---
+
+## Project-specific rules
+
+1. **The profile is the only source of a robot value.** A speed, a turn rate, a sensor's mount or
+   cone, a margin, which learned model runs: they reach the code only through
+   `load_profile(robot, variant)`, merged for `sim` or `real`. A constant in code, a command-line
+   flag, a robot file, a host file or a calibration file that sets one is a bug. The simulator and
+   the real robot share one value until a real measurement separates them
+   ([RFC-0044](docs/rfc/RFC-0044-simulator-and-real-values.md), Draft).
+2. **The navigator sees only what a real robot gives it.** No simulator truth, no host file, no
+   installation file, no scene file reaches the navigator (ADR-0022; enforced by
+   `scripts/check_boundaries.py`, `FORBIDDEN_MODULES`).
+3. **Which package may import which is a rule, checked by `make check-boundaries`**
+   (`scripts/check_boundaries.py`). Mission Control imports only `robotgate`, `runfile` and
+   `missions`, and never opens the data folder or the index: it reads runs through the
+   Observatory's API. A gap the boundary exposes is closed by an interface, never by an exception.
+4. **Built and decided are kept apart.** A document says whether what it describes is built.
+   Code that disagrees with an accepted document is a bug in one of them.
+5. **A change that can move a robot's behaviour is compared before and after**, the same runs on
+   both sides (`docs/wip/EV3-NOPATH.md` is the worked example). What the comparison needed and the
+   Observatory could not show is recorded there.
+6. **Robot hardware is the operator's.** Never move a real robot, run a calibration session or
+   change a real profile variant without the operator's go in this conversation. Simulators run
+   under `scripts/sim-lock` (the `sim-run` skill).
+7. **Learned controllers are the simulator's** until the real-robot safety review (ADR-0028
+   decision 6); a model is named by its checksum, never by a path or "the newest".
+
+---
+
+## Stack
+
+| Layer | Choice | Reason |
+| --- | --- | --- |
+| Language | Python 3.10+, standard library first | every project in the repo |
+| Packages | one `uv` project per app, lib and robot, each with its own lock and venv | `make *-sync` |
+| Simulators | MuJoCo (LEGO), Pollen's duck simulator (pinned, `robots/duck/sim/pollen-pins.json`) | ADR-0039, RFC-0021 |
+| Run format | MCAP plus a JSON record (`libs/runfile`) | the Observatory reads it |
+| Tests | each project's own tests, run by Make; Playwright for pages | `make ci-fast` every push, `make ci` every merge |
+| Docs | MkDocs Material, strict build, markdownlint | `make docs-validate` |
+| CI | GitHub Actions | the `chipi` standard |
+
+---
+
+## Code layout
+
+| Path | What |
+| --- | --- |
+| `apps/mission-control/` | Mission Control: robots, goals, STOP, its page, HTTP API and MCP |
+| `apps/observatory/` | the Observatory: the run index, replay, its page, API and MCP |
+| `apps/nxt-web/`, `apps/ev3-gate/` | the LEGO bricks' gates and their MuJoCo simulators |
+| `libs/runfile/` | the run format, profiles, the profile store, the installation file |
+| `libs/runner/` | the navigator server (`lab-nav-server`), the runner's courses, scenario sets |
+| `libs/simhost/` | simulator hosts: one kind per simulator, `simhost reset` |
+| `libs/navcore/`, `libs/legoconnect/`, `libs/gate/` | the robot-neutral navigator, the LEGO connector, the gate protocol |
+| `libs/missions/`, `libs/worldmodel/`, `libs/web/` | goals and planning, geometry, the shared web pieces |
+| `robots/<robot>/` | the robot library: profile, registration, meshes, models; the duck's own code |
+| `scenes/` | simulated worlds |
+| `scripts/` | checks (`check_boundaries.py`), `sim-lock`, host setup |
+
+---
+
+## Where to look — read these before answering, do not re-derive
+
+| If the question is about… | Read, in this order |
+| --- | --- |
+| How the pieces fit, who owns what | [`docs/architecture.md`](docs/architecture.md) (check its date against the code), then the ADR it names |
+| Where the work stands, what is next | the newest `docs/wip/HANDOVER-*.md`, then [`docs/wip/README.md`](docs/wip/README.md) |
+| A robot's values | its `robots/<robot>/profile.json`, [RFC-0044](docs/rfc/RFC-0044-simulator-and-real-values.md), [`docs/wip/ROBOT-DEFAULTS.md`](docs/wip/ROBOT-DEFAULTS.md) |
+| Simulators and hosts | ADR-0027, ADR-0039, RFC-0021, RFC-0028 |
+| Mission Control | `apps/mission-control/CONTRACT.md`, RFC-0014, RFC-0030 |
+| The navigator and its contract | `libs/runner/CONTRACT.md`, RFC-0038 |
+| Learned controllers | ADR-0028, `docs/wip/LEARNING-ARC-PLAN.md` |
+| Running a simulator, a batch, reading a run | the skills in `.claude/skills/` (`sim-run`, `challenge-batch`, `robotics-run-read`, `dgx-training-run`) |
+| What every command does | [`docs/guides/command-line.md`](docs/guides/command-line.md) |
+| Which document holds what | [`docs/process.md`](docs/process.md) |
+
+---
+
+## Named ADR anchors
+
+- [ADR-0022](docs/adr/ADR-0022-the-truth-rule.md) — the truth rule: the navigator sees only
+  what a real robot gives it.
+- [ADR-0027](docs/adr/ADR-0027-simulator-first.md) — simulator first; a simulator is a host kind.
+- [ADR-0028](docs/adr/ADR-0028-the-learning-lifecycle.md) — the learning lifecycle.
+- [ADR-0039](docs/adr/ADR-0039-lego-simulated-in-mujoco-only.md) — the LEGO robots in MuJoCo only.
+
+---
+
+## Commands
+
+- `make ci-fast` before every push; `make ci` is the full gate. Run the target that covers the
+  change, not the heaviest (`make help` lists them).
+- `make check-boundaries` after moving an import.
+- `make docs-validate` for any change under `docs/`, `mkdocs.yml` or a Markdown file.
+- Simulators only under `scripts/sim-lock -- <command>`.
+
+---
+
+## What overrides this file
+
+- A direct instruction in chat; a one-off ask is not a new default.
+- The operator's global AGENTS.md for universal rules: this file only narrows or adds.
+- Persistent memory of the operator's preferences.
