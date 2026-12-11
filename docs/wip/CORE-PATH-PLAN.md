@@ -107,22 +107,46 @@ repos. **Validation:** `make docs-lint`.
 
 ### C1. The failing test, now
 
-One test, parameterised by robot and environment (NXT in MuJoCo, EV3 in MuJoCo, the duck in Pollen's
-simulator), shaped like an operator's session, each stage its own check:
+Revised 2026-12-11 for ADR-0040 decision 11 and amendment 1 (the host service) and ADR-0041's
+names.
 
-1. **Inputs:** an installation file and the robot file only. The bring-up command, Mission Control's
-   HTTP API, the Observatory's API. No `simhost`, no host-file writes, no `labrunner` started by the
-   test; a check that the test module imports none of them.
-2. **Placement:** the goal's `start_pose` differs from the host file's `start`; the simulator's
-   truth pose equals the goal's start before the robot moves. For the NXT: host start
-   `(0, 2.3, π/2)`, goal `start_pose` `(-0.4, 2.3, π/2)`, the first truth within 0.05 m of
-   `(-0.4, 2.3)`. Today it is 0.40 m off: the navigator answers `placed` (its belief) while the
-   simulator stands at the host's start. For the duck: a `start_pose` away from the dock is refused
-   `cannot_place`; today the run is `running`.
-3. **The run:** listed by the Observatory's API, official, with a verdict.
+One test, `apps/mission-control/tests/test_core_path.py`, run by `make test-core-path ROBOT=<robot>
+ENV=<environment>` under the simulator lock. It is parameterised by robot and environment: the NXT
+on `mujoco`, the EV3 on `mujoco`, the duck on `pollen`. It is shaped like an operator's session,
+each stage its own check:
 
-Written against ADR-0040's proposed interface (the bring-up command's name and arguments are in the
-ADR draft), committed failing, under `scripts/sim-lock`.
+1. **Inputs:**
+   - What the test starts: a scratch installation that names the robot and the host service's
+     address; the host service (`outpost-host serve`); Mission Control (`mission-control serve`);
+     the Observatory (`observatory serve`). These are the processes an operator starts.
+   - The test never starts a gate, a connector, a referee or a simulator, and never writes a host
+     file.
+   - It speaks only HTTP: the host service's API, Mission Control's API, the Observatory's API.
+   - A check that the test module imports none of `outpost_host`, `outpost_runner`,
+     `outpost_connect` or `duck`.
+2. **Bring-up:** Mission Control lists the robot's environments from the host service. Asking for
+   the environment brings it up (`POST /up`), and Mission Control reports it up.
+3. **Placement:** a goal given through Mission Control's API with a `start_pose` that differs from
+   the environment's spawn pose. The simulator's truth pose equals the goal's start before the
+   robot moves.
+   - The NXT: spawn `(0, 2.3, π/2)`, goal `start_pose` `(-0.4, 2.3, π/2)`, the first truth within
+     0.05 m of `(-0.4, 2.3)`. Today it is 0.40 m off.
+   - The duck: a `start_pose` away from the spawn pose is refused `cannot_place`. Today the run is
+     `running`.
+4. **The run:** listed by the Observatory's API, with a verdict.
+5. **Down:** `POST /down`; the host service's `status` says the robot is down, and the lock is free.
+
+The host service's HTTP API (decision 11 and amendment 1), on port 8050, loopback by default:
+
+| Method | Path | Body | Answer |
+| --- | --- | --- | --- |
+| GET | `/environments` | | each robot and environment, whether up; an up one's addresses |
+| POST | `/up` | `{robot, environment, scene?, profile_version?, referee?}` | at once, `{state: starting}`; poll `/status` |
+| POST | `/down` | `{robot, force?}` | at once |
+| POST | `/place` | `{robot, start?, scene?, force?}` | at once; poll `/status` |
+| GET | `/status` | | per robot: `down`, `starting`, `up`, `placing`, `failed` with its reason; who holds the lock |
+
+Committed failing. It fails first because there is no host service.
 
 ### B. ADR-0040 and `architecture.md` as the technical authority
 
@@ -140,11 +164,17 @@ the gate program and model as parameters, one truth port off the gate for both, 
 adapter for a LEGO gate. Validated by the existing NXT and EV3 tests unchanged in outcome, before
 the tests themselves move.
 
-Then the bring-up command, placement in `lab-nav-server`, the host file per robot. The
-stack-assembling tests (`test_nxt_navigator_sim.py`, `test_ev3_navigator_sim.py`, `sim_duck.py`'s
-own assembly) are replaced by C1's path or moved to the runner's tests;
-`TESTS_EXTRA["mission_control"]` narrowed. The runner's courses switched to the same bring-up and
-placement.
+Then, in the macro plan's order:
+
+- C3: the host service, with the lock in the library;
+- C4: placement in the referee, through the host service;
+- C5: Mission Control's environments from the host services;
+- C6: the tests on the core path.
+
+The installation absorbs the host file. The stack-assembling tests (`test_nxt_navigator_sim.py`,
+`test_ev3_navigator_sim.py`, `sim_duck.py`'s own assembly) are replaced by C1's path or moved to
+the runner's tests; `TESTS_EXTRA["mission_control"]` narrowed. The runner's courses switched to
+the same bring-up and placement.
 
 - **Validation:** C1 passes for the three entries; `make check-boundaries` with the narrowed table;
   `make test-control test-simhost-nxt test-lego-connector test-duck`; for each entry one goal
