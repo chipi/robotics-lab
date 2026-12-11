@@ -41,8 +41,8 @@ inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"re
 (tmp / ".venv" / "bin" / "python").write_text("#!/bin/sh\nexit 0\n")
 (tmp / ".venv" / "bin" / "python").chmod(0o755)
 host_file = tmp / "host.json"
-host_file.write_text(json.dumps({"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "state"),
-                                 "nxt_web": {"url": "http://127.0.0.1:1", "project": str(tmp)}, "scene": str(REPO / "scenes" / "apartment" / "scene.json"),
+host_file.write_text(json.dumps({"host": 1, "kind": "mujoco", "robot": "nxt-1", "state": str(tmp / "state"),
+                                 "gate_program": "nxt-web", "gate": "127.0.0.1:2", "truth_port": 1, "project": str(tmp), "scene": str(REPO / "scenes" / "apartment" / "scene.json"),
                                  "start": [0, 2, 1.5707963], "params": None}))
 os.environ[installation.ENV] = str(inst)
 robots.select("nxt-shooterbot")

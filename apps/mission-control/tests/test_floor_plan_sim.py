@@ -54,7 +54,7 @@ SCENE_FILE = REPO / "scenes" / "apartment" / "scene.json"
 REGISTRATION = REPO / "robots" / "nxt-shooterbot" / "registration.json"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
 ROBOT_FILES = {"mujoco": "robots.nxt-registered/nxt-1.json"}
-KINDS = {"mujoco": "nxt-mujoco-sim"}
+KINDS = {"mujoco": "mujoco"}
 GEOMETRY = {"mujoco": (0.03819718634205488, 0.15986157215339955)}     # the simulator's own (MjWorld.track_geometry), as test_nxt_navigator_sim has them
 START, GOAL = (-0.4, 2.3, math.pi / 2), (1.0, 2.0)
 GOAL_WITHIN_S = 150
@@ -135,7 +135,7 @@ def prove(engine: str) -> None:
     diameter, width = GEOMETRY[engine]
     host_file = tmp / "host.json"
     host_file.write_text(json.dumps({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(tmp / "sim-state"),
-                                     "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(NXT_PROJECT), "gate": f"127.0.0.1:{gate}"},
+                                     "gate_program": "nxt-web", "gate": f"127.0.0.1:{gate}", "truth_port": web, "project": str(NXT_PROJECT),
                                      "scene": str(SCENE_FILE), "start": list(START), "params": None,
                                      "connector": {"sprocket_diameter_m": diameter, "track_width_m": width}}))
     host = outpost_host.load(host_file)

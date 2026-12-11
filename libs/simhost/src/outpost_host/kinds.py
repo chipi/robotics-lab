@@ -6,12 +6,11 @@ have in common)."""
 
 from __future__ import annotations
 
-import urllib.parse
 from dataclasses import dataclass
 from typing import Callable
 
 from outpost_host import host as H
-from outpost_host import contactsource, duckworld, ev3, nxt, simulator
+from outpost_host import contactsource, duckworld, mujoco, simulator
 from outpost_host.truth import Body
 
 
@@ -28,8 +27,7 @@ class Kind:
     checkout: Callable       # (host) -> the simulator's source checkout (a run's build records its commit), or None
     socket: Callable         # (host, name) -> the Path of the robot's Unix socket of that name (robot, depth, map, gate, camera), or None: the kind has none
     simulates: tuple         # sensor kinds the simulator makes readings for (RFC-0025 §3.9); recorded, not yet enforced
-    engine: str | None = None   # the physics the simulator runs on, where a kind has a choice (the NXT's: kinematic or mujoco); None: one only
-    gate_is_robot: bool = False  # the kind has no `gate` socket because its robot socket is the gate: the LEGO connector relays `gate.*` on it (the NXT's)
+    gate_is_robot: bool = False  # the kind has no `gate` socket because its robot socket is the gate: the LEGO connector relays `gate.*` on it (the LEGO robots')
 
 
 def _duck_address(host):
@@ -37,30 +35,24 @@ def _duck_address(host):
     return None if host.truth_port is None else ("127.0.0.1", host.truth_port)
 
 
-def _nxt_address(host):
-    return urllib.parse.urlsplit(host.url).hostname, host.truth_port
-
-
 KINDS = {
     "pollen-duck-sim": Kind(H.parse_duck, duckworld.world, simulator.reset, simulator.down, lambda host: host.truth_port is not None,
                             _duck_address, lambda host: Body(_duck_address(host)), contactsource.duck, lambda host: host.microduck_rl,
                             lambda host, name: host.sockets.get(name), ("tof8x8", "camera")),
-    "nxt-mujoco-sim": Kind(nxt.parse, nxt.world, nxt.reset, nxt.down, lambda host: True, _nxt_address, nxt.Truth, nxt.contacts,
-                           lambda host: None, nxt.socket_of, ("range",), nxt.ENGINE, gate_is_robot=True),
+    "mujoco": Kind(mujoco.parse, mujoco.world, mujoco.reset, mujoco.down, lambda host: True, mujoco.address, mujoco.Truth, mujoco.contacts,
+                   lambda host: None, mujoco.socket_of, ("range", "gyro"), gate_is_robot=True),
 }
-KINDS["ev3-mujoco-sim"] = Kind(ev3.parse, ev3.world, ev3.reset, ev3.down, lambda host: True, ev3.address, ev3.Truth, ev3.contacts, lambda host: None,
-                               ev3.socket_of, ("range", "gyro"), ev3.ENGINE, gate_is_robot=True)
 
 
 def world(host, scene, out=None):
     """The path the host's reset takes for a lab scene: the duck's scene.xml, written under `out` (default: the host's own scenarios
-    folder); the NXT's, the scene's own scene.json, nothing written. `scene` is read by shape (each kind says which, in its module)."""
+    folder); the LEGO robots', the scene's own scene.json, nothing written. `scene` is read by shape (each kind says which, in its module)."""
     return KINDS[host.kind].world(host, scene, out)
 
 
 def reset(host, *scene) -> None:
     """The host's simulator at its start. `scene` is the kind's own (the duck's: a scene name or path, default
-    apartment_backlash; the NXT's: a scene.json path, default the host's)."""
+    apartment_backlash; the LEGO robots': a scene.json path, default the host's)."""
     KINDS[host.kind].reset(host, *scene)
 
 
@@ -88,7 +80,7 @@ def contacts(host, sampler, obstacles=(), floors=(), checker=None):
 
 def truth_reader(host):
     """A reader of the host's truth, `read()` -> (pose, z, quat, sim_time) and `close()`: the duck's is its body server's connection (which also
-    has `pose()`, `height`, `joints` and `touches()`), the NXT's a read of nxt-web. The caller closes it; a read that fails raises OSError or
+    has `pose()`, `height`, `joints` and `touches()`), the LEGO robots' a read of the simulator's truth port. The caller closes it; a read that fails raises OSError or
     ValueError. A host with no truth is refused (ValueError), not connected to."""
     if not has_truth(host):
         raise ValueError(f"{host.source}: this host has no truth: no reader")
@@ -108,7 +100,7 @@ def socket(host, name):
 
 
 def gate(host):
-    """The Unix socket a navigator takes the robot's lease at: the host's `gate` socket; for a kind whose robot socket is the gate (the NXT's:
+    """The Unix socket a navigator takes the robot's lease at: the host's `gate` socket; for a kind whose robot socket is the gate (the LEGO robots':
     lego-connect relays `gate.*` and the robot protocol on it, RFC-0038 step 9) that `robot` socket; None when the host has neither. A kind
     that has a gate and none named is not given its `robot` socket, which for the duck is robotd's, a robot with no lease."""
     path = socket(host, "gate")

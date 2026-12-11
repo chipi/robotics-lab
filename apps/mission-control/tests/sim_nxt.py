@@ -3,7 +3,7 @@
     cd apps/mission-control && uv run python tests/sim_nxt.py [--only drive,wall,...]      # make sim-nxt
 
 NOT in `make test-control`: it starts the simulator (nxt-web --sim, in the apartment) through simhost, the host kind
-`nxt-mujoco-sim` (nxt-web on MuJoCo, RFC-0037, ADR-0039; robots.nxt-registered), and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
+`mujoco` (gate program nxt-web, on MuJoCo, RFC-0037, ADR-0039; robots.nxt-registered), and the Observatory's server, and drives for about a minute. It needs no Pollen, no brick and no other simulator, and moves
 nothing real. Everything it writes goes to a folder of its own in the system temp dir: nxt-web's data and config, the run recordings (a data
 folder with the Observatory's index), the test installation file, the host file, Mission Control's state.
 
@@ -37,7 +37,7 @@ from common import check, finish
 from runfile import keys, mcapio
 
 import outpost_host
-from outpost_host import nxt as simnxt
+from outpost_host import mujoco as simnxt
 from mission_control.api import serve
 from mission_control.core import MissionControl
 from mission_control.robots import RobotConfig
@@ -53,9 +53,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--only", help="comma separated: " + ", ".join(SCENARIOS) + " (replay needs a run, so it drives once itself when no scenario before it did)")
 ap.add_argument("--keep", action="store_true", help="keep the working folder (nxt-web's log, the runs, Mission Control's state) to read after a failure")
 ARGS = ap.parse_args()
-KIND = "nxt-mujoco-sim"
+KIND = "mujoco"
 ROBOTS, RID = "robots.nxt-registered", "nxt-1"      # the robot folder and id
-ENGINE = simnxt.ENGINE
+ENGINE = "mujoco"        # the only engine the LEGO robots have (ADR-0039)
 only = set(ARGS.only.split(",")) if ARGS.only else None
 if only is not None and only - set(SCENARIOS):
     raise SystemExit(f"--only takes {', '.join(SCENARIOS)}; not {sorted(only - set(SCENARIOS))}")
@@ -108,7 +108,8 @@ os.environ["OUTPOST_INSTALLATION"] = str(tmp / "installation.json")
     "registration": str(REPO / "robots" / "nxt-shooterbot" / "registration.json"), "variant": "sim", "placement": "workstation",
     "connections": {"nxt-web": NXT, "nxt-gate": f"127.0.0.1:{NXT_GATE_PORT}"}}}}))
 (tmp / "host.json").write_text(json.dumps({"host": 1, "kind": KIND, "robot": RID, "state": str(tmp / "sim-state"),
-                                           "nxt_web": {"url": NXT, "project": str(REPO / "apps" / "nxt-web"), "gate": f"127.0.0.1:{NXT_GATE_PORT}"}, "scene": str(SCENE),
+                                           "gate_program": "nxt-web", "gate": f"127.0.0.1:{NXT_GATE_PORT}", "truth_port": int(NXT.rpartition(":")[2]),
+                                           "project": str(REPO / "apps" / "nxt-web"), "scene": str(SCENE),
                                            "start": list(START), "params": None, "takeover_names": str(tmp / "takeover.txt")}))
 # nxt-web, started by simhost, inherits these: its config and data in the scratch folder, its recordings where the Observatory reads them
 os.environ["NXT_LAB_DATA"] = str(tmp / "nxt-data")

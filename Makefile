@@ -421,7 +421,7 @@ sim-nxt: control-sync nxt-sync observatory-sync ## NOT in CI: Mission Control on
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_nxt.py $(ARGS)
 
 .PHONY: sim-ev3
-sim-ev3: control-sync nxt-sync ## NOT in CI: Mission Control on the EV3 base in MuJoCo (LEGO-V1 step 2): simhost starts the EV3 gate on a simulated brick (apps/ev3-gate/ev3_sim.py) (host kind ev3-mujoco-sim), robots.ev3-mujoco/ev3-mj-1.json is the robot; a client drives it by hand through the API, hits a wall, the deadman, a reset to the start pose (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
+sim-ev3: control-sync nxt-sync ## NOT in CI: Mission Control on the EV3 base in MuJoCo (LEGO-V1 step 2): simhost starts the EV3 gate on a simulated brick (apps/ev3-gate/ev3_sim.py) (host kind mujoco, gate_program ev3-gate), robots.ev3-mujoco/ev3-mj-1.json is the robot; a client drives it by hand through the API, hits a wall, the deadman, a reset to the start pose (~1 min; needs the LDraw meshes: make ldraw-fetch robots-lego)
 	cd $(CONTROL_DIR) && $(SIM_LOCK) -- uv run --frozen python tests/sim_ev3.py $(ARGS)
 
 ROBOT := $(or $(strip $(ROBOT)),nxt-shooterbot)

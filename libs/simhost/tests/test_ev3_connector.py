@@ -1,4 +1,4 @@
-"""The EV3 host kind starts the LEGO connector in front of the EV3 gate (RFC-0038 step 11, as step 9b did for the NXT): `reset` leaves a live `robot` socket
+"""The mujoco host kind (gate program ev3-gate) starts the LEGO connector in front of the EV3 gate (RFC-0038 step 11, as step 9b did for the NXT): `reset` leaves a live `robot` socket
 that answers `hello` and a `robot.state` with the gate's tacho behind it, and a `depth` socket that streams `range.frame`; a second reset restarts both; `down`
 stops the connector with the gate and leaves no socket. The truth stays on its own HTTP port. Real ev3_sim.py (ev3_gate.py on a simulated brick) and real lego-connect, on free
 loopback ports, nothing of the duck's, no brick. MuJoCo needs the built meshes (make ldraw-fetch robots-lego), else this prints SKIP and says why.
@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 import outpost_host
-from outpost_host import ev3, nxt
+from outpost_host import mujoco
 
 REPO = Path(__file__).resolve().parents[3]
 PROJECT = REPO / "apps" / "nxt-web"
@@ -32,14 +32,14 @@ def check(name, cond, detail=""):
 
 
 if not MESHES.is_file():
-    print(f"SKIP ev3-mujoco-sim: no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
+    print(f"SKIP mujoco (ev3-gate): no meshes in {MESHES.parent} (make ldraw-fetch robots-lego builds them)")
     sys.exit(0)
 for exe in (PROJECT / ".venv" / "bin" / "python", CONNECT):
     if not exe.is_file():
         print(f"FAIL {exe} is not there: make nxt-sync libs-sync builds it")
         sys.exit(1)
-if not nxt.has_mujoco(PROJECT):
-    print("SKIP ev3-mujoco-sim: nxt-web's venv has no mujoco (make nxt-sync)")
+if not mujoco.has_mujoco(PROJECT):
+    print("SKIP mujoco (ev3-gate): nxt-web's venv has no mujoco (make nxt-sync)")
     sys.exit(0)
 
 tmp = Path(tempfile.mkdtemp(prefix="ec-"))         # short: a unix socket path is limited to ~100 bytes
@@ -76,7 +76,7 @@ def rpc_lines(path, requests, want, seconds=10.0):
 
 
 state, gate, truth_port = tmp / "st", free_port(), free_port()
-RAW = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(state), "ev3_gate": {"gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(PROJECT)},
+RAW = {"host": 1, "kind": "mujoco", "robot": "ev3-t", "state": str(state), "gate_program": "ev3-gate", "gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(PROJECT),
        "scene": str(REPO / "scenes" / "apartment" / "scene.json"), "start": [0, 2.3, math.pi / 2]}
 plain = outpost_host.parse(RAW, tmp / "plain.json")
 check("a host with no connector block has no robot or depth socket, as before, and no gate socket either",
@@ -105,18 +105,18 @@ try:
     got = [x["params"] for x in frames if x.get("method") == "range.frame"]
     check("the depth socket answers range.stream and streams range.frame {t_ns, range_m, seq}",
           len(got) >= 5 and all(set(f) == {"t_ns", "range_m", "seq"} for f in got) and all(b["seq"] > a["seq"] for a, b in zip(got, got[1:])), frames[:3])
-    check("the truth is on its own port, not the gate's or the connector's", outpost_host.truth_address(h) == ("127.0.0.1", truth_port) and ev3._at_start(h), outpost_host.truth_address(h))
+    check("the truth is on its own port, not the gate's or the connector's", outpost_host.truth_address(h) == ("127.0.0.1", truth_port) and mujoco._at_start(h), outpost_host.truth_address(h))
     first = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))
     outpost_host.reset(h)
     second = (int((state / "ev3-gate.pid").read_text()), int((state / "lego-connect.pid").read_text()))
     again = rpc_lines(robot, [("hello", {"client": "navigator"})], lambda m: len(m) >= 1)
     check("a second reset starts both again (new pids, the old ones gone) and the socket answers",
-          first[0] != second[0] and first[1] != second[1] and not nxt.command_of(first[0]) and not nxt.command_of(first[1]) and again, (first, second))
+          first[0] != second[0] and first[1] != second[1] and not mujoco.command_of(first[0]) and not mujoco.command_of(first[1]) and again, (first, second))
 finally:
     outpost_host.down(h)
 pids = [state / "ev3-gate.pid", state / "lego-connect.pid"]
 check("down stops the connector with the gate: no process, no pid file, no socket",
-      not any(p.exists() for p in pids) and not robot.exists() and not depth.exists() and not nxt.command_of(second[0]) and not nxt.command_of(second[1]),
+      not any(p.exists() for p in pids) and not robot.exists() and not depth.exists() and not mujoco.command_of(second[0]) and not mujoco.command_of(second[1]),
       [str(p) for p in pids if p.exists()])
 
 print("test_ev3_connector", "FAIL " + ", ".join(failures) if failures else "PASS")

@@ -59,7 +59,7 @@ rays); `turn_rad_s`, `turn_slip` and `track_geometry` of the removed 2D kinemati
 by name. Every number of the model is an assumption until measured (RFC-0037, level 2). Colour is
 not simulated.
 
-Under Mission Control, simhost's host kind `nxt-mujoco-sim` starts nxt-web with `--sim`, and a
+Under Mission Control, simhost's host kind `mujoco` (`gate_program` `nxt-web`) starts nxt-web with `--sim`, and a
 recording made in `--sim` says what ran it in its run: `simulator.engine`, `mujoco` (a run from
 before ADR-0039 may say `kinematic`), which the Observatory serves with the run.
 

@@ -63,7 +63,7 @@ SCENE_FILE = REPO / "scenes" / "apartment" / "scene.json"
 REGISTRATION = REPO / "robots" / "nxt-shooterbot" / "registration.json"
 MESHES = REPO / "robots" / "nxt-shooterbot" / "meshes" / "chassis_collision.stl"
 ROBOT_FILES = {"mujoco": "robots.nxt-registered/nxt-1.json"}
-KINDS = {"mujoco": "nxt-mujoco-sim"}
+KINDS = {"mujoco": "mujoco"}
 # the odometry geometry the simulator's own tachos imply (MjWorld.track_geometry): the connector is given it as a robot's calibration would give it;
 # it is the sim's, not a measurement of the brick
 GEOMETRY = {"mujoco": (0.03819718634205488, 0.15986157215339955)}
@@ -144,7 +144,7 @@ def prove(engine: str) -> None:
     def host_for(start: tuple):
         file = tmp / f"host-{round(start[0] * 10)}-{round(start[1] * 10)}.json"
         file.write_text(json.dumps({"host": 1, "kind": kind, "robot": "nxt-t", "state": str(tmp / "sim-state"),
-                                    "nxt_web": {"url": f"http://127.0.0.1:{web}", "project": str(NXT_PROJECT), "gate": f"127.0.0.1:{gate}"},
+                                    "gate_program": "nxt-web", "gate": f"127.0.0.1:{gate}", "truth_port": web, "project": str(NXT_PROJECT),
                                     "scene": str(SCENE_FILE), "start": list(start), "params": None,
                                     "connector": {"sprocket_diameter_m": diameter, "track_width_m": width}}))
         return file, outpost_host.load(file)

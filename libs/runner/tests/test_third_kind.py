@@ -377,6 +377,6 @@ try:
 finally:
     del KINDS[KIND]
 
-check("the fake kind is removed from the table after the test", list(KINDS) == ["pollen-duck-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"], list(KINDS))
+check("the fake kind is removed from the table after the test", list(KINDS) == ["pollen-duck-sim", "mujoco"], list(KINDS))
 print("test_third_kind", "FAIL " + ", ".join(failures) if failures else "PASS")
 sys.exit(1 if failures else 0)

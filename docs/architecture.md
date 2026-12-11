@@ -316,9 +316,10 @@ runner without the truth and the installation file).
   not built (RFC-0025 steps 2, 5b, 7, 8). It is generic when a second robot's navigator (the NXT
   in MuJoCo, RFC-0038 step 10, then the TurtleBot3 in MVP 2,
   [RFC-0025](rfc/RFC-0025-mvp1-to-mvp2.md)) runs it.
-- **Two simulator hosts exist** (`pollen-duck-sim`, and the NXT's `nxt-mujoco-sim`, on MuJoCo's
-  physics, the only engine the LEGO robots have since
-  [ADR-0039](adr/ADR-0039-lego-simulated-in-mujoco-only.md); the EV3's `ev3-mujoco-sim` joins,
+- **Two simulator hosts exist** (`pollen-duck-sim`, and `mujoco` for the NXT and the EV3, the robot's
+  gate program a parameter of the host file ([ADR-0040](adr/ADR-0040-the-core-path.md) decision 10;
+  it replaced `nxt-mujoco-sim` and `ev3-mujoco-sim`), on MuJoCo's physics, the only engine the LEGO
+  robots have since [ADR-0039](adr/ADR-0039-lego-simulated-in-mujoco-only.md),
   [NXT-D0](wip/NXT-D0.md),
   [RFC-0037](rfc/RFC-0037-lego-in-mujoco.md)); the rule of §3.1 is tested again when Gazebo is
   the third.

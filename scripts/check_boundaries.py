@@ -285,7 +285,7 @@ def removed_paths(root: Path) -> list:
                 now = GONE.get(gone) or REMOVED.get(gone) or "navcore.interfaces"
                 out.append(f"{'/'.join(rel)}:{n}: names {path}, removed (RFC-0038 step 8): it is {now}")
             for n, what in sorted(dead.items()):
-                out.append(f"{'/'.join(rel)}:{n}: names {what}, removed (ADR-0039): the NXT is simulated on MuJoCo only (host kind nxt-mujoco-sim, robots.nxt-registered)")
+                out.append(f"{'/'.join(rel)}:{n}: names {what}, removed (ADR-0039): the NXT is simulated on MuJoCo only (host kind mujoco, robots.nxt-registered)")
     return out
 
 

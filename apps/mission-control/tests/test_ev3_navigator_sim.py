@@ -1,5 +1,5 @@
 """The EV3 base's navigator, end to end in MuJoCo (RFC-0038 step 11, as test_nxt_navigator_sim.py is for the NXT): the runner in front of the core's navigator, the
-EV3 gate on a simulated brick (ev3_sim.py) and the LEGO connector under it (simhost, the host kind ev3-mujoco-sim with a connector block), and a goal judged by the simulator's truth.
+EV3 gate on a simulated brick (ev3_sim.py) and the LEGO connector under it (simhost, the host kind mujoco, gate program ev3-gate, with a connector block), and a goal judged by the simulator's truth.
 
     cd apps/mission-control && uv run python tests/test_ev3_navigator_sim.py [--keep]
 
@@ -131,8 +131,8 @@ tally: list = []
 
 def host_for(start: tuple):
     file = tmp / f"host-{round(start[0] * 10)}-{round(start[1] * 10)}.json"
-    file.write_text(json.dumps({"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-t", "state": str(tmp / "sim-state"),
-                                "ev3_gate": {"gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(NXT_PROJECT)}, "scene": str(SCENE_FILE), "start": list(start),
+    file.write_text(json.dumps({"host": 1, "kind": "mujoco", "robot": "ev3-t", "state": str(tmp / "sim-state"),
+                                "gate_program": "ev3-gate", "gate": f"127.0.0.1:{gate}", "truth_port": truth_port, "project": str(NXT_PROJECT), "scene": str(SCENE_FILE), "start": list(start),
                                 "connector": {"sprocket_diameter_m": GEOMETRY[0], "track_width_m": GEOMETRY[1]}}))
     return file, outpost_host.load(file)
 

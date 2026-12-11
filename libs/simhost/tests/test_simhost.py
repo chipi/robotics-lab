@@ -296,11 +296,11 @@ check("a patched body server: the sampler asks for touches once at start (droppi
 check("... and each sample carries the touches taken since the sample before (here one, in the first sample)",
       [len(s.touches) for s in got_t[:2]] == [1, 0] and got_t[0].touches[0]["other"] == "wall", [s.touches for s in got_t[:2]])
 
-# ---- the host kind nxt-mujoco-sim (RFC-0025 §3.4, NXT-D0, RFC-0037 step 4): nxt-web --sim; no Pollen keys; a restart; a truth over HTTP -----
+# ---- the host kind mujoco, gate_program nxt-web (RFC-0025 §3.4, NXT-D0, RFC-0037 step 4, ADR-0040 decision 10): nxt-web --sim; no Pollen keys; a restart; a truth over HTTP --
 import stat  # noqa: E402
 import urllib.error  # noqa: E402
 
-from outpost_host import nxt  # noqa: E402
+from outpost_host import mujoco  # noqa: E402
 
 # nxt-web's own interpreter, which the parse asks whether MuJoCo imports (it does here: `exit 0`)
 _stub = tmp / "nxt-web" / ".venv" / "bin"
@@ -308,17 +308,19 @@ _stub.mkdir(parents=True)
 (_stub / "python").write_text("#!/bin/sh\nexit 0\n")
 (_stub / "python").chmod(0o755)
 
-NXT = {"host": 1, "kind": "nxt-mujoco-sim", "robot": "nxt-1", "state": str(tmp / "nxt-state"),
-       "nxt_web": {"url": "http://127.0.0.1:8123", "project": str(tmp / "nxt-web")}, "scene": str(tmp / "scene.json"),
-       "start": [0.5, -1, 1.5], "params": None}
+NXT = {"host": 1, "kind": "mujoco", "robot": "nxt-1", "state": str(tmp / "nxt-state"), "gate_program": "nxt-web", "gate": "127.0.0.1:8124",
+       "truth_port": 8123, "project": str(tmp / "nxt-web"), "scene": str(tmp / "scene.json"), "start": [0.5, -1, 1.5], "params": None}
 nh = outpost_host.load(write(NXT, "nxt.json"))
-check("an nxt host file loads as an NxtHost, the kind kept", isinstance(nh, outpost_host.NxtHost) and nh.kind == "nxt-mujoco-sim"
-      and nh.start == (0.5, -1.0, 1.5) and nh.scene == tmp / "scene.json" and nh.params is None, nh)
-check("its truth port is nxt-web's, and it names two connections: its page and its gate socket (the port beside, unless the file says)",
-      nh.truth_port == 8123 and nh.connections() == {"nxt-web": "http://127.0.0.1:8123", "nxt-gate": "127.0.0.1:8124"}, nh.connections())
-ng = outpost_host.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "127.0.0.1:9001"}}, tmp / "ng.json")
-check("a gate the file names is the connection, kept through its json", ng.connections()["nxt-gate"] == "127.0.0.1:9001"
+check("an nxt host file loads as a MujocoHost, the kind kept, the nxt-web program found in the project's venv",
+      isinstance(nh, outpost_host.MujocoHost) and nh.kind == "mujoco" and nh.gate_program == "nxt-web" and nh.program == tmp / "nxt-web" / ".venv" / "bin" / "nxt-web"
+      and nh.model is None and nh.start == (0.5, -1.0, 1.5) and nh.scene == tmp / "scene.json" and nh.params is None, nh)
+check("its truth port is nxt-web's own, and it names two connections: the truth and the gate socket",
+      nh.truth_port == 8123 and nh.connections() == {"truth": "http://127.0.0.1:8123", "gate": "127.0.0.1:8124"}, nh.connections())
+ng = outpost_host.parse({**NXT, "gate": "127.0.0.1:9001"}, tmp / "ng.json")
+check("a gate the file names is the connection, kept through its json", ng.connections()["gate"] == "127.0.0.1:9001"
       and outpost_host.parse(ng.as_json(), ng.source) == ng)
+nd = outpost_host.parse({k: v for k, v in NXT.items() if k != "truth_port"}, tmp / "nd.json")
+check("an absent truth_port is the gate's port less one (nxt-web's own pair, HTTP then the gate)", nd.truth_port == 8123, nd.truth_port)
 # what a caller asks of a kind about its sockets (RFC-0028 rule 1): `sockets` is the duck's field, not the NXT's
 check("the duck's socket by name, through the kind", outpost_host.socket(h, "robot") == h.sockets["robot"] and outpost_host.socket(h, "camera") == h.sockets["camera"])
 check("a name the kind has no socket for is None (the duck's and the NXT's both)", outpost_host.socket(h, "lidar") is None and outpost_host.socket(nh, "robot") is None
@@ -338,8 +340,8 @@ check("takeover_names is read as a path, kept through its json, and absent means
 check("an nxt host has no Pollen fields: a duck field is an AttributeError at once",
       not any(hasattr(nh, a) for a in ("microduck", "sockets", "cargo_bin", "scenarios", "scene_dir")))
 check("the duck's host is the same class and fields as before", isinstance(h, outpost_host.Host) and h.kind == "pollen-duck-sim")
-check("the table has the three kinds, each with the sensor kinds it simulates",
-      list(outpost_host.KINDS) == ["pollen-duck-sim", "nxt-mujoco-sim", "ev3-mujoco-sim"] and outpost_host.KINDS["nxt-mujoco-sim"].simulates == ("range",)
+check("the table has the two kinds, each with the sensor kinds it simulates",
+      list(outpost_host.KINDS) == ["pollen-duck-sim", "mujoco"] and outpost_host.KINDS["mujoco"].simulates == ("range", "gyro")
       and "tof8x8" in outpost_host.KINDS["pollen-duck-sim"].simulates)
 try:
     outpost_host.parse({**NXT, "kind": "nxt-kinematic-sim"}, tmp / "gone.json")    # boundaries: allow-removed
@@ -347,17 +349,24 @@ try:
 except outpost_host.HostError as e:
     said = str(e)
 check("the kind nxt-kinematic-sim is gone: a host file naming it is a HostError that says it was removed (ADR-0039) and what to use",  # boundaries: allow-removed
-      "nxt-kinematic-sim" in said and "removed" in said and "ADR-0039" in said and "nxt-mujoco-sim" in said, said)  # boundaries: allow-removed
+      "nxt-kinematic-sim" in said and "removed" in said and "ADR-0039" in said and "'mujoco'" in said, said)  # boundaries: allow-removed
+for old in ("nxt-mujoco-sim", "ev3-mujoco-sim"):
+    try:
+        outpost_host.parse({**NXT, "kind": old}, tmp / "old.json")
+        said = ""
+    except outpost_host.HostError as e:
+        said = str(e)
+    check(f"the kind {old} is replaced: a host file naming it is a HostError that names mujoco and the gate_program, and the file", "'mujoco'" in said and "gate_program" in said and "old.json" in said, said)
 
 # what a caller asks of a kind about its truth (RFC-0028 step 1): never the field itself
 check("the duck's host with a truth port has a truth, at loopback (where the body server listens) and that port",
       outpost_host.has_truth(h) is True and outpost_host.truth_address(h) == ("127.0.0.1", 7801), outpost_host.truth_address(h))
 check("the duck's host file with `truth_port: null` (the real duck) has no truth and no address",
       outpost_host.has_truth(named) is False and outpost_host.truth_address(named) is None, outpost_host.truth_address(named))
-check("the nxt kind has a truth, at nxt-web's address",
+check("the nxt host has a truth, at its truth port (nxt-web's own)",
       outpost_host.has_truth(nh) is True and outpost_host.truth_address(nh) == ("127.0.0.1", 8123), outpost_host.truth_address(nh))
-nb = outpost_host.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "url": "http://nxt-box:8200"}}, tmp / "nb.json")
-check("the nxt kind's address names nxt-web's host as the file does, not loopback",
+nb = outpost_host.parse({**NXT, "gate": "nxt-box:8201", "truth_port": 8200}, tmp / "nb.json")
+check("the nxt kind's address names the gate's host as the file does, not loopback",
       outpost_host.truth_address(nb) == ("nxt-box", 8200), outpost_host.truth_address(nb))
 for fn in (outpost_host.has_truth, outpost_host.truth_address):
     try:
@@ -543,12 +552,16 @@ check("world_file: the scene file a scene id was written to, which is where worl
 for why, d, says in [("a Pollen key on the nxt kind (a duck file copied over)", {**NXT, "pollen": {"microduck": "/a", "microduck_rl": "/b"}}, "unknown keys"),
                      ("cargo_bin on the nxt kind", {**NXT, "cargo_bin": "~/.cargo/bin"}, "unknown keys"),
                      ("sockets on the nxt kind", {**NXT, "sockets": {}}, "unknown keys"),
-                     ("a truth_port on the nxt kind (it is nxt-web's port)", {**NXT, "truth_port": 7801}, "unknown keys"),
-                     ("a url with no port", {**NXT, "nxt_web": {**NXT["nxt_web"], "url": "http://127.0.0.1"}}, "nxt_web.url"),
-                     ("a url that is not http", {**NXT, "nxt_web": {**NXT["nxt_web"], "url": "ftp://x:21"}}, "nxt_web.url"),
-                     ("nxt_web without its project", {**NXT, "nxt_web": {"url": "http://127.0.0.1:8123"}}, "nxt_web"),
-                     ("a gate that is a URL", {**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "http://127.0.0.1:8124"}}, "nxt_web.gate"),
-                     ("a gate with no port", {**NXT, "nxt_web": {**NXT["nxt_web"], "gate": "127.0.0.1"}}, "nxt_web.gate"),
+                     ("the old nxt_web block", {**NXT, "nxt_web": {}}, "unknown keys"),
+                     ("a truth_port that is the gate's", {**NXT, "truth_port": 8124}, "truth_port"),
+                     ("a truth_port that is a string", {**NXT, "truth_port": "8123"}, "truth_port"),
+                     ("no project", {k: v for k, v in NXT.items() if k != "project"}, "project"),
+                     ("no gate_program", {k: v for k, v in NXT.items() if k != "gate_program"}, "gate_program"),
+                     ("a gate_program it does not know", {**NXT, "gate_program": "gazebo"}, "gate_program"),
+                     ("a model on nxt-web, which has its robot built in", {**NXT, "model": "/m.xml"}, "model"),
+                     ("a gate that is a URL", {**NXT, "gate": "http://127.0.0.1:8124"}, "gate"),
+                     ("a gate with no port", {**NXT, "gate": "127.0.0.1"}, "gate"),
+                     ("no gate", {k: v for k, v in NXT.items() if k != "gate"}, "gate"),
                      ("no scene", {k: v for k, v in NXT.items() if k != "scene"}, "scene"),
                      ("a start of two numbers", {**NXT, "start": [0, 0]}, "start"),
                      ("a start with a string in it", {**NXT, "start": [0, 0, "x"]}, "start"),
@@ -587,8 +600,8 @@ def stand_in(pose, connected=True, truth=True):
 
 
 web = stand_in((1.0, 2.0, 0.5))
-live = outpost_host.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "url": f"http://127.0.0.1:{web.server_address[1]}"}}, tmp / "live.json")
-wall, pose = nxt.read_truth(live)
+live = outpost_host.parse({**NXT, "gate": f"127.0.0.1:{web.server_address[1] + 1}", "truth_port": web.server_address[1]}, tmp / "live.json")
+wall, pose = mujoco.read_truth(live)
 check("the truth reader gives (wall_ns, pose) from nxt-web's own port", abs(wall - time.time_ns()) < 5e9 and pose == (1.0, 2.0, 0.5), (wall, pose))
 got = []
 nsampler = Sampler(live, on_sample=got.append, hz=50).start()
@@ -619,9 +632,9 @@ check("truth_reader of a host whose kind the table does not know is a KeyError, 
 web.shutdown()
 web.server_close()
 web = stand_in((0, 0, 0), truth=False)
-live404 = outpost_host.parse({**NXT, "nxt_web": {**NXT["nxt_web"], "url": f"http://127.0.0.1:{web.server_address[1]}"}}, tmp / "live.json")
+live404 = outpost_host.parse({**NXT, "gate": f"127.0.0.1:{web.server_address[1] + 1}", "truth_port": web.server_address[1]}, tmp / "live.json")
 try:
-    nxt.read_truth(live404)
+    mujoco.read_truth(live404)
     code = None
 except urllib.error.HTTPError as e:
     code = e.code
@@ -656,18 +669,18 @@ probe = socket.socket()
 probe.bind(("127.0.0.1", 0))
 free = probe.getsockname()[1]
 probe.close()
-rh = outpost_host.parse({**NXT, "nxt_web": {"url": f"http://127.0.0.1:{free}", "project": str(proj)}}, tmp / "reset.json")
-nxt.SETTLE_S = 3.0
+rh = outpost_host.parse({**NXT, "gate": f"127.0.0.1:{free + 1}", "truth_port": free, "project": str(proj)}, tmp / "reset.json")
+mujoco.SETTLE_S = 3.0
 (tmp / "mode").write_text("ok")
 outpost_host.reset(rh)
 log = (rh.state / "nxt-web.log").read_text()
 check("reset starts nxt-web --sim with the host's scene, port and start pose (yaw in degrees), and returns settled at it",
       f"--sim --world {tmp / 'scene.json'}" in log and f"--port {free}" in log and "--start 0.5 -1.0 85.9" in log
       and f"--gate-host 127.0.0.1 --gate-port {free + 1}" in log
-      and nxt._at_start(rh) and (rh.state / "nxt-web.pid").exists(), log)
+      and mujoco._at_start(rh) and (rh.state / "nxt-web.pid").exists(), log)
 check("with no takeover_names nxt-web is not given the flag (nobody may take the lock)", "--takeover-names" not in log, log)
 first_pid = int((rh.state / "nxt-web.pid").read_text())
-rt = outpost_host.parse({**NXT, "nxt_web": {"url": f"http://127.0.0.1:{free}", "project": str(proj)}, "takeover_names": str(tmp / "names.txt")},
+rt = outpost_host.parse({**NXT, "gate": f"127.0.0.1:{free + 1}", "truth_port": free, "project": str(proj), "takeover_names": str(tmp / "names.txt")},
                    tmp / "reset-names.json")
 outpost_host.reset(rt)
 check("with takeover_names the same nxt-web is started with --takeover-names FILE, so the host file is the whole story",
@@ -676,9 +689,10 @@ outpost_host.down(rt)
 outpost_host.reset(rh, str(tmp / "other.json"))
 second_pid = int((rh.state / "nxt-web.pid").read_text())
 check("a second reset stops the first process, starts another, and takes the scene given instead of the host's",
-      not nxt.command_of(first_pid) and second_pid != first_pid and f"--world {tmp / 'other.json'}" in (rh.state / "nxt-web.log").read_text())
+      not mujoco.command_of(first_pid) and second_pid != first_pid and f"--world {tmp / 'other.json'}" in (rh.state / "nxt-web.log").read_text())
 squatter = stand_in((0, 0, 0))
-squat = outpost_host.parse({**NXT, "state": str(tmp / "squat-state"), "nxt_web": {"url": f"http://127.0.0.1:{squatter.server_address[1]}", "project": str(proj)}}, tmp / "squat.json")
+squat = outpost_host.parse({**NXT, "state": str(tmp / "squat-state"), "gate": f"127.0.0.1:{squatter.server_address[1] + 1}", "truth_port": squatter.server_address[1],
+                            "project": str(proj)}, tmp / "squat.json")
 try:
     outpost_host.reset(squat)
     msg = ""
@@ -688,14 +702,12 @@ check("something already answering at the address that this reset did not start 
 squatter.shutdown()
 squatter.server_close()
 outpost_host.down(rh)
-check("down stops it and removes the pid file", not nxt.command_of(second_pid) and not (rh.state / "nxt-web.pid").exists())
+check("down stops it and removes the pid file", not mujoco.command_of(second_pid) and not (rh.state / "nxt-web.pid").exists())
 
-# ---- MuJoCo is the NXT kind's one engine (RFC-0037 step 4, ADR-0039): the parse asks nxt-web's venv; nxt-web is started with no --engine -------
-mj = outpost_host.KINDS["nxt-mujoco-sim"]
-check("the NXT kind names its engine (mujoco), as the EV3's does, and the duck's names none",
-      mj.engine == "mujoco" and outpost_host.KINDS["ev3-mujoco-sim"].engine == "mujoco" and outpost_host.KINDS["pollen-duck-sim"].engine is None)
+# ---- MuJoCo is the LEGO kind's one engine (RFC-0037 step 4, ADR-0039): the parse asks nxt-web's venv; nxt-web is started with no --engine -------
+check("no kind names an engine: MuJoCo is the only one the LEGO robots have, and the duck's is not a choice", not any(hasattr(k, "engine") for k in outpost_host.KINDS.values()))
 pyexe = proj / ".venv" / "bin" / "python"           # nxt-web's own interpreter: the parse asks it whether MuJoCo imports
-MJ = {**NXT, "kind": "nxt-mujoco-sim", "state": str(tmp / "mj-state"), "nxt_web": {"url": f"http://127.0.0.1:{free}", "project": str(proj)}}
+MJ = {**NXT, "state": str(tmp / "mj-state"), "gate": f"127.0.0.1:{free + 1}", "truth_port": free, "project": str(proj)}
 
 
 def refused(d):
@@ -716,12 +728,12 @@ msg = refused(MJ)
 check("a host is refused when MuJoCo does not import in nxt-web's venv", "MuJoCo" in msg and "uv sync --extra mujoco" in msg, msg)
 pyexe.write_text("#!/bin/sh\nexit 0\n")             # `import mujoco` works
 mh = outpost_host.parse(MJ, tmp / "mj.json")
-check("with MuJoCo importable it loads as an NxtHost, and reads back from its json",
-      isinstance(mh, outpost_host.NxtHost) and mh.kind == "nxt-mujoco-sim" and outpost_host.parse(mh.as_json(), mh.source) == mh)
-cmd_mj = nxt._command(mh, None)
+check("with MuJoCo importable it loads as a MujocoHost, and reads back from its json",
+      isinstance(mh, outpost_host.MujocoHost) and mh.kind == "mujoco" and outpost_host.parse(mh.as_json(), mh.source) == mh)
+cmd_mj = mujoco._command(mh, None)
 check("the command line it builds is nxt-web --sim, and names no engine (nxt-web has one)", "--sim" in cmd_mj and "--engine" not in cmd_mj, cmd_mj)
 outpost_host.reset(mh)
-check("reset starts nxt-web and settles at the start pose", "--sim" in (mh.state / "nxt-web.log").read_text() and nxt._at_start(mh),
+check("reset starts nxt-web and settles at the start pose", "--sim" in (mh.state / "nxt-web.log").read_text() and mujoco._at_start(mh),
       (mh.state / "nxt-web.log").read_text())
 outpost_host.down(mh)
 check("a host with no connector block starts no connector and has no robot or depth socket",
@@ -732,7 +744,7 @@ check("a host with no connector block starts no connector and has no robot or de
 CONN = {"sprocket_diameter_m": 0.0382, "track_width_m": 0.4}
 repo = tmp / "repo"                          # a checkout of its own, so the defaults land inside the test's folder: <repo>/apps/nxt-web
 shutil.copytree(proj, repo / "apps" / "nxt-web")
-MJ = {**MJ, "nxt_web": {"url": MJ["nxt_web"]["url"], "project": str(repo / "apps" / "nxt-web")}}
+MJ = {**MJ, "project": str(repo / "apps" / "nxt-web")}
 ch = outpost_host.parse({**MJ, "connector": CONN}, tmp / "conn.json")
 check("a connector block: the defaults are the nxt-web checkout's neighbours (lego-connect's venv, the NXT's profile), no robot file",
       ch.connector.program == repo / "libs" / "legoconnect" / ".venv" / "bin" / "lego-connect"
@@ -801,15 +813,15 @@ check("reset starts lego-connect with the gate nxt-web serves, the host's two so
 _profile = json.loads((Path(outpost_host.__file__).resolve().parents[4] / "robots" / "nxt-shooterbot" / "profile.json").read_text())
 check("the connector gets no turn rate of the host's own: it reads the profile's, which the sim variant does not override",
       "--full-turn-rps" not in clog and "locomotion" not in _profile["variants"]["sim"] and _profile["locomotion"]["yaw_max_rad_s"] == 1.85)
-check("reset returned with both sockets answering and a state behind them", nxt._connector_ready(ch))
+check("reset returned with both sockets answering and a state behind them", mujoco._connector_ready(ch))
 cpid, wpid = int((ch.state / "lego-connect.pid").read_text()), int((ch.state / "nxt-web.pid").read_text())
 outpost_host.reset(ch)
 check("a second reset stops the first connector and nxt-web and starts both anew",
-      not nxt.command_of(cpid) and not nxt.command_of(wpid) and int((ch.state / "lego-connect.pid").read_text()) != cpid and nxt._connector_ready(ch))
+      not mujoco.command_of(cpid) and not mujoco.command_of(wpid) and int((ch.state / "lego-connect.pid").read_text()) != cpid and mujoco._connector_ready(ch))
 cpid = int((ch.state / "lego-connect.pid").read_text())
 outpost_host.down(ch)
 check("down stops the connector and nxt-web: no process, no pid file, no socket",
-      not nxt.command_of(cpid) and not (ch.state / "lego-connect.pid").exists() and not (ch.state / "nxt-web.pid").exists()
+      not mujoco.command_of(cpid) and not (ch.state / "lego-connect.pid").exists() and not (ch.state / "nxt-web.pid").exists()
       and not outpost_host.socket(ch, "robot").exists() and not outpost_host.socket(ch, "depth").exists())
 for mode, says in [("die", "lego-connect exited (4)"), ("silent", "lego-connect did not answer"), ("nostate", "lego-connect did not answer")]:
     (tmp / "cmode").write_text(mode)
@@ -853,10 +865,9 @@ check("no nxt-web installed in the project says which folder to `uv sync`", "uv 
 shown = io.StringIO()
 with contextlib.redirect_stdout(shown):
     code = cli.main(["--host", str(write(NXT, "nxt.json")), "show"])
-check("simhost show prints an nxt host", code == 0 and '"nxt_web"' in shown.getvalue(), shown.getvalue()[:200])
+check("simhost show prints an nxt host", code == 0 and '"gate_program"' in shown.getvalue(), shown.getvalue()[:200])
 
-# ---- the host kind ev3-mujoco-sim (LEGO-V1 step 2): the EV3's gate on a simulated brick (ev3_sim.py), a restart, a truth on a port of its own ------
-from outpost_host import ev3  # noqa: E402
+# ---- the host kind mujoco, gate_program ev3-gate (LEGO-V1 step 2): the EV3's gate on a simulated brick (ev3_sim.py), a restart, a truth on a port of its own ------
 
 eproj = tmp / "ev3-apps" / "apps" / "nxt-web"          # <repo>/apps/nxt-web: the gate program and the model are found beside it
 (eproj / ".venv" / "bin").mkdir(parents=True)
@@ -903,47 +914,49 @@ probe2 = socket.socket()
 probe2.bind(("127.0.0.1", 0))
 etruth = probe2.getsockname()[1]
 probe2.close()
-EV3 = {"host": 1, "kind": "ev3-mujoco-sim", "robot": "ev3-mj-1", "state": str(tmp / "ev3-state"),
-       "ev3_gate": {"gate": f"127.0.0.1:{efree}", "truth_port": etruth, "project": str(eproj)}, "scene": str(tmp / "scene.json"), "start": [0.5, -1.0, 1.5]}
+EV3 = {"host": 1, "kind": "mujoco", "robot": "ev3-mj-1", "state": str(tmp / "ev3-state"), "gate_program": "ev3-gate", "gate": f"127.0.0.1:{efree}",
+       "truth_port": etruth, "project": str(eproj), "scene": str(tmp / "scene.json"), "start": [0.5, -1.0, 1.5]}
 msg = refused(EV3)
 check("an ev3 host is refused when nxt-web's venv cannot import MuJoCo, naming the sync that installs it", "MuJoCo" in msg and "uv sync --extra mujoco" in msg and str(eproj) in msg, msg)
 epy.write_text(f"#!/bin/sh\n[ \"$1\" = -c ] && exit 0\nexec {sys.executable} \"$@\"\n")
 eh = outpost_host.parse(EV3, tmp / "ev3.json")
-check("with MuJoCo importable it loads as an Ev3Host, the gate program and the model found beside the checkout, and reads back from its json",
-      isinstance(eh, outpost_host.Ev3Host) and eh.kind == "ev3-mujoco-sim" and eh.program == tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_sim.py"
+check("with MuJoCo importable it loads as a MujocoHost, the gate program and the model found beside the checkout, and reads back from its json",
+      isinstance(eh, outpost_host.MujocoHost) and eh.kind == "mujoco" and eh.gate_program == "ev3-gate" and eh.program == tmp / "ev3-apps" / "apps" / "ev3-gate" / "ev3_sim.py"
       and eh.model == tmp / "ev3-apps" / "robots" / "ev3-base" / "robot.xml" and outpost_host.parse(eh.as_json(), eh.source) == eh, eh)
 check("it has no Pollen fields and no HTTP url: a duck field is an AttributeError at once", not any(hasattr(eh, a) for a in ("microduck", "sockets", "url", "scenarios")))
-k = outpost_host.KINDS["ev3-mujoco-sim"]
-check("its kind has a truth at its own port, not the gate's, names the mujoco engine, and simulates the range and the gyro",
-      outpost_host.has_truth(eh) and outpost_host.truth_address(eh) == ("127.0.0.1", etruth) and eh.truth_port != efree and k.engine == "mujoco" and k.simulates == ("range", "gyro"), outpost_host.truth_address(eh))
-for what, d, fragment in (("a gate that is a URL", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "http://127.0.0.1:8101"}}, "ev3_gate.gate"),
-                          ("a gate with no port", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "gate": "127.0.0.1"}}, "ev3_gate.gate"),
-                          ("ev3_gate without its project", {**EV3, "ev3_gate": {"gate": "127.0.0.1:8101"}}, "ev3_gate"),
-                          ("a truth port that is the gate's", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "truth_port": efree}}, "ev3_gate.truth_port"),
-                          ("a truth port that is a string", {**EV3, "ev3_gate": {**EV3["ev3_gate"], "truth_port": "8100"}}, "ev3_gate"),
-                          ("a key of the NXT's", {**EV3, "nxt_web": {}}, "unknown keys"),
+k = outpost_host.KINDS["mujoco"]
+check("its kind has a truth at its own port, not the gate's, and simulates the range and the gyro",
+      outpost_host.has_truth(eh) and outpost_host.truth_address(eh) == ("127.0.0.1", etruth) and eh.truth_port != efree and k.simulates == ("range", "gyro"), outpost_host.truth_address(eh))
+for what, d, fragment in (("a gate that is a URL", {**EV3, "gate": "http://127.0.0.1:8101"}, "gate"),
+                          ("a gate with no port", {**EV3, "gate": "127.0.0.1"}, "gate"),
+                          ("no project", {k_: v for k_, v in EV3.items() if k_ != "project"}, "project"),
+                          ("a truth port that is the gate's", {**EV3, "truth_port": efree}, "truth_port"),
+                          ("a truth port that is a string", {**EV3, "truth_port": "8100"}, "truth_port"),
+                          ("a key of nxt-web's: params", {**EV3, "params": "/p.json"}, "params"),
+                          ("a key of nxt-web's: takeover_names", {**EV3, "takeover_names": "/n.txt"}, "takeover_names"),
+                          ("a key of the old kind", {**EV3, "ev3_gate": {}}, "unknown keys"),
                           ("a start of two numbers", {**EV3, "start": [0, 0]}, "start"),
                           ("no scene", {k_: v for k_, v in EV3.items() if k_ != "scene"}, "scene")):
     msg = refused(d)
     check(f"the parse refuses {what}, naming it", fragment in msg and str(tmp / "mj.json") in msg, msg)
-cmd = ev3._command(eh, None)
+cmd = mujoco._command(eh, None)
 check("the command line is ev3_sim.py under nxt-web's interpreter with --model, the scene, the gate's host and port, the truth port, and the start (yaw in degrees)",
       cmd[:3] == [str(epy), str(eh.program), "--model"] and cmd[3] == str(eh.model) and cmd[cmd.index("--world") + 1] == str(tmp / "scene.json")
       and cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == str(efree) and cmd[cmd.index("--truth-port") + 1] == str(etruth)
       and cmd[cmd.index("--start") + 1:] == ["0.5", "-1.0", str(math.degrees(1.5))], cmd)
-ev3.SETTLE_S = 5.0
+mujoco.SETTLE_S = 5.0
 (tmp / "mode").write_text("ok")
 outpost_host.reset(eh)
 elog = (eh.state / "ev3-gate.log").read_text()
 first = int((eh.state / "ev3-gate.pid").read_text())
 check("reset starts the gate with the host's start and returns when its truth reads it; a truth reader of the kind reads the same",
-      f"--truth-port {etruth}" in elog and ev3._at_start(eh) and (eh.state / "ev3-gate.pid").exists()
+      f"--truth-port {etruth}" in elog and mujoco._at_start(eh) and (eh.state / "ev3-gate.pid").exists()
       and abs(outpost_host.truth_reader(eh).read()[0][0] - 0.5) < 1e-9, elog)
 outpost_host.reset(eh, str(tmp / "other.json"))
 check("a second reset stops the first process, starts another, and takes the scene given instead of the host's",
-      not ev3.command_of(first) and int((eh.state / "ev3-gate.pid").read_text()) != first and f"--world {tmp / 'other.json'}" in (eh.state / "ev3-gate.log").read_text())
+      not mujoco.command_of(first) and int((eh.state / "ev3-gate.pid").read_text()) != first and f"--world {tmp / 'other.json'}" in (eh.state / "ev3-gate.log").read_text())
 outpost_host.down(eh)
-check("down stops it and removes the pid file", not (eh.state / "ev3-gate.pid").exists() and not ev3._answers(eh))
+check("down stops it and removes the pid file", not (eh.state / "ev3-gate.pid").exists() and not mujoco._answers(eh))
 (tmp / "mode").write_text("drift")
 try:
     outpost_host.reset(eh)
