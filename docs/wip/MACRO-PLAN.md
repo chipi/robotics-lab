@@ -173,7 +173,7 @@ Also after phase E:
 | A | A1 the target architecture | the advisor's review applied; the operator's seven decisions recorded | TARGET-ARCHITECTURE.md |
 | A | A2 ADR-0041 | Accepted, 2026-12-11 | ADR-0041 |
 | A | A3 ADR-0040 | Accepted, 2026-12-11, with decisions 10 and 11 | ADR-0040 |
-| A | A4 RFC-0045 | revision 2 with the advisor's review applied; waits for ADR-0040 amendment 1 (the operator's go), then acceptance | |
+| A | A4 RFC-0045 | revision 2 with the advisor's review applied; ADR-0040 amendment 1 accepted 2026-12-11; RFC-0045 waits for the operator's acceptance | |
 | A | A5 RFC-0044 | Draft; its review not yet applied | |
 | A | A6 the `mcp` dependency | approved for the runner, 2026-12-11 | |
 | B1 | the global names | waits for gate A | |

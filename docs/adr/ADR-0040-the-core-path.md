@@ -196,7 +196,7 @@ document named the path as the rule.
     - **Real robots:** the host service on the machine beside a real robot brings up its gate
       program (nxt-web against the brick) and the referee. Placement answers `by_hand` (3).
 
-### Amendment 1 (proposed, 2026-12-11, for the operator)
+### Amendment 1 (accepted by the operator, 2026-12-11)
 
 The advisor's review of RFC-0045 found that decision 11's API cannot carry a test run or the
 runner's challenge course without a host file:

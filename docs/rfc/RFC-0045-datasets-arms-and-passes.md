@@ -164,8 +164,8 @@ EV3-NOPATH.md).
 
 - **The robots are brought up through the host service.** For each item's robot and environment,
   the pass asks the host service for `up {robot, environment, scene, profile_version}` and waits
-  until it is up. The scene and the profile version are fields that ADR-0040 decision 11 needs to
-  gain (amendment 1, proposed). Robots are brought up one at a time, under the host service's
+  until it is up. The scene and the profile version are fields that ADR-0040 decision 11
+  gained with amendment 1 (accepted). Robots are brought up one at a time, under the host service's
   lock, so one simulator is up at a time (decision 5). The pass asks for `down` when it moves to
   another robot.
 - **Goal items go straight to the referee** (the operator, 2026-12-11), at the address the host
