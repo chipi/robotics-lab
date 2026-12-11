@@ -20,6 +20,10 @@ Notes in progress: plans, ideas, analyses. Promotion targets:
 - [The core path: the plan](CORE-PATH-PLAN.md) — why sessions keep designing around the lab's core
   model, what is missing (bring-up, placement, a linchpin document), and the workstreams to fix it;
   2026-12-11, for review.
+- [The target architecture](TARGET-ARCHITECTURE.md) — one ecosystem, one naming: the concepts,
+  components, naming convention, consolidations and order; with
+  [the inventory](CONSOLIDATION-INVENTORY.md) and [the naming note](NAMING.md); 2026-12-11, for the
+  advisor and the operator.
 - [RFC-0044: the build plan and its test plan](RFC-0044-PLAN.md) — the seven steps, the tests
   written first for each, the before and after runs; awaiting the advisor's review, 2026-12-11.
 - [Onboarding a sensor](SENSOR-ONBOARDING.md) — the eight stages a sensor goes through (simulator,

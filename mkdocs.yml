@@ -191,6 +191,9 @@ nav:
     - "The acceptance pass after RFC-0038 step 10": wip/ACCEPTANCE-PASS.md
     - "The Workshop: plan": wip/WORKSHOP-PLAN.md
     - "The core path: the plan": wip/CORE-PATH-PLAN.md
+    - "The target architecture: a proposal": wip/TARGET-ARCHITECTURE.md
+    - "Consolidation: the inventory": wip/CONSOLIDATION-INVENTORY.md
+    - "Naming: removing lab": wip/NAMING.md
     - "RFC-0044: the build plan and its test plan": wip/RFC-0044-PLAN.md
     - "Onboarding a sensor: the stages and the fourteen gaps": wip/SENSOR-ONBOARDING.md
     - "The learning arc: the plan and its gates": wip/LEARNING-ARC-PLAN.md
