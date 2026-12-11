@@ -138,5 +138,7 @@ the work was in use.
 - [RFC-0044 — The simulator and the real robot: one value until a measurement separates
   them](RFC-0044-simulator-and-real-values.md)
   (Draft, 2026-12-11)
+- [RFC-0045 — Datasets, arms and passes: the same runs before and after a
+  change](RFC-0045-datasets-arms-and-passes.md) (Draft, 2026-12-11)
 
 The map of how the pieces fit, from these RFCs: [How the platform fits together](../architecture.md).
