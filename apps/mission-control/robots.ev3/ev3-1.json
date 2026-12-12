@@ -2,7 +2,7 @@
   "id": "ev3-1",
   "label": "EV3 Track3r",
   "kind": "ev3-track3r",
-  "adapter": {"type": "ev3", "gate": "ev3dev.local:8001", "call_timeout_s": 5.0, "full_speed_mps": 0.3, "full_turn_rps": 1.5},
+  "adapter": {"type": "lego", "gate_program": "ev3-gate", "gate": "ev3dev.local:8001", "call_timeout_s": 5.0, "full_speed_mps": 0.3, "full_turn_rps": 1.5},
   "factsheet": {
     "typeSpecification": {"seriesName": "LEGO EV3 31313, Track3r", "mobileRobotKinematics": "DIFFERENTIAL"}
   },

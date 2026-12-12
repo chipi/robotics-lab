@@ -5,7 +5,7 @@ EV3 gate on a simulated brick (ev3_sim.py) and the LEGO connector under it (simh
 
 The processes, all started here on free loopback ports and stopped by pid at the end: ev3_sim.py in the apartment and `lego-connect` in front of
 it (simhost's `reset`), `lab-nav-server` (outpost_runner.navapi) and, under it, the navigator the EV3's registration names (`python -m navcore.generic`). This process
-is the client of the navigator API (the duck's `DuckNavigatorClient`, which Mission Control's adapters make for it). Nothing of the duck is started or read.
+is the client of the navigator API (`NavigatorClient`, which Mission Control's adapters make for it). Nothing of the duck is started or read.
 
 One run per goal, each on a freshly reset simulator: the scene mode (the robot at (0, 2.3), the goal at (1.0, 2.3) across the bedroom's wall: through the door gap),
 and a prior map (a floor plan as a file of its own). The free box is refused (the apartment has stairs the EV3 cannot sense). "Reached" is the simulator's truth, not
@@ -33,7 +33,7 @@ from common import check, finish
 import outpost_host
 from outpost_runner import guard as truthguard
 from outpost_runner import robots as lab_robots
-from mission_control.duck import DuckNavigatorClient
+from mission_control.wire import NavigatorClient
 from runfile import gridfile, installation, keys, mcapio, scenefile, scenemap, validate
 from runfile.catalog import Catalog
 from runfile.navcontract import ENDS
@@ -165,7 +165,7 @@ try:
             time.sleep(0.3)
     check("lab-nav-server is up for the EV3 (its registration names a navigator: no 501, no exit): the core's server, contract 1.12, a robot that senses no drops",
           up and up["contract"] == "1.12" and up["name"] == "navcore-nav-server" and up["senses"] == {"drops": False}, (up, runner.poll(), (tmp / "runner.log").read_text()[-600:]))
-    nav = DuckNavigatorClient(nav_address)
+    nav = NavigatorClient(nav_address)
 
     def drive(spec: dict) -> dict:
         started = nav.goal_start(spec)

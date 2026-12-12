@@ -21,7 +21,7 @@ from common import check, finish
 
 from mission_control.api import serve
 from mission_control.core import MissionControl
-from mission_control.ev3 import Ev3Adapter, Ev3Watcher
+from mission_control.lego import LegoAdapter, LegoWatcher
 from mission_control.robots import ConfigError, RobotConfig
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -56,20 +56,20 @@ def wait(cond, seconds=10.0):
 
 def refused_as(block, says, file=None):
     try:
-        Ev3Adapter(RobotConfig({**(file or FILE), "adapter": block}))
+        LegoAdapter(RobotConfig({**(file or FILE), "adapter": block}))
     except ConfigError as exc:
         return says in str(exc)
     return False
 
 
 # --- the robot file ----------------------------------------------------------------------------------------------------------------
-check("a robot file with no gate is refused, saying the adapter has no default address", refused_as({"type": "ev3", "full_speed_mps": 0.3, "full_turn_rps": 1.5}, '"gate": "host:port"'))
+check("a robot file with no gate is refused, saying the adapter has no default address", refused_as({"type": "lego", "gate_program": "ev3-gate", "full_speed_mps": 0.3, "full_turn_rps": 1.5}, '"gate": "host:port"'))
 check("a gate that is not host:port is refused", refused_as({**FILE["adapter"], "gate": "http://brick"}, "host:port") and refused_as({**FILE["adapter"], "gate": "brick"}, "host:port"))
-check("with no speeds and none in the factsheet it is refused", refused_as({"type": "ev3", "gate": "b:1"}, "full_speed_mps and full_turn_rps"))
-a = Ev3Adapter(RobotConfig(FILE))
+check("with no speeds and none in the factsheet it is refused", refused_as({"type": "lego", "gate_program": "ev3-gate", "gate": "b:1"}, "full_speed_mps and full_turn_rps"))
+a = LegoAdapter(RobotConfig(FILE))
 check("the adapter has the gate's address and turns speeds to tracks as the NXT's does", a.address_text == f"127.0.0.1:{PORT}" and a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.5) == (-50, 50))
 
-w = Ev3Watcher()
+w = LegoWatcher("ev3-gate")
 ok = {"battery_pct": 80, "flags": {"deadman_stop": False, "obstacle_stop": False}, "sensors": {"range": {"range_m": 0.1}}}
 names = lambda out: [(x["anomaly"], x["severity"], x["module"]) for x in out]
 check("a healthy EV3 raises nothing", w.update(ok, True, 1.0) == [])
@@ -78,20 +78,20 @@ check("an obstacle stop is one minor alarm of ev3-gate, with the range in cm", n
 out = w.update({**ok, "flags": {"deadman_stop": True, "obstacle_stop": False}}, True, 3.0)
 check("a deadman stop is major and says 0.6 s, the brick's", names(out) == [("deadman_stop", "major", "ev3-gate")] and "0.6 s" in out[0]["summary"], out)
 check("going offline after being online is link_lost", names(w.update(None, False, 4.0)) == [("link_lost", "major", "ev3-gate")])
-out = Ev3Adapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)
-check("a low battery is the rule's, in the EV3's module and words", names(Ev3Adapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)) == [("low_battery", "major", "ev3-gate")], out)
+out = LegoAdapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)
+check("a low battery is the rule's, in the EV3's module and words", names(LegoAdapter(RobotConfig(FILE)).make_watcher().update({**ok, "battery_pct": 10}, True, 1.0)) == [("low_battery", "major", "ev3-gate")], out)
 
 # --- the navigator: only a robot whose profile declares one is given the core's (RFC-0038 step 11) ---------------------------------------
-from mission_control.duck import DuckNavigatorClient  # noqa: E402
+from mission_control.wire import NavigatorClient  # noqa: E402
 from mission_control.errors import ApiError  # noqa: E402
 
 NAV = {"goal_kinds": ["point"], "conditions": ["within_s"]}
-declared = Ev3Adapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "navigator": "127.0.0.1:8691"}, "capabilities": {**FILE["capabilities"], "navigator": NAV}}))
+declared = LegoAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "navigator": "127.0.0.1:8691"}, "capabilities": {**FILE["capabilities"], "navigator": NAV}}))
 nav = declared.make_navigator(None)
-check("a robot whose capabilities declare a navigator is given the duck's client, at the robot file's `navigator` address", type(nav) is DuckNavigatorClient and nav.address == ("127.0.0.1", 8691),
+check("a robot whose capabilities declare a navigator is given the shared navigator client, at the robot file's `navigator` address", type(nav) is NavigatorClient and nav.address == ("127.0.0.1", 8691),
       (type(nav).__name__, getattr(nav, "address", None)))
 try:
-    Ev3Adapter(RobotConfig(FILE)).make_navigator(None)
+    LegoAdapter(RobotConfig(FILE)).make_navigator(None)
     check("one that declares none is refused with 501, as before", False)
 except ApiError as exc:
     check("one that declares none is refused with 501, as before", exc.status == 501 and exc.code == "not_built", (exc.status, exc.code))

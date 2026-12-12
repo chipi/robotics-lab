@@ -666,8 +666,8 @@ class RobotRuntime:
 
 def make_adapter(cfg: RobotConfig, clock) -> RobotAdapter:
     """The adapter for a robot file's adapter type. Built: fake; duck-sim (the simulated duck behind lab-gate and lab-nav-server,
-    RFC-0014 step 2); nxt-web (the NXT behind nxt-web's gate socket, JSON-RPC in the gate protocol; RFC-0033 gap 4); ev3 (the EV3 behind
-    its own gate on the brick, the same protocol; RFC-0036 section 2.2)."""
+    RFC-0014 step 2); lego (a LEGO robot behind its gate, JSON-RPC in the gate protocol, the robot file's `gate_program` naming which: the NXT
+    behind nxt-web's gate socket, RFC-0033 gap 4, or the EV3 behind its own gate on the brick, RFC-0036 section 2.2; ADR-0040 decision 10)."""
     if cfg.adapter["type"] == "fake":
         from .fake import FakeAdapter
         return FakeAdapter(cfg, clock)
@@ -677,10 +677,7 @@ def make_adapter(cfg: RobotConfig, clock) -> RobotAdapter:
     if cfg.adapter["type"] == "duck-real":
         from .duck_real import RealDuckAdapter
         return RealDuckAdapter(cfg, clock)
-    if cfg.adapter["type"] == "nxt-web":
-        from .nxt import NxtAdapter
-        return NxtAdapter(cfg, clock)
-    if cfg.adapter["type"] == "ev3":
-        from .ev3 import Ev3Adapter
-        return Ev3Adapter(cfg, clock)
-    raise ConfigError(f"{cfg.id}: no adapter for the type {cfg.adapter['type']!r} (built: fake, duck-sim, duck-real, nxt-web, ev3)")
+    if cfg.adapter["type"] == "lego":
+        from .lego import LegoAdapter
+        return LegoAdapter(cfg, clock)
+    raise ConfigError(f"{cfg.id}: no adapter for the type {cfg.adapter['type']!r} (built: fake, duck-sim, duck-real, lego)")

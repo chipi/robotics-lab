@@ -176,7 +176,7 @@ def prove(engine: str) -> None:
         rt = next(iter(mc.robots.values()))
         nav = rt.navigator
         check(f"{engine}: Mission Control made a navigator for the registered NXT (make_navigator, not a 501): the duck's client, at the installation's address",
-              nav is not None and type(nav).__name__ == "DuckNavigatorClient" and nav.address == ("127.0.0.1", nav_port), (type(nav).__name__, nav and nav.address))
+              nav is not None and type(nav).__name__ == "NavigatorClient" and nav.address == ("127.0.0.1", nav_port), (type(nav).__name__, nav and nav.address))
 
         def drive(spec: dict, label: str) -> dict:
             """Start `spec` through Mission Control's client and poll it to its end; what the goal ended as, its run key, and the truth's track."""

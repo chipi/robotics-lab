@@ -23,7 +23,7 @@ import os
 
 from mission_control.api import serve
 from mission_control.core import MissionControl
-from mission_control.duck import DuckNavigatorClient
+from mission_control.wire import NavigatorClient
 from mission_control.robots import RobotConfig
 from runfile import gridfile, installation
 
@@ -316,7 +316,7 @@ class Stub(socketserver.StreamRequestHandler):
 stub = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Stub)
 stub.daemon_threads = True
 threading.Thread(target=stub.serve_forever, daemon=True).start()
-client = DuckNavigatorClient(f"127.0.0.1:{stub.server_address[1]}")
+client = NavigatorClient(f"127.0.0.1:{stub.server_address[1]}")
 out = client.goal_start({"kind": "point", "params": {"x": 1, "y": 0}, "map_mode": "scene", "start_pose": SP})
 check("must fail: a navigator below 1.10 would ignore the map and plan on none: the run is refused, saying so, and goal.start is not sent",
       client.goal_status()["state"] == "refused" and "takes no map (1.10)" in client.goal_status()["reason"] and "goal.start" not in CALLS, (client.goal_status(), CALLS))
@@ -328,13 +328,13 @@ check("a 1.11 navigator is handed it", "goal.start" in CALLS, CALLS)
 check("senses() is hello's senses.drops (false for a robot whose sensor reports none) ...", client.senses() is False, client.senses())
 Stub.senses = {"drops": True}
 check("... and kept: a restart does not change what a plugin set senses (no second hello)", client.senses() is False and CALLS.count("hello") == 2, CALLS)
-fresh = DuckNavigatorClient(f"127.0.0.1:{stub.server_address[1]}")
+fresh = NavigatorClient(f"127.0.0.1:{stub.server_address[1]}")
 check("a fresh client reads true", fresh.senses() is True, fresh.senses())
 Stub.senses = None
-check("a navigator that says nothing about it (below 1.11): None, not false", DuckNavigatorClient(f"127.0.0.1:{stub.server_address[1]}").senses() is None)
+check("a navigator that says nothing about it (below 1.11): None, not false", NavigatorClient(f"127.0.0.1:{stub.server_address[1]}").senses() is None)
 stub.shutdown()
 stub.server_close()
-check("a navigator that does not answer: None, and it is asked again next time", client._senses is False and DuckNavigatorClient("127.0.0.1:1").senses() is None)
+check("a navigator that does not answer: None, and it is asked again next time", client._senses is False and NavigatorClient("127.0.0.1:1").senses() is None)
 
 srv.shutdown()
 finish("test_run_map")

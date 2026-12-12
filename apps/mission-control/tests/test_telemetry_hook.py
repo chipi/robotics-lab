@@ -43,6 +43,11 @@ def labels(rid, kind, host):
 check("the adapter table: duck-sim, duck-real, nxt-web, fake", H.robot_labels("duck-sim") == ("legged", "pollen-duck-sim")
       and H.robot_labels("duck-real") == ("legged", "microduck") and H.robot_labels("nxt-web") == ("tracked", "nxt-brick")
       and H.robot_labels("fake") == ("fake", "fake"))
+lego_ev3, lego_nxt = {"type": "lego", "gate_program": "ev3-gate"}, {"type": "lego", "gate_program": "nxt-web"}
+check("the LEGO adapter's table key is its gate program, the others' their type: the EV3 and the NXT keep their two rows",
+      H.adapter_key(lego_ev3) == "ev3-gate" and H.robot_labels(H.adapter_key(lego_ev3)) == ("tracked", "ev3-brick")
+      and H.adapter_key(lego_nxt) == "nxt-web" and H.robot_labels(H.adapter_key(lego_nxt)) == ("tracked", "nxt-brick")
+      and H.adapter_key({"type": "duck-sim"}) == "duck-sim" and H.adapter_key({"type": "lego"}) == "lego")
 check("an adapter not in the table, and none: unknown", H.robot_labels("something-new") == ("unknown", "unknown")
       and H.robot_labels(None) == ("unknown", "unknown"))
 

@@ -16,7 +16,7 @@ from common import check, finish
 from mission_control import description
 from mission_control.errors import ApiError
 from mission_control.robots import ConfigError, RobotConfig, load_robot_files
-from mission_control.nxt import NxtAdapter
+from mission_control.lego import LegoAdapter
 from runfile import installation
 from runfile.profile import validate_profile
 
@@ -78,51 +78,51 @@ check("with no variant named the pointer file's robot runs as real (the nxt-web 
 
 # --- the adapter: speeds from the profile, address from the installation -----------------------------------------------------------
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
-a = NxtAdapter(RobotConfig(POINTER))
+a = LegoAdapter(RobotConfig(POINTER))
 check("in the sim variant the adapter takes 0.3 m/s and 1.85 rad/s from the profile; the robot file names neither", (a.max_vx, a.max_vyaw) == (0.3, 1.85) and "full_speed_mps" not in POINTER["adapter"] and "full_turn_rps" not in POINTER["adapter"], (a.max_vx, a.max_vyaw))
 check("full forward and a full turn make the track percents the old file's numbers did, with the turn at 1.85 rad/s", a.tracks(0.3, 0.0) == (100, 100) and a.tracks(0.0, 1.85) == (-50, 50), (a.tracks(0.3, 0.0), a.tracks(0.0, 1.85)))
 install("real2.json", variant="real", placement="workstation", connections={"nxt-gate": GATE})
-real_a = NxtAdapter(RobotConfig(POINTER))
+real_a = LegoAdapter(RobotConfig(POINTER))
 check("a real-brick registration gets the same profile values as the simulator, 0.3 m/s and 1.85 rad/s", (real_a.max_vx, real_a.max_vyaw) == (0.3, 1.85) and real_a.tracks(0.0, 1.85) == (-50, 50), (real_a.max_vx, real_a.max_vyaw))
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 check("nxt-web's gate socket is the installation's connection, not a localhost in the code", a.address_text == GATE, a.address_text)
 nav = a.make_navigator(None)
 check("make_navigator is the duck's client to lab-nav-server (RFC-0038 step 10, no longer a 501): at its own default address when nothing names one",
-      type(nav).__name__ == "DuckNavigatorClient" and nav.address == ("127.0.0.1", 8061) and a.nav_address == "127.0.0.1:8061", (type(nav).__name__, nav.address))
+      type(nav).__name__ == "NavigatorClient" and nav.address == ("127.0.0.1", 8061) and a.nav_address == "127.0.0.1:8061", (type(nav).__name__, nav.address))
 install("navigator.json", variant="sim", connections={"nxt-gate": GATE}, navigator="127.0.0.1:18061")
-a2 = NxtAdapter(RobotConfig(POINTER))
+a2 = LegoAdapter(RobotConfig(POINTER))
 check("the installation's robots.<robot>.navigator is lab-nav-server's address", a2.nav_address == "127.0.0.1:18061"
       and a2.make_navigator(None).address == ("127.0.0.1", 18061), a2.nav_address)
 install("navigator-block.json", variant="sim", connections={"nxt-gate": GATE}, navigator="127.0.0.1:18061")
-blk = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "navigator": "127.0.0.1:19999"}}))
+blk = LegoAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "navigator": "127.0.0.1:19999"}}))
 check("an adapter block that names a navigator wins over the installation's", blk.nav_address == "127.0.0.1:19999", blk.nav_address)
 old_file = load_robot_files(CONTROL / "robots.nxt")[0]
 try:
-    NxtAdapter(old_file).make_navigator(None)
+    LegoAdapter(old_file).make_navigator(None)
     said = "made one"
 except ApiError as exc:
     said = f"{exc.status} {exc.code}"
 check("a robot file that holds the robot itself declares no navigator, and its adapter still refuses one with the 501", said == "501 not_built", said)
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 install("noconn.json", variant="sim")
-check("with the installation naming no connection the adapter keeps its old default", NxtAdapter(RobotConfig(POINTER)).address_text == "127.0.0.1:8001")
+check("with the installation naming no connection the adapter keeps its old default", LegoAdapter(RobotConfig(POINTER)).address_text == "127.0.0.1:8001")
 install("httponly.json", variant="sim", connections={"nxt-web": "http://127.0.0.1:8000"})
 try:
-    NxtAdapter(RobotConfig(POINTER))
+    LegoAdapter(RobotConfig(POINTER))
     said = "loaded"
 except ConfigError as exc:
     said = str(exc)
 check("must fail: an installation that names only nxt-web's HTTP address is refused, saying to add connections.nxt-gate",
       "connections.nxt-gate" in said and "RFC-0033" in said, said)
 install(variant="sim", connections={"nxt-gate": GATE})
-named = NxtAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
+named = LegoAdapter(RobotConfig({**POINTER, "adapter": {**POINTER["adapter"], "gate": "127.0.0.1:9999", "full_speed_mps": 0.25}}))
 check("an adapter block that names a gate or a speed still wins over the profile and the installation", (named.address_text, named.max_vx, named.max_vyaw) == ("127.0.0.1:9999", 0.25, 1.85), (named.address_text, named.max_vx))
 
 # one registered NXT robot file, on MuJoCo (ADR-0039): robots.nxt-mujoco, with its own id, is gone, and its turn rate is this file's    # boundaries: allow-removed
 install(variant="sim", placement="workstation", connections={"nxt-gate": GATE})
 mj = RobotConfig(POINTER)
 check("the one file is the registered shooterbot in the sim variant, with MuJoCo's turn rate, and no robots.nxt-mujoco folder or nxt-mj-1 file is left",  # boundaries: allow-removed
-      mj.id == "nxt-1" and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and NxtAdapter(mj).max_vyaw == 1.85
+      mj.id == "nxt-1" and mj.kind == "nxt-shooterbot" and mj.variant == "sim" and LegoAdapter(mj).max_vyaw == 1.85
       and not (CONTROL / "robots.nxt-mujoco").exists(), (mj.id, mj.variant))  # boundaries: allow-removed
 check("the sim variant's description names MuJoCo and says the numbers are assumptions",
       "MuJoCo" in mj.capabilities["description"] and "assumptions" in mj.capabilities["description"] and "kinematic" not in mj.capabilities["description"], mj.capabilities["description"])
@@ -135,7 +135,7 @@ prof["locomotion"]["cruise_mps"], prof["locomotion"]["yaw_max_rad_s"] = 0.2, 2.0
 (other / "profile.json").write_text(json.dumps(prof))
 (other / "registration.json").write_text(json.dumps({"registration": 1, "name": "nxt-shooterbot", "profile": "profile.json"}))
 install("other.json", registration=other / "registration.json", variant="sim")
-b = NxtAdapter(RobotConfig(POINTER))
+b = LegoAdapter(RobotConfig(POINTER))
 check("a profile with other numbers drives the adapter's", (b.max_vx, b.max_vyaw) == (0.2, 2.0), (b.max_vx, b.max_vyaw))
 
 # --- the old file loads as it did --------------------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ for label, setup in (("no installation names the NXT", lambda: os.environ.__seti
                      ("the installation registers it", lambda: install("old.json", variant="sim", connections={"nxt-gate": GATE}))):
     setup()
     old = load_robot_files(CONTROL / "robots.nxt")[0]
-    oa = NxtAdapter(old)
+    oa = LegoAdapter(old)
     check(f"the old file, which holds the robot itself, has no body block when {label}", old.body is None)
     check(f"the old nxt-1.json loads and keeps its own numbers and address when {label}",
           old.id == "nxt-1" and old.robot is None and [x["id"] for x in old.capabilities["sensors"]] == ["ultrasonic", "colour"] and (oa.max_vx, oa.max_vyaw, oa.address_text) == (0.3, 1.5, "127.0.0.1:8001"),

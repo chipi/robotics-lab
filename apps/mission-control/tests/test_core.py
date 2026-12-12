@@ -377,7 +377,7 @@ check("STOP when the gate's protocol is not ours: accepted, confirmed False, no 
 
 # the NXT's gate: nxt-web's gate socket answers robot.stop {ok, confirmed, errors}; STOP is still taken when the brick does not answer
 import socketserver  # noqa: E402
-from mission_control.nxt import NxtGate, _NxtWire  # noqa: E402
+from mission_control.lego import PROGRAMS, LegoGate, LegoWire  # noqa: E402
 from mission_control.robots import Link  # noqa: E402
 from robotgate import PROTOCOL  # noqa: E402
 from runfile.jsonrpc import answer as rpc_answer  # noqa: E402
@@ -406,13 +406,15 @@ nxt_addr = ("127.0.0.1", nxt_srv.server_address[1])
 
 
 class NxtStub:
-    """What NxtGate asks of its adapter for a STOP: a new wire to nxt-web's gate."""
+    """What LegoGate asks of its adapter for a STOP: a new wire to nxt-web's gate."""
+
+    program = PROGRAMS["nxt-web"]
 
     def connect(self, client):
-        return _NxtWire(nxt_addr, client)
+        return LegoWire(nxt_addr, client)
 
 
-ng = NxtGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
+ng = LegoGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
 ncid = ng.open("page")
 reply = ng.handle(ncid, "robot.stop", {})
 check("NXT: nxt-web's gate answered robot.stop: confirmed", reply.get("ok") is True and reply.get("confirmed") is True, reply)
@@ -426,7 +428,7 @@ check("NXT: nxt-web took the STOP but the brick did not answer: accepted, not co
 nxt_srv.shutdown()
 nxt_srv.server_close()
 try:
-    reply = NxtGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
+    reply = LegoGate(nxt_addr, Link(lambda m, p: {}, clock), NxtStub())
     ncid2 = reply.open("page")
     reply = reply.handle(ncid2, "robot.stop", {})
 except ConnectionError as exc:

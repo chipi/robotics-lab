@@ -1,7 +1,7 @@
 """The robot's numbers the connector turns a navigator's command and a gate's tachos by (RFC-0038 section 3.4).
 
 None is hard-coded: they come from the robot file's adapter block and the robot's profile, the two places Mission Control's NXT
-adapter reads the same speeds from (`mission_control/nxt.py`), and the wheel geometry from the adapter block or the caller.
+adapter reads the same speeds from (`mission_control/lego.py`), and the wheel geometry from the adapter block or the caller.
 `joints` are the profile's `joints.names`: the joints the robot's state carries angles for, in the order of its `joints` list (state.py). `gyro` is
 true when the profile declares a sensor of kind `gyro`: the heading is then the gate's gyro, not the tachos' difference (state.py).
 `full_speed_mps` and `full_turn_rps` say what a full track command is: a forward speed of full_speed_mps is both tracks at 100, a

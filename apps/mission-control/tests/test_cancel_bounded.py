@@ -7,11 +7,11 @@ import time
 
 from common import Clock, check, finish, make_mc, robot_file, run_for
 
-from mission_control.duck import DuckNavigatorClient
+from mission_control.wire import NavigatorClient
 from mission_control.goals import TERMINAL
 
 # --- the duck's client: goal_cancel sends goal.cancel and returns; it never polls for the run's end
-nav = DuckNavigatorClient("127.0.0.1:1")
+nav = NavigatorClient("127.0.0.1:1")
 nav._active = True
 calls = []
 nav._rpc = lambda method, params=None: calls.append(method) or {}

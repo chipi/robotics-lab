@@ -18,7 +18,7 @@ sits under Mission Control:
   gate: its control lock, its STOP and its takeover list.
 - Mission Control reaches the NXT only through nxt-web's gate socket (JSON-RPC 2.0 in the gate
   protocol, `gate.acquire`, `robot.move`, `robot.stop`, `gate.who`), through its NXT adapter
-  (`apps/mission-control/src/mission_control/nxt.py`). The page's HTTP API stays for the page. The
+  (`apps/mission-control/src/mission_control/lego.py`). The page's HTTP API stays for the page. The
   two front one lock, and Mission Control keeps no second copy of it
   ([RFC-0014](../rfc/RFC-0014-mission-control.md), [RFC-0017](../rfc/RFC-0017-robot-access.md),
   [RFC-0033](../rfc/RFC-0033-seams-and-standards.md)).

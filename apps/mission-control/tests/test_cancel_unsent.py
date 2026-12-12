@@ -7,14 +7,14 @@ import threading
 
 from common import Clock, check, finish, make_mc, robot_file, run_for
 
-from mission_control.duck import DuckNavigatorClient
+from mission_control.wire import NavigatorClient
 from mission_control.errors import ApiError
 
 free = socket.socket()
 free.bind(("127.0.0.1", 0))
 port = free.getsockname()[1]
 free.close()                     # a port nothing listens on: the navigator server is gone
-nav = DuckNavigatorClient(f"127.0.0.1:{port}")
+nav = NavigatorClient(f"127.0.0.1:{port}")
 try:
     nav.goal_cancel()
     check("must fail: a goal.cancel that reached no navigator server raises", False)

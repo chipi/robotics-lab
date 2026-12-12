@@ -12,7 +12,7 @@ from pathlib import Path
 
 from common import check, finish
 
-from mission_control.ev3 import Ev3Adapter
+from mission_control.lego import LegoAdapter
 from mission_control.robots import RobotConfig
 from runfile import installation
 
@@ -23,7 +23,7 @@ inst = tmp / "installation.json"
 inst.write_text(json.dumps({"installation": 1, "robots": {"ev3-base": {"registration": str(ROOT / "robots" / "ev3-base" / "registration.json"), "variant": "sim"}}}))
 os.environ[installation.ENV] = str(inst)
 cfg = RobotConfig(json.loads((ROOT / "apps" / "mission-control" / "robots.ev3-mujoco" / "ev3-mj-1.json").read_text()))
-adapter = Ev3Adapter(cfg)
+adapter = LegoAdapter(cfg)
 
 BASE = {"connected": True, "battery_mv": 7400, "left": 0, "right": 0, "link": "local", "name": "ev3-gate"}
 BRICK = {"state": {**BASE, "fake": False, "simulated": False}, "health": {"link": "local", "link_detail": "ev3dev, on the brick"}}

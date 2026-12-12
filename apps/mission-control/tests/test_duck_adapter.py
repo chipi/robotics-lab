@@ -719,7 +719,7 @@ check("must fail: a gate named nowhere (not in the installation, no gate_socket)
 store = Store(tmp / "inst-state" / "profiles")
 store.seed("duck", REPO_PROFILE)
 # the gate's protocol (RFC-0018 §5.3): this side's gate is read, a gate from the future is refused
-from mission_control.duck import _Wire  # noqa: E402
+from mission_control.wire import Wire  # noqa: E402
 from robotgate import ProtocolError  # noqa: E402
 
 
@@ -735,7 +735,7 @@ def wire_to(hello_result):
             conn.sendall((json.dumps({"jsonrpc": "2.0", "id": json.loads(line)["id"], "result": hello_result}) + "\n").encode())
     threading.Thread(target=serve, daemon=True).start()
     try:
-        _Wire(path, "mission-control").sock.close()
+        Wire(path, "mission-control").sock.close()
         return None
     except ProtocolError as exc:
         return exc
@@ -749,11 +749,11 @@ check("must fail: a gate that speaks a newer protocol is refused, both numbers s
 check("a gate that names none (before the number) is accepted", wire_to({"gate": True, "client": "mission-control"}) is None)
 
 # calibration (contract 1.3): asked of a navigator only when its hello says it speaks 1.3
-from mission_control.duck import DuckNavigatorClient  # noqa: E402
+from mission_control.wire import NavigatorClient  # noqa: E402
 from runfile.navcontract import ContractError  # noqa: E402
 
 cnav = StubNav()      # (the one above is stopped)
-cal = DuckNavigatorClient(cnav.address)
+cal = NavigatorClient(cnav.address)
 cnav.contract, cnav.cal_calls = "1.2", []
 check("a navigator that speaks 1.2 lists no procedures, and is not asked for any", cal.calibration_list() == [] and cnav.cal_calls == [], cnav.cal_calls)
 cnav.contract = "1.3"
@@ -786,7 +786,7 @@ cnav.stop()
 
 # objects: the version the client has seen moves only when they were applied, so a failure applying them is redelivered by the server
 onav = StubNav()
-oc = DuckNavigatorClient(onav.address)
+oc = NavigatorClient(onav.address)
 got, failing = [], [True]
 
 

@@ -18,13 +18,14 @@ from runfile import installation, telemetry as T
 
 from . import goals
 
-# adapter type -> (robot_kind, host_kind). robot_kind: what the robot is (RFC-0025); host_kind: what it runs on. duck-sim is the duck on
-# its simulator host, duck-real the Microduck on its own board. A TurtleBot adds a row here, with no rename.
+# adapter key -> (robot_kind, host_kind). robot_kind: what the robot is (RFC-0025); host_kind: what it runs on. duck-sim is the duck on
+# its simulator host, duck-real the Microduck on its own board; the LEGO adapter's key is its gate program (`adapter_key`). A TurtleBot adds a row
+# here, with no rename.
 ROBOT_TABLE = {
     "duck-sim": ("legged", "pollen-duck-sim"),
     "duck-real": ("legged", "microduck"),
     "nxt-web": ("tracked", "nxt-brick"),
-    "ev3": ("tracked", "ev3-brick"),
+    "ev3-gate": ("tracked", "ev3-brick"),
     "fake": ("fake", "fake"),
 }
 UNKNOWN = ("unknown", "unknown")
@@ -35,6 +36,11 @@ OPEN_GOALS = 1000
 LEASE_BEGINS = frozenset({"acquired"})
 LEASE_ENDS = frozenset({"released", "expired", "taken_over", "lease_ended"})        # lease_ended: STOP by a client, someone else drives
 LEASE_KEEPS = {"refused", "not_watched", "stop", "stop_failed"}       # gate log entries that say nothing about who holds the lease
+
+
+def adapter_key(adapter: dict) -> str:
+    """The key of ROBOT_TABLE for a robot file's adapter block: its type, and for the LEGO adapter, which one of the two robots it is: its gate program."""
+    return adapter.get("gate_program", "lego") if adapter["type"] == "lego" else adapter["type"]
 
 
 def robot_labels(adapter_type) -> tuple:

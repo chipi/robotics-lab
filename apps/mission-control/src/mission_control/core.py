@@ -20,7 +20,7 @@ from .auth import Tokens
 from .events import EventBus
 from .robots import RobotRuntime, make_adapter
 from .sites import UNPLACED, Sites
-from .telemetry import make as make_telemetry_hook
+from .telemetry import adapter_key, make as make_telemetry_hook
 from .store import Store, dumps, loads
 
 TICK_S = 0.1
@@ -65,7 +65,7 @@ class MissionControl:
         self.alarms = RecentAlarms(wall)
         self.bus.listen(self.alarms.on_event)
         if telemetry is not None:
-            self.bus.listen(make_telemetry_hook(telemetry, lambda rid: self.robots[rid].cfg.adapter["type"]).listener)
+            self.bus.listen(make_telemetry_hook(telemetry, lambda rid: adapter_key(self.robots[rid].cfg.adapter)).listener)
         self.sites = Sites(self.store, wall, maps_dir=self.state_dir / "site-maps" if self.state_dir else None)
         self.tokens = Tokens(self.store, wall)
         self._cancel_requested: dict = {}      # run id -> wall time the navigator took its cancel, until the run ends (memory only: a restart ends the run)

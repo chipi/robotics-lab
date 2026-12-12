@@ -83,13 +83,13 @@ import socketserver  # noqa: E402
 
 from robotgate import ProtocolError  # noqa: E402
 
-from mission_control.nxt import NxtAdapter  # noqa: E402
+from mission_control.lego import LegoAdapter  # noqa: E402
 from mission_control.robots import ConfigError  # noqa: E402
 
 
 def refused_as(adapter_block, says):
     try:
-        NxtAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], **adapter_block}}))
+        LegoAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], **adapter_block}}))
     except ConfigError as exc:
         return says in str(exc)
     return False
@@ -113,7 +113,7 @@ newer = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Newer)
 newer.daemon_threads = True
 threading.Thread(target=newer.serve_forever, daemon=True).start()
 try:
-    NxtAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "gate": f"127.0.0.1:{newer.server_address[1]}"}})).rpc("gate.who")
+    LegoAdapter(RobotConfig({**FILE, "adapter": {**FILE["adapter"], "gate": f"127.0.0.1:{newer.server_address[1]}"}})).rpc("gate.who")
     said = None
 except ProtocolError as exc:
     said = str(exc)
@@ -137,9 +137,9 @@ def robot():
 
 
 # --- the alarms, on invented statuses and a clock of our own (the rules; the end to end follows below and in test_nxt_page) ---------------------
-from mission_control.nxt import NxtWatcher
+from mission_control.lego import LegoWatcher
 
-w = NxtWatcher()
+w = LegoWatcher("nxt-web")
 ok = {"battery_pct": 80, "flags": {"deadman_stop": False, "obstacle_stop": False}, "sensors": {"ultrasonic": {"range_m": 0.3}}}
 names = lambda out: [(a["anomaly"], a["severity"]) for a in out]
 check("a healthy NXT raises nothing", w.update(ok, True, 100.0) == [])
@@ -159,7 +159,7 @@ check("recovered it says nothing; a dip again inside the 30 s (a sag under load)
 w.update({**ok, "battery_pct": 22}, True, 263.0)
 check("hysteresis: 22 % is still low once low (the threshold is 20, it clears above 25)", names(w.update({**ok, "battery_pct": 22}, True, 300.0)) == [("low_battery", "major")])
 check("an unknown battery raises nothing", w.update({**ok, "battery_pct": None}, True, 400.0) == [])
-bw = NxtWatcher()
+bw = LegoWatcher("nxt-web")
 check("the battery the robot view carries: no reading, no state", bw.battery_rule.view(None) is None and bw.battery_rule.view({"battery_pct": None}) is None)
 bw.update({**ok, "battery_pct": 80}, True, 1.0)
 check("healthy: not low, with the rule's two numbers beside it (the page holds no threshold)", bw.battery_rule.view({"battery_pct": 80}) == {"pct": 80, "low": False, "low_pct": 20, "clear_pct": 25}, bw.battery_rule.view({"battery_pct": 80}))
@@ -169,8 +169,8 @@ bw.update({**ok, "battery_pct": 24}, True, 3.0)
 check("hysteresis: 24 % stays low (the watcher's own state, not a threshold re-read)", bw.battery_rule.view({"battery_pct": 24})["low"] is True)
 bw.update({**ok, "battery_pct": 26}, True, 4.0)
 check("over 25 % it clears", bw.battery_rule.view({"battery_pct": 26})["low"] is False)
-check("no answer while it was never online raises no link alarm", NxtWatcher().update(None, False, 1.0) == [])
-w2 = NxtWatcher()
+check("no answer while it was never online raises no link alarm", LegoWatcher("nxt-web").update(None, False, 1.0) == [])
+w2 = LegoWatcher("nxt-web")
 w2.update(ok, True, 1.0)
 check("going offline after being online raises link_lost, major, once", names(w2.update(None, False, 2.0)) == [("link_lost", "major")] and w2.update(None, False, 3.0) == [])
 w2.update(ok, True, 4.0)

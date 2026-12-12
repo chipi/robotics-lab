@@ -13,7 +13,7 @@ from pathlib import Path
 
 from common import check, finish
 
-from mission_control.nxt import NxtAdapter
+from mission_control.lego import LegoAdapter
 from mission_control.robots import RobotConfig
 from runfile import installation
 
@@ -27,7 +27,7 @@ inst.write_text(json.dumps({"installation": 1, "robots": {"nxt-shooterbot": {"re
                                                                           "placement": "workstation", "connections": {"nxt-gate": "127.0.0.1:18767"}}}}))
 os.environ[installation.ENV] = str(inst)
 cfg = RobotConfig(POINTER)
-adapter = NxtAdapter(cfg)
+adapter = LegoAdapter(cfg)
 
 BASE = {"connected": True, "battery_mv": 7800, "left": 0, "right": 0, "link": "sim", "program": None}
 STATUS = {
