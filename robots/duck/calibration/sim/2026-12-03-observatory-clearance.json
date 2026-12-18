@@ -1,0 +1,40 @@
+{
+  "protocol": "observatory-clearance",
+  "protocol_rev": 1,
+  "date": "2026-12-03",
+  "by": "not recorded: the profile text names no one",
+  "robot": "duck",
+  "conditions": {
+    "environment": "the simulator",
+    "controller": "the rules controller",
+    "challenges": "1-4, 14, 15 and 24-28",
+    "baseline": "baseline A",
+    "navigator_commits": "2b79322 to 183530e",
+    "runs": 211,
+    "runs_on_an_uncommitted_tree": 9,
+    "runs_with_ticks_near_an_obstacle": 192,
+    "ticks_near_an_obstacle": 26699,
+    "near": "within 0.30 m of an obstacle"
+  },
+  "raw": "baseline A: its 211 runs in the installation data folder, read by `observatory clearance`; summary in docs/wip/LEARNING-ARC-FINDINGS.md",
+  "values": {
+    "error_budget.terms.plan_loss_m.value": {
+      "value": 0.113,
+      "stat": "p95 over runs of each run's p95, the plan's clearance less the truth's at the ticks within 0.30 m of an obstacle with a plan in force; to the nearest mm (0.1127); n runs",
+      "n": 192,
+      "tolerance": null
+    },
+    "error_budget.terms.normal_error_m.value": {
+      "value": 0.089,
+      "stat": "p95 pooled over the ticks within 0.30 m of an obstacle, signed (its upper tail, the room the belief overstated); to the nearest mm (0.0893); n ticks",
+      "n": 26699,
+      "tolerance": null
+    },
+    "error_budget.terms.cross_track_m.value": {
+      "value": 0.06,
+      "stat": "p95 pooled over the ticks within 0.30 m of an obstacle with a plan in force, a size; to the nearest mm (0.0597); n ticks",
+      "n": 26699,
+      "tolerance": null
+    }
+  }
+}

@@ -261,6 +261,41 @@ touched.
 
 **Undo:** revert.
 
+### Step 3: as built (2026-12-18)
+
+Built on origin/main `8c51a289`, branch `rfc0044-step3`. No value changed (the resolved-values dump
+of every robot, sim and real, minus `measured`, `why`, `provenance` and `profile_version`, is equal
+before and after); no simulator was run.
+
+- `robots/duck/calibration/sim/2026-12-03-observatory-clearance.json`: the one record. It names the
+  three error-budget terms whose `measured` text holds value, stat, n, procedure and date
+  (`error_budget.terms.plan_loss_m.value`, `normal_error_m` and `cross_track_m`: p95; n 192 runs,
+  then 26,699 ticks twice; `observatory clearance`; 2026-12-03). Their `provenance` is `sim-measured`
+  (`assumed` before). The record's fields the text does not hold are marked so: `by` says the text
+  names no one, `tolerance` is null (no procedure sets one), `protocol_rev` is 1 (the first record of
+  the procedure), and `raw` names baseline A's runs and the findings document, not a path. The
+  profile texts are unchanged.
+- Left `assumed` for an incomplete text: the pivot's `vx_mps` (the text has the creep, 0.27 m per
+  turn, and one sample each at three speeds: no stat or n for -0.06, which its `why` took from a
+  trial); the ToF `pitch_offset_deg` (a scan of 0 to 4 deg over 40 runs, 2.5 deg the smallest mean
+  error: a fit, no stat of the value, and step 5's); `stand_turn.min_rad_s` (1.1 is 0.05 above the
+  first rate that started 10 of 10: a rule on a sweep, no stat); the sim `joints.limits` (the text has
+  what the runs saw, p99.9, and the limits are not those); the sim `odometry` and every sensor and
+  guard value whose text says "not measured" or is a note. `min_passage_width_m` stays `derived`.
+- `libs/runfile/tests/test_calibration_records.py` (in `LIBS_TESTS`): the shape, that each named value
+  is a number of the robot's profile in the record's environment, that each `real-measured` or
+  `sim-measured` value has a record in the matching folder, the LEGO battery fields (on fixtures: no
+  `real/` record exists, nothing being measured on a real robot), and "never read at run time" by
+  parsing each file (string constants, not docstrings, comments or Mission Control's routes). The
+  plan's one exception, `robots/duck/sim/probes/floor_fit.py`, is listed; so is
+  `scripts/check_profile_sources.py` (step 1's inventory, which scans `calibration/*.json` for
+  constants and never runs with a robot): the plan did not know of it.
+- Mission Control's calibration keep already wrote the kind (step 2: `real-measured` in the `real`
+  variant, `sim-measured` in `sim`), so the plan's "fails: nothing is written today" no longer holds
+  and no source changed. `test_calibration_api.py` gained the real variant with a table: `scale` and
+  the table's entry both `real-measured`, `at_speed_mps` keeping its kind. It was seen failing against
+  a keep that wrote `sim-measured` always.
+
 ## Step 4: the LEGO paths (P2, P3, P1's rest, P4, P9), one commit each
 
 | Commit | Change | Tests written first (fail on the base) |

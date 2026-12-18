@@ -267,6 +267,24 @@ check("must fail: a calibration on a robot whose variant is real is refused unle
       and "REAL-DUCK-SAFETY-REVIEW" in held["error"]["message"], held)
 check("... and nothing was started: the robot has no calibration run", call("GET", "/robots/duck-real-held/calibration")["calibration"]["run"] is None)
 
+# --- the real variant with a table: both kept values are the real variant's kind ----------------------------------------------
+STATE3 = tmp / "inst-state-real-table"
+TABLE_REAL = json.loads(json.dumps(REPO))
+TABLE_REAL["variants"]["real"] = {"localisation": {"odometry": {
+    "scale": 0.91, "at_speed_mps": 0.3, "by_speed": {"0.2": 0.849, "0.3": 0.911, "0.4": 0.93}, "measured": "2026-12-01, a tape over 3 m", "why": "a real table",
+    "provenance": {"scale": "assumed", "at_speed_mps": "assumed", "by_speed": "assumed"}}}}
+(tmp / "profile-real-table.json").write_text(json.dumps(TABLE_REAL))
+Store(STATE3 / "profiles").seed("duck", tmp / "profile-real-table.json")
+write_installation(STATE3 / "profiles" / "duck", variant="real", state=STATE3)
+mc3, clock, BASE = serving(RobotConfig({"id": "duck-real-table", "robot": "duck", "variant": "real", "adapter": {"type": "fake", "allow_real_runs": True}}))
+start("duck-real-table")
+finished("duck-real-table")
+kept = call("POST", "/robots/duck-real-table/calibration/keep", {})
+odo = json.loads((STATE3 / "profiles" / "duck" / "2.json").read_text())["variants"]["real"]["localisation"]["odometry"]
+check("a real robot with a table: `scale` and the table's entry are `real-measured`, the speed it was measured at keeps its kind (RFC-0044 decision 4)",
+      kept.get("run", {}).get("phase") == "kept" and odo["provenance"] == {"scale": "real-measured", "at_speed_mps": "assumed", "by_speed": "real-measured"}
+      and odo["by_speed"]["0.3"] == 0.909, (kept, odo.get("provenance")))
+
 # --- the rule itself -------------------------------------------------------------------------------------------------------------
 check("_writes: a profile with no table gets `scale`; a table with no at_speed_mps gets its entry only",
       calibration._writes({"scale": 1.0}, 0.3, 0.9) == [(SCALE, 1.0, 0.9)] and calibration._writes({"by_speed": {"0.3": 0.9}}, 0.3, 0.8) == [(f"{TABLE}.0.3", 0.9, 0.8)])
