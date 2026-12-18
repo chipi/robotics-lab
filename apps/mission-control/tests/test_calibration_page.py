@@ -38,7 +38,8 @@ REPO_FILE = Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.j
 # The sim variant's odometry scale went to robotd (RFC-0035): its profile now carries 1.0 and no table. The page is checked on the
 # profile as it was, a scale and a table by speed, as a robot whose robotd does not scale would carry them.
 REPO = json.loads(REPO_FILE.read_text())
-REPO["variants"]["sim"]["localisation"]["odometry"].update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+_odo = REPO["variants"]["sim"]["localisation"]["odometry"]
+_odo.update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930}, provenance={**_odo["provenance"], "scale": "assumed", "by_speed": "assumed"})
 REPO_FILE = tmp / "profile.json"
 REPO_FILE.write_text(json.dumps(REPO))
 STATE = tmp / "inst-state"
