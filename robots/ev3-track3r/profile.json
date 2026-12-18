@@ -1,5 +1,5 @@
 {
-  "profile_version": 3,
+  "profile_version": 4,
   "id": "ev3-track3r",
   "label": "EV3 Track3r",
   "kind": "ev3-track3r",
@@ -12,6 +12,7 @@
     "shape": "circle",
     "radius_m": 0.172,
     "height_m": 0.107,
+    "provenance": {"radius_m": "assumed", "height_m": "assumed"},
     "measured": "not measured: from robots/ev3-track3r/meshes (the built URDF), the farthest vertex of any link from the model's origin in the floor plane, 0.1714 m, the rotor arm included, and the model's height 0.1068 m, the rotor included; the model is LEGO's 31313 file posed by robots/ldraw/from_ldraw.py, not a built robot weighed or measured",
     "why": "a nominal footprint: the circle that holds the whole model. No navigator runs this robot, so no lethal or inflated ring is declared"
   },
@@ -22,6 +23,7 @@
   "sensors": {
     "infrared": {
       "kind": "range", "port": "4", "source": "ev3-gate", "range_m": 0.7,
+      "provenance": {"range_m": "assumed", "emergency_mm": "assumed"},
       "measured": "assumed, not measured. One EV3 Infrared Sensor (LDraw part 95654) is in the model; its port is the EV3 education convention (4), not read from the model, which has no cables to a port. range_m 0.7 is the EV3 gate's own reading of IR-PROX (apps/ev3-gate/ev3_gate.py: 0 to 100 percent of about 70 cm, the factor assumed there too). emergency_mm 150 is the gate's forward stop (MIN_RANGE_CM 15.0), which stops on this sensor if the gate has no ultrasonic",
       "emergency_mm": 150,
       "why": "the one sense the model has; the gate's 15 cm stop reads it"
@@ -30,6 +32,7 @@
   "battery": {
     "empty_mv": 6000,
     "full_mv": 8400,
+    "provenance": {"empty_mv": "assumed", "full_mv": "assumed"},
     "measured": "assumed, not measured: where the brick's battery reads 0 % and 100 %. 6000 mV is where the brick gives up, 8400 mV a charged rechargeable pack (the EV3's: assumed, not measured; fresh alkalines read above it). The two numbers were Mission Control's lego adapter's constants (mission_control/lego.py) before this profile held them, moved here unchanged, so the percent a run shows is the same; the pack's own curve is not known (docs/wip/NXT-MVP1.md D1 measures the pack), the simulated brick holds a fixed voltage, and one value serves the simulator and a brick until a measurement separates them (RFC-0044)",
     "why": "what Mission Control's lego adapter turns the brick's battery in millivolts into a percent by: (mv - empty_mv) / (full_mv - empty_mv), held between 0 and 100. A robot value reaches the code only through the profile (rule 1 of AGENTS.md); an adapter block that names a battery limit is refused"
   },

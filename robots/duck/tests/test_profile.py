@@ -16,7 +16,7 @@ from pathlib import Path
 
 from duck.nav import run
 from outpost_runner.sim_camera import DEFAULTS as CAMERA_DEFAULTS
-from runfile.profile import FormatError, Profile, load_profile, merge_variant, numbers, validate_profile
+from runfile.profile import SCHEMA, FormatError, Profile, counted, load_profile, merge_variant, numbers, validate_profile
 from worldmodel.objects import DUCK_LIMITS
 from worldmodel.relocalise import DUCK_LANDMARKS
 
@@ -84,7 +84,7 @@ check("a dotted path reads too, and a missing one is the default", SIM.get("loco
 # ---- every number against the constant it replaces ---------------------------------------------------------------------------
 tof = SIM.sensors.tof8x8
 OLD = {
-    "profile_version": 3,
+    "profile_version": 4,
     "factsheet": WAS_ROBOT_FILE["factsheet"],
     "control": WAS_ROBOT_FILE["control"],
     # each value is what the constant was, and where (deleted in step 2)
@@ -225,7 +225,7 @@ check("the navigator reads the same numbers: its calibration loaders return the 
       run.load_scale("sim") == 1.0 and run.load_tof("sim") == {"pitch_offset_deg": 2.5, "range_kind": "radial"}
       and run.load_pivot_vx("sim") == -0.06 and run.load_scale(None) == 1.0 and run.load_pivot_vx(None) == 0.0)
 check("the sensor's mount in the simulator: radial ranges", tof.mount.range_kind == run.load_tof("sim")["range_kind"] == "radial")
-check("the simulated camera is calibration/sim.json's", {k: v for k, v in SIM.sensors.camera.data.items() if k not in ("measured", "why")}
+check("the simulated camera is calibration/sim.json's", {k: v for k, v in SIM.sensors.camera.data.items() if k not in ("measured", "why", "provenance")}
       == {k: v for k, v in SIM_JSON["camera"].items() if k != "about"} and SIM.sensors.camera.why == SIM_JSON["camera"]["about"])
 check("the robot file's capabilities and factsheet were the profile's (its adapter is the machine's, not the robot's)",
       SIM.capabilities.data == WAS_ROBOT_FILE["capabilities"]
@@ -255,8 +255,8 @@ check("the minimum passage width and its terms are the simulator's alone (ADR-00
       SIM.error_budget.terms.min_passage_width_m.value == 0.46 and REAL.get("error_budget.terms") is None
       and all(t.get("measured") and t.get("why") for t in SIM.error_budget.terms.data.values()))
 terms = SIM.error_budget.terms
-check("the committed profile is version 3, its terms records: the two not measured are null with a reason, the floor derived",
-      RAW["profile_version"] == 3 and terms.map_discretization_m.value is None and terms.rotation_drift_m.value is None
+check("the committed profile is version 4, its terms records: the two not measured are null with a reason, the floor derived",
+      RAW["profile_version"] == 4 and terms.map_discretization_m.value is None and terms.rotation_drift_m.value is None
       and terms.rotation_drift_m.procedure == "rotation_drift" and terms.min_passage_width_m.stat.startswith("derived:")
       and terms.min_passage_width_m.n is None and terms.plan_loss_m.procedure == "clearance", terms.data)
 check("the committed floor is its formula, twice the walking reach plus the plan loss, to the nearest 0.01 m",
@@ -279,7 +279,7 @@ check("an unknown field two levels down is an error with its path", says(mutated
                                                                         "profile.locomotion.arc", "reachh_m"))
 for need in ("profile_version", "id", "label", "kind", "factsheet", "footprint", "locomotion", "plugins", "control"):
     check(f"{need} is required", says(mutated(need, to=KeyError), need, "required"))
-check("a profile version this reader does not know is refused", says(mutated("profile_version", to=4), "profile_version", "version 3"))
+check("a profile version this reader does not know is refused", says(mutated("profile_version", to=5), "profile_version", "version 4"))
 check("a number must be a number, with the path and the value", says(mutated("footprint", "radius_m", to="big"),
                                                                     "profile.footprint.radius_m", "a number above 0", "'big'"))
 check("a number above 0 is not 0", says(mutated("locomotion", "cruise_mps", to=0), "profile.locomotion.cruise_mps"))
@@ -339,7 +339,9 @@ raw = copy.deepcopy(RAW)
 raw["variants"]["real"] = {"locomotion": {"pivot": {"vx_mps": -0.02}}}
 check("a variant that changes it does", says(raw, "variants.real.locomotion.pivot"))
 raw = copy.deepcopy(RAW)
-raw["variants"]["real"] = {"locomotion": {"cruise_mps": 0.5, "measured": "a test", "why": "a test"}}
+# the duck's locomotion block has no `measured` of its own: a variant that gives it one makes every number of the merged block name its kind
+kinds = {k: "assumed" for k in counted(RAW["locomotion"], SCHEMA["locomotion"])}
+raw["variants"]["real"] = {"locomotion": {"cruise_mps": 0.5, "measured": "a test", "why": "a test", "provenance": kinds}}
 check("a variant is merged and validated again (a cruise above the maximum, said of the merged profile)",
       says(raw, "variants.real merged", "cruise_mps 0.5"))
 check("merge_variant lays the variant on the base and leaves the base alone",
@@ -356,7 +358,8 @@ TABLE = {"0.2": 0.849, "0.3": 0.911, "0.4": 0.930}
 
 def with_table() -> dict:
     raw = copy.deepcopy(RAW)
-    raw["variants"]["sim"]["localisation"]["odometry"].update(by_speed=dict(TABLE), scale=0.911, at_speed_mps=0.3)
+    odo = raw["variants"]["sim"]["localisation"]["odometry"]
+    odo.update(by_speed=dict(TABLE), scale=0.911, at_speed_mps=0.3, provenance={**odo["provenance"], "by_speed": "assumed"})
     return raw
 
 
@@ -366,6 +369,7 @@ raw["variants"]["sim"]["localisation"]["odometry"]["by_speed"]["fast"] = 0.95
 check("the odometry table's speeds are numbers", says(raw, "by_speed", "not a number"))
 raw = with_table()
 del raw["variants"]["sim"]["localisation"]["odometry"]["at_speed_mps"]
+del raw["variants"]["sim"]["localisation"]["odometry"]["provenance"]["at_speed_mps"]
 check("a table needs the speed `scale` was measured at", says(raw, "at_speed_mps is required"))
 raw = with_table()
 raw["variants"]["sim"]["localisation"]["odometry"]["at_speed_mps"] = 0.25

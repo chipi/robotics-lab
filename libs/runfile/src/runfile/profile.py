@@ -182,7 +182,7 @@ def check_rates(rates) -> dict:
 
 # ---- the profile -------------------------------------------------------------------------------------------------------------
 
-PROFILE_VERSION = 3
+PROFILE_VERSION = 4
 ENVIRONMENTS = ("sim", "real")
 INTERFACES = ("locomotion", "range_sensing", "localisation", "looking", "local_controller")
 # the blocks that need an interface's plugin: a profile with the block names the plugin
@@ -193,6 +193,12 @@ PLUGIN = re.compile(r"^([a-z][a-z0-9_-]*@[1-9][0-9]*|looking@none)$")
 LEARNED = re.compile(r"^learned@[0-9a-f]{8}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 META = ("measured", "why")
+# where each number of a block with `measured` came from (RFC-0044 section 4.1, profile_version 4); `provenance` is a block key beside META
+# but not a note: it is a map of kinds, and a variant merges it key by key
+PROVENANCE = "provenance"
+KINDS = ("real-measured", "sim-measured", "datasheet", "derived", "chosen", "assumed")
+# the options of a learned local controller (RFC-0044 section 4.4): booleans, `chosen` by definition, so they carry no provenance
+MODEL_OPTIONS = ("lateral", "floor", "pivot")
 
 # The sensors block (phase 5 E4) is a table of sensors by id, whatever the robot: {"<id>": {"kind": ..., ...}}. A sensor's kind says its
 # fields; an entry with no `kind` is of the kind its id names, which is how the duck's two named sensors (the navigator reads
@@ -402,20 +408,72 @@ def _check(raw, schema, where: str) -> None:
         return
     if not isinstance(raw, dict):
         raise FormatError(f"{where} must be an object")
-    extra = set() if isinstance(schema, Sensors) else set(raw) - set(schema) - set(META)
+    extra = set() if isinstance(schema, Sensors) else set(raw) - set(schema) - set(META) - {PROVENANCE}
     if extra:
         raise FormatError(f"{where}: unknown fields {sorted(extra)} (the fields are {sorted(schema)})")
     for k in META:
         if k in raw and not (isinstance(raw[k], str) and raw[k]):
             raise FormatError(f"{where}.{k} must be a non-empty string")
     for k, v in raw.items():
-        if k in META:
+        if k in META or k == PROVENANCE:
             continue
         kind = schema.entry(k, v, where) if isinstance(schema, Sensors) else schema[k]
         if isinstance(kind, dict):
             _check(v, kind, f"{where}.{k}")
         else:
             _leaf(v, kind, f"{where}.{k}")
+    _check_provenance(raw, schema, where)
+
+
+def counted(raw: dict, schema, prefix: str = "") -> list:
+    """The keys of a block's `provenance` (RFC-0044 section 4.1): each number the block holds, a list or a table of numbers as one entry
+    under its key, a nested object with no `measured` under dotted keys (one with its own `measured` carries its own); a boolean, a text
+    and an error-budget term's `n` are not counted."""
+    if schema is TERM:
+        return ["value"] if _is_number(raw.get("value")) else []
+    out = []
+    for k, v in raw.items():
+        if k in META or k == PROVENANCE or isinstance(schema, Sensors):
+            continue
+        kind = schema.get(k) if isinstance(schema, dict) else None
+        if isinstance(v, dict) and isinstance(kind, dict):
+            if "measured" not in v:
+                out += counted(v, kind, f"{prefix}{k}.")
+        elif kind in ("pos_map", "num_map"):
+            out.append(f"{prefix}{k}")
+        elif _is_number(v) or (isinstance(v, list) and any(_is_number(x) for x in v)):
+            out.append(f"{prefix}{k}")
+    return out
+
+
+def _check_provenance(raw: dict, schema, where: str) -> None:
+    prov = raw.get(PROVENANCE)
+    if isinstance(schema, (Sensors, Terms)) or schema == "any":
+        if prov is not None:
+            raise FormatError(f"{where}.provenance: not here (a sensor or a term carries its own)")
+        return
+    if prov is None:
+        if "measured" in raw:
+            missing = counted(raw, schema)
+            if missing:
+                raise FormatError(f"{where}.provenance.{missing[0]}: no kind (every number of a block with `measured` names where it came "
+                                  f"from, one of {list(KINDS)}; missing {missing})")
+        return
+    if "measured" not in raw:
+        raise FormatError(f"{where}.provenance: a block with no `measured` has none (its parent's covers it, under dotted keys)")
+    if not isinstance(prov, dict):
+        raise FormatError(f"{where}.provenance must be an object of number: kind")
+    want = counted(raw, schema)
+    stray = [k for k in prov if k not in want]
+    if stray:
+        raise FormatError(f"{where}.provenance.{stray[0]} is not a number of the block (the numbers are {want})")
+    for k, kind in prov.items():
+        if kind not in KINDS:
+            raise FormatError(f"{where}.provenance.{k} is {kind!r}, not one of {list(KINDS)}")
+    missing = [k for k in want if k not in prov]
+    if missing:
+        raise FormatError(f"{where}.provenance.{missing[0]}: no kind (every number of a block with `measured` names where it came from, "
+                          f"one of {list(KINDS)}; missing {missing})")
 
 
 def _numeric(v) -> bool:
@@ -423,9 +481,9 @@ def _numeric(v) -> bool:
         isinstance(v, dict) and any(_is_number(x) for x in v.values()))
 
 
-def _merge(base, over, schema, where: str, report: list) -> dict:
+def _merge(base, over, schema, where: str, report: list, moved: list | None = None) -> dict:
     """base with `over` laid on it, key by key; every number the variant changes (or adds) is reported with its block's path, for
-    the `measured` and `why` rule."""
+    the `measured` and `why` rule, and (`moved`) by its dotted path, for the rule that it names its kind in the variant's `provenance`."""
     out = copy.deepcopy(base)
     changed = False
     for k, v in over.items():
@@ -435,13 +493,17 @@ def _merge(base, over, schema, where: str, report: list) -> dict:
             sub = schema.get(k) if isinstance(schema, dict) else None
         if k in META:
             out[k] = v
+        elif k == PROVENANCE and isinstance(v, dict) and not isinstance(schema, Terms):
+            out[k] = {**(out.get(k) if isinstance(out.get(k), dict) else {}), **v}      # key by key: the others keep the base's kinds
         elif isinstance(schema, Terms):
             out[k] = copy.deepcopy(v)                  # a term is whole: the variant's replaces the base's
         elif isinstance(sub, dict):
-            out[k] = _merge(out.get(k, {}), v, sub, f"{where}.{k}", report) if isinstance(v, dict) else v
+            out[k] = _merge(out.get(k, {}), v, sub, f"{where}.{k}", report, moved) if isinstance(v, dict) else v
         else:
             if _numeric(v) and out.get(k) != v:
                 changed = True
+                if moved is not None:
+                    moved.append(f"{where}.{k}")
             out[k] = v
     if changed and not all(isinstance(over.get(m), str) and over.get(m) for m in META):
         report.append(where)
@@ -454,12 +516,12 @@ def merge_variant(raw: dict, variant: str) -> dict:
     if over is None:
         raise FormatError(f"variants.{variant}: no such variant (the profile has {sorted(raw.get('variants') or {})})")
     base = {k: v for k, v in raw.items() if k != "variants"}
-    unmeasured = []
+    unmeasured, moved = [], []
     out = base
     for k, v in over.items():
         sub = SCHEMA.get(k)
         if isinstance(sub, dict) and isinstance(v, dict):
-            out = {**out, k: _merge(out.get(k, {}), v, sub, f"variants.{variant}.{k}", unmeasured)}
+            out = {**out, k: _merge(out.get(k, {}), v, sub, f"variants.{variant}.{k}", unmeasured, moved)}
         else:
             out = {**out, k: v}
         if k == "sensors" and isinstance(out[k], dict):
@@ -467,7 +529,31 @@ def merge_variant(raw: dict, variant: str) -> dict:
     if unmeasured:
         raise FormatError(f"{unmeasured[0]}: a number that differs between variants needs `measured` and `why` in its block "
                           f"(how it was measured, and what it fixed)")
+    _check_moved(out, over, moved, f"variants.{variant}")
     return out
+
+
+def _check_moved(merged: dict, over: dict, moved: list, where: str) -> None:
+    """A number a variant changes or adds names its kind in the variant's own `provenance` (RFC-0044 section 4.1), in the block that
+    holds it: the nearest enclosing block with `measured`, the number under its dotted key there. A block with none needs no kind."""
+    for path in moved:
+        parts = path[len(where) + 1:].split(".")
+        nodes, node, owner = [], merged, None
+        for i, part in enumerate(parts[:-1]):
+            node = node.get(part) if isinstance(node, dict) else None
+            if not isinstance(node, dict):
+                break
+            if "measured" in node:
+                owner = i
+        if owner is None:
+            continue
+        mine = over
+        for part in parts[:owner + 1]:
+            mine = mine.get(part) if isinstance(mine, dict) else None
+        key = ".".join(parts[owner + 1:])
+        if not (isinstance(mine, dict) and isinstance(mine.get(PROVENANCE), dict) and key in mine[PROVENANCE]):
+            raise FormatError(f"{path}: a number a variant changes names its kind in the variant's own provenance "
+                              f"({where}.{'.'.join(parts[:owner + 1])}.provenance.{key})")
 
 
 def _check_odometry(odo: dict, where: str) -> None:
@@ -535,7 +621,7 @@ def _check_numbers(p: dict, where: str) -> None:
                           f"reach (the navigator's sweep guard's disc) is beyond the standing circle")
     bat = p.get("battery")
     if bat is not None:
-        if set(bat) - set(META) != {"empty_mv", "full_mv"}:
+        if set(bat) - set(META) - {PROVENANCE} != {"empty_mv", "full_mv"}:
             raise FormatError(f"{where}.battery must name both empty_mv and full_mv, or the block be left out")
         if not bat["empty_mv"] < bat["full_mv"]:
             raise FormatError(f"{where}.battery.empty_mv {bat['empty_mv']:g} is not below battery.full_mv {bat['full_mv']:g}")
@@ -566,6 +652,46 @@ def _check_version(raw) -> None:
     if not (isinstance(v, int) and not isinstance(v, bool)) or v != PROFILE_VERSION:
         raise FormatError(f"profile.profile_version is {v!r}; this reader reads version {PROFILE_VERSION} only (a file in another "
                           f"version is converted once, by the change that made the new one)")
+
+
+def _min_passage_width(p: dict) -> float:
+    """The duck's floor (ADR-0030, RFC-0034 section 3.1): twice the walking reach plus the plan loss, to the nearest 0.01 m."""
+    return round(2 * (p["footprint"]["reach_m"] + p["error_budget"]["terms"]["plan_loss_m"]["value"]), 2)
+
+
+# A `derived` value is a function of the merged profile, kept here (RFC-0044 section 4.1), and checked equal to it: dotted path of the
+# value (the number's key in its block's provenance at the end) -> its function. `slowest_mps` and `pivot_done_deg` are `chosen`: the
+# NXT's slowest is a third of its cruise, but the EV3's 0.17 is not 0.497 / 3.
+DERIVED = {"error_budget.terms.min_passage_width_m.value": _min_passage_width}
+
+
+def _derived_paths(node, prefix: str = ""):
+    """The dotted path of every number whose kind is `derived`, in a (merged) profile."""
+    if not isinstance(node, dict):
+        return
+    for k, v in (node.get(PROVENANCE) or {}).items() if isinstance(node.get(PROVENANCE), dict) else ():
+        if v == "derived":
+            yield f"{prefix}{k}"
+    for k, v in node.items():
+        if k != PROVENANCE:
+            yield from _derived_paths(v, f"{prefix}{k}.")
+
+
+def _check_derived(p: dict, where: str) -> None:
+    for path in _derived_paths(p):
+        fn = DERIVED.get(path)
+        if fn is None:
+            raise FormatError(f"{where}.{path}: kind `derived` has no function in runfile.profile.DERIVED (a derived value is a function of "
+                              f"the profile, kept in code; the others are `chosen` or `assumed`)")
+        node = p
+        for part in path.split("."):
+            node = node[part]
+        try:
+            want = fn(p)
+        except (KeyError, TypeError):
+            raise FormatError(f"{where}.{path}: kind `derived`, but the numbers its function reads are not in the profile") from None
+        if abs(node - want) > 1e-9:
+            raise FormatError(f"{where}.{path} is {node:g}, kind `derived`, but its function of the profile is {want:g}")
 
 
 def _check_subsystems(subs, where: str) -> None:
@@ -636,6 +762,7 @@ def _check_one(p: dict, where: str) -> None:
     if drive is not None and drive not in DRIVES:
         raise FormatError(f"{where}.body.drive must be one of {sorted(DRIVES)}, not {drive!r}")
     _check_numbers(p, where)
+    _check_derived(p, where)
 
 
 def _check_models(plugins: dict, models, where: str) -> None:
@@ -646,8 +773,13 @@ def _check_models(plugins: dict, models, where: str) -> None:
     if not isinstance(models, dict) or set(models) - set(INTERFACES):
         raise FormatError(f"{where}.models must be an object of interface: {{sha256}}, not {models!r}")
     for k, entry in models.items():
-        if not isinstance(entry, dict) or set(entry) != {"sha256"} or not (isinstance(entry["sha256"], str) and SHA256.match(entry["sha256"])):
-            raise FormatError(f"{where}.models.{k} must be {{\"sha256\": <64 lowercase hex>}}, not {entry!r}")
+        if not isinstance(entry, dict) or not {"sha256"} <= set(entry) <= {"sha256", "options"} or not (
+                isinstance(entry["sha256"], str) and SHA256.match(entry["sha256"])):
+            raise FormatError(f"{where}.models.{k} must be {{\"sha256\": <64 lowercase hex>, \"options\": optional}}, not {entry!r}")
+        options = entry.get("options")
+        if "options" in entry and not (isinstance(options, dict) and set(options) <= set(MODEL_OPTIONS)
+                                       and all(isinstance(o, bool) for o in options.values())):
+            raise FormatError(f"{where}.models.{k}.options must be an object of booleans named among {list(MODEL_OPTIONS)}, not {options!r}")
         named = plugins.get(k)
         if not (isinstance(named, str) and LEARNED.match(named) and named[len("learned@"):] == entry["sha256"][:8]):
             raise FormatError(f"{where}.models.{k}: sha256 {entry['sha256'][:8]}... belongs to plugins.{k} learned@{entry['sha256'][:8]}, "

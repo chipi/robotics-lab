@@ -2,8 +2,8 @@
 
 **Status:** Accepted, 2026-12-18, by the operator. Drafted 2026-12-11; updated 2026-12-18 with
 [the advisor's review](RFC-0044-REVIEW-2026-12-11.md) applied and every path checked against main
-`e130ca31`. Step 0 (the reference passes) is built; step 1 is built (2026-12-18, read-only), for the
-operator's review of its inventory before step 2.
+`e130ca31`. Step 0 (the reference passes) is built; step 1 is built (2026-12-18, read-only); step 2
+is built on its branch (below, "Step 2: as built"), the stores' conversion waiting for the operator.
 **RFC:** [RFC-0044](../rfc/RFC-0044-simulator-and-real-values.md), sections 4 (the contracts), 8
 (what the build must show) and 9 (the steps). This note holds the detail the steps need: what
 changes, which tests are written first, how each step is compared before and after, and how it is
@@ -184,6 +184,58 @@ ROBOT=duck`) pass unchanged on the run fixtures that name a version 3 checksum.
 version 3, so the step lands with no store write in between, and each store's pre-conversion copy
 is kept until the step has been green for a day.
 
+### Step 2: as built (2026-12-18)
+
+Built on main `77707387`, branch `rfc0044-step2`. No value changed; no simulator was run (none was
+needed: the resolved values are equal, so an evaluation would compare a robot with itself).
+
+- `libs/runfile/src/runfile/profile.py`: `PROFILE_VERSION` 4; `KINDS`; `provenance` in every block
+  with `measured` (a sensor's entry, a nested block with its own `measured` and an error-budget term
+  included; `counted` is the rule for which numbers); `_merge` lays a variant's `provenance` on the
+  base's key by key, and a number a variant changes or adds must name its kind in the variant's own
+  (`_check_moved`); `DERIVED` with the duck's `min_passage_width_m` (checked only for a value whose
+  kind is `derived`); `models.<interface>.options` (booleans among `lateral`, `floor`, `pivot`),
+  unused until step 6a. `_check_version` is unchanged and refuses version 3 naming version 4.
+- The five profiles are in version 4 with 171 entries: 155 `assumed`, 15 `chosen` and 1 `derived`
+  (per robot: duck 66, NXT 48, EV3 base 47, Track3r 6, Spike3r 4). No `datasheet`, `real-measured` or
+  `sim-measured` yet: no value has a record (step 3), and no ROBOT-DEFAULTS value is class 1 for a
+  number in a block with `measured`. `chosen`:
+  `slowest_mps`, `pivot_done_deg`, `yaw_gain`, `goal_tol_m`, `reached_m` and a seed, status code or
+  count (the EV3 base's `pivot_first_deg` too: its text says so). The NXT's `locomotion` text no longer
+  gives `yaw_gain`, `slowest_mps` or `pivot_done_deg` as derived; their rule is in its `why`. A block
+  with no `measured` of its own (the duck's `footprint`, `looking`, most of the `tof8x8` entry) carries
+  no `provenance`: RFC 4.1 asks for it in a block with `measured` only, and step 7's guard is where
+  that is decided.
+- Mission Control's calibration keep writes the kind of what it keeps, `real-measured` in the `real`
+  variant and `sim-measured` in `sim` (`calibration.py`; `test_calibration_api.py`): without it a keep
+  would write a profile the reader refuses.
+- The converter, `scripts/convert_profiles_v4.py` (test: `libs/runfile/tests/test_convert_profiles_v4.py`,
+  in `LIBS_TESTS`): a one-off, not a reader. Every number `assumed`, except what the calibration keep
+  wrote (a `variants.<env>.localisation.odometry` whose `measured` is the keep's line: `scale` and
+  `by_speed`, kind by the variant). Idempotent (a version 4 file is left as it is), all or nothing
+  (every file converted and validated in memory first), a dry run by default, and it refuses a
+  store it does not understand: a stray file or folder, a `current` that names no version, a file
+  that is not JSON, not version 3 or 4, or that does not validate once converted. `--apply` copies
+  the store to `<store>.before-v4` first and refuses if that copy exists. Delete it when every
+  store is converted.
+- The two other items of the branch: `scripts/check_notice_pins.py` (the duck's `NOTICE.md` against
+  `robots/duck/sim/pollen-pins.json`, with its self-test, in `make lint`), and the "Before and after
+  passes" section above, which now names the evaluations in the installation's data folder.
+- ROBOT-DEFAULTS.md section 7 is marked superseded; ADR-0034 has a line for version 4.
+
+**The operator's command for each store** (this machine: `~/.local/state/outpost/profiles`, empty on
+2026-12-18; the Mac mini's: check it first, `ls` of `<its installation's state>/profiles/*`). From a
+checkout at this step's commit or later, on the machine whose store it is:
+
+```sh
+cd libs/runfile && uv run --frozen python ../../scripts/convert_profiles_v4.py --store <state>/profiles          # a dry run: lists each file it would convert
+uv run --frozen python ../../scripts/convert_profiles_v4.py --store <state>/profiles --apply  # converts; the store as it was is <state>/profiles.before-v4
+```
+
+Keep `profiles.before-v4` until the step has been green for a day. Run it before the deploy of this
+step, not after: a version 3 file in the store is refused by the reader, naming version 4. A version's
+checksum changes with its text, so an exported version's checksum no longer matches its old export.
+
 ## Step 3: calibration records
 
 **Changes:** the record format (RFC 4.2); `robots/<robot>/calibration/real/` and `sim/`; `sim/`
@@ -326,21 +378,27 @@ finding, with its self-test run beside it as `scripts/test_check_test_tmp.py` is
 
 ## Before and after passes
 
-The mechanism is RFC-0045's. The "before" is the reference passes of RFC-0044 step 0, on main
-`6309ac75`, in `/work/robotics-lab/passes` (the ids and the result are in the RFC; the folder is
-outside the repo and not backed up, OPEN-ITEMS). The "after" is a pass of the same dataset rev
-(`datasets/profile-check.json`, rev 2) from the step's checkout.
+The mechanism is RFC-0045's. The "before" is the reference evaluations of RFC-0044 step 0, on main
+`6309ac75`, in the installation's data folder, `data/evaluations/<id>` (the ids and the result are in
+the RFC, "Step 0, the reference pass: as built"; the data folder is outside the repo and not backed
+up, OPEN-ITEMS). The "after" is an evaluation of the same dataset rev (`datasets/profile-check.json`,
+rev 2) from the step's checkout; it lands in the same folder, so `evaluation compare` finds both by
+id.
 
 ```sh
 # the arm: a git worktree at the step's head, synced, the ignored mesh folders copied in
 make sync-libs sync-gate sync-robots
-# the pass, under the simulator lock, as the reference passes were run
+# the evaluation, under the simulator lock; the record goes to <data>/evaluations/<id>, the data folder
+# being the installation's (`--data` only to name another)
 OUTPOST_POLLEN_DIR=/work/pollen outpost-host lock -- outpost-runner evaluation run profile-check \
-  --arm ARM --out /work/robotics-lab/passes --data /work/robotics-lab/passes/data \
-  --label "RFC-0044 step N after" --only ITEM,ITEM
-# the comparison, against reference pass B and against reference pass A
-outpost-runner evaluation compare /work/robotics-lab/passes/B_ID /work/robotics-lab/passes/AFTER_ID
+  --arm ARM --label "RFC-0044 step N after" --only ITEM,ITEM
+# the comparison, against reference evaluation B and against reference evaluation A, by id
+outpost-runner evaluation compare B_ID AFTER_ID
 ```
+
+A smoke of the whole path, not a reference: `make test-evaluation ROBOT=nxt-shooterbot` (one seed of
+challenge 1, compared with itself; `ROBOT=ev3-base` or `duck`) and `make test-evaluation-goals`. Neither
+is in CI.
 
 | Step | Items (`--only`) | Against |
 | --- | --- | --- |

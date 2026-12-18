@@ -1,5 +1,5 @@
 {
-  "profile_version": 3,
+  "profile_version": 4,
   "id": "ev3-spike3r",
   "label": "EV3 Spike3r",
   "kind": "ev3-spike3r",
@@ -12,6 +12,7 @@
     "shape": "circle",
     "radius_m": 0.209,
     "height_m": 0.268,
+    "provenance": {"radius_m": "assumed", "height_m": "assumed"},
     "measured": "not measured: from robots/ev3-spike3r/meshes (the built URDF), the farthest vertex of any link from the model's origin in the floor plane, 0.2085 m, legs and claws included, and the model's height 0.2675 m; the legs are rigid in the model (crank-driven linkages are not representable, robots/ev3-spike3r/kinematics.json), so a walking robot sweeps more than this; the model is LEGO's 31313 file, not a built robot measured",
     "why": "a nominal footprint: the circle that holds the whole model at rest. No navigator runs this robot, so no lethal or inflated ring is declared"
   },
@@ -22,6 +23,7 @@
   "sensors": {
     "infrared": {
       "kind": "range", "port": "4", "source": "ev3-gate", "range_m": 0.7,
+      "provenance": {"range_m": "assumed", "emergency_mm": "assumed"},
       "measured": "assumed, not measured. One EV3 Infrared Sensor (LDraw part 95654) is in the model; its port is the EV3 education convention (4), not read from the model, which has no cables to a port. range_m 0.7 is the EV3 gate's own reading of IR-PROX (apps/ev3-gate/ev3_gate.py: 0 to 100 percent of about 70 cm, the factor assumed there too). emergency_mm 150 is the gate's forward stop (MIN_RANGE_CM 15.0)",
       "emergency_mm": 150,
       "why": "the one sense the model has; the gate's 15 cm stop reads it"

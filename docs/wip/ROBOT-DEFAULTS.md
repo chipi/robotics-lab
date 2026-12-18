@@ -467,6 +467,12 @@ latency, drift within 30 % across two runs.
 
 ## 7. The order of corrections
 
+**Superseded (2026-12-18, RFC-0044 step 2).** Where a value came from is now written beside it, in
+each profile's `provenance` ([RFC-0044](../rfc/RFC-0044-simulator-and-real-values.md) section 4.1),
+and the order in which the values are measured is the RFC's steps and
+[RFC-0044-PLAN.md](RFC-0044-PLAN.md), not this list. The list is kept as the research it was: the
+reasons each value matters, as of 2026-12-11.
+
 The test: does the value reach a margin the planner keeps, a goal the evaluator accepts, or a
 timing the navigator relies on? What does an error of the size found here do?
 

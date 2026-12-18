@@ -1,5 +1,5 @@
 """The error budget's measured terms (RFC-0034 section 3.1, step 1): `error_budget.terms` holds one record per term, {value, stat, n,
-procedure, measured, why}, in the base or a variant, each whole; a variant's term replaces the base's; since profile_version 2.
+procedure, measured, why}, in the base or a variant, each whole; a variant's term replaces the base's; since profile_version 2 (and `provenance: {value}` on each, since 4).
 A small profile of its own.
 Run: cd libs/runfile && uv run python tests/test_profile_terms.py"""
 
@@ -15,7 +15,10 @@ FIELDS = ("value", "stat", "n", "procedure", "measured", "why")
 
 
 def term(value, stat="p95 over runs; n runs", n=12, procedure="clearance", measured="2026-12-03, a test batch", why="a door's margin"):
-    return {"value": value, "stat": stat, "n": n, "procedure": procedure, "measured": measured, "why": why}
+    out = {"value": value, "stat": stat, "n": n, "procedure": procedure, "measured": measured, "why": why}
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        out["provenance"] = {"value": "assumed"}                  # a term names `value` only (RFC-0044 section 4.1); its `n` has no entry
+    return out
 
 
 def with_terms(base=None, sim=None, real=None) -> dict:
@@ -37,7 +40,7 @@ def refused(raw, *parts):
     return False, "accepted"
 
 
-check("the reader is at profile_version 3 (the terms as records since 2)", P.PROFILE_VERSION == 3, P.PROFILE_VERSION)
+check("the reader is at profile_version 4 (the terms as records since 2, provenance since 4)", P.PROFILE_VERSION == 4, P.PROFILE_VERSION)
 
 # ---- the base and both variants ------------------------------------------------------------------------------------------------
 whole = with_terms(base={"plan_loss_m": term(0.2, n=5)},

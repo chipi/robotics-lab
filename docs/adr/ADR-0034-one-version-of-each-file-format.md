@@ -44,6 +44,13 @@ Version 3 (2026-12-03) renamed the `judge` block to `evaluator`, by the same rul
 profiles in the repository and the test fixtures were converted in that change, and the profile
 store on this machine was empty again.
 
+Version 4 (2026-12-18, RFC-0044 step 2) added `provenance`, the per-number map of where a value came
+from, which a block with `measured` must hold: the five profiles in the repository and the test
+fixtures were converted in that change, by the same rule; the stores on the machines are converted
+once by `scripts/convert_profiles_v4.py`, run by the operator (a dry run first), and the script is
+deleted when every store is. The profile store on this machine held no version file when it was
+checked (2026-12-18); the Mac mini's is checked by the operator before the step lands.
+
 ## Consequences
 
 - **Positive:** one layout per format in the code; a save writes the only layout there is; no

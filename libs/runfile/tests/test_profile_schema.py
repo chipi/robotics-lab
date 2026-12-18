@@ -14,7 +14,7 @@ from runfile.profile import FormatError, canonical, checksum, validate_profile
 check = Checks("PROFILE SCHEMA")
 
 BASE = {
-    "profile_version": 3, "id": "rover", "label": "A test rover", "kind": "rover",
+    "profile_version": 4, "id": "rover", "label": "A test rover", "kind": "rover",
     "factsheet": {"typeSpecification": {"seriesName": "Rover", "mobileRobotKinematics": "DIFFERENTIAL"},
                   "physicalParameters": {"maximumSpeed": 0.5, "maximumAngularSpeed": 2.0}},
     "control": {"deadman_s": 0.5, "lease_s": 20.0, "takeover": []},
@@ -56,7 +56,7 @@ changed["locomotion"]["cruise_mps"] = 0.31
 check("any changed value changes it", checksum(changed) != a)
 check("the canonical text has no spaces and sorted keys", ", " not in canonical(BASE) and canonical(BASE).startswith('{"control"'))
 for name, edit in (("label", lambda p: p.__setitem__("label", "Another rover")),
-                   ("measured", lambda p: p["locomotion"].update(cruise_mps=0.3, measured="2026-11-22, a tape")),
+                   ("measured", lambda p: p["locomotion"].update(cruise_mps=0.3, measured="2026-11-22, a tape", provenance={"cruise_mps": "assumed"})),
                    ("why", lambda p: p["locomotion"].update(why="the walk's own"))):
     noted = copy.deepcopy(BASE)
     edit(noted)
@@ -174,7 +174,10 @@ check("must fail: a sensor's mount is checked", refused(with_sensors({"lidar": {
 noisy = {"sim": {"sensors": {"lidar": {"noise": {"range_m": 0.0}}}}, "real": {}}
 check("must fail: a noise that differs between variants needs measured and why in the sensor's block",
       refused(with_sensors(TURTLE, "scan2d@1", noisy), "measured")[0])
-noisy["sim"]["sensors"]["lidar"].update(measured="spike 2026-11", why="the Gazebo plugin's own noise is off")
+LIDAR_KINDS = {k: "assumed" for k in ("rate_hz", "range_min_m", "range_m", "fov_deg", "samples", "angle_min_deg", "angle_max_deg",
+                                      "angle_increment_deg", "mount.x_m", "mount.z_m", "mount.yaw_deg", "noise")}    # `y_m` 0.0 is a number too
+LIDAR_KINDS["mount.y_m"] = "assumed"
+noisy["sim"]["sensors"]["lidar"].update(measured="spike 2026-11", why="the Gazebo plugin's own noise is off", provenance=LIDAR_KINDS)
 check("... and with them it validates, and the merged sim lidar has the variant's noise",
       P.merge_variant(validate_profile(with_sensors(TURTLE, "scan2d@1", noisy)), "sim")["sensors"]["lidar"]["noise"] == {"range_m": 0.0})
 gone = {"sim": {"sensors": {"colour": None}}, "real": {}}
@@ -231,7 +234,7 @@ check("must fail: footprint.reach_m is a number above 0", *refused(with_footprin
 check("must fail: footprint.reach_m is not 0", *refused(with_footprint(reach_m=0), "profile.footprint.reach_m"))
 
 # the battery's span (a LEGO brick reports millivolts): both limits or neither, the empty below the full
-BAT = {"empty_mv": 6000, "full_mv": 8400, "measured": "assumed", "why": "the percent's span"}
+BAT = {"empty_mv": 6000, "full_mv": 8400, "measured": "assumed", "why": "the percent's span", "provenance": {"empty_mv": "assumed", "full_mv": "assumed"}}
 with_battery = lambda **over: {**copy.deepcopy(BASE), "battery": {**BAT, **over}}      # noqa: E731
 check("a battery block validates and reads by attribute", P.Profile(validate_profile(with_battery())).battery.full_mv == 8400)
 check("the battery block is optional: the small profile has none", "battery" not in BASE and validate_profile(copy.deepcopy(BASE)))
@@ -241,5 +244,195 @@ check("must fail: a battery block with only one limit is refused",
       *refused({**copy.deepcopy(BASE), "battery": {"empty_mv": 6000}}, "must name both empty_mv and full_mv"))
 check("must fail: an unknown battery field is refused", *refused(with_battery(half_mv=7000), "unknown fields ['half_mv']"))
 check("the battery's limits change the checksum", checksum(with_battery()) != checksum(with_battery(empty_mv=6100)))
+
+# --- RFC-0044 step 2: `provenance`, the per-number map of where a value came from (profile_version 4) ----------------------------------
+# A block with `measured` names each number's kind; a nested object with no `measured` is covered by its parent under dotted keys, one with
+# its own carries its own; a list or a table is one entry; an error-budget term names `value` only.
+V = P.PROFILE_VERSION
+check("the reader is at profile_version 4 (provenance, RFC-0044 step 2)", V == 4, V)
+KINDS = ("real-measured", "sim-measured", "datasheet", "derived", "chosen", "assumed")
+check("the kinds are the RFC's six", tuple(getattr(P, "KINDS", ())) == KINDS)
+
+
+def prov(extra=None, **blocks):
+    """BASE at version 4 with the locomotion block carrying `measured`, and its provenance."""
+    p = copy.deepcopy(BASE)
+    p["profile_version"] = 4
+    p["locomotion"] = {"cruise_mps": 0.3, "slowest_mps": 0.1, "yaw_gain": 2.0, "measured": "assumed", "why": "a test",
+                       "provenance": {"cruise_mps": "assumed", "slowest_mps": "chosen", "yaw_gain": "chosen"}}
+    p.update(copy.deepcopy(blocks))
+    if extra:
+        extra(p)
+    return p
+
+
+check("a block with `measured` and a kind for every number validates", validate_profile(prov()) is not None)
+
+# missing entry: refused, naming the path
+ok, why = refused(prov(extra=lambda p: p["locomotion"]["provenance"].pop("slowest_mps")), "profile.locomotion.provenance.slowest_mps")
+check("missing entry: a number with no entry is refused, naming its path", ok, why)
+ok, why = refused(prov(extra=lambda p: p["locomotion"].pop("provenance")), "profile.locomotion.provenance.cruise_mps")
+check("missing entry: a block with `measured` and no provenance is refused, naming its path", ok, why)
+
+# unknown kind
+ok, why = refused(prov(extra=lambda p: p["locomotion"]["provenance"].__setitem__("cruise_mps", "guess")), "guess")
+check("unknown kind: \"cruise_mps\": \"guess\" is refused", ok and "cruise_mps" in why, why)
+check("unknown kind: a kind that is not a string is refused",
+      refused(prov(extra=lambda p: p["locomotion"]["provenance"].__setitem__("cruise_mps", 3)), "cruise_mps")[0])
+check("provenance must be an object", refused(prov(extra=lambda p: p["locomotion"].__setitem__("provenance", ["assumed"])), "provenance")[0])
+for kind in KINDS:
+    if kind == "derived":
+        continue
+    got = validate_profile(prov(extra=lambda p, k=kind: p["locomotion"]["provenance"].__setitem__("yaw_gain", k)))
+    check(f"every kind but derived is accepted: {kind}", got is not None)
+
+# stray key
+ok, why = refused(prov(extra=lambda p: p["locomotion"]["provenance"].__setitem__("speed_limit", "assumed")), "speed_limit")
+check("stray key: a provenance key that is not a number of the block is refused", ok, why)
+ok, why = refused(prov(extra=lambda p: p["locomotion"]["provenance"].__setitem__("measured", "assumed")), "measured")
+check("stray key: `measured` (a text, not a number) is refused", ok, why)
+ok, why = refused(prov(extra=lambda p: p["footprint"].__setitem__("provenance", {"radius_m": "assumed"})), "provenance")
+check("stray block: provenance in a block with no `measured` is refused (its parent's, or its own `measured`, covers it)", ok, why)
+
+# counted numbers
+ODO = {"scale": 1.0, "at_speed_mps": 0.3, "by_speed": {"0.3": 1.0, "0.5": 1.1}, "straight_rad_s": 0.4}
+LOC = {"source": "mapd", "maps_only_at_stops": True, "grid_res_m": 0.05, "odometry": copy.deepcopy(ODO)}
+
+
+def with_loc(odo_prov, loc_prov=None, own=True):
+    loc = copy.deepcopy(LOC)
+    if own:
+        loc["odometry"].update(measured="a tape", why="the scale", provenance=odo_prov)
+    if loc_prov is not None:
+        loc.update(measured="a note", why="a test", provenance=loc_prov)
+    p = prov(localisation=loc)
+    p["plugins"] = {"locomotion": "wheels@1", "localisation": "mapd@1"}
+    return p
+
+
+FULL = {"scale": "assumed", "at_speed_mps": "chosen", "by_speed": "assumed", "straight_rad_s": "assumed"}
+check("counted numbers: a table (by_speed) is one entry, under its key", validate_profile(with_loc(FULL)) is not None)
+check("counted numbers: a table's own keys are not entries", refused(with_loc({**FULL, "by_speed.0.3": "assumed"}), "by_speed.0.3")[0])
+check("counted numbers: the table's entry is needed", refused(with_loc({k: v for k, v in FULL.items() if k != "by_speed"}), "by_speed")[0])
+check("counted numbers: a string and a boolean are not counted (source, maps_only_at_stops)",
+      refused(with_loc(FULL, loc_prov={"grid_res_m": "chosen", "source": "assumed"}), "source")[0]
+      and refused(with_loc(FULL, loc_prov={"grid_res_m": "chosen", "maps_only_at_stops": "chosen"}), "maps_only_at_stops")[0]
+      and validate_profile(with_loc(FULL, loc_prov={"grid_res_m": "chosen"})) is not None)
+DOTTED = {"grid_res_m": "chosen", "odometry.scale": "assumed", "odometry.at_speed_mps": "chosen", "odometry.by_speed": "assumed",
+          "odometry.straight_rad_s": "assumed"}
+check("counted numbers: a nested object with no `measured` is covered by its parent, under dotted keys",
+      validate_profile(with_loc({}, loc_prov=DOTTED, own=False)) is not None
+      and refused(with_loc({}, loc_prov={"grid_res_m": "chosen", "odometry.scale": "assumed"}, own=False), "odometry.at_speed_mps")[0])
+check("counted numbers: a nested object with its own `measured` carries its own; the parent names none of it",
+      refused(with_loc(FULL, loc_prov={"grid_res_m": "chosen", "odometry.scale": "assumed"}), "odometry.scale")[0])
+
+TERM = {"value": 0.113, "stat": "p95 over runs", "n": 192, "procedure": "clearance", "measured": "2026-12-03", "why": "a door's margin"}
+
+
+def with_terms(term_prov):
+    p = prov()
+    t = {**copy.deepcopy(TERM), **({"provenance": term_prov} if term_prov is not None else {})}
+    p["variants"]["sim"] = {"error_budget": {"terms": {"plan_loss_m": t}}}
+    return p
+
+
+check("counted numbers: an error-budget term names `value` only; its `n` has no entry", validate_profile(with_terms({"value": "assumed"})) is not None)
+check("counted numbers: a term's `n` as an entry is refused (a sample count, not a value)", refused(with_terms({"value": "assumed", "n": "chosen"}), "n")[0])
+check("counted numbers: a term with a value needs its entry", refused(with_terms(None), "provenance")[0])
+TOF = {"fov_deg": 45.0, "rows": 8, "cols": 8, "range_m": 3.0}
+IMP = {"enabled": True, "seed": 0, "min_range_m": 0.12, "invalid_status": 13, "latency_frames_max": 1, "measured": "priors", "why": "a test"}
+SEEDED = {"seed": "chosen", "min_range_m": "assumed", "invalid_status": "chosen", "latency_frames_max": "chosen"}
+
+
+def with_impairment(pv):
+    p = prov(sensors={"tof8x8": {**TOF, "impairment": {**IMP, "provenance": pv}}})
+    p["plugins"] = {**p["plugins"], "range_sensing": "tof8x8@1"}
+    return p
+
+
+check("counted numbers: a seed, a status code and a count are `chosen`; a boolean is not counted",
+      validate_profile(with_impairment(SEEDED)) is not None and refused(with_impairment({**SEEDED, "enabled": "chosen"}), "enabled")[0])
+
+
+# variant merge
+def with_variant(extra_loco, sim_prov=None):
+    p = prov()
+    over = {"cruise_mps": 0.25, "measured": "a drive test", "why": "the sim's own walk", **extra_loco}
+    if sim_prov is not None:
+        over["provenance"] = sim_prov
+    p["variants"]["sim"] = {"locomotion": over}
+    return p
+
+
+ok, why = refused(with_variant({}), "variants.sim.locomotion")
+check("variant merge: a variant that changes cruise_mps without its kind in its own provenance is refused", ok and "cruise_mps" in why, why)
+sim_ok = with_variant({}, {"cruise_mps": "sim-measured"})
+merged = P.merge_variant(validate_profile(sim_ok), "sim")["locomotion"]
+check("variant merge: with its kind it validates; the variant's other numbers keep the base's kinds",
+      merged["provenance"] == {"cruise_mps": "sim-measured", "slowest_mps": "chosen", "yaw_gain": "chosen"} and merged["cruise_mps"] == 0.25, merged)
+check("variant merge: the real variant, untouched, keeps the base's kinds",
+      P.merge_variant(validate_profile(sim_ok), "real")["locomotion"]["provenance"]["cruise_mps"] == "assumed")
+check("variant merge: a number a variant adds needs its kind too (the merged block is whole)",
+      refused(with_variant({"kick_rad_s": 1.0}, {"cruise_mps": "sim-measured"}), "kick_rad_s")[0])
+check("variant merge: a variant's provenance may name a kind for a number it does not change",
+      validate_profile(with_variant({}, {"cruise_mps": "sim-measured", "slowest_mps": "assumed"})) is not None)
+check("variant merge: a variant's provenance naming a number the block does not have is refused",
+      refused(with_variant({}, {"cruise_mps": "sim-measured", "ghost": "assumed"}), "ghost")[0])
+both = with_terms({"value": "assumed"})
+both["error_budget"] = {"terms": {"plan_loss_m": {**copy.deepcopy(TERM), "value": 0.2, "provenance": {"value": "chosen"}}}}
+bm = P.merge_variant(validate_profile(both), "sim")["error_budget"]["terms"]["plan_loss_m"]
+check("variant merge: a variant's error-budget term replaces the base's whole, its provenance with it",
+      bm["value"] == 0.113 and bm["provenance"] == {"value": "assumed"} and bm["n"] == 192, bm)
+check("variant merge: the base's own term, in the real variant, keeps the base's provenance",
+      P.merge_variant(validate_profile(both), "real")["error_budget"]["terms"]["plan_loss_m"]["provenance"] == {"value": "chosen"})
+
+
+# derived
+def with_reach(reach, plan_loss, value, kind="derived"):
+    p = prov(footprint={"radius_m": 0.1, "height_m": 0.2, "reach_m": reach})
+    terms = {"plan_loss_m": {**copy.deepcopy(TERM), "value": plan_loss, "provenance": {"value": "assumed"}},
+             "min_passage_width_m": {"value": value, "stat": "derived: 2 x (reach + plan loss)", "n": None, "procedure": None,
+                                     "measured": "kept by the operator", "why": "the floor", "provenance": {"value": kind}}}
+    p["variants"]["sim"] = {"error_budget": {"terms": terms}}
+    return p
+
+
+check("derived: min_passage_width_m equal to 2 x (reach + plan loss), to 0.01 m, validates (the duck's 0.1175 and 0.113 give 0.46)",
+      validate_profile(with_reach(0.1175, 0.113, 0.46)) is not None)
+ok, why = refused(with_reach(0.1175, 0.113, 0.5), "min_passage_width_m")
+check("derived: min_passage_width_m not equal to its function of the merged profile is refused", ok and "derived" in why, why)
+check("derived: the same value kept as `assumed` is not checked (only a value that says derived is)",
+      validate_profile(with_reach(0.1175, 0.113, 0.5, "assumed")) is not None)
+check("derived: a `derived` value with no function in DERIVED is refused",
+      refused(prov(extra=lambda p: p["locomotion"]["provenance"].__setitem__("yaw_gain", "derived")), "derived")[0])
+check("derived: DERIVED holds the duck's one entry", list(getattr(P, "DERIVED", {})) == ["error_budget.terms.min_passage_width_m.value"],
+      list(getattr(P, "DERIVED", {})))
+
+# version 3
+v3 = prov()
+v3["profile_version"] = 3
+ok, why = refused(v3, "reads version 4 only")
+check("version 3: a stored version 3 file is refused with the message naming version 4, not upgraded", ok, why)
+
+# options
+HEX = "ab" * 32
+
+
+def with_options(options):
+    p = prov()
+    p["variants"] = {"sim": {"plugins": {**p["plugins"], "local_controller": f"learned@{HEX[:8]}"},      # a learned plugin is the simulator's
+                             "models": {"local_controller": {"sha256": HEX, **({"options": options} if options is not None else {})}}}}
+    return p
+
+
+check("options: models.local_controller.options of known booleans validates",
+      validate_profile(with_options({"lateral": False, "floor": False, "pivot": True})) is not None)
+check("options: a model with no options validates as before", validate_profile(with_options(None)) is not None)
+ok, why = refused(with_options({"lateral": False, "wobble": True}), "wobble")
+check("options: an unknown option is refused", ok, why)
+ok, why = refused(with_options({"lateral": "yes"}), "lateral")
+check("options: a non-boolean option is refused", ok, why)
+check("options: options carry no provenance (booleans, chosen by definition)", refused(with_options({"lateral": False, "provenance": {}}), "provenance")[0])
+check("options: a model with another key is still refused", refused({**with_options(None), "variants": {"sim": {**with_options(None)["variants"]["sim"], "models": {"local_controller": {"sha256": HEX, "path": "x"}}}}}, "models")[0])
 
 check.done()

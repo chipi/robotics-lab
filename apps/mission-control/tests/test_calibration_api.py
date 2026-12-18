@@ -31,7 +31,8 @@ REPO_FILE = Path(__file__).resolve().parents[3] / "robots" / "duck" / "profile.j
 # The sim variant's odometry scale went to robotd (RFC-0035): its profile now carries 1.0 and no table. Calibrating it is checked
 # on the profile as it was, a scale and a table by speed, as a robot whose robotd does not scale would carry them.
 REPO = json.loads(REPO_FILE.read_text())
-REPO["variants"]["sim"]["localisation"]["odometry"].update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930})
+_odo = REPO["variants"]["sim"]["localisation"]["odometry"]
+_odo.update(scale=0.91, by_speed={"0.2": 0.849, "0.3": 0.911, "0.4": 0.930}, provenance={**_odo["provenance"], "scale": "assumed", "by_speed": "assumed"})
 REPO_FILE = tmp / "profile.json"
 REPO_FILE.write_text(json.dumps(REPO))
 _reg = json.loads(DUCK_REGISTRATION.read_text())
@@ -152,6 +153,9 @@ odo = saved["variants"]["sim"]["localisation"]["odometry"]
 check("version 2 holds the value in the sim variant: scale and the table's 0.3 entry, the rest of the table and the old why kept",
       odo["scale"] == 0.909 and odo["by_speed"] == {"0.2": 0.849, "0.3": 0.909, "0.4": 0.93} and odo["at_speed_mps"] == 0.3
       and odo["why"] == REPO["variants"]["sim"]["localisation"]["odometry"]["why"], odo)
+was = REPO["variants"]["sim"]["localisation"]["odometry"]["provenance"]
+check("version 2 names the kept values' kind, `sim-measured` in a simulator's variant (RFC-0044 section 4.1), and the other numbers keep theirs",
+      odo["provenance"] == {**was, "scale": "sim-measured", "by_speed": "sim-measured"} and was["scale"] != "sim-measured", odo["provenance"])
 check("its measured line says when, by what, the numbers, and what it replaced, and keeps the line before it",
       odo["measured"].startswith("1970-01-01, Mission Control's calibration procedure odometry_scale (run 2, replacing version the robot file): "
                                  "the robot walked straight at 0.3 m/s for 2 s; the odometry read 0.66 m, the simulator's truth, read by the runner 0.6 m; "
@@ -256,6 +260,7 @@ odo = real["variants"]["real"]["localisation"]["odometry"]
 check("the real variant of version 2 carries scale, a measured line and a why of its own: the profile validates, sim untouched",
       kept["run"]["kept"]["version"] == 2 and odo["scale"] == 0.909 and odo["measured"].startswith("1970-01-01, Mission Control's calibration procedure")
       and "why" in odo and real["variants"]["sim"] == REPO["variants"]["sim"], odo)
+check("... and its kind is `real-measured` there, in its own provenance (RFC-0044 section 4.1)", odo["provenance"] == {"scale": "real-measured"}, odo.get("provenance"))
 held = start("duck-real-held")
 check("must fail: a calibration on a robot whose variant is real is refused unless its robot file allows real runs: the key and the review named",
       held["error"]["code"] == "real_runs_not_allowed" and "allow_real_runs" in held["error"]["message"]

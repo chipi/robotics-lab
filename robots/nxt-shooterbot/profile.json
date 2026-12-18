@@ -1,5 +1,5 @@
 {
-  "profile_version": 3,
+  "profile_version": 4,
   "id": "nxt-shooterbot",
   "label": "NXT Shooterbot",
   "kind": "nxt-shooterbot",
@@ -17,14 +17,16 @@
     "height_m": 0.12,
     "lethal_m": 0.14,
     "inflate_m": 0.30,
+    "provenance": {"radius_m": "assumed", "height_m": "assumed", "lethal_m": "assumed", "inflate_m": "assumed"},
     "measured": "not measured: the footprint the run format draws for the NXT (libs/runfile adapters/nxt.py FOOTPRINT), nominal. lethal_m and inflate_m are assumed, not measured: the duck's margins over its radius (robots/duck/profile.json footprint: lethal_m is radius_m + 0.037, inflate_m is lethal_m + 0.16) on this radius 0.10, rounded to the cm: 0.137 is 0.14, 0.297 is 0.30",
     "why": "a nominal footprint, and the two rings the planner plans with for any robot (navcore.universal, RFC-0038 D14): the lethal ring a path may not enter and the inflated one it pays to enter; the rule is navcore's, nothing LEGO-specific is known of the margins"
   },
   "locomotion": {
     "cruise_mps": 0.3,
     "yaw_max_rad_s": 1.85,
-    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.85 rad/s turning, the MuJoCo model's full turn (its tracks 50 apart each way; RFC-0037 step 4), one value for the simulator and a brick; D1 measures them at the brick. Also assumed, derived from those and the sensor (RFC-0038 step 9, diffdrive@1): slowest_mps 0.1 is a third of cruise_mps; pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in libs/mujoco/src/outpost_mujoco/world.py, unverified; the profile declares no cone until the brick's is measured), pivot_done_deg 15 half of it; yaw_gain 2.87 is yaw_max_rad_s over pivot_first_deg in radians (the full turn rate at the error where a turn on the spot starts). The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.27 is lethal_m 0.14 + 0.13, the duck's margin of 0.25 over its 0.12",
-    "why": "what Mission Control's lego adapter and outpost-connect turn a speed into a track command by (they read these two from the profile and nothing else: an adapter block that names a speed is refused, RFC-0044): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. The core's navigator drives this robot in MuJoCo (RFC-0038 step 10), not on a brick yet",
+    "provenance": {"cruise_mps": "assumed", "yaw_max_rad_s": "assumed", "slowest_mps": "chosen", "yaw_gain": "chosen", "pivot_first_deg": "assumed", "pivot_done_deg": "chosen", "lookahead_m": "assumed", "lookahead_near_m": "assumed", "goal_tol_m": "chosen", "slow_clearance_m": "assumed"},
+    "measured": "assumed, not measured (K16): a full track command is taken to be 0.3 m/s forward and 1.85 rad/s turning, the MuJoCo model's full turn (its tracks 50 apart each way; RFC-0037 step 4), one value for the simulator and a brick; D1 measures them at the brick. Also assumed (RFC-0038 step 9, diffdrive@1): pivot_first_deg 30 is the ultrasonic's cone (us_cone_deg 30 in libs/mujoco/src/outpost_mujoco/world.py, unverified; the profile declares no cone until the brick's is measured). slowest_mps 0.1, pivot_done_deg 15 and yaw_gain 2.87 are chosen (their provenance says so; slowest_mps and pivot_done_deg by the rule in `why`, yaw_gain by none: nothing keeps it equal to anything). The navigator's own keys (RFC-0038 step 6d, navcore.universal), assumed too: lookahead_m 0.30, lookahead_near_m 0.15 and goal_tol_m 0.15 are the duck's (robots/duck/profile.json), a distance the follower looks ahead and reaches a goal within, not a speed; slow_clearance_m 0.27 is lethal_m 0.14 + 0.13, the duck's margin of 0.25 over its 0.12",
+    "why": "what Mission Control's lego adapter and outpost-connect turn a speed into a track command by (they read these two from the profile and nothing else: an adapter block that names a speed is refused, RFC-0044): cruise_mps is both tracks at 100, yaw_max_rad_s the tracks 50 apart each way; and the follower's reach and the squeeze that slows a turn, which the navigator reads for any robot. The core's navigator drives this robot in MuJoCo (RFC-0038 step 10), not on a brick yet. slowest_mps 0.1 was chosen as a third of cruise_mps and pivot_done_deg 15 as half of pivot_first_deg: the rules they were chosen by, kept by no code (the EV3's slowest_mps 0.17 is not a third of its 0.497), so a measured cruise_mps does not move them",
     "slowest_mps": 0.1,
     "yaw_gain": 2.87,
     "pivot_first_deg": 30.0,
@@ -36,6 +38,7 @@
     "stuck": {
       "window_s": 3.0,
       "moved_max_m": 0.05,
+      "provenance": {"window_s": "assumed", "moved_max_m": "assumed"},
       "measured": "assumed, not measured: the duck's values (robots/duck/profile.json locomotion.stuck), window_s and moved_max_m: a robot commanded to move that has moved less than 5 cm in 3 s is stuck. The slowest this robot is commanded to walk, 0.1 m/s, covers 0.3 m in that time",
       "why": "the stuck watch (navcore.stuck), the stall the navigator ends a leg on; the rule is navcore's and nothing LEGO-specific is known of it"
     },
@@ -43,6 +46,7 @@
       "caution_mps": 0.1,
       "look_m": 0.7,
       "unknown_reach_m": 0.4,
+      "provenance": {"caution_mps": "assumed", "look_m": "assumed", "unknown_reach_m": "assumed"},
       "measured": "assumed, not measured: caution_mps is slowest_mps (the duck's rule: the slowest reliable walk); look_m and unknown_reach_m are the duck's (robots/duck/profile.json locomotion.pace), distances the pace looks along the path",
       "why": "the pace the navigator slows to near a drop, in a narrow passage or over floor the map has not seen (navcore.pace); this robot reports no drop and its map is free, so only a narrow passage slows it"
     },
@@ -51,6 +55,7 @@
       "still_m": 0.002,
       "still_deg": 1.0,
       "max_s": 2.0,
+      "provenance": {"window_s": "assumed", "still_m": "assumed", "still_deg": "assumed", "max_s": "assumed"},
       "measured": "assumed, not measured: the duck's values (robots/duck/profile.json locomotion.rest): window_s 0.2, still_m 0.002, still_deg 1.0 and max_s 2.0, the odometry moved under 2 mm and 1 degree over 0.2 s, at most 2 s; the connector's odometry is the tachos' and a track stops within its own momentum",
       "why": "how long the navigator holds a zero motion at the end of a leg before it calls the robot at rest (navcore.rest)"
     },
@@ -62,11 +67,13 @@
       "tight_m": 0.10,
       "tight_spot_m": 0.10,
       "tight_gap_s": 0.5,
+      "provenance": {"vx_mps": "assumed", "drop_clear_m": "assumed", "edge_clear_m": "assumed", "obstacle_margin_m": "assumed", "tight_m": "assumed", "tight_spot_m": "assumed", "tight_gap_s": "assumed"},
       "measured": "assumed, not measured; each value is derived from a stated one. vx_mps 0: a tracked differential drive turns about its own centre (factsheet.typeSpecification.mobileRobotKinematics DIFFERENTIAL). drop_clear_m, edge_clear_m and tight_m: footprint.radius_m 0.10, the circle a turn on the spot sweeps. obstacle_margin_m 0.05, tight_spot_m 0.10 and tight_gap_s 0.5: the duck's values (robots/duck/profile.json locomotion.pivot), the rule being navcore's and nothing LEGO-specific known",
       "why": "the numbers the diffdrive@1 plugin (navcore.plugins) declares for the navigator's pivot rules (RFC-0038 step 9); no drop is ever remembered on this robot (its ultrasonic reports none), so the two clear distances only keep the turn off a remembered point"
     },
     "arc": {
       "clear_mm": 250,
+      "provenance": {"clear_mm": "assumed"},
       "measured": "assumed, not measured: the range on the sensor at which the reflex stops the robot, sensors.ultrasonic.reflex_ahead_m 0.35 less its mount.x_m 0.10",
       "why": "a slow turn while walking is taken only when the ultrasonic reads at least this far ahead (diffdrive@1 arc_clear)"
     }
@@ -80,6 +87,7 @@
       "emergency_mm": 150,
       "reflex_ahead_m": 0.35,
       "reflex_margin_m": 0.0,
+      "provenance": {"range_m": "assumed", "fov_deg": "assumed", "latency_ms": "assumed", "mount.x_m": "assumed", "mount.y_m": "assumed", "mount.z_m": "assumed", "emergency_mm": "assumed", "reflex_ahead_m": "assumed", "reflex_margin_m": "assumed"},
       "measured": "assumed, not measured. mount: outpost_mujoco.world.WorldParams us_forward_m 0.10, us_height_m 0.08 (libs/mujoco/src/outpost_mujoco/world.py, marked UNVERIFIED there: the brick's sensor is not measured). emergency_mm 150: the brick's own forward stop under 15 cm on the sensor (robots/nxt-shooterbot/src/outpost_brick/deadman.py MIN_CM). reflex_ahead_m 0.35: a distance ahead of the body's centre = the brick's stop at 0.15 m on the sensor + the sensor's mount 0.10 m + 0.10 m to stop in (LEGO-V1.md, the EV3 base: a stop from full power takes 9.5 cm; the NXT's is not measured). reflex_margin_m 0: one beam straight ahead, the corridor is the body's own half width. fov_deg 30: the cone the simulated sensor reads across, outpost_mujoco.world.WorldParams us_cone_deg (marked UNVERIFIED there: from memory of the data sheet); range1d@1 asks a map whether the cone's nearest echo is the map's own (RFC-0038 D5, acceptance gap N7)",
       "why": "the navigator's reflex for the ultrasonic (range1d@1, RFC-0038 step 9): it stops before the brick's own 15 cm stop does, so the stop is the navigator's and recorded"
     },
@@ -88,6 +96,7 @@
   "localisation": {
     "grid_res_m": 0.05,
     "free_box_m": 8.0,
+    "provenance": {"grid_res_m": "assumed", "free_box_m": "assumed"},
     "measured": "assumed, not measured: grid_res_m is the duck's (robots/duck/profile.json localisation.grid_res_m), the cell the planner's rings and shadows were tuned on; free_box_m is the apartment scene's longer side (8 m, scenes/apartment/scene.json bounds -4 to 4), a guess at a room-sized place, not a measure of anywhere this robot has been",
     "why": "the planner's cell (RFC-0038 D14): the size of one cell of the grid the navigator plans on, whatever draws it. free_box_m: the side of the all-free square round the start pose that the navigator plans on when a run names no map (RFC-0040 Q10, free_box@1), outside which nothing is passable; the core never takes this extent from a scene file. No `source` key: this robot's localisation (dead_reckoning@1) names no map service, so no map socket is given to its navigator"
   },
@@ -103,12 +112,14 @@
     "drop_margin_m": 0.15,
     "reached_m": 0.30,
     "bounds_margin_m": 0.05,
+    "provenance": {"fall_z_m": "assumed", "drop_margin_m": "assumed", "reached_m": "chosen", "bounds_margin_m": "assumed"},
     "measured": "assumed, not measured: drop_margin_m and bounds_margin_m are the duck's (robots/duck/profile.json evaluator), the distances the runner's truth evaluation takes for a drop approached and the scene's bounds; reached_m 0.30 is the operator's choice (2026-12-09), above the worst 0.26 m seen, between the duck's 0.25 and the 0.35 first proposed, for a robot that has no localisation but its tracks' dead reckoning (the navigator stops within goal_tol_m 0.15 of where it believes it is): in the simulator the truth ended 0.07 to 0.26 m from the goal in 60 goal runs (RFC-0038 step 10's proof, both engines and both goals; with a 0.25 m limit it missed in 1 of 5 kinematic runs of the last batch and in 4 of 25 earlier MuJoCo runs of another course), so 0.25 was too tight for it; fall_z_m 0.02 is under the root link's stand height (robot.json stand_z 0.052), where a tracked robot's body would be if it had tipped over",
     "why": "the numbers a runner evaluates a goal run of this robot by, against the simulator's truth (outpost_runner.evaluator, the truth guard): the navigator never reads them (RFC-0038 step 10: the runner's TruthGuard is built from this block at every goal.start on a host with a truth)"
   },
   "battery": {
     "empty_mv": 6000,
     "full_mv": 8400,
+    "provenance": {"empty_mv": "assumed", "full_mv": "assumed"},
     "measured": "assumed, not measured: where the brick's battery reads 0 % and 100 %. 6000 mV is where the brick gives up, 8400 mV a charged rechargeable pack (the EV3's: assumed, not measured; fresh alkalines read above it). The two numbers were Mission Control's lego adapter's constants (mission_control/lego.py) before this profile held them, moved here unchanged, so the percent a run shows is the same; the pack's own curve is not known (docs/wip/NXT-MVP1.md D1 measures the pack), the simulated brick holds a fixed voltage, and one value serves the simulator and a brick until a measurement separates them (RFC-0044)",
     "why": "what Mission Control's lego adapter turns the brick's battery in millivolts into a percent by: (mv - empty_mv) / (full_mv - empty_mv), held between 0 and 100. A robot value reaches the code only through the profile (rule 1 of AGENTS.md); an adapter block that names a battery limit is refused"
   },

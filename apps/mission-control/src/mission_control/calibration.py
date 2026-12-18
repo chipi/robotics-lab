@@ -275,14 +275,17 @@ def keep(rt, body=None) -> dict:
         odo = (merge_variant(raw, variant).get("localisation") or {}).get("odometry") or {}
         block = raw.setdefault("variants", {}).setdefault(variant, {}).setdefault("localisation", {}).setdefault("odometry", {})
         old_note, writes = block.get("measured"), _writes(odo, run["params"]["speed_mps"], v["value"])
+        kind = "real-measured" if variant == "real" else "sim-measured"       # the `measured` line below is its record (RFC-0044 decision 4)
         for path, _, to in writes:
             leaf = path.removeprefix("localisation.odometry.")
             if leaf.startswith("by_speed."):
                 table = block.get("by_speed") or dict(odo.get("by_speed") or {})
                 table[leaf.removeprefix("by_speed.")] = to
                 block["by_speed"] = table
+                leaf = "by_speed"
             else:
                 block[leaf] = to
+            block.setdefault("provenance", {})[leaf] = kind
         ref, p = v["reference"], run["params"]
         by = "the simulator's truth, read by the runner" if ref["by"] == "truth" else "the operator's tape"
         day = time.strftime("%Y-%m-%d", time.gmtime(rt.wall()))
